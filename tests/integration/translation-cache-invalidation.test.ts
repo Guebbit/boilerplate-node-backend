@@ -58,8 +58,14 @@ import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs } from '@tests/http';
 import { createProduct } from '@modules/products/tests/factories';
 import { givenLocale } from '@modules/locales/tests/factories';
+import { resetServedLanguages } from '@infrastructure/i18n';
 
 setupTestDb();
+
+beforeEach(() => {
+    // The served-language list is process memory: a case that switched `it` off would leak it into the next.
+    resetServedLanguages();
+});
 
 /** `en` is the default language in every environment this suite runs in — see `.env-example`. */
 const FALLBACK = 'en';

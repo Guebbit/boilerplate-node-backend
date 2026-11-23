@@ -64,8 +64,6 @@ describe('the device cookie, as issued', () => {
 });
 
 describe('the per-account credential budget', () => {
-    afterEach(() => jest.resetModules());
-
     it('locks a stranger out after the cap, and 429s without the cookie', async () => {
         const limiters = await withAccountRateLimits(
             SMALL_ACCOUNT_BUDGET,

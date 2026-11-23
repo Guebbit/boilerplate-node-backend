@@ -22,7 +22,13 @@ import { withEnvironmentOverrides } from './environment';
  * `express-rate-limit` reads its options ONCE, at construction, so a limiter's budget is fixed
  * the moment its module is first imported — by which time `tests/support/setup-environment.ts` has already
  * raised every budget to keep unrelated suites off the limiter. A case that wants a small budget
- * therefore has to discard the module registry and import again, with the variables in place.
+ * therefore has to import again from an EMPTY registry, with the variables in place.
+ *
+ * `isolateModulesAsync` rather than `jest.resetModules()`: it gives the import a registry of its
+ * own and puts the file's registry back afterwards. A reset would swap the registry under the
+ * file, and mongoose (which caches its classes lazily, on first save) would then run as two
+ * copies, failing a later case with "Cannot validate subdocument that does not have a parent".
+ * @see https://jestjs.io/docs/jest-object#jestisolatemodulesasyncfn
  *
  * `withEnvironmentOverrides` rather than a hand-rolled save/restore: it puts the environment back
  * whether the import resolved or threw, and a variable left changed fails a LATER case in the
@@ -38,9 +44,14 @@ export const withReloadedRateLimits = <TModule, TPicked>(
     overrides: Record<string, string>,
     pick: (rateLimitsModule: TModule) => TPicked
 ): Promise<TPicked> =>
-    withEnvironmentOverrides(overrides, () => {
-        jest.resetModules();
-        return modulePath().then(pick);
+    withEnvironmentOverrides(overrides, async () => {
+        let picked: TPicked | undefined;
+        await jest.isolateModulesAsync(async () => {
+            picked = pick(await modulePath());
+        });
+
+        // Assigned inside the callback above, which `isolateModulesAsync` has awaited by now.
+        return picked as TPicked;
     });
 
 /**

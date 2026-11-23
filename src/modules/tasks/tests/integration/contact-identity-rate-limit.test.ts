@@ -23,8 +23,6 @@ const withTasksRateLimits = <T>(
     withReloadedRateLimits(() => import('@modules/tasks/rate-limits'), overrides, pick);
 
 describe('contactLimiters', () => {
-    afterEach(() => jest.resetModules());
-
     it('adds an identity budget the address-only submissionLimiter never had', async () => {
         const contactLimiters = await withTasksRateLimits(
             {

@@ -170,9 +170,6 @@ const BODY_THAT_REACHES_THE_404: Record<string, unknown> = {
     'patch /locales/translations/{entityType}/{id}': {}
 };
 
-/** Path rows whose malformed answer was actually compared with the unknown one, by label. */
-const COMPARED = new Set<string>();
-
 /** The rows that must be compared: the ones a 404 body carries its own error code on. */
 const MUST_COMPARE: string[] = PATH_SITES.map(([label]) => label).filter((label) =>
     label.includes('/locales/translations/{entityType}/{id} {id}')
@@ -243,27 +240,24 @@ describe('an id in the URL path', () => {
                  * have been refused first (422, 409) makes the unknown answer differ in status,
                  * which is exactly why a malformed id must be answered before the body is read.
                  * A row whose unknown probe was refused has no 404 body to compare: the status
-                 * assertion above still ran, and the canary below names the rows that must not skip.
+                 * assertion above still ran. The rows that carry their own error code must not
+                 * skip, so each asserts its own probe here, whatever order the rows run in.
                  */
+                expect({
+                    label,
+                    skipped: MUST_COMPARE.includes(label) && unknown.status !== 404
+                }).toEqual({ label, skipped: false });
                 if (unknown.status !== 404) continue;
 
                 expect(withoutInstance(malformed.body as object)).toEqual(
                     withoutInstance(echoing(unknown.body, value))
                 );
-                COMPARED.add(label);
             }
         }, 60_000);
     });
 
-    it('compares the translations rows, so none of them passes by being skipped', () => {
-        /**
-         * The canary: a row whose unknown probe stopped answering 404 is skipped above, and a
-         * skipped row proves nothing. These are the rows that carry their own error code.
-         */
+    it('names the translations rows that must be compared, so none can be dropped quietly', () => {
         expect(MUST_COMPARE).toHaveLength(3);
-        expect([...COMPARED].filter((label) => MUST_COMPARE.includes(label))).toHaveLength(
-            MUST_COMPARE.length
-        );
     });
 });
 

@@ -8,6 +8,7 @@
  */
 
 import express from 'express';
+import type { RequestHandler } from 'express';
 import supertest from 'supertest';
 import { setupTestDb } from '@tests/setup-test-db';
 import { withEnvironmentOverrides } from '@tests/environment';
@@ -18,8 +19,6 @@ import { accountService } from '@modules/account/services';
 import { rateLimitRefusalsTotal } from '@infrastructure/observability/metrics-rate-limit';
 
 setupTestDb();
-
-afterEach(() => jest.resetModules());
 
 /** Reads `rate_limit_refusals_total` for the mailbox budget. */
 const refusals = () =>
@@ -37,11 +36,14 @@ const withBudget = (limit: number, body: () => Promise<void>) =>
 /** A route behind the body-address limiter, answering 200 when the request gets through. */
 const routeBehindLimiter = async () => {
     // Fresh module: the store a budget counts in lives in module state.
-    jest.resetModules();
-    const { mailRecipientLimiter } = await import('@modules/account/mail-budget');
+    let mailRecipientLimiter: RequestHandler | undefined;
+    await jest.isolateModulesAsync(async () => {
+        ({ mailRecipientLimiter } = await import('@modules/account/mail-budget'));
+    });
     const app = express();
     app.use(express.json());
-    app.post('/mail', mailRecipientLimiter, (_request, response) => {
+    // Assigned inside the callback above, which `isolateModulesAsync` has awaited by now.
+    app.post('/mail', mailRecipientLimiter!, (_request, response) => {
         response.status(200).json({});
     });
     return app;

@@ -37,7 +37,7 @@ export type Suite =
  *
  * `unit` and `cross-cutting` run in parallel; only their worker count comes from this file.
  * Exported so a `package.json` script needing several layers unsharded (the JSON
- * report, randomized order) can name them instead of hand-copying their jest patterns.
+ * report) can name them instead of hand-copying their jest patterns.
  */
 export const SUITES: Record<string, Suite> = {
     unit: {

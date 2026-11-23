@@ -34,7 +34,6 @@ const asAccount = (id: string): RequestHandler => {
 describe('payment budgets keyed on the same account, counted through a Redis-backed store', () => {
     afterEach(() => {
         jest.restoreAllMocks();
-        jest.resetModules();
     });
 
     it('are not reported as one hit counted twice on POST /payments/:id/confirm', async () => {

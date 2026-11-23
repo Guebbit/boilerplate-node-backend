@@ -20,16 +20,21 @@ const CAP = 3;
 /**
  * The real limiter, loaded fresh after the cap is set (`rateLimit()` reads it once), in front of the
  * real controller. The controller and i18n stay on the original module registry: i18next is booted
- * there, and a reset would leave `t()` with no dictionaries. The audit logger is read from the
- * fresh registry because that is the one the limiter's refusals write to.
+ * there, and a fresh registry would leave `t()` with no dictionaries. The audit logger is imported
+ * in the limiter's own isolated registry, because that is the copy its refusals write to.
  */
 const loadWebhook = () =>
     withReloadedRateLimits(
-        () => import('@modules/payments/rate-limits'),
+        async () => ({
+            limits: await import('@modules/payments/rate-limits'),
+            logger: await import('@infrastructure/adapters/logger')
+        }),
         { NODE_PAYMENT_WEBHOOK_RATE_LIMIT_MAX: String(CAP) },
-        (limits) => limits.webhookLimiter
-    ).then(async (webhookLimiter) => {
-        const { auditLogger } = await import('@infrastructure/adapters/logger');
+        ({ limits, logger }) => ({
+            webhookLimiter: limits.webhookLimiter,
+            auditLogger: logger.auditLogger
+        })
+    ).then(({ webhookLimiter, auditLogger }) => {
         registerPaymentProvider(fakePaymentProvider);
 
         const app = express();
@@ -83,7 +88,6 @@ const statusesOf = async (
 
 describe('the payment webhook budget', () => {
     afterEach(() => jest.restoreAllMocks());
-    afterAll(() => jest.resetModules());
 
     it('refuses forgeries rotating addresses inside one /24 once the block has spent it', async () => {
         const loaded = await loadWebhook();

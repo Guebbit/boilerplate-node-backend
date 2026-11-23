@@ -58,9 +58,13 @@ passes because an earlier file left state behind (a fixture, a cached module) lo
 one that doesn't, until the file order changes.
 
 `npm run test:order-random` runs the same three suites shuffled (`--randomize --showSeed`) instead
-of gating on it. Not part of `npm run test` or the merge gate: it runs nightly in
+of gating on it: one suite after another, each in its own memory-bounded shards, all with one seed.
+A red shard does not stop the next (`--keep-going` on `run-suite.ts`), nor does a red suite; the run
+exits red if any was. Not part of `npm run test` or the merge gate: it runs nightly in
 `.github/workflows/order-random.yml`, and is cheap enough to run by hand after touching shared test
-fixtures or module-level state. `--showSeed` prints the seed a red run needs to reproduce.
+fixtures or module-level state. The workflow picks the seed and prints it before anything runs;
+`npm run test:order-random -- --seed=<seed>` reproduces a red night. Without `--seed` the script
+picks one and prints it first.
 
 ## Tests never load .env
 

@@ -13,7 +13,7 @@
  *               (`JEST_WORKERS=1`), run `--runInBand` inside each shard; only those are sharded.
  *               `--workerIdleMemoryLimit` under a worker's baseline restarts it every file, which
  *               is slower than the problem it solves.
- * `--unsharded`: coverage, the JSON report and the randomized-order run each want every pattern in
+ * `--unsharded`: coverage and the JSON report each want every pattern in
  *               ONE process and set their own flags, so sharding would cost only repeated `mongod`
  *               boots. It runs the named suites' patterns as one process, keeps {@link SUITES} the
  *               one home for patterns, and still bounds workers unless the caller passed
@@ -45,8 +45,16 @@ import { SUITES } from './suites';
  */
 const unsharded = process.argv.includes('--unsharded');
 
-/** Every CLI arg after the flag above is stripped, leaving suite names then jest passthrough. */
-const argumentsWithoutFlag = process.argv.slice(2).filter((argument) => argument !== '--unsharded');
+/**
+ * True when invoked with `--keep-going`: a red shard does not stop the later ones. The run still
+ * exits with the first failing code. For the randomized-order hunt, which wants every shard's reds.
+ */
+const keepGoing = process.argv.includes('--keep-going');
+
+/** Every runner flag above is stripped, leaving suite names then jest passthrough. */
+const argumentsWithoutFlag = process.argv
+    .slice(2)
+    .filter((argument) => argument !== '--unsharded' && argument !== '--keep-going');
 
 /**
  * Splits {@link argumentsWithoutFlag} into the known suite names at the front and everything after
@@ -105,7 +113,7 @@ if (suiteNames.length === 0) {
 if (unsharded) {
     /**
      * One process, every named suite's patterns at once — no shard/heap math, no `suite` lookup:
-     * the caller (the JSON report, randomized order) already chose its own jest flags.
+     * the caller (coverage, the JSON report) already chose its own jest flags.
      */
     const patterns = suiteNames.flatMap((name) => SUITES[name].patterns);
 
@@ -321,7 +329,10 @@ const runShard = (shard: number): Promise<number> =>
         child.on('close', (code) => resolve(code ?? 1));
     });
 
-/** Runs every shard for this layer in turn, and fails the whole run on the first bad exit. */
+/**
+ * Runs every shard for this layer in turn. A bad exit fails the whole run at once, unless
+ * `--keep-going`: then the remaining shards still run and the first bad code is the exit code.
+ */
 const main = async () => {
     console.log(
         `[test] ${suiteName}: ${fileCount} files in ${shards} shard(s) — ` +
@@ -331,6 +342,9 @@ const main = async () => {
             (shards > 1 ? `${perShard} files/shard, ` : '') +
             `${availableMemoryMb()} MB available`
     );
+
+    /** The first non-zero shard exit under `--keep-going`; 0 while every shard so far passed. */
+    let firstFailure = 0;
 
     for (const shard of plan.mine) {
         if (shards > 1) console.log(`\n[test] ${suiteName}: shard ${shard}/${shards}`);
@@ -346,8 +360,11 @@ const main = async () => {
         }
 
         console.error(`\n[test] ${suiteName}: shard ${shard}/${shards} failed (exit ${code})`);
-        process.exit(code);
+        if (!keepGoing) process.exit(code);
+        firstFailure ||= code;
     }
+
+    if (firstFailure !== 0) process.exit(firstFailure);
 
     console.log(`\n[test] ${suiteName}: ${plan.mine.length} of ${shards} shard(s) passed`);
 };

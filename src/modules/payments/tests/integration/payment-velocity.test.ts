@@ -57,8 +57,6 @@ const limitersWithBudget = (attemptLimit: number, declineLimit = attemptLimit) =
     );
 
 describe('payment-velocity: the confirm-attempt budget', () => {
-    afterEach(() => jest.resetModules());
-
     it('rejects further attempts with 429 once the budget is spent, even on success', async () => {
         const { paymentConfirmAttemptLimiter } = await limitersWithBudget(3);
 
@@ -107,8 +105,6 @@ describe('payment-velocity: the confirm-attempt budget', () => {
 });
 
 describe('payment-velocity: the decline budget', () => {
-    afterEach(() => jest.resetModules());
-
     it('spends the budget on a genuine decline', async () => {
         const { paymentConfirmDeclineLimiter } = await limitersWithBudget(1000, 3);
         const app = declineAwareApp(paymentConfirmDeclineLimiter);
@@ -148,16 +144,17 @@ describe('payment-velocity: the decline budget', () => {
 });
 
 /**
- * Same `jest.resetModules()` recipe `limitersWithBudget` uses: the decline limiter and the
- * gate must come from the SAME module instance, since the gate reads the property name the
- * decline limiter was configured with.
+ * Same reload `limitersWithBudget` uses: the decline limiter and the gate must come from the
+ * SAME module instance, since the gate reads the property name the decline limiter was configured
+ * with.
  */
 const appWithBudget = async (declineLimit: number) => {
-    setEnvironment({ NODE_PAYMENT_DECLINE_RATE_LIMIT_MAX: String(declineLimit) });
-    jest.resetModules();
-
     const { paymentConfirmDeclineLimiter, paymentDeclineChallengeGate } =
-        await import('@modules/payments/rate-limits');
+        await withReloadedRateLimits(
+            () => import('@modules/payments/rate-limits'),
+            { NODE_PAYMENT_DECLINE_RATE_LIMIT_MAX: String(declineLimit) },
+            (rateLimits) => rateLimits
+        );
 
     const app = express();
     app.use(express.json());
@@ -175,10 +172,6 @@ const appWithBudget = async (declineLimit: number) => {
 };
 
 describe('paymentDeclineChallengeGate — rung 3 only once the account has a decline on record', () => {
-    afterEach(() => {
-        jest.resetModules();
-    });
-
     it('never engages while no provider is selected, decline or not', async () => {
         setEnvironment({ NODE_ANTIBOT_PROVIDER: undefined });
         const app = await appWithBudget(10);
@@ -224,17 +217,18 @@ describe('paymentDeclineChallengeGate — rung 3 only once the account has a dec
  * the account in `x-account` varies.
  */
 const blockApp = async (accountLimit: number, blockLimit: number) => {
-    setEnvironment({
-        NODE_PAYMENT_DECLINE_RATE_LIMIT_MAX: String(accountLimit),
-        NODE_PAYMENT_DECLINE_BLOCK_RATE_LIMIT_MAX: String(blockLimit)
-    });
-    jest.resetModules();
-
     const {
         paymentConfirmDeclineLimiter,
         paymentConfirmDeclineBlockLimiter,
         paymentDeclineChallengeGate
-    } = await import('@modules/payments/rate-limits');
+    } = await withReloadedRateLimits(
+        () => import('@modules/payments/rate-limits'),
+        {
+            NODE_PAYMENT_DECLINE_RATE_LIMIT_MAX: String(accountLimit),
+            NODE_PAYMENT_DECLINE_BLOCK_RATE_LIMIT_MAX: String(blockLimit)
+        },
+        (rateLimits) => rateLimits
+    );
 
     const app = express();
     app.use(express.json());
@@ -258,8 +252,6 @@ const blockApp = async (accountLimit: number, blockLimit: number) => {
 };
 
 describe('the address-block decline budget — card testing spread over many accounts', () => {
-    afterEach(() => jest.resetModules());
-
     it('refuses with 429 once a block has spent it, whichever accounts did the declining', async () => {
         const app = await blockApp(1000, 4);
         const decline = (account: string) =>
@@ -321,12 +313,12 @@ describe('the address-block decline budget — card testing spread over many acc
 });
 
 describe('payment-velocity: the pooled intent and sync budget', () => {
-    afterEach(() => jest.resetModules());
-
     it('counts the intents and syncs of one account against the same hourly budget', async () => {
-        setEnvironment({ NODE_PAYMENT_INTENT_RATE_LIMIT_MAX: '3' });
-        jest.resetModules();
-        const { paymentIntentLimiter } = await import('@modules/payments/rate-limits');
+        const { paymentIntentLimiter } = await withReloadedRateLimits(
+            () => import('@modules/payments/rate-limits'),
+            { NODE_PAYMENT_INTENT_RATE_LIMIT_MAX: '3' },
+            (rateLimits) => rateLimits
+        );
         const app = express();
         app.use((request, response, next) =>
             asAccount(request.header('x-account') ?? 'anonymous')(request, response, next)

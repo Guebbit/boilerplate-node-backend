@@ -4,8 +4,8 @@ name: Order-random (nightly)
 # order of tests inside each file. A test that only passes because an earlier one left state
 # behind — a fixture, a cached module, a counter — fails here on the night the order changes.
 #
-# A HUNTER, not a gate: a red run is a finding for a person to read, and the seed printed by
-# `--showSeed` (plus RANDOM_DATA_SEED for the fuzz suite) is what reproduces it.
+# A HUNTER, not a gate: a red run is a finding for a person to read, and the seed
+# the step prints (plus RANDOM_DATA_SEED for the fuzz suite) is what reproduces it.
 # See docs/reference/tests.md, "Order-dependence".
 
 # Tiers: the schedule shuffles `core` and `demo-shop` (the empty `main` has no tests to shuffle); a manual
@@ -27,7 +27,7 @@ concurrency:
 jobs:
     order-random:
         runs-on: ubuntu-latest
-        # Three suites in one `--runInBand` process, so slower than any one CI job.
+        # Three suites one after another, each in memory-bounded shards, so slower than any one CI job.
         timeout-minutes: 60
         strategy:
             fail-fast: false
@@ -50,9 +50,13 @@ jobs:
               with:
                   setup-mongod: 'true'
 
-            # Rerun a red night with `npx jest --seed=<seed>` on the same suites to reproduce it.
             - name: Run the suites in shuffled order
-              run: npm run test:order-random
+              # The seed is chosen here so it can be printed before anything can fail. Rerun a red
+              # night with `npm run test:order-random -- --seed=<seed>`.
+              run: |
+                  SEED="$(date +%s)"
+                  echo "order seed: ${SEED}"
+                  npm run test:order-random -- --seed="${SEED}"
 
     order-random-notify:
         # Only the scheduled run speaks. One issue, updated in place; shares `notify-failure` with

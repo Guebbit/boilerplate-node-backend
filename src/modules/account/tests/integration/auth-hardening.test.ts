@@ -76,8 +76,6 @@ describe('credential endpoints are rate limited separately', () => {
      * the limiter, and routing it through a real controller would only add a database round trip
      * to every attempt.
      */
-    afterEach(() => jest.resetModules());
-
     it('rejects further attempts with 429 once the budget is spent', async () => {
         const credentialLimiters = await limitersWithBudget(3);
 
@@ -159,10 +157,6 @@ describe('credential endpoints are rate limited separately', () => {
 });
 
 describe('loginChallengeGate — rung 3 on the block budget too', () => {
-    afterEach(() => {
-        jest.resetModules();
-    });
-
     it('arms on failures spread over many accounts from one block: credential stuffing', async () => {
         setEnvironment({ NODE_ANTIBOT_PROVIDER: 'turnstile' });
         const { credentialLimiters, loginChallengeGate } = await withReloadedRateLimits(
@@ -194,10 +188,6 @@ describe('loginChallengeGate — rung 3 on the block budget too', () => {
 });
 
 describe('loginChallengeGate — rung 3 only once the identity budget is mostly spent', () => {
-    afterEach(() => {
-        jest.resetModules();
-    });
-
     it('never engages while no provider is selected, budget spent or not', async () => {
         setEnvironment({ NODE_ANTIBOT_PROVIDER: undefined });
         const app = await appWithBudget(4);

@@ -38,8 +38,6 @@ const asAccount: RequestHandler = (request, _response, next) => {
 };
 
 describe('signedInCredentialLimiters on an authenticated route', () => {
-    afterEach(() => jest.resetModules());
-
     it('spends one budget per ACCOUNT, however many address blocks the guesses come from', async () => {
         const signedInCredentialLimiters = await withAccountRateLimits(
             {
@@ -66,8 +64,6 @@ describe('signedInCredentialLimiters on an authenticated route', () => {
 });
 
 describe('credentialLimiters on a public route', () => {
-    afterEach(() => jest.resetModules());
-
     it('spends the budget of the account a signed-in caller NAMES, not their own', async () => {
         const credentialLimiters = await withAccountRateLimits(
             {
@@ -174,8 +170,6 @@ const smallAddressLimiters = () =>
     );
 
 describe('credentialLimiters and a failure that redirects', () => {
-    afterEach(() => jest.resetModules());
-
     it('spends the address budget when the handler flags the failure', async () => {
         const app = redirectingApp(true, await smallAddressLimiters());
         const attempt = () => statusOf(supertest(app).get('/route'));
@@ -194,8 +188,6 @@ describe('credentialLimiters and a failure that redirects', () => {
 });
 
 describe('signupLimiters', () => {
-    afterEach(() => jest.resetModules());
-
     it('spends the identity budget on a SUCCESSFUL signup, unlike credentialLimiters', async () => {
         const signupLimiters = await withAccountRateLimits(
             {
@@ -238,8 +230,6 @@ describe('signupLimiters', () => {
 });
 
 describe('resetRequestLimiters', () => {
-    afterEach(() => jest.resetModules());
-
     it('spends the identity budget on the 200 postResetRequest always answers', async () => {
         /**
          * Standing in for `postResetRequest`'s indistinguishable-response design: every attempt,
@@ -264,8 +254,6 @@ describe('resetRequestLimiters', () => {
 });
 
 describe('address-block keying', () => {
-    afterEach(() => jest.resetModules());
-
     it('shares one budget across different IPv4 addresses in the same /24', async () => {
         const signupLimiters = await withAccountRateLimits(
             {
@@ -314,8 +302,6 @@ describe('address-block keying', () => {
 });
 
 describe('passwordCheckLimiters', () => {
-    afterEach(() => jest.resetModules());
-
     it('spends one block budget across addresses of the same /24, while each address stays under its own', async () => {
         const passwordCheckLimiters = await withAccountRateLimits(
             {
@@ -338,8 +324,6 @@ describe('passwordCheckLimiters', () => {
 });
 
 describe('mfaChallengeLimiter', () => {
-    afterEach(() => jest.resetModules());
-
     it('refuses the 6th guess against one live challenge', async () => {
         const mfaChallengeLimiter = await withAccountRateLimits(
             { NODE_MFA_CHALLENGE_MAX: '5' },

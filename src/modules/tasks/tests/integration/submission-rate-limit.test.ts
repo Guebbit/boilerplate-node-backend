@@ -26,8 +26,6 @@ const submissionLimiterWithBudget = (limit: number) =>
     );
 
 describe('submissionLimiter', () => {
-    afterEach(() => jest.resetModules());
-
     it('spends the budget on a SUCCESSFUL request, unlike the credential budgets', async () => {
         const submissionLimiter = await submissionLimiterWithBudget(3);
 
@@ -72,8 +70,18 @@ describe('submissionLimiter', () => {
      * made.
      */
     it('logs every refusal, since nothing downstream will', async () => {
-        const submissionLimiter = await submissionLimiterWithBudget(1);
-        const { logger } = await import('@infrastructure/adapters/logger');
+        const { submissionLimiter, logger } = await withReloadedRateLimits(
+            async () => ({
+                limits: await import('@modules/tasks/rate-limits'),
+                // The copy the limiter itself writes its refusal to.
+                loggerModule: await import('@infrastructure/adapters/logger')
+            }),
+            { NODE_SUBMISSION_RATE_LIMIT_MAX: '1' },
+            ({ limits, loggerModule }) => ({
+                submissionLimiter: limits.submissionLimiter,
+                logger: loggerModule.logger
+            })
+        );
         const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
 
         const limited = express();
