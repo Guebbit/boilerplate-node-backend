@@ -851,7 +851,7 @@ services:
         # The same image as `database` (compose.yaml). The two production-only Mongo services share this
         # one spelling (`restore-drill-db` aliases it); they cannot move to the base file, where
         # development would start them.
-        image: &mongo-image docker.io/library/mongo:9.0.4@sha256:452bdaf2127b8ff851e31410a267809b9829eded219979f2210e7c7efb85a058
+        image: &mongo-image docker.io/library/mongo:9.0.8@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
         restart: 'no'
         profiles: [bundled]
         <<: *data-hardening
@@ -961,7 +961,7 @@ services:
     queue:
         logging: *logging
         networks: [default]
-        image: docker.io/library/rabbitmq:4-alpine@sha256:2cb43283d8bbd3caa6c0f0dc00e96c8de772df33df7fd8af6aee4d605aeb8ada
+        image: docker.io/library/rabbitmq:4-alpine@sha256:3dbd31cb9e4d45dac44de7b73cc45b848028494e98bcab71477386cbd4dc7f56
         restart: unless-stopped
         # Started only when `COMPOSE_PROFILES` includes `bundled` — see the note above `x-app-env`.
         profiles: [bundled]
@@ -1354,7 +1354,7 @@ services:
     node-exporter:
         logging: *logging
         networks: [default]
-        image: docker.io/prom/node-exporter:v1.12.1@sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0
+        image: docker.io/prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
         restart: unless-stopped
         profiles: [monitoring]
         <<: *monitoring-hardening

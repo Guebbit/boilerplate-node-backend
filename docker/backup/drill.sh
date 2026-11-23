@@ -29,7 +29,7 @@ BUILT_IMAGE=""
 MONGO_IMAGE="$(sed -n -E "s/^ +image: (docker.io\/library\/mongo:[^@ ]+@sha256:[0-9a-f]+).*/\1/p" compose.yaml | head -1)"
 POSTGRES_IMAGE="$(sed -n -E 's/^x-zammad-postgres-image: &zammad-postgres-image (.+)$/\1/p' compose.production.yaml)"
 RCLONE_IMAGE="$(sed -n -E 's/^ +image: (docker.io\/rclone\/rclone:[^ ]+).*/\1/p' compose.backup-server.yaml | head -1)"
-GATUS_IMAGE="${BACKUP_DRILL_GATUS_IMAGE:-docker.io/twinproduction/gatus:v5.37.0}"
+GATUS_IMAGE="${BACKUP_DRILL_GATUS_IMAGE:-docker.io/twinproduction/gatus:v5.38.0}"
 PASS=0
 # Extra `docker run` flags for `backup_image` (none by default).
 EXTRA=()

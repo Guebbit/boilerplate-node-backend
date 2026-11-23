@@ -9,7 +9,8 @@ name: Image scan (SBOM + vulnerabilities)
 #   backup      the production `backup` service: `docker/Dockerfile.backup`
 #   docs        the documentation site (nginx): `docker/Dockerfile`, target `docs`
 #   third-party every pinned `image: name:tag@sha256:…` in `compose.yaml`, `compose.production.yaml`,
-#               `compose.backup-server.yaml` and `k8s/base` (the `third-party` job, report-only for now)
+#               `compose.backup-server.yaml` and `k8s/base` (the `third-party` job: a gate per image on
+#               the Monday run, except the images listed in `.github/grype/third-party-report-only.txt`)
 # Not scanned: the `dev` target, and `compose.override.yaml` (the dev stack, not shipped). `dev` is
 # what `container-gate` tests and what the dev stack runs; no production file uses it.
 #
@@ -186,7 +187,8 @@ jobs:
     # Every image `compose.yaml`, `compose.production.yaml`, `compose.backup-server.yaml` and `k8s/base` pull
     # by digest (never `compose.override.yaml`: the dev stack): the list is read from the tier's own files, so a new pin is scanned without touching this workflow. Output: one matrix entry
     # per tier and image, for the `third-party` job below. Images without a digest (`${APP_IMAGE}`,
-    # `${BACKUP_IMAGE}`) are our own and are scanned above.
+    # `${BACKUP_IMAGE}`) are our own and are scanned above. Each entry also carries `gate`: false for an
+    # image listed in `.github/grype/third-party-report-only.txt`, true for every other.
     third-party-list:
         runs-on: ubuntu-latest
         timeout-minutes: 5
@@ -218,18 +220,32 @@ jobs:
                     done \
                       | grep -oE '[a-z0-9./_-]+/[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}' \
                       | sort -u > images.txt || true
+                    # The tier's own list of images that only report; none when the file is not there yet.
+                    git show "$rev:.github/grype/third-party-report-only.txt" 2>/dev/null > report-only.txt || true
+                    until=$(sed -n 's/^# report-only-until: //p' report-only.txt)
+                    if [ -s report-only.txt ]; then
+                      test -n "$until" || { echo "::error::no report-only-until date in the report-only list of $tier" >&2; exit 1; }
+                      if [ "$(date -u +%F)" \> "$until" ]; then
+                        echo "::error::the report-only list of $tier expired on $until: re-scan, drop what is fixed, or renew the date on purpose" >&2
+                        exit 1
+                      fi
+                    fi
+                    sed -n -E 's/^([^# ]+) .*/\1/p' report-only.txt > report-only-repos.txt
                     while read -r image; do
                       slug=$(echo "${image%%@*}" | sed -E 's|.*/||; s|:|-|')
-                      entries="$entries{\"tier\":\"$tier\",\"image\":\"$image\",\"slug\":\"$slug\"},"
+                      gate=true
+                      if grep -qxF "${image%%:*}" report-only-repos.txt; then gate=false; fi
+                      entries="$entries{\"tier\":\"$tier\",\"image\":\"$image\",\"slug\":\"$slug\",\"gate\":$gate},"
                     done < images.txt
                   done
                   echo "matrix=[${entries%,}]" >> "$GITHUB_OUTPUT"
 
-    # REPORT-ONLY, for now. Every pin here is an upstream image we do not build, so a finding is
-    # closed by bumping its digest (Dependabot's docker ecosystem), not by a change to a Dockerfile,
-    # and today most of them carry fixable findings. Once the pins are clean this becomes a gate like
-    # `build-and-scan`: `fail-build: true` and `only-fixed: true` on the schedule, and it joins
-    # `image-scan-notify`'s `needs`. docs/operate/deployment-hardening.md#what-the-scan-covers
+    # A gate per image: on the Monday run `fail-build` is true for every cell whose `gate` is true, and
+    # `only-fixed` keeps it to findings a bump of the pin can close. An image with a fixable high
+    # finding that upstream has not shipped yet is named, with its reason, in
+    # `.github/grype/third-party-report-only.txt`: its cell still scans and reports. A finding here is
+    # closed by bumping the digest (Dependabot's docker ecosystems), not by a Dockerfile change.
+    # docs/operate/deployment-hardening.md#what-the-scan-covers
     third-party:
         needs: [third-party-list]
         if: needs.third-party-list.outputs.matrix != '[]'
@@ -257,7 +273,7 @@ jobs:
               uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
               with:
                   image: registry:${{ matrix.image }}
-                  fail-build: false
+                  fail-build: ${{ github.event_name == 'schedule' && matrix.gate }}
                   severity-cutoff: high
                   only-fixed: true
                   output-format: table
@@ -310,7 +326,7 @@ jobs:
         # Only the scheduled run gates, so only it speaks. One issue, updated in place; shares
         # `notify-failure` with `mutation.yml`. Separate from the build job on purpose: this one
         # holds `issues: write`, that one runs a Docker build.
-        needs: [build-and-scan]
+        needs: [build-and-scan, third-party-list, third-party]
         if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
         runs-on: ubuntu-latest
         timeout-minutes: 5
@@ -342,13 +358,25 @@ jobs:
                           run_id: context.runId,
                           per_page: 100
                       });
-                      const failed = data.jobs.filter((job) => job.name.startsWith('build-and-scan (') && job.conclusion === 'failure');
-                      const cell = (job) => job.name.slice('build-and-scan ('.length, -1).split(', ').slice(0, 2).join(' / ');
+                      // The two jobs that gate: `build-and-scan (<tier>, <image>)` and, per pinned third-party image,
+                      // `third-party (<tier>, <image ref>, <slug>, <gate>)`. Each names its scan step differently.
+                      const gating = { 'build-and-scan': 'Scan the SBOM with Grype', 'third-party': 'Scan ' };
+                      const kind = (job) => Object.keys(gating).find((name) => job.name.startsWith(`${name} (`));
+                      const failed = data.jobs.filter((job) => kind(job) !== undefined && job.conclusion === 'failure');
+                      const cell = (job) => {
+                          const parts = job.name.slice(kind(job).length + 2, -1).split(', ');
+                          return kind(job) === 'build-and-scan' ? parts.slice(0, 2).join(' / ') : `${parts[0]} / ${parts[2]}`;
+                      };
                       const onlyTheScan = (job) =>
-                          job.steps.filter((step) => step.conclusion === 'failure').every((step) => step.name === 'Scan the SBOM with Grype');
+                          job.steps.filter((step) => step.conclusion === 'failure').every((step) => step.name.startsWith(gating[kind(job)]) && !step.name.includes('(SARIF)'));
                       const list = (title, jobs) => (jobs.length ? [title, ...jobs.map((job) => `- ${cell(job)}`)].join('\n') : '');
                       core.setOutput('findings', list('Cells with a fixable high finding (tier / image):', failed.filter(onlyTheScan)));
-                      core.setOutput('errors', list('Cells that failed to build or scan (tier / image):', failed.filter((job) => !onlyTheScan(job))));
+                      // The job that lists the images: when it fails (an expired or undated report-only list), every `third-party` cell is skipped, not failed.
+                      const listFailed = data.jobs.some((job) => job.name === 'third-party-list' && job.conclusion === 'failure')
+                          ? 'third-party-list: report-only list expired or unreadable'
+                          : '';
+                      const scanErrors = list('Cells that failed to build or scan (tier / image):', failed.filter((job) => !onlyTheScan(job)));
+                      core.setOutput('errors', [scanErrors, listFailed].filter((part) => part !== '').join('\n\n'));
 
             - name: Open or update the image-scan issue
               if: steps.cells.outputs.findings != ''

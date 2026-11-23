@@ -4,7 +4,7 @@
 # `amtool config routes test`; then runs a real daemon to see what it inhibits. Runs inside the Alertmanager image (it carries amtool and busybox):
 #
 #   docker run --rm --entrypoint sh -v "$PWD/docker/observability:/obs:ro" \
-#     prom/alertmanager:v0.34.2 /obs/alertmanager-routes-test.sh
+#     prom/alertmanager:v0.35.0 /obs/alertmanager-routes-test.sh
 #
 # https://github.com/prometheus/alertmanager#amtool
 

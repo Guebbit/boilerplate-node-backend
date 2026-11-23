@@ -119,6 +119,40 @@ updates:
                   - minor
                   - patch
 
+    # Images in the Kubernetes manifests. Dependabot's docker ecosystem reads every `*.yaml` of each
+    # listed directory (not its children) and takes every `image:` string it finds, so the base
+    # workloads and the kind rig's node image (`kind-cluster.yaml`, `nodes[].image`) are both seen.
+    # Compose images are `/`'s job above: the two never share a directory.
+    # https://github.com/dependabot/dependabot-core/blob/main/docker/lib/dependabot/docker/file_parser.rb
+    - package-ecosystem: docker
+      directories:
+          - /k8s/base
+          - /k8s/overlays/*
+      schedule:
+          interval: weekly
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
+      cooldown:
+          default-days: 7
+      ignore:
+          # Mongo's patch PR comes from the compose entry above, which carries `package.json` too.
+          # Move `k8s/base/mongo.yaml` by hand in that PR: tests/cross-cutting/mongo-version-pin.test.ts
+          # keeps the three in step, and a second Dependabot PR would stay red on its own.
+          - dependency-name: '*mongo'
+          # The kind node image must match the kind CLI `k8s/rig.sh` runs: bump the two together by hand.
+          - dependency-name: '*kindest/node'
+            update-types:
+                - version-update:semver-minor
+                - version-update:semver-major
+      groups:
+          k8s-images:
+              applies-to: version-updates
+              update-types:
+                  - minor
+                  - patch
+
     # ---- tier `core`: the same entries, aimed at that branch ----
 
     - package-ecosystem: npm
@@ -239,6 +273,41 @@ updates:
                   - minor
                   - patch
 
+    # Images in the Kubernetes manifests. Dependabot's docker ecosystem reads every `*.yaml` of each
+    # listed directory (not its children) and takes every `image:` string it finds, so the base
+    # workloads and the kind rig's node image (`kind-cluster.yaml`, `nodes[].image`) are both seen.
+    # Compose images are `/`'s job above: the two never share a directory.
+    # https://github.com/dependabot/dependabot-core/blob/main/docker/lib/dependabot/docker/file_parser.rb
+    - package-ecosystem: docker
+      directories:
+          - /k8s/base
+          - /k8s/overlays/*
+      target-branch: core
+      schedule:
+          interval: weekly
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
+      cooldown:
+          default-days: 7
+      ignore:
+          # Mongo's patch PR comes from the compose entry above, which carries `package.json` too.
+          # Move `k8s/base/mongo.yaml` by hand in that PR: tests/cross-cutting/mongo-version-pin.test.ts
+          # keeps the three in step, and a second Dependabot PR would stay red on its own.
+          - dependency-name: '*mongo'
+          # The kind node image must match the kind CLI `k8s/rig.sh` runs: bump the two together by hand.
+          - dependency-name: '*kindest/node'
+            update-types:
+                - version-update:semver-minor
+                - version-update:semver-major
+      groups:
+          k8s-images:
+              applies-to: version-updates
+              update-types:
+                  - minor
+                  - patch
+
     # ---- tier `demo-shop`: the same entries, aimed at that branch ----
 
     - package-ecosystem: npm
@@ -355,6 +424,41 @@ updates:
               # Its own PR, so mongo's red patch PR does not hold the other image bumps back.
               exclude-patterns:
                   - '*mongo'
+              update-types:
+                  - minor
+                  - patch
+
+    # Images in the Kubernetes manifests. Dependabot's docker ecosystem reads every `*.yaml` of each
+    # listed directory (not its children) and takes every `image:` string it finds, so the base
+    # workloads and the kind rig's node image (`kind-cluster.yaml`, `nodes[].image`) are both seen.
+    # Compose images are `/`'s job above: the two never share a directory.
+    # https://github.com/dependabot/dependabot-core/blob/main/docker/lib/dependabot/docker/file_parser.rb
+    - package-ecosystem: docker
+      directories:
+          - /k8s/base
+          - /k8s/overlays/*
+      target-branch: demo-shop
+      schedule:
+          interval: weekly
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
+      cooldown:
+          default-days: 7
+      ignore:
+          # Mongo's patch PR comes from the compose entry above, which carries `package.json` too.
+          # Move `k8s/base/mongo.yaml` by hand in that PR: tests/cross-cutting/mongo-version-pin.test.ts
+          # keeps the three in step, and a second Dependabot PR would stay red on its own.
+          - dependency-name: '*mongo'
+          # The kind node image must match the kind CLI `k8s/rig.sh` runs: bump the two together by hand.
+          - dependency-name: '*kindest/node'
+            update-types:
+                - version-update:semver-minor
+                - version-update:semver-major
+      groups:
+          k8s-images:
+              applies-to: version-updates
               update-types:
                   - minor
                   - patch

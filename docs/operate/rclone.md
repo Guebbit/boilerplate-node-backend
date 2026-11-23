@@ -15,7 +15,7 @@ which speaks restic's REST protocol over a folder on disk. It is the server half
 | Fact        | Value                                                                        |
 | ----------- | ---------------------------------------------------------------------------- |
 | Licence     | MIT                                                                          |
-| Pinned      | 1.75.2 (released 2026-10-09), the `docker.io/rclone/rclone` image, by digest |
+| Pinned      | 1.76.0 (released 2026-11-06), the `docker.io/rclone/rclone` image, by digest |
 | Maintenance | very active: frequent releases, a large contributor base                     |
 
 ## Why it was chosen

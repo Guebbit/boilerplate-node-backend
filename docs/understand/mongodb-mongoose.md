@@ -22,12 +22,12 @@ That means the persistence example is document-oriented, not SQL-oriented.
 
 ## Pinned server version
 
-MongoDB is pinned to exactly **9.0.4** everywhere: the compose images (by multi-arch index digest),
-`config.mongodbMemoryServer.version` in `package.json`, which the CI apt install
-(`.github/actions/setup`) reads. The boot check and the backup drill take their image from the
-production compose.
+MongoDB is pinned to exactly **9.0.8** everywhere: the compose images and the Kubernetes base
+(`k8s/base/mongo.yaml`, by multi-arch index digest), `config.mongodbMemoryServer.version` in
+`package.json`, which the CI apt install (`.github/actions/setup`) reads. The boot check and the
+backup drill take their image from the production compose.
 
-Why 9.0.4 and not an 8.x:
+Why 9.0 (4 or later) and not an 8.x:
 
 - 8.0.30+, 8.3.9+ and 9.0 refuse to start on Linux kernels 6.19 to 7.0.13 (a tcmalloc/rseq kernel bug).
 - Ubuntu kernels read `7.0.0-N`, so the exemption for the fixed 7.0.14 misfires
@@ -38,7 +38,7 @@ Why 9.0.4 and not an 8.x:
 
 Dependabot proposes MongoDB patch bumps only (9.0.x): minors are short-lived, so it ignores them.
 It gives mongo its own PR, and the PR stays red until `config.mongodbMemoryServer.version` is bumped
-in it too. `tests/cross-cutting/mongo-version-pin.test.ts` compares every compose `mongo` tag with
+in it too. `tests/cross-cutting/mongo-version-pin.test.ts` compares every compose and Kubernetes `mongo` tag with
 that pin, so a new patch is tested before it lands. The `mongo` line stays literal (no YAML anchor)
 so Dependabot's rewrite sees it.
 

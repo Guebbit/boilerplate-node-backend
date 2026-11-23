@@ -348,9 +348,9 @@ jobs:
             contents: read
         services:
             redis:
-                # The image `compose.yaml` pins for `cache` and `limits` (redis:8-alpine): the replicas
+                # The image `compose.yaml` pins for `cache` and `limits` (redis:8.10.3-alpine): the replicas
                 # suite must run on the Redis that dev and production run. Move both together.
-                image: docker.io/library/redis:8-alpine@sha256:3811787313eba226a2ef38658c6ccb91cd5e110edc89c37767de373120a0e5a0
+                image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
                 ports:
                     - 6379:6379
                 options: >-
@@ -386,7 +386,7 @@ jobs:
             rabbitmq:
                 # rabbitmq:4-management — the management plugin is what the suite reads queue
                 # arguments back through and closes a connection with.
-                image: rabbitmq@sha256:6ec83ef56205ce7cc6f8a762f28fdeeab50f52e8f79becbac5a3a4c7293a379a
+                image: rabbitmq@sha256:61f90c401a5b5ed2486771973ea92ad66046471eacab9c9149f1a6e091c91677
                 ports:
                     - 5672:5672
                     - 15672:15672

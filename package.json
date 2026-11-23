@@ -236,7 +236,7 @@
     },
     "config": {
         "mongodbMemoryServer": {
-            "version": "9.0.4"
+            "version": "9.0.8"
         }
     },
     "allowScripts": {

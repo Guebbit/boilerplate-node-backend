@@ -1,0 +1,22 @@
+# Third-party images whose fixable high findings the weekly scan REPORTS but does not fail on.
+# Every other pinned image in compose.yaml, compose.production.yaml, compose.backup-server.yaml and
+# k8s/base is a gate: a fixable high finding turns its `third-party` cell red on the Monday run.
+#
+# Format: `<repository without tag>   <why, and what closes it>`, one per line. The repository is
+# the pinned `image:` up to the tag. The scan scans the digest, so a bump of the pin is what
+# re-checks it; drop the line when the bumped image comes back clean.
+#
+# The scan fails once `report-only-until` has passed: re-scan, drop what is fixed, renew the date
+# on purpose. grype has no expiry of its own.
+# report-only-until: 2026-12-07
+#
+# Alpine rebuilds: openssl 3.5.9-r1 and zlib 1.4-r0 are out in Alpine; the official images below
+# still carry 3.5.9-r0 / 1.3.2-r1 and are rebuilt by their maintainers, not by us.
+docker.io/library/memcached      Alpine openssl 3.5.9-r1, zlib 1.4-r0 not yet in the official image
+docker.io/library/postgres       Alpine openssl 3.5.9-r1 and libxml2 2.13.9-r3 not yet in the official image
+docker.io/library/redis          Alpine zlib 1.4-r0 not yet in the official image
+docker.io/library/rabbitmq       Alpine openssl 3.5.9-r1 / zlib 1.4-r0 not yet in the official image; Erlang's bundled openssl 3.5.9 waits for 3.5.10
+docker.io/rclone/rclone          Alpine openssl 3.5.9-r1 / zlib 1.4-r0 not yet in the 1.76.0 image; the next rclone release rebuilds it
+docker.io/library/mongo          js-yaml 3.13.1 inside mongosh in the official image; waits for a mongosh release
+docker.io/prom/prometheus        v2.55.1 is an end-of-line release (Go 1.23 and old x/net, grpc); fixed by the v3.13 LTS move, lane 222
+ghcr.io/zammad/zammad            Debian libc6 and krb5 point updates not yet in the 7.2.3-0017 image; tracked in issue #249

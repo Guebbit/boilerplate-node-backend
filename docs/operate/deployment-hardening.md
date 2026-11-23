@@ -124,14 +124,14 @@ above; like the scan, it should **alert rather than gate** — a missing signatu
 
 ### What the scan covers
 
-| Image                     | Source                                                                                                                                                                               | Scan                                     |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `runtime`                 | `docker/Dockerfile`, target `runtime`                                                                                                                                                | gate                                     |
-| `runtime-chromium`        | `docker/Dockerfile`, target `runtime`, `INSTALL_CHROMIUM=true`: what production builds for PDFs                                                                                      | gate                                     |
-| `backup`                  | `docker/Dockerfile.backup`                                                                                                                                                           | gate                                     |
-| `docs`                    | `docker/Dockerfile`, target `docs`                                                                                                                                                   | gate                                     |
-| Pinned third-party images | every `image: name:tag@sha256:…` in `compose.yaml`, `compose.production.yaml`, `compose.backup-server.yaml` and `k8s/base` (not `compose.override.yaml`: the dev stack, not shipped) | report only (Security tab, step summary) |
-| `dev`                     | `docker/Dockerfile`, target `dev`                                                                                                                                                    | not scanned: no production file uses it  |
+| Image                     | Source                                                                                                                                                                               | Scan                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| `runtime`                 | `docker/Dockerfile`, target `runtime`                                                                                                                                                | gate                                        |
+| `runtime-chromium`        | `docker/Dockerfile`, target `runtime`, `INSTALL_CHROMIUM=true`: what production builds for PDFs                                                                                      | gate                                        |
+| `backup`                  | `docker/Dockerfile.backup`                                                                                                                                                           | gate                                        |
+| `docs`                    | `docker/Dockerfile`, target `docs`                                                                                                                                                   | gate                                        |
+| Pinned third-party images | every `image: name:tag@sha256:…` in `compose.yaml`, `compose.production.yaml`, `compose.backup-server.yaml` and `k8s/base` (not `compose.override.yaml`: the dev stack, not shipped) | gate per image; the listed ones report only |
+| `dev`                     | `docker/Dockerfile`, target `dev`                                                                                                                                                    | not scanned: no production file uses it     |
 
 A red weekly run opens an issue and comments on it every Monday, listing the failed cells (tier and
 image). A cell that failed to build or scan files under a different title from one that found a
@@ -145,8 +145,22 @@ that file passes. The Security tab still shows every finding.
 CI scans a rebuild from the same sources, not the bytes a deploy host builds itself (the no-registry
 path of `docker/deploy.sh`); only a registry-pushed digest is the very image that runs.
 
-The third-party job is report-only because a finding there is closed by bumping an upstream
-digest, not by a change to a Dockerfile of ours. It becomes a gate once the pins scan clean.
+The third-party job gates per image. A finding there is closed by bumping an upstream digest, not by
+a change to a Dockerfile of ours, so an image whose fixed version upstream has not shipped yet is
+named, with its reason, in `.github/grype/third-party-report-only.txt`. Its cell still scans and
+reports to the Security tab and the step summary; every other image fails its cell on a fixable
+`high` finding, and the weekly issue lists the cell. The list carries a `report-only-until` date: a
+list that has run past it fails the job instead of staying quiet. A bump that scans clean is a
+line to delete from the list.
+
+The bump PRs come from Dependabot, in three entries per tier: `docker-compose` for the compose files,
+`docker` for the Dockerfiles, and `docker` for `/k8s/base` and `/k8s/overlays/*`. The last one reads
+every `*.yaml` of those folders and takes every `image:` string, so the kind rig's node image
+(`kind-cluster.yaml`) is covered too. Two things are left to hand: mongo, whose patch PR comes from
+the compose entry and moves `k8s/base/mongo.yaml` and `package.json` with it
+(`tests/cross-cutting/mongo-version-pin.test.ts` keeps the three in step), and a `kindest/node`
+minor or major, which must match the kind CLI `k8s/rig.sh` runs. A pin the compose files and
+`k8s/base` share otherwise lands as one PR per entry: move the other by hand.
 
 ## Edge rate limiting and WAF
 

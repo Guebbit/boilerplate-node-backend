@@ -142,7 +142,7 @@ docker run -d --name gatus --restart unless-stopped \
   -p 8080:8080 \
   -v "$PWD/gatus/config.yaml:/config/config.yaml:ro" \
   -v gatus-data:/data \
-  twinproduction/gatus:v5.37.0
+  twinproduction/gatus:v5.38.0
 ```
 
 Put it behind TLS (Caddy or Traefik on that machine) before opening port 8080: the heartbeat token travels
