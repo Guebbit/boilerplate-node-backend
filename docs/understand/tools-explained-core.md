@@ -150,7 +150,7 @@ The core stack and the data layer, tool by tool.
 
 **Problem it solves.** A database dump taken every hour is mostly the same bytes as the last one. A tool that stores each dump whole fills a disk in a week; a tool that stores them unencrypted turns a stolen bucket into a breach. restic cuts the stream into chunks, stores each chunk once, and encrypts on the client, so the storage only ever sees ciphertext and hourly backups cost what changed.
 
-**In this repo.** The `backup` container (`backup` compose profile) streams `mongodump --oplog` into restic with no gzip, backs up the uploads and the mail spool, and applies the keep knobs. The restore drill reads the same repository back. Pinned at 0.19.1; BSD-2-Clause.
+**In this repo.** The `backup` container (`backup` compose profile) streams `mongodump --oplog` into restic with no gzip, backs up the uploads and the mail spool, and applies the keep knobs. The restore drill reads the same repository back. Pinned at 0.20.0; BSD-2-Clause.
 
 → [Backups](../operate/backups.md) · [restic](../operate/restic.md) · [MongoDB Database Tools](../operate/mongodb-database-tools.md)
 
