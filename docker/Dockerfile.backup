@@ -11,17 +11,34 @@
 # Why Ubuntu: MongoDB ships its Database Tools as glibc builds for Debian/Ubuntu/RHEL on amd64,
 # and arm64 only for Ubuntu 24.04. Alpine has no official build.
 #
-# Every download is pinned by SHA-256 per architecture; a mismatch fails the build.
+# Every download is pinned by SHA-256 per architecture, and supercronic by the SHA-256 of its source; a mismatch fails the build.
 # docs/operate/backups.md#the-tools lists each tool, its licence and why it was chosen.
 #
 # Build: docker build -f docker/Dockerfile.backup -t boilerplate-backup:latest .
+
+# supercronic, built from source: the upstream release binaries embed the Go standard library they
+# were compiled with, and that one carries fixable CVEs. Same pin and recipe as the `supercronic`
+# stage of `docker/Dockerfile`, which is the one to read for the reasons; bump both together.
+# Drop this stage once a supercronic release is built with Go 1.27.4 or newer.
+FROM docker.io/library/golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS supercronic
+
+ARG SUPERCRONIC_VERSION=v0.2.51
+ARG SUPERCRONIC_SOURCE_SHA256=0aa17d5a4ace02fb744bc8336781250835e1d0b215737765de9c08b1d560b69e
+
+# Download, verify the source tarball's SHA-256, build a static binary (CGO off: it runs on Ubuntu).
+WORKDIR /src
+RUN set -eu; \
+    wget -q -O /tmp/supercronic.tar.gz "https://github.com/aptible/supercronic/archive/refs/tags/${SUPERCRONIC_VERSION}.tar.gz"; \
+    echo "${SUPERCRONIC_SOURCE_SHA256}  /tmp/supercronic.tar.gz" > /tmp/supercronic.sha256; \
+    sha256sum -c /tmp/supercronic.sha256; \
+    tar -xzf /tmp/supercronic.tar.gz -C /src --strip-components=1; \
+    GOTOOLCHAIN=local CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.Version=${SUPERCRONIC_VERSION}" -o /usr/local/bin/supercronic .
 
 FROM docker.io/library/ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55
 
 # Release versions, bumped together with the digests below.
 ARG RESTIC_VERSION=0.19.1
 ARG MONGO_TOOLS_VERSION=100.19.1
-ARG SUPERCRONIC_VERSION=v0.2.51
 # SHA-256 of the PGDG repository signing key (the key file itself, not a fingerprint).
 ARG PGDG_KEY_SHA256=0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
 
@@ -74,17 +91,8 @@ RUN set -eu; \
         "/tmp/mongodb-database-tools-ubuntu2404-${asset}-${MONGO_TOOLS_VERSION}/bin/mongorestore" /usr/local/bin/; \
     rm -rf /tmp/tools.tgz /tmp/mongodb-database-tools-*
 
-# supercronic, the same scheduler the `cron` service runs (docker/install-supercronic.mjs, MIT).
-# Digests are the ones pinned there.
-RUN set -eu; \
-    case "$(dpkg --print-architecture)" in \
-        amd64) asset=amd64; sum=cc232108374e8e2b537045f2d5eaa1229f619db314c3ba6a14d38b35dc0aa123 ;; \
-        arm64) asset=arm64; sum=4ae22576a78223d8ccdf5f3b3660a5cbb5288416bf0ca96afc4a36d195932b94 ;; \
-        *) echo "no pinned supercronic for this architecture" >&2; exit 1 ;; \
-    esac; \
-    curl -fsSL -o /usr/local/bin/supercronic "https://github.com/aptible/supercronic/releases/download/${SUPERCRONIC_VERSION}/supercronic-linux-${asset}"; \
-    echo "${sum}  /usr/local/bin/supercronic" | sha256sum -c -; \
-    chmod 0755 /usr/local/bin/supercronic
+# supercronic, the same scheduler the `cron` service runs, from the `supercronic` stage above (MIT).
+COPY --from=supercronic /usr/local/bin/supercronic /usr/local/bin/supercronic
 
 # The scripts. `common.sh` is sourced by the others.
 COPY docker/backup/ /usr/local/lib/backup/

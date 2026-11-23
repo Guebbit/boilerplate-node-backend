@@ -173,7 +173,7 @@ services:
     # `scripts/run-script.ts` opens a connection, closes it on both paths, and sets a
     # non-zero exit code on failure.
     #
-    # supercronic, the same scheduler as production (`docker/install-supercronic.mjs`), reading
+    # supercronic, the same scheduler as production (the `supercronic` stage of `docker/Dockerfile`), reading
     # `docker/crontab`, which the repo bind mount already puts at `/app/docker/crontab`. A second
     # mount at `/app/crontab` would make the engine create an empty `crontab` in the host's repo root.
     #
