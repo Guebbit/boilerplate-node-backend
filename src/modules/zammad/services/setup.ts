@@ -277,6 +277,11 @@ export const ensureTicketFields = async (settings: ZammadSettings): Promise<Setu
         (existing ? report.updated : report.created).push(spec.name);
     }
 
+    report.settingsChanged = await ensureLastContactSetting(settings);
+    report.roleGranted = await ensureIntegrationRole(settings);
+
+    // LAST on purpose: the migration restarts Zammad's Puma, so any call after it races the
+    // restart and can get a 502 (nginx: connection refused).
     if (report.created.length > 0)
         await callZammad(
             settings,
@@ -285,9 +290,6 @@ export const ensureTicketFields = async (settings: ZammadSettings): Promise<Setu
             {},
             z.unknown()
         );
-
-    report.settingsChanged = await ensureLastContactSetting(settings);
-    report.roleGranted = await ensureIntegrationRole(settings);
 
     return report;
 };

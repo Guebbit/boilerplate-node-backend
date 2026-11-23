@@ -51,6 +51,27 @@ describe('setupTicketFields', () => {
         expect(zammad().attributes.size).toBe(5);
     });
 
+    it('sends the migration last, since it restarts Zammad and any later call races the restart', async () => {
+        await zammadService.setupTicketFields(zammad().token);
+
+        const paths = zammad().requests.map(({ path }) => path);
+        expect(paths.at(-1)).toBe('/object_manager_attributes_execute_migrations');
+        expect(paths.filter((path) => path.endsWith('execute_migrations'))).toHaveLength(1);
+    });
+
+    it('sends no migration when nothing was created', async () => {
+        await zammadService.setupTicketFields(zammad().token);
+        const before = zammad().requests.length;
+
+        await zammadService.setupTicketFields(zammad().token);
+
+        expect(
+            zammad()
+                .requests.slice(before)
+                .some(({ path }) => path.endsWith('execute_migrations'))
+        ).toBe(false);
+    });
+
     it('sets the last-contact behaviour to the customer reaction when Zammad holds its default', async () => {
         const report = await zammadService.setupTicketFields(zammad().token);
 
