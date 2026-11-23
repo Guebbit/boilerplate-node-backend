@@ -169,7 +169,7 @@ describe('assembleRoot', () => {
                 paths: ['/gadgets'],
                 tags: ['Widgets'],
                 declaredTags: [],
-                group: 'foundation'
+                group: 'core'
             };
 
             expect(groupsOf([borrower, owner])).toEqual([

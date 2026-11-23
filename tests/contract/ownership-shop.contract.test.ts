@@ -5,7 +5,7 @@
  * exactly like an id that does not exist.
  *
  * Its own file because `demo:remove` deletes every test that imports a shop module, and this one
- * does. The completeness check, the foundation families and the shared vocabulary are in
+ * does. The completeness check, the core families and the shared vocabulary are in
  * `ownership-contract.test.ts` and `@tests/ownership-sweep`; the lists are `@tests/owned-ids`.
  *
  * Customer A owns a paid, delivered, partly refunded order with its invoice, credit note,

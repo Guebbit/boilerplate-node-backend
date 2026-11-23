@@ -27,7 +27,7 @@ export interface DeclaredTag {
  * in its `module.yaml`. Also what the scaffolder writes into a new module's own tags.
  */
 export const TAG_FAMILY_OF_GROUP: Readonly<Record<string, string>> = {
-    foundation: 'Core',
+    core: 'Core',
     shop: 'Shop',
     example: 'Example'
 };

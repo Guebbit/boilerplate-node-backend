@@ -31,7 +31,7 @@ const read = (relative: string): string => readFileSync(path.join(root, relative
 const RULES = `groups:
     - name: api.rules
       rules:
-          # Kept: a foundation counter.
+          # Kept: a core counter.
           - alert: LoginFailures
             expr: increase(auth_login_total[5m]) > 0
             labels:
@@ -106,7 +106,7 @@ describe('stripAlertRules', () => {
             })
         ]);
         expect(read('docker/observability/prometheus.alert-rules.yaml')).toContain(
-            '# Kept: a foundation counter.'
+            '# Kept: a core counter.'
         );
         expect(read('docker/observability/prometheus.alert-rules.yaml')).not.toContain('Dropped:');
 

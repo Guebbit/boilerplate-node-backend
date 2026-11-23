@@ -229,10 +229,10 @@ three: an edge no import backed would be rejected as stale.
 
 ## Every module
 
-Grouped by `group` (declared in each module's own `module.yaml`): the **foundation** every
+Grouped by `group` (declared in each module's own `module.yaml`): the **core** every
 deployment keeps, then the **demo shop** that `npm run demo:remove` deletes. Which of the two a
 module is, is an enforced fact rather than a label —
-[Foundation and shop](../understand/strategic-ddd.md#4a-foundation-and-shop). The subdomain each one
+[Core and shop](../understand/strategic-ddd.md#4a-core-and-shop). The subdomain each one
 belongs to (core, supporting, generic) is the colouring of the map above, and is defined in
 [Strategic DDD](../understand/strategic-ddd.md).
 
@@ -244,7 +244,7 @@ appears here by declaring them.
 
 <!-- module-list:start -->
 
-### Foundation
+### Core
 
 Ships with every deployment, whatever the project becomes.
 
@@ -264,7 +264,7 @@ Ships with every deployment, whatever the project becomes.
 
 ### Demo shop
 
-The pet-supply e-commerce domain this boilerplate demos itself with. Nothing in the foundation may depend on it, and `npm run demo:remove` deletes it.
+The pet-supply e-commerce domain this boilerplate demos itself with. Nothing in the core may depend on it, and `npm run demo:remove` deletes it.
 
 - [`addresses`](./addresses.md) — The address book, its own module so the cart's checkout can reach it without importing account.
 - [`cart`](./cart.md) — One document per user, and checkout, the transaction the whole shop turns on. Deeper: [Checkout](./cart-checkout.md).

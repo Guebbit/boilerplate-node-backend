@@ -1,13 +1,13 @@
 /**
  * @module
- * Ownership sweep, foundation half: another customer's id, in the URL or in the body, answers
+ * Ownership sweep, core half: another customer's id, in the URL or in the body, answers
  * exactly like an id that does not exist (the IDOR row).
  *
  * Holds two things:
  *   completeness   every customer-reachable path, body and query id is in exactly one list of
  *                  `owned-ids.ts`, and every list entry is still derived. Whole app, derived
  *                  from the mounted routes and `openapi.yaml`, never written down.
- *   the sweep      the foundation families: login sessions and notifications.
+ *   the sweep      the core families: login sessions and notifications.
  *
  * Differs from `authorization-contract.test.ts`, which sweeps PERMISSIONS (does this role reach
  * this route). This file sweeps OWNERSHIP: a role that does reach it, aimed at someone else's row.
@@ -153,7 +153,7 @@ describe('every id a customer can send is classified (derived from the routes an
 });
 
 /** A's login session and A's notification, built the way a client would. */
-const seedFoundation = async () => {
+const seedCore = async () => {
     const victim = await authenticateAs('user');
     const sessions = await api().get('/account/sessions').set('Authorization', victim.bearer);
     const attacker = await authenticateAsRole('customer');
@@ -166,8 +166,8 @@ const seedFoundation = async () => {
     };
 };
 
-/** The cases of the foundation families, one per `OWNED_PATH` entry of `account` and `notifications`. */
-const foundationCases = (world: Awaited<ReturnType<typeof seedFoundation>>): OwnedCase[] => {
+/** The cases of the core families, one per `OWNED_PATH` entry of `account` and `notifications`. */
+const coreCases = (world: Awaited<ReturnType<typeof seedCore>>): OwnedCase[] => {
     const { attacker, sessionId, notificationId } = world;
     /** A path case: `key`'s method and `template`, aimed at `victimId` or at nothing. */
     const at = (key: string, template: string, victimId: string, body?: object): OwnedCase => ({
@@ -189,9 +189,9 @@ const foundationCases = (world: Awaited<ReturnType<typeof seedFoundation>>): Own
 };
 
 describe('another customer’s login session and notification answer like a missing one', () => {
-    it('refuses every foundation path id, and leaves the victim’s rows as they were', async () => {
-        const world = await seedFoundation();
-        const cases = foundationCases(world);
+    it('refuses every core path id, and leaves the victim’s rows as they were', async () => {
+        const world = await seedCore();
+        const cases = coreCases(world);
         const { bearer } = world.victim;
         const watch = () =>
             Promise.all([

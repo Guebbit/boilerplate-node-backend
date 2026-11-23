@@ -24,19 +24,25 @@ import { rateLimitsBlockSchema } from '../../src/infrastructure/config/shared-ru
 export const moduleDescriptorSchema = z
     .object({
         /** One sentence for the docs index and sidebar: what the domain is for. */
-        summary: z.string().min(1),
+        summary: z.string(),
 
         subdomain: z.enum(['core', 'supporting', 'generic']),
         /**
-         * Whether this module belongs to every deployment (`foundation`), is the demo shop's own
+         * Whether this module belongs to every deployment (`core`), is the demo shop's own
          * worked example (`shop`), or is the one `example` module that exists only to be copied.
-         * `.dependency-cruiser.cjs`'s `foundation-cannot-reach-shop` and `nothing-reaches-example`
+         * `.dependency-cruiser.cjs`'s `core-cannot-reach-shop` and `nothing-reaches-example`
          * rules read this, fail-closed: the line is enforced, not aspirational.
          *
-         * @see docs/understand/strategic-ddd.md#4a-foundation-and-shop
+         * @see docs/understand/strategic-ddd.md#4a-core-and-shop
          */
-        group: z.enum(['foundation', 'shop', 'example']),
+        group: z.enum(['core', 'shop', 'example']),
         dependsOn: z.array(z.string()),
+        /**
+         * Free-form labels, informational only: nothing reads them and nothing enforces them.
+         *
+         * @see docs/understand/modules.md#the-manifest
+         */
+        tags: z.array(z.string()).optional(),
         /**
          * The module's rate-limit budgets as data. `npm run regenerate` writes
          * `<module>/rate-limits.generated.ts` from it; `rate-limits.ts` adds the key and skip logic.

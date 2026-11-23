@@ -13,7 +13,7 @@ export interface ScaffoldOptions {
     name: string;
     /** Explicit record type name, when the naive singular of `name` is wrong. */
     entity?: string;
-    /** `foundation` survives `demo:remove`; `shop` is the demo shop's own. */
+    /** `core` survives `demo:remove`; `shop` is the demo shop's own. */
     group: Exclude<ModuleDescriptor['group'], 'example'>;
     /** One sentence for the docs index. */
     summary: string;
@@ -29,7 +29,7 @@ export const USAGE = [
     '',
     '  <name>            folder name: lower-case letters and hyphens, e.g. field-notes',
     '  --entity <Name>   record type name (default: the naive singular of <name>)',
-    '  --group <group>   foundation (default) or shop',
+    '  --group <group>   core (default) or shop',
     '  --summary <text>  one sentence for the docs index',
     '  --no-audit        emit no audit.ts and no audit action',
     '  --no-regenerate   write the files and stop before `regenerate --no-sync`'
@@ -82,9 +82,9 @@ export const parseArguments = (argv: readonly string[]): ScaffoldOptions | Parse
     if (entity !== undefined && !isValidEntityName(entity))
         return { error: `"${entity}" is not a PascalCase type name.` };
 
-    const group = flag('--group') ?? 'foundation';
-    if (group !== 'foundation' && group !== 'shop')
-        return { error: `--group is "foundation" or "shop", not "${group}".` };
+    const group = flag('--group') ?? 'core';
+    if (group !== 'core' && group !== 'shop')
+        return { error: `--group is "core" or "shop", not "${group}".` };
 
     return {
         name,

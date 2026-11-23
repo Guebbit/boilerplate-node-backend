@@ -10,7 +10,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { readAllModuleDescriptors } from '../docs/module-descriptor';
 
-/** The `module.yaml` groups `demo:remove` deletes: everything but `foundation`. */
+/** The `module.yaml` groups `demo:remove` deletes: everything but `core`. */
 const REMOVABLE_GROUPS: ReadonlySet<string> = new Set(['shop', 'example']);
 
 /**
@@ -19,7 +19,7 @@ const REMOVABLE_GROUPS: ReadonlySet<string> = new Set(['shop', 'example']);
  * create a note), so the strip takes it too.
  * @param repoRoot - the checkout root to read `src/modules/` from (a scratch copy, or the real one)
  *
- * @see docs/understand/strategic-ddd.md#4a-foundation-and-shop
+ * @see docs/understand/strategic-ddd.md#4a-core-and-shop
  */
 export const readDemoModuleNames = (repoRoot: string): string[] => {
     const modulesRoot = path.join(repoRoot, 'src', 'modules');

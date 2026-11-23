@@ -126,7 +126,7 @@ Three things in the flow above are decisions rather than mechanics:
   reset confirmation says the same ("reset it again and contact us").
 - **Security notices name the support address.** The password, second-factor, sign-in-method and
   email-change notices end with a footer that names `NODE_SUPPORT_EMAIL` (required, read from the
-  mail slice, which infrastructure owns, so the foundation can read it).
+  mail slice, which infrastructure owns, so the core can read it).
 
 Collision is checked twice, because the two checks catch different things. At **request time**,
 the requested address is compared against every account's `email` _and_ `pendingEmail`. At **swap

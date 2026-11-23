@@ -6,10 +6,10 @@
 import { isRefusal, parseArguments } from '../../../../scripts/scaffold/options';
 
 describe('parseArguments', () => {
-    it('defaults to a foundation module that audits and regenerates', () => {
+    it('defaults to a core module that audits and regenerates', () => {
         expect(parseArguments(['field-notes'])).toEqual({
             name: 'field-notes',
-            group: 'foundation',
+            group: 'core',
             summary: 'TODO: one sentence on what field-notes is for.',
             audit: true,
             regenerate: true
@@ -44,7 +44,7 @@ describe('parseArguments', () => {
         [['a', 'b'], /Unexpected argument "b"/],
         [['Bad_Name'], /not a usable module name/],
         [['notes', '--entity', 'lower'], /not a PascalCase/],
-        [['notes', '--group', 'other'], /"foundation" or "shop"/]
+        [['notes', '--group', 'other'], /"core" or "shop"/]
     ])('refuses %j', (argv, message) => {
         const result = parseArguments(argv);
 

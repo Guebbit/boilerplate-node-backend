@@ -4,14 +4,14 @@
  *
  * Feeds two readers that would otherwise be hand-kept lists of module names — the "Every module" section
  * of `docs/modules/start.md` and the `/modules/` sidebar in `docs/.vitepress/config.mts`. Both
- * group by `module.yaml#group` (foundation first, then the demo shop), so a new module appears in
+ * group by `module.yaml#group` (core first, then the demo shop), so a new module appears in
  * the right place by declaring its group and a summary, and nothing else.
  *
  * Pure apart from {@link readCatalog}, the one disk read, so a test can drive the rest with a
  * virtual module list.
  *
  * @see docs/modules/start.md#every-module
- * @see docs/understand/strategic-ddd.md#4a-foundation-and-shop
+ * @see docs/understand/strategic-ddd.md#4a-core-and-shop
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -30,7 +30,7 @@ export interface CatalogPage {
 export interface CatalogEntry {
     /** The module's folder name. */
     name: string;
-    /** Its tier: foundation, shop or example. */
+    /** Its tier: core, shop or example. */
     group: ModuleDescriptor['group'];
     /** Its DDD subdomain class. */
     subdomain: ModuleDescriptor['subdomain'];
@@ -47,14 +47,14 @@ const GROUPS: readonly {
     blurb: string;
 }[] = [
     {
-        group: 'foundation',
-        heading: 'Foundation',
+        group: 'core',
+        heading: 'Core',
         blurb: 'Ships with every deployment, whatever the project becomes.'
     },
     {
         group: 'shop',
         heading: 'Demo shop',
-        blurb: 'The pet-supply e-commerce domain this boilerplate demos itself with. Nothing in the foundation may depend on it, and `npm run demo:remove` deletes it.'
+        blurb: 'The pet-supply e-commerce domain this boilerplate demos itself with. Nothing in the core may depend on it, and `npm run demo:remove` deletes it.'
     },
     {
         group: 'example',

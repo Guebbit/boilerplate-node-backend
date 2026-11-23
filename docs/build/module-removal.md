@@ -137,7 +137,7 @@ invalidate the claim — and some of them are **supposed** to break:
   [the scenario registries](demo-profile.md#the-scenario-registries-are-generated).
 
 Writing a test that survives this is one rule: **a test that needs a module to say something says so
-in its imports, and a foundation test never borrows one as sample data.** A test about a foundation
+in its imports, and a core test never borrows one as sample data.** A test about a core
 module that also has shop cases keeps those cases in a file of their own (`shop.contract.test.ts`,
 `checkout.test.ts`), so the strip removes exactly them. A sweep with an exact expected set filters it
 through `isDeployed(<module>)` from `@tests/paths`, and a canary floor is `≥ 1` against the disk

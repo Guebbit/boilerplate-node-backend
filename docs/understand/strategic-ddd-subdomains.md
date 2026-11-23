@@ -5,7 +5,7 @@ audience: [developer, architect]
 
 # Strategic DDD: subdomains
 
-Where to spend effort, and the foundation/shop split.
+Where to spend effort, and the core/shop split.
 
 ## 4. Subdomain distillation — where to spend effort
 
@@ -58,33 +58,33 @@ drifting to `core`). Placing the value with
 the module it describes is still worth doing, since a doc table can go stale the moment a new module
 lands and nothing points back at it; it is not a claim that the label is enforced beyond its spelling.
 
-## 4a. Foundation and shop — an enforced fact, not a naming convention {#4a-foundation-and-shop}
+## 4a. Core and shop — an enforced fact, not a naming convention {#4a-core-and-shop}
 
-The API docs' "Core" family is the platform (every `group: foundation` module), NOT the DDD core
+The API docs' "Core" family is the platform (every `group: core` module), NOT the DDD core
 subdomain: products, orders and cart are the core subdomain here and sit under "Catalogue" and "Buying".
 
 Subdomain distillation (§4) asks "how much modelling effort does this deserve". A second, separate
 question asks "does this module ship with every deployment, or is it the demo shop's own worked
-example" — `module.yaml#group`, `foundation | shop | example`.
+example" — `module.yaml#group`, `core | shop | example`.
 
-The two axes are independent: `access` is `generic` (§4) AND `foundation` (this section);
+The two axes are independent: `access` is `generic` (§4) AND `core` (this section);
 `payments` is `supporting` AND `shop`. Neither implies the other.
 
-| Group        | Meaning                                                                                                   |
-| ------------ | --------------------------------------------------------------------------------------------------------- |
-| `foundation` | ships with every deployment, whatever the next project turns this boilerplate into                        |
-| `shop`       | the demo e-commerce domain's own worked example — deletable on its own                                    |
-| `example`    | the one module that exists only to be copied; see [the module template](./modules.md#the-module-template) |
+| Group     | Meaning                                                                                                   |
+| --------- | --------------------------------------------------------------------------------------------------------- |
+| `core`    | ships with every deployment, whatever the next project turns this boilerplate into                        |
+| `shop`    | the demo e-commerce domain's own worked example — deletable on its own                                    |
+| `example` | the one module that exists only to be copied; see [the module template](./modules.md#the-module-template) |
 
 Unlike `subdomain`, this line is **enforced, not aspirational**:
-`.dependency-cruiser.cjs`'s `foundation-cannot-reach-shop` rule fails closed on a `foundation`
+`.dependency-cruiser.cjs`'s `core-cannot-reach-shop` rule fails closed on a `core`
 module importing a `shop` one, the same way `module-coupling-<name>` fails closed on an
-undeclared sibling import. `webhooks` is labelled `foundation`: delivery, retries and signing are
+undeclared sibling import. `webhooks` is labelled `core`: delivery, retries and signing are
 generic, and each module declares its own public events on its manifest (`publicEvents`,
 `kernel/registry.ts`'s `resolvePublicEvents`), so `webhooks` subscribes to whatever is registered
 instead of importing `orders`/`payments` event constants directly. The `example` group has two
 rules of its own: `nothing-reaches-example` (no other module may reach it, so deleting it breaks
-nothing) and `example-cannot-reach-shop` (it uses the foundation and nothing of the demo shop, so
+nothing) and `example-cannot-reach-shop` (it uses the core and nothing of the demo shop, so
 either can be deleted without the other). `demo:remove` deletes both groups: `example` is mounted
 in production, so a deployment copies it first and then removes it.
 

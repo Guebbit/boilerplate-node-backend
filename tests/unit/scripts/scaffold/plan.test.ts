@@ -13,7 +13,7 @@ import type { ScaffoldOptions } from '../../../../scripts/scaffold/options';
 /** The options of a plain scaffold. */
 const OPTIONS: ScaffoldOptions = {
     name: 'field-notes',
-    group: 'foundation',
+    group: 'core',
     summary: "It's a note.",
     audit: true,
     regenerate: false
@@ -111,7 +111,7 @@ describe('the generated module.yaml', () => {
         );
 
         expect(descriptor.summary).toBe("It's a note.");
-        expect(descriptor.group).toBe('foundation');
+        expect(descriptor.group).toBe('core');
         expect(descriptor.dependsOn).toEqual([]);
     });
 

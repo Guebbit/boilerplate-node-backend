@@ -85,7 +85,7 @@ const callerOf = (declared: CaseCaller): Caller =>
 
 /**
  * The shop's cases are more than half the file. A checkout without the shop (`demo:remove` drops
- * them with the modules) is held to the floors the foundation cases alone clear, so the guard
+ * them with the modules) is held to the floors the core cases alone clear, so the guard
  * against a silently empty file stays real in both.
  */
 const shopDeployed = isDeployed('orders');

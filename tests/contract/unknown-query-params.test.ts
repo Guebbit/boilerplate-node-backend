@@ -49,7 +49,7 @@ describe('a stray query parameter on a list read', () => {
         expect(response.status).toBe(422);
     });
 
-    it('keeps the foundation’s five list routes, so an emptied table cannot pass', () => {
+    it('keeps the core’s five list routes, so an emptied table cannot pass', () => {
         expect(LIST_ROUTES.length).toBeGreaterThanOrEqual(5);
     });
 });
