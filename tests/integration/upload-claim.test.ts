@@ -5,8 +5,6 @@ import { emptyFileSandbox } from '@tests/file-sandbox';
 import { setupTestDb } from '@tests/setup-test-db';
 import { givenLocale } from '@modules/locales/tests/factories';
 import { createUser } from '@modules/users/tests/factories';
-import { createProduct } from '@modules/products/tests/factories';
-import { MISSING_ID } from '@tests/ids';
 import { eventually } from '@tests/eventually';
 import { createExample } from '@modules/example/tests/factories';
 import { decodablePng, publicDirectory } from '@tests/images';
@@ -16,7 +14,8 @@ import { decodablePng, publicDirectory } from '@tests/images';
  *
  * The upload middleware deletes an upload whose response closed 4xx/5xx and which no write
  * claimed (`claimUpload`); a write that succeeds claims it and the file stays. Driven through the
- * three controllers that claim by hand — create product, create user, replace an example's cover
+ * three controllers that claim by hand — create user, replace an example's cover; the product doors are in
+ * `src/modules/products/tests/integration/upload-claim.test.ts`
  * — asserting on the disk, since that is where an orphan would show.
  */
 
@@ -56,87 +55,6 @@ afterEach(emptyFileSandbox);
 
 /** The file metadata of a valid image upload. */
 const IMAGE = { filename: 'upload.png', contentType: 'image/png' };
-
-describe('POST /products', () => {
-    it('keeps the upload of a product that was created', async () => {
-        const { bearer } = await authenticateAs('admin');
-
-        const response = await api()
-            .post('/products')
-            .set('Authorization', bearer)
-            .field('title', 'Claimed product')
-            .field('price', '10')
-            .attach('imageUpload', PNG_BYTES, IMAGE);
-        await settled(() => false);
-
-        expect(response.status).toBe(201);
-        expect(uploadedFiles()).toHaveLength(1);
-    });
-
-    it('deletes the upload of a product that was refused', async () => {
-        const { bearer } = await authenticateAs('admin');
-
-        const response = await api()
-            .post('/products')
-            .set('Authorization', bearer)
-            .field('title', 'Refused product')
-            .field('price', '-5')
-            .attach('imageUpload', PNG_BYTES, IMAGE);
-        await settled(() => uploadedFiles().length === 0);
-
-        expect(response.status).toBe(422);
-        expect(uploadedFiles()).toEqual([]);
-    });
-});
-
-describe('PUT /products/:id', () => {
-    it('keeps the upload of a product that was updated', async () => {
-        const { bearer } = await authenticateAs('admin');
-        const product = await createProduct();
-
-        const response = await api()
-            .put(`/products/${String(product._id)}`)
-            .set('Authorization', bearer)
-            .field('title', 'Updated product')
-            .field('translations', '{}')
-            .field('price', '12')
-            .field('active', 'true')
-            .field('purchasable', 'true')
-            .field('requiresShipping', 'true')
-            .field('allowBackorder', 'false')
-            .field('noWithdrawal', 'false')
-            .field('categories', '[]')
-            .field('tags', '[]')
-            .attach('imageUpload', PNG_BYTES, IMAGE);
-        await settled(() => false);
-
-        expect(response.status).toBe(200);
-        expect(uploadedFiles()).toHaveLength(1);
-    });
-
-    it('deletes the upload for a product that does not exist', async () => {
-        const { bearer } = await authenticateAs('admin');
-
-        const response = await api()
-            .put(`/products/${MISSING_ID}`)
-            .set('Authorization', bearer)
-            .field('title', 'Updated product')
-            .field('translations', '{}')
-            .field('price', '12')
-            .field('active', 'true')
-            .field('purchasable', 'true')
-            .field('requiresShipping', 'true')
-            .field('allowBackorder', 'false')
-            .field('noWithdrawal', 'false')
-            .field('categories', '[]')
-            .field('tags', '[]')
-            .attach('imageUpload', PNG_BYTES, IMAGE);
-        await settled(() => uploadedFiles().length === 0);
-
-        expect(response.status).toBe(404);
-        expect(uploadedFiles()).toEqual([]);
-    });
-});
 
 describe('POST /users', () => {
     it('keeps the upload of a user that was created', async () => {

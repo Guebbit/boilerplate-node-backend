@@ -142,9 +142,11 @@ describe('the rate limiter’s Redis connection', () => {
 /**
  * Two budgets keyed alike on one request are two counters, not one hit counted twice.
  *
- * `POST /payments/:id/confirm` mounts the attempt and the decline budgets, both keyed on the
- * account. With the limits Redis configured, `express-rate-limit` tells stores apart by their
- * `prefix`; a store without one made the pair read as `ERR_ERL_DOUBLE_COUNT`. The Redis here is
+ * A route that mounts two budgets keyed on the account (the code-send and the signed-in credential
+ * budgets) is the shape. The payment confirm route's pair is in
+ * `src/modules/payments/tests/unit/rate-limit-store-pair.test.ts`.
+ *
+ * With the limits Redis configured, `express-rate-limit` tells stores apart by their `prefix`; a store without one made the pair read as `ERR_ERL_DOUBLE_COUNT`. The Redis here is
  * unreachable on purpose: the counters fall back to memory, but the store wrappers are the same
  * ones a working Redis runs behind. It is the one case that fails if the store's `prefix` is
  * dropped.
@@ -158,15 +160,15 @@ const asAccount = (id: string): RequestHandler => {
     };
 };
 
-describe('payment budgets keyed on the same account, counted through a Redis-backed store', () => {
+describe('two account budgets keyed on the same account, counted through a Redis-backed store', () => {
     afterEach(() => {
         jest.restoreAllMocks();
         jest.resetModules();
     });
 
-    it('are not reported as one hit counted twice on POST /payments/:id/confirm', async () => {
+    it('are not reported as one hit counted twice on one route', async () => {
         const reported: string[] = [];
-        const { attempt, decline } = await withReloadedRateLimits(
+        const { first, second } = await withReloadedRateLimits(
             async () => {
                 const { logger } = await import('@infrastructure/adapters/logger');
                 jest.spyOn(logger, 'error').mockImplementation((...problems: unknown[]) => {
@@ -174,18 +176,18 @@ describe('payment budgets keyed on the same account, counted through a Redis-bac
                         if (problem instanceof Error)
                             reported.push((problem as { code?: string }).code ?? problem.message);
                 });
-                return import('@modules/payments/rate-limits');
+                return import('@modules/account/rate-limits');
             },
             { NODE_RATE_LIMIT_REDIS_URL: 'redis://127.0.0.1:1' },
             (limits) => ({
-                attempt: limits.paymentConfirmAttemptLimiter,
-                decline: limits.paymentConfirmDeclineLimiter
+                first: limits.accountCodeSendLimiter,
+                second: limits.signedInCredentialLimiters[0]
             })
         );
 
         const app = express();
         app.use(asAccount('account-1'));
-        app.post('/confirm', attempt, decline, (_request, response) => {
+        app.post('/guarded', first, second, (_request, response) => {
             response.status(200).json({ success: true });
         });
         /**
@@ -195,7 +197,7 @@ describe('payment budgets keyed on the same account, counted through a Redis-bac
         const server = app.listen(0);
         try {
             const { port } = server.address() as AddressInfo;
-            const answer = await fetch(`http://127.0.0.1:${String(port)}/confirm`, {
+            const answer = await fetch(`http://127.0.0.1:${String(port)}/guarded`, {
                 method: 'POST'
             });
             expect(answer.status).toBe(200);

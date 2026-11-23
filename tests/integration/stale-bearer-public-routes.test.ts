@@ -10,41 +10,32 @@
 import { api, authenticateAs } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { solvedChallenge, useAltcha } from '@tests/altcha';
-import { createProduct } from '@modules/products/tests/factories';
 import { dropAllSessions } from '@modules/account/tests/factories';
 import { findAllTasks } from '@modules/tasks/tests/factories';
 
 setupTestDb();
 
-describe('a revoked bearer on GET /products/:id', () => {
+describe('a revoked bearer on GET /locales/:locale', () => {
     it('is refused 401 invalid_token, not served as a guest', async () => {
-        const product = await createProduct({ title: 'On sale', active: true });
         const { user, bearer } = await authenticateAs('user');
         await dropAllSessions(user.id);
 
-        const response = await api()
-            .get(`/products/${String(product._id)}`)
-            .set('Authorization', bearer);
+        const response = await api().get('/locales/en').set('Authorization', bearer);
 
         expect(response.status).toBe(401);
         expect(response.headers['www-authenticate']).toBe('Bearer error="invalid_token"');
     });
 
     it('is a guest read when no bearer is sent at all', async () => {
-        const product = await createProduct({ title: 'On sale', active: true });
-
-        const response = await api().get(`/products/${String(product._id)}`);
+        const response = await api().get('/locales/en');
 
         expect(response.status).toBe(200);
     });
 
     it('is a read as the person while the bearer is still good', async () => {
-        const product = await createProduct({ title: 'On sale', active: true });
         const { bearer } = await authenticateAs('user');
 
-        const response = await api()
-            .get(`/products/${String(product._id)}`)
-            .set('Authorization', bearer);
+        const response = await api().get('/locales/en').set('Authorization', bearer);
 
         expect(response.status).toBe(200);
     });
@@ -108,6 +99,11 @@ describe('POST /tasks, which accepts a sign-in without requiring one', () => {
     });
 });
 
+/**
+ * The relay answers a guest 204 for an event a module declares (the shop's, in
+ * `src/modules/products/tests/integration/analytics-relay.test.ts`); here only the credential check,
+ * which runs before the body is read.
+ */
 describe('POST /analytics/events', () => {
     const VIEW = { event: 'product_viewed', productId: '65a1b2c3d4e5f60718293a4b' };
 
@@ -121,11 +117,5 @@ describe('POST /analytics/events', () => {
             .send(VIEW);
 
         expect(response.status).toBe(401);
-    });
-
-    it('answers a guest 204 when no bearer is sent', async () => {
-        const response = await api().post('/analytics/events').send(VIEW);
-
-        expect(response.status).toBe(204);
     });
 });

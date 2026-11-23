@@ -7,14 +7,14 @@
  * checks and fences it, and the error interpreter that answers 412. A unit test of any one of
  * them cannot say the caller's stale edit actually did not land.
  *
- * Versioned today: products, users, orders, webhook subscriptions and the caller's own account. The version is the row's
+ * Versioned here: products and orders (the shop's rows); `tests/integration/conditional-writes-core.test.ts` proves the
+ * same rules on users, the caller's own account, webhook subscriptions and languages. The version is the row's
  * `editRevision` counter (see `src/infrastructure/persistence/versioning.ts`).
  */
 import { Types, connection } from 'mongoose';
 import { api, authenticateAs } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { createProduct } from '@modules/products/tests/factories';
-import { createUser } from '@modules/users/tests/factories';
 import {
     createOrder,
     forceOrderStatus,
@@ -29,20 +29,12 @@ import { asAdmin, callerContextAs } from '@tests/callers';
 import { productModel } from '@modules/products/model';
 import { productRepository } from '@modules/products/repository';
 import { inventoryService } from '@modules/inventory';
-import { webhookSubscriptionModel } from '@modules/webhooks/model';
-import { webhookSubscriptionRepository } from '@modules/webhooks/repository';
-import { userModel } from '@modules/users/model';
-import { userRepository } from '@modules/users/repository';
-import { setPassword } from '@modules/users/services/credentials';
-import type { UserDocument } from '@modules/users/model';
 import {
     PreconditionFailedError,
     runWithPrecondition,
     versionOf,
     etagOf as etagFor
 } from '@infrastructure/persistence/versioning';
-import { localeModel } from '@modules/locales/model';
-import { localeRepository } from '@modules/locales/repository';
 import { givenLocale } from '@modules/locales/tests/factories';
 
 setupTestDb();
@@ -83,19 +75,6 @@ const RESOURCES: Resource[] = [
         stored: (id) => productModel.findById(id).then((row) => row?.tags?.join(','))
     },
     {
-        name: 'a user',
-        collection: 'users',
-        seed: async () => {
-            const { bearer } = await authenticateAs('admin');
-            const target = await createUser({ email: 'target@example.com', username: 'target' });
-            const id = String(target._id);
-            return { path: `/users/${id}`, readPath: `/users/${id}`, bearer, id };
-        },
-        edit: (n) => ({ username: `edited-${n.toString()}` }),
-        expected: (n) => `edited-${n.toString()}`,
-        stored: (id) => userModel.findById(id).then((row) => row?.username)
-    },
-    {
         name: 'an order',
         collection: 'orders',
         seed: async () => {
@@ -109,50 +88,6 @@ const RESOURCES: Resource[] = [
         edit: (n) => ({ email: `edit-${n.toString()}@example.com` }),
         expected: (n) => `edit-${n.toString()}@example.com`,
         stored: (id) => readOrder(id).then((row) => row?.email)
-    },
-    {
-        name: "the caller's own account",
-        collection: 'users',
-        seed: async () => {
-            const { bearer, user } = await authenticateAs('user');
-            return { path: '/account', readPath: '/account', bearer, id: String(user._id) };
-        },
-        edit: (n) => ({ username: `me-${n.toString()}` }),
-        expected: (n) => `me-${n.toString()}`,
-        stored: (id) => userModel.findById(id).then((row) => row?.username)
-    },
-    {
-        name: 'a webhook subscription',
-        collection: 'webhooksubscriptions',
-        seed: async () => {
-            const { bearer } = await authenticateAs('admin');
-            const created = await api()
-                .post('/webhooks/subscriptions')
-                .set('Authorization', bearer)
-                .send({ url: 'https://example.test/inbox', eventTypes: ['order.paid'] })
-                .expect(201);
-            const id = String(created.body.id);
-            const path = `/webhooks/subscriptions/${id}`;
-            return { path, readPath: path, bearer, id };
-        },
-        deleteQuery: '',
-        edit: (n) => ({ description: `edit-${n.toString()}` }),
-        expected: (n) => `edit-${n.toString()}`,
-        stored: (id) => webhookSubscriptionModel.findById(id).then((row) => row?.description)
-    },
-    {
-        name: 'a language',
-        collection: 'locales',
-        // Addressed by its tag, versioned by its row: the one resource whose path id is not its `_id`.
-        seed: async () => {
-            const { bearer } = await authenticateAs('admin');
-            const language = await givenLocale('pt-BR');
-            const path = '/locales/pt-BR';
-            return { path, readPath: path, bearer, id: String(language._id) };
-        },
-        edit: (n) => ({ name: `Portugues ${'x'.repeat(n)}` }),
-        expected: (n) => `Portugues ${'x'.repeat(n)}`,
-        stored: (id) => localeModel.findById(id).then((row) => row?.name)
     }
 ];
 
@@ -291,74 +226,7 @@ describe.each(RESOURCES)('conditional writes on $name', (resource) => {
     });
 });
 
-describe('a language: what moves its edit tag', () => {
-    it('matches a lowercase tag in the path, and answers the stored tag', async () => {
-        const { readPath, bearer } = await resourceNamed('a language').seed();
-        const tag = etagOf(await api().get(readPath).set('Authorization', bearer));
-
-        const write = await api()
-            .patch('/locales/pt-br')
-            .set('Authorization', bearer)
-            .set('If-Match', tag)
-            .send({ name: 'Portugues' });
-
-        expect(write.status).toBe(200);
-    });
-
-    it('is not moved by a dictionary write, so an open name form still saves', async () => {
-        const { path, readPath, bearer, id } = await resourceNamed('a language').seed();
-        const tag = etagOf(await api().get(readPath).set('Authorization', bearer));
-        const before = await storedRevision('locales', id);
-
-        await localeRepository.bumpRevision('pt-BR');
-        const write = await api()
-            .patch(path)
-            .set('Authorization', bearer)
-            .set('If-Match', tag)
-            .send({ name: 'Portugues' });
-
-        expect(await storedRevision('locales', id)).toBe(Number(before) + 1);
-        expect(write.status).toBe(200);
-    });
-
-    it('is moved by switching the language off, so an open form gets 412', async () => {
-        const { path, readPath, bearer } = await resourceNamed('a language').seed();
-        const tag = etagOf(await api().get(readPath).set('Authorization', bearer));
-        await api().post('/locales/pt-BR/deactivate').set('Authorization', bearer).expect(200);
-
-        const write = await api()
-            .patch(path)
-            .set('Authorization', bearer)
-            .set('If-Match', tag)
-            .send({ name: 'Portugues' });
-
-        expect(write.status).toBe(412);
-    });
-});
-
-describe('a webhook subscription: delivery bookkeeping is not an edit', () => {
-    it('keeps an earlier tag valid after a delivery failure was recorded', async () => {
-        const { path, readPath, bearer, id } = await resourceNamed('a webhook subscription').seed();
-        const tag = etagOf(await api().get(readPath).set('Authorization', bearer));
-
-        await webhookSubscriptionRepository.recordOutcome(id, false);
-        const write = await api()
-            .patch(path)
-            .set('Authorization', bearer)
-            .set('If-Match', tag)
-            .send({ description: 'after-failure' });
-
-        expect(write.status).toBe(200);
-    });
-});
-
-/** Resources that also take a DELETE by id — the account deletes through its own two-step flow. */
-const DELETABLE = RESOURCES.filter(
-    // A language's delete is unconditional: its cascade removes the rows before the language.
-    (resource) => resource.name !== "the caller's own account" && resource.name !== 'a language'
-);
-
-describe.each(DELETABLE)('conditional DELETE on $name', (resource) => {
+describe.each(RESOURCES)('conditional DELETE on $name', (resource) => {
     it('refuses a stale tag and keeps the row', async () => {
         const { path, readPath, bearer, id } = await resource.seed();
         await resource.readyToDelete?.(id);
@@ -596,44 +464,6 @@ describe('the translations route of a product, fenced on the product', () => {
     });
 });
 
-describe('a user whose role is handed out at the door', () => {
-    it('moves the ETag, so an edit holding the old tag is refused', async () => {
-        const { bearer } = await authenticateAs('admin');
-        const target = await createUser({ email: 'target@example.com', username: 'target' });
-        const path = `/users/${String(target._id)}`;
-        const before = etagOf(await api().get(path).set('Authorization', bearer));
-
-        const granted = await api()
-            .post(`${path}/assign-role`)
-            .set('Authorization', bearer)
-            .send({ role: 'support' });
-        const stale = await api()
-            .patch(path)
-            .set('Authorization', bearer)
-            .set('If-Match', before)
-            .send({ username: 'late-edit' });
-
-        expect(granted.status).toBe(200);
-        expect(etagOf(await api().get(path).set('Authorization', bearer))).not.toBe(before);
-        expect(stale.status).toBe(412);
-    });
-
-    it('is a state guard, not a fence: a repeat is a 409 and a different role is accepted', async () => {
-        const { bearer } = await authenticateAs('admin');
-        const target = await createUser({ email: 'target@example.com', username: 'target' });
-        const door = `/users/${String(target._id)}/assign-role`;
-        const assign = (role: string) =>
-            api().post(door).set('Authorization', bearer).send({ role });
-
-        const first = await assign('support');
-        const repeat = await assign('support');
-        const other = await assign('manager');
-        const statuses = [first.status, repeat.status, other.status];
-
-        expect(statuses).toEqual([200, 409, 200]);
-    });
-});
-
 describe('a save is fenced, not only checked', () => {
     it('does not overwrite a row edited between the load and the save', async () => {
         const product = await createProduct();
@@ -654,30 +484,6 @@ describe('a save is fenced, not only checked', () => {
         expect(stored?.tags).toEqual(['theirs']);
     });
 });
-
-/** Loads a fresh target, reads its tag, applies `change`, then PATCHes with the old tag. */
-const patchAfter = async (change: (id: string) => Promise<unknown>) => {
-    const { bearer } = await authenticateAs('admin');
-    const target = await createUser({ email: 'target@example.com', username: 'target' });
-    const id = String(target._id);
-    const path = `/users/${id}`;
-    const tag = etagOf(await api().get(path).set('Authorization', bearer));
-
-    await change(id);
-    return api()
-        .patch(path)
-        .set('Authorization', bearer)
-        .set('If-Match', tag)
-        .send({ username: 'after-change' });
-};
-
-/** Runs the account's password write on a freshly loaded document. */
-const setPasswordOf = async (id: string, extra?: (user: UserDocument) => void) => {
-    const loaded = await userRepository.findById(id);
-    if (!loaded) throw new Error('seeded user missing');
-    extra?.(loaded);
-    return setPassword(loaded, 'A-new-Passw0rd!x');
-};
 
 /** A `processing` order, its tag read, `change` applied, then a staff PATCH with the old tag. */
 const patchOrderAfter = async (
@@ -757,51 +563,6 @@ describe('writes that are not an edit leave the tag alone', () => {
             expect(write.status).toBe(412);
         });
     });
-
-    describe('on a user', () => {
-        it('keeps the tag through a password change', async () => {
-            const write = await patchAfter((id) => setPasswordOf(id));
-
-            expect(write.status).toBe(200);
-        });
-
-        it('moves the tag when the same write re-stamps the verified address (a reset)', async () => {
-            const write = await patchAfter((id) =>
-                setPasswordOf(id, (user) => {
-                    user.verifiedAt = new Date();
-                })
-            );
-
-            expect(write.status).toBe(412);
-        });
-
-        it('keeps the tag through the reaper warning', async () => {
-            const write = await patchAfter((id) =>
-                userRepository.markInactivityWarned(id, new Date())
-            );
-
-            expect(write.status).toBe(200);
-        });
-    });
-});
-
-describe('a hard delete is fenced, not only checked', () => {
-    it('keeps a row edited between the load and the delete', async () => {
-        const target = await createUser({ email: 'fence@example.com', username: 'fence' });
-        const loaded = await userRepository.findById(String(target._id));
-        if (!loaded) throw new Error('seeded user missing');
-        const tag = etagFor(versionOf(loaded) ?? 0, 'x');
-        // Another writer lands after the service loaded the row.
-        await userModel.updateOne({ _id: target._id }, { $set: { username: 'moved' } });
-
-        await expect(
-            runWithPrecondition({ id: String(target._id), etags: [tag] }, () =>
-                userRepository.deleteOne(loaded)
-            )
-        ).rejects.toBeInstanceOf(PreconditionFailedError);
-
-        expect(await userModel.findById(target._id)).not.toBeNull();
-    });
 });
 
 /**
@@ -816,7 +577,7 @@ const resourceNamed = (name: string): Resource => {
 
 describe('the ETag is two parts: reads compare all of it, writes the edit part', () => {
     it('answers an empty 304 to a matching If-None-Match, keeping the ETag', async () => {
-        const { readPath, bearer } = await resourceNamed('a user').seed();
+        const { readPath, bearer } = await resourceNamed('an order').seed();
         const first = await api().get(readPath).set('Authorization', bearer);
 
         const second = await api()
@@ -888,18 +649,15 @@ describe('the ETag is two parts: reads compare all of it, writes the edit part',
         expect(write.status).toBe(412);
     });
 
-    it.each(['an order', 'a user'])(
-        'answers 304 on %s read to a caller holding the tag',
-        async (name) => {
-            const { readPath, bearer } = await resourceNamed(name).seed();
-            const first = await api().get(readPath).set('Authorization', bearer);
+    it.each(['an order'])('answers 304 on %s read to a caller holding the tag', async (name) => {
+        const { readPath, bearer } = await resourceNamed(name).seed();
+        const first = await api().get(readPath).set('Authorization', bearer);
 
-            const second = await api()
-                .get(readPath)
-                .set('Authorization', bearer)
-                .set('If-None-Match', etagOf(first));
+        const second = await api()
+            .get(readPath)
+            .set('Authorization', bearer)
+            .set('If-None-Match', etagOf(first));
 
-            expect(second.status).toBe(304);
-        }
-    );
+        expect(second.status).toBe(304);
+    });
 });

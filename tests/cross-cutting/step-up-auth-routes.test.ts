@@ -1,5 +1,6 @@
 /**
- * One app-wide guard: every money or identity route below carries `requireFreshAuth` or
+ * One app-wide guard: every identity route below (the shop's money routes are in
+ * `tests/cross-cutting/step-up-auth-routes-shop.test.ts`) carries `requireFreshAuth` or
  * `requireFreshAuthWhen`, at its assigned tier (critical or sensitive), stated once so a future
  * route inherits the property instead of someone remembering it.
  *
@@ -30,22 +31,12 @@ jest.mock('@kernel/middlewares/authorizations', () =>
 );
 
 import { router as accountRouter } from '@modules/account/routes';
-import { router as cartRouter } from '@modules/cart/routes';
-import { router as paymentsRouter } from '@modules/payments/routes';
-import { router as deliveryRouter } from '@modules/delivery/routes';
-import { router as returnsRouter } from '@modules/returns/routes';
 import { router as usersRouter } from '@modules/users/routes';
-import { router as ordersRouter } from '@modules/orders/routes';
 
-/** The seven routers with money, identity or role routes, keyed the same way `STEP_UP_ROUTES` is. */
+/** The core routers with identity or role routes, keyed the same way `STEP_UP_ROUTES` is. */
 const ROUTERS: Record<string, Router> = {
     account: accountRouter,
-    cart: cartRouter,
-    payments: paymentsRouter,
-    delivery: deliveryRouter,
-    returns: returnsRouter,
-    users: usersRouter,
-    orders: ordersRouter
+    users: usersRouter
 };
 
 /**
@@ -54,14 +45,6 @@ const ROUTERS: Record<string, Router> = {
  * conditional (`requireFreshAuthWhen`) for the one route where freshness depends on what changed.
  */
 const STEP_UP_ROUTES: Record<string, string[]> = {
-    'cart POST /checkout': [`requireFreshAuth(critical)`],
-    'payments POST /': [`requireFreshAuth(critical)`],
-    'payments POST /:id/confirm': [`requireFreshAuth(critical)`],
-    /**
-     * The sync settles money just as the confirm does, from the provider's answer rather than
-     * from a method the caller supplied — so it sits at the same tier, not a lower one.
-     */
-    'payments POST /:id/sync': [`requireFreshAuth(critical)`],
     /**
      * The conditional guard asks an account with a second factor for an `otp`; the unconditional
      * one after it is the only gate an account without one meets.
@@ -105,16 +88,6 @@ const STEP_UP_ROUTES: Record<string, string[]> = {
      * as disabling a factor.
      */
     'account POST /2fa/backup-codes': [`requireFreshAuth(critical)`],
-    /**
-     * A remainder cancel by a caller holding the refund key is staff's money-out door, at that
-     * key's own tier; the buyer's own withdrawal, on the same route, is never prompted.
-     */
-    'returns POST /': [`requireFreshAuthWhen(critical)`],
-    /**
-     * An operator's cancel can keep or refund a paid order's money; a customer's own is never
-     * prompted (the predicate asks `update:Order`).
-     */
-    'orders POST /:id/cancel': [`requireFreshAuthWhen(critical)`],
     /**
      * Creating an account with a role widens a person's powers: the same critical tier minting an
      * API key asks, and a create that names none is never prompted. So is activating or

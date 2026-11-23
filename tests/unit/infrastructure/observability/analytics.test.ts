@@ -24,9 +24,7 @@ import {
  * event it carries should still be one the app can actually emit.
  */
 import { accountAnalyticsEvents } from '@modules/account/analytics';
-import { productsAnalyticsEvents } from '@modules/products/analytics';
-import { cartAnalyticsEvents } from '@modules/cart/analytics';
-import { ordersAnalyticsEvents } from '@modules/orders/analytics';
+import { exampleAnalyticsEvents } from '@modules/example/analytics';
 import { callerAs, strangerCaller } from '../../../support/callers';
 import { setEnvironment } from '@tests/environment';
 
@@ -185,7 +183,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: productsAnalyticsEvents.PRODUCT_VIEWED
+            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
         });
 
         expect(sentRequest().url).toBe('http://umami:3000/api/send');
@@ -201,7 +199,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: productsAnalyticsEvents.PRODUCT_VIEWED
+            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
         });
 
         const [, init] = (fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
@@ -219,7 +217,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: productsAnalyticsEvents.PRODUCT_VIEWED
+            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
         });
 
         expect(sentRequest().url).toBe('http://umami:3000/api/send');
@@ -236,7 +234,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: productsAnalyticsEvents.PRODUCT_VIEWED
+            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
         });
 
         expect(sentRequest().url).toBe('https://analytics.example.com/api/send');
@@ -247,13 +245,13 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: cartAnalyticsEvents.CART_ITEM_ADDED
+            event: accountAnalyticsEvents.USER_SIGNED_UP
         });
 
         const { body } = sentRequest();
         expect(body.type).toBe('event');
         expect(body.payload.website).toBe('site-uuid');
-        expect(body.payload.name).toBe('cart_item_added');
+        expect(body.payload.name).toBe('user_signed_up');
     });
 
     it('ALWAYS sends a User-Agent, because Umami discards the event without one and still says 200', () => {
@@ -261,7 +259,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: ordersAnalyticsEvents.ORDER_CREATED
+            event: accountAnalyticsEvents.ACCOUNT_RESTORED
         });
 
         expect(sentRequest().headers['User-Agent']).toBeTruthy();
@@ -272,7 +270,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: ordersAnalyticsEvents.ORDER_CREATED,
+            event: accountAnalyticsEvents.ACCOUNT_RESTORED,
             userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0.0.0'
         });
 
@@ -286,7 +284,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: ordersAnalyticsEvents.ORDER_CREATED,
+            event: accountAnalyticsEvents.ACCOUNT_RESTORED,
             clientIp: '203.0.113.9'
         });
 
@@ -299,7 +297,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: ordersAnalyticsEvents.ORDER_CREATED
+            event: accountAnalyticsEvents.ACCOUNT_RESTORED
         });
 
         expect('X-Forwarded-For' in sentRequest().headers).toBe(false);
@@ -310,7 +308,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'user-42',
-            event: cartAnalyticsEvents.CHECKOUT_COMPLETED
+            event: accountAnalyticsEvents.USER_LOGGED_OUT
         });
 
         expect(JSON.stringify(sentRequest().body)).not.toContain('user-42');
@@ -322,7 +320,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: cartAnalyticsEvents.CHECKOUT_COMPLETED,
+            event: accountAnalyticsEvents.USER_LOGGED_OUT,
             traceId: 'abc123'
         });
         expect(sentRequest().body.payload.data.trace_id).toBe('abc123');
@@ -331,7 +329,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: cartAnalyticsEvents.CHECKOUT_COMPLETED
+            event: accountAnalyticsEvents.USER_LOGGED_OUT
         });
         expect('trace_id' in sentRequest().body.payload.data).toBe(false);
     });
@@ -341,7 +339,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'real-user',
-            event: cartAnalyticsEvents.CART_ITEM_ADDED,
+            event: accountAnalyticsEvents.USER_SIGNED_UP,
             properties: { product_id: 'prod-7', trace_id: 'spoofed' },
             traceId: 'real-trace'
         });
@@ -360,7 +358,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: productsAnalyticsEvents.PRODUCT_VIEWED,
+            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED,
             hostname: 'localhost:3000'
         });
 
@@ -372,7 +370,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: productsAnalyticsEvents.PRODUCT_VIEWED,
+            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED,
             hostname: '[::1]:3000'
         });
         expect(sentRequest().body.payload.hostname).toBe('[::1]');
@@ -381,7 +379,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: productsAnalyticsEvents.PRODUCT_VIEWED,
+            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED,
             hostname: '[::1]'
         });
         expect(sentRequest().body.payload.hostname).toBe('[::1]');
@@ -394,12 +392,12 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: productsAnalyticsEvents.PRODUCT_VIEWED
+            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
         });
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: productsAnalyticsEvents.PRODUCT_VIEWED
+            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
         });
 
         expect(fetch).not.toHaveBeenCalled();
@@ -413,12 +411,12 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: productsAnalyticsEvents.PRODUCT_VIEWED
+            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
         });
 
         return settle().then(() => {
             expect(mockLoggerWarn).toHaveBeenCalledWith(
-                expect.objectContaining({ status: 404, event: 'product_viewed' })
+                expect.objectContaining({ status: 404, event: 'example_published' })
             );
         });
     });
@@ -431,7 +429,7 @@ describe('the umami provider', () => {
             emitAnalyticsEvent({
                 analyticsConsent: true,
                 distinctId: 'u1',
-                event: productsAnalyticsEvents.PRODUCT_VIEWED
+                event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
             })
         ).not.toThrow();
 
@@ -459,7 +457,7 @@ describe('the posthog provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: productsAnalyticsEvents.PRODUCT_VIEWED
+            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
         });
 
         expect(mockedPostHog).toHaveBeenCalledTimes(1);
@@ -473,7 +471,7 @@ describe('the posthog provider', () => {
         configurePostHog();
         const event: AnalyticsEventInput = {
             distinctId: 'user-42',
-            event: cartAnalyticsEvents.CART_ITEM_ADDED,
+            event: accountAnalyticsEvents.USER_SIGNED_UP,
             properties: { product_id: 'prod-7', quantity: 2 },
             analyticsConsent: true
         };
@@ -482,7 +480,7 @@ describe('the posthog provider', () => {
         expect(mockCapture).toHaveBeenCalledWith(
             expect.objectContaining({
                 distinctId: 'user-42',
-                event: 'cart_item_added',
+                event: 'user_signed_up',
                 properties: expect.objectContaining({ product_id: 'prod-7', quantity: 2 })
             })
         );
@@ -493,7 +491,7 @@ describe('the posthog provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: cartAnalyticsEvents.CHECKOUT_COMPLETED,
+            event: accountAnalyticsEvents.USER_LOGGED_OUT,
             traceId: 'abc123'
         });
         const traced = mockCapture.mock.calls[0][0] as { properties: Record<string, unknown> };
@@ -503,7 +501,7 @@ describe('the posthog provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: productsAnalyticsEvents.PRODUCT_VIEWED
+            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
         });
         const untraced = mockCapture.mock.calls[0][0] as { properties: Record<string, unknown> };
         expect('trace_id' in untraced.properties).toBe(false);
@@ -743,7 +741,7 @@ describe('buildAnalyticsBase', () => {
 describe('emitAnalyticsEvent — consent gate', () => {
     const baseEvent: AnalyticsEvent = {
         distinctId: 'user-42',
-        event: productsAnalyticsEvents.PRODUCT_VIEWED,
+        event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED,
         clientIp: '203.0.113.9'
     };
 
@@ -753,7 +751,7 @@ describe('emitAnalyticsEvent — consent gate', () => {
 
         emitAnalyticsEvent({ ...baseEvent, analyticsConsent: false });
 
-        expect(sentRequest().body.payload.name).toBe('product_viewed');
+        expect(sentRequest().body.payload.name).toBe('example_published');
     });
 
     it('captures in full when consent is granted', () => {
@@ -763,7 +761,7 @@ describe('emitAnalyticsEvent — consent gate', () => {
         emitAnalyticsEvent({ ...baseEvent, analyticsConsent: true });
 
         expect(sentRequest().headers['X-Forwarded-For']).toBe('203.0.113.9');
-        expect(sentRequest().body.payload.name).toBe('product_viewed');
+        expect(sentRequest().body.payload.name).toBe('example_published');
     });
 
     it('drops the event outright when consent is denied', () => {
