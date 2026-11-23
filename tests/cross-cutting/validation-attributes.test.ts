@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * @module
  * Every field a request body can carry has a label, in every language.
@@ -75,7 +76,7 @@ const expected = [...new Set([...bodyFields(), ...SHARED_QUERY_FIELDS])].toSorte
 
 describe('validation attribute labels', () => {
     it('finds body fields to label, so the checks below are not vacuous', () => {
-        // More than half the fields are the shop's; the foundation alone clears the lower floor.
+        // More than half the fields are the shop's; the core alone clears the lower floor.
         expect(expected.length).toBeGreaterThan(isDeployed('orders') ? 100 : 40);
     });
 

@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * Locale ownership across modules.
  *

@@ -661,7 +661,8 @@ export const staffRoleWithheld = (
  * two, so an unknown subject is restricted rather than opened.
  */
 const scopeOfSubject = (subject: PermissionSubject): AuthorizationScope =>
-    PERMISSION_RULES.find((entry) => entry.subject === subject)?.scope ?? 'tenant';
+    // `Object.is`, not `===`: with one subject declared (a build with no module) `===` is a constant.
+    PERMISSION_RULES.find((entry) => Object.is(entry.subject, subject))?.scope ?? 'tenant';
 
 /** The `Caller` an `AuthContext` becomes for a SUBJECT's rows — see {@link scopeOfSubject}. */
 export const callerForSubject = (context: AuthContext, subject: PermissionSubject): Caller =>

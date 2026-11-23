@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * A metric name is an identifier three places agree on, and only one is type-checked.
  *

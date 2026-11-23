@@ -107,7 +107,9 @@ a fragment named for the owner and the format:
 The fragment's `x-extends` maps a schema name to what it appends. Both formats read the map with
 `scripts/contracts/extends-map.ts`, so a map that is not string lists, an empty list, a repeated
 entry or an undeclared variant fails the bundle the same way on either side. In OpenAPI the owner
-(`<owner>` in the file name) must be a module with an `openapi.yaml` that declares every extended schema:
+(`<owner>` in the file name) must be a module with an `openapi.yaml` that declares every extended schema,
+or `root`: `openapi.root.yaml` extends `shared/contracts/openapi.root.yaml`, for an answer the kernel serves
+and modules add to (`Config`, `AccountView`):
 
 - **Enum**: values. The owner keeps its written `enum` and adds `x-enum-from: <its own name>`; the
   appended values follow the written ones. The bundle fails on a duplicate value, and on a target
@@ -118,6 +120,11 @@ entry or an undeclared variant fails the bundle the same way on either side. In 
   redocly's tree, so its refs (`../notifications/openapi.yaml#/components/schemas/X`) resolve like any
   module's and a ref that answers nothing fails the bundle; a schema name the bundle already holds is
   a collision and fails.
+- **Object**: the owner declares `x-properties-from: <its own name>`; each named schema in the fragment
+  is a part (`properties`, optional `required`) whose members are added to it, and the part is then
+  dropped from the bundle. The bundle fails on a property two parts, or a part and the owner, both
+  declare. Parts are added in module-name order after the owner's own properties, so that is the
+  order a bundled object lists them in.
 - AsyncAPI payload enums use the existing way to share an enum: a `$ref` into a REST contract, copied
   in and stamped `x-openapi-schema`. A `../<module>/openapi.yaml#/...` ref reaches a sibling module's file.
   A ref to an OPEN enum (one a module extends, marked `x-enum-from`) fails the bundle: the copy would be

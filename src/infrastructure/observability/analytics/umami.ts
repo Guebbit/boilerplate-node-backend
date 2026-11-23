@@ -107,6 +107,12 @@ export const umamiAnalyticsProvider: AnalyticsProvider = {
         }
 
         /**
+         * The name as plain text: its type is the union the enabled modules declare, which is
+         * empty (`never`) in a build with none.
+         */
+        const eventName: string = event.event;
+
+        /**
          * Fire-and-forget POST to Umami's collect endpoint — not awaited, so this returns before
          * the network call resolves. User-Agent is required or Umami drops the event (see above);
          * X-Forwarded-For attributes it to the same visitor as the browser events around it.
@@ -132,8 +138,8 @@ export const umamiAnalyticsProvider: AnalyticsProvider = {
                      * event a row in the pages view instead of an empty one.
                      */
                     ...(event.hostname ? { hostname: stripPort(event.hostname) } : {}),
-                    url: `/server/${event.event}`,
-                    name: event.event,
+                    url: `/server/${eventName}`,
+                    name: eventName,
                     // No timestamp: `/api/send` has no such field, so Umami stamps ingest time.
                     data: buildEventData(event)
                 }

@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * The analytics vocabulary, swept across every module — the twin of `audit-actions.test.ts`.
  * Names land in ONE Umami website which counts per name, so a name claimed twice produces rows

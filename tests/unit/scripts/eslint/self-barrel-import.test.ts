@@ -1,3 +1,4 @@
+// requires-module: users
 /**
  * `eslint.config.ts`'s "a module does not import its own barrel" `boundaries/dependencies` policy,
  * checked LIVE against the real flat config.

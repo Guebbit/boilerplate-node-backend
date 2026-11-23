@@ -1,0 +1,12 @@
+# What `access` adds to the root contract's `AccountView` (`GET /account`): what the caller may do.
+# A fragment, not a document: it is merged into the root by the bundler (`x-properties-from`,
+# `scripts/contracts/openapi-extensions.ts`), and goes with the module when the module is removed.
+x-extends:
+    AccountView: [AccountViewAbilities]
+components:
+    schemas:
+        AccountViewAbilities:
+            required: [abilities]
+            properties:
+                abilities:
+                    $ref: './openapi.yaml#/components/schemas/Abilities'

@@ -15,11 +15,31 @@ import {
     AUDIT_ACTOR_ROLES,
     AUDIT_LEVELS,
     AUDIT_OUTCOMES,
-    type AuditEntry
+    type AuditActorRole,
+    type AuditEntry,
+    type AuditLevel,
+    type AuditOutcome
 } from '@infrastructure/observability/audit';
-import { AUTHORIZATION_SCOPES } from '@types';
+import {
+    AUTHORIZATION_SCOPES,
+    type AuditEntryItemActorRole,
+    type AuditEntryItemLevel,
+    type AuditEntryItemOutcome,
+    type SameMembers
+} from '@types';
 import { auditLogsConfig } from './config';
 import { DAY_SECONDS } from '@domain-primitives/time';
+
+/**
+ * Compile-time proof that the emitter's role, outcome and level lists (`infrastructure`, which
+ * cannot read this module's contract) and the `AuditEntryItem` enums name the same members. One
+ * added on either side fails `tsc`.
+ */
+export const AUDIT_ENUMS_MATCH_CONTRACT: [
+    SameMembers<AuditActorRole, AuditEntryItemActorRole>,
+    SameMembers<AuditOutcome, AuditEntryItemOutcome>,
+    SameMembers<AuditLevel, AuditEntryItemLevel>
+] = [true, true, true];
 
 /**
  * A stored audit entry — `AuditEntry` from `@infrastructure/observability/audit`, as a document.

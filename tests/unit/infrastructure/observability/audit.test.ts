@@ -12,6 +12,15 @@ import {
 import { auditLogger } from '@infrastructure/adapters/logger';
 import { callerContextAs, strangerCaller, testCallerContext } from '../../../support/callers';
 
+/**
+ * Two actions the app tier owns, so the emitter is exercised with no module present. Which action
+ * is recorded is arbitrary to what these cases check: the shape, the level and the actor.
+ */
+const SAMPLE_ACTION = coreAuditActions.SECURITY_FORBIDDEN;
+
+/** A second app-level action, for the cases that need two apart. */
+const OTHER_SAMPLE_ACTION = coreAuditActions.SECURITY_REAUTH_REQUIRED;
+
 // Spy on auditLogger.log so we don't write to disk during tests.
 jest.spyOn(auditLogger, 'log').mockImplementation(() => auditLogger);
 jest.spyOn(auditLogger, 'warn').mockImplementation(() => auditLogger);
@@ -37,7 +46,7 @@ describe('emitAuditEvent', () => {
 
     it('calls auditLogger.log with "info" level for success outcome', () => {
         const event: AuditEvent = {
-            action: 'auth.login',
+            action: SAMPLE_ACTION,
             actorUserId: 'user-123',
             actorRole: 'user',
             actorScope: 'tenant',
@@ -51,14 +60,14 @@ describe('emitAuditEvent', () => {
         expect(auditLogger.log).toHaveBeenCalledTimes(1);
         const call = (auditLogger.log as jest.Mock).mock.calls[0] as [string, string, AuditEvent];
         expect(call[0]).toBe('info');
-        expect(call[1]).toBe('auth.login');
+        expect(call[1]).toBe(SAMPLE_ACTION);
         expect(call[2].actorUserId).toBe('user-123');
         expect(call[2].outcome).toBe('success');
     });
 
     it('calls auditLogger.log with "warn" level for failure outcome', () => {
         const event: AuditEvent = {
-            action: 'auth.login',
+            action: SAMPLE_ACTION,
             actorUserId: 'anonymous',
             actorRole: 'anonymous',
             actorScope: 'tenant',
@@ -74,7 +83,7 @@ describe('emitAuditEvent', () => {
 
     it('passes all event fields through to the logger', () => {
         const event: AuditEvent = {
-            action: 'admin.user.erased',
+            action: OTHER_SAMPLE_ACTION,
             actorUserId: 'admin-456',
             actorRole: 'admin',
             actorScope: 'tenant',
@@ -89,7 +98,7 @@ describe('emitAuditEvent', () => {
         emitAuditEvent(event);
 
         const call = (auditLogger.log as jest.Mock).mock.calls[0] as [string, string, AuditEvent];
-        expect(call[2].action).toBe('admin.user.erased');
+        expect(call[2].action).toBe(OTHER_SAMPLE_ACTION);
         expect(call[2].targetType).toBe('user');
         expect(call[2].targetId).toBe('user-789');
         expect(call[2].traceId).toBe('trace-001');
@@ -123,7 +132,7 @@ describe('recordAudit', () => {
         const sink = jest.fn();
         registerAuditSink(sink);
 
-        recordAudit(undefined, { action: 'auth.login', outcome: 'success' });
+        recordAudit(undefined, { action: SAMPLE_ACTION, outcome: 'success' });
 
         expect(sink).not.toHaveBeenCalled();
         expect(auditLogger.log).not.toHaveBeenCalled();
@@ -139,7 +148,7 @@ describe('registerAuditSink', () => {
     afterEach(() => registerAuditSink(() => {}));
 
     const event: AuditEvent = {
-        action: 'auth.login',
+        action: SAMPLE_ACTION,
         actorUserId: 'user-123',
         actorRole: 'user',
         actorScope: 'tenant',
@@ -154,7 +163,7 @@ describe('registerAuditSink', () => {
 
         expect(sink).toHaveBeenCalledTimes(1);
         const entry = sink.mock.calls[0][0] as AuditEntry;
-        expect(entry.action).toBe('auth.login');
+        expect(entry.action).toBe(SAMPLE_ACTION);
         expect(entry.actorUserId).toBe('user-123');
     });
 
@@ -258,7 +267,7 @@ describe("buildAuditEvent — the caller's own request id", () => {
     it('records it in metadata, beside whatever metadata the call site gave', () => {
         const event = buildAuditEvent(
             { ...testCallerContext, clientRequestId: 'client-id-1' },
-            { action: 'auth.login', outcome: 'success', metadata: { route: '/x' } }
+            { action: SAMPLE_ACTION, outcome: 'success', metadata: { route: '/x' } }
         );
 
         expect(event.metadata).toEqual({ route: '/x', clientRequestId: 'client-id-1' });
@@ -266,7 +275,7 @@ describe("buildAuditEvent — the caller's own request id", () => {
 
     it('adds no metadata when the caller sent none', () => {
         const event = buildAuditEvent(testCallerContext, {
-            action: 'auth.login',
+            action: SAMPLE_ACTION,
             outcome: 'success'
         });
 
@@ -277,7 +286,7 @@ describe("buildAuditEvent — the caller's own request id", () => {
 describe('buildAuditEvent — default actorRole', () => {
     it('reports anonymous for a caller with no id', () => {
         const event = buildAuditEvent(testCallerContext, {
-            action: 'auth.login',
+            action: SAMPLE_ACTION,
             outcome: 'failure'
         });
 
@@ -286,7 +295,7 @@ describe('buildAuditEvent — default actorRole', () => {
 
     it('reports user for an authenticated caller that holds only some keys', () => {
         const event = buildAuditEvent(callerContextAs('customer', 'customer-1'), {
-            action: 'auth.login',
+            action: SAMPLE_ACTION,
             outcome: 'success'
         });
 
@@ -300,7 +309,7 @@ describe('buildAuditEvent — default actorRole', () => {
      */
     it('reports admin for a caller holding every key its scope declares', () => {
         const event = buildAuditEvent(callerContextAs('admin', 'admin-1'), {
-            action: 'admin.user.erased',
+            action: OTHER_SAMPLE_ACTION,
             outcome: 'success'
         });
 
@@ -314,7 +323,7 @@ describe('buildAuditEvent — default actorRole', () => {
      */
     it('reports system for the system actor, never admin, though both are unrestricted', () => {
         const event = buildAuditEvent(callerContextAs('system', 'system'), {
-            action: 'auth.login',
+            action: SAMPLE_ACTION,
             outcome: 'success'
         });
 
@@ -362,7 +371,7 @@ describe('recordAuditLine', () => {
     });
 
     it('emits nothing when there is no caller context', () => {
-        recordAuditLine(undefined, { action: 'auth.login', outcome: 'failure' });
+        recordAuditLine(undefined, { action: SAMPLE_ACTION, outcome: 'failure' });
 
         expect(auditLogger.log).not.toHaveBeenCalled();
     });

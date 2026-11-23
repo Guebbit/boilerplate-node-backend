@@ -1,3 +1,4 @@
+// requires-module: account
 import { setupTestDb } from '@tests/setup-test-db';
 import { withTransaction } from '@infrastructure/runtime/database';
 import { enqueueOutboxEvent, outboxEventModel, relayOutbox } from '@kernel/outbox';

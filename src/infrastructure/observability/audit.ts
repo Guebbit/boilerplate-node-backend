@@ -10,7 +10,6 @@
 
 import { auditLogger, redactCredentials } from '@infrastructure/adapters/logger';
 import { getActiveSpanContext } from '@infrastructure/observability/span-context';
-import { AuditEntryItemActorRole, AuditEntryItemLevel, AuditEntryItemOutcome } from '@types';
 import type { AuthorizationScope, CallerContext } from '@types';
 import { coreAuditActions } from './audit-actions.generated';
 
@@ -29,28 +28,44 @@ export { coreAuditActions } from './audit-actions.generated';
 type CoreAuditAction = (typeof coreAuditActions)[keyof typeof coreAuditActions];
 
 /**
- * Module name → that module's action strings. Augmented per module (declaration merging), so this
- * stays empty and `infrastructure` never imports from a module — see `modules/account/audit.ts` for the shape.
+ * Module name → that module's action strings. Augmented per module (declaration merging), so
+ * `infrastructure` never imports from a module — see `modules/account/audit.ts` for the shape.
+ * `app` holds the app-level actions, so the map is never empty and a build with no module still
+ * has a union to read.
  *
  * @public
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- a declaration-merging seam: each module augments this map with its own actions
-export interface AuditActionMap {}
+export interface AuditActionMap {
+    app: CoreAuditAction;
+}
 
 /**
  * Every action this build can emit: the app-level actions, plus whatever the enabled modules
  * declare. Delete a module and its actions leave the union with it.
  */
-export type AuditAction = CoreAuditAction | AuditActionMap[keyof AuditActionMap];
+export type AuditAction = AuditActionMap[keyof AuditActionMap];
 
-/** Every privilege level an entry can record — the schema's `enum` for `actorRole`. */
-export const AUDIT_ACTOR_ROLES = Object.values(AuditEntryItemActorRole);
+/**
+ * Every privilege level an entry can record. Written here, not read off the audit-logs contract,
+ * because the emitter exists in a build without that module; `audit-logs/model.ts` holds this list
+ * and the contract's `actorRole` enum equal at compile time.
+ */
+export const AUDIT_ACTOR_ROLES = ['admin', 'user', 'anonymous', 'system'] as const;
 
-/** Whether an audited action worked — the schema's `enum` for `outcome`. */
-export const AUDIT_OUTCOMES = Object.values(AuditEntryItemOutcome);
+/** One privilege level of {@link AUDIT_ACTOR_ROLES}. */
+export type AuditActorRole = (typeof AUDIT_ACTOR_ROLES)[number];
 
-/** The log level of an emitted entry — the schema's `enum` for `level`. */
-export const AUDIT_LEVELS = Object.values(AuditEntryItemLevel);
+/** Whether an audited action worked. Held equal to the contract's `outcome` enum like the roles. */
+export const AUDIT_OUTCOMES = ['success', 'failure'] as const;
+
+/** One outcome of {@link AUDIT_OUTCOMES}. */
+export type AuditOutcome = (typeof AUDIT_OUTCOMES)[number];
+
+/** The log level of an emitted entry. Held equal to the contract's `level` enum like the roles. */
+export const AUDIT_LEVELS = ['info', 'warn'] as const;
+
+/** One level of {@link AUDIT_LEVELS}. */
+export type AuditLevel = (typeof AUDIT_LEVELS)[number];
 
 /**
  * camelCase here, in Mongo and in the API. The logger's `semanticNamesFormat` renames them to
@@ -64,7 +79,7 @@ export interface AuditEvent {
      * `system` is `SYSTEM_ACTOR` — a background job, never a real account — kept apart from
      * `admin` so the trail can tell "an operator did this" from "a sweep did".
      */
-    actorRole: AuditEntryItemActorRole;
+    actorRole: AuditActorRole;
     /**
      * The tenant role name behind `actorRole`, e.g. `moderator` — open where `actorRole` is
      * closed, so a reader can ask "which moderator did this" without a renamed role invalidating
@@ -89,7 +104,7 @@ export interface AuditEvent {
     /** What was attempted (see the enum above). */
     action: AuditAction;
     /** Whether it worked. Failures are the security-relevant half: repeated ones signal attack. */
-    outcome: AuditEntryItemOutcome;
+    outcome: AuditOutcome;
     /** Source IP — the primary pivot when investigating an incident. */
     ip?: string;
     /** Client user-agent string; useful for spotting scripted traffic. */
@@ -119,7 +134,7 @@ export interface AuditEntry extends AuditEvent {
     /** When the action happened, not when the write landed. */
     timestamp: Date;
     /** Derived from `outcome`; retained so a stored entry matches what was logged. */
-    level: AuditEntryItemLevel;
+    level: AuditLevel;
 }
 
 /**

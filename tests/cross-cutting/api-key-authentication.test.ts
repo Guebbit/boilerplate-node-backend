@@ -89,7 +89,7 @@ describe('an api key over the real chain', () => {
         expect(response.status).toBe(401);
     });
 
-    /** A public route (a foundation one, so the case holds with the shop removed) refuses a bad `sk_` key too, instead of serving it as anonymous (RFC 6750 §3.1). */
+    /** A public route (a core one, so the case holds with the shop removed) refuses a bad `sk_` key too, instead of serving it as anonymous (RFC 6750 §3.1). */
     it('refuses an unknown credential on a public route, naming the failure', async () => {
         const response = await api()
             .get('/account/oauth/not-a-provider')

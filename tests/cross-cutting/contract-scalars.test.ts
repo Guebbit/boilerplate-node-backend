@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * `infrastructure`'s shared scalars still match every operation in the contract.
  *

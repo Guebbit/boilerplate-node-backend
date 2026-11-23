@@ -1,3 +1,4 @@
+// requires-module: account
 import mongoose from 'mongoose';
 import type { ClientSession } from 'mongoose';
 import { setupTestDb } from '@tests/setup-test-db';

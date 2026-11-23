@@ -1,3 +1,4 @@
+// requires-module: users
 /**
  * A malformed id: one answer per position.
  *

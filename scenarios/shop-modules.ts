@@ -31,7 +31,7 @@ export interface ShopModuleEntry {
     baseline?: boolean;
     /**
      * A demo-history step this entry contributes, driven by whatever scenario calls
-     * `Scenario.drive` (`./index.ts`) — the module that owns a piece of the story owns writing
+     * `Scenario.drive` — the module that owns a piece of the story owns writing
      * it, rather than the flow hardcoding a call into a route that stops existing the day this
      * entry does.
      */
@@ -47,7 +47,7 @@ export interface ShopModuleEntry {
  * deliberately absent: those are what using the shop PRODUCES, once something drives it.
  *
  * `satisfies`, not an annotation: an annotation would widen every key to `string`, and
- * `./check.ts`'s compile-time check reads the literal keys straight off `keyof typeof shopModules`.
+ * the scenario check's compile-time assertion reads the literal keys straight off `keyof typeof shopModules`.
  *
  * @see docs/build/demo-profile.md#how-a-scenario-is-built
  */

@@ -98,7 +98,7 @@ links the same entry, so the two cannot drift. Some rows open a list slightly wi
 
 There is no digest extension point in `notifications`: all eleven rows are the shop's, so a registry
 would have one caller. The primitives (`writeSummary`, `clearSummary`, `staffRecipients`) are the
-extension point; the digest is lifted back into `notifications` only when a foundation row exists.
+extension point; the digest is lifted back into `notifications` only when a core row exists.
 
 ## The nav badge summary {#the-nav-badge-summary}
 
@@ -124,7 +124,7 @@ context, because that context fires an `orders_viewed` analytics event on every 
 
 Counts the summary does not carry: Users (`purchaseHoldReview=true`, `deleted=false`) and Webhooks
 (`autoDisabled=true`) are read by the frontend from their own list's total, since `users` and
-`webhooks` are foundation modules; the Tasks badge is `GET /tasks/summary`.
+`webhooks` are core modules; the Tasks badge is `GET /tasks/summary`.
 
 Known edges, on purpose:
 

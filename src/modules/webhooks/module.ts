@@ -56,6 +56,7 @@ export default {
     consumers: [
         {
             queue: WORKER_CHANNELS.WEBHOOK_DELIVER,
+            kind: 'external',
             handler: webhooksService.processDeliveryJob,
             schema: WebhookDeliverJobPayloadSchema,
             prefetch: 5,

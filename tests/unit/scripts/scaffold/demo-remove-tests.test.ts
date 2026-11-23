@@ -6,7 +6,7 @@ import { removeResidueTests } from '../../../../scripts/scaffold/demo-remove-tes
 /** The alias of the removed module, spelled once so no fixture below reads as a real import. */
 const REMOVED = '@modules/cart';
 
-/** A throwaway repo root with `src/modules/<foundation>` and a `tests/` tree. */
+/** A throwaway repo root with `src/modules/<core>` and a `tests/` tree. */
 let root: string;
 
 /** Write a file under the throwaway root, creating its folder. */
@@ -98,5 +98,34 @@ describe('removeResidueTests', () => {
         );
 
         expect(removeResidueTests(root, ['cart'])).toHaveLength(1);
+    });
+
+    it('deletes a `requires-any-module` sweep only when the strip leaves no module standing', () => {
+        write('tests/sweep.test.ts', '// requires-any-module\nit("x", () => {});\n');
+        write('src/modules/users/module.ts', 'export default {};\n');
+
+        expect(removeResidueTests(root, ['cart'])).toEqual([]);
+
+        rmSync(path.join(root, 'src', 'modules', 'users'), { recursive: true });
+
+        expect(removeResidueTests(root, ['users']).map((note) => note.file)).toEqual([
+            path.join('tests', 'sweep.test.ts')
+        ]);
+    });
+
+    it('also sweeps the seed harness and the operator scripts a removed module drove', () => {
+        write('scenarios/accounts.ts', "import { a } from '@modules/cart';\n");
+        write('scenarios/other.ts', "import { b } from './accounts';\n");
+        write('scripts/ops/setup.ts', "import { c } from '../../src/modules/cart';\n");
+        write('scripts/db/boot.ts', "import { d } from '@modules/cart';\n");
+
+        const files = removeResidueTests(root, ['cart']).map((note) => note.file);
+
+        expect(files.toSorted()).toEqual([
+            path.join('scenarios', 'accounts.ts'),
+            path.join('scenarios', 'other.ts'),
+            path.join('scripts', 'db', 'boot.ts'),
+            path.join('scripts', 'ops', 'setup.ts')
+        ]);
     });
 });

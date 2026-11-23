@@ -1,3 +1,4 @@
+// requires-module: observability
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import supertest from 'supertest';

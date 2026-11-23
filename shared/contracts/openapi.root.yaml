@@ -80,6 +80,19 @@ x-error-codes:
             status: 403,
             description: "The caller holds the permission this route requires, but the change needs `assign:Role`, which they do not hold: it would hand out a staff role, or it would change an account that holds one. Staff without it change customers only, and a role they may not give is refused here before any role name is judged. The caller's own account is judged like any other, and an API key never acts on the account that minted it."
         }
+    # Raised by the kernel's session guard and the human-challenge gate, in front of every route
+    # that carries them, so the root owns the catalogue entry; the routes that can answer them
+    # still list the code under their own `x-error-codes`.
+    SESSION_IDLE:
+        {
+            status: 401,
+            description: 'A staff or admin session saw no real request for longer than `NODE_SESSION_IDLE_TIME_STAFF`, and ended. Sign in again. A shopper never gets this.'
+        }
+    ANTIBOT_VERIFICATION_FAILED:
+        {
+            status: 403,
+            description: 'The human-challenge token is missing, expired, or the provider rejected it.'
+        }
     NOT_FOUND:
         {
             scope: app,
@@ -1172,46 +1185,34 @@ components:
                 purchaseHold:
                     $ref: '#/components/schemas/PurchaseHold'
 
-        # What `GET /config` answers: pieces owned by `account`, `antibot` and the operator identity.
+        # What `GET /config` answers: the part the kernel owns (the support address). Every module
+        # that has something a client needs before it has a session adds its own members from
+        # `src/modules/<m>/openapi.root.yaml` (`x-properties-from`): `account` the session config,
+        # the OAuth providers, the operator and the Terms version; `antibot` the challenge config.
         Config:
             type: object
             additionalProperties: false
-            required: [session, oauthProviders, antibot, supportEmail, operator, termsVersion]
+            x-properties-from: Config
+            required: [supportEmail]
             properties:
-                session:
-                    $ref: '../../src/modules/account/openapi.yaml#/components/schemas/SessionConfig'
-                oauthProviders:
-                    type: array
-                    items: { type: string }
-                    description: Registry names this deployment holds OAuth credentials for, e.g. `["google", "github"]`. Empty when none are configured.
-                antibot:
-                    $ref: '../../src/modules/antibot/openapi.yaml#/components/schemas/AntibotConfig'
                 supportEmail:
                     type: string
                     format: email
                     description: The one customer-facing support address. The contact form's mail goes there and customers' replies come back to it; show it as "write to us at".
-                operator:
-                    $ref: '../../src/modules/account/openapi.yaml#/components/schemas/Operator'
-                termsVersion:
-                    type: string
-                    description: >-
-                        Which text of the Terms is in force (`1` by default).
-                        An account stores the version it accepted beside the date (`User.termsVersion`).
 
         # What `GET /account` answers: the account as its holder sees it, plus what a client needs
         # to render from it without a second call. A separate schema, not optional members on
         # `Account`: `PUT`/`PATCH` replace an `Account`, and `abilities`/`activity` are not theirs to
-        # write. Lives here, beside `Account`, because the field list is shared by anchor.
+        # write. Lives here, beside `Account`, because the field list is shared by anchor; the two
+        # extras are added by the modules that own them (`access`: abilities, `account`: activity),
+        # from their own `openapi.root.yaml`.
         AccountView:
             type: object
             additionalProperties: false
-            required: [id, email, username, abilities, activity]
+            x-properties-from: AccountView
+            required: [id, email, username]
             properties:
                 <<: *accountProperties
-                abilities:
-                    $ref: '../../src/modules/access/openapi.yaml#/components/schemas/Abilities'
-                activity:
-                    $ref: '../../src/modules/account/openapi.yaml#/components/schemas/SessionActivity'
 
         # The account as STAFF see it on the `/users` reads and writes: every `Account` field, plus
         # what the caller may do to this row and the shop's own review flag. A separate schema rather

@@ -44,7 +44,7 @@ export interface StaffLink {
 export type StaffNoticeBody = Extract<NotificationBody, { code: `${string}.staff.${string}` }>;
 
 /** A work notice code this module owns: the ones that ship with every project. */
-type FoundationStaffCode = Extract<NotificationCode, `notifications.staff.${string}`>;
+type CoreStaffCode = Extract<NotificationCode, `notifications.staff.${string}`>;
 
 /** The six work notices every project has, and their routing. A code missing here does not compile. */
 export const STAFF_ROUTES = {
@@ -98,7 +98,7 @@ export const STAFF_ROUTES = {
         email: 'none',
         severity: NotificationSeverity.error
     }
-} as const satisfies Record<FoundationStaffCode, StaffRoute>;
+} as const satisfies Record<CoreStaffCode, StaffRoute>;
 
 /**
  * The sets a notice is for: its route's, or the ones the producer named for a `per-notice` route.

@@ -106,7 +106,7 @@ const moduleCouplingRules = MODULE_NAMES.map((name) => {
 });
 
 /**
- * `{ moduleName: 'foundation' | 'shop' | 'example' }`, read from each module's own `module.yaml#group` —
+ * `{ moduleName: 'core' | 'shop' | 'example' }`, read from each module's own `module.yaml#group` —
  * Fails closed the same way `MODULE_EDGES` does: a module folder with no descriptor, or
  * whose `group` is missing or spelled wrong, throws naming the offending file rather than quietly
  * leaving the line unenforced for it.
@@ -118,15 +118,15 @@ const MODULE_GROUP = Object.fromEntries(
             throw new Error(`${descriptorPath}: missing — every module needs a group`);
 
         const group = parseYaml(fs.readFileSync(descriptorPath, 'utf8'))?.group;
-        if (group !== 'foundation' && group !== 'shop' && group !== 'example')
-            throw new Error(`${descriptorPath}: "group" must be "foundation", "shop" or "example"`);
+        if (group !== 'core' && group !== 'shop' && group !== 'example')
+            throw new Error(`${descriptorPath}: "group" must be "core", "shop" or "example"`);
 
         return [name, group];
     })
 );
 
 /** Every module in each group, read off `MODULE_GROUP` rather than hand-listed, so relabelling a module in its own `module.yaml` is the only edit this rule ever needs. */
-const FOUNDATION_MODULES = MODULE_NAMES.filter((name) => MODULE_GROUP[name] === 'foundation');
+const CORE_MODULES = MODULE_NAMES.filter((name) => MODULE_GROUP[name] === 'core');
 
 /** Modules in the shop group. */
 const SHOP_MODULES = MODULE_NAMES.filter((name) => MODULE_GROUP[name] === 'shop');
@@ -248,19 +248,19 @@ module.exports = {
         ...moduleCouplingRules,
 
         {
-            name: 'foundation-cannot-reach-shop',
+            name: 'core-cannot-reach-shop',
             comment:
-                "A `group: foundation` module ships with every deployment; a `group: shop` one is the demo shop's own worked example, deletable on its own (see docs/understand/strategic-ddd.md). The arrow only points one way — a SHOP module reaching another shop module, or a foundation module reaching another foundation module, is untouched by this rule and is `moduleCouplingRules`' concern instead. Relabel the importing module in its own `module.yaml` if the coupling is actually intentional; don't widen this rule to let it through.",
+                "A `group: core` module ships with every deployment; a `group: shop` one is the demo shop's own worked example, deletable on its own (see docs/understand/strategic-ddd.md). The arrow only points one way — a SHOP module reaching another shop module, or a core module reaching another core module, is untouched by this rule and is `moduleCouplingRules`' concern instead. Relabel the importing module in its own `module.yaml` if the coupling is actually intentional; don't widen this rule to let it through.",
             severity: 'error',
             from: {
-                path: `^src/modules/(${FOUNDATION_MODULES.join('|')})/`,
+                path: `^src/modules/(${CORE_MODULES.join('|')})/`,
                 /**
                  * A co-located spec legitimately boots the whole app over supertest (every
                  * contract/integration test does — see `src-cannot-reach-scenarios`'s own
                  * reasoning), which reaches every module including the shop's. That is the test
-                 * suite exercising the app, not a foundation module coupling itself to the shop.
+                 * suite exercising the app, not a core module coupling itself to the shop.
                  */
-                pathNot: `^src/modules/(${FOUNDATION_MODULES.join('|')})/tests/`
+                pathNot: `^src/modules/(${CORE_MODULES.join('|')})/tests/`
             },
             to: { path: `^src/modules/(${SHOP_MODULES.join('|')})/`, reachable: true }
         },
@@ -268,11 +268,11 @@ module.exports = {
         {
             name: 'nothing-reaches-example',
             comment:
-                'The `example` module exists only to be copied and deleted. If any other module could reach it, deleting it would break that module, and the lesson would turn into a dependency. A module that wants what `example` shows copies it; it does not import it. A co-located spec boots the whole app and is exempt for the same reason as in `foundation-cannot-reach-shop`.',
+                'The `example` module exists only to be copied and deleted. If any other module could reach it, deleting it would break that module, and the lesson would turn into a dependency. A module that wants what `example` shows copies it; it does not import it. A co-located spec boots the whole app and is exempt for the same reason as in `core-cannot-reach-shop`.',
             severity: 'error',
             from: {
-                path: `^src/modules/(${[...FOUNDATION_MODULES, ...SHOP_MODULES].join('|')})/`,
-                pathNot: `^src/modules/(${[...FOUNDATION_MODULES, ...SHOP_MODULES].join('|')})/tests/`
+                path: `^src/modules/(${[...CORE_MODULES, ...SHOP_MODULES].join('|')})/`,
+                pathNot: `^src/modules/(${[...CORE_MODULES, ...SHOP_MODULES].join('|')})/tests/`
             },
             to: { path: `^src/modules/(${EXAMPLE_MODULES.join('|')})/`, reachable: true }
         },
@@ -280,7 +280,7 @@ module.exports = {
         {
             name: 'example-cannot-reach-shop',
             comment:
-                'The `example` module may use the foundation (it reads the owner from `users`) and nothing of the demo shop, so it survives `demo:remove` and stays a lesson in the module shape rather than in the shop.',
+                'The `example` module may use the core (it reads the owner from `users`) and nothing of the demo shop, so it survives `demo:remove` and stays a lesson in the module shape rather than in the shop.',
             severity: 'error',
             from: {
                 path: `^src/modules/(${EXAMPLE_MODULES.join('|')})/`,

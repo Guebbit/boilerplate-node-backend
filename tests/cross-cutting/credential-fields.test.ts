@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * Nothing credential-shaped survives serialization, on any model.
  *

@@ -161,12 +161,12 @@ differs, and use the simplest thing that works everywhere else.
 
 Full detail: [4. Subdomain distillation — where to spend effort](./strategic-ddd-subdomains.md).
 
-## 4a. Foundation and shop — an enforced fact, not a naming convention {#4a-foundation-and-shop}
+## 4a. Core and shop — an enforced fact, not a naming convention {#4a-core-and-shop}
 
-The API docs' "Core" family is the platform (every `group: foundation` module), NOT the DDD core
+The API docs' "Core" family is the platform (every `group: core` module), NOT the DDD core
 subdomain: products, orders and cart are the core subdomain here and sit under "Catalogue" and "Buying".
 
-Full detail: [4a. Foundation and shop — an enforced fact, not a naming convention](./strategic-ddd-subdomains.md).
+Full detail: [4a. Core and shop — an enforced fact, not a naming convention](./strategic-ddd-subdomains.md).
 
 ## 5. Published language — the barrel
 

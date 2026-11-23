@@ -1,3 +1,4 @@
+// requires-module: users, observability, locales, api-keys
 /**
  * Authorization middlewares — `src/kernel/middlewares/authorizations.ts`.
  *

@@ -1,3 +1,4 @@
+// requires-module: users
 /**
  * `eslint.config.ts`'s "side effects belong to the service layer" `no-restricted-imports` block,
  * checked LIVE against the real flat config through the `eslint` binary — the same reason

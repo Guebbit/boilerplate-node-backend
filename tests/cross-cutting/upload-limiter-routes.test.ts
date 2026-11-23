@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * One app-wide guard: every route that reads an upload (`upload.image()`) mounts the shared
  * `uploadLimiter` budget before it, so a client cannot spend the disk and the image pipeline

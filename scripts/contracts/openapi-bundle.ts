@@ -36,6 +36,7 @@ import {
     enumSourcesOf,
     extensionFragments,
     withExtensionSchemas,
+    withPropertyExtensions,
     withUnionExtensions
 } from './openapi-extensions';
 import { withAppLevelHeaders, withIdempotentReplay } from './response-headers';
@@ -595,6 +596,8 @@ const bundleSteps = (errorCodes: Record<string, ErrorCodeEntry>): readonly Step[
         },
         // Another module's variants into the unions it opened (`x-extends`), before the prune.
         withUnionExtensions(extensions),
+        // Another module's properties into the objects that opened themselves up (`x-properties-from`).
+        withPropertyExtensions(extensions),
         // The upload encoding on image-upload bodies.
         withImageUploadEncoding,
         // `cookieAuth` on every bearer operation, with the origin `403` on its unsafe methods.

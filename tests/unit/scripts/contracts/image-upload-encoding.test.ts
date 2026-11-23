@@ -102,13 +102,33 @@ describe('withImageUploadEncoding', () => {
         expect(() => withImageUploadEncoding(bundle(root))).toThrow('x-image-upload-types');
     });
 
-    it('refuses a document in which no body carries an upload part', () => {
+    it('refuses a document whose multipart bodies none carry an upload part', () => {
+        const none = asStub<OpenApiDocument>({
+            openapi: '3.1.0',
+            'x-image-upload-types': ['image/png'],
+            paths: {
+                '/plain': {
+                    post: {
+                        requestBody: {
+                            content: {
+                                'multipart/form-data': { schema: { properties: { name: {} } } }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        expect(() => withImageUploadEncoding(none)).toThrow('no multipart body');
+    });
+
+    it('accepts a document with no multipart body at all, a build with no upload route', () => {
         const none = asStub<OpenApiDocument>({
             openapi: '3.1.0',
             'x-image-upload-types': ['image/png'],
             paths: {}
         });
 
-        expect(() => withImageUploadEncoding(none)).toThrow('no multipart body');
+        expect(stamped(none)).not.toHaveProperty('x-image-upload-types');
     });
 });

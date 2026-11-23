@@ -9,11 +9,9 @@
  * @see docs/build/demo-profile.md#the-named-accounts
  */
 
-import { accessService } from '@modules/access';
 import { seedPasswords, seedPasswordsConfig } from './config';
 import { personas, PERSONA_NAMES } from './personas-schema';
 import type { PersonaName } from './personas-schema';
-import { seedMembership } from '@modules/access/tests/factories';
 
 /** The demo owner's id — 24-char hex, and a real ObjectId: its leading bytes date it to February 2024. */
 export const SEED_ADMIN_ID = '65dd2bdb923652b7800fe180';
@@ -143,31 +141,3 @@ export const SEED_ADMIN_PASSWORD = seedCredentials.admin.password;
 
 /** The demo user's login password — PLAINTEXT; see the file header for why. */
 export const SEED_USER_PASSWORD = seedCredentials.user.password;
-
-/**
- * The whole access model, seeded: one shop, the presets, and the seed accounts placed in it.
- * Called by both `seedShop` and `seedBlank` — the two scenarios agree on who these accounts are.
- *
- * Each account's memberships are `personas.yaml`'s. `admin` is the shop's owner AND the
- * installation's operator — two memberships, because they are two jobs; every other account
- * holds at most one, so each can be logged into and tried on its own. A customer holds none: it
- * is computed from `verifiedAt`, never granted.
- */
-export const seedAccessModel = (): Promise<void> =>
-    accessService
-        .bootstrapAccess('The Demo Shop')
-        .then((tenant) =>
-            Promise.all(
-                PERSONA_NAMES.flatMap((name) =>
-                    personas.accounts[name].memberships.map(({ scope, role }) =>
-                        seedMembership(
-                            SEED_IDS[name],
-                            scope === 'tenant' ? String(tenant._id) : null,
-                            scope,
-                            role
-                        )
-                    )
-                )
-            )
-        )
-        .then(() => undefined);

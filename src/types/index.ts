@@ -32,6 +32,9 @@ export type {
 // The scopes, as a value a schema's `enum` can use.
 export { AUTHORIZATION_SCOPES } from './auth-context';
 
+// The compile-time "same members" check of two unions.
+export type { SameMembers } from './same-members';
+
 // The server-decided image half of a write (wire `imageUrl` is `null`-only).
 export type { ServerImageFields, WithServerImage } from './server-image';
 

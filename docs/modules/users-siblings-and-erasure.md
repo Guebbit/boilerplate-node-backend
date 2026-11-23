@@ -79,7 +79,7 @@ staff lift, which is where `orders` restarts the count of cancellations. The cou
 
 **The buyer's mail.** Every hold placed, by staff or by the shop's rule, mails the account's own
 address once (an automatic race has one winner, so one mail). It says until when (the instant in UTC:
-`users` is a foundation module and may not read the shop's timezone), why (the rule's count and window,
+`users` is a core module and may not read the shop's timezone), why (the rule's count and window,
 or the staff note), what still works, a link to the contact page pre-filled for an account question
 (`NODE_FRONTEND_LINK_CONTACT`), and, in its own paragraph, the right to object and to complain with the
 privacy notice linked (`NODE_FRONTEND_LINK_PRIVACY`). The greeting names nobody: the display name is

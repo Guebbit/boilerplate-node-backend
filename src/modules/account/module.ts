@@ -39,6 +39,8 @@ import { requestAccountSetup } from './services/password-reset-request';
 import { revokeFor } from './services/revocation';
 import { handleRestoredByStaff } from './services/account-deletion';
 import { router } from './routes';
+import { accountService, operatorIdentity } from './services';
+import { termsVersion } from './consent-record';
 import { accountRateLimits } from './rate-limits';
 import { setPersonalDataSections } from './services/personal-data-registry';
 import { eraseExports } from './services/export';
@@ -72,6 +74,14 @@ export default {
     name: 'account',
     mounts: [{ basePath: '/account', routes: router }],
     jobs: accountJobs,
+    /** The session config, OAuth providers, operator identity and Terms version of `GET /config`. */
+    publicConfig: () =>
+        Promise.resolve({
+            session: accountService.sessionConfig(),
+            oauthProviders: accountService.oauthProviders(),
+            operator: operatorIdentity(),
+            termsVersion: termsVersion()
+        }),
     /** The credential/signup/reset/MFA/password-check budgets — see `./rate-limits.ts`. */
     rateLimits: accountRateLimits,
     /**
@@ -113,6 +123,7 @@ export default {
     consumers: [
         {
             queue: WORKER_CHANNELS.ACCOUNT_EXPORT,
+            kind: 'heavy',
             handler: runExportJob,
             schema: AccountExportJobPayloadSchema,
             prefetch: 1

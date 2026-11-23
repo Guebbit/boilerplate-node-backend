@@ -28,7 +28,8 @@ const isTypeList = (value: unknown): value is string[] =>
  * Stamp `encoding.imageUpload.contentType` onto every multipart body whose schema has an
  * `imageUpload` part, then spend the root key.
  *
- * @throws Error if the root declares no list, or no body carries an `imageUpload` part
+ * @throws Error if the root declares no list, or multipart bodies exist and none carries an
+ *   `imageUpload` part (a build with no upload route has no body to stamp, which is fine)
  */
 export const withImageUploadEncoding: Step = (document_) => {
     const types = document_['x-image-upload-types'];
@@ -39,12 +40,14 @@ export const withImageUploadEncoding: Step = (document_) => {
     const contentType = types.join(', ');
 
     let stamped = 0;
+    let multipartBodies = 0;
     for (const { operation } of operationsOf(document_)) {
         const body = operation.requestBody;
         const media =
             body !== undefined && 'content' in body
                 ? body.content['multipart/form-data']
                 : undefined;
+        if (media) multipartBodies += 1;
         const reference = media?.schema && '$ref' in media.schema ? media.schema.$ref : undefined;
         const schema = reference
             ? document_.components?.schemas?.[reference.replace('#/components/schemas/', '')]
@@ -60,7 +63,7 @@ export const withImageUploadEncoding: Step = (document_) => {
         media.encoding = { ...media.encoding, [IMAGE_PART]: { contentType } };
         stamped += 1;
     }
-    if (stamped === 0)
+    if (stamped === 0 && multipartBodies > 0)
         throw new Error('[openapi] no multipart body carries an `imageUpload` part to stamp.');
 
     // Spent: an instruction to this script, not part of the published contract.

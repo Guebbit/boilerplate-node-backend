@@ -97,13 +97,13 @@ describe('generateRateLimited', () => {
 
     it('keeps the caller code, text and details, and the wait wins a clash', () => {
         const rejection = generateRateLimited(7, {
-            code: ERROR_CODES.TWO_FACTOR_RESEND_TOO_SOON,
+            code: ERROR_CODES.CONFLICT,
             message: 'Wait',
             details: { policy: 'x', retryAfter: 999 }
         });
 
         expect(rejection.errors[0]).toEqual({
-            code: 'TWO_FACTOR_RESEND_TOO_SOON',
+            code: 'CONFLICT',
             message: 'Wait',
             details: { policy: 'x', retryAfter: 7 }
         });

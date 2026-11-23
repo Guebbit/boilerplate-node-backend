@@ -233,7 +233,7 @@ export const DEPLOYMENT_TENANT_SLUG = 'shop';
  * import, so they exist the moment the process starts.
  *
  * Idempotent and safe to run against a live database with no `NODE_ENV` guard: the write is an
- * upsert, unlike `scenarios/apply.ts`'s scenario data. `scenarios/accounts.ts`'s `seedAccessModel`
+ * upsert, unlike `scenarios/apply.ts`'s scenario data. `scenarios/access-model.ts`'s `seedAccessModel`
  * is this plus the seed accounts' memberships; `scripts/db/bootstrap-access.ts` is this alone, for a
  * production deploy.
  */

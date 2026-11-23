@@ -1,3 +1,4 @@
+// requires-module: account, observability
 /**
  * `fillableKeys` — every real placeholder `npm run setup` can fill, read off the enabled modules
  * and the app-level checks rather than a hand-kept list. A new module's secret is covered the

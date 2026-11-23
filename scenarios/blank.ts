@@ -7,7 +7,7 @@
  */
 
 import type { SeedOutcome } from '@scenarios/seed';
-import { seedAccessModel } from './accounts';
+import { seedAccessModel } from './access-model';
 import { seedNamedUsersCollection } from './users';
 import { asWaveEntries, baselineShopModules } from './shop-modules';
 import { runInWaves } from './waves';

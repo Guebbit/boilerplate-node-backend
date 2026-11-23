@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * The contract's `x-cache` and the routers must name the same GETs, with the same value: the
  * bundler adds the shared `304` from `x-cache` alone (it cannot boot the app), so a drift either

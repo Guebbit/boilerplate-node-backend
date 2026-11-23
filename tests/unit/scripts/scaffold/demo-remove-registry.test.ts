@@ -59,4 +59,21 @@ describe('stripModuleRegistry', () => {
         expect(after).not.toMatch(/orders/);
         expect(after).toContain('    stockAlerts,');
     });
+
+    it('leaves the union alone while a module is still in it', () => {
+        stripModuleRegistry(root, ['orders', 'stock-alerts']);
+
+        const after = readFileSync(path.join(root, 'src', 'modules.ts'), 'utf8');
+        expect(after).toContain("export type ModuleName =\n    | 'users';");
+        expect(after).not.toContain('never');
+    });
+
+    it('leaves a valid empty registry when every module goes', () => {
+        stripModuleRegistry(root, ['orders', 'stock-alerts', 'users']);
+
+        const after = readFileSync(path.join(root, 'src', 'modules.ts'), 'utf8');
+        expect(after).toContain('export type ModuleName = never;');
+        expect(after).toContain('export const enabledModules = [\n];');
+        expect(after).not.toMatch(/^import /m);
+    });
 });

@@ -1,3 +1,4 @@
+// requires-module: account
 /**
  * The `Reply-To` rule in `src/infrastructure/adapters/mailer.ts`: a mail that names no `replyTo`
  * gets the support address, a named one keeps it, and `noReplyTo` sends no header at all (a mail

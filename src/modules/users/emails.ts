@@ -29,7 +29,7 @@ export interface PurchaseHoldNotice {
 
 /**
  * The end of a hold as one unambiguous line: the date and time with the zone named. `users` may not
- * read the shop's timezone (it is a foundation module), so the instant is stated in UTC.
+ * read the shop's timezone (it is a core module), so the instant is stated in UTC.
  * https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat
  *
  * @param locale - the recipient's language
