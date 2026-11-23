@@ -136,7 +136,10 @@ RUN --mount=type=bind,from=gitdir,target=/app/.git,readonly \
 # ────────────────────────────────────────────────────────────────────────────────────────────────
 FROM docker.io/library/nginx:1.31.8-alpine@sha256:713fc2ebfd92e8217db451477182ee91944b123d2b1ee9fd5a8c6e91ca6c3a11 AS docs
 
-RUN rm -rf /usr/share/nginx/html/*
+# `apk upgrade` pulls the fixed libxslt, libxml2, openssl and zlib that the pinned nginx tag was built
+# before. Drop it when the `nginx` tag above is re-pinned to an image that already has them.
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/share/nginx/html/*
 
 COPY --from=docs-build /app/docs/.vitepress/dist /usr/share/nginx/html
 

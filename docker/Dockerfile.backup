@@ -38,13 +38,17 @@ FROM docker.io/library/ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d
 
 # Release versions, bumped together with the digests below.
 ARG RESTIC_VERSION=0.19.1
-ARG MONGO_TOOLS_VERSION=100.19.1
+ARG MONGO_TOOLS_VERSION=100.20.1
 # SHA-256 of the PGDG repository signing key (the key file itself, not a fingerprint).
 ARG PGDG_KEY_SHA256=0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
 
 # bash for the scripts, jq to read `restic ... --json`, curl for the heartbeat and the health
 # check, bzip2 to unpack restic's release asset. The apt lists are dropped in the same layer.
-RUN apt-get update \
+# `apt-get upgrade` pulls the Ubuntu security fixes published since the pinned base digest;
+# drop it when the digest above is re-pinned to a rebuilt 24.04.
+RUN export DEBIAN_FRONTEND=noninteractive \
+    && apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends bash bzip2 ca-certificates curl jq \
     && rm -rf /var/lib/apt/lists/*
 
@@ -54,6 +58,7 @@ RUN apt-get update \
 # pinned by SHA-256 like every other download here; apt then verifies the packages against it.
 # https://www.postgresql.org/download/linux/ubuntu/
 RUN set -eu; \
+    export DEBIAN_FRONTEND=noninteractive; \
     curl -fsSL -o /tmp/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
     echo "${PGDG_KEY_SHA256}  /tmp/pgdg.asc" | sha256sum -c -; \
     install -D -m 0644 /tmp/pgdg.asc /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc; \
@@ -80,8 +85,8 @@ RUN set -eu; \
 # https://www.mongodb.com/try/download/database-tools
 RUN set -eu; \
     case "$(dpkg --print-architecture)" in \
-        amd64) asset=x86_64; sum=f34b84a67ab96b4ff52571ec5d15e2148d96cb140b1ea9ef8c29ac33c48e3480 ;; \
-        arm64) asset=arm64; sum=ebf518d9a303b36e612e40be106cd0ecc7135dc15d098626f81ac3ee8654a821 ;; \
+        amd64) asset=x86_64; sum=20f43dcaa37f5a4841ac5a91da685a488a5ebbd81113c018e25a6b544cc350ea ;; \
+        arm64) asset=arm64; sum=7644e12e351bceea542921e60769e3ed658fc770dc09eed07bc5cc2a1ca2ca41 ;; \
         *) echo "no pinned database tools for this architecture" >&2; exit 1 ;; \
     esac; \
     curl -fsSL -o /tmp/tools.tgz "https://fastdl.mongodb.org/tools/db/mongodb-database-tools-ubuntu2404-${asset}-${MONGO_TOOLS_VERSION}.tgz"; \

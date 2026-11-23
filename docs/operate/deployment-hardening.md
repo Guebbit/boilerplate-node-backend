@@ -117,10 +117,36 @@ is actually running.
 | Verification must be enforced  | a signature nobody checks at deploy is decoration                                                      |
 
 **Where it stands in this repo:** the SBOM and the vulnerability scan exist. `.github/workflows/image-scan.yml`
-runs Syft into Grype over the image the production Dockerfile ships (a report on a push, a gate on
-the Monday schedule), and the `publish-image` job in `.github/workflows/ci.yml` attaches build
+runs Syft into Grype over every image this repo builds (a report on a push, a gate on the Monday
+schedule), and the `publish-image` job in `.github/workflows/ci.yml` attaches build
 provenance and an SBOM attestation to the pushed image. What is not done is the cosign signature
 above; like the scan, it should **alert rather than gate** — a missing signature must not block a merge.
+
+### What the scan covers
+
+| Image                     | Source                                                                                                                                                                               | Scan                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `runtime`                 | `docker/Dockerfile`, target `runtime`                                                                                                                                                | gate                                     |
+| `runtime-chromium`        | `docker/Dockerfile`, target `runtime`, `INSTALL_CHROMIUM=true`: what production builds for PDFs                                                                                      | gate                                     |
+| `backup`                  | `docker/Dockerfile.backup`                                                                                                                                                           | gate                                     |
+| `docs`                    | `docker/Dockerfile`, target `docs`                                                                                                                                                   | gate                                     |
+| Pinned third-party images | every `image: name:tag@sha256:…` in `compose.yaml`, `compose.production.yaml`, `compose.backup-server.yaml` and `k8s/base` (not `compose.override.yaml`: the dev stack, not shipped) | report only (Security tab, step summary) |
+| `dev`                     | `docker/Dockerfile`, target `dev`                                                                                                                                                    | not scanned: no production file uses it  |
+
+A red weekly run opens an issue and comments on it every Monday, listing the failed cells (tier and
+image). A cell that failed to build or scan files under a different title from one that found a
+vulnerability, so a broken build is not read as a CVE to patch.
+
+The `backup` cell carries a short, dated list of known findings, `.github/grype/backup-known.yaml`:
+restic 0.19.1 (built with go1.26.4) and the x/net inside mongo-tools, each scoped to its binary and
+listed by id. The cell is green while only those remain, any new finding turns it red, and it turns
+red anyway once the `known-until` date in that file passes. The Security tab still shows every finding.
+
+CI scans a rebuild from the same sources, not the bytes a deploy host builds itself (the no-registry
+path of `docker/deploy.sh`); only a registry-pushed digest is the very image that runs.
+
+The third-party job is report-only because a finding there is closed by bumping an upstream
+digest, not by a change to a Dockerfile of ours. It becomes a gate once the pins scan clean.
 
 ## Edge rate limiting and WAF
 
