@@ -47,7 +47,7 @@ beforeAll(() => {
      */
     write(
         'src/modules/feedback/module.yaml',
-        'summary: Contact requests.\nsubdomain: generic\ngroup: foundation\ndependsOn: []\n'
+        'summary: Contact requests.\nsubdomain: generic\ngroup: core\ndependsOn: []\n'
     );
     write(
         'src/modules/feedback/openapi.yaml',
@@ -108,7 +108,7 @@ describe('a module folder alone is enough', () => {
         );
         expect(moduleSidebar(catalogue).map(({ text }) => text)).toEqual([
             'Overview',
-            'Foundation',
+            'Core',
             'Demo shop'
         ]);
     });

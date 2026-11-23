@@ -6,7 +6,7 @@ import { removeResidueTests } from '../../../../scripts/scaffold/demo-remove-tes
 /** The alias of the removed module, spelled once so no fixture below reads as a real import. */
 const REMOVED = '@modules/cart';
 
-/** A throwaway repo root with `src/modules/<foundation>` and a `tests/` tree. */
+/** A throwaway repo root with `src/modules/<core>` and a `tests/` tree. */
 let root: string;
 
 /** Write a file under the throwaway root, creating its folder. */

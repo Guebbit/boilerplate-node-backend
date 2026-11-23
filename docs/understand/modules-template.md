@@ -13,7 +13,7 @@ What a new module copies, what it owns and how it declares itself.
 to delete once you have your own. It is only an example, which is why it has no page under
 `docs/modules/`: a page would restate files that are better read. It has its own group
 (`module.yaml#group: example`), so `npm run demo:remove` deletes it with the shop, nothing may import it, and it
-imports only the foundation (it reads the owner's name through the `users` barrel).
+imports only the core (it reads the owner's name through the `users` barrel).
 
 The table above lists what a module MAY have; this is the same shape as one block, with the
 question that decides each optional row attached to it directly, and the house rule each row is

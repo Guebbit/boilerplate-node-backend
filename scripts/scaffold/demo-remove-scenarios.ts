@@ -46,7 +46,7 @@ export const removeShopOnlyScenarioFiles = (repoRoot: string): RemovalNote[] =>
 
 /**
  * Delete the whole `public/images/seed/` folder — every photo, thumbnail and avatar the generator
- * wrote, not only the ones a manifest names. The folder is the demo's own and nothing foundation
+ * wrote, not only the ones a manifest names. The folder is the demo's own and nothing core
  * reads it; left behind it is 2 MB of images in a deployment's image that belong to a shop it no
  * longer has.
  *

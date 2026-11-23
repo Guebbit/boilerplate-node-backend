@@ -5,7 +5,7 @@
  *
  * Why a file can be deleted whole: a test that cannot import its subject cannot run, and a test
  * that only borrowed a removed module as sample data (a product to translate, an order to export)
- * lost the thing it was written to exercise. Foundation tests keep the shop-dependent cases in
+ * lost the thing it was written to exercise. Core tests keep the shop-dependent cases in
  * their own files, so the deletion is exact rather than a loss of the module's other coverage.
  */
 

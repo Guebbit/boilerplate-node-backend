@@ -65,7 +65,7 @@ describe('observability metrics overview', () => {
 
     it('leaves the business block out when no shop module registered a metric', async () => {
         /**
-         * A foundation-only build: every counter behind the block is gone, so zeros would claim
+         * A core-only build: every counter behind the block is gone, so zeros would claim
          * figures nobody is measuring. `business` is optional in `openapi.yaml` for this case.
          */
         const names = [

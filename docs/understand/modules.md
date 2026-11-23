@@ -167,6 +167,10 @@ Full detail: [Libraries a module owns](./modules-template.md).
 
 Full detail: [The manifest](./modules-template.md).
 
+`module.yaml` has two labels. `group` (`core`, `shop` or `example`) is the tier, and tooling reads it.
+`tags` is an optional list of short lowercase words, for people only: nothing reads it and nothing
+enforces it beyond "a tag is a string". No module sets any yet.
+
 ## The dependency graph
 
 ::: tip The graph itself lives on one page, generated

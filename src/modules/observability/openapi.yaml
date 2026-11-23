@@ -396,7 +396,7 @@ components:
                         loginFailure: { type: integer, minimum: 0 }
                         signupSuccess: { type: integer, minimum: 0 }
                 # The shop's KPI block. Absent in a build with none of the modules that own these
-                # counters (`cart`, `orders`, `inventory`): a foundation-only deployment has no
+                # counters (`cart`, `orders`, `inventory`): a core-only deployment has no
                 # business figures to report, and a block of zeros would claim otherwise.
                 business:
                     type: object

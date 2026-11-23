@@ -34,8 +34,8 @@ afterEach(() => {
 });
 
 describe('readDemoModuleNames', () => {
-    it('names the shop modules and the example module, and never a foundation one', () => {
-        moduleOf('users', 'foundation');
+    it('names the shop modules and the example module, and never a core one', () => {
+        moduleOf('users', 'core');
         moduleOf('orders', 'shop');
         moduleOf('example', 'example');
         moduleOf('cart', 'shop');
@@ -46,7 +46,7 @@ describe('readDemoModuleNames', () => {
 
 describe('resolveStripModules', () => {
     beforeEach(() => {
-        moduleOf('users', 'foundation');
+        moduleOf('users', 'core');
         moduleOf('orders', 'shop', ['cart']);
         moduleOf('example', 'example');
         moduleOf('cart', 'shop');
@@ -67,7 +67,7 @@ describe('resolveStripModules', () => {
         ]);
     });
 
-    it('can name a foundation module, which the default never takes', () => {
+    it('can name a core module, which the default never takes', () => {
         expect(resolveStripModules(root, ['--modules=users'])).toEqual(['users']);
     });
 

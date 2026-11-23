@@ -1,6 +1,6 @@
 summary: 'Who is making this request: signup, login, sessions, two-factor, OAuth and the account lifecycle.'
 subdomain: generic
-group: foundation
+group: core
 dependsOn:
     - access # rolesOf/assignRole/assignDefaultRole/promoteVerifiedCustomer
     - users # the User document — the repo's one shared kernel

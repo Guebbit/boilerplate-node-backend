@@ -1,6 +1,6 @@
 summary: 'Admin-side user management; the self-service half is account.'
 subdomain: generic
-group: foundation
+group: core
 dependsOn:
     - access # assignRole/revokeRole/promoteVerifiedCustomer/rolesOf, the role half of a user's write ops
 jobs:

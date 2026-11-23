@@ -289,7 +289,7 @@ registry knows nothing about orders.
 ### Row ids are not literals
 
 Products, languages and accounts keep pinned ids — `scenarios/subjects.ts` holds the two
-foundation accounts, and a module's own rows are pinned beside its fixtures
+core accounts, and a module's own rows are pinned beside its fixtures
 (`scenarios/product-ids.ts`). Orders, payments and shipments do not: they are minted when the flows run. Ask
 `GET /__test/scenario` for them by guarantee name, or chain a list request. Each module declares
 the names it promises in its own `module.ts` (`AppModule.scenario`), and

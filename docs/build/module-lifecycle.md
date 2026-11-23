@@ -97,7 +97,7 @@ status lifecycle, a rate-limit budget, locales, a mail template, a personal-data
 export and an erasure, an audit vocabulary and a contract slice, and it shows each optional
 capability in its own files. It has no page of its own on purpose, so there is nothing to keep in
 step with the code. A copy of a shop module starts life with a dependency on the shop that the
-foundation may not have.
+core may not have.
 :::
 
 A new `package.json` dependency this module alone needs is this module's, the moment nothing else
@@ -235,7 +235,7 @@ to a page under [Tools](../understand/tool-map.md) or [Theory](../understand/sta
 Then fill in the descriptor the page is listed from — no other registration:
 
 - `summary` and `group` in `module.yaml` put the module in the index and the `/modules/` sidebar,
-  under Foundation or Demo shop
+  under Core or Demo shop
 
 If the domain carries a file shape no other module has, give it a row in
 [`docs/reference/src-modules.md`](../reference/src-modules.md) so the vocabulary stays written

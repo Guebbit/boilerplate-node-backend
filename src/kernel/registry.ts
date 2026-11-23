@@ -188,7 +188,7 @@ export interface PublicEventProjection {
  * integration event.
  *
  * `webhooks/services/publish.ts` may not import `@modules/orders`/`@modules/payments` (the
- * foundation/shop boundary the module groups draw) — the same wall {@link ImageTarget} and
+ * core/shop boundary the module groups draw) — the same wall {@link ImageTarget} and
  * {@link TranslatableTarget} are built around — so it cannot know which domain events exist to
  * listen for. A module registers this instead, keyed under `publicEvents` on its manifest by the
  * DOMAIN event name, and `webhooks` subscribes to every one it collects generically, through

@@ -8,7 +8,7 @@ import {
 
 /** A catalogue entry with the fields a test does not care about filled in. */
 const entry = (over: Partial<CatalogEntry> & Pick<CatalogEntry, 'name'>): CatalogEntry => ({
-    group: 'foundation',
+    group: 'core',
     subdomain: 'generic',
     summary: `${over.name} summary.`,
     pages: [],
@@ -30,8 +30,8 @@ const CATALOGUE: CatalogEntry[] = [
 describe('renderModuleList', () => {
     const list = renderModuleList(CATALOGUE);
 
-    it('puts the foundation before the demo shop, each module under its own group', () => {
-        expect(list.indexOf('### Foundation')).toBeLessThan(list.indexOf('### Demo shop'));
+    it('puts the core before the demo shop, each module under its own group', () => {
+        expect(list.indexOf('### Core')).toBeLessThan(list.indexOf('### Demo shop'));
         expect(list.indexOf('[`feedback`]')).toBeLessThan(list.indexOf('### Demo shop'));
         expect(list.indexOf('[`orders`]')).toBeGreaterThan(list.indexOf('### Demo shop'));
     });
@@ -52,9 +52,9 @@ describe('renderModuleList', () => {
     });
 
     it('omits a group with no modules, so a stripped shop leaves no empty heading', () => {
-        expect(
-            renderModuleList(CATALOGUE.filter(({ group }) => group === 'foundation'))
-        ).not.toContain('Demo shop');
+        expect(renderModuleList(CATALOGUE.filter(({ group }) => group === 'core'))).not.toContain(
+            'Demo shop'
+        );
     });
 });
 
@@ -64,7 +64,7 @@ describe('moduleSidebar', () => {
     it('opens with the overview, then one section per group', () => {
         expect(sidebar.map(({ text }) => text)).toEqual([
             'Overview',
-            'Foundation',
+            'Core',
             'Demo shop',
             'Example'
         ]);
