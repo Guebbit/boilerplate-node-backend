@@ -6,15 +6,16 @@
  * `docs/operate/zammad.md#security-releases`). `scripts/security/zammad-advisories.ts` reads them from GitHub and
  * asks this file the one question.
  *
- * Two quirks drive the shape:
+ * Three quirks drive the shape:
  *   - The image tag has a build suffix (`7.2.3-0017`); the advisory ranges do not. It is stripped
  *     from both sides.
  *   - A range that cannot be read is reported, never skipped: a skipped one is a missed advisory.
- *     A list of bare versions counts as unreadable: it enumerates releases, it does not bound them.
+ *   - A list of full versions ("7.0.2, 7.1.0") enumerates the affected releases, it does not bound
+ *     them. See {@link inVersionList} for when the pin is exposed, clear or unreadable.
  *
  * @see docs/operate/zammad.md#security-releases
  */
-import { coerce, satisfies } from 'semver';
+import { coerce, compare, gt, gte, satisfies } from 'semver';
 import { z } from 'zod';
 
 /**
@@ -72,17 +73,86 @@ export const readZammadPin = (composeText: string): string => {
 const COMPARATOR = /^(<=|>=|[<>=])?\s*v?(\d+(?:\.\d+){0,2})(?:-\d+)?$/u;
 
 /**
- * Does `pin` fall inside a GitHub-style range such as `>= 7.0.0, < 7.2.4-0020`?
+ * A full version with no operator ("7.1.1", "v7.1.1-0004"). `7.1` is not one: in a list it
+ * probably means a whole line, so it is left to a person.
+ */
+const FULL_VERSION = /^v?(\d+\.\d+\.\d+)(?:-\d+)?$/u;
+
+/**
+ * Reads every entry of a comma-separated list as a full `x.y.z`.
+ *
+ * @param list the advisory's version list
+ * @returns the versions, or `undefined` when any entry is not a full version (an operator, `7.1`, text)
+ */
+const fullVersions = (list: string | null | undefined): string[] | undefined => {
+    const versions = (list ?? '').split(',').map((token) => FULL_VERSION.exec(token.trim())?.[1]);
+    return versions.every((version) => version !== undefined) ? versions : undefined;
+};
+
+/**
+ * The `x.y` release line of a plain version.
+ *
+ * @param version a plain `x.y.z`
+ */
+const minorLine = (version: string): string => version.split('.').slice(0, 2).join('.');
+
+/**
+ * Is `pin` one of the releases a plain list names, as in `7.0.2, 7.1.0`?
+ *
+ * Exposed:     the pin is listed.
+ * Clear (a):   the pin's line has a patched version above every listed version on that line, and
+ *              the pin is at or past it.
+ * Clear (b):   no listed version is on the pin's line, and the pin is at or past every patched version.
+ * Unreadable:  everything else, including patches that sit below a listed version (the data
+ *              disagrees with itself), so a person looks.
+ *
+ * @param affected the full versions the advisory lists as vulnerable
+ * @param patched the advisory's `patched_versions`, a full version or a list of them
+ * @param pin a plain `x.y.z`
+ * @returns `true` exposed, `false` clear, `undefined` when it cannot be decided
+ */
+const inVersionList = (
+    affected: string[],
+    patched: string | null | undefined,
+    pin: string
+): boolean | undefined => {
+    if (affected.includes(pin)) return true;
+    const fixed = fullVersions(patched);
+    if (fixed === undefined || fixed.length === 0) return undefined;
+    const line = minorLine(pin);
+    const affectedOnLine = affected.filter((version) => minorLine(version) === line);
+    const patchOnLine = fixed
+        .filter((version) => minorLine(version) === line)
+        .toSorted(compare)
+        .at(-1);
+    if (patchOnLine !== undefined)
+        return gte(pin, patchOnLine) && affectedOnLine.every((version) => gt(patchOnLine, version))
+            ? false
+            : undefined;
+    return affectedOnLine.length === 0 && fixed.every((version) => gte(pin, version))
+        ? false
+        : undefined;
+};
+
+/**
+ * Does `pin` fall inside a GitHub-style range such as `>= 7.0.0, < 7.2.4-0020`, or a plain list of
+ * affected versions such as `7.0.2, 7.1.0`?
  *
  * @param range comma-separated comparators, all of which must hold
+ * @param patched the advisory's `patched_versions`, read only for a plain version list
  * @param pin a plain `x.y.z`
  * @returns `undefined` when a comparator cannot be read, so the caller can report it
  */
-const inRange = (range: string, pin: string): boolean | undefined => {
+const inRange = (range: string, patched: string | null | undefined, pin: string) => {
     const comparators = range.split(',').map((token) => COMPARATOR.exec(token.trim()));
     if (comparators.includes(null)) return undefined;
-    // A list of bare versions ("7.0.3, 7.1.1") names the affected releases one by one; read as a
-    // GitHub range it would AND them and never match, so it is left to a person.
+    // A list of full versions names the affected releases one by one; read as a GitHub range it
+    // would AND them and never match.
+    if (comparators.length > 1 && comparators.every((match) => match?.[1] === undefined)) {
+        const affected = fullVersions(range);
+        return affected === undefined ? undefined : inVersionList(affected, patched, pin);
+    }
+    // A list that mixes operators and bare versions has no reading: dropping either half would clear a pin.
     if (comparators.length > 1 && comparators.some((match) => match?.[1] === undefined))
         return undefined;
     const normalised = comparators.flatMap((match) => {
@@ -105,8 +175,9 @@ const inRange = (range: string, pin: string): boolean | undefined => {
 export const findExposure = (advisories: ZammadAdvisory[], pin: string): ExposureReport => {
     const report: ExposureReport = { exposed: [], unreadable: [] };
     for (const advisory of advisories) {
-        const verdicts = advisory.vulnerabilities.map(({ vulnerable_version_range: range }) =>
-            range ? inRange(range, pin) : undefined
+        const verdicts = advisory.vulnerabilities.map(
+            ({ vulnerable_version_range: range, patched_versions: patched }) =>
+                range ? inRange(range, patched, pin) : undefined
         );
         if (verdicts.includes(true)) report.exposed.push(advisory);
         else if (verdicts.length === 0 || verdicts.includes(undefined))

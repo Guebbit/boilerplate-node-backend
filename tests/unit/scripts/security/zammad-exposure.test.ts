@@ -29,6 +29,24 @@ const advisory = (id: string, ...ranges: (string | null)[]): ZammadAdvisory => (
 const composeLine = (tag: string): string =>
     `x-zammad-image: &zammad-image ghcr.io/zammad/zammad:${tag}@sha256:${'a'.repeat(64)}\n`;
 
+/** GHSA-xp9w-hhf3-vfxx as GitHub publishes it: the list names releases, the patches are two lines. */
+const xp9w = (patched = '7.0.3, 7.1.1'): ZammadAdvisory => ({
+    ...advisory('XP9W', '7.0.2, 7.1.0'),
+    vulnerabilities: [{ vulnerable_version_range: '7.0.2, 7.1.0', patched_versions: patched }]
+});
+
+/**
+ * An advisory whose range is a list of affected versions, with its own patched versions.
+ *
+ * @param id the GHSA id
+ * @param range the `vulnerable_version_range`
+ * @param patched the `patched_versions`
+ */
+const listed = (id: string, range: string, patched: string): ZammadAdvisory => ({
+    ...advisory(id, range),
+    vulnerabilities: [{ vulnerable_version_range: range, patched_versions: patched }]
+});
+
 /** The ids of an advisory list, for readable assertions. */
 const ids = (list: ZammadAdvisory[]): string[] => list.map((item) => item.ghsa_id);
 
@@ -107,14 +125,61 @@ describe('findExposure', () => {
         expect(ids(report.unreadable)).toEqual(['ODD', 'NULL']);
     });
 
-    it('reports a list of bare versions as unreadable, whether or not the pin is in it', () => {
-        const report = findExposure(
-            [advisory('LIST', '7.0.3, 7.1.1'), advisory('HIT', '7.2.3, 7.1.1')],
-            '7.2.3'
-        );
+    describe('a plain list of affected versions', () => {
+        it('clears a pin on a newer line than every listed version and past every patch', () => {
+            expect(findExposure([xp9w()], '7.2.3')).toEqual({ exposed: [], unreadable: [] });
+        });
 
-        expect(ids(report.unreadable)).toEqual(['LIST', 'HIT']);
-        expect(report.exposed).toEqual([]);
+        it('flags a pin that is one of the listed versions', () => {
+            expect(ids(findExposure([xp9w()], '7.1.0').exposed)).toEqual(['XP9W']);
+            expect(ids(findExposure([xp9w()], '7.0.2').exposed)).toEqual(['XP9W']);
+        });
+
+        it('clears a pin that is past the patch of its own line without being listed', () => {
+            expect(findExposure([xp9w()], '7.1.1')).toEqual({ exposed: [], unreadable: [] });
+            expect(findExposure([xp9w()], '7.0.9')).toEqual({ exposed: [], unreadable: [] });
+        });
+
+        it('reports a pin that is neither listed nor past the patch of its own line', () => {
+            const report = findExposure([xp9w('7.0.3, 7.1.2')], '7.1.1');
+
+            expect(ids(report.unreadable)).toEqual(['XP9W']);
+            expect(report.exposed).toEqual([]);
+        });
+
+        it('reports a list whose patched versions are missing or unreadable', () => {
+            const report = findExposure(
+                [advisory('NO_PATCH', '7.0.3, 7.1.1'), advisory('ODD', 'x, 7.1.1')],
+                '7.2.3'
+            );
+
+            expect(ids(report.unreadable)).toEqual(['NO_PATCH', 'ODD']);
+        });
+
+        it('reports a list that mixes an operator with a version, instead of dropping the operator', () => {
+            const report = findExposure([listed('MIXED', '<= 7.2.3, 7.0.2', '7.0.3')], '7.2.3');
+
+            expect(ids(report.unreadable)).toEqual(['MIXED']);
+            expect(report.exposed).toEqual([]);
+        });
+
+        it('reports a list entry that is not a full version, as it may mean a whole line', () => {
+            const report = findExposure([listed('LINE', '7.0.2, 7.1', '7.0.3')], '7.1.3');
+
+            expect(ids(report.unreadable)).toEqual(['LINE']);
+        });
+
+        it('reports a pin on a line the patch list does not cover while a version of that line is listed', () => {
+            const report = findExposure([listed('GAP', '7.0.2, 7.1.0', '7.0.3')], '7.1.5');
+
+            expect(ids(report.unreadable)).toEqual(['GAP']);
+        });
+
+        it('reports patches that sit below a listed version of the same line', () => {
+            const report = findExposure([listed('ODDPATCH', '7.1.0, 7.1.3', '7.1.1')], '7.1.4');
+
+            expect(ids(report.unreadable)).toEqual(['ODDPATCH']);
+        });
     });
 
     it('reports an advisory with no vulnerability entry at all', () => {

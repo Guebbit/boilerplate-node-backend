@@ -18,6 +18,7 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { retryUntil } from '@tests/eventually';
 import { call, jsonHeaders, signUpAndLogIn } from '../tests/replicas/support/client';
 import { openNotificationStream } from '../tests/replicas/support/event-stream';
+import { probeFrom } from './probe';
 
 /** Where the rig lives, from `rig.sh`. */
 const KUBECONFIG = process.env.RIG_KUBECONFIG ?? '';
@@ -340,42 +341,6 @@ const writeUntilHeard = (
         50
     );
 
-/** Seconds a connection attempt may hang before the probe calls it dropped. */
-const PROBE_TIMEOUT_S = 5;
-
-/**
- * Opens one TCP connection from a throwaway pod inside the namespace and says what happened.
- * A NetworkPolicy drops the packets silently, so a blocked target is a timeout, not a refusal.
- *
- * @param name - the pod's name suffix, unique per probe
- * @param role - the `app.kubernetes.io/name` the pod carries: it decides which allow rules match
- * @param image - an image with `node` in it (the app's own, already loaded on the node)
- * @param target - `host:port` to connect to
- * @returns `OPEN`, `TIMEOUT` or `ERROR <code>`
- */
-const probeFrom = (name: string, role: string, image: string, target: string): Promise<string> => {
-    const [host, port] = target.split(':', 2);
-    // Node's net.connect with a socket timeout: https://nodejs.org/api/net.html#netconnectoptions-connectlistener
-    const script = `const s=require('node:net').connect({host:'${host}',port:${port},timeout:${String(PROBE_TIMEOUT_S * 1000)}});s.on('connect',()=>{console.log('OPEN');process.exit(0)});s.on('timeout',()=>{console.log('TIMEOUT');process.exit(0)});s.on('error',(e)=>{console.log('ERROR '+e.code);process.exit(0)})`;
-    return kubectl([
-        'run',
-        `netpol-probe-${name}`,
-        '--rm',
-        '-i',
-        '--quiet',
-        '--restart=Never',
-        `--image=${image}`,
-        // The image is on the node already; the node has no registry for `localhost/…`.
-        '--image-pull-policy=Never',
-        `--labels=app.kubernetes.io/name=${role}`,
-        '--command',
-        '--',
-        'node',
-        '-e',
-        script
-    ]).then((out) => out.trim().split('\n').at(-1) ?? '');
-};
-
 /**
  * The NetworkPolicy checks: a pod that matches no allow rule is dropped at app, mongo and cache,
  * and the worker, worker-heavy and cron labels still reach mongo and cache (so the probe itself works).
@@ -403,7 +368,7 @@ const checkNetworkPolicy = async (): Promise<Check[]> => {
     ];
     return Promise.all(
         cases.map(({ role, target, expected }, index) =>
-            probeFrom(`${stamp}-${String(index)}`, role, image, target).then(
+            probeFrom(kubectl, { name: `${stamp}-${String(index)}`, role, image, target }).then(
                 (got): Check => ({
                     name: `a ${role} pod reaching ${target}: ${expected}`,
                     ok: got === expected,
