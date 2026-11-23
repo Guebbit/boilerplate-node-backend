@@ -37,13 +37,11 @@ const LOADERS = 4;
 /** Pause between one loader's requests. */
 const LOADER_PAUSE_MS = 20;
 
-/** An address body the contract accepts. */
-const ADDRESS = JSON.stringify({
-    fullName: 'A B',
-    street: 'Via Roma 1',
-    city: 'Milano',
-    zip: '20100',
-    country: 'IT'
+/** A contact-form body the contract accepts: the write the slow request carries. */
+const CONTACT = JSON.stringify({
+    email: 'visitor@example.com',
+    subject: 'Hello',
+    message: 'A question'
 });
 
 /** What the steady traffic saw, and the handle to stop it. */
@@ -102,10 +100,10 @@ const startSlowPost = (port: number, bearer: string) => {
     const request = http.request({
         host: '127.0.0.1',
         port,
-        path: '/account/addresses',
+        path: '/tasks',
         method: 'POST',
         agent: false,
-        headers: { ...jsonHeaders(bearer), 'content-length': Buffer.byteLength(ADDRESS) }
+        headers: { ...jsonHeaders(bearer), 'content-length': Buffer.byteLength(CONTACT) }
     });
     const status = new Promise<number>((resolve, reject) => {
         request.on('response', (response) => {
@@ -114,12 +112,12 @@ const startSlowPost = (port: number, bearer: string) => {
         });
         request.on('error', reject);
     });
-    const half = Math.floor(ADDRESS.length / 2);
-    request.write(ADDRESS.slice(0, half));
+    const half = Math.floor(CONTACT.length / 2);
+    request.write(CONTACT.slice(0, half));
     return {
         status,
         finish: () => {
-            request.end(ADDRESS.slice(half));
+            request.end(CONTACT.slice(half));
         }
     };
 };
@@ -192,7 +190,7 @@ describe('a rolling restart', () => {
                     expect(traffic.errors).toEqual([]);
                     expect(traffic.statuses.filter((status) => status !== 200)).toEqual([]);
                     // The slow request on each stopping copy ended with its 2xx, not a cut socket.
-                    expect(slowStatuses).toEqual(replicas.copies.map(() => 201));
+                    expect(slowStatuses).toEqual(replicas.copies.map(() => 202));
                     // The controls: the load really ran, and every copy, restarted ones included, served it.
                     expect(traffic.statuses.length).toBeGreaterThan(100);
                     expect(replicas.proxy.servedBy().size).toBe(COPIES);

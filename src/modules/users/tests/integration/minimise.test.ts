@@ -1,17 +1,16 @@
 /**
  * @module
- * Inactivity minimisation, through the real module wiring: an account quiet past the window loses
- * its address book, keeps its login, and is stamped so the next run leaves it alone until it has
- * been active and quiet again. What it does to the account's orders is `src/modules/users/tests/integration/minimise-orders.test.ts`.
+ * Inactivity minimisation, through the real module wiring: an account quiet past the window has
+ * every module's minimise hook run for it, keeps its login, and is stamped so the next run leaves
+ * it alone until it has been active and quiet again. What it does to the account's address book is
+ * `src/modules/users/tests/integration/minimise-addresses.test.ts`, and to its orders
+ * `src/modules/users/tests/integration/minimise-orders.test.ts`.
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
 import { resetDomainEvents } from '@kernel/events';
-import { registerModules } from '@kernel/registry';
+import { registerModules, type AppModule } from '@kernel/registry';
 import accountModule from '@modules/account/module';
-import addressesModule from '@modules/addresses/module';
-import { giveAddress } from '@modules/addresses/tests/factories';
-import { addressService } from '@modules/addresses';
 import { accountUserService } from '../../friends/account';
 import { createUser, userRepository } from '@modules/users/tests/factories';
 import usersModule from '../../module';
@@ -35,8 +34,23 @@ const makeInactive = (id: string, extra: Record<string, unknown> = {}) =>
         )
         .exec();
 
-/** The caller's saved addresses. */
-const addressesOf = (userId: string) => addressService.list(userId).then((view) => view.addresses);
+/** The accounts the stand-in module's minimise hook has been called for, in call order. */
+const minimised: string[] = [];
+
+/** A module whose minimise hook only records who it ran for. */
+const recorderModule: AppModule = {
+    name: 'recorder',
+    personalData: [
+        {
+            section: 'recorder',
+            collect: () => Promise.resolve([]),
+            minimise: (userId) => {
+                minimised.push(userId);
+                return Promise.resolve();
+            }
+        }
+    ]
+};
 
 /** Whether the account carries the minimised marker. */
 const isMinimised = (userId: string) =>
@@ -44,30 +58,30 @@ const isMinimised = (userId: string) =>
         .exists({ _id: userId, inactivityMinimisedAt: { $exists: true } })
         .then((found) => found !== null);
 
-/** An inactive customer with an address book. */
+/** A customer who has been quiet since long before the cutoff. */
 const inactiveCustomer = async (name: string) => {
     const user = await createUser({ email: `${name}@minimise.test`, username: name }, 'customer');
-    await giveAddress(user.id);
     await makeInactive(user.id);
     return user;
 };
 
 describe('inactivity minimisation', () => {
     beforeEach(() => {
-        registerModules([accountModule, usersModule, addressesModule]);
+        minimised.length = 0;
+        registerModules([accountModule, usersModule, recorderModule]);
     });
 
     afterEach(() => {
         resetDomainEvents();
     });
 
-    it('drops the address book and keeps the login', async () => {
+    it('runs the modules’ minimise hooks and keeps the login', async () => {
         const user = await inactiveCustomer('quiet');
 
         const result = await accountUserService.minimiseInactiveBefore(daysAgo(30));
 
         expect(result).toEqual({ minimised: 1, failed: 0 });
-        expect(await addressesOf(user.id)).toEqual([]);
+        expect(minimised).toEqual([user.id]);
         const reloaded = await userRepository.findById(user.id);
         expect(reloaded?.email).toBe('quiet@minimise.test');
         expect(await isMinimised(user.id)).toBe(true);
@@ -80,7 +94,7 @@ describe('inactivity minimisation', () => {
         const result = await accountUserService.minimiseInactiveBefore(daysAgo(30));
 
         expect(result).toEqual({ minimised: 1, failed: 0 });
-        expect(await addressesOf(user.id)).toEqual([]);
+        expect(minimised).toEqual([user.id]);
         expect(await isMinimised(user.id)).toBe(true);
     });
 
@@ -91,25 +105,21 @@ describe('inactivity minimisation', () => {
         const again = await accountUserService.minimiseInactiveBefore(daysAgo(30));
 
         expect(again).toEqual({ minimised: 0, failed: 0 });
+        expect(minimised).toHaveLength(1);
     });
 
     it('leaves an active account untouched', async () => {
-        const user = await createUser(
-            { email: 'active@minimise.test', username: 'active' },
-            'customer'
-        );
-        await giveAddress(user.id);
+        await createUser({ email: 'active@minimise.test', username: 'active' }, 'customer');
 
         const result = await accountUserService.minimiseInactiveBefore(daysAgo(30));
 
         expect(result).toEqual({ minimised: 0, failed: 0 });
-        expect(await addressesOf(user.id)).toHaveLength(1);
+        expect(minimised).toEqual([]);
     });
 
     it('minimises again an account that came back and went quiet again', async () => {
         const user = await inactiveCustomer('boomerang');
         await accountUserService.minimiseInactiveBefore(daysAgo(30));
-        await giveAddress(user.id);
         // Back for a day, long enough ago to be quiet again, but after the first minimising.
         await makeInactive(user.id, {
             lastActiveAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 100)
@@ -125,7 +135,7 @@ describe('inactivity minimisation', () => {
         const result = await accountUserService.minimiseInactiveBefore(daysAgo(30));
 
         expect(result).toEqual({ minimised: 1, failed: 0 });
-        expect(await addressesOf(user.id)).toEqual([]);
+        expect(minimised).toEqual([user.id, user.id]);
     });
 
     it('does not stamp an account whose hook failed, so the next run retries it', async () => {

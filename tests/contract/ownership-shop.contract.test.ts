@@ -1,7 +1,7 @@
 /**
  * @module
- * Ownership sweep, shop half: another customer's order, payment, refund, credit note, shipment,
- * fulfillment order or return, named in the URL, the body or a list filter, answers
+ * Ownership sweep, shop half: another customer's saved address, order, payment, refund, credit note,
+ * shipment, fulfillment order or return, named in the URL, the body or a list filter, answers
  * exactly like an id that does not exist.
  *
  * Its own file because `demo:remove` deletes every test that imports a shop module, and this one
@@ -37,7 +37,15 @@ import { OrderStatus } from '@types';
 setupTestDb();
 
 /** The modules whose routes this file sweeps. */
-const SHOP_MODULES = new Set(['cart', 'delivery', 'invoicing', 'orders', 'payments', 'returns']);
+const SHOP_MODULES = new Set([
+    'addresses',
+    'cart',
+    'delivery',
+    'invoicing',
+    'orders',
+    'payments',
+    'returns'
+]);
 
 /** The entries of one family that this file owns, in the modules this checkout still has. */
 const mine = (entries: readonly OwnedId[]): string[] =>
@@ -218,12 +226,25 @@ const one = (value: string): unknown => value;
 /** A filter value sent as a one-item list. */
 const list = (value: string): unknown => [value];
 
-/** The shop's path cases, one per `OWNED_PATH` entry. */
+/** The shop's path cases, one per `OWNED_PATH` entry (the address book included). */
 const shopPathCases = (world: ShopWorld): OwnedCase[] => {
     const { attacker } = world;
     const order = { id: world.orderId };
     const card = { paymentMethodRef: 'pm_card_visa' };
+    const address = { addressId: world.addressId };
+    const addressPath = '/account/addresses/:addressId';
     return [
+        pathCase(`GET ${addressPath}`, address, attacker),
+        pathCase(`PUT ${addressPath}`, address, attacker, {
+            fullName: 'Mallory',
+            street: 'Via Roma 2',
+            city: 'Modena',
+            zip: '41121',
+            country: 'IT'
+        }),
+        pathCase(`PATCH ${addressPath}`, address, attacker, { city: 'Roma' }),
+        pathCase(`DELETE ${addressPath}`, address, attacker),
+        pathCase(`PUT ${addressPath}/default`, address, attacker),
         pathCase('GET /orders/:id', order, attacker),
         pathCase('POST /orders/:id/cancel', order, attacker),
         pathCase('GET /orders/:id/timeline', order, attacker),

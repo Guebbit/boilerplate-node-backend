@@ -12,12 +12,11 @@
  * @see docs/modules/notifications.md#more-than-one-process
  */
 
-import { spawn } from 'node:child_process';
 import { containerEngineAvailable } from '@tests/container-engine';
 import { retryUntil } from '@tests/eventually';
-import { REPO_ROOT } from '@tests/paths';
 import { startRedis, type TestRedis } from './support/redis';
 import { call, jsonHeaders, signUpAndLogIn } from './support/client';
+import { runSupportProcess } from './support/run-process';
 import { BOOT_TIMEOUT_MS, withReplicas } from './support/copies';
 import { openNotificationStream, type HeldStream } from './support/event-stream';
 
@@ -30,9 +29,6 @@ jest.setTimeout(COPIES * BOOT_TIMEOUT_MS + 120_000);
 /** A frame crossing Redis takes milliseconds; this is the failure budget, not the expectation. */
 const FRAME_TIMEOUT_MS = 5000;
 
-/** How long the writer process gets to connect, write and exit. */
-const WRITER_TIMEOUT_MS = 60_000;
-
 /**
  * Runs the plain writer process for `userId` against the rig's stores and resolves once it exited 0.
  *
@@ -43,27 +39,7 @@ const writeFromAnotherProcess = (
     env: Record<string, string | undefined>,
     userId: string
 ): Promise<void> =>
-    new Promise((resolve, reject) => {
-        const child = spawn(
-            'node',
-            ['--import', 'tsx', 'tests/replicas/support/write-notification.ts', userId],
-            {
-                cwd: REPO_ROOT,
-                env,
-                stdio: ['ignore', 'pipe', 'pipe'],
-                timeout: WRITER_TIMEOUT_MS
-            }
-        );
-        const output: string[] = [];
-        child.stdout.on('data', (chunk: Buffer) => output.push(String(chunk)));
-        child.stderr.on('data', (chunk: Buffer) => output.push(String(chunk)));
-        child.on('error', reject);
-        child.on('exit', (code) =>
-            code === 0
-                ? resolve()
-                : reject(new Error(`The writer exited ${String(code)}:\n${output.join('')}`))
-        );
-    });
+    runSupportProcess(env, 'tests/replicas/support/write-notification.ts', [userId]);
 
 /** How long one attempt waits for its frame before the next one is sent. */
 const ATTEMPT_WAIT_MS = 500;

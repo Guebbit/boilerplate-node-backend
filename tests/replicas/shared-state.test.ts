@@ -15,6 +15,7 @@ import { containerEngineAvailable } from '@tests/container-engine';
 import { startRedis, type TestRedis } from './support/redis';
 import { call, jsonHeaders, signUpAndLogIn } from './support/client';
 import { BOOT_TIMEOUT_MS, withReplicas } from './support/copies';
+import { runSupportProcess } from './support/run-process';
 
 /** Copies behind the proxy. */
 const COPIES = 3;
@@ -22,14 +23,8 @@ const COPIES = 3;
 /** Copies boot one after another, each within its own deadline; the margin covers a Redis pull. */
 jest.setTimeout(COPIES * BOOT_TIMEOUT_MS + 120_000);
 
-/** An address body the contract accepts. */
-const ADDRESS = {
-    fullName: 'A B',
-    street: 'Via Roma 1',
-    city: 'Milano',
-    zip: '20100',
-    country: 'IT'
-};
+/** An example body the contract accepts: the write two copies race on. */
+const EXAMPLE = { title: 'Raced', body: 'Sent to two copies with one Idempotency-Key' };
 
 /**
  * Counters live under a prefix unique per run: a shared Redis remembers, and a second run inside
@@ -123,14 +118,23 @@ describe('state shared by every copy', () => {
         withReplicas({ count: COPIES }, (replicas) => {
             const proxy = `http://127.0.0.1:${String(replicas.proxy.port)}`;
             return signUpAndLogIn(proxy, 'idempotent-user').then(async ({ bearer }) => {
+                // Examples are staff-authored: sign-up makes a customer, so the account is promoted in the stores.
+                const me = await call(proxy, '/account', { headers: jsonHeaders(bearer) });
+                // Narrowing: the account contract answers its own `id`.
+                const { id } = me.body as { id: string };
+                await runSupportProcess(
+                    replicas.environment,
+                    'tests/replicas/support/grant-role.ts',
+                    [id, 'support']
+                );
                 const send = (index: number) =>
-                    call(replicas.direct(index), '/account/addresses', {
+                    call(replicas.direct(index), '/examples', {
                         method: 'POST',
                         headers: {
                             ...jsonHeaders(bearer),
                             'idempotency-key': 'same-key-on-two-copies'
                         },
-                        body: JSON.stringify(ADDRESS)
+                        body: JSON.stringify(EXAMPLE)
                     });
                 const [first, second] = await Promise.all([send(0), send(1)]);
 
@@ -142,13 +146,13 @@ describe('state shared by every copy', () => {
                 const other = executed[0] === first ? second : first;
                 expect(other.replayed || other.status === 409).toBe(true);
 
-                // The side effect: one address, not two.
-                const book = await call(replicas.direct(2), '/account/addresses', {
+                // The side effect: one example, not two.
+                const list = await call(replicas.direct(2), '/examples', {
                     headers: jsonHeaders(bearer)
                 });
-                // Narrowing: the contract's list answer carries `addresses`.
-                const { addresses } = book.body as { addresses: unknown[] };
-                expect(addresses).toHaveLength(1);
+                // Narrowing: the contract's list answer carries `items`.
+                const { items } = list.body as { items: unknown[] };
+                expect(items).toHaveLength(1);
             });
         }));
 });
