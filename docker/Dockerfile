@@ -1,8 +1,36 @@
-# One Dockerfile, four targets: `dev`, `build` (internal), `docs`, `runtime`.
+# One Dockerfile, three targets: `dev`, `docs`, `runtime`. The other stages (`supercronic`, `build`, `docs-build`) are internal.
 #
 # `runtime` is LAST, so a bare `docker build -f docker/Dockerfile .` produces the image that ships.
 # Every other target is named: `--target dev` or `--target docs`.
 # Why each stage is shaped this way: docs/operate/ways-to-deploy/docker-server.md#why-the-image-is-shaped-this-way
+
+# ────────────────────────────────────────────────────────────────────────────────────────────────
+# supercronic: the job scheduler, built from source. Not a target on its own; `dev` and `runtime` copy it.
+# Built here, on a current Go toolchain, because the upstream release binaries embed the Go standard
+# library they were compiled with and that one carries fixable CVEs. Drop this stage and go back to a
+# pinned release download once a supercronic release is built with Go 1.27.4 or newer.
+# https://github.com/aptible/supercronic
+# ────────────────────────────────────────────────────────────────────────────────────────────────
+FROM docker.io/library/golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS supercronic
+
+# The release to build and the SHA-256 of its source tarball (one digest for every CPU). Bump both together.
+ARG SUPERCRONIC_VERSION=v0.2.51
+ARG SUPERCRONIC_SOURCE_SHA256=0aa17d5a4ace02fb744bc8336781250835e1d0b215737765de9c08b1d560b69e
+
+# Download, verify, build. A tarball that does not match the digest fails the build.
+#   GOTOOLCHAIN=local   never fetch another Go version: the one in this image is the one that is pinned.
+#   CGO_ENABLED=0       a static binary, so the same file runs on the Debian `dev` and the Alpine `runtime`.
+#   -trimpath -s -w     no build paths, no symbol tables: smaller, reproducible.
+#   -X main.Version     what `supercronic -version` prints (upstream's build.sh sets it the same way).
+# Go modules are fetched through the module proxy and checked against the source's own go.sum.
+# https://pkg.go.dev/cmd/go#hdr-Compile_packages_and_dependencies
+WORKDIR /src
+RUN set -eu; \
+    wget -q -O /tmp/supercronic.tar.gz "https://github.com/aptible/supercronic/archive/refs/tags/${SUPERCRONIC_VERSION}.tar.gz"; \
+    echo "${SUPERCRONIC_SOURCE_SHA256}  /tmp/supercronic.tar.gz" > /tmp/supercronic.sha256; \
+    sha256sum -c /tmp/supercronic.sha256; \
+    tar -xzf /tmp/supercronic.tar.gz -C /src --strip-components=1; \
+    GOTOOLCHAIN=local CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.Version=${SUPERCRONIC_VERSION}" -o /usr/local/bin/supercronic .
 
 # ────────────────────────────────────────────────────────────────────────────────────────────────
 # dev: the development image and the one `npm run complete` runs in (CI `container-gate`).
@@ -25,9 +53,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     && rm -rf /var/lib/apt/lists/*
 
-# supercronic, for the compose `cron` service: the same scheduler, version and checksum as production.
-COPY docker/install-supercronic.mjs /tmp/install-supercronic.mjs
-RUN node /tmp/install-supercronic.mjs && rm /tmp/install-supercronic.mjs
+# supercronic, for the compose `cron` service: the same binary as production, from the `supercronic` stage.
+COPY --from=supercronic /usr/local/bin/supercronic /usr/local/bin/supercronic
 
 # Where puppeteer-core looks for the browser. Its own fallback is Alpine's path, which Debian lacks.
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
@@ -133,15 +160,17 @@ ARG INSTALL_CHROMIUM=false
 
 WORKDIR /app
 
+# `apk upgrade` pulls the fixed zlib and openssl (libssl3, libcrypto3) that the pinned Node tag was
+# built before. Drop it when the `node` tag above is re-pinned to an image that already has them.
 # `dumb-init` is PID 1 so SIGTERM reaches Node and `src/serve.ts` can shut down gracefully.
-RUN apk add --no-cache dumb-init \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache dumb-init \
     && if [ "$INSTALL_CHROMIUM" = "true" ]; then \
     apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont; \
     fi
 
 # supercronic, the scheduler the compose `cron` service runs against this same image.
-COPY docker/install-supercronic.mjs /tmp/install-supercronic.mjs
-RUN node /tmp/install-supercronic.mjs && rm /tmp/install-supercronic.mjs
+COPY --from=supercronic /usr/local/bin/supercronic /usr/local/bin/supercronic
 
 # Where puppeteer-core looks for the browser (Alpine's binary name).
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser

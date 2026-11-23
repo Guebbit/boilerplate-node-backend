@@ -36,15 +36,18 @@ One file, `docker/Dockerfile`, holds every image this repo builds. `runtime` is 
 flowchart LR
     Dev["dev\nDebian, Chromium, baked mongod"]
     Build["build\nAlpine, type-check gate"] --> Runtime["runtime\nships: node user, no npm"]
+    Cron["supercronic\nGo builder, from source"] --> Runtime
+    Cron --> Dev
     Build --> DocsBuild["docs-build\nVitePress"] --> Docs["docs\nnginx"]
 ```
 
-| Target    | What it is                                                         | Who builds it                                          |
-| --------- | ------------------------------------------------------------------ | ------------------------------------------------------ |
-| `dev`     | The development image, and the one `npm run complete` runs in      | compose (`app`, `worker`, `cron`), CI `container-gate` |
-| `runtime` | What ships: production dependencies, the type-checked source       | compose production, CI `boot`, `publish-image`         |
-| `docs`    | The documentation site served by nginx                             | compose profile `docs`                                 |
-| `build`   | Installs everything and refuses a type error. Not built on its own | `runtime` and `docs-build` copy from it                |
+| Target        | What it is                                                                       | Who builds it                                          |
+| ------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `dev`         | The development image, and the one `npm run complete` runs in                    | compose (`app`, `worker`, `cron`), CI `container-gate` |
+| `runtime`     | What ships: production dependencies, the type-checked source                     | compose production, CI `boot`, `publish-image`         |
+| `docs`        | The documentation site served by nginx                                           | compose profile `docs`                                 |
+| `build`       | Installs everything and refuses a type error. Not built on its own               | `runtime` and `docs-build` copy from it                |
+| `supercronic` | The job scheduler, compiled from the pinned release source. Not built on its own | `dev` and `runtime` copy the binary                    |
 
 ### Why `dev` is Debian and `runtime` is Alpine
 
@@ -100,6 +103,12 @@ The compose bind mount overlays the copied source with the live tree, so what la
   layer below. Nothing starts through them, and npm bundles its own undici and tar.
 - **The code is root-owned.** No `--chown`: `node` can read it and cannot rewrite it. Only `public/images`, `tmp/storage`
   and `tmp/quarantine` belong to `node`, and each exists before its volume is mounted over it.
+- **`apk upgrade` runs first.** The pinned Node tag is not rebuilt as fast as Alpine patches zlib and openssl, so the
+  layer pulls the fixed packages itself. Re-pin the tag, then drop the line.
+- **supercronic is built from source**, on a pinned Go image, and checked against the source tarball's SHA-256. The
+  upstream release binaries embed the Go standard library they were built with, and that one carries fixable CVEs.
+  Go back to a release download when upstream ships one built on Go 1.27.4 or newer. `docker/Dockerfile.backup` builds
+  its own copy the same way.
 - **`dumb-init` is PID 1**, so SIGTERM reaches Node and graceful shutdown in `src/serve.ts` can run.
 - **`build` deletes `tests/` and `factories.ts`** after the type-check and before `runtime` copies `src/`.
 
