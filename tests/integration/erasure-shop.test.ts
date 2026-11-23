@@ -125,6 +125,7 @@ describe('a scheduled self-deletion of an account that has shopped', () => {
     it('leaves no shop collection naming the account, except the ones the law keeps', async () => {
         const email = 'shopper@example.com';
         const user = await createUser({ email, verifiedAt: new Date() }, 'customer');
+        await giveAddress(user.id);
         const product = await createProduct({ price: '25.00', onHand: 10 });
         await cartService.addItemById(user.id, String(product._id), 1);
         await wishlistService.add(user.id, String(product._id), testCallerContext);
@@ -149,7 +150,14 @@ describe('a scheduled self-deletion of an account that has shopped', () => {
          * answer afterwards means the cascade worked, not that nothing was ever written.
          */
         expect(await collectionsNaming([user.id.toLowerCase(), email])).toEqual(
-            expect.arrayContaining(['carts', 'orders', 'payments', 'stockalerts', 'wishlists'])
+            expect.arrayContaining([
+                'addressbooks',
+                'carts',
+                'orders',
+                'payments',
+                'stockalerts',
+                'wishlists'
+            ])
         );
         const loaded = await userRepository.findById(user.id);
         await accountService.scheduleAccountDeletion(loaded!, testCallerContext);

@@ -12,7 +12,6 @@ import { testCallerContext, TEST_TENANT_ID } from '@tests/callers';
 import { collectionsNaming, KEPT_BY_LAW } from '@tests/erasure-sweep';
 import accessModule from '@modules/access/module';
 import accountModule from '@modules/account/module';
-import addressesModule from '@modules/addresses/module';
 import apiKeysModule from '@modules/api-keys/module';
 import exampleModule from '@modules/example/module';
 import localesModule from '@modules/locales/module';
@@ -22,7 +21,6 @@ import usersModule from '@modules/users/module';
 import webhooksModule from '@modules/webhooks/module';
 import { TranslationOrigin } from '@types';
 import { createUser, userRepository } from '@modules/users/tests/factories';
-import { giveAddress } from '@modules/addresses/tests/factories';
 import { taskModel } from '@modules/tasks/model';
 import { accountService } from '@modules/account/services';
 import { plantSession, plantToken } from '@modules/account/tests/factories';
@@ -41,7 +39,6 @@ beforeEach(() => {
     registerModules([
         accountModule,
         usersModule,
-        addressesModule,
         tasksModule,
         webhooksModule,
         localesModule,
@@ -58,7 +55,6 @@ describe('a scheduled self-deletion that has run', () => {
     it('leaves no collection naming the account, except the ones the law keeps', async () => {
         const email = 'full-life@example.com';
         const user = await createUser({ email, verifiedAt: new Date() }, 'support');
-        await giveAddress(user.id);
         await createNotification({ userId: user.id });
         await plantSession(user.id, 'a-session');
         await plantToken(user.id, 'password', 'a-reset-link');
@@ -113,7 +109,6 @@ describe('a scheduled self-deletion that has run', () => {
          */
         expect(await collectionsNaming([user.id.toLowerCase(), email])).toEqual(
             expect.arrayContaining([
-                'addressbooks',
                 'apikeys',
                 'examples',
                 'memberships',
