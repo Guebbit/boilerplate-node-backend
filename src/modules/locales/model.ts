@@ -16,6 +16,14 @@ import { trimmedInto } from '@infrastructure/http/schemas';
 import { revisionPlugin } from '@infrastructure/persistence/revision-plugin';
 import { applySerialization } from '@infrastructure/persistence/serialize';
 import { baseLanguage, canonicalLocale, canonicalLocaleSetter } from '@infrastructure/i18n';
+import type { TranslationOrigin as KernelTranslationOrigin } from '@kernel/translation';
+import type { SameMembers } from '@types';
+
+/**
+ * Compile-time proof that the kernel's `TranslationOrigin` (it cannot read this module's contract)
+ * and the contract's enum of the same name list the same members.
+ */
+export const ORIGINS_MATCH_CONTRACT: SameMembers<KernelTranslationOrigin, TranslationOrigin> = true;
 
 /**
  * A display name that survives being trimmed. Shared by `post-locale.ts` and `update-locale.ts`.

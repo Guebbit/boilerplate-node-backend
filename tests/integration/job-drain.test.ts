@@ -17,6 +17,7 @@ import {
 } from '@infrastructure/adapters/job-drain';
 import { claimNextJob, holdJob, jobModel } from '@infrastructure/persistence/job-store';
 import { queueJobsDeadLetteredTotal } from '@infrastructure/observability/metrics-queue';
+import type { JobKind } from '@infrastructure/adapters/job-kinds';
 
 /** What the queue adapter reports; a case sets it. */
 const queueStateMock = jest.fn().mockReturnValue('ready');
@@ -48,9 +49,15 @@ const ran: unknown[] = [];
  *
  * @param queue - the channel
  * @param outcome - what the handler does: `true` done, `false` refuse, an Error to throw
+ * @param kind - what the work waits on, which decides the role that takes it
  */
-const consumer = (queue: string, outcome: boolean | Error = true): DrainConsumer => ({
+const consumer = (
+    queue: string,
+    outcome: boolean | Error = true,
+    kind: JobKind = 'external'
+): DrainConsumer => ({
     queue,
+    kind,
     schema: payloadSchema,
     handler: (message) => {
         ran.push(message);
@@ -201,6 +208,7 @@ describe('a job that outlasts its lease', () => {
         const { gate, release } = deferred();
         const slow: DrainConsumer = {
             queue: 'worker.account.export',
+            kind: 'heavy',
             schema: payloadSchema,
             handler: (message) => {
                 ran.push(message);
@@ -250,6 +258,7 @@ describe('the urgent mail loop', () => {
         const { gate, release } = deferred();
         const stuck: DrainConsumer = {
             queue: 'worker.email.send',
+            kind: 'external',
             schema: payloadSchema,
             handler: () => gate.then(() => true)
         };
@@ -272,7 +281,10 @@ describe('which jobs a role takes', () => {
         await holdJob('worker.image.digest', { n: 1 });
         await holdJob('worker.email.send', { n: 2 });
 
-        startJobDrain([consumer('worker.image.digest'), consumer('worker.email.send')], 'standard');
+        startJobDrain(
+            [consumer('worker.image.digest', true, 'heavy'), consumer('worker.email.send')],
+            'standard'
+        );
 
         await until(async () => (await jobModel.countDocuments()) === 1);
         expect(ran).toEqual([{ n: 2 }]);

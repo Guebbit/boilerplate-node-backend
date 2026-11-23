@@ -1,7 +1,7 @@
 /**
  * @module
  * The tests that go with a removed module: every test file that imports one (or says it
- * `requires-module` one), directly or through another test file that does — `demo-remove.ts`'s test step.
+ * `requires-module` one, or `requires-any-module` when none is left), directly or through another test file that does — `demo-remove.ts`'s test step.
  *
  * Why a file can be deleted whole: a test that cannot import its subject cannot run, and a test
  * that only borrowed a removed module as sample data (a product to translate, an order to export)
@@ -14,7 +14,11 @@ import path from 'node:path';
 import type { RemovalNote } from './demo-remove-registry';
 import { modulesWith } from '../modules-on-disk';
 
-/** Where tests live: the system-level tree, and each surviving module's own `tests/` folder. */
+/**
+ * Where tests live: the system-level tree, and each surviving module's own `tests/` folder. Also
+ * the seed harness and the operator scripts: a strip of the modules they drive (`access`,
+ * `account`, `zammad`) leaves them nothing to run against, so they fall out the same way.
+ */
 const testRoots = (repoRoot: string): string[] => {
     const modulesDirectory = path.join(repoRoot, 'src', 'modules');
     const moduleTests = existsSync(modulesDirectory)
@@ -22,7 +26,13 @@ const testRoots = (repoRoot: string): string[] => {
               path.join(modulesDirectory, name, 'tests')
           )
         : [];
-    return [path.join(repoRoot, 'tests'), ...moduleTests].filter((root) => existsSync(root));
+    return [
+        path.join(repoRoot, 'tests'),
+        path.join(repoRoot, 'scenarios'),
+        path.join(repoRoot, 'scripts', 'ops'),
+        path.join(repoRoot, 'scripts', 'db'),
+        ...moduleTests
+    ].filter((root) => existsSync(root));
 };
 
 /** Every `.ts` file under a directory. */
@@ -51,6 +61,13 @@ const SPECIFIER_PATTERNS: readonly RegExp[] = [
  * deletes the file, the same as an import would.
  */
 const REQUIRES_MODULE = /^\/\/ requires-module:\s*(\S.*)$/gm;
+
+/**
+ * A sweep that walks every module has nothing to walk once none is left, and its non-vacuity
+ * canary ("it found at least N") fails on purpose. It says so on a `// requires-any-module` line,
+ * and is deleted only when the strip leaves no module standing; any other build keeps it running.
+ */
+const REQUIRES_ANY_MODULE = /^\/\/ requires-any-module\s*$/m;
 
 /**
  * The module names a file declares it requires.
@@ -117,6 +134,12 @@ export const removeResidueTests = (repoRoot: string, names: readonly string[]): 
         path.join(repoRoot, 'scenarios', 'support', 'doubles', name)
     ]);
     const deleted: string[] = [];
+    const modulesDirectory = path.join(repoRoot, 'src', 'modules');
+    const noModuleLeft =
+        !existsSync(modulesDirectory) ||
+        readdirSync(modulesDirectory, { withFileTypes: true }).every(
+            (entry) => !entry.isDirectory()
+        );
 
     for (let changed = true; changed;) {
         changed = false;
@@ -126,7 +149,9 @@ export const removeResidueTests = (repoRoot: string, names: readonly string[]): 
                 const resolved = resolveSpecifier(specifier, file, repoRoot);
                 return resolved !== undefined && isGone(resolved, gone);
             });
-            const requiresGone = requiredModules(source).some((name) => names.includes(name));
+            const requiresGone =
+                requiredModules(source).some((name) => names.includes(name)) ||
+                (noModuleLeft && REQUIRES_ANY_MODULE.test(source));
             if (!importsGone && !requiresGone) continue;
             deleted.push(file);
             gone.push(file.replace(/\.ts$/, ''));

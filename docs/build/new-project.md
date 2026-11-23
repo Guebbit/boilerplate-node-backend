@@ -104,7 +104,8 @@ branch, or after committing whatever you had in progress. It touches:
 - **The removed modules' permission sets** in `shared/rules/authorization-roles.yaml` (every role's sets)
   and every case in `shared/cases/authorization.cases.yaml` about a subject only a removed module
   declared.
-- **Every test that imports a removed module** — or says `// requires-module: <name>` — along with any
+- **Every test that imports a removed module** — or says `// requires-module: <name>`, or
+  `// requires-any-module` when none is left — along with any
   test helper or test that imported one of those. The report lists each file it deleted.
 - **The demo catalogue's own scenario data** (`scenarios/products.ts`, `scenarios/wishlist.ts`, the
   flows that drive and backdate a shop's order history) — deleted, since none of it means anything

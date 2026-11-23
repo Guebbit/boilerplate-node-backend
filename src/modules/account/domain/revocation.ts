@@ -7,7 +7,7 @@
  * @see docs/modules/account-sessions.md#revocation
  */
 
-import type { SessionsRevokedReason as ContractedReason } from '@types';
+import type { SameMembers, SessionsRevokedReason as ContractedReason } from '@types';
 
 /**
  * What one cause does. Every cause ends every session of the account.
@@ -106,9 +106,6 @@ export type RevocationCause = keyof typeof REVOCATION;
 export type SessionsRevokedReason = {
     [Cause in RevocationCause]: (typeof REVOCATION)[Cause]['announce'] extends true ? Cause : never;
 }[RevocationCause];
-
-/** Resolves to `true` only when two unions name exactly the same members. */
-type SameMembers<TA, TB> = [TA] extends [TB] ? ([TB] extends [TA] ? true : false) : false;
 
 /**
  * Compile-time proof that the reasons `REVOCATION` announces and the contract's `reason` enum

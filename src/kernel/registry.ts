@@ -15,10 +15,11 @@ import type { ClientSession } from 'mongoose';
 import { assertModuleConfig } from '@kernel/module-config';
 import type { ConfigSlice } from '@infrastructure/config/define';
 import { markDomainEventsWired } from '@kernel/events';
-import type { AnalyticsEventRequest, RateLimitBudget } from '@types';
+import type { Config, RateLimitBudget } from '@types';
 import type { AnalyticsEventInput } from '@infrastructure/observability/analytics';
 import type { AuditAction } from '@infrastructure/observability/audit';
 import type { ReencryptReport } from '@infrastructure/security/reencrypt';
+import type { JobKind } from '@infrastructure/adapters/job-kinds';
 
 /**
  * A module's writeback for the image digest pipeline — how the worker (or the no-broker inline
@@ -66,6 +67,14 @@ export interface ImageTarget {
 export interface ModuleConsumer {
     /** Queue name to consume from — one of `WORKER_CHANNELS` (`@types`, generated). */
     queue: string;
+
+    /**
+     * What this queue's jobs wait on, which decides the worker process that takes them: `external`
+     * for I/O (a subscriber's endpoint), `heavy` for CPU or memory (an export).
+     *
+     * @see docs/understand/rabbitmq.md#job-kinds
+     */
+    kind: JobKind;
 
     /** Handler called for each message. Return true to ack, false to PARK — a permanent business rejection, never retried. Throw instead for a transient failure, which nacks and retries. */
     handler(message: unknown): Promise<boolean>;
@@ -206,6 +215,16 @@ export interface PublicEventTarget {
 export type BrowserEventReport = Pick<AnalyticsEventInput, 'event' | 'properties'>;
 
 /**
+ * What every browser-reported event carries whatever its shape: its name. The kernel's own
+ * vocabulary for the contract's `AnalyticsEventRequest` — whose union the owning modules assemble —
+ * so this file names no module's schema and works with `analytics` absent.
+ */
+export interface BrowserEventBody {
+    /** The event's name, the key its {@link BrowserEventTarget} is registered under. */
+    event: string;
+}
+
+/**
  * A module's declaration that the browser may report one event the server cannot see (the response
  * cache hides most reads). Keyed on the manifest by the event name the request body carries, and
  * assembled into the `POST /analytics/events` contract from the module's own
@@ -223,7 +242,7 @@ export interface BrowserEventTarget {
      * @param body - the validated request body of this event
      * @returns the report to hand the analytics port
      */
-    toReport(body: AnalyticsEventRequest): BrowserEventReport;
+    toReport(body: BrowserEventBody): BrowserEventReport;
 }
 
 /**
@@ -482,6 +501,18 @@ export interface AppModule {
      * through `POST /analytics/events` registers one entry per such event.
      */
     browserEvents?: Readonly<Record<string, BrowserEventTarget>>;
+
+    /**
+     * What this module adds to `GET /config`, the answer a client reads before it has a session.
+     * `app/config-routes.ts` merges every module's answer with the kernel's own (`supportEmail`),
+     * so the route names no module. The members must be the ones this module's own
+     * `openapi.root.yaml` adds to the contract's `Config`, so a build without the module neither
+     * answers nor declares them. Rejecting fails the whole answer, as it did when the route read
+     * the service itself. Most modules add nothing.
+     *
+     * @see docs/build/contract-fragmentation-other-bundles.md#extending-another-modules-contract
+     */
+    publicConfig?: () => Promise<Partial<Config>>;
 
     /**
      * The staff reads this module records (`admin.<resource>.viewed`), each with why staff open the

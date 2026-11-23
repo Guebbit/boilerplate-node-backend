@@ -9,7 +9,7 @@
  */
 
 import type { SeedOutcome } from '@scenarios/seed';
-import { seedAccessModel } from './accounts';
+import { seedAccessModel } from './access-model';
 import { SEED_PRODUCT_IDS } from './product-ids';
 import { driveShopHistory } from './flows/shop-history';
 import { asWaveEntries, shopModules } from './shop-modules';

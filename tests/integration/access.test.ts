@@ -20,9 +20,9 @@ import {
     SEED_MANAGER_ID,
     SEED_WAREHOUSE_ID,
     SEED_SUPPORT_ID,
-    SEED_OPERATOR_ID,
-    seedAccessModel
+    SEED_OPERATOR_ID
 } from '@scenarios/accounts';
+import { seedAccessModel } from '@scenarios/access-model';
 import { userRepository } from '@modules/users/tests/factories';
 import { shopModules } from '@scenarios/index';
 import { asStub } from '@tests/stub';

@@ -1,3 +1,4 @@
+// requires-module: account
 /**
  * @module
  * `scenarios/accounts.ts` — the named demo identities, and the env vars that override their

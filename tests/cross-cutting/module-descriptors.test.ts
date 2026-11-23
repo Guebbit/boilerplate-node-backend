@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * Every `dependsOn` in a `module.yaml` names a real module. The rest of a descriptor's hygiene
  * (present, strict schema) fails `npm run check` through the module-graph step.

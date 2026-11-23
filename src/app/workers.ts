@@ -57,18 +57,21 @@ export const registerImageWriteback = (): void => {
 const allConsumers = (): readonly ModuleConsumer[] => [
     {
         queue: EMAIL_QUEUE,
+        kind: 'external',
         handler: handleEmailJob,
         schema: EmailJobPayloadSchema,
         prefetch: 5
     },
     {
         queue: EMAIL_URGENT_QUEUE,
+        kind: 'external',
         handler: handleEmailJob,
         schema: EmailJobPayloadSchema,
         prefetch: 5
     },
     {
         queue: IMAGE_QUEUE,
+        kind: 'heavy',
         handler: handleImageDigestJob,
         schema: ImageDigestJobPayloadSchema,
         prefetch: 1
@@ -102,7 +105,7 @@ export const registerWorkers = (): Promise<void> => {
     logger.info(`Registering ${role} queue workers...`);
     return Promise.all(
         consumers
-            .filter(({ queue }) => isServedBy(role, queue))
+            .filter((consumer) => isServedBy(role, consumer))
             .map((consumer) =>
                 consumeFromQueue({
                     queue: consumer.queue,

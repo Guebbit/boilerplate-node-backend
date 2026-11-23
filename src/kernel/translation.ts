@@ -27,7 +27,7 @@ import {
     getLocaleContext,
     localeCandidatesFor
 } from '@infrastructure/i18n';
-import type { Caller, TranslationOrigin } from '@types';
+import type { Caller } from '@types';
 import { carryVersion } from '@infrastructure/persistence/versioning';
 
 /**
@@ -42,6 +42,12 @@ export type TranslatedFields = Record<string, string>;
  * `null` before it gets here, so the write side only ever has to merge.
  */
 export type TranslationFieldChanges = Record<string, string | null>;
+
+/**
+ * What produced a translation row's fields. The kernel's own vocabulary for `locales`' contract
+ * enum of the same name (held equal by `locales/model.ts`), so this file names no module's schema.
+ */
+export type TranslationOrigin = 'machine' | 'human';
 
 /**
  * One or more locales for one entity, keyed by locale tag — an object upserts that locale's row,

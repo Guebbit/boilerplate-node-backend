@@ -194,8 +194,9 @@ Full detail: [Usage](./rabbitmq-usage.md).
 
 ## Job kinds
 
-Each channel carries one kind of work, set in code (`job-kinds.ts`, keyed by the generated channel
-name, so a new channel does not compile until it has one). The kind decides which worker takes it.
+Each queue carries one kind of work, declared by its consumer (`kind` on a module's `consumers`
+entry and on the two infrastructure consumers in `app/workers.ts`, so a consumer does not compile until
+it has one). The kind decides which worker takes it (`job-kinds.ts`).
 
 | Kind       | Waits on                           | Channels                                                             | Taken by                                                          |
 | ---------- | ---------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------- |

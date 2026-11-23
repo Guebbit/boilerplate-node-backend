@@ -1,3 +1,4 @@
+// requires-any-module
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Router } from 'express';

@@ -22,7 +22,7 @@ import type { ZodType } from 'zod';
 import { extractErrorMessage } from '@guebbit/js-toolkit';
 import { logger } from '@infrastructure/adapters/logger';
 import { queueConfig } from '@infrastructure/adapters/config';
-import { isServedBy } from '@infrastructure/adapters/job-kinds';
+import { isServedBy, type JobKind } from '@infrastructure/adapters/job-kinds';
 import { queueState } from '@infrastructure/adapters/queue';
 import { queueJobsDeadLetteredTotal } from '@infrastructure/observability/metrics-queue';
 import {
@@ -42,6 +42,8 @@ import { WORKER_CHANNELS } from '@types';
 export interface DrainConsumer {
     /** The channel whose held jobs this runs. */
     queue: string;
+    /** What the work waits on: decides which worker role runs it. */
+    kind: JobKind;
     /** Return true when done, false to PARK a permanent refusal, throw for a transient failure. */
     handler(message: unknown): Promise<boolean>;
     /** The contract a held payload must still satisfy when it is claimed. */
@@ -212,7 +214,7 @@ const loop = (
  */
 export const startJobDrain = (consumers: readonly DrainConsumer[], role: WorkerRole): void => {
     if (!stopped) return;
-    const served = consumers.filter(({ queue }) => isServedBy(role, queue));
+    const served = consumers.filter((consumer) => isServedBy(role, consumer));
     if (served.length === 0) return;
     stopped = false;
 

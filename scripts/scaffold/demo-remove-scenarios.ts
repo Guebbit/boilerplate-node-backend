@@ -75,30 +75,37 @@ export const removeSeedImages = (repoRoot: string): RemovalNote[] => {
 
     const usersFile = path.join(repoRoot, 'scenarios', 'users.ts');
     const label = 'scenarios/users.ts';
-    const withoutImport = removeOnce(
-        readFileSync(usersFile, 'utf8'),
-        /^import userImages from '\.\/users-images\.generated\.json';\n/m,
-        label
-    );
     /**
-     * `,\n        ...userImages.customer`, or the customer base's `...(index % 2 === 0 ? userImages.root :
-     * userImages.customer)` — the spread is always a user's last property, and may follow its own
-     * `//` comment lines, which go with it.
+     * A strip that also removes `users` has already deleted this file with the module, so there is
+     * no avatar left to drop.
      */
-    writeFileSync(
-        usersFile,
-        withoutImport.replaceAll(
-            /,\n(?:\s*\/\/[^\n]*\n)*\s*\.\.\.(?:userImages\.\w+|\([^\n]*userImages[^\n]*\))(?=\n)/g,
-            ''
-        )
-    );
+    const usersRemain = existsSync(usersFile);
+    if (usersRemain) {
+        const withoutImport = removeOnce(
+            readFileSync(usersFile, 'utf8'),
+            /^import userImages from '\.\/users-images\.generated\.json';\n/m,
+            label
+        );
+        /**
+         * `,\n        ...userImages.customer`, or the customer base's `...(index % 2 === 0 ? userImages.root :
+         * userImages.customer)` — the spread is always a user's last property, and may follow its own
+         * `//` comment lines, which go with it.
+         */
+        writeFileSync(
+            usersFile,
+            withoutImport.replaceAll(
+                /,\n(?:\s*\/\/[^\n]*\n)*\s*\.\.\.(?:userImages\.\w+|\([^\n]*userImages[^\n]*\))(?=\n)/g,
+                ''
+            )
+        );
+    }
 
     return [
         { file: 'public/images/seed/', detail: 'deleted' },
         { file: 'scenarios/users-images.generated.json', detail: 'deleted' },
         { file: 'scenarios/tools/generate-seed-images.ts', detail: 'deleted' },
         { file: 'package.json', detail: 'removed the "scenario:images" script' },
-        { file: label, detail: 'dropped the avatar of each seeded user' }
+        ...(usersRemain ? [{ file: label, detail: 'dropped the avatar of each seeded user' }] : [])
     ];
 };
 

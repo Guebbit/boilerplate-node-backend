@@ -5,7 +5,9 @@
  * `x-image-upload-types`. The backend's `fileFilter` and the frontend's file picker both read the
  * result, so the contract is the one place the list is written.
  *
- * Refuses a contract whose upload bodies disagree, or declare none: one list for the whole API.
+ * Refuses a contract whose upload bodies disagree: one list for the whole API. A build with no
+ * upload route has no body to read it from, so the root's own `x-image-upload-types` answers
+ * instead: the infrastructure's `fileFilter` and signature table exist with or without a module.
  *
  * Written beside the backend's other generated contract files under `api.generated/`; the frontend keeps its
  * own copy of this script, which writes under its `contracts/` folder.
@@ -26,6 +28,9 @@ interface MediaType {
     /** The multipart encoding of the `imageUpload` part. */
     encoding?: { imageUpload?: { contentType?: string } };
 }
+
+/** The root contract's own declaration, where the accepted types are written once. */
+const ROOT_CONTRACT = path.resolve(REPO_ROOT, 'shared', 'contracts', 'openapi.root.yaml');
 
 /** The slice of the bundled document this generator reads. */
 interface OpenApiDocument {
@@ -48,6 +53,20 @@ const OUTPUT = requiredPath('out', REPO_ROOT);
  */
 const document = parse(readFileSync(INPUT, 'utf8')) as OpenApiDocument;
 
+/**
+ * The list the root contract declares as `x-image-upload-types`.
+ * @throws {Error} when the root declares none, so an empty list never becomes the whole API's answer
+ */
+const rootTypes = (): string[] => {
+    // `as` narrows `parse`'s `any` to the one key read; the array check below proves its shape.
+    const { 'x-image-upload-types': types } = parse(readFileSync(ROOT_CONTRACT, 'utf8')) as {
+        'x-image-upload-types'?: string[];
+    };
+    if (!Array.isArray(types) || types.length === 0)
+        throw new Error('The root contract declares no `x-image-upload-types` list.');
+    return types;
+};
+
 /** Each distinct `imageUpload` contentType the contract declares, with the operations naming it. */
 const declared = new Map<string, string[]>();
 
@@ -63,19 +82,20 @@ for (const [route, operations] of Object.entries(document.paths))
             ]);
     }
 
-if (declared.size !== 1) {
+if (declared.size > 1) {
     console.error(
-        declared.size === 0
-            ? 'No multipart body declares `encoding.imageUpload.contentType`.'
-            : `Upload bodies disagree on the accepted types:\n${[...declared]
-                  .map(([types, where]) => `  ${types}: ${where.join(', ')}`)
-                  .join('\n')}`
+        `Upload bodies disagree on the accepted types:\n${[...declared]
+            .map(([types, where]) => `  ${types}: ${where.join(', ')}`)
+            .join('\n')}`
     );
     process.exit(1);
 }
 
-/** The accepted media types, in the order the contract lists them. */
-const [accepted = ''] = declared.keys();
+/**
+ * The accepted media types, in the order the contract lists them. With no body to read them off
+ * (no module serves an upload), the root's list, written the way the bundler joins it.
+ */
+const [accepted = ''] = declared.size === 0 ? [rootTypes().join(', ')] : declared.keys();
 
 /** The accepted media types, one string each. */
 const types = accepted.split(',').map((type) => type.trim());

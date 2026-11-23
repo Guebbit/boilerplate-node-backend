@@ -1,3 +1,4 @@
+// requires-module: users
 import { readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 import { MODULES_ROOT, modulesWith } from '../../../../scripts/modules-on-disk';

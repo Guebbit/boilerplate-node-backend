@@ -1,3 +1,4 @@
+// requires-module: locales
 /**
  * @module
  * `shared/authorization-keys.generated.yaml` and `shared/rules/authorization-roles.yaml` are parsed against a Zod

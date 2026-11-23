@@ -16,7 +16,14 @@
  * The owner opts in, by shape:
  * - an enum declares `x-enum-from: <its own name>` beside its written values (`./fill-enum`
  *   appends the extension's values after them);
- * - a union is a `oneOf`; each variant's discriminator value is read off its `code.enum`.
+ * - a union is a `oneOf`; each variant's discriminator value is read off its `code.enum`;
+ * - an object declares `x-properties-from: <its own name>`; each named schema in the fragment is a
+ *   part (`properties`, optional `required`) whose members are added to it, and the part is
+ *   dropped ({@link withPropertyExtensions}).
+ *
+ * The owner is `root` when the contract being extended is `shared/contracts/openapi.root.yaml`
+ * rather than a module's: `src/modules/<m>/openapi.root.yaml`. That is how an answer the kernel
+ * serves (`GET /config`) can carry what a module adds without the root naming the module.
  *
  * The fragment's schemas reach the bundle through redocly, not a hand-made merge: each one is
  * staged as a `$ref` from the root ({@link withExtensionSchemas}), so a bad `$ref` in the
@@ -40,10 +47,16 @@ import { parseExtendsMap, requireDeclared } from './extends-map';
 import { readOpenApiFragment } from './fragments';
 import type { OpenApiDocument, Step } from './openapi-document';
 import { isPlainObject } from '../../src/infrastructure/object-guards';
-import { MODULES_ROOT } from '../modules-on-disk';
+import { MODULES_ROOT, REPO_ROOT } from '../modules-on-disk';
 
 /** `openapi.<owner>.yaml`: the owner is the module whose contract the file extends. */
 const FRAGMENT_NAME = /^openapi\.([a-z][a-z0-9-]*)\.yaml$/;
+
+/** The owner name of a fragment that extends the root contract instead of a module's. */
+const ROOT_OWNER = 'root';
+
+/** The root contract, where a `root`-owned fragment's targets are declared. */
+const ROOT_CONTRACT = path.join(REPO_ROOT, 'shared', 'contracts', 'openapi.root.yaml');
 
 /** A JSON object, as far as this step reads it. */
 type Json = Record<string, unknown>;
@@ -98,11 +111,22 @@ const readFragment = (
  *
  * @throws Error naming the fragment and the missing owner or schema
  */
-const requireOwner = (fragment: ExtensionFragment, modulesRoot: string): void => {
+const requireOwner = (
+    fragment: ExtensionFragment,
+    modulesRoot: string,
+    rootContract: string
+): void => {
     const where = `[openapi] ${fragment.file}`;
-    const ownerFile = path.join(modulesRoot, fragment.owner, 'openapi.yaml');
+    const ownerFile =
+        fragment.owner === ROOT_OWNER
+            ? rootContract
+            : path.join(modulesRoot, fragment.owner, 'openapi.yaml');
     if (!existsSync(ownerFile))
-        throw new Error(`${where}: the owner module ${fragment.owner} ships no openapi.yaml.`);
+        throw new Error(
+            fragment.owner === ROOT_OWNER
+                ? `${where}: the root contract ${rootContract} does not exist.`
+                : `${where}: the owner module ${fragment.owner} ships no openapi.yaml.`
+        );
     const declared = readOpenApiFragment(ownerFile).components?.schemas ?? {};
     for (const name of Object.keys(fragment.extendsSchemas))
         if (!Object.hasOwn(declared, name))
@@ -113,10 +137,14 @@ const requireOwner = (fragment: ExtensionFragment, modulesRoot: string): void =>
  * Every extending fragment, discovered from disk.
  *
  * @param modulesRoot - a `src/modules` directory (the real one, or a scratch tree)
+ * @param rootContract - the root contract a `root`-owned fragment extends
  * @returns fragments ordered by module name, then file name
  * @throws Error if a fragment is malformed or extends a module or schema that does not exist
  */
-export const extensionFragments = (modulesRoot: string = MODULES_ROOT): ExtensionFragment[] => {
+export const extensionFragments = (
+    modulesRoot: string = MODULES_ROOT,
+    rootContract: string = ROOT_CONTRACT
+): ExtensionFragment[] => {
     const found = readdirSync(modulesRoot, { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
         .toSorted((a, b) => a.name.localeCompare(b.name))
@@ -134,7 +162,7 @@ export const extensionFragments = (modulesRoot: string = MODULES_ROOT): Extensio
                     return fragment === undefined ? [] : [fragment];
                 })
         );
-    for (const fragment of found) requireOwner(fragment, modulesRoot);
+    for (const fragment of found) requireOwner(fragment, modulesRoot, rootContract);
     return found;
 };
 
@@ -180,9 +208,13 @@ export const checkExtensions =
                 const where = `[openapi] ${fragment.file}: x-extends ${name}`;
                 if (!isPlainObject(target))
                     throw new Error(`${where} names no schema in the bundle.`);
-                if (!Array.isArray(target.oneOf) && target['x-enum-from'] !== name)
+                if (
+                    !Array.isArray(target.oneOf) &&
+                    target['x-enum-from'] !== name &&
+                    target['x-properties-from'] !== name
+                )
                     throw new Error(
-                        `${where} targets a schema that is neither a oneOf nor declares x-enum-from: ${name}.`
+                        `${where} targets a schema that is neither a oneOf nor declares x-enum-from or x-properties-from: ${name}.`
                     );
             }
     };
@@ -308,4 +340,87 @@ export const withUnionExtensions =
                 if (isPlainObject(union) && Array.isArray(union.oneOf))
                     appendVariants(union, variants, schemas, fragment);
             }
+    };
+
+/** The `properties` and `required` of one part, as far as {@link withPropertyExtensions} reads them. */
+interface PropertyPart {
+    /** What the part adds, by property name. */
+    properties?: unknown;
+    /** The names the part adds to the target's `required`. */
+    required?: unknown;
+}
+
+/** Narrows a `required` value to a list of names. */
+const isNameList = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+/**
+ * Adds one part's properties (and its `required` names) to the object that opened itself up.
+ * @throws {Error} when a property is already on the target, whoever put it there, or the part
+ *   requires a name that is not one of its OWN properties (a part may not make the owner's
+ *   property, or another part's, required)
+ */
+const addPart = (target: Json, part: PropertyPart, name: string, fragment: ExtensionFragment) => {
+    const where = `[openapi] ${fragment.file}: part ${name}`;
+    if (!isPlainObject(part.properties)) throw new TypeError(`${where} declares no properties.`);
+    const properties = isPlainObject(target.properties) ? target.properties : {};
+    target.properties = properties;
+    for (const [property, schema] of Object.entries(part.properties)) {
+        if (Object.hasOwn(properties, property))
+            throw new Error(`${where} adds ${property}, which the schema already has.`);
+        properties[property] = schema;
+    }
+    const required = isNameList(target.required) ? target.required : [];
+    for (const property of isNameList(part.required) ? part.required : []) {
+        if (!Object.hasOwn(part.properties, property))
+            throw new Error(
+                `${where} requires ${property}, which is not one of its own properties.`
+            );
+        // Already required by the owner: listed once.
+        if (!required.includes(property)) required.push(property);
+    }
+    target.required = required;
+};
+
+/**
+ * Adds one fragment's parts to the object they extend and drops them from the bundle.
+ * @throws {Error} when a part is not declared by the fragment, or adds a member twice
+ */
+const addParts = (
+    schemas: Record<string, unknown>,
+    target: Json,
+    parts: readonly string[],
+    fragment: ExtensionFragment
+): void => {
+    requireDeclared(parts, fragment.schemas, `[openapi] ${fragment.file}`);
+    for (const part of parts) {
+        // Each part is a plain schema object the fragment declared; `isPlainObject` proves it.
+        const declared = schemas[part];
+        if (isPlainObject(declared)) addPart(target, declared, part, fragment);
+        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- the name is data from the fragment
+        delete schemas[part];
+    }
+};
+
+/**
+ * Adds every fragment's parts to the objects that opened themselves up with
+ * `x-properties-from: <own name>`, then drops the parts and spends the marker. An object nobody
+ * extends keeps only what it wrote.
+ *
+ * @param fragments - the discovered fragments
+ * @returns the step; runs after redocly (the parts are in the bundle) and before `pruneUnused`
+ * @throws Error on a property two parts (or a part and the owner) both declare
+ */
+export const withPropertyExtensions =
+    (fragments: readonly ExtensionFragment[]): Step =>
+    (document_) => {
+        const schemas = schemasOf(document_);
+        for (const fragment of fragments)
+            for (const [name, parts] of Object.entries(fragment.extendsSchemas)) {
+                const target = schemas[name];
+                if (isPlainObject(target) && target['x-properties-from'] === name)
+                    addParts(schemas, target, parts, fragment);
+            }
+        for (const schema of Object.values(schemas))
+            if (isPlainObject(schema)) delete schema['x-properties-from'];
     };

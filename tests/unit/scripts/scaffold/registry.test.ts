@@ -59,6 +59,30 @@ describe('registerModule', () => {
         expect(edited).toContain('[\n    apiKeys,\n    cart,');
     });
 
+    it('registers the first module of an empty registry, the shape a strip of every module leaves', () => {
+        const empty = `import type { AppModule } from '@kernel/registry';
+
+export const enabledModules: AppModule[] = [
+];
+
+export type ModuleName = never;
+`;
+
+        const edited = registerModule(empty, deriveNames('field-notes'));
+
+        expect(edited).toBe(`import type { AppModule } from '@kernel/registry';
+import fieldNotes from './modules/field-notes/module';
+
+export const enabledModules: AppModule[] = [
+    fieldNotes
+];
+
+export type ModuleName =
+    | 'field-notes';
+`);
+        expect(isRegistered(edited, 'field-notes')).toBe(true);
+    });
+
     it('refuses a file that has no ModuleName union', () => {
         expect(() =>
             registerModule(REGISTRY.replace('export type ModuleName', 'type X'), deriveNames('a'))

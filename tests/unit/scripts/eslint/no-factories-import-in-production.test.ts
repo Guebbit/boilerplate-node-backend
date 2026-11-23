@@ -1,3 +1,4 @@
+// requires-module: users
 /**
  * `eslint.config.ts`'s "no `factories.ts` import in production code" `no-restricted-imports`
  * block, checked LIVE against the real flat config — the same reason `self-barrel-import.test.ts`

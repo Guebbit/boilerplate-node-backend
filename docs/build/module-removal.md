@@ -118,6 +118,10 @@ invalidate the claim — and some of them are **supposed** to break:
   those — `tests/support` helpers included. A test may also say `// requires-module: a, b` on a line
   of its own when it drives the kernel through a module's subjects without importing it
   (`tests/support/checkout-as.ts` does this for `cart`: it posts to the route without importing it).
+  A sweep that walks every module says `// requires-any-module` instead, and goes only when the strip
+  leaves no module standing: with none to walk, its "found at least N" canary fails on purpose.
+  The seed harness (`scenarios/`) and the operator scripts (`scripts/ops`, `scripts/db`) are swept
+  the same way, so a strip of `access`, `account` or `zammad` leaves nothing that cannot run.
 - **The shared authorization files lose the module's keys.** `shared/rules/authorization-roles.yaml` drops
   the grants, and `shared/cases/authorization.cases.yaml` drops every case about a subject only that
   module declared.

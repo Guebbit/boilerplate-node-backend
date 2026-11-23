@@ -1,3 +1,4 @@
+// requires-module: account
 /**
  * `resolveAttachments()`'s attachment handling, in `src/infrastructure/adapters/mailer.ts` —
  * resolving `request.attachments`' `{ filename, key }` off the mail spool into nodemailer's own

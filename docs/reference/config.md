@@ -17,9 +17,13 @@ sign-in providers, the antibot parameters, who runs the site, how to reach its s
 | `termsVersion`   | `account` | which text of the Terms is in force                                           |
 | `antibot`        | `antibot` | the active human challenge, its public parameters, and every rung's status    |
 
-Each module keeps its piece (`accountService.sessionConfig`, `accountService.oauthProviders`,
-`operatorIdentity`, `termsVersion`, `antibotService.config`). The route lives in `src/app/config-routes.ts` because the answer belongs
-to neither owner: `app` composes, the modules do not reach each other.
+Each module keeps its piece and declares it as `publicConfig` on its manifest (`account`: session,
+OAuth providers, operator, Terms version; `antibot`: the challenge). The route lives in
+`src/app/config-routes.ts` because the answer belongs to neither owner: `app` merges what the enabled
+modules declare with `supportEmail`, and names none of them. A build with no module answers
+`{ supportEmail }` alone. The contract follows the same split: the root's `Config` holds
+`supportEmail`, and each module adds its members from its own `openapi.root.yaml`
+([`x-properties-from`](../build/contract-fragmentation-other-bundles.md#extending-another-modules-contract)).
 
 None of it changes while the process runs, so a success answers `Cache-Control: public, max-age=60`.
 A refusal (an unknown `NODE_ANTIBOT_PROVIDER`, say, answers 500) keeps the app-wide `no-store`.

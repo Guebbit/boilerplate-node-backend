@@ -1,3 +1,4 @@
+// requires-module: example
 /**
  * @module
  * `accessibleFilter` on core subjects — the twin of `access-query.test.ts`, proving the same

@@ -1,3 +1,4 @@
+// requires-module: users
 /**
  * @module
  * Step-up, demanded by the KEY rather than by the route — `requirePermission` reading `stepUp`

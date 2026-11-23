@@ -15,6 +15,7 @@ import {
     enumSourcesOf,
     extensionFragments,
     withExtensionSchemas,
+    withPropertyExtensions,
     withUnionExtensions
 } from '../../../../scripts/contracts/openapi-extensions';
 import type { OpenApiDocument } from '../../../../scripts/contracts/openapi-document';
@@ -278,5 +279,165 @@ describe('withUnionExtensions', () => {
         shop.properties = { code: { type: 'string', enum: ['own.notice'] } };
 
         expect(() => run(FRAGMENT, document)).toThrow(/reuses the discriminator value own.notice/);
+    });
+});
+
+/** A bundle holding the root's `Answer` and every part's schema, as redocly leaves them. */
+const partsBundle = () =>
+    asStub<OpenApiDocument>({
+        openapi: '3.1.0',
+        components: {
+            schemas: {
+                Answer: {
+                    type: 'object',
+                    'x-properties-from': 'Answer',
+                    required: ['base'],
+                    properties: { base: { type: 'string' } }
+                },
+                AnswerA: {
+                    required: ['fromA'],
+                    properties: { fromA: { type: 'string' } }
+                },
+                AnswerB: { properties: { fromB: { type: 'integer' } } }
+            }
+        }
+    });
+
+/** The bundle's `AnswerB` part, to rewrite what it adds. */
+const partB = (document: OpenApiDocument) =>
+    asStub<{ components: { schemas: Record<string, { properties: object }> } }>(document).components
+        .schemas.AnswerB;
+
+describe('withPropertyExtensions', () => {
+    /** A root contract whose `Answer` opens itself up for parts. */
+    const ROOT_CONTRACT = `openapi: 3.1.0
+components:
+    schemas:
+        Answer:
+            type: object
+            x-properties-from: Answer
+            required: [base]
+            properties:
+                base: { type: string }
+`;
+
+    /** Two modules, each adding one member to the root's `Answer`. */
+    const PARTS = {
+        'a/openapi.root.yaml':
+            'x-extends:\n    Answer: [AnswerA]\ncomponents:\n    schemas:\n        AnswerA:\n            required: [fromA]\n            properties:\n                fromA: { type: string }\n',
+        'b/openapi.root.yaml':
+            'x-extends:\n    Answer: [AnswerB]\ncomponents:\n    schemas:\n        AnswerB:\n            properties:\n                fromB: { type: integer }\n'
+    };
+
+    /** The root contract on disk, and the fragments found beside it. */
+    const rootAndFragments = (files: Record<string, string>) => {
+        const modules = modulesWith(files);
+        const rootContract = path.join(modules, 'root.yaml');
+        writeFileSync(rootContract, ROOT_CONTRACT);
+        return extensionFragments(modules, rootContract);
+    };
+
+    it('adds each part’s members and required names, in fragment order, then drops the parts and the marker', () => {
+        const document = partsBundle();
+
+        withPropertyExtensions(rootAndFragments(PARTS))(document);
+
+        expect(document.components?.schemas).toEqual({
+            Answer: {
+                type: 'object',
+                required: ['base', 'fromA'],
+                properties: {
+                    base: { type: 'string' },
+                    fromA: { type: 'string' },
+                    fromB: { type: 'integer' }
+                }
+            }
+        });
+    });
+
+    it('leaves an object nobody extends with only what it wrote, minus the marker', () => {
+        const document = partsBundle();
+
+        withPropertyExtensions([])(document);
+
+        expect(document.components?.schemas?.Answer).toEqual({
+            type: 'object',
+            required: ['base'],
+            properties: { base: { type: 'string' } }
+        });
+    });
+
+    it('refuses two modules adding the same property', () => {
+        const document = partsBundle();
+        partB(document).properties = { fromA: { type: 'integer' } };
+
+        expect(() => {
+            withPropertyExtensions(rootAndFragments(PARTS))(document);
+        }).toThrow(/adds fromA, which the schema already has/);
+    });
+
+    it('refuses a part that adds a property the owner already declares', () => {
+        const document = partsBundle();
+        partB(document).properties = { base: { type: 'integer' } };
+
+        expect(() => {
+            withPropertyExtensions(rootAndFragments(PARTS))(document);
+        }).toThrow(/adds base, which the schema already has/);
+    });
+
+    it('refuses a part that requires a property it does not add itself', () => {
+        const document = partsBundle();
+        asStub<{ components: { schemas: Record<string, { required: string[] }> } }>(
+            document
+        ).components.schemas.AnswerB.required = ['base'];
+
+        expect(() => {
+            withPropertyExtensions(rootAndFragments(PARTS))(document);
+        }).toThrow(/part AnswerB requires base, which is not one of its own properties/);
+    });
+
+    it('lists a name once when the owner already requires it', () => {
+        const document = partsBundle();
+        const {
+            components: { schemas }
+        } = asStub<{
+            components: { schemas: Record<string, { required?: string[]; properties: object }> };
+        }>(document);
+        schemas.Answer.required = ['base', 'fromA'];
+
+        withPropertyExtensions(rootAndFragments(PARTS))(document);
+
+        expect(document.components?.schemas?.Answer).toMatchObject({
+            required: ['base', 'fromA']
+        });
+    });
+
+    it('refuses a part the fragment does not declare', () => {
+        expect(() => {
+            withPropertyExtensions(
+                rootAndFragments({ 'a/openapi.root.yaml': 'x-extends:\n    Answer: [Ghost]\n' })
+            )(partsBundle());
+        }).toThrow(/variant Ghost is not declared/);
+    });
+
+    it('is accepted by the target check, and refused for a root schema that never opened up', () => {
+        const fragments = rootAndFragments(PARTS);
+        expect(() => {
+            checkExtensions(fragments)(partsBundle());
+        }).not.toThrow();
+
+        const closed = partsBundle();
+        asStub<{ components: { schemas: Record<string, unknown> } }>(
+            closed
+        ).components.schemas.Answer = { type: 'object', properties: {} };
+        expect(() => {
+            checkExtensions(fragments)(closed);
+        }).toThrow(/neither a oneOf nor declares x-enum-from or x-properties-from/);
+    });
+
+    it('refuses a root-owned fragment naming a schema the root contract does not declare', () => {
+        expect(() =>
+            rootAndFragments({ 'a/openapi.root.yaml': 'x-extends:\n    Nope: [AnswerA]\n' })
+        ).toThrow(/x-extends Nope is not a schema of root/);
     });
 });

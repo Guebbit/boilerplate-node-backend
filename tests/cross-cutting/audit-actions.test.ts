@@ -1,3 +1,4 @@
+// requires-any-module
 /**
  * The audit vocabulary, asserted across every module at once.
  *

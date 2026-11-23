@@ -166,6 +166,29 @@ const dropSchemaKey = (text: string, key: string): string =>
         .replaceAll(/,(\n\s*\}\))/g, '$1');
 
 /**
+ * A map or list left with no row reads as `null` in YAML, which the schema refuses: write it out
+ * empty instead.
+ * @param text - the shared file, after its rows were dropped
+ */
+const withEmptyMapsWritten = (text: string): string =>
+    text
+        .replaceAll(
+            /^(links|staffPages):[ \t]*\n(?=(?:[ \t]*(?:#[^\n]*)?\n)*(?:\S|$))/gm,
+            '$1: {}\n'
+        )
+        .replaceAll(/^(staticPages):[ \t]*\n(?=(?:[ \t]*(?:#[^\n]*)?\n)*(?:\S|$))/gm, '$1: []\n');
+
+/**
+ * Drop the `template` helper once no property uses it, which is what a strip of every module leaves
+ * (an unused declaration fails lint). Kept while any property still does.
+ * @param text - the schema file, after its keys were dropped
+ */
+const dropUnusedTemplate = (text: string): string =>
+    /:\s*template\b/.test(text)
+        ? text
+        : text.replace(/\/\*\* [^\n]*\*\/\nconst template = [^\n]*;\n\n/, '');
+
+/**
  * Edit the shared file and its schema.
  * @param repoRoot - the checkout to edit
  * @param rows - what {@link readRemovedLinkRows} found
@@ -179,12 +202,12 @@ export const stripFrontendLinks = (repoRoot: string, rows: RemovedLinkRows): Rem
     for (const key of rows.links) text = dropRow(text, 'links', key);
     for (const key of rows.staffPages) text = dropRow(text, 'staffPages', key);
     for (const page of rows.staticPages) text = dropStaticPage(text, page);
-    writeFileSync(file, text);
+    writeFileSync(file, withEmptyMapsWritten(text));
 
     const schema = path.join(repoRoot, SCHEMA_FILE);
     let schemaText = readFileSync(schema, 'utf8');
     for (const key of dropped) schemaText = dropSchemaKey(schemaText, key);
-    writeFileSync(schema, schemaText);
+    writeFileSync(schema, dropUnusedTemplate(schemaText));
 
     return [
         {

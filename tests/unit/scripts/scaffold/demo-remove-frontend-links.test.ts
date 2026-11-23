@@ -58,7 +58,10 @@ staffPages:
 `;
 
 /** The schema's property list, in the shape the real file has. */
-const SCHEMA = `export const frontendLinksSchema = z.strictObject({
+const SCHEMA = `/** A non-empty path template. */
+const template = z.string().min(1);
+
+export const frontendLinksSchema = z.strictObject({
     links: z.strictObject({
         /** Confirm an e-mail address. */
         verify: template,
@@ -166,6 +169,36 @@ describe('stripFrontendLinks', () => {
         expect(schema).toContain('terms: template\n    }),');
         expect(schema).toContain('unused: template\n    }),');
         expect(notes.map((note) => note.file)).toHaveLength(2);
+    });
+
+    it('keeps the template helper while a property uses it, and drops it once none does', () => {
+        const path_ = 'src/infrastructure/config/shared-rules/frontend-links.ts';
+        stripFrontendLinks(root, { links: ['order'], staffPages: [], staticPages: [] });
+        expect(read(path_)).toContain('const template = z.string().min(1);');
+
+        write(path_, SCHEMA);
+        stripFrontendLinks(root, {
+            links: ['verify', 'order', 'product', 'terms'],
+            staffPages: ['task', 'inventory', 'lowStock', 'return', 'shared', 'unused'],
+            staticPages: []
+        });
+        expect(read(path_)).not.toContain('template');
+        expect(read(path_)).toContain('export const frontendLinksSchema');
+    });
+
+    it('writes an empty map or list, not a null, when every row of it goes', () => {
+        write('shared/rules/frontend-links.yaml', LINKS.replace("    - ''\n    - about\n", ''));
+        stripFrontendLinks(root, {
+            links: ['verify', 'order', 'product', 'terms'],
+            staffPages: ['task', 'inventory', 'lowStock', 'return', 'shared', 'unused'],
+            staticPages: ['products']
+        });
+
+        expect(parse(read('shared/rules/frontend-links.yaml'))).toEqual({
+            links: {},
+            staffPages: {},
+            staticPages: []
+        });
     });
 
     it('writes nothing when no row is dropped', () => {

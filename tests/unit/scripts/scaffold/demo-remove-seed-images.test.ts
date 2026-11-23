@@ -109,4 +109,13 @@ describe('removeSeedImages', () => {
 
         expect(() => removeSeedImages(root)).toThrow(/expected shape not found/u);
     });
+
+    it('still clears the seed folder when `users` was removed too and its scenario file is gone', () => {
+        rmSync(path.join(root, 'scenarios/users.ts'));
+
+        const notes = removeSeedImages(root);
+
+        expect(existsSync(path.join(root, 'public/images/seed'))).toBe(false);
+        expect(notes.map(({ file }) => file)).not.toContain('scenarios/users.ts');
+    });
 });

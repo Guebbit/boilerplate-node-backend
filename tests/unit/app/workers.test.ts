@@ -42,6 +42,7 @@ jest.mock('../../../src/modules', () => ({
             consumers: [
                 {
                     queue: 'worker.webhook.deliver',
+                    kind: 'external',
                     handler: jest.fn(),
                     schema: { parse: jest.fn() }
                 }
@@ -52,6 +53,7 @@ jest.mock('../../../src/modules', () => ({
             consumers: [
                 {
                     queue: 'worker.account.export',
+                    kind: 'heavy',
                     handler: jest.fn(),
                     schema: { parse: jest.fn() }
                 }

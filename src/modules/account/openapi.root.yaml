@@ -1,0 +1,30 @@
+# What `account` adds to the root contract: the session, OAuth providers, operator and Terms version
+# of `Config` (`GET /config`), and the session activity of `AccountView` (`GET /account`). A
+# fragment, not a document: it is merged into the root by the bundler (`x-properties-from`,
+# `scripts/contracts/openapi-extensions.ts`), and goes with the module when the module is removed.
+x-extends:
+    Config: [ConfigAccount]
+    AccountView: [AccountViewActivity]
+components:
+    schemas:
+        ConfigAccount:
+            required: [session, oauthProviders, operator, termsVersion]
+            properties:
+                session:
+                    $ref: './openapi.yaml#/components/schemas/SessionConfig'
+                oauthProviders:
+                    type: array
+                    items: { type: string }
+                    description: Registry names this deployment holds OAuth credentials for, e.g. `["google", "github"]`. Empty when none are configured.
+                operator:
+                    $ref: './openapi.yaml#/components/schemas/Operator'
+                termsVersion:
+                    type: string
+                    description: >-
+                        Which text of the Terms is in force (`1` by default).
+                        An account stores the version it accepted beside the date (`User.termsVersion`).
+        AccountViewActivity:
+            required: [activity]
+            properties:
+                activity:
+                    $ref: './openapi.yaml#/components/schemas/SessionActivity'

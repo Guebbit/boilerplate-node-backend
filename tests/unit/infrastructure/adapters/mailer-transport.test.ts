@@ -1,3 +1,4 @@
+// requires-module: account
 /**
  * The SMTP transport configuration in `src/infrastructure/adapters/smtp-transport.ts`, and which
  * transport `NODE_MAIL_TRANSPORT` selects (`src/infrastructure/adapters/mail-transports.ts`).

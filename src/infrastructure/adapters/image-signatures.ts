@@ -11,6 +11,7 @@
 import { open } from 'node:fs/promises';
 import { ACCEPTED_UPLOAD_TYPES, type AcceptedUploadType } from '@api/upload-types';
 import { imageRuleData } from './images.generated';
+import type { SameMembers } from '@types';
 
 /**
  * One accepted image format: its real MIME type, any alias spelling a client may declare, the
@@ -41,9 +42,6 @@ const SUPPORTED_IMAGE_FORMATS: readonly ImageFormat[] = imageRuleData.formats;
 
 /** The MIME types the signature table can recognise. */
 type SignedType = (typeof imageRuleData.formats)[number]['mime'];
-
-/** Resolves to `true` only when two unions name exactly the same members. */
-type SameMembers<TA, TB> = [TA] extends [TB] ? ([TB] extends [TA] ? true : false) : false;
 
 /**
  * Compile-time proof that the signature table and the contract list the same types. A contract

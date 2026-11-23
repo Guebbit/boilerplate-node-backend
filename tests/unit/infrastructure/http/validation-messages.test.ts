@@ -1,3 +1,4 @@
+// requires-module: users
 /**
  * @module
  * `src/infrastructure/http/validation-messages.ts` — Zod's global error map.

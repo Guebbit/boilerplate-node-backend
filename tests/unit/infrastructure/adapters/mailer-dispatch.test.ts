@@ -1,3 +1,4 @@
+// requires-module: account
 /**
  * `enqueueEmail` — the queue-or-send-inline dispatch in `src/infrastructure/adapters/mailer.ts`.
  *

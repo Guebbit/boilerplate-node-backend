@@ -13,11 +13,17 @@
 
 import type { AppModule } from '@kernel/registry';
 import { router } from './routes';
+import { antibotService } from './service';
 
 /** This module's manifest entry: one public route, no persistence, no locales. */
 export default {
     name: 'antibot',
     mounts: [{ basePath: '/antibot', routes: router }],
+    /**
+     * The human-challenge setup of `GET /config`. Rejects when `NODE_ANTIBOT_PROVIDER` or
+     * `NODE_ANTIBOT_EMAIL_POLICY` names something this build does not have.
+     */
+    publicConfig: () => antibotService.config().then((antibot) => ({ antibot })),
     /**
      * No persistence, no collection — a stateless challenge issued to a caller who, by
      * construction, has no account yet.

@@ -50,15 +50,19 @@ const stripModuleLines = (content: string, names: readonly string[]): string => 
             .filter((line) => names.includes(importKey(line)))
             .map((line) => importIdentifier(line))
     );
-    return lines
-        .filter(
-            (line) =>
-                !names.includes(importKey(line)) &&
-                !identifiers.has(entryKey(line)) &&
-                // A union member leads with `|`; a quoted word elsewhere is not one.
-                !(line.trimStart().startsWith('|') && names.includes(memberKey(line)))
-        )
-        .join('\n');
+    return (
+        lines
+            .filter(
+                (line) =>
+                    !names.includes(importKey(line)) &&
+                    !identifiers.has(entryKey(line)) &&
+                    // A union member leads with `|`; a quoted word elsewhere is not one.
+                    !(line.trimStart().startsWith('|') && names.includes(memberKey(line)))
+            )
+            .join('\n')
+            // A strip of every module leaves the union with no member: the empty union is `never`.
+            .replace(/(export type ModuleName =)\s*(?![\s|])/, '$1 never;')
+    );
 };
 
 /**
