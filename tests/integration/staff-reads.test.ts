@@ -1,17 +1,14 @@
 /**
  * @module
  * Staff opening someone else's record leaves `admin.<resource>.viewed`; a customer reading their
- * own, a staff member reading their own, and a list do not. Detail routes only, over real HTTP.
+ * own, a staff member reading their own, and a list do not. Detail routes only, over real HTTP. The
+ * shop's rows (orders, returns) are in `tests/integration/staff-reads-shop.test.ts`.
  */
 
 import { api, authenticateAs } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { auditLogger } from '@infrastructure/adapters/logger';
 import { auditLogRepository, AUDIT_SORT } from '@modules/audit-logs/repository';
-import { createProduct } from '@modules/products/tests/factories';
-import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
-import { OrderStatus } from '@types';
-import { carryOrderTo } from '@modules/delivery/tests/factories';
 import { credentialHolding, credentialOf } from '@tests/credentials';
 import { createSystemTask, findAllTasks } from '@modules/tasks/tests/factories';
 import { settleInlineExports } from '@modules/account/services/export';
@@ -58,19 +55,6 @@ const waitForStoredRead = async (subjectId: string): Promise<void> => {
         });
     }
     throw new Error('the staff read was never stored');
-};
-
-/** A customer with one shipped order, and an admin to read it with. */
-const shopWithOrder = async () => {
-    const customer = await authenticateAs('user');
-    const admin = await authenticateAs('admin');
-    const product = await createProduct({ price: '20.00' });
-    const order = await createOrder(customer.user, [toOrderItem(product, 1)], {
-        status: OrderStatus.processing
-    });
-    // Shipped through the real doors, so there is a shipment for a return to name.
-    await carryOrderTo(String(order._id), 'shipped');
-    return { customer, admin, orderId: String(order._id) };
 };
 
 describe('GET /users/{id}', () => {
@@ -132,71 +116,6 @@ describe('GET /users/{id}', () => {
     });
 });
 
-describe('GET /orders/{id}', () => {
-    it("records staff opening a customer's order", async () => {
-        const { customer, admin, orderId } = await shopWithOrder();
-        auditSpy.mockClear();
-
-        const response = await api().get(`/orders/${orderId}`).set('Authorization', admin.bearer);
-
-        expect(response.status).toBe(200);
-        expect(viewed()).toEqual([
-            expect.objectContaining({
-                action: 'admin.order.viewed',
-                targetType: 'order',
-                targetId: orderId,
-                subjectId: String(customer.user._id)
-            })
-        ]);
-    });
-
-    it('does not record the customer reading their own order', async () => {
-        const { customer, orderId } = await shopWithOrder();
-        auditSpy.mockClear();
-
-        const response = await api()
-            .get(`/orders/${orderId}`)
-            .set('Authorization', customer.bearer);
-
-        expect(response.status).toBe(200);
-        expect(viewed()).toEqual([]);
-    });
-
-    it('does not record the orders list', async () => {
-        const { admin } = await shopWithOrder();
-        auditSpy.mockClear();
-
-        await api().get('/orders').set('Authorization', admin.bearer);
-
-        expect(viewed()).toEqual([]);
-    });
-});
-
-describe('GET /returns/{id}', () => {
-    it('records staff opening a return, and not the customer who opened it', async () => {
-        const { customer, admin, orderId } = await shopWithOrder();
-        const opened = await api()
-            .post('/returns')
-            .set('Authorization', customer.bearer)
-            .send({ orderId, reason: 'withdrawal' });
-        const returnId = String(opened.body.id);
-        auditSpy.mockClear();
-
-        await api().get(`/returns/${returnId}`).set('Authorization', customer.bearer);
-        expect(viewed()).toEqual([]);
-
-        await api().get(`/returns/${returnId}`).set('Authorization', admin.bearer);
-        expect(viewed()).toEqual([
-            // The return holds no buyer; the row names the order's buyer as the person.
-            expect.objectContaining({
-                action: 'admin.return.viewed',
-                targetId: returnId,
-                subjectId: String(customer.user._id)
-            })
-        ]);
-    });
-});
-
 describe('GET /tasks/{id}', () => {
     it('records staff opening a visitor message, naming the task', async () => {
         const admin = await authenticateAs('admin');
@@ -240,8 +159,11 @@ describe('GET /tasks/{id}', () => {
 
 describe('the person whose record staff opened', () => {
     it('finds the consultation in their own data export, with a purpose and no staff member', async () => {
-        const { customer, admin, orderId } = await shopWithOrder();
-        await api().get(`/orders/${orderId}`).set('Authorization', admin.bearer);
+        const customer = await authenticateAs('user');
+        const admin = await authenticateAs('admin');
+        await api()
+            .get(`/users/${String(customer.user._id)}`)
+            .set('Authorization', admin.bearer);
         // The audit write is fire-and-forget: wait until the row is stored before exporting.
         await waitForStoredRead(String(customer.user._id));
 
@@ -253,9 +175,9 @@ describe('the person whose record staff opened', () => {
         expect(consultations.entries).toEqual([
             {
                 timestamp: expect.any(String) as string,
-                targetType: 'order',
-                targetId: orderId,
-                purpose: 'handling your order'
+                targetType: 'user',
+                targetId: String(customer.user._id),
+                purpose: 'handling your account'
             }
         ]);
         expect(JSON.stringify(consultations)).not.toContain(String(admin.user._id));

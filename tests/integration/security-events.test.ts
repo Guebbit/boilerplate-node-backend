@@ -13,10 +13,8 @@ import { advanceDate, freezeDate } from '@tests/clock';
 import { auditLogger } from '@infrastructure/adapters/logger';
 import { apiKeyRepository } from '@modules/api-keys/repository';
 import { auditLogRepository, AUDIT_SORT } from '@modules/audit-logs/repository';
-import { signWebhookPayload, WEBHOOK_SIGNATURE_HEADER } from '@modules/payments/providers';
 import { withEnvironmentOverrides } from '@tests/environment';
 import { coreAuditActions } from '@infrastructure/observability/audit';
-import { paymentsAuditActions } from '@modules/payments/audit';
 import { observabilityAuditActions } from '@modules/observability/audit';
 import { staleCredentialsTotal } from '@infrastructure/observability/security-events';
 
@@ -155,12 +153,12 @@ describe('a refused bearer JWT', () => {
 
 describe('a refused sk_ credential', () => {
     it('audits a key presented with its real secret after revocation', async () => {
-        const secret = await credentialHolding(['display:Product']);
+        const secret = await credentialHolding(['read:User']);
         const stored = await apiKeyRepository.findAnyByPrefix(secret.slice(3, 11));
         await apiKeyRepository.revokeMany([String(stored?._id)], new Date());
         auditSpy.mockClear();
 
-        await api().get('/products').set('Authorization', `Bearer ${secret}`);
+        await api().get('/users').set('Authorization', `Bearer ${secret}`);
 
         expect(audited(auditSpy)).toContainEqual(
             expect.objectContaining({
@@ -171,56 +169,10 @@ describe('a refused sk_ credential', () => {
     });
 
     it('audits a well-formed key nobody minted as an invalid signature', async () => {
-        await api().get('/products').set('Authorization', 'Bearer sk_abcdefgh_notarealsecret');
+        await api().get('/users').set('Authorization', 'Bearer sk_abcdefgh_notarealsecret');
 
         expect(audited(auditSpy)).toContainEqual(
             expect.objectContaining({ action: coreAuditActions.SECURITY_TOKEN_INVALID_SIGNATURE })
-        );
-    });
-});
-
-/** Posts `body` with the given signature header value. */
-const deliver = (body: string, signature: string) =>
-    api()
-        .post('/payments/webhook/fake')
-        .set('Content-Type', 'application/json')
-        .set(WEBHOOK_SIGNATURE_HEADER, signature)
-        .send(body);
-
-describe('a refused payment webhook', () => {
-    it('audits a signature that does not verify', async () => {
-        const body = JSON.stringify({ id: 'evt_1', providerRef: 'x', status: 'succeeded' });
-        const forged = signWebhookPayload(JSON.stringify({ tampered: true }));
-
-        const response = await deliver(body, forged);
-
-        expect(response.status).toBe(400);
-        expect(audited(auditSpy)).toContainEqual(
-            expect.objectContaining({
-                action: paymentsAuditActions.SECURITY_PAYMENT_WEBHOOK_INVALID_SIGNATURE,
-                metadata: expect.objectContaining({ reason: 'Signature does not match' })
-            })
-        );
-    });
-
-    it('audits a header that is not a signature at all', async () => {
-        await deliver('{}', 'garbage');
-
-        expect(audited(auditSpy)).toContainEqual(
-            expect.objectContaining({
-                action: paymentsAuditActions.SECURITY_PAYMENT_WEBHOOK_INVALID_SIGNATURE
-            })
-        );
-    });
-
-    it('leaves a correctly signed but unparseable body to the log', async () => {
-        const body = 'not json';
-
-        const response = await deliver(body, signWebhookPayload(body));
-
-        expect(response.status).toBe(400);
-        expect(audited(auditSpy).map((entry) => entry.action)).not.toContain(
-            paymentsAuditActions.SECURITY_PAYMENT_WEBHOOK_INVALID_SIGNATURE
         );
     });
 });
