@@ -13,12 +13,12 @@ sign-in providers, the antibot parameters, who runs the site, how to reach its s
 | `session`        | `account` | `jwt` or `cookie`, and how long a session lasts per "remember me" tier        |
 | `oauthProviders` | `account` | which "Continue with..." buttons to render; empty when no credentials are set |
 | `supportEmail`   | (app)     | the one customer-facing support address (`NODE_SUPPORT_EMAIL`)                |
-| `operator`       | `account` | who runs the site: legal name, postal address, email, phone, VAT, register    |
+| `operator`       | `site`    | who runs the site: legal name, postal address, email, phone, VAT, register    |
 | `termsVersion`   | `account` | which text of the Terms is in force                                           |
 | `antibot`        | `antibot` | the active human challenge, its public parameters, and every rung's status    |
 
 Each module keeps its piece and declares it as `publicConfig` on its manifest (`account`: session,
-OAuth providers, operator, Terms version; `antibot`: the challenge). The route lives in
+OAuth providers, Terms version; `site`: the operator; `antibot`: the challenge). The route lives in
 `src/app/config-routes.ts` because the answer belongs to neither owner: `app` merges what the enabled
 modules declare with `supportEmail`, and names none of them. A build with no module answers
 `{ supportEmail }` alone. The contract follows the same split: the root's `Config` holds

@@ -138,9 +138,9 @@ image). A cell that failed to build or scan files under a different title from o
 vulnerability, so a broken build is not read as a CVE to patch.
 
 The `backup` cell carries a short, dated list of known findings, `.github/grype/backup-known.yaml`:
-restic 0.19.1 (built with go1.26.4) and the x/net inside mongo-tools, each scoped to its binary and
-listed by id. The cell is green while only those remain, any new finding turns it red, and it turns
-red anyway once the `known-until` date in that file passes. The Security tab still shows every finding.
+the x/net inside mongo-tools, scoped to its binary and listed by id. The cell is green while only
+those remain, any new finding turns it red, and it turns red anyway once the `known-until` date in
+that file passes. The Security tab still shows every finding.
 
 CI scans a rebuild from the same sources, not the bytes a deploy host builds itself (the no-registry
 path of `docker/deploy.sh`); only a registry-pushed digest is the very image that runs.

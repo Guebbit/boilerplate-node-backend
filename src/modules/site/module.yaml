@@ -1,0 +1,4 @@
+summary: 'Who runs the site: the operator identity `GET /config` publishes and invoices and order mails print.'
+subdomain: generic
+group: core
+dependsOn: []

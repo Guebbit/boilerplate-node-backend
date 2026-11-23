@@ -2,4 +2,4 @@ summary: 'The shop itself: its time zone, where goods come back to, what it ship
 subdomain: supporting
 group: shop
 dependsOn:
-    - account # operatorIdentity: the legal address a return falls back to, and the VAT country
+    - site # operatorIdentity: the legal address a return falls back to, and the VAT country

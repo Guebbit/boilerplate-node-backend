@@ -1,16 +1,16 @@
 /**
  * @module
- * Who runs the site, read live off `accountConfig`: the provider identity a visitor is entitled to
+ * Who runs the site, read live off `siteConfig`: the provider identity a visitor is entitled to
  * (e-Commerce Directive Art. 5(1), GDPR Art. 13(1)(a)). `GET /config` publishes it; `invoicing` and
- * `orders` print it. Owned here, not by `shop`: a site without the shop still has an operator.
+ * `orders` print it. Owned by `site`, not by `shop`: a site without the shop still has an operator.
  *
- * @see docs/modules/account.md#operator-identity
+ * @see docs/modules/site.md#operator-identity
  */
 
 import { ConfigError } from '@infrastructure/config/define';
 import { supportEmail } from '@infrastructure/adapters/config';
 import type { Operator } from '@types';
-import { accountConfig } from '../config';
+import { siteConfig } from '../config';
 
 /**
  * A required variable's value. `NODE_ENV=test` skips the boot check, so a suite that forgot to
@@ -20,7 +20,7 @@ import { accountConfig } from '../config';
  */
 const requiredValue = (name: string, value: string | undefined): string => {
     if (value === undefined)
-        throw new ConfigError(`Invalid configuration (account): ${name} is required`);
+        throw new ConfigError(`Invalid configuration (site): ${name} is required`);
     return value;
 };
 
@@ -30,7 +30,7 @@ const requiredValue = (name: string, value: string | undefined): string => {
  * @throws {ConfigError} when a required variable is unset (only possible under `NODE_ENV=test`)
  */
 export const operatorIdentity = (): Operator => {
-    const config = accountConfig();
+    const config = siteConfig();
     const vatNumber = config.NODE_LEGAL_VAT_NUMBER;
     const tradeRegister = config.NODE_LEGAL_TRADE_REGISTER;
     const registrationNumber = config.NODE_LEGAL_REGISTRATION_NUMBER;

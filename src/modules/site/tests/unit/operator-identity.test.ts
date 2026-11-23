@@ -8,7 +8,7 @@
  * `NODE_ENV=test`, so each such case sets `NODE_ENV` away from it first.
  */
 import { assertModuleConfig } from '@kernel/module-config';
-import accountModule from '../../module';
+import siteModule from '../../module';
 import { withoutEnvironmentInThisFile, setEnvironment } from '@tests/environment';
 import { operatorIdentity } from '../../services';
 
@@ -40,14 +40,14 @@ describe('the operator boot gate', () => {
         setEnvironment(REQUIRED);
         setEnvironment({ [name]: undefined });
 
-        expect(() => assertModuleConfig([accountModule], [])).toThrow(new RegExp(name));
+        expect(() => assertModuleConfig([siteModule], [])).toThrow(new RegExp(name));
     });
 
     it('boots with no phone: the site does not need one', () => {
         setEnvironment({ NODE_ENV: 'development' });
         setEnvironment(REQUIRED);
 
-        expect(() => assertModuleConfig([accountModule], [])).not.toThrow(/NODE_LEGAL/);
+        expect(() => assertModuleConfig([siteModule], [])).not.toThrow(/NODE_LEGAL/);
     });
 });
 

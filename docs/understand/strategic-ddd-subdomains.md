@@ -20,11 +20,11 @@ differs, and use the simplest thing that works everywhere else.
   `tasks` and `example` (`generic`) and `payments`, `delivery` and `returns` (`supporting`) all carry tables.
   No `core` module has an aggregate today.
 
-| Subdomain    | Meaning                                                         | Here, for example                           |
-| ------------ | --------------------------------------------------------------- | ------------------------------------------- |
-| `core`       | the reason the product exists — worth entities and invariants   | `products`, `orders`, `cart`                |
-| `supporting` | specific to this business, not a differentiator — keep it plain | `payments`, `delivery`, `inventory`         |
-| `generic`    | a solved problem, interchangeable with something bought         | `antibot`, `audit-logs`, `locales`, `users` |
+| Subdomain    | Meaning                                                         | Here, for example                                   |
+| ------------ | --------------------------------------------------------------- | --------------------------------------------------- |
+| `core`       | the reason the product exists — worth entities and invariants   | `products`, `orders`, `cart`                        |
+| `supporting` | specific to this business, not a differentiator — keep it plain | `payments`, `delivery`, `inventory`                 |
+| `generic`    | a solved problem, interchangeable with something bought         | `antibot`, `audit-logs`, `locales`, `site`, `users` |
 
 [The map](../modules/start.md#the-map) colours every module by its subdomain.
 
