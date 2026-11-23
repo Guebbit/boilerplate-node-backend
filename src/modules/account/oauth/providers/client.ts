@@ -111,7 +111,9 @@ export const redeemCode = (
     configuration: client.Configuration,
     callbackUrl: URL,
     expected: OAuthExpectation
-) =>
+    // Named on purpose: the library's own return type carries an unexported brand symbol that the
+    // declaration emit cannot name (TS4023). The brand only serves `getDecryptedResponses`, unused here.
+): Promise<client.TokenEndpointResponse & client.TokenEndpointResponseHelpers> =>
     client.authorizationCodeGrant(configuration, callbackUrl, {
         expectedState: expected.state,
         pkceCodeVerifier: expected.codeVerifier
