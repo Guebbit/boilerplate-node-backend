@@ -1,7 +1,7 @@
 /**
  * @module
  * The shop's own settings, published once. The boot gate is its config slice: the time zone is
- * required, and so is the operator's phone, which `account` leaves optional (the withdrawal notice
+ * required, and so is the operator's phone, which `site` leaves optional (the withdrawal notice
  * prints it).
  *
  * @see docs/modules/shop.md#its-neighbourhood

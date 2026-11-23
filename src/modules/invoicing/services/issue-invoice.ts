@@ -20,7 +20,7 @@ import { allocateInvoiceNumber, readWinner } from './numbering';
 import type { OrderBillingAddress } from '@types';
 import type { InvoiceDocument, InvoiceLine, InvoiceParty, InvoiceSeller } from '../model';
 import { shopTimezone } from '@modules/shop';
-import { operatorIdentity } from '@modules/account';
+import { operatorIdentity } from '@modules/site';
 
 /**
  * The seller's own identity, frozen fresh at every issue — never re-read once an invoice exists.

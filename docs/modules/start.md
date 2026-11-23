@@ -67,6 +67,7 @@ flowchart TD
     returns
     shop
     shop_tasks["shop-tasks"]
+    site
     sitemap
     stats
     stock_alerts["stock-alerts"]
@@ -97,10 +98,10 @@ flowchart TD
     example --> users
     inventory --> products
     inventory --> shop
-    invoicing --> account
     invoicing --> orders
     invoicing --> payments
     invoicing --> shop
+    invoicing --> site
     notifications --> access
     notifications --> tasks
     notifications --> users
@@ -111,6 +112,7 @@ flowchart TD
     orders --> inventory
     orders --> products
     orders --> shop
+    orders --> site
     orders --> users
     payments --> access
     payments --> orders
@@ -122,7 +124,7 @@ flowchart TD
     returns --> orders
     returns --> payments
     returns --> shop
-    shop --> account
+    shop --> site
     shop_tasks --> cart
     shop_tasks --> delivery
     shop_tasks --> inventory
@@ -160,30 +162,31 @@ flowchart TD
     classDef isolated fill:#f4f4f5,stroke:#a1a1aa,color:#52525b,stroke-dasharray:4 3;
     class cart,orders,products core;
     class addresses,delivery,inventory,invoicing,notifications,payments,returns,shop,shop_tasks,stats,stock_alerts,wishlist supporting;
-    class access,account,api_keys,audit_logs,example,observability,sitemap,tasks,users,webhooks,zammad generic;
+    class access,account,api_keys,audit_logs,example,observability,site,sitemap,tasks,users,webhooks,zammad generic;
     class analytics,antibot,locales isolated;
 ```
 
 |                 | Reaches                                                                                                            | Reached by                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `orders`        | access, account, inventory, products, shop, users                                                                  | cart, delivery, invoicing, payments, returns, shop-tasks, stats                              |
+| `orders`        | access, account, inventory, products, shop, site, users                                                            | cart, delivery, invoicing, payments, returns, shop-tasks, stats                              |
 | `shop-tasks`    | cart, delivery, inventory, notifications, orders, payments, products, returns, shop, stock-alerts, tasks, wishlist | —                                                                                            |
-| `shop`          | account                                                                                                            | cart, delivery, inventory, invoicing, orders, payments, products, returns, shop-tasks, stats |
+| `shop`          | site                                                                                                               | cart, delivery, inventory, invoicing, orders, payments, products, returns, shop-tasks, stats |
 | `cart`          | addresses, delivery, inventory, orders, payments, products, shop, users                                            | shop-tasks, wishlist                                                                         |
 | `users`         | access                                                                                                             | account, api-keys, cart, example, notifications, orders, stock-alerts, tasks, zammad         |
 | `access`        | —                                                                                                                  | account, api-keys, audit-logs, notifications, orders, payments, returns, tasks, users        |
 | `products`      | shop                                                                                                               | cart, delivery, inventory, orders, shop-tasks, sitemap, stock-alerts, wishlist               |
-| `account`       | access, users                                                                                                      | api-keys, invoicing, orders, shop, tasks, zammad                                             |
 | `inventory`     | products, shop                                                                                                     | cart, delivery, orders, returns, shop-tasks, stock-alerts                                    |
 | `payments`      | access, orders, shop                                                                                               | cart, invoicing, returns, shop-tasks, stats                                                  |
 | `returns`       | access, delivery, inventory, orders, payments, shop                                                                | shop-tasks, stats                                                                            |
 | `delivery`      | inventory, orders, products, shop                                                                                  | cart, returns, shop-tasks                                                                    |
+| `account`       | access, users                                                                                                      | api-keys, orders, tasks, zammad                                                              |
 | `tasks`         | access, account, users                                                                                             | notifications, shop-tasks, zammad                                                            |
-| `invoicing`     | account, orders, payments, shop                                                                                    | stats                                                                                        |
+| `invoicing`     | orders, payments, shop, site                                                                                       | stats                                                                                        |
 | `notifications` | access, tasks, users, webhooks                                                                                     | shop-tasks                                                                                   |
 | `stats`         | invoicing, orders, payments, returns, shop                                                                         | —                                                                                            |
 | `stock-alerts`  | inventory, products, users                                                                                         | shop-tasks                                                                                   |
 | `api-keys`      | access, account, users                                                                                             | —                                                                                            |
+| `site`          | —                                                                                                                  | invoicing, orders, shop                                                                      |
 | `wishlist`      | cart, products                                                                                                     | shop-tasks                                                                                   |
 | `zammad`        | account, tasks, users                                                                                              | —                                                                                            |
 | `audit-logs`    | access                                                                                                             | observability                                                                                |
@@ -257,6 +260,7 @@ Ships with every deployment, whatever the project becomes.
 - [`locales`](./locales.md) — Language discovery and the API's own message dictionary.
 - [`notifications`](./notifications.md) — A per-user inbox: messages that stay until the owner deletes them, fed by domain events and pushed live over SSE.
 - [`observability`](./observability.md) — Health, metrics, the platform operator's audit read and the SSE stream.
+- [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes and invoices and order mails print.
 - [`tasks`](./tasks.md) — Situations someone must take and close: contact messages and system-opened tasks, routed to the staff who hold the matching permission set. Deeper: [Task kinds, jurisdiction and lifecycle](./tasks-lifecycle.md), [Task notices and the staff badge](./tasks-notices.md).
 - [`users`](./users.md) — Admin-side user management; the self-service half is account. Deeper: [Sibling doors, purchase hold and erasure](./users-siblings-and-erasure.md).
 - [`webhooks`](./webhooks.md) — Outbound event delivery to a subscriber's own URL. Deeper: [Webhook delivery, switches and updates](./webhooks-delivery.md).

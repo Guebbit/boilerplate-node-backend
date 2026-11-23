@@ -2,8 +2,8 @@
  * @module
  * `GET /config` — what a client reads before it has a session, in one answer: the support address
  * every "write to us" line shows (`NODE_SUPPORT_EMAIL`) and whatever each enabled module declares
- * as its `publicConfig` (today `account`: session config, OAuth providers, who runs the site and
- * which Terms are in force; `antibot`: the human-challenge config).
+ * as its `publicConfig` (today `account`: session config, OAuth providers and which Terms are in
+ * force; `site`: who runs the site; `antibot`: the human-challenge config).
  *
  * Here, not in a module: the answer belongs to no piece's owner, so each module keeps its own part
  * and this composes them, naming none. It exists, with `supportEmail` alone, in a build with no

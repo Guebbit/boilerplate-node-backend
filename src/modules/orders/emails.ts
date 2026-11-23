@@ -19,7 +19,7 @@ import {
     isShippedItem,
     orderTotal
 } from './domain';
-import { operatorIdentity } from '@modules/account';
+import { operatorIdentity } from '@modules/site';
 import {
     addressLine,
     returnAddress,

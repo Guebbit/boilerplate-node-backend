@@ -12,8 +12,6 @@
  */
 import { assertModuleConfig } from '@kernel/module-config';
 import shopModule from '../../module';
-import accountModule from '@modules/account/module';
-import { operatorIdentity } from '@modules/account';
 import { withoutEnvironmentInThisFile, setEnvironment } from '@tests/environment';
 import {
     returnAddress,
@@ -149,28 +147,6 @@ describe('the shop phone boot gate', () => {
         setEnvironment({ NODE_LEGAL_PHONE: undefined });
 
         expect(() => assertModuleConfig([], [])).not.toThrow();
-    });
-});
-
-/**
- * The account module reduced to its own config slice (the first of its three). The other two
- * slices are the token and OAuth secrets, which have nothing to do with the phone rule.
- */
-const accountSliceOnly = { ...accountModule, config: accountModule.config?.slice(0, 1) };
-
-describe('the account phone rule, the other half of the split', () => {
-    it('boots with no NODE_LEGAL_PHONE: the site is entitled to an operator, not to a telephone', () => {
-        configure();
-        setEnvironment({ NODE_LEGAL_PHONE: undefined });
-
-        expect(() => assertModuleConfig([accountSliceOnly], [])).not.toThrow();
-    });
-
-    it('publishes an operator identity with no phone when none is set', () => {
-        configure();
-        setEnvironment({ NODE_LEGAL_PHONE: undefined });
-
-        expect(operatorIdentity()).not.toHaveProperty('phone');
     });
 });
 

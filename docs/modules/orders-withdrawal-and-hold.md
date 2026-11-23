@@ -154,7 +154,7 @@ kept after the hold ends are in [the purchase hold](../understand/data-retention
 
 ## Shop identity {#shop-identity}
 
-The legal identity belongs to [account](./account.md#operator-identity) (`operatorIdentity()`, which
+The legal identity belongs to [site](./site.md#operator-identity) (`operatorIdentity()`, which
 the withdrawal notice prints); the return address, the phone and who pays the return postage belong
 to [shop](./shop.md). `orders` reads both. A partly-set return address counts as none.
 

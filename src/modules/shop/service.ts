@@ -11,7 +11,7 @@ import { ConfigError } from '@infrastructure/config/define';
 import { minorUnitExponent } from '@domain-primitives/money';
 import { dayInZone, startOfDayInZone } from '@domain-primitives/time';
 import type { ReturnPostagePayer, Shop, ShopAddress } from '@types';
-import { operatorIdentity } from '@modules/account';
+import { operatorIdentity } from '@modules/site';
 import { shopConfig } from './config';
 
 /**
@@ -29,7 +29,7 @@ const requiredValue = (name: string, value: string | undefined): string => {
 /**
  * The shop's own country — the ONLY jurisdiction VAT is ever charged at: no destination lookup,
  * no per-customer address, legal below the EU's €10,000 distance-selling threshold. It is the
- * operator's country (`NODE_LEGAL_COUNTRY`, required at boot by `account`).
+ * operator's country (`NODE_LEGAL_COUNTRY`, required at boot by `site`).
  * @returns the configured ISO-3166 country code
  * @throws {ConfigError} when it is unset (only possible under `NODE_ENV=test`)
  */

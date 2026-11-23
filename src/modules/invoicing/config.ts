@@ -1,7 +1,7 @@
 /**
  * @module
  * How an invoice document is issued. The seller's own identity (legal name, VAT number, address)
- * lives in `account` (`services/operator-identity.ts`). Read per call, so a test can vary it per
+ * lives in `site` (`services/operator-identity.ts`). Read per call, so a test can vary it per
  * case.
  */
 

@@ -26,17 +26,13 @@ flowchart LR
     account["account<br/><i>this module</i>"]
     access["access"]
     api_keys["api-keys"]
-    invoicing["invoicing"]
     orders["orders"]
-    shop["shop"]
     tasks["tasks"]
     users["users"]
     zammad["zammad"]
 
     api_keys --> account
-    invoicing --> account
     orders --> account
-    shop --> account
     tasks --> account
     zammad --> account
     account --> access
@@ -54,7 +50,6 @@ flowchart LR
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
     class orders core;
-    class invoicing,shop supporting;
     class access,api_keys,tasks,users,zammad generic;
     class account centre;
 ```
@@ -199,19 +194,6 @@ the write is re-checked.
 version is stored beside the date the Terms were accepted. `GET /config` prints it as `termsVersion`.
 [`orders`](./orders.md#creating-an-order) also reads `termsVersion()`: an order placed at checkout
 freezes the version in force at placement.
-
-## Operator identity {#operator-identity}
-
-Who runs the site: `NODE_LEGAL_NAME`, `_STREET`, `_CITY`, `_ZIP`, `_COUNTRY` (required at boot; an ISO 3166-1
-alpha-2 code in any case, upper-cased, refused unless two letters),
-`_EMAIL` (default `NODE_SUPPORT_EMAIL`), `_PHONE`, `_VAT_NUMBER`, `_TRADE_REGISTER`,
-`_REGISTRATION_NUMBER` (optional). `operatorIdentity()` reads them live and `GET /config` serves
-them as `operator`.
-
-It is here, not in `shop`, because any online service owes its provider identity (e-Commerce
-Directive Art. 5(1), GDPR Art. 13(1)(a)), so a project without the shop keeps its footer, Terms,
-Legal notice and Privacy page. `shop` requires the phone on top of this (CRD Art. 6(1)(c)); `orders`
-(withdrawal notice) and `invoicing` (seller block) read the rest.
 
 ## Why it stays one module {#one-module}
 

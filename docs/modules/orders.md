@@ -35,6 +35,7 @@ flowchart LR
     returns["returns"]
     shop["shop"]
     shop_tasks["shop-tasks"]
+    site["site"]
     stats["stats"]
     users["users"]
 
@@ -50,6 +51,7 @@ flowchart LR
     orders --> inventory
     orders --> products
     orders --> shop
+    orders --> site
     orders --> users
     inventory -. "inventory.reservation_expired" .-> orders
     orders -. "order.canceled" .-> delivery
@@ -69,7 +71,7 @@ flowchart LR
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
     class cart,products core;
     class delivery,inventory,invoicing,payments,returns,shop,shop_tasks,stats supporting;
-    class access,account,users generic;
+    class access,account,site,users generic;
     class orders centre;
 ```
 
@@ -396,7 +398,7 @@ Full detail: [Withdrawal window, purchase hold and shop identity](./orders-withd
 
 ## Shop identity {#shop-identity}
 
-The legal identity belongs to [account](./account.md#operator-identity) (`operatorIdentity()`, which
+The legal identity belongs to [site](./site.md#operator-identity) (`operatorIdentity()`, which
 the withdrawal notice prints); the return address, the phone and who pays the return postage belong
 to [shop](./shop.md). `orders` reads both. A partly-set return address counts as none.
 
