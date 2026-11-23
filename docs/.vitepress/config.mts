@@ -466,6 +466,7 @@ export default defineConfig({
                             text: 'Testing: gate or hunter',
                             link: '/build/testing-and-docs-not-done'
                         },
+                        { text: 'CI across the tier branches', link: '/build/fork-tiers' },
                         { text: 'Unit Testing', link: '/build/unit-testing' },
                         { text: 'Integration Testing', link: '/build/integration-testing' },
                         {

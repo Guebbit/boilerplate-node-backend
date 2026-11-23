@@ -1,5 +1,10 @@
 version: 2
 updates:
+    # Fork tiers: `main` (the default branch) is the empty tier. Dependabot reads this file from the
+    # default branch only, so `core` and `demo-shop` are listed again by `target-branch`: their version
+    # updates open PRs against the tier branch itself. Its SECURITY alerts and updates only ever look
+    # at the default branch; the scheduled `audit.yml` matrix covers the other two tiers.
+    # docs/build/fork-tiers.md
     - package-ecosystem: npm
       directory: /
       schedule:
@@ -69,6 +74,226 @@ updates:
     # Images in the compose files, one group so a routine bump is one PR.
     - package-ecosystem: docker-compose
       directory: /
+      schedule:
+          interval: weekly
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
+      cooldown:
+          default-days: 7
+          # Zammad fixes security bugs on its current stable line only, and its advisories never reach
+          # Dependabot's security updates (no ecosystem), so its pin must not wait out the cooldown.
+          # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#cooldown-
+          exclude:
+              - '*zammad/zammad'
+      # dependabot-core#15718: it reads this image's `-386` tag suffix as a version segment and
+      # proposes the i386-only build. Bump it by hand: when the dev-images group PR lands, move this
+      # image to the latest otel tag and run `bash docker/observability/validate-configs.sh`. Drop
+      # the ignore when dependabot-core#15718 closes.
+      ignore:
+          - dependency-name: '*otel/opentelemetry-collector-contrib'
+          # Mongo minors are short-lived. On a patch PR, bump `config.mongodbMemoryServer.version`
+          # in package.json in the same PR: tests/cross-cutting/mongo-version-pin.test.ts fails until then.
+          - dependency-name: '*mongo'
+            update-types:
+                - version-update:semver-minor
+                - version-update:semver-major
+      groups:
+          dev-images:
+              applies-to: version-updates
+              # Its own PR, so mongo's red patch PR does not hold the other image bumps back.
+              exclude-patterns:
+                  - '*mongo'
+              update-types:
+                  - minor
+                  - patch
+
+    # ---- tier `core`: the same entries, aimed at that branch ----
+
+    - package-ecosystem: npm
+      directory: /
+      target-branch: core
+      schedule:
+          interval: weekly
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          prefix-development: build
+          include: scope
+      # A release must be a week old before Dependabot proposes it: a hijacked or yanked version is
+      # usually caught inside that window.
+      # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#cooldown-
+      cooldown:
+          default-days: 7
+      # One weekly PR for every minor/patch bump together. A major stays OUT of the group on purpose:
+      # a breaking bump gets its own PR, reviewed on its own.
+      # https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/grouping-pull-requests
+      groups:
+          minor-and-patch:
+              applies-to: version-updates
+              # sharp ships a native libvips binary and its encoder decides every stored image, so a
+              # bump gets its own PR to be reviewed on its own.
+              exclude-patterns:
+                  - sharp
+              update-types:
+                  - minor
+                  - patch
+
+    - package-ecosystem: github-actions
+      # The workflows live under /.github/workflows; `directories` adds each composite action.
+      directories:
+          - /
+          - /.github/actions/*
+      target-branch: core
+      schedule:
+          interval: weekly
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
+      cooldown:
+          default-days: 7
+      groups:
+          minor-and-patch:
+              applies-to: version-updates
+              update-types:
+                  - minor
+                  - patch
+
+    # Base images in the Dockerfiles (`tag@sha256:digest`): Dependabot moves the tag and digest together.
+    - package-ecosystem: docker
+      directory: /docker
+      target-branch: core
+      schedule:
+          interval: weekly
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
+      cooldown:
+          default-days: 7
+      groups:
+          base-images:
+              applies-to: version-updates
+              update-types:
+                  - minor
+                  - patch
+
+    # Images in the compose files, one group so a routine bump is one PR.
+    - package-ecosystem: docker-compose
+      directory: /
+      target-branch: core
+      schedule:
+          interval: weekly
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
+      cooldown:
+          default-days: 7
+          # Zammad fixes security bugs on its current stable line only, and its advisories never reach
+          # Dependabot's security updates (no ecosystem), so its pin must not wait out the cooldown.
+          # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#cooldown-
+          exclude:
+              - '*zammad/zammad'
+      # dependabot-core#15718: it reads this image's `-386` tag suffix as a version segment and
+      # proposes the i386-only build. Bump it by hand: when the dev-images group PR lands, move this
+      # image to the latest otel tag and run `bash docker/observability/validate-configs.sh`. Drop
+      # the ignore when dependabot-core#15718 closes.
+      ignore:
+          - dependency-name: '*otel/opentelemetry-collector-contrib'
+          # Mongo minors are short-lived. On a patch PR, bump `config.mongodbMemoryServer.version`
+          # in package.json in the same PR: tests/cross-cutting/mongo-version-pin.test.ts fails until then.
+          - dependency-name: '*mongo'
+            update-types:
+                - version-update:semver-minor
+                - version-update:semver-major
+      groups:
+          dev-images:
+              applies-to: version-updates
+              # Its own PR, so mongo's red patch PR does not hold the other image bumps back.
+              exclude-patterns:
+                  - '*mongo'
+              update-types:
+                  - minor
+                  - patch
+
+    # ---- tier `demo-shop`: the same entries, aimed at that branch ----
+
+    - package-ecosystem: npm
+      directory: /
+      target-branch: demo-shop
+      schedule:
+          interval: weekly
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          prefix-development: build
+          include: scope
+      # A release must be a week old before Dependabot proposes it: a hijacked or yanked version is
+      # usually caught inside that window.
+      # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#cooldown-
+      cooldown:
+          default-days: 7
+      # One weekly PR for every minor/patch bump together. A major stays OUT of the group on purpose:
+      # a breaking bump gets its own PR, reviewed on its own.
+      # https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/grouping-pull-requests
+      groups:
+          minor-and-patch:
+              applies-to: version-updates
+              # sharp ships a native libvips binary and its encoder decides every stored image, so a
+              # bump gets its own PR to be reviewed on its own.
+              exclude-patterns:
+                  - sharp
+              update-types:
+                  - minor
+                  - patch
+
+    - package-ecosystem: github-actions
+      # The workflows live under /.github/workflows; `directories` adds each composite action.
+      directories:
+          - /
+          - /.github/actions/*
+      target-branch: demo-shop
+      schedule:
+          interval: weekly
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
+      cooldown:
+          default-days: 7
+      groups:
+          minor-and-patch:
+              applies-to: version-updates
+              update-types:
+                  - minor
+                  - patch
+
+    # Base images in the Dockerfiles (`tag@sha256:digest`): Dependabot moves the tag and digest together.
+    - package-ecosystem: docker
+      directory: /docker
+      target-branch: demo-shop
+      schedule:
+          interval: weekly
+      # Dependabot's PR title becomes the squash commit subject, so it must be conventional.
+      commit-message:
+          prefix: build
+          include: scope
+      cooldown:
+          default-days: 7
+      groups:
+          base-images:
+              applies-to: version-updates
+              update-types:
+                  - minor
+                  - patch
+
+    # Images in the compose files, one group so a routine bump is one PR.
+    - package-ecosystem: docker-compose
+      directory: /
+      target-branch: demo-shop
       schedule:
           interval: weekly
       # Dependabot's PR title becomes the squash commit subject, so it must be conventional.

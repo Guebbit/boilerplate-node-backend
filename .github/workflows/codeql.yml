@@ -7,14 +7,22 @@ name: CodeQL
 # Complements `audit` in ci.yml, which asks a different question: `npm audit` checks our
 # DEPENDENCIES against a CVE database, this checks the code WE wrote. Neither sees the other's
 # half.
+#
+# Tiers: a push or a pull request analyses its own branch; the weekly schedule, which only runs on the
+# default branch, analyses all three tier branches (`main`, `core`, `demo-shop`) and files each one's
+# results under its own ref. docs/build/fork-tiers.md
 
 on:
     push:
         branches:
             - main
+            - core
+            - demo-shop
     pull_request:
         branches:
             - main
+            - core
+            - demo-shop
     schedule:
         # Catch newly-disclosed vulnerability patterns in code that hasn't changed.
         - cron: '0 5 * * 1'
@@ -26,14 +34,22 @@ jobs:
     analyze:
         runs-on: ubuntu-latest
         timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                # `self` is the branch or merge commit the event itself is about.
+                tier: ${{ fromJSON(github.event_name == 'schedule' && '["main","core","demo-shop"]' || '["self"]') }}
         permissions:
             contents: read
             # Required to upload findings; the analyze step below writes them, nothing else does.
             security-events: write
         steps:
             - name: Checkout
+              id: checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  # Empty is the event's own ref.
+                  ref: ${{ matrix.tier != 'self' && matrix.tier || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             # Picks the query pack and sets up the extractor. No build step: JS/TS is analysed
@@ -46,3 +62,10 @@ jobs:
             # Runs the queries and uploads the SARIF results to the Security tab.
             - name: Perform CodeQL analysis
               uses: github/codeql-action/analyze@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4.38.2
+              with:
+                  # Namespaces the results, so a push and a schedule on one branch are one analysis.
+                  category: '/language:javascript-typescript'
+                  # A schedule analyses a tier branch from the default one, so it names where the
+                  # results belong; empty is the event's own ref.
+                  ref: ${{ matrix.tier != 'self' && format('refs/heads/{0}', matrix.tier) || '' }}
+                  sha: ${{ matrix.tier != 'self' && steps.checkout.outputs.commit || '' }}

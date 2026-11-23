@@ -14,6 +14,9 @@ name: Image scan (SBOM + vulnerabilities)
 # findings go to the repo's Security tab as SARIF, category `grype-image`, and the table stays in
 # the job log and the `image-scan-report` artifact.
 #
+# Tiers: a push scans the branch it landed on; the Monday schedule (which only runs on the default
+# branch) scans all three tier branches, `main`, `core` and `demo-shop`. docs/build/fork-tiers.md
+#
 # Deliberately its own workflow rather than a `ci.yml` job: it does not need to run on every PR —
 # the image's dependency surface does not move between a docs typo and the next `npm ci`.
 
@@ -24,6 +27,8 @@ on:
     push:
         branches:
             - main
+            - core
+            - demo-shop
         paths:
             - 'docker/**'
             - 'package-lock.json'
@@ -40,14 +45,23 @@ jobs:
     build-and-scan:
         runs-on: ubuntu-latest
         timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                # A push: only the pushed branch. A schedule or a manual run: every tier.
+                tier: ${{ fromJSON(github.event_name == 'push' && format('["{0}"]', github.ref_name) || '["main","core","demo-shop"]') }}
         permissions:
             contents: read
             # Required to upload the SARIF; the upload step below writes it, nothing else does.
             security-events: write
         steps:
+            # A push scans exactly the commit pushed; a schedule runs on the default branch, so it
+            # names the tier branch to scan.
             - name: Checkout
+              id: checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  ref: ${{ github.event_name == 'push' && github.sha || matrix.tier }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Build the production image
@@ -102,12 +116,15 @@ jobs:
               with:
                   sarif_file: grype-results.sarif
                   category: grype-image
+                  # The results belong to the scanned tier branch, not to the one the schedule ran on.
+                  ref: refs/heads/${{ matrix.tier }}
+                  sha: ${{ steps.checkout.outputs.commit }}
 
             - name: Upload the SBOM and vulnerability report
               if: always()
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
-                  name: image-scan-report
+                  name: image-scan-report-${{ matrix.tier }}
                   path: |
                       sbom.cdx.json
                       grype-report.txt

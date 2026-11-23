@@ -3,6 +3,11 @@ name: Mutation
 # Deliberately breaks the source in small ways and checks the suite notices. Measures how good the
 # TESTS are, not how good the code is. Monthly, not a merge gate — except the diff job, which is.
 #
+# Tiers: the sweep measures `demo-shop` only (the full tree: every fix flows main → core → demo-shop, so
+# it holds all of core's code too); the empty `main` has nothing to mutate. The sweep jobs check that
+# branch out by name because a schedule runs on the default branch. The diff job, on a pull request, is
+# unchanged. docs/build/fork-tiers.md
+#
 # Mutation testing lives in its own workflow, deliberately.
 #
 # It is NOT part of `ci.yml`, and that is structural rather than a convention: a full sweep re-runs
@@ -70,10 +75,16 @@ jobs:
         timeout-minutes: 120
         permissions:
             contents: read
+        outputs:
+            # The commit every wave tests. A sweep takes days, and a branch that moved in between would
+            # make waves measure different code.
+            sha: ${{ steps.checkout.outputs.commit }}
         steps:
             - name: Checkout
+              id: checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  ref: ${{ github.event_name == 'schedule' && 'demo-shop' || '' }} # see the Tiers note in the header
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Set up the runner
@@ -97,6 +108,7 @@ jobs:
         uses: ./.github/workflows/mutation-wave.yml
         with:
             wave: 1
+            ref: ${{ needs.preflight.outputs.sha }}
 
     wave-2:
         needs: [preflight, wave-1]
@@ -104,6 +116,7 @@ jobs:
         uses: ./.github/workflows/mutation-wave.yml
         with:
             wave: 2
+            ref: ${{ needs.preflight.outputs.sha }}
 
     wave-3:
         needs: [preflight, wave-2]
@@ -111,6 +124,7 @@ jobs:
         uses: ./.github/workflows/mutation-wave.yml
         with:
             wave: 3
+            ref: ${{ needs.preflight.outputs.sha }}
 
     wave-4:
         needs: [preflight, wave-3]
@@ -118,6 +132,7 @@ jobs:
         uses: ./.github/workflows/mutation-wave.yml
         with:
             wave: 4
+            ref: ${{ needs.preflight.outputs.sha }}
 
     wave-5:
         needs: [preflight, wave-4]
@@ -125,6 +140,7 @@ jobs:
         uses: ./.github/workflows/mutation-wave.yml
         with:
             wave: 5
+            ref: ${{ needs.preflight.outputs.sha }}
 
     wave-6:
         needs: [preflight, wave-5]
@@ -132,6 +148,7 @@ jobs:
         uses: ./.github/workflows/mutation-wave.yml
         with:
             wave: 6
+            ref: ${{ needs.preflight.outputs.sha }}
 
     wave-7:
         needs: [preflight, wave-6]
@@ -139,6 +156,7 @@ jobs:
         uses: ./.github/workflows/mutation-wave.yml
         with:
             wave: 7
+            ref: ${{ needs.preflight.outputs.sha }}
 
     wave-8:
         needs: [preflight, wave-7]
@@ -146,6 +164,7 @@ jobs:
         uses: ./.github/workflows/mutation-wave.yml
         with:
             wave: 8
+            ref: ${{ needs.preflight.outputs.sha }}
 
     mutation-merge:
         # Folds every finished shard, from every wave, into one report and into
@@ -163,7 +182,7 @@ jobs:
               with:
                   # The branch as it is NOW, not as it was when the sweep started days ago: the
                   # sweep folds into the newest recorded baseline, not a days-old copy.
-                  ref: ${{ github.ref }}
+                  ref: ${{ github.event_name == 'schedule' && 'demo-shop' || github.ref }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup

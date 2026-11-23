@@ -3,6 +3,11 @@ name: Dependency audit (scheduled)
 # Asks the registry, weekly, about the dependencies we ship — new advisories land between pushes,
 # and `audit` in ci.yml only runs when somebody pushes.
 #
+# One run per tier branch (`main`, `core`, `demo-shop`). A schedule runs on the default branch only
+# and Dependabot's SECURITY alerts read the default branch only, so without a checkout of the others
+# an advisory against a dependency only `core` or `demo-shop` ships would never be seen by anyone.
+# docs/build/fork-tiers.md
+#
 # Two checks, one job:
 #   - `npm audit`             known advisories in production dependencies
 #   - `npm audit signatures`  every installed package carries a valid registry signature (and
@@ -29,12 +34,18 @@ jobs:
     audit:
         runs-on: ubuntu-latest
         timeout-minutes: 10
+        strategy:
+            # A red tier must not hide the other two.
+            fail-fast: false
+            matrix:
+                tier: [main, core, demo-shop]
         permissions:
             contents: read
         steps:
             - name: Checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  ref: ${{ matrix.tier }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup
@@ -58,14 +69,35 @@ jobs:
         timeout-minutes: 5
         permissions:
             issues: write
+            actions: read # to list which tier's job failed
         steps:
             - name: Checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
                   persist-credentials: false # no step after the checkout needs the token on disk
+
+            # A matrix job cannot hand its tier to a later job, so the failed tiers are read back from
+            # this run's job list. Matrix jobs are named `audit (<tier>)`.
+            # https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run
+            - name: Name the failed tiers
+              id: tiers
+              uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+              with:
+                  script: |
+                      const { data } = await github.rest.actions.listJobsForWorkflowRun({
+                          owner: context.repo.owner,
+                          repo: context.repo.repo,
+                          run_id: context.runId,
+                          per_page: 100
+                      });
+                      const failed = data.jobs
+                          .filter((job) => job.name.startsWith('audit (') && job.conclusion === 'failure')
+                          .map((job) => job.name.slice('audit ('.length, -1));
+                      core.setOutput('tiers', failed.join(', ') || 'a tier');
+
             - name: Open or update the audit-failure issue
               uses: ./.github/actions/notify-failure
               with:
-                  title: 'Weekly dependency audit failed'
+                  title: 'Weekly dependency audit failed on ${{ steps.tiers.outputs.tiers }}'
                   label: 'dependency-audit'
                   workflow-name: 'dependency audit'
