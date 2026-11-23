@@ -12,23 +12,18 @@
 
 import { api, authenticateAs } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
-import { createProduct } from '@modules/products/tests/factories';
 
 setupTestDb();
-
-/** A period every stats read accepts. */
-const PERIOD = 'from=2026-03-01&to=2026-03-31';
 
 /** A body the `search` surface would read first, and the schema would refuse. */
 const HOSTILE_BODY = { page: 'not-a-number', from: '2026-03-31', to: '2026-03-01' };
 
 describe('a GET body is ignored', () => {
     it.each([
-        ['/products', false],
-        ['/payments/refunds', true],
-        [`/stats/sales?${PERIOD}`, true]
+        ['/locales', false],
+        ['/users', true],
+        ['/webhooks/subscriptions', true]
     ])('answers GET %s as the bare request does', async (url, staff) => {
-        await createProduct();
         const { bearer } = await authenticateAs('admin');
         const headers: Record<string, string> = staff ? { Authorization: bearer } : {};
 

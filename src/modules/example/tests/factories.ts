@@ -27,3 +27,16 @@ export const fieldOf = <TField extends keyof ExampleDocument>(
     field: TField
 ): Promise<ExampleDocument[TField] | undefined> =>
     exampleRepository.findById(id).then((example) => example?.[field]);
+
+/**
+ * The stored example, to edit its own text the way its owner would and `saveExample` it back.
+ * @returns the document, or `null` when there is none
+ */
+export const readExample = (id: string): Promise<ExampleDocument | null> =>
+    exampleRepository.findById(id);
+
+/**
+ * Persist a document a test already loaded and changed in memory.
+ */
+export const saveExample = (document: ExampleDocument): Promise<ExampleDocument> =>
+    exampleRepository.save(document);

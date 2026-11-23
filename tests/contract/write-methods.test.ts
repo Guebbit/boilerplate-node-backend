@@ -3,7 +3,7 @@
  *
  * One file for the rules that hold across modules: an empty string is never a value, a create
  * says where the new thing lives, and so on. A rule that belongs to one module's write lives in
- * that module's own tests.
+ * that module's own tests; the shop's rows are in `tests/contract/write-methods-shop.test.ts`.
  *
  * @see docs/understand/write-methods.md#the-three-verbs-in-one-table
  */
@@ -14,8 +14,7 @@ import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs, authenticateAsRole } from '@tests/http';
 import { roleReaching } from '@tests/shopper-routes';
 import { MISSING_ID } from '@tests/ids';
-import { createProduct } from '@modules/products/tests/factories';
-import { PLAIN_PASSWORD } from '@modules/users/tests/factories';
+import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 
 setupTestDb();
 
@@ -27,29 +26,11 @@ type WriteCase = readonly [method: 'post' | 'put' | 'patch', url: string, body: 
  * each body is valid, so the empty string is the only reason for the 422.
  */
 const EMPTY_STRING_CASES: readonly WriteCase[] = [
-    ['post', '/cart/checkout', { notes: '', expectedTotal: { amount: '0.00', currency: 'EUR' } }],
-    ['put', '/cart/shipping-method', { shippingMethodId: '' }],
-    [
-        'post',
-        '/account/addresses',
-        { fullName: 'A', street: 's', city: 'c', zip: 'z', country: 'IT', label: '' }
-    ],
-    [
-        'post',
-        '/account/addresses',
-        { fullName: 'A', street: 's', city: 'c', zip: 'z', country: 'IT', phone: '' }
-    ],
-    ['post', `/orders/${MISSING_ID}/payments`, { method: 'cash', reference: '' }],
-    ['post', `/delivery/fulfillment-orders/${MISSING_ID}/shipments`, { trackingCode: '' }],
-    ['post', `/inventory/levels/${MISSING_ID}/receive`, { quantity: 1, note: '' }],
-    ['post', `/inventory/levels/${MISSING_ID}/adjust`, { delta: 1, note: '' }],
     ['post', `/users/${MISSING_ID}/assign-role`, { role: '' }],
     ['patch', `/users/${MISSING_ID}`, { username: 'ab' }],
     ['post', '/account/login/2fa', { challenge: '', code: '123456' }],
     ['post', '/account/password/reset/confirm', { token: '', password: 'Sup3r-secret-Passw0rd!' }],
     ['post', '/tasks', { name: '', email: 'a@b.co', subject: 's', message: 'm' }],
-    ['patch', `/products/${MISSING_ID}`, { tags: [''] }],
-    ['patch', `/products/${MISSING_ID}`, { categories: [''] }],
     ['patch', `/webhooks/subscriptions/${MISSING_ID}`, { eventTypes: [''] }]
 ];
 
@@ -116,30 +97,6 @@ describe('the body media type', () => {
     });
 });
 
-describe('stock writes replay under an Idempotency-Key', () => {
-    it.each([
-        ['receive', { quantity: 5 }, 5],
-        ['adjust', { delta: -2 }, -2]
-    ])('a retried %s call moves the stock once', async (route, amount, expectedDelta) => {
-        const { bearer } = await authenticateAs('admin');
-        const product = await createProduct({ title: 'Cedar Toy', price: '5.00', onHand: 10 });
-        const send = () =>
-            api()
-                .post(`/inventory/levels/${String(product._id)}/${route}`)
-                .set('Authorization', bearer)
-                .set('Idempotency-Key', `stock-${route}-1`)
-                .send(amount);
-
-        const first = await send();
-        const second = await send();
-
-        expect(first.status).toBe(200);
-        expect(second.headers['idempotent-replayed']).toBe('true');
-        expect(second.body).toEqual(first.body);
-        expect(first.body.onHand).toBe(10 + expectedDelta);
-    });
-});
-
 /** One contact request under a fixed key, as a client retrying would send it. */
 const sendKeyedContact = () =>
     api()
@@ -178,7 +135,7 @@ describe('a 201 names the new resource in Location', () => {
         const response = await api()
             .post('/webhooks/subscriptions')
             .set('Authorization', bearer)
-            .send({ url: 'https://example.test/inbox', eventTypes: ['order.paid'] });
+            .send({ url: 'https://example.test/inbox', eventTypes: ['example.published'] });
 
         expect(response.status).toBe(201);
         expect(response.headers.location).toBe(
@@ -210,13 +167,13 @@ describe('conditional writes (RFC 9110 §13.1.1)', () => {
      */
     it('refuses a stale If-Match on a PATCH with a documented 412', async () => {
         const { bearer } = await authenticateAs('admin');
-        const product = await createProduct();
+        const target = await createUser({ email: 'target@example.com', username: 'target' });
 
         const response = await api()
-            .patch(`/products/${product.id}`)
+            .patch(`/users/${String(target._id)}`)
             .set('Authorization', bearer)
             .set('If-Match', STALE_TAG)
-            .send({ active: false });
+            .send({ username: 'renamed' });
 
         expect(response.status).toBe(412);
         expect(response.body.errors[0].code).toBe('PRECONDITION_FAILED');
@@ -224,10 +181,10 @@ describe('conditional writes (RFC 9110 §13.1.1)', () => {
 
     it('refuses a stale If-Match on a DELETE with a documented 412', async () => {
         const { bearer } = await authenticateAs('admin');
-        const product = await createProduct();
+        const target = await createUser({ email: 'target@example.com', username: 'target' });
 
         const response = await api()
-            .delete(`/products/${product.id}`)
+            .delete(`/users/${String(target._id)}`)
             .set('Authorization', bearer)
             .set('If-Match', STALE_TAG);
 
@@ -236,14 +193,15 @@ describe('conditional writes (RFC 9110 §13.1.1)', () => {
 
     it('sends the ETag on a read and on the write that follows it', async () => {
         const { bearer } = await authenticateAs('admin');
-        const product = await createProduct();
+        const target = await createUser({ email: 'target@example.com', username: 'target' });
+        const path = `/users/${String(target._id)}`;
 
-        const read = await api().get(`/products/${product.id}`).set('Authorization', bearer);
+        const read = await api().get(path).set('Authorization', bearer);
         const write = await api()
-            .patch(`/products/${product.id}`)
+            .patch(path)
             .set('Authorization', bearer)
             .set('If-Match', read.headers.etag)
-            .send({ active: false });
+            .send({ username: 'renamed' });
 
         expect(write.status).toBe(200);
         expect(write.headers.etag).not.toBe(read.headers.etag);
@@ -272,12 +230,10 @@ describe('a revalidating read answers 304 (RFC 9110 §13.1.2)', () => {
 });
 
 describe('a public cached read answers 304 too', () => {
-    // `GET /products/facets` mounts `setCache`; same shared response check as above.
+    // `GET /locales` mounts `setCache`; same shared response check as above.
     it('answers a matching If-None-Match with an empty 304', async () => {
-        const read = await api().get('/products/facets');
-        const revalidated = await api()
-            .get('/products/facets')
-            .set('If-None-Match', read.headers.etag);
+        const read = await api().get('/locales');
+        const revalidated = await api().get('/locales').set('If-None-Match', read.headers.etag);
 
         expect(read.status).toBe(200);
         expect(revalidated.status).toBe(304);
