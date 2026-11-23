@@ -9,6 +9,10 @@ name: Zammad advisories (daily)
 #
 # Exit code 2 means exposed, 1 means the watcher could not decide (network, parse, unreadable range).
 #
+# Tiers: only `demo-shop` carries the Zammad module and its pin. A schedule runs on the default branch
+# (`main`, the empty tier), so this checks `demo-shop` out; a tier without `src/modules/zammad` is skipped
+# cleanly, not failed. docs/build/fork-tiers.md
+#
 # A red run opens (or updates) one tracking issue. The notify job is separate on purpose: it holds
 # `issues: write`, so it never sits next to a job that runs `npm ci` and its install scripts.
 
@@ -37,9 +41,17 @@ jobs:
             - name: Checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  ref: demo-shop
                   persist-credentials: false # no step after the checkout needs the token on disk
 
+            # No Zammad module on that branch (a fork that dropped it): nothing pinned, nothing to watch.
+            - name: Look for the Zammad module
+              id: module
+              run: |
+                  if test -d src/modules/zammad; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+
             - name: Setup
+              if: steps.module.outputs.present == 'true'
               uses: ./.github/actions/setup
               with:
                   ignore-scripts: 'true' # the script needs `tsx` and `semver`, nothing built
@@ -47,6 +59,7 @@ jobs:
             # The token only lifts GitHub's anonymous limit (60 requests an hour); it reads a public repository.
             - name: Compare the pinned Zammad with its advisories
               id: watch
+              if: steps.module.outputs.present == 'true'
               run: |
                   status=0
                   npm run security:zammad-advisories || status=$?

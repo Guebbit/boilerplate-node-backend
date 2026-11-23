@@ -10,6 +10,9 @@ name: Kubernetes rig
 #
 # What each file proves, and the local way to run it: docs/build/kubernetes-testing.md#in-ci
 
+# Tiers: the schedule drills `core` and `demo-shop` (the empty `main` ships nothing worth a rolling restart);
+# a pull request or a manual run drills its own branch. docs/build/fork-tiers.md
+
 on:
     schedule:
         # Monday, after the image scan (06:00): the base images and kind move between merges too.
@@ -43,10 +46,18 @@ jobs:
     rig:
         runs-on: ubuntu-latest
         timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                # The scheduled run covers both tiers that carry code; `self` is the branch a manual run is on.
+                tier: ${{ fromJSON(github.event_name == 'schedule' && '["core","demo-shop"]' || '["self"]') }}
         steps:
             - name: Checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  # A schedule runs on the default branch (`main`, the empty tier), so it names the tier
+                  # to test; empty is the branch a manual run or a pull request is on.
+                  ref: ${{ matrix.tier != 'self' && matrix.tier || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup
