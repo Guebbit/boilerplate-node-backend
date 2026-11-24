@@ -40,6 +40,10 @@ Each step says why, so you can tell which ones your machine needs.
 | 3   | Pin the node image (`kindest/node:v1.35.8@sha256:…`) | kind 0.33 defaults to a Kubernetes **1.37** node; `kubectl` supports one minor of skew, and yours is 1.35. The pin lives in `k8s/overlays/kind/kind-cluster.yaml`, digest included.                                                                                                                                  |
 | 4   | `k8s/rig.sh up`                                      | Builds the runtime image, creates the cluster, installs the Gateway controller, deploys, and waits until `/readyz` answers through the host port.                                                                                                                                                                    |
 
+The pins this page names (kind and kubectl in `k8s-rig.yml`, Envoy Gateway in `k8s/rig.sh`) are version numbers
+Dependabot cannot see; a newer release shows in the weekly
+[pending-updates issue](dependency-vetting.md#pending-updates). kubectl is compared inside its own minor.
+
 That was all this machine needed (kind 0.33.0, podman 6.1, cgroup v2, systemd 261, rootless, netavark).
 Steps 1 and 2 are the only ones that changed anything. The three below are **fallbacks from kind's own
 guide**, in the order to try them, each keyed to the symptom that calls for it. None was needed here.

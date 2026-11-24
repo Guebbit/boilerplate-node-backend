@@ -1,9 +1,9 @@
 /**
  * A RabbitMQ the broker suite can publish to, and a management handle to poke it with.
  *
- * Image:    the management image. Two cases need the HTTP API: reading back the arguments a queue
- *           was declared with, and dropping a connection from the broker's side. Production runs
- *           `rabbitmq:4-alpine`, which has neither plugin; the broker itself is the same.
+ * Image:    the management image, from `compose.override.yaml`. Two cases need the HTTP API: reading
+ *           back the arguments a queue was declared with, and dropping a connection from the broker's
+ *           side. Production runs `rabbitmq:4-alpine`, which has neither plugin; the broker itself is the same.
  * Env:      `NODE_TEST_RABBITMQ_URL` wins when set, which is how CI runs it (a service container is
  *           listening). `NODE_TEST_RABBITMQ_MANAGEMENT_URL` is its HTTP API; unset, it is the
  *           same host on 15672 with the AMQP URL's credentials.
@@ -14,11 +14,16 @@
 
 import { randomUUID } from 'node:crypto';
 import amqplib from 'amqplib';
+import { composeImage } from '@tests/compose-image';
 import { retryUntil } from '@tests/eventually';
 import { containerEngine, containerEngineAvailable, startContainer } from '@tests/container-engine';
 
-/** Container image the throwaway broker runs; overridable for an air-gapped host. */
-const IMAGE = process.env.NODE_TEST_RABBITMQ_IMAGE ?? 'docker.io/library/rabbitmq:4-management';
+/**
+ * Container image the throwaway broker runs; overridable for an air-gapped host. Read from
+ * `compose.override.yaml` (`queue`), the management flavour of the broker production runs.
+ */
+const image = (): string =>
+    process.env.NODE_TEST_RABBITMQ_IMAGE ?? composeImage('compose.override.yaml', 'queue');
 
 /** Credentials of the image's built-in user; both the container and CI use it. */
 const CREDENTIALS = 'guest:guest';
@@ -189,7 +194,7 @@ export const startRabbitMq = (): Promise<TestRabbitMq> => {
     const container = provided
         ? Promise.resolve(undefined)
         : startContainer({
-              image: IMAGE,
+              image: image(),
               namePrefix: 'node-backend-broker',
               ports: [5672, 15_672]
           });

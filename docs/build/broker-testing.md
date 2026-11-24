@@ -44,18 +44,25 @@ flight; the answer is released after the lame-duck delay, so the job is still ru
 
 ## The broker
 
-`NODE_TEST_RABBITMQ_URL` if set; otherwise the suite starts `rabbitmq:4-management` with
-`${CONTAINER_ENGINE:-podman}` through `tests/support/container-engine.ts` and removes it afterwards.
-CI sets the variable, because a service container is already listening there.
+`NODE_TEST_RABBITMQ_URL` if set; otherwise the suite starts the `queue` image of `compose.override.yaml` (`rabbitmq:4-management-alpine`, read by
+`tests/support/compose-image.ts`) with `${CONTAINER_ENGINE:-podman}` through `tests/support/container-engine.ts`
+and removes it afterwards. CI sets the variable, because a service container is already listening there: the
+`images` job of `ci.yml` reads the same line and hands it to the `broker` job, so a Dependabot bump of the compose
+file moves the suite with it.
 
 | Variable                            | Unset (default)                                     | Set                                       |
 | ----------------------------------- | --------------------------------------------------- | ----------------------------------------- |
 | `NODE_TEST_RABBITMQ_URL`            | the suite starts and stops its own container        | that broker (needs the management plugin) |
 | `NODE_TEST_RABBITMQ_MANAGEMENT_URL` | the AMQP URL's host on port 15672, same credentials | that HTTP API                             |
-| `NODE_TEST_RABBITMQ_IMAGE`          | `docker.io/library/rabbitmq:4-management`           | the image the container starts            |
+| `NODE_TEST_RABBITMQ_IMAGE`          | the `queue` image of `compose.override.yaml`        | the image the container starts            |
 
 The **management** image, although production runs `rabbitmq:4-alpine`: two cases read the declared
 arguments back and close a connection from the broker's side, and only the HTTP API does either.
+
+The CI service container's health check is `su rabbitmq -s /bin/sh -c 'rabbitmq-diagnostics -q ping'`. The
+image runs as root, and a ping before the broker's first boot would create the Erlang cookie root-owned, so the
+broker would die on `eacces`. The alpine image has neither `gosu` nor `su-exec`; busybox `su` does the job, and
+`-s` is needed because the `rabbitmq` user's login shell is `nologin`.
 
 Each run declares everything inside a **vhost of its own** and deletes it afterwards. The adapter's
 queue and exchange names are fixed, so a shared broker that remembered a previous run would answer
