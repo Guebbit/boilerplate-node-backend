@@ -13,7 +13,7 @@ Today there is one tree, `main`. The three branches arrive with the fork work: r
 `demo-shop`, cut `core`, cut the empty tier.
 :::
 
-"Fork tiers" are not the module tiers. The four module tiers (`foundation`, `core`, …) sort modules
+"Fork tiers" are not the module tiers. The four module tiers (`app`, `modules`, `kernel`, `infrastructure`) sort code
 inside one tree: [The four tiers](./modules-tiers.md). Fork tiers sort whole branches.
 
 ## The three fork tiers
