@@ -19,9 +19,10 @@
 # supercronic, built from source: the upstream release binaries embed the Go standard library they
 # were compiled with, and that one carries fixable CVEs. Same pin and recipe as the `supercronic`
 # stage of `docker/Dockerfile`, which is the one to read for the reasons; bump both together.
-# Drop this stage once a supercronic release is built with Go 1.27.4 or newer.
+# The source build is permanent.
 FROM docker.io/library/golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS supercronic
 
+# Also bump `SUPERCRONIC_VERSION` and its SHA-256 in `docker/Dockerfile`.
 ARG SUPERCRONIC_VERSION=v0.2.51
 ARG SUPERCRONIC_SOURCE_SHA256=0aa17d5a4ace02fb744bc8336781250835e1d0b215737765de9c08b1d560b69e
 
@@ -44,9 +45,12 @@ ARG PGDG_KEY_SHA256=0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e
 
 # bash for the scripts, jq to read `restic ... --json`, curl for the heartbeat and the health
 # check, bzip2 to unpack restic's release asset. The apt lists are dropped in the same layer.
-# `apt-get upgrade` pulls the Ubuntu security fixes published since the pinned base digest;
-# drop it when the digest above is re-pinned to a rebuilt 24.04.
-RUN export DEBIAN_FRONTEND=noninteractive \
+# `apt-get upgrade` stays for good: it pulls the Ubuntu security fixes published since the pinned base
+# digest. `APK_REFRESH` is a cache key only (`docker/deploy.sh` sets it to the ISO week): a new value
+# re-runs this layer, so a long-lived server picks up a week's fixes without re-pinning the digest.
+ARG APK_REFRESH=unset
+RUN echo "package refresh: ${APK_REFRESH}" \
+    && export DEBIAN_FRONTEND=noninteractive \
     && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends bash bzip2 ca-certificates curl jq \

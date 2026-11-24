@@ -335,6 +335,8 @@ services:
             args:
                 # ~200 MB of Chromium, needed only by the PDF invoice endpoint. See the Dockerfile.
                 INSTALL_CHROMIUM: '${INSTALL_CHROMIUM:-false}'
+                # Cache key for the OS-package upgrade layer; `docker/deploy.sh` sets it to the ISO week.
+                APK_REFRESH: '${APK_REFRESH:-unset}'
 
         # `unless-stopped` rather than `always`: a container an operator stopped by hand stays
         # stopped across a daemon restart, which is what someone debugging a live incident expects.
@@ -1011,6 +1013,9 @@ services:
         build:
             context: .
             dockerfile: docker/Dockerfile.backup
+            args:
+                # Cache key for the OS-package upgrade layer; `docker/deploy.sh` sets it to the ISO week.
+                APK_REFRESH: '${APK_REFRESH:-unset}'
         restart: unless-stopped
         profiles: [backup]
         read_only: true
