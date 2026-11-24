@@ -72,6 +72,10 @@ docker run --rm httpd:2.4-alpine htpasswd -nbB acme 'A_LONG_RANDOM_PASSWORD' >> 
 
 # 4. the client's restic password, for the weekly prune (the same value as on the client)
 cp /path/from/client/restic_password backup-server/clients/acme/password
+
+# 4b. this machine's own heartbeat token (the token of its Gatus endpoint). A file, always:
+#     compose refuses to start without it. Leave the file empty only when BACKUP_HEARTBEAT_URL is empty.
+printf '%s' 'THE_GATUS_TOKEN' > backup-server/heartbeat_token
 chmod -R a+rX backup-server
 
 # 5. this stack's own knobs (.env next to the compose file): see .env-example, "backup-server"
@@ -118,7 +122,8 @@ in a compose override file). A public CA needs nothing.
 
 One failing client never skips the others. With `BACKUP_HEARTBEAT_URL` set (a Gatus external endpoint,
 [the same shape as the clients'](./backups.md#the-heartbeat)) the run pings green or red, so a
-maintenance that stopped is an alert too.
+maintenance that stopped is an alert too. The endpoint's token is the `backup-server/heartbeat_token`
+file (`BACKUP_HEARTBEAT_TOKEN_FILE` inside the container); an empty file sends no bearer header.
 
 ### What the maintenance password means
 
