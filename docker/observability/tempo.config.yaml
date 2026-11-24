@@ -17,12 +17,7 @@ distributor:
                 grpc:
                     endpoint: 0.0.0.0:4317
 
-ingester:
-    # How long incoming traces stay in memory blocks before flush.
-    # Shorter in dev = faster visibility, less memory pressure.
-    max_block_duration: 5m
-
-compactor:
+backend_worker:
     compaction:
         # Keep traces for one day in local development.
         block_retention: 24h

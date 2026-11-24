@@ -109,11 +109,11 @@ Repo files: [`docker/observability/grafana.datasources.yaml`](https://github.com
 
 Repo file: [`docker/observability/tempo.config.yaml`](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docker/observability/tempo.config.yaml)
 
-| Config section                         | What it does                | Why local value              | Common tweak                       | Dev vs prod                                 |
-| -------------------------------------- | --------------------------- | ---------------------------- | ---------------------------------- | ------------------------------------------- |
-| `distributor.receivers.otlp`           | listens for OTLP ingest     | accepts gRPC+HTTP locally    | disable unused protocol            | prod often fronted by gateway/load balancer |
-| `storage.trace.backend/local/wal`      | trace persistence paths     | simple local filesystem      | move to bigger local volume        | prod usually object storage (S3/GCS/etc.)   |
-| `compactor.compaction.block_retention` | retention/compaction window | `24h` keeps disk usage small | increase for longer local analysis | prod often much longer retention            |
+| Config section                              | What it does                | Why local value              | Common tweak                       | Dev vs prod                                 |
+| ------------------------------------------- | --------------------------- | ---------------------------- | ---------------------------------- | ------------------------------------------- |
+| `distributor.receivers.otlp`                | listens for OTLP ingest     | accepts gRPC+HTTP locally    | disable unused protocol            | prod often fronted by gateway/load balancer |
+| `storage.trace.backend/local/wal`           | trace persistence paths     | simple local filesystem      | move to bigger local volume        | prod usually object storage (S3/GCS/etc.)   |
+| `backend_worker.compaction.block_retention` | retention/compaction window | `24h` keeps disk usage small | increase for longer local analysis | prod often much longer retention            |
 
 ### Loki
 

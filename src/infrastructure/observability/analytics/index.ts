@@ -47,9 +47,9 @@ export interface AnalyticsEvent {
     /** Event name, from the declaring module's own catalogue. */
     event: AnalyticsEventName;
     /**
-     * When the event happened, if that is not now. PostHog-only: Umami's `/api/send` declares no
-     * timestamp field (checked against v2.14.0, the pinned image) and stamps ingest time, so an
-     * event replayed by a backfill lands under the wrong date there.
+     * When the event happened, if that is not now. PostHog-only here: the Umami provider does not
+     * send it, so Umami stamps ingest time and a replayed backfill event lands under the wrong date
+     * there. Umami's `/api/send` does accept a `timestamp`, in seconds (checked against 3.5.0).
      */
     timestamp?: Date;
     /** OTel trace ID for cross-signal correlation. */

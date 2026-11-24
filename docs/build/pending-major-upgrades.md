@@ -12,21 +12,19 @@ current; a package missing here is not pending.
 ```mermaid
 flowchart LR
     TS["typescript 6 → 7"] -->|"tsc works, the JS API is gone"| TSW["blocked by typescript-eslint and ts-jest"]
-    MM["minimatch 10 → 11"] -->|"Stryker pins ~10.2"| MMW["wait for Stryker"]
     BB["@babel/plugin-transform-modules-commonjs 7 → 8"] -->|"babel-jest 30 needs @babel/core 7"| BBW["wait for a babel-jest on Babel 8"]
     SR["spectral-rulesets 1.22 → 1.23"] -->|"rejects our ruleset"| SRW["investigate with the ruleset"]
     PC["prom-client → @prometheus-io/client"] -->|"pre-1.0, still churning"| PCW["wait for its 1.0"]
 
     classDef skip fill:#fef9c3,stroke:#ca8a04,color:#111827;
     classDef block fill:#fee2e2,stroke:#dc2626,color:#111827;
-    class MMW,BBW,SRW,PCW skip;
+    class BBW,SRW,PCW skip;
     class TSW block;
 ```
 
 | Package                                    | Now      | Latest                           | Verdict                                             | Effort |
 | ------------------------------------------ | -------- | -------------------------------- | --------------------------------------------------- | ------ |
 | `typescript`                               | `6.0.3`  | `7.0.2`                          | **Wait** for 7.1 and the tools below                | M–L    |
-| `minimatch`                                | `10.2.6` | `11.0.5`                         | **Wait** for Stryker, which pins `~10.2`            | S      |
 | `@babel/plugin-transform-modules-commonjs` | `7.29.7` | `8.0.1`                          | **Wait**: `babel-jest` 30 needs `@babel/core` 7     | S      |
 | `@stoplight/spectral-rulesets`             | `1.22.7` | `1.23.1`                         | **Hold** the exact pin: 1.23 fails our ruleset load | S      |
 | `prom-client`                              | `15.1.3` | `@prometheus-io/client` `0.16.1` | **Wait** for its 1.0                                | S      |

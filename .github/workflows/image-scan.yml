@@ -91,7 +91,7 @@ jobs:
             # names the tier branch to scan.
             - name: Checkout
               id: checkout
-              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: ${{ github.event_name == 'push' && github.sha || matrix.tier }}
                   persist-credentials: false # no step after the checkout needs the token on disk
@@ -175,7 +175,7 @@ jobs:
 
             - name: Upload the SBOM and vulnerability report
               if: always()
-              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: image-scan-report-${{ matrix.image }}-${{ matrix.tier }}
                   path: |
@@ -201,7 +201,7 @@ jobs:
             # Every branch is fetched so the tier files can be read with `git show`, whichever branch
             # the schedule ran on.
             - name: Checkout
-              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   fetch-depth: 0
                   persist-credentials: false # no step after the checkout needs the token on disk
@@ -263,7 +263,7 @@ jobs:
             # Only the tier's SHA is needed for the SARIF ref; nothing is built.
             - name: Checkout
               id: checkout
-              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: ${{ github.event_name == 'push' && github.sha || matrix.tier }}
                   persist-credentials: false # no step after the checkout needs the token on disk
@@ -314,7 +314,7 @@ jobs:
 
             - name: Upload the report
               if: always()
-              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: image-scan-third-party-${{ matrix.slug }}-${{ matrix.tier }}
                   path: |
@@ -401,7 +401,7 @@ jobs:
             actions: read # to list which cells (tier and image) failed
         steps:
             - name: Checkout
-              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false # no step after the checkout needs the token on disk
 
@@ -414,7 +414,7 @@ jobs:
             # https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run
             - name: Name the failed cells
               id: cells
-              uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
               with:
                   script: |
                       const { data } = await github.rest.actions.listJobsForWorkflowRun({

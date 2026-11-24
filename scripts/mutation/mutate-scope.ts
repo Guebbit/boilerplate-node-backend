@@ -33,8 +33,9 @@ const mutatePatterns = (): string[] =>
  *
  * Gitignore-style: a file counts if it matches any plain pattern and no `!`-prefixed one — the
  * same array Stryker itself resolves its scope with (its docs call the negated entries "exclude
- * patterns, applied after the include patterns"), matched here with `minimatch`, Stryker's own
- * matcher, so a path this script calls mutable is one Stryker agrees is mutable.
+ * patterns, applied after the include patterns"), matched here with `minimatch`. Stryker
+ * matches with its own pinned copy (10.x); both read the same glob grammar, and `stryker.json`'s
+ * patterns match the same under either, so a path this script calls mutable is one Stryker agrees is mutable.
  *
  * @param file - repo-root-relative, POSIX-separated
  * @param patterns - defaults to `stryker.json`'s own `mutate`; a test supplies its own

@@ -459,7 +459,7 @@ services:
     tempo:
         logging: *container-logging
         profiles: ['observability']
-        image: docker.io/grafana/tempo:2.6.1@sha256:ef4384fce6e8ad22b95b243d8fc165628cda655376fd50e7850536ad89d71d50
+        image: docker.io/grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044
         restart: unless-stopped
         command: ['-config.file=/etc/tempo/tempo.yaml']
         volumes:
@@ -608,7 +608,7 @@ services:
     grafana:
         logging: *container-logging
         profiles: ['observability']
-        image: docker.io/grafana/grafana:11.4.0@sha256:d8ea37798ccc41061a62ab080f2676dda6bf7815558499f901bdb0f533a456fb
+        image: docker.io/grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
         restart: unless-stopped
         environment:
             GF_AUTH_ANONYMOUS_ENABLED: 'true'
@@ -663,7 +663,7 @@ services:
     umami:
         logging: *container-logging
         profiles: ['analytics']
-        image: ghcr.io/umami-software/umami:postgresql-v2.14.0@sha256:54ccf9903edf09791889504360e776b52c358ebddf5a5e8662257b2555608f27
+        image: ghcr.io/umami-software/umami:3.5.0@sha256:b64f40400d77bcadd39cf5c62a1e368c99524ca442024f96e1133355a19a5dbc
         restart: unless-stopped
         environment:
             DATABASE_TYPE: 'postgresql'
@@ -682,14 +682,17 @@ services:
     umami-db:
         logging: *container-logging
         profiles: ['analytics']
-        image: docker.io/library/postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+        image: docker.io/library/postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         restart: unless-stopped
         environment:
             POSTGRES_DB: '${UMAMI_DB_NAME:-umami}'
             POSTGRES_USER: '${UMAMI_DB_USER:-umami}'
             POSTGRES_PASSWORD: '${UMAMI_DB_PASSWORD:-umami}'
         volumes:
-            - umami_db_volume:/var/lib/postgresql/data
+            # Postgres 18 keeps its data in a version folder under /var/lib/postgresql (PGDATA is
+            # /var/lib/postgresql/18/docker), so the volume is mounted one level up. A volume left
+            # over from Postgres 16 makes the container exit: remove it, there is no data migration.
+            - umami_db_volume:/var/lib/postgresql
         healthcheck:
             test: ['CMD-SHELL', 'pg_isready -U ${UMAMI_DB_USER:-umami} -d ${UMAMI_DB_NAME:-umami}']
             interval: 10s
@@ -701,7 +704,7 @@ services:
     umami-init:
         logging: *container-logging
         profiles: ['analytics']
-        image: docker.io/library/postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+        image: docker.io/library/postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         restart: 'no'
         entrypoint: ['/bin/sh', '/umami-init.sh']
         environment:
