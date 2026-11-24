@@ -9,7 +9,7 @@ import { callerAs } from '@tests/callers';
 import { PERMISSION_SETS, permissionsOfRole } from '@kernel/permissions';
 import { TaskSource } from '@types';
 import { heldRouteSets, inJurisdiction } from '../../access';
-import { CONTACT_ROUTE_SET, accountReviewOpening, exportFailedOpening } from '../../domain';
+import { CONTACT_ROUTE_SET, exportFailedOpening } from '../../domain';
 
 /** The instant task state is judged at. */
 const NOW = new Date('2030-05-01T10:00:00Z');
@@ -20,7 +20,6 @@ describe('routing', () => {
     });
 
     it.each([
-        ['an account review', accountReviewOpening('u1', NOW).routeSet],
         ['a failed export', exportFailedOpening({ userId: 'u1', exportId: 'e1' }, NOW).routeSet],
         ['a contact message', CONTACT_ROUTE_SET]
     ])('routes %s to a declared permission set', (_name, routeSet) => {
@@ -28,7 +27,6 @@ describe('routing', () => {
     });
 
     it.each([
-        ['an account review', accountReviewOpening('u1', NOW).routeSet],
         ['a failed export', exportFailedOpening({ userId: 'u1', exportId: 'e1' }, NOW).routeSet],
         ['a contact message', CONTACT_ROUTE_SET]
     ])(
@@ -43,10 +41,10 @@ describe('routing', () => {
 });
 
 describe('the jurisdiction of a system task', () => {
-    const review = { source: TaskSource.system, routeSet: 'UserBanning' };
+    const review = { source: TaskSource.system, routeSet: 'UserErasure' };
 
     it('shows the task to a caller who holds its set, and hides it from one who does not', () => {
-        expect(heldRouteSets(callerAs('moderator'))).toContain('UserBanning');
+        expect(heldRouteSets(callerAs('moderator'))).toContain('UserErasure');
         expect(inJurisdiction(callerAs('moderator'), review)).toBe(true);
         expect(inJurisdiction(callerAs('support'), review)).toBe(false);
     });

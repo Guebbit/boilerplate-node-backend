@@ -152,7 +152,7 @@ A hold is a protective pause on one account's checkout after repeated cancellati
 stores a reason, an end date, an optional note staff wrote for the buyer, who set it and when. The
 mechanics are in [the purchase hold](../modules/orders.md#the-purchase-hold). An automatic hold lasts
 at most 7 days, so a machine's decision stays temporary, and it also flags the account for a person
-to look at (`purchaseHoldFlaggedAt`, a timestamp and nothing else).
+to look at (`flaggedAt`, a timestamp and nothing else).
 
 Full detail: [The purchase hold](./data-retention-holds.md#the-purchase-hold).
 

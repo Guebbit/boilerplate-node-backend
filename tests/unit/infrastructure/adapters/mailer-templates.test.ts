@@ -40,7 +40,6 @@ import {
     erasureNoticeEmail
 } from '@modules/tasks/emails';
 import { examplePublishedEmail } from '@modules/example';
-import { purchaseHoldPlacedEmail } from '@modules/users/emails';
 import { staffNoticeEmail } from '@modules/notifications/emails';
 import { apiKeyMintedEmail, apiKeysRevokedEmail } from '@modules/api-keys/emails';
 
@@ -113,15 +112,6 @@ const contentFor = (locale: string): Record<string, EmailContent> => ({
     'api-keys.revoked': apiKeysRevokedEmail(locale, 'logout-all', ['ci (sk_abcd1234)']),
     'account.export-failed': exportFailedEmail(locale, 'Ada'),
     'account.export-ready': exportReadyEmail(locale, 'Ada', 7),
-    'users.purchase-hold-placed': purchaseHoldPlacedEmail(locale, {
-        until: new Date('2026-10-26T22:00:00.000Z'),
-        reason: 'repeated_cancellations',
-        cancelCount: 3,
-        windowDays: 7,
-        note: 'Please write to us.',
-        contactUrl: 'https://shop.example/en/contact?category=account',
-        privacyUrl: 'https://shop.example/en/privacy'
-    }),
     'notifications.staff-notice': staffNoticeEmail(
         locale,
         {
@@ -141,20 +131,6 @@ const contentFor = (locale: string): Record<string, EmailContent> => ({
     }),
     'tasks.contact-waiting': contactWaitingEmail(locale, { id: '6ad69a48f753b902e5b98dfe' }),
     'tasks.erasure-notice': erasureNoticeEmail(locale, ['6ad69a48f753b902e5b98dfe'])
-});
-
-/**
- * The same templates fed the LEAST their builder accepts: every optional input left out. A full
- * fixture proves the copy; this one proves a template renders when the optional parts are missing,
- * as they are for most real mails. Only a builder with an optional input has an entry.
- */
-const minimalContentFor = (locale: string): Record<string, EmailContent> => ({
-    'users.purchase-hold-placed': purchaseHoldPlacedEmail(locale, {
-        until: new Date('2026-10-26T22:00:00.000Z'),
-        reason: 'staff',
-        contactUrl: 'https://shop.example/en/contact?category=account',
-        privacyUrl: 'https://shop.example/en/privacy'
-    })
 });
 
 /**
@@ -223,26 +199,6 @@ describe('email templates render in every supported locale', () => {
          */
         expect(html).not.toMatch(/>[^<>]*\b[a-z]+(?:\.[\da-z-]+){2,}\b[^<>]*</);
     });
-
-    it('has a minimal payload only for collected templates', () => {
-        const minimal = Object.keys(minimalContentFor('en'));
-
-        expect(minimal.filter((name) => !names.includes(name))).toEqual([]);
-    });
-
-    const minimalCases = listSupportedLocales().flatMap((locale) =>
-        Object.keys(minimalContentFor(locale)).map((name) => [name, locale] as const)
-    );
-
-    it.each(minimalCases)(
-        'renders %s in %s from its minimal payload, with no unresolved keys',
-        async (name, locale) => {
-            const html = await render(name, locale, minimalContentFor(locale));
-
-            expect(html).toContain(`<html lang="${locale}"`);
-            expect(html).not.toMatch(/>[^<>]*\b[a-z]+(?:\.[\da-z-]+){2,}\b[^<>]*</);
-        }
-    );
 
     it('produces different copy per locale, so the dictionaries are actually consulted', async () => {
         const [english, italian] = await Promise.all([

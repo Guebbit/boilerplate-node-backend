@@ -14,7 +14,7 @@ import type { PermissionSetName } from '@api/permission-vocabulary';
 import { DAY_MS, HOUR_MS } from '@domain-primitives/time';
 
 /**
- * The first facts of a shop task: `tasks`' `SystemOpening` without `work` and `subjectId`.
+ * The first facts of a shop task: `tasks`' `SystemOpening` without `work`.
  * Declared here, structurally, because a domain file may not import a sibling module. The
  * service adds the staff screen and hands the result to `tasks`, where the compiler checks the match.
  */
@@ -25,6 +25,8 @@ export interface ShopOpening {
     routeSet: PermissionSetName;
     /** The record it is about. */
     link: { type: TaskLinkType; id: string };
+    /** The account it is about, when there is one: the export and erasure follow it. */
+    subjectId?: string;
     /** The inbox line. */
     subject: string;
     /** The task's body. */
@@ -34,6 +36,9 @@ export interface ShopOpening {
     /** Set for a wait on someone else: no "due soon" reminder, see `SystemOpening`. */
     noDueSoon?: true;
 }
+
+/** How long a person has to look at an account flagged for review. */
+const REVIEW_WINDOW_MS = 72 * HOUR_MS;
 
 /** How long a paid order without stock set aside may wait: the customer is already owed goods. */
 const ORPHAN_WINDOW_MS = 4 * HOUR_MS;
@@ -477,3 +482,19 @@ export const consentDueOpening = (
         dueAt: new Date(held)
     };
 };
+
+/**
+ * An account the shop's rule flagged for review: paid cancellations over the limit.
+ *
+ * @param userId - the flagged account
+ * @param now - the clock
+ */
+export const accountReviewOpening = (userId: string, now: Date): ShopOpening => ({
+    kind: TaskKind.account_review,
+    routeSet: 'PurchaseHoldManagement',
+    link: { type: TaskLinkType.user, id: userId },
+    subjectId: userId,
+    subject: 'Account flagged for review',
+    message: `Account ${userId} canceled paid orders over the limit. Review it: place a purchase hold, or lift the flag.`,
+    dueAt: new Date(now.getTime() + REVIEW_WINDOW_MS)
+});

@@ -31,7 +31,7 @@ and no order exists yet.
 %%{init: {'flowchart': {'nodeSpacing': 26, 'rankSpacing': 40}}}%%
 flowchart TD
     A["1 · load the account<br/><i>users</i>"] --> P["2 · validate the payment method<br/><i>payments — listPaymentMethods</i>"]
-    P --> K["3 · the purchase hold<br/><i>users — purchaseHoldOf</i>"]
+    P --> K["3 · the purchase hold<br/><i>orders — purchaseHoldOf</i>"]
     K --> Q["3 · the open-order cap<br/><i>orders — openUnpaidOrderIds</i>"]
     Q --> B["4 · resolve the shipping method<br/>a stored choice the basket no longer fits counts as none<br/><i>cart — effectiveShippingChoice</i>"]
     B --> C["5 · resolve the shipping address,<br/>only when a line ships to one<br/><i>addresses — addressService.forCheckout</i>"]

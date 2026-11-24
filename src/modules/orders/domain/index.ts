@@ -12,7 +12,15 @@ export { sumLineItems, orderTotal } from './totals';
 export { hardDeletable, softDeletable } from './deletion';
 export type { DeletionCandidate } from './deletion';
 
-export { AUTOMATIC_PURCHASE_HOLD_MAX_DAYS, purchaseHoldUntil } from './purchase-hold';
+export {
+    AUTOMATIC_PURCHASE_HOLD_MAX_DAYS,
+    activeHoldOf,
+    countingSinceOf,
+    hasPurchaseHoldToClear,
+    purchaseHoldUntil,
+    type ActivePurchaseHold,
+    type PurchaseHoldFacts
+} from './purchase-hold';
 
 export { owedLineOf } from './backorder';
 export type { OwedLine } from './backorder';

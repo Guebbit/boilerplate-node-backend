@@ -25,8 +25,7 @@ import type {
     UserWire,
     MfaReservation,
     DeliveredCodeSlot,
-    DeliveredCodeState,
-    PurchaseHoldRecord
+    DeliveredCodeState
 } from './model';
 import { trusted } from 'mongoose';
 import type { UpdateQuery, QueryFilter, UpdateWriteOpResult, ClientSession } from 'mongoose';
@@ -215,15 +214,11 @@ export const userRepository: Repository<UserDocument, UserWire> & {
     markInactivityMinimised: (id: string, at: Date) => Promise<void>;
     markInactivityWarned: (id: string, at: Date) => Promise<void>;
     saveWithoutEdit: (user: UserDocument, session?: ClientSession) => Promise<UserDocument>;
-    claimPurchaseHold: (id: string, hold: PurchaseHoldRecord, now: Date) => Promise<boolean>;
-    claimPurchaseHoldReview: (id: string, now: Date, session?: ClientSession) => Promise<boolean>;
-    reduceExpiredPurchaseHolds: (now: Date) => Promise<number>;
     findInactiveUnminimised: (cutoff: Date) => Promise<UserDocument[]>;
     findInactiveUnwarned: (cutoff: Date) => Promise<UserDocument[]>;
     findWarnedStillInactive: (warnedBefore: Date) => Promise<UserDocument[]>;
     findReaperSoftDeletedPastGrace: (cutoff: Date) => Promise<UserDocument[]>;
     findScheduledDeletionsDue: (now: Date) => Promise<UserDocument[]>;
-    forgetHoldSetter: (staffId: string, session: ClientSession) => Promise<void>;
     restoreScheduledDeletion: (id: string, now: Date, session?: ClientSession) => Promise<boolean>;
     setOwnerDeletionState: (
         id: string,
@@ -810,96 +805,6 @@ export const userRepository: Repository<UserDocument, UserWire> & {
         fencedSave(user, () => user.save({ session, timestamps: false })),
 
     /**
-     * Put an automatic purchase hold on an account, unless one is already in force. One conditional
-     * write, so two cancellations racing to the limit cannot both take it: only the winner is told,
-     * and only the winner mails staff and writes the audit row. `timestamps: false`: a hold is not
-     * an edit of the profile.
-     *
-     * @param id - the account
-     * @param hold - the hold to store
-     * @param now - what "in force" is measured against
-     * @returns whether this call took the hold
-     */
-    claimPurchaseHold: (id: string, hold: PurchaseHoldRecord, now: Date) =>
-        userModel
-            .updateOne(
-                {
-                    _id: toObjectId(id),
-                    $or: [
-                        { purchaseHold: { $exists: false } },
-                        { 'purchaseHold.until': { $lte: now } }
-                    ]
-                },
-                /**
-                 * The review flag rides in the same write: an automatic hold is also a case for a
-                 * person to look at, and the flag outlives the hold's end.
-                 */
-                { $set: { purchaseHold: hold, purchaseHoldFlaggedAt: now } },
-                { timestamps: false }
-            )
-            .exec()
-            .then(({ modifiedCount }) => modifiedCount > 0),
-
-    /**
-     * Flag an account for staff review without pausing it. One conditional write (only an account
-     * not already flagged matches), so two paid cancellations racing to the limit flag it once and
-     * only the winner mails staff and writes the audit row. `timestamps: false`: a flag is not an
-     * edit of the profile.
-     *
-     * @param id - the account
-     * @param now - the flag's instant
-     * @param session - joins the caller's transaction, so the flag and its announcement commit together
-     * @returns whether this call set the flag
-     */
-    claimPurchaseHoldReview: (id: string, now: Date, session?: ClientSession) =>
-        userModel
-            .updateOne(
-                { _id: toObjectId(id), purchaseHoldFlaggedAt: { $exists: false } },
-                { $set: { purchaseHoldFlaggedAt: now } },
-                { timestamps: false, ...(session ? { session } : {}) }
-            )
-            .exec()
-            .then(({ modifiedCount }) => modifiedCount > 0),
-
-    /**
-     * Reduce every expired purchase hold to the mark that restarts the count of cancellations: the
-     * later of the account's own mark and the hold's `setAt`, with the hold itself (its note, its
-     * staff id) removed. Past its end a hold is personal data kept for nothing but that one date.
-     * One pipeline update, so the mark is computed in the same write; nightly job only, an
-     * unindexed whole-collection `updateMany`.
-     *
-     * @param now - a hold ending at or before this instant is expired
-     * @returns how many accounts were reduced
-     */
-    reduceExpiredPurchaseHolds: (now: Date) =>
-        userModel
-            .updateMany(
-                { 'purchaseHold.until': { $lte: now } },
-                [
-                    {
-                        /**
-                         * https://www.mongodb.com/docs/manual/reference/operator/aggregation/max/
-                         * `$max` skips a missing or null operand, so an account with no mark yet
-                         * takes the hold's `setAt`.
-                         */
-                        $set: {
-                            purchaseHoldResetAt: {
-                                $max: ['$purchaseHoldResetAt', '$purchaseHold.setAt']
-                            }
-                        }
-                    },
-                    { $unset: 'purchaseHold' }
-                ],
-                /**
-                 * `updatePipeline`: Mongoose refuses an array update without it
-                 * (https://mongoosejs.com/docs/api/query.html#Query.prototype.setUpdate()).
-                 */
-                { timestamps: false, updatePipeline: true }
-            )
-            .exec()
-            .then(({ modifiedCount }) => modifiedCount),
-
-    /**
      * Every live account quiet since before `cutoff` that has not been minimised for this stretch
      * of inactivity: never minimised, or active again since the last time. Disabled accounts are
      * included — minimising drops data and deletes nothing, so a ban is no reason to keep it.
@@ -963,23 +868,6 @@ export const userRepository: Repository<UserDocument, UserWire> & {
                 deletedAt: { $lt: cutoff }
             })
             .exec(),
-
-    /**
-     * Unset `purchaseHold.setBy` on every hold one staff account placed: the hold stays in force,
-     * the person goes. The audit row keeps who placed it, for as long as the trail is kept.
-     *
-     * @param staffId - the erased staff account's id
-     * @param session - joins the clear to the erasure's transaction
-     */
-    forgetHoldSetter: (staffId: string, session: ClientSession) =>
-        userModel
-            .updateMany(
-                { 'purchaseHold.setBy': staffId },
-                { $unset: { 'purchaseHold.setBy': 1 } },
-                { session, timestamps: false }
-            )
-            .exec()
-            .then(() => undefined),
 
     /** Every owner-scheduled account whose grace has run out — the purge job's read. */
     findScheduledDeletionsDue: (now: Date) =>

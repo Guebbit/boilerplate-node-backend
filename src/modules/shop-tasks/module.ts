@@ -25,7 +25,12 @@ import {
     SHIPMENT_SHIPPED
 } from '@modules/delivery';
 import { HOLD_ORPHANED } from '@modules/inventory';
-import { ORDER_CANCELED, ORDER_PURCHASE_HOLD_PLACED } from '@modules/orders';
+import {
+    ORDER_CANCELED,
+    ORDER_PURCHASE_HOLD_PLACED,
+    PURCHASE_HOLD_REVIEW_CLEARED,
+    PURCHASE_HOLD_REVIEW_FLAGGED
+} from '@modules/orders';
 import {
     PAYMENT_AMOUNT_MISMATCH,
     PAYMENT_REFUND_UNRECORDED,
@@ -100,6 +105,8 @@ export default {
         );
         onDomainEvent(SHIPMENT_LOST, shopTasksService.onShipmentLost);
         onDomainEvent(ORDER_PURCHASE_HOLD_PLACED, shopTasksService.onPurchaseHoldPlaced);
+        onDomainEvent(PURCHASE_HOLD_REVIEW_FLAGGED, shopTasksService.onReviewFlagged);
+        onDomainEvent(PURCHASE_HOLD_REVIEW_CLEARED, shopTasksService.onReviewCleared);
         onDomainEvent(RETURN_REQUESTED, shopTasksService.onReturnRequested);
     },
     locales: path.join(__dirname, 'locales'),

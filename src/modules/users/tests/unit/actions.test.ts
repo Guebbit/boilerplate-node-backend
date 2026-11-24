@@ -7,15 +7,8 @@
 import { callerContextAs } from '@tests/callers';
 import { userActionsFor, type ActionsSubject } from '../../services/actions';
 
-/** A live, active account with no hold — the common row. */
+/** A live, active account — the common row. */
 const liveAccount: ActionsSubject = { id: 'owner' };
-
-/** A hold that has not ended yet. */
-const holdInForce = {
-    until: new Date('2099-01-01T00:00:00Z'),
-    reason: 'staff' as const,
-    setAt: new Date('2026-01-01T00:00:00Z')
-};
 
 /** The caller of a given staff role, as `request.caller`. */
 const callerOf = (role: string, id = 'caller') => callerContextAs(role, id).caller;
@@ -29,8 +22,6 @@ describe('userActionsFor — the keys', () => {
             delete: true,
             hardDelete: true,
             restore: false,
-            placePurchaseHold: true,
-            liftPurchaseHold: false,
             activate: false,
             deactivate: true
         });
@@ -145,26 +136,5 @@ describe('userActionsFor — the account’s state', () => {
             activate: false,
             deactivate: true
         });
-    });
-
-    it.each([
-        ['a hold', { purchaseHold: holdInForce }],
-        ['a review flag', { purchaseHoldFlaggedAt: new Date() }]
-    ])('offers liftPurchaseHold when there is %s to clear', (_what, extra) => {
-        expect(
-            userActionsFor({ id: 'owner', ...extra }, false, false, callerOf('moderator'))
-                .liftPurchaseHold
-        ).toBe(true);
-    });
-
-    it('still offers placePurchaseHold on an account that is held, to extend it', () => {
-        expect(
-            userActionsFor(
-                { id: 'owner', purchaseHold: holdInForce },
-                false,
-                false,
-                callerOf('moderator')
-            ).placePurchaseHold
-        ).toBe(true);
     });
 });

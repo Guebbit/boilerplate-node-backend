@@ -8,7 +8,7 @@
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
-import { createUser, userRepository } from '@modules/users/tests/factories';
+import { createUser } from '@modules/users/tests/factories';
 import { createProduct } from '@modules/products/tests/factories';
 import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
 import { asAdmin, asCustomer, callerContextAs } from '@tests/callers';
@@ -22,11 +22,11 @@ import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { registerModules } from '@kernel/registry';
 import { settleOutboxNudges } from '@kernel/outbox';
 import { enqueueEmail } from '@infrastructure/adapters/mailer';
-import { userService } from '@modules/users';
 import { withEnvironmentOverrides } from '@tests/environment';
 import { OrderStatus } from '@types';
 import { DAY_MS } from '@domain-primitives/time';
 import { orderService } from '../../services';
+import { purchaseHoldRepository } from '../../repository';
 import { ORDER_CANCELED, ORDER_PURCHASE_HOLD_PLACED } from '../../events';
 import ordersModule from '../../module';
 import { orderRepository } from '../../repository';
@@ -102,7 +102,7 @@ const letOneExpire = async (buyer: Awaited<ReturnType<typeof createUser>>) => {
 
 /** Whether the account carries the review flag. */
 const flaggedAt = (id: string) =>
-    userRepository.findById(id).then((user) => user?.purchaseHoldFlaggedAt);
+    purchaseHoldRepository.findByUserId(id).then((record) => record?.flaggedAt);
 
 /** What the `order.canceled` row says for a buyer cancel, as the relay would deliver it. */
 const buyerCanceled = (orderId: string) => ({ orderId, refund: true, cause: 'customer' }) as const;
@@ -114,7 +114,7 @@ const placedFacts: DomainEventMap['order.purchase_hold_placed'][] = [];
 const staffNotices = () => placedFacts;
 
 /** The stored purchase hold the checkout would read. */
-const holdOf = (id: string) => userService.purchaseHoldOf(id);
+const holdOf = (id: string) => orderService.purchaseHoldOf(id);
 
 describe('considerPurchaseHold', () => {
     it('puts no hold on the first two cancels', async () => {
@@ -187,7 +187,7 @@ describe('considerPurchaseHold', () => {
         const buyer = await createUser();
         for (let n = 0; n < 3; n += 1)
             await orderService.considerPurchaseHold(buyerCanceled(await cancelOneAsBuyer(buyer)));
-        await userService.liftPurchaseHold(buyer.id, callerContextAs('admin'));
+        await orderService.liftPurchaseHold(buyer.id, callerContextAs('admin'));
         placedFacts.length = 0;
 
         // One more cancel after the review is one, not four.
@@ -349,7 +349,7 @@ describe('paid cancellations only flag the account', () => {
 
         await expect(holdOf(buyer.id)).resolves.toBeUndefined();
         await expect(flaggedAt(buyer.id)).resolves.toBeInstanceOf(Date);
-        // A flag alone is a statutory withdrawal pattern, not a pause: the users list filter finds it.
+        // A flag alone is a statutory withdrawal pattern, not a pause: the held-accounts list finds it.
         expect(staffNotices()).toHaveLength(0);
     });
 
@@ -403,7 +403,7 @@ describe('paid cancellations only flag the account', () => {
             await orderService.considerPurchaseHold(
                 buyerCanceled(await cancelOnePaidAsBuyer(buyer))
             );
-        await userService.liftPurchaseHold(buyer.id, callerContextAs('admin'));
+        await orderService.liftPurchaseHold(buyer.id, callerContextAs('admin'));
 
         await orderService.considerPurchaseHold(buyerCanceled(await cancelOnePaidAsBuyer(buyer)));
 

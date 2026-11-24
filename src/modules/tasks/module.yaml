@@ -4,7 +4,7 @@ group: core
 dependsOn:
     - access # the roles of a person a task may be assigned to
     - account # subscribes to its events, a data export failed or became ready
-    - users # the assignee's name, and whether a person exists to be given a task; its review-flag events
+    - users # the assignee's name, and whether a person exists to be given a task
 jobs:
     sweepTasksOverdue:
         name: sweep:tasks-overdue

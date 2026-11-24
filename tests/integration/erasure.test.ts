@@ -18,6 +18,7 @@ import localesModule from '@modules/locales/module';
 import notificationsModule from '@modules/notifications/module';
 import tasksModule from '@modules/tasks/module';
 import usersModule from '@modules/users/module';
+import ordersModule from '@modules/orders/module';
 import webhooksModule from '@modules/webhooks/module';
 import { TranslationOrigin } from '@types';
 import { createUser, userRepository } from '@modules/users/tests/factories';
@@ -26,6 +27,7 @@ import { accountService } from '@modules/account/services';
 import { plantSession, plantToken } from '@modules/account/tests/factories';
 import { createNotification } from '@modules/notifications/tests/factories';
 import { createExample } from '@modules/example/tests/factories';
+import { createPurchaseHold } from '@modules/orders/tests/factories';
 import { webhookSubscriptionRepository } from '@modules/webhooks/repository';
 import { mintRingSecret } from '@modules/webhooks/secrets';
 import { mint } from '@modules/api-keys/services/api-keys';
@@ -39,6 +41,7 @@ beforeEach(() => {
     registerModules([
         accountModule,
         usersModule,
+        ordersModule,
         tasksModule,
         webhooksModule,
         localesModule,
@@ -93,14 +96,12 @@ describe('a scheduled self-deletion that has run', () => {
             user.id,
             undefined
         );
-        await createUser({
-            email: 'other-buyer@example.com',
-            purchaseHold: {
-                until: new Date(Date.now() + 86_400_000),
-                reason: 'staff',
-                setBy: user.id,
-                setAt: new Date()
-            }
+        const otherBuyer = await createUser({ email: 'other-buyer@example.com' });
+        await createPurchaseHold(otherBuyer.id, {
+            until: new Date(Date.now() + 86_400_000),
+            reason: 'staff',
+            setBy: user.id,
+            setAt: new Date()
         });
         await taskModel.create({ email, subject: 'Hello', message: 'A question' });
         /**

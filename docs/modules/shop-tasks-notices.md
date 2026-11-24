@@ -23,7 +23,7 @@ union by `openapi.notifications.yaml` and to the stream's `NotificationPayload` 
 | `shop-tasks.fulfillment-held`                                | buyer    | `fulfillment_order.hold_noticed`     | the buyer, if the account exists   | —                     |
 | `shop-tasks.shipment-lost`                                   | buyer    | `shipment.lost`                      | the buyer, if the account exists   | —                     |
 | `shop-tasks.stock-alert`                                     | buyer    | `stock_alert.sent`                   | who asked                          | —                     |
-| `shop-tasks.staff.purchase-hold-placed`                      | staff    | `order.purchase_hold_placed`         | `UserBanning`                      | now                   |
+| `shop-tasks.staff.purchase-hold-placed`                      | staff    | `order.purchase_hold_placed`         | `PurchaseHoldManagement`           | now                   |
 | `shop-tasks.staff.return-requested`                          | staff    | `return.requested` (not withdrawals) | `ReturnManagement`                 | —                     |
 | `shop-tasks.staff.outcome-unknown`                           | staff    | the idempotency ledger (no event)    | the route's own set, see below     | now                   |
 | the eleven summary rows, see [the digest](#the-staff-digest) | staff    | the digest jobs                      | the set that does the counted work | digest, where overdue |
@@ -122,9 +122,9 @@ Reading it as the caller is why the route takes a session and no API key: a key 
 `AuthContext`, and the orders scope comes from the caller. The orders read passes no caller
 context, because that context fires an `orders_viewed` analytics event on every refresh.
 
-Counts the summary does not carry: Users (`purchaseHoldReview=true`, `deleted=false`) and Webhooks
-(`autoDisabled=true`) are read by the frontend from their own list's total, since `users` and
-`webhooks` are core modules; the Tasks badge is `GET /tasks/summary`.
+Counts the summary does not carry: Webhooks (`autoDisabled=true`) is read by the frontend from its
+own list's total, since `webhooks` is a core module; so is the held accounts badge, the total of
+`GET /purchase-holds?review=true`. The Tasks badge is `GET /tasks/summary`.
 
 Known edges, on purpose:
 

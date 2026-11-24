@@ -82,9 +82,6 @@ const CORE_DOORS: Door[] = [
         }
     },
     userDoor('POST /users/{id}/assign-role', '/assign-role', { role: 'support' }),
-    userDoor('POST /users/{id}/place-purchase-hold', '/place-purchase-hold', {
-        until: new Date(Date.now() + 86_400_000).toISOString()
-    }),
     userDoor('POST /users/{id}/deactivate', '/deactivate'),
     userAfter('POST /users/{id}/activate', 'deactivate', '/activate'),
     userAfter('POST /users/{id}/restore', 'delete', '/restore'),
@@ -201,18 +198,6 @@ const CORE_DOORS: Door[] = [
         }
     },
     {
-        name: 'POST /users/{id}/lift-purchase-hold',
-        run: async () => {
-            const { bearer } = await authenticateAs('admin');
-            const id = await targetOf();
-            await post(`/users/${id}/place-purchase-hold`, bearer, {
-                until: new Date(Date.now() + 86_400_000).toISOString()
-            }).expect(200);
-            const answer = await post(`/users/${id}/lift-purchase-hold`, bearer);
-            return { answer, resource: `/users/${id}`, bearer, edit: EDITS.user };
-        }
-    },
-    {
         name: 'POST /examples/{id}/unarchive',
         run: async () => {
             const { bearer } = await authenticateAs('admin');
@@ -247,7 +232,6 @@ const CORE_DOORS: Door[] = [
 const CORE_DOOR_OPERATIONS: Record<string, string> = {
     'POST /users (a create)': 'createUser',
     'POST /users/{id}/assign-role': 'assignUserRole',
-    'POST /users/{id}/place-purchase-hold': 'placeUserPurchaseHold',
     'POST /users/{id}/deactivate': 'deactivateUserById',
     'POST /users/{id}/activate': 'activateUserById',
     'POST /users/{id}/restore': 'restoreUserById',
@@ -262,7 +246,6 @@ const CORE_DOOR_OPERATIONS: Record<string, string> = {
     'POST /locales/{locale}/activate': 'activateLocale',
     'POST /locales (a create)': 'createLocale',
     'POST /users/{id}/revoke-role': 'revokeUserRole',
-    'POST /users/{id}/lift-purchase-hold': 'liftUserPurchaseHold',
     'POST /examples/{id}/unarchive': 'unarchiveExample',
     'POST /account/email-change': 'requestEmailChange'
 };

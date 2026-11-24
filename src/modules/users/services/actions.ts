@@ -11,22 +11,18 @@ import type { Caller, UserActions } from '@types';
 import { heldRules } from '@kernel/ability';
 import { mayChangeAccount } from '@modules/access';
 import type { UserWire } from '../model';
-import { hasPurchaseHoldToClear } from './purchase-hold';
 
 /**
  * The part of an account {@link userActionsFor} reads: its identity and the facts its flags
  * depend on.
  */
-export type ActionsSubject = Pick<
-    UserWire,
-    'id' | 'active' | 'deletedAt' | 'purgeAt' | 'purchaseHold' | 'purchaseHoldFlaggedAt'
->;
+export type ActionsSubject = Pick<UserWire, 'id' | 'active' | 'deletedAt' | 'purgeAt'>;
 
 /**
  * Pure: no lookup, no I/O. The two lookups it needs (does the owner hold a staff role, what are the
  * caller's keys) are made once per request or per page by the caller of this function.
  *
- * Ban-class flags (hold, lift, activate, deactivate) all ride on `ban:User`: an inactive account is
+ * Ban-class flags (activate, deactivate) both ride on `ban:User`: an inactive account is
  * a ban today, and support keeps no `ban:User`.
  *
  * @param user - the account being described
@@ -63,8 +59,6 @@ export const userActionsFor = (
         hardDelete: mayDelete,
         // An owner-scheduled row past `purgeAt` waits only for the purge job: no restore.
         restore: mayDelete && deleted && !(user.purgeAt && user.purgeAt <= now),
-        placePurchaseHold: mayBan,
-        liftPurchaseHold: mayBan && hasPurchaseHoldToClear(user),
         activate: mayBan && !active,
         deactivate: mayBan && active
     };

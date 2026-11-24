@@ -70,7 +70,7 @@ const isObjectId = (value: unknown): value is { toHexString: () => string } =>
  *
  * Runs on the `toJSON` door only, after the model's own step, which still needs to see real dates
  * (it turns some into a shop-day). The lean/list door keeps its date objects: its readers call
- * `getTime()` on them (`users/services/purchase-hold.ts`).
+ * `getTime()` on them.
  *
  * @param value - a serialized document, or any value nested in one
  * @returns `value` itself, or the text it was when it was a date or an id

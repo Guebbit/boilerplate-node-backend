@@ -51,7 +51,7 @@ or not). When either direction has its own effect, guard, permission, audit row 
 is a pair of POST actions, `POST /x/{id}/<verb>` and `POST /x/{id}/<opposite>`, never a PUT/DELETE
 pair (Google [AIP-136](https://google.aip.dev/136): POST for a method with side effects):
 
-- `assign` / `unassign` a task, `place-purchase-hold` / `lift-purchase-hold` on a user, `assign-role` /
+- `assign` / `unassign` a task, `place` / `lift` a purchase hold on an account (`/purchase-holds/{userId}`), `assign-role` /
   `revoke-role` on a user (the staff role; naming a different role replaces it, the last write wins).
 - Each answers 200 and the resource. A repeat that finds the target state already reached is 409
   (`<RESOURCE>_ALREADY_<STATE>` or `<RESOURCE>_NOT_<STATE>`). No `Idempotency-Key`: the state
@@ -148,8 +148,8 @@ allowed", with 409 where Google says 400).
 - `POST /tasks/{id}/resolve` on a resolved task: `TASK_ALREADY_RESOLVED`; `mark-spam` on spam:
   `TASK_ALREADY_SPAM`; `reopen` on an open one: `TASK_ALREADY_OPEN`. A reopen that finds a newer
   open task on the same situation: `TASK_SUPERSEDED`, with the newer task's id in `details`.
-- `POST /users/{id}/lift-purchase-hold` on an account with no hold and no review flag:
-  `USER_PURCHASE_HOLD_NOT_SET`.
+- `POST /purchase-holds/{userId}/lift` on an account with no hold and no review flag:
+  `ORDER_PURCHASE_HOLD_NOT_SET`.
 - `POST /users/{id}/revoke-role` on an account with no staff role: `USER_ROLE_NOT_ASSIGNED`;
   `POST …/assign-role` naming the role it holds already: `USER_ROLE_ALREADY_ASSIGNED`. Both write and
   audit nothing.

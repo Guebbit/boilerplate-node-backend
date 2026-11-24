@@ -42,7 +42,9 @@ export const getAccount = (request: Request, response: Response): void => {
              * which `no-store` makes harmless.
              */
             setEtag(response, user);
-            successResponse<AccountView>(response, accountViewOf(user, authContext));
+            return accountViewOf(user, authContext).then((view) =>
+                successResponse<AccountView>(response, view)
+            );
         })
         .catch(catchAs(response, 'getAccount'));
 };

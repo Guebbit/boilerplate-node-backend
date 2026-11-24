@@ -19,13 +19,7 @@ import type { DomainEventMap, DomainEventMeta } from '@kernel/events';
 import { systemCallerContext } from '@kernel/permissions';
 import { fillPath, FRONTEND_LINK_RULES } from '@infrastructure/http/frontend-link';
 import { tasksAuditActions } from '../audit';
-import {
-    accountReviewOpening,
-    clear,
-    exportFailedOpening,
-    openKeyOf,
-    type SystemOpening
-} from '../domain';
+import { clear, exportFailedOpening, openKeyOf, type SystemOpening } from '../domain';
 import { TASK_OPENED, taskFactOf } from '../events';
 import type { TaskDocument } from '../model';
 import { taskRepository } from '../repository';
@@ -245,24 +239,6 @@ const userWork = (userId: string): string =>
 
 /** The event handlers `module.ts` subscribes; each takes `(payload)`, plus `meta` if it opens one. */
 export const systemTasks = {
-    /** `user.review_flagged`: an account to look at. */
-    onReviewFlagged: (payload: DomainEventMap['user.review_flagged'], meta: DomainEventMeta) =>
-        guarded('user.review_flagged', () =>
-            openSystemTask(
-                {
-                    ...accountReviewOpening(payload.userId, new Date()),
-                    work: userWork(payload.userId)
-                },
-                meta
-            )
-        ),
-
-    /** `user.review_cleared`: staff acted on the flag. */
-    onReviewCleared: (payload: DomainEventMap['user.review_cleared']) =>
-        guarded('user.review_cleared', () =>
-            clearSystemTasks([TaskKind.account_review], { type: 'user', id: payload.userId })
-        ),
-
     /** `account.export_failed`: a person is owed their file. */
     onExportFailed: (payload: DomainEventMap['account.export_failed'], meta: DomainEventMeta) =>
         guarded('account.export_failed', () =>

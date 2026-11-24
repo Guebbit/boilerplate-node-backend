@@ -27,7 +27,6 @@
     "tasks": {
         "task-kind": {
             "contact": "Contact message",
-            "account_review": "Account under review",
             "export_failed": "Data export failed"
         },
         "task-category": {

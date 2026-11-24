@@ -12,13 +12,13 @@ import type { AuthContext, OrderTimelineEntry } from '@types';
 import { GetOrderTimeline200Response } from '@api/schemas.zod';
 import { asAdmin } from '@tests/callers';
 import { readTimeline } from '../services/timeline';
-import type { OrderDocument } from '../model';
+import type { OrderDocument, PurchaseHoldDocument } from '../model';
 import type { UserDocument } from '@modules/users';
 import { isPreorder, resolveTaxRate, type ProductDocument } from '@modules/products';
 import { createUser } from '@modules/users/tests/factories';
 import { createProduct } from '@modules/products/tests/factories';
 import { orderRepository } from '../repository';
-import { orderModel } from '../model';
+import { orderModel, purchaseHoldModel } from '../model';
 import { toObjectId } from '@infrastructure/persistence/create-repository';
 import {
     makeOrder as buildOrder,
@@ -266,3 +266,25 @@ export const timelineOf = (orderId: string, typePrefix = ''): Promise<OrderTimel
  */
 export const lastOverrideOf = (orderId: string): Promise<OrderTimelineEntry | undefined> =>
     timelineOf(orderId).then((rows) => rows.findLast(({ type }) => type === 'status_overridden'));
+
+/** What a test may pin on an account's hold record: every stored field but the account itself. */
+export type PurchaseHoldOverrides = Partial<
+    Pick<
+        PurchaseHoldDocument,
+        'until' | 'reason' | 'note' | 'setBy' | 'setAt' | 'resetAt' | 'flaggedAt'
+    >
+>;
+
+/**
+ * Store an account's hold record as given: a pause, a review flag, the count's restart mark, or
+ * any mix. The stored shape, not a service call, so a test can start from a state no door makes
+ * (an ended hold the nightly sweep has not reduced yet, say).
+ *
+ * @param userId - the account the record is about
+ * @param fields - the stored fields to set
+ */
+export const createPurchaseHold = (
+    userId: string,
+    fields: PurchaseHoldOverrides = {}
+): Promise<PurchaseHoldDocument> =>
+    purchaseHoldModel.create({ userId: toObjectId(userId), ...fields });

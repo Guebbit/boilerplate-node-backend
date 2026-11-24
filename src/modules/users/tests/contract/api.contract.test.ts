@@ -69,18 +69,12 @@ describe('GET /users', () => {
         expect(items.find((item) => item.id === String(user._id))?.role).toBe('admin');
     });
 
-    it('lists a list item: no phone, website or pending address, and the hold as a flag only', async () => {
+    it('lists a list item: no phone, website or pending address', async () => {
         const { bearer } = await authenticateAs('admin');
         const held = await createUser({
             email: 'held@example.com',
             username: 'held',
-            website: 'https://held.example.com',
-            purchaseHold: {
-                until: new Date(Date.now() + 86_400_000),
-                reason: 'staff',
-                note: 'Chargeback pending',
-                setAt: new Date()
-            }
+            website: 'https://held.example.com'
         });
         await storePhone(String(held._id), '+390123456789');
 
@@ -88,32 +82,11 @@ describe('GET /users', () => {
 
         const items = response.body.items as Record<string, unknown>[];
         const item = items.find((candidate) => candidate.id === String(held._id));
-        expect(item).toMatchObject({ email: 'held@example.com', purchaseHeld: true });
+        expect(item).toMatchObject({ email: 'held@example.com' });
         expect(item).toHaveProperty('actions');
-        for (const hidden of ['phone', 'website', 'pendingEmail', 'purchaseHold']) {
+        for (const hidden of ['phone', 'website', 'pendingEmail']) {
             expect(item).not.toHaveProperty(hidden);
         }
-        expect(JSON.stringify(item)).not.toContain('Chargeback pending');
-    });
-
-    it('keeps the hold’s own details on the account read', async () => {
-        const { bearer } = await authenticateAs('admin');
-        const held = await createUser({
-            email: 'held2@example.com',
-            username: 'held2',
-            purchaseHold: {
-                until: new Date(Date.now() + 86_400_000),
-                reason: 'staff',
-                note: 'Chargeback pending',
-                setAt: new Date()
-            }
-        });
-
-        const response = await api()
-            .get(`/users/${String(held._id)}`)
-            .set('Authorization', bearer);
-
-        expect(response.body.purchaseHold).toMatchObject({ note: 'Chargeback pending' });
     });
 });
 
@@ -670,21 +643,6 @@ describe('POST /users/{id}/activate and /deactivate', () => {
     });
 });
 
-/** Lifting a hold that is not there is a conflict, not a second success. */
-describe('POST /users/{id}/lift-purchase-hold', () => {
-    it('answers 409 USER_PURCHASE_HOLD_NOT_SET for an account with nothing to lift', async () => {
-        const { bearer } = await authenticateAs('admin');
-        const user = await createUser();
-
-        const response = await api()
-            .post(`/users/${user.id}/lift-purchase-hold`)
-            .set('Authorization', bearer);
-
-        expect(response.status).toBe(409);
-        expect(response.body.errors[0].code).toBe('USER_PURCHASE_HOLD_NOT_SET');
-    });
-});
-
 describe('DELETE /users/{id}', () => {
     it('matches the contract for a soft delete', async () => {
         const { bearer } = await authenticateAs('admin');
@@ -819,22 +777,19 @@ const noActions = {
     delete: false,
     hardDelete: false,
     restore: false,
-    placePurchaseHold: false,
-    liftPurchaseHold: false,
     activate: false,
     deactivate: false
 };
 
 /**
- * What a caller who holds every user key gets on a live, active account with no hold: everything
- * but the moves that need another state (`restore`, `liftPurchaseHold`, `activate`).
+ * What a caller who holds every user key gets on a live, active account: everything
+ * but the moves that need another state (`restore`, `activate`).
  */
 const liveAccountActions = {
     ...noActions,
     update: true,
     delete: true,
     hardDelete: true,
-    placePurchaseHold: true,
     deactivate: true
 };
 
@@ -886,18 +841,6 @@ describe('GET /users — what the caller may do to each account', () => {
             'customer'
         );
         await createUser({ email: 'off@row.test', username: 'row-off', active: false }, 'customer');
-        await createUser(
-            {
-                email: 'held@row.test',
-                username: 'row-held',
-                purchaseHold: {
-                    until: new Date(Date.now() + 86_400_000),
-                    reason: 'staff',
-                    setAt: new Date()
-                }
-            },
-            'customer'
-        );
 
         const response = await api().get('/users?pageSize=50').set('Authorization', bearer);
         const byName = new Map(
@@ -910,7 +853,6 @@ describe('GET /users — what the caller may do to each account', () => {
 
         expect(byName.get('row-gone')).toMatchObject({ delete: false, restore: true });
         expect(byName.get('row-off')).toMatchObject({ activate: true, deactivate: false });
-        expect(byName.get('row-held')).toMatchObject({ liftPurchaseHold: true });
     });
 
     it('carries the same answer on the single read and on a write’s response', async () => {

@@ -31,12 +31,12 @@ const mailQueued = () =>
 
 import { createUser, eraseAsScheduled } from '@modules/users/tests/factories';
 import { countersOf, createProduct } from '@modules/products/tests/factories';
-import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
+import { createOrder, createPurchaseHold, toOrderItem } from '@modules/orders/tests/factories';
 import { cartService } from '@modules/cart/services';
 import { cartRepository } from '@modules/cart/repository';
 import { addressService } from '@modules/addresses';
 import { userService } from '@modules/users';
-import { takeAutomaticPurchaseHold } from '@modules/users/friends/orders';
+import { orderService } from '@modules/orders';
 import { callerContextAs } from '@tests/callers';
 import { asCustomer, testCallerContext } from '@tests/callers';
 import { registerModules } from '@kernel/registry';
@@ -127,7 +127,7 @@ const onHoldAtTheCap = async () => {
         status: 'pending',
         paymentMethod: 'card'
     });
-    await userService.setPurchaseHold(
+    await orderService.setPurchaseHold(
         user.id,
         { until: new Date(Date.now() + 86_400_000) },
         callerContextAs('moderator')
@@ -1596,7 +1596,7 @@ describe('orderConfirm — paymentMethod', () => {
         it('refuses checkout with the end date, the reason and the note, and writes nothing', async () => {
             const user = await buyerReadyToCheckOut();
             const until = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-            await userService.setPurchaseHold(
+            await orderService.setPurchaseHold(
                 user.id,
                 { until, note: 'Please write to us about your recent orders.' },
                 callerContextAs('moderator')
@@ -1620,12 +1620,11 @@ describe('orderConfirm — paymentMethod', () => {
 
         it('answers an automatic hold without a note', async () => {
             const user = await buyerReadyToCheckOut();
-            await takeAutomaticPurchaseHold(
-                user.id,
-                new Date(Date.now() + 24 * 60 * 60 * 1000),
-                testCallerContext,
-                { cancelCount: 3, windowDays: 7 }
-            );
+            await createPurchaseHold(user.id, {
+                until: new Date(Date.now() + 24 * 60 * 60 * 1000),
+                reason: 'repeated_cancellations',
+                setAt: new Date()
+            });
 
             const result = await cartService.orderConfirm(user.id, testCallerContext, undefined);
 
@@ -1637,12 +1636,11 @@ describe('orderConfirm — paymentMethod', () => {
         });
 
         it('lets checkout through once the hold has ended', async () => {
-            const user = await createUser({
-                purchaseHold: {
-                    until: new Date(Date.now() - 1000),
-                    reason: 'staff',
-                    setAt: new Date(Date.now() - 86_400_000)
-                }
+            const user = await createUser();
+            await createPurchaseHold(user.id, {
+                until: new Date(Date.now() - 1000),
+                reason: 'staff',
+                setAt: new Date(Date.now() - 86_400_000)
             });
             await giveUserAnAddress(user.id);
             const product = await createProduct();
@@ -1656,12 +1654,12 @@ describe('orderConfirm — paymentMethod', () => {
 
         it('lets checkout through once staff lift the hold', async () => {
             const user = await buyerReadyToCheckOut();
-            await userService.setPurchaseHold(
+            await orderService.setPurchaseHold(
                 user.id,
                 { until: new Date(Date.now() + 86_400_000) },
                 callerContextAs('moderator')
             );
-            await userService.liftPurchaseHold(user.id, callerContextAs('moderator'));
+            await orderService.liftPurchaseHold(user.id, callerContextAs('moderator'));
 
             const result = await cartService.orderConfirm(user.id, testCallerContext, undefined);
 

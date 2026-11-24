@@ -126,7 +126,7 @@ describe('a purchase hold placed', () => {
         const italian = mails.find(([envelope]) => envelope.to === 'mod@example.com');
         expect(italian?.[2]).toMatchObject({
             locale: 'it',
-            link: expect.stringContaining('/it/users/64b7f1a2c3d4e5f607182930')
+            link: expect.stringContaining('/it/sales/held-accounts')
         });
         expect(JSON.stringify(mails.map((call) => call[2]))).not.toContain('buyer@');
     });

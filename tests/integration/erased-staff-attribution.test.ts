@@ -8,6 +8,9 @@ import { setupTestDb } from '@tests/setup-test-db';
 import { registerModules } from '@kernel/registry';
 import accountModule from '@modules/account/module';
 import usersModule from '@modules/users/module';
+import ordersModule from '@modules/orders/module';
+import { purchaseHoldRepository } from '@modules/orders/repository';
+import { createPurchaseHold } from '@modules/orders/tests/factories';
 import { TEST_TENANT_ID } from '@tests/callers';
 import { resetDomainEvents } from '@kernel/events';
 import webhooksModule from '@modules/webhooks/module';
@@ -16,12 +19,12 @@ import { webhookSubscriptionRepository } from '@modules/webhooks/repository';
 import { mintRingSecret } from '@modules/webhooks/secrets';
 import { translationRepository } from '@modules/locales/repository';
 import { TranslationOrigin } from '@types';
-import { createUser, eraseAsScheduled, userRepository } from '@modules/users/tests/factories';
+import { createUser, eraseAsScheduled } from '@modules/users/tests/factories';
 
 setupTestDb();
 
 beforeEach(() => {
-    registerModules([accountModule, usersModule, webhooksModule, localesModule]);
+    registerModules([accountModule, usersModule, ordersModule, webhooksModule, localesModule]);
 });
 
 afterEach(() => resetDomainEvents());
@@ -65,20 +68,18 @@ describe('erasing a staff account', () => {
 
     it('leaves the hold it placed on a buyer in force, without the name', async () => {
         const staff = await createUser({ email: 'moderator@example.com' }, 'manager');
-        const buyer = await createUser({
-            email: 'buyer@example.com',
-            purchaseHold: {
-                until: new Date(Date.now() + 86_400_000),
-                reason: 'staff',
-                setBy: staff.id,
-                setAt: new Date()
-            }
+        const buyer = await createUser({ email: 'buyer@example.com' });
+        await createPurchaseHold(buyer.id, {
+            until: new Date(Date.now() + 86_400_000),
+            reason: 'staff',
+            setBy: staff.id,
+            setAt: new Date()
         });
 
         await eraseAsScheduled(staff);
 
-        const kept = await userRepository.findById(buyer.id);
-        expect(kept?.purchaseHold?.reason).toBe('staff');
-        expect(kept?.purchaseHold?.setBy).toBeUndefined();
+        const kept = await purchaseHoldRepository.findByUserId(buyer.id);
+        expect(kept?.reason).toBe('staff');
+        expect(kept?.setBy).toBeUndefined();
     });
 });

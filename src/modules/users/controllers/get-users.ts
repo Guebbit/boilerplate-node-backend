@@ -6,7 +6,6 @@
  * @see docs/modules/users.md#the-list-row
  */
 
-import { z } from 'zod';
 import { SearchUsersBody } from '@api/schemas.zod';
 import { userService } from '../services';
 import { callerContextOf } from '@infrastructure/http/request';
@@ -25,10 +24,7 @@ const searchUsersQuerySchema = SearchUsersBody.extend({
     page: pageSchema,
     pageSize: pageSizeSchema,
     active: optionalBooleanSchema,
-    deleted: optionalBooleanSchema,
-    /** `true` only, as the contract says: there is no "not held" list, so `false` is a 422. */
-    purchaseHold: optionalBooleanSchema.pipe(z.literal(true).optional()),
-    purchaseHoldReview: optionalBooleanSchema.pipe(z.literal(true).optional())
+    deleted: optionalBooleanSchema
 });
 
 /**

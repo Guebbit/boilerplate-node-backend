@@ -42,6 +42,7 @@ staffPages:
     order: orders/{id}
     inventory: inventory
     salesPayments: sales/payments
+    heldAccounts: sales/held-accounts
     # The eleven summary rows ("{n} things need you"): each opens the list filtered to what it counts.
     # The query keys are the ones the list's own URL state reads. The bell and the digest mail share
     # these, so the two cannot drift. Some rows open a list wider than the count (`unshipped`: every age).

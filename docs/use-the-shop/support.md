@@ -283,8 +283,8 @@ gets an email with a link to write to you. Paying an order they already have, ca
 and their own data rights all still work.
 
 Support **cannot lift it**: that is the [moderator's](./moderator.md) permission. Pass the case
-on with the customer's address and what they told you; the moderator checks the account (it shows as
-"Needs review") and lifts the pause or keeps it. Tell the customer a person will look at it, and that
+on with the customer's address and what they told you; the moderator checks the account (it shows in
+**Held accounts**, which you can read too, as "Needs review") and lifts the pause or keeps it. Tell the customer a person will look at it, and that
 it ends by itself within seven days at the latest. They may also object to it (GDPR Art. 21): say so in
 the same task.
 → [Orders](../modules/orders.md#the-purchase-hold)

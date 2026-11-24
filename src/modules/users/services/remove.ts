@@ -55,8 +55,6 @@ const runErasureCascade = async (
     // Jobs held while the broker was down keep an address, never an id: no eraser can find them.
     const heldJobs = await removeHeldJobs(addressesOf(subject), session);
     deferred.push(heldJobs.discardAttachments);
-    // A hold this account placed on someone else keeps its force but loses the name.
-    await userRepository.forgetHoldSetter(user.id, session);
     await userRepository.deleteOne(user, session);
     /**
      * Committed with the erasure, so the third-party deletion exists exactly when the erasure

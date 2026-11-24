@@ -484,7 +484,7 @@ components:
         TaskKind:
             type: string
             x-enum-from: TaskKind
-            enum: [contact, account_review, export_failed]
+            enum: [contact, export_failed]
 
         # How a closed task was closed: by a person, by the situation clearing itself, or as spam.
         TaskResolution:

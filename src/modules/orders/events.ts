@@ -25,5 +25,13 @@ export const ORDER_BILLING_CORRECTED = 'order.billing_corrected' satisfies Domai
 /** See the `order.redacted` channel in `asyncapi.domain-events.yaml`. */
 export const ORDER_REDACTED = 'order.redacted' satisfies DomainEventName;
 
+/** See the `purchase_hold.review_flagged` channel in `asyncapi.domain-events.yaml`. */
+export const PURCHASE_HOLD_REVIEW_FLAGGED =
+    'purchase_hold.review_flagged' satisfies DomainEventName;
+
+/** See the `purchase_hold.review_cleared` channel in `asyncapi.domain-events.yaml`. */
+export const PURCHASE_HOLD_REVIEW_CLEARED =
+    'purchase_hold.review_cleared' satisfies DomainEventName;
+
 /** See the `order.purchase_hold_placed` channel in `asyncapi.domain-events.yaml`. */
 export const ORDER_PURCHASE_HOLD_PLACED = 'order.purchase_hold_placed' satisfies DomainEventName;

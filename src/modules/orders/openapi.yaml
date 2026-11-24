@@ -24,6 +24,8 @@ x-error-codes:
     ORDER_BILLING_LOCKED: { status: 409, description: 'The order''s billing address cannot be corrected: retention already erased the order''s personal data (`reap:orders`), and the route would write it back.' }
     ORDER_SHIP_TO_COUNTRY_NOT_SUPPORTED: { status: 422, description: 'The corrected shipping address names a country outside the shop''s ship-to list (`Shop.shipToCountries`), the list checkout refuses by; VAT is charged at the shop''s own rates.' }
     ORDER_OVERRIDE_AWAITING_STOCK: { status: 409, description: 'The order still has units awaiting stock; overriding it forward to `shipped` or `delivered` would ship goods the stock ledger never counted out.' }
+    ORDER_PURCHASE_HOLD_ALREADY_SET: { status: 409, description: 'The account already holds a staff purchase hold with this end date and note, so placing it again changes nothing.' }
+    ORDER_PURCHASE_HOLD_NOT_SET: { status: 409, description: 'The account has no purchase hold and no review flag, so there is nothing to lift.' }
 
 # This module's section of the account data export (`POST /account/export`): the bundler
 # adds it to `AccountExportResponse`. Removing the module removes the section.
@@ -41,6 +43,11 @@ x-personal-data:
             type: array
             items:
                 $ref: '#/components/schemas/OrderTimelineExportEntry'
+    # The pause on the account's checkout and whether the shop flagged it for review. Who placed
+    # a hold is not in it: the audit row names them.
+    purchaseHold:
+        schema:
+            $ref: '#/components/schemas/PurchaseHoldStanding'
 
 paths:
     /orders:
@@ -757,6 +764,120 @@ paths:
                 '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
                 '409': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Conflict' }
                 '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+
+    # A protective pause on checkout for one account: placed by hand here, or by the shop after
+    # repeated buyer cancellations. Placing and lifting need `update:PurchaseHold`, the list `read:PurchaseHold`. A hold never blocks
+    # paying an existing order, cancelling, a withdrawal, a return or the account's own data rights.
+    /purchase-holds:
+        get:
+            x-cache: private-no-cache
+            tags: [Orders]
+            summary: List held accounts (paginated)
+            description: >-
+                The accounts the shop paused or flagged: each row names the account, its hold while one
+                is in force and the review flag. Newest first. `held=true` lists only the accounts under a
+                hold right now; `review=true` only the ones the shop's rule flagged for review that no
+                staff member has acted on yet, whether or not a hold is still running. Both combine.
+            operationId: listPurchaseHolds
+            security:
+                - bearerAuth: ['read:PurchaseHold']
+                - apiKeyAuth: ['read:PurchaseHold']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageParam'
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageSizeParam'
+                - name: held
+                  in: query
+                  description: >-
+                      `true` lists only the accounts under a purchase hold right now; absent lists
+                      every account with a hold record. There is no `false`: a lifted or expired hold
+                      is not a state to search for.
+                  schema:
+                      type: boolean
+                      enum: [true]
+                - name: review
+                  in: query
+                  description: >-
+                      `true` lists only the accounts flagged for review that no staff member has acted
+                      on yet. Absent lists every account with a hold record. There is no `false`.
+                  schema:
+                      type: boolean
+                      enum: [true]
+            responses:
+                '200':
+                    description: One page of held accounts
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/HeldAccountsResponse'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+    /purchase-holds/{userId}/place:
+        post:
+            tags: [Orders]
+            summary: Place a purchase hold on an account
+            description: >-
+                Replaces any hold the account has with a manual one ending at `until`. Checkout then
+                answers 409 `CART_PURCHASE_HOLD` until that instant, or until `lift` ends it. Clears the
+                account's review flag: placing a hold is acting on it. Placing the staff hold already in
+                force, with the same `until` and the same `note`, answers 409
+                `ORDER_PURCHASE_HOLD_ALREADY_SET` and writes, mails and audits nothing; any other body
+                replaces the hold. Audited as `admin.order.purchase_hold_set`.
+            operationId: placePurchaseHold
+            x-error-codes:
+                '409': [ORDER_PURCHASE_HOLD_ALREADY_SET]
+            security:
+                - bearerAuth: ['update:PurchaseHold']
+                - apiKeyAuth: ['update:PurchaseHold']
+            parameters:
+                - $ref: '#/components/parameters/PurchaseHoldUserIdPathParam'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/PlacePurchaseHoldRequest'
+            responses:
+                '200':
+                    description: The account, now holding the hold
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/HeldAccount'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+                '409': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Conflict' }
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+    /purchase-holds/{userId}/lift:
+        post:
+            tags: [Orders]
+            summary: Lift an account's purchase hold
+            description: >-
+                Ends the hold now and restarts the count of cancellations from this moment, so the
+                cancellations that caused an automatic hold never trigger another. A staff review is
+                exactly this call, and it clears the account's review flag. An account with neither a
+                hold nor a review flag answers 409 `ORDER_PURCHASE_HOLD_NOT_SET`. Audited as
+                `admin.order.purchase_hold_lifted` (`inForce` says whether the hold was still running).
+            operationId: liftPurchaseHold
+            x-error-codes:
+                '409': [ORDER_PURCHASE_HOLD_NOT_SET]
+            security:
+                - bearerAuth: ['update:PurchaseHold']
+                - apiKeyAuth: ['update:PurchaseHold']
+            parameters:
+                - $ref: '#/components/parameters/PurchaseHoldUserIdPathParam'
+            responses:
+                '200':
+                    description: The account, with no hold
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/HeldAccount'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+                '409': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Conflict' }
 
 components:
     schemas:
@@ -3149,6 +3270,103 @@ components:
                     type: string
                     format: date-time
 
+        # A protective pause on checkout, set by staff or by the shop after repeated cancellations.
+        # It never blocks paying an existing order, cancelling, a withdrawal or a return, and never
+        # the account's own data rights. `note` is written to be read by the buyer.
+        PurchaseHold:
+            type: object
+            additionalProperties: false
+            required: [until, reason, setAt]
+            properties:
+                until:
+                    type: string
+                    format: date-time
+                    description: >-
+                        When checkout opens again without anyone acting. For `repeated_cancellations`
+                        it is the instant the counted cancellations fall back under the limit, so
+                        the oldest one counted plus the window, but at most 7 days after the hold
+                        was placed; staff can lift it earlier. A `staff` hold has no maximum.
+                reason:
+                    type: string
+                    enum: [repeated_cancellations, staff]
+                note:
+                    type: string
+                    maxLength: 500
+                    description: Staff text shown to the buyer with the refusal. Absent on an automatic hold.
+                setAt:
+                    type: string
+                    format: date-time
+
+        # What the shop holds about one account's checkout: the pause while one is in force, and the
+        # review flag. The data export's `purchaseHold` section, and the part of a held account's row
+        # that is not its identity.
+        PurchaseHoldStanding:
+            type: object
+            additionalProperties: false
+            properties:
+                hold:
+                    $ref: '#/components/schemas/PurchaseHold'
+                flaggedAt:
+                    type: string
+                    format: date-time
+                    description: >-
+                        When the shop's rule flagged this account for staff review after repeated
+                        cancellations. It stays until a staff member sets or lifts a hold, even after
+                        the automatic hold ended by itself.
+
+        # One row of the staff list, and what `place` and `lift` answer: the account's identity beside
+        # its standing, so a screen needs no second read to say whose it is.
+        HeldAccount:
+            type: object
+            additionalProperties: false
+            required: [userId, email, username]
+            properties:
+                userId:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
+                email:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Email'
+                username:
+                    type: string
+                hold:
+                    $ref: '#/components/schemas/PurchaseHold'
+                flaggedAt:
+                    type: string
+                    format: date-time
+                    description: >-
+                        When the shop's rule flagged this account for staff review. Absent once staff set
+                        or lift a hold.
+
+        HeldAccountsResponse:
+            type: object
+            additionalProperties: false
+            required: [items, meta]
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/HeldAccount'
+                meta:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/PaginationMeta'
+
+        # `POST /purchase-holds/{userId}/place`. A manual hold carries its own end date; it never stores a
+        # reason code, the server stamps `staff`.
+        PlacePurchaseHoldRequest:
+            type: object
+            additionalProperties: false
+            required: [until]
+            properties:
+                until:
+                    type: string
+                    format: date-time
+                    description: When checkout opens again. Must be in the future.
+                note:
+                    type: string
+                    maxLength: 500
+                    minLength: 1
+                    description: >-
+                        Shown to the buyer with the refusal, so write it as if they read it
+                        (GDPR Art. 22(3): the reason and how to contest it).
+
     parameters:
         # Shared by every module that acts on one of an order's `{orderId}` routes (`dependsOn: orders`);
         # each use restates its own `description` beside the `$ref` (OpenAPI 3.1 allows it).
@@ -3186,3 +3404,11 @@ components:
             required: false
             schema:
                 $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
+
+        PurchaseHoldUserIdPathParam:
+            name: userId
+            in: path
+            required: true
+            schema:
+                $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
+            description: The account whose checkout is paused
