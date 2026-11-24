@@ -96,6 +96,40 @@ export const SCRIPTED_RATE_LIMITS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Budgets the LIVE run's specs read for real, so the live entry leaves them at the deployment's own
+ * value. The rest of {@link SCRIPTED_RATE_LIMITS} is raised, because the shop is now built inside
+ * the serving process and its limiters read their budgets once, at import.
+ *
+ *   NODE_SUBMISSION_RATE_LIMIT_MAX, _EMAIL_MAX, _BLOCK_MAX
+ *       vi3-a-guest-writes-to-the-shop: the sixth contact message must be refused by the real budget
+ *       (the demo run stubs the 429; a live run has no stub).
+ *   NODE_MFA_SEND_MAX, NODE_MFA_ACCOUNT_SEND_MAX
+ *       ac16-two-factor-awkward-edges and ac24-someone-is-guessing-my-codes: both sign in to an
+ *       emailed challenge over and over and read the real limit of the codes it may send.
+ *
+ * `NODE_MFA_CHALLENGE_MAX` (the same two specs' guess limit) is not raised in the first place.
+ * A new live spec that asserts a real 429 adds its budget here, with its name.
+ */
+export const LIVE_SPEC_BUDGETS: readonly string[] = [
+    'NODE_SUBMISSION_RATE_LIMIT_MAX',
+    'NODE_SUBMISSION_RATE_LIMIT_EMAIL_MAX',
+    'NODE_SUBMISSION_RATE_LIMIT_BLOCK_MAX',
+    'NODE_MFA_SEND_MAX',
+    'NODE_MFA_ACCOUNT_SEND_MAX'
+];
+
+/**
+ * What the live entry raises: every budget of {@link SCRIPTED_RATE_LIMITS} but {@link LIVE_SPEC_BUDGETS}.
+ * Without {@link PRIVATE_COUNTERS}: a live run's counters stay in its Redis, where a restore clears them.
+ */
+export const LIVE_RATE_LIMITS: Readonly<Record<string, string>> = Object.fromEntries(
+    RAISED_RATE_LIMIT_ENV_VARS.filter((key) => !LIVE_SPEC_BUDGETS.includes(key)).map((key) => [
+        key,
+        SCRIPTED_MAX
+    ])
+);
+
+/**
  * Bank transfer at checkout, which `GET /payments/methods` offers only where a deployment names
  * both of the first two — and the `shop` scenario's `order.awaitingTransfer` guarantee needs it offered.
  *

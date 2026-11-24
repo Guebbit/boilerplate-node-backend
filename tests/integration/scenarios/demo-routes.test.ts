@@ -11,6 +11,7 @@ import request from 'supertest';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api } from '@tests/http';
 import { emptyFileSandbox } from '@tests/file-sandbox';
+import { setEnvironment } from '@tests/environment';
 import { installDemo } from '@scenarios/support/demo';
 import { resolveJobs } from '@kernel/registry';
 import { enabledModules } from '../../../src/modules';
@@ -136,6 +137,17 @@ describe('POST /__test/restore', () => {
         expect(response.body.errors[0].message).toContain('not-a-real-scenario');
     });
 
+    it('reads an empty scenario name as the default, not as an unknown one', async () => {
+        const app = drivableApp();
+
+        const response = await request(app).post('/__test/restore').send({ scenario: '' });
+
+        expect(response.status).toBe(204);
+        await expect(request(app).get('/__test/scenario')).resolves.toMatchObject({
+            body: { scenario: 'shop' }
+        });
+    }, 120_000);
+
     it('defaults to the shop scenario on an empty body', async () => {
         const response = await request(drivableApp()).post('/__test/restore').send({});
 
@@ -153,7 +165,8 @@ describe('POST /__test/restore', () => {
 
         expect(response.status).toBe(500);
 
-        const emails = await request(app).get('/__test/emails');
+        setEnvironment({ NODE_MAIL_TRANSPORT: 'outbox' });
+        const emails = await request(testApp()).get('/__test/emails');
         expect(emails.body).toEqual({ emails: [] });
     });
 });
@@ -315,10 +328,20 @@ describe('POST /__test/payments/dispute', () => {
 
 describe('GET /__test/emails', () => {
     it('answers the outbox as JSON, empty on a freshly reset one', async () => {
+        setEnvironment({ NODE_MAIL_TRANSPORT: 'outbox' });
+
         const response = await request(testApp()).get('/__test/emails');
 
         expect(response.status).toBe(200);
         expect(response.body).toEqual({ emails: [] });
+    });
+
+    it('is absent when the mail goes by SMTP, so a live run cannot read "nothing was sent"', async () => {
+        setEnvironment({ NODE_MAIL_TRANSPORT: 'smtp' });
+
+        const response = await request(testApp()).get('/__test/emails');
+
+        expect(response.status).toBe(404);
     });
 });
 

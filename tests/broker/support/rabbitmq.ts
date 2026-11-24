@@ -29,6 +29,8 @@ export interface TestRabbitMq {
     url: string;
     /** The vhost name (unencoded). */
     vhost: string;
+    /** The management API's origin with credentials (`http://guest:guest@127.0.0.1:15672`). */
+    managementUrl: string;
     /** Management API calls against this broker's vhost-scoped resources. */
     management: ManagementApi;
     /** Deletes the vhost, then removes the container when this run started one. */
@@ -211,6 +213,7 @@ export const startRabbitMq = (): Promise<TestRabbitMq> => {
                 return {
                     url: scoped.href,
                     vhost,
+                    managementUrl: management.href.replace(/\/$/, ''),
                     management: managementFor(management, vhost),
                     stop: () =>
                         call(management, `/vhosts/${encodeURIComponent(vhost)}`, {

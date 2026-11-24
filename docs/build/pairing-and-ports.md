@@ -165,9 +165,11 @@ profile's `GET /__test/scenario` answers with every seeded login, and the fronte
 of its own. Override a
 password here and the paired suite follows on its next run, with nothing to edit on the other side.
 
-The live profile has no such route — a real deployment mounts no `/__test/*` — so it gets the same
-answer as a file: `scenario:apply --describe-to=<file>` writes exactly what the route serves, and
-the frontend's `LIVE_RESET_COMMAND` carries a `{describeTo}` placeholder for it.
+A deployed backend mounts no `/__test/*`; only the `scenarios/` entries do. The live e2e entry
+(`npm run e2e:live`) is one of them, so the frontend's `LIVE_RESET_COMMAND` asks it the same two
+questions the demo is asked (`POST /__test/restore`, then `GET /__test/scenario`) and writes the
+answer to `{describeTo}`. The antibot run keeps the old path: `scenario:apply --describe-to=<file>`
+writes exactly what the route serves.
 
 See [Demo profile](./demo-profile.md#how-a-scenario-is-built).
 

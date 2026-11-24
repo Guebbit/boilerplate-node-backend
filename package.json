@@ -12,6 +12,7 @@
         "dev:worker:docker": "nodemon --legacy-watch --watch src --ext ts --exec 'tsx src/worker.ts'",
         "start": "node --import tsx src/main.ts",
         "e2e:serve": "cross-env NODE_E2E_RUN=1 tsx src/main.ts",
+        "e2e:live": "cross-env NODE_E2E_RUN=1 tsx scenarios/run-live.ts",
         "e2e:worker": "cross-env NODE_E2E_RUN=1 tsx src/worker.ts",
         "e2e:worker:heavy": "cross-env NODE_E2E_RUN=1 NODE_WORKER_ROLE=heavy NODE_WORKER_PORT=3011 tsx src/worker.ts",
         "demo": "tsx scenarios/run-server.ts",
