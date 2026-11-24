@@ -25,7 +25,7 @@ const PAGES = FRONTEND_LINK_RULES.staffPages;
 export const SHOP_STAFF_ROUTES = {
     /** Abuse defence: a bot or a loop is placing and cancelling orders; a person steps in soon. */
     'shop-tasks.staff.purchase-hold-placed': {
-        sets: ['UserBanning'],
+        sets: ['PurchaseHoldManagement'],
         email: 'now',
         severity: NotificationSeverity.warning
     },

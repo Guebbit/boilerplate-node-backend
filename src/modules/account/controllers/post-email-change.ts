@@ -31,7 +31,9 @@ export const postEmailChange = (request: Request, response: Response) => {
             if (refused(response, result)) return;
             // Answers what `GET /account` would, with the account's new tag (RFC 9110 §8.8.3).
             answerAsResource(response, result.data, '/account');
-            successResponse<AccountView>(response, accountViewOf(result.data, authContext));
+            return accountViewOf(result.data, authContext).then((view) =>
+                successResponse<AccountView>(response, view)
+            );
         })
         .catch(catchAs(response, 'postEmailChange'));
 };

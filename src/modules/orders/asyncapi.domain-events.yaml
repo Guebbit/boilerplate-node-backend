@@ -104,11 +104,30 @@ channels:
         description:
             The shop's cancellation rule paused a buyer's checkout (`./services/purchase-hold.ts`),
             emitted once per hold actually taken — a redelivered cancel finds the hold already there
-            and says nothing. `notifications` turns it into a work notice for the staff who can ban.
+            and says nothing. `shop-tasks` turns it into a work notice for the staff who can place a hold.
         x-transport: in-process
         messages:
             OrderPurchaseHoldPlacedDomainEvent:
                 $ref: '#/components/messages/OrderPurchaseHoldPlacedDomainEvent'
+    domain.purchase_hold.review_flagged:
+        address: purchase_hold.review_flagged
+        description: The shop's rule flagged an account for staff review without pausing it (paid
+            cancellations over the limit), committed with the flag. Emitted once per flag set; the
+            automatic hold has its own staff notice and is not announced here. `shop-tasks` opens
+            the review task from it.
+        x-transport: outbox
+        messages:
+            PurchaseHoldReviewFlaggedDomainEvent:
+                $ref: '#/components/messages/PurchaseHoldReviewFlaggedDomainEvent'
+    domain.purchase_hold.review_cleared:
+        address: purchase_hold.review_cleared
+        description:
+            "Staff acted on an account's review flag: they placed a hold or lifted it. Committed
+            with the save. `shop-tasks` closes the review task from it."
+        x-transport: outbox
+        messages:
+            PurchaseHoldReviewClearedDomainEvent:
+                $ref: '#/components/messages/PurchaseHoldReviewClearedDomainEvent'
 operations:
     domainOrderCanceled:
         action: send
@@ -161,6 +180,22 @@ operations:
         summary: The shop's cancellation rule paused a buyer's checkout.
         messages:
             - $ref: '#/channels/domain.order.purchase_hold_placed/messages/OrderPurchaseHoldPlacedDomainEvent'
+    domainPurchaseHoldReviewFlagged:
+        action: send
+        channel:
+            $ref: '#/channels/domain.purchase_hold.review_flagged'
+        summary:
+            The shop's rule flagged an account for staff review without pausing it (paid cancellations
+            over the limit), committed with the flag.
+        messages:
+            - $ref: '#/channels/domain.purchase_hold.review_flagged/messages/PurchaseHoldReviewFlaggedDomainEvent'
+    domainPurchaseHoldReviewCleared:
+        action: send
+        channel:
+            $ref: '#/channels/domain.purchase_hold.review_cleared'
+        summary: "Staff acted on an account's review flag: they placed a hold or lifted it."
+        messages:
+            - $ref: '#/channels/domain.purchase_hold.review_cleared/messages/PurchaseHoldReviewClearedDomainEvent'
 components:
     messages:
         OrderCanceledDomainEvent:
@@ -198,6 +233,16 @@ components:
             title: Order purchase hold placed
             payload:
                 $ref: '#/components/schemas/OrderPurchaseHoldPlacedDomainEventPayload'
+        PurchaseHoldReviewFlaggedDomainEvent:
+            name: PurchaseHoldReviewFlaggedDomainEvent
+            title: Purchase hold review flagged
+            payload:
+                $ref: '#/components/schemas/PurchaseHoldReviewFlaggedDomainEventPayload'
+        PurchaseHoldReviewClearedDomainEvent:
+            name: PurchaseHoldReviewClearedDomainEvent
+            title: Purchase hold review cleared
+            payload:
+                $ref: '#/components/schemas/PurchaseHoldReviewClearedDomainEventPayload'
     schemas:
         OrderCanceledDomainEventPayload:
             type: object
@@ -300,4 +345,20 @@ components:
                 until:
                     type: string
                     description: ISO instant the pause ends by itself.
+            additionalProperties: false
+        PurchaseHoldReviewFlaggedDomainEventPayload:
+            type: object
+            required:
+                - userId
+            properties:
+                userId:
+                    type: string
+            additionalProperties: false
+        PurchaseHoldReviewClearedDomainEventPayload:
+            type: object
+            required:
+                - userId
+            properties:
+                userId:
+                    type: string
             additionalProperties: false

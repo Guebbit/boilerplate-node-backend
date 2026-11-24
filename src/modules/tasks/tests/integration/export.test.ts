@@ -152,8 +152,8 @@ describe('the systemTasks section of an export', () => {
     it('is empty, never absent, and leaves another account’s tasks out', async () => {
         await taskRepository.create({
             source: TaskSource.system,
-            kind: TaskKind.account_review,
-            routeSet: 'UserBanning',
+            kind: TaskKind.export_failed,
+            routeSet: 'UserErasure',
             subject: 'x',
             message: 'y',
             subjectId: new Types.ObjectId(OTHER_ACCOUNT_ID)

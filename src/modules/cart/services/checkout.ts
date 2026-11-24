@@ -97,7 +97,7 @@ type PreflightOutcome<T> = ({ ok: true } & T) | { ok: false; reject: ResponseRej
  * asked rather than re-checked here, so the two can never disagree about what this deployment
  * offers.
  *
- * A purchase hold is checked first (`users` owns it): a protective pause after repeated
+ * A purchase hold is checked first (`orders` owns it): a protective pause after repeated
  * cancellations, or one staff set. It closes checkout only; paying an existing order is another door.
  *
  * The open-order cap is checked here too, for EVERY method: each unpaid order holds stock, so this
@@ -129,7 +129,7 @@ const resolvePaymentMethod = async (
             ])
         };
 
-    const hold = await userService.purchaseHoldOf(userId);
+    const hold = await orderService.purchaseHoldOf(userId);
     if (hold)
         return {
             ok: false,

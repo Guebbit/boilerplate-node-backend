@@ -33,6 +33,7 @@
     },
     "tasks": {
         "task-kind": {
+            "account_review": "Account under review",
             "manual_refund_owed": "Refund owed by hand",
             "refund_refused": "Refund refused",
             "amount_mismatch": "Payment amount mismatch",

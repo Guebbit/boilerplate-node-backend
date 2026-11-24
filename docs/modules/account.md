@@ -188,6 +188,17 @@ caller may assign through the user writes. The list comes from `grantableRoles` 
 picker built from it offers exactly what the write accepts. Like the rules, it has no authority:
 the write is re-checked.
 
+## What other modules add to the answer {#account-view-socket}
+
+The account answer is the one place a client learns about the person it is signed in as, and
+some of what it needs is another module's: today the purchase hold a buyer is under, from
+[`orders`](./orders.md#the-purchase-hold). A module declares `accountView(userId)` on its manifest
+(`kernel/registry.ts`, beside `publicConfig`) and returns only the members its own
+`openapi.root.yaml` adds to `AccountView`; `account` collects every enabled module's answer in
+`onRegistered` (`session/account-view.ts`) and merges it into `GET /account`, the email-change
+answer and the three sign-in answers, without importing the module. A build without the module
+neither answers nor declares the members. It costs one read per module per answer.
+
 ## Terms version {#terms-version}
 
 `NODE_TERMS_VERSION` and `termsVersion()` belong here, with the consent record signup writes: the

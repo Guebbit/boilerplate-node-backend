@@ -1149,3 +1149,39 @@ describe('two disputes on one payment', () => {
         ]);
     });
 });
+
+describe('an account the shop flagged for review', () => {
+    /** The account under review: an id the system reads back as an ObjectId. */
+    const FLAGGED = new Types.ObjectId().toString();
+
+    it('opens a to-do for the staff who place holds, about the account, on purchase_hold.review_flagged', async () => {
+        await emitDomainEvent(
+            'purchase_hold.review_flagged',
+            { userId: FLAGGED },
+            { eventId: nextEventId() }
+        );
+
+        const task = await onlyTask();
+        expect(task).toMatchObject({
+            kind: TaskKind.account_review,
+            routeSet: 'PurchaseHoldManagement',
+            status: TaskStatus.new
+        });
+        expect(String(task.subjectId)).toBe(FLAGGED);
+        expect(task.link).toMatchObject({ type: 'user', id: FLAGGED });
+    });
+
+    it('closes it as cleared on purchase_hold.review_cleared', async () => {
+        await emitDomainEvent(
+            'purchase_hold.review_flagged',
+            { userId: FLAGGED },
+            { eventId: nextEventId() }
+        );
+
+        await emitDomainEvent('purchase_hold.review_cleared', { userId: FLAGGED });
+
+        const task = await onlyTask();
+        expect(task.status).toBe(TaskStatus.resolved);
+        expect(task.resolution).toBe(TaskResolution.cleared);
+    });
+});

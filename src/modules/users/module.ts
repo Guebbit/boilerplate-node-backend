@@ -29,7 +29,6 @@ import { reencryptUserPhones } from './services/reencrypt';
 import { setPersonalDataErasers, setPersonalDataMinimisers } from './erasure-registry';
 import { USER_ERASED, USER_PROFILE_CHANGED } from './events';
 import { usersConfig } from './config';
-import { usersJobs } from './jobs';
 import { usersAuditActions } from './audit';
 
 /**
@@ -73,8 +72,6 @@ export default {
     ],
     onRegistered,
     locales: path.join(__dirname, 'locales'),
-    templates: path.join(__dirname, 'templates'),
-    jobs: usersJobs,
     publicEvents,
     subscribe: () => {
         /**

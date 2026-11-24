@@ -101,6 +101,10 @@
           "type": "string",
           "minLength": 1
         },
+        "heldAccounts": {
+          "type": "string",
+          "minLength": 1
+        },
         "transfersDue": {
           "type": "string",
           "minLength": 1
@@ -154,6 +158,7 @@
         "order",
         "inventory",
         "salesPayments",
+        "heldAccounts",
         "transfersDue",
         "preordersLate",
         "deliveryHoldsOpen",

@@ -437,15 +437,15 @@ rules:
       evidence:
           backend:
               - src/modules/orders/services/purchase-hold.ts, src/modules/orders/domain/purchase-hold.ts
-              - src/modules/users/services/purchase-hold.ts (the staff doors that set and lift a hold)
+              - src/modules/orders/services/purchase-hold-records.ts (the staff doors that set and lift a hold)
               - src/modules/cart/services/checkout.ts (the only door that asks)
-              - src/modules/users/emails.ts (the buyer's mail when a hold is placed)
+              - src/modules/orders/emails.ts (the buyer's mail when a hold is placed)
               - src/modules/antibot/**, src/infrastructure/http/middlewares/human-challenge.ts, rate-limit.ts
               - src/infrastructure/adapters/antibot.ts, src/modules/account/services/signup.ts, src/modules/tasks/services/contact.ts
               - src/modules/payments/services/settlement.ts (settlePayment, applyWebhookSettlement, receiveWebhook, applyWebhookDelivery)
               - src/modules/account/jobs.ts
           frontend:
-              - boilerplate-vue-frontend src/modules/account/components/PurchaseHoldNotice.vue (reason, end date, contact link)
+              - boilerplate-vue-frontend src/modules/orders/components/PurchaseHoldNotice.vue (reason, end date, contact link)
               - boilerplate-vue-frontend SignedInCart.vue, cart/domain/checkout-errors.ts
       references:
           - GDPR Art. 22(1) and 22(3), Recital 71
@@ -455,10 +455,10 @@ rules:
       notes: >
           Safeguards present: the buyer is told when a hold is placed, why, until when and what still
           works (mail and an in-app notice on the cart and on the profile); a contact route reaches
-          staff who can lift it (POST /users/{id}/lift-purchase-hold, which also restarts the count);
+          staff who can lift it (POST /purchase-holds/{userId}/lift, which also restarts the count);
           the processing basis and a legitimate-interest assessment are written down
           (docs/understand/data-retention-holds.md); the pause is capped at 7 days and flags the account so a
-          person reviews it (users list filter purchaseHoldReview). Verdict: SATISFIED when the
+          person reviews it (the held-accounts list, filter review). Verdict: SATISFIED when the
           Art. 22(3) safeguards hold. The house applies them as a precaution while the Art. 22(1)
           scope is open, so the verdict judges the safeguards, not the prohibition. The mail alone
           carries all of them, so the backend half closes without the frontend (SATISFIED, not

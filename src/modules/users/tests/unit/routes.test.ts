@@ -30,8 +30,6 @@ const ALL = [
     'PUT /:id',
     'PATCH /:id',
     'DELETE /:id',
-    'POST /:id/place-purchase-hold',
-    'POST /:id/lift-purchase-hold',
     'POST /:id/activate',
     'POST /:id/deactivate',
     'POST /:id/restore',

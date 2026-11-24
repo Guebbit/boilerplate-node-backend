@@ -51,25 +51,6 @@ channels:
         messages:
             UserProfileChangedDomainEvent:
                 $ref: '#/components/messages/UserProfileChangedDomainEvent'
-    domain.user.review_flagged:
-        address: user.review_flagged
-        description: The shop's rule flagged an account for staff review without pausing it (paid
-            cancellations over the limit), committed with the flag. Emitted once per flag set; the
-            automatic hold has its own staff notice and is not announced here. `tasks` opens the
-            review task from it.
-        x-transport: outbox
-        messages:
-            UserReviewFlaggedDomainEvent:
-                $ref: '#/components/messages/UserReviewFlaggedDomainEvent'
-    domain.user.review_cleared:
-        address: user.review_cleared
-        description:
-            "Staff acted on an account's review flag: they placed a hold or lifted it. Committed
-            with the save. `tasks` closes the review task from it."
-        x-transport: outbox
-        messages:
-            UserReviewClearedDomainEvent:
-                $ref: '#/components/messages/UserReviewClearedDomainEvent'
 operations:
     domainUserSetupRequested:
         action: send
@@ -113,22 +94,6 @@ operations:
         summary: A personal-data field of an account was rectified, committed with the save that moved it.
         messages:
             - $ref: '#/channels/domain.user.profile_changed/messages/UserProfileChangedDomainEvent'
-    domainUserReviewFlagged:
-        action: send
-        channel:
-            $ref: '#/channels/domain.user.review_flagged'
-        summary:
-            The shop's rule flagged an account for staff review without pausing it (paid cancellations
-            over the limit), committed with the flag.
-        messages:
-            - $ref: '#/channels/domain.user.review_flagged/messages/UserReviewFlaggedDomainEvent'
-    domainUserReviewCleared:
-        action: send
-        channel:
-            $ref: '#/channels/domain.user.review_cleared'
-        summary: "Staff acted on an account's review flag: they placed a hold or lifted it."
-        messages:
-            - $ref: '#/channels/domain.user.review_cleared/messages/UserReviewClearedDomainEvent'
 components:
     messages:
         UserSetupRequestedDomainEvent:
@@ -156,16 +121,6 @@ components:
             title: User profile changed
             payload:
                 $ref: '#/components/schemas/UserProfileChangedDomainEventPayload'
-        UserReviewFlaggedDomainEvent:
-            name: UserReviewFlaggedDomainEvent
-            title: User review flagged
-            payload:
-                $ref: '#/components/schemas/UserReviewFlaggedDomainEventPayload'
-        UserReviewClearedDomainEvent:
-            name: UserReviewClearedDomainEvent
-            title: User review cleared
-            payload:
-                $ref: '#/components/schemas/UserReviewClearedDomainEventPayload'
     schemas:
         UserSetupRequestedDomainEventPayload:
             type: object
@@ -221,20 +176,4 @@ components:
                             - phone
                             - website
                             - imageUrl
-            additionalProperties: false
-        UserReviewFlaggedDomainEventPayload:
-            type: object
-            required:
-                - userId
-            properties:
-                userId:
-                    type: string
-            additionalProperties: false
-        UserReviewClearedDomainEventPayload:
-            type: object
-            required:
-                - userId
-            properties:
-                userId:
-                    type: string
             additionalProperties: false

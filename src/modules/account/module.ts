@@ -23,7 +23,7 @@
  */
 
 import path from 'node:path';
-import { type AppModule, resolvePersonalDataSections } from '@kernel/registry';
+import { type AppModule, resolveAccountViews, resolvePersonalDataSections } from '@kernel/registry';
 import { WORKER_CHANNELS, AccountExportJobPayloadSchema } from '@types';
 import { registerAuthResolver } from '@kernel/authentication';
 import { onDomainEvent } from '@kernel/events';
@@ -43,6 +43,7 @@ import { accountService } from './services';
 import { termsVersion } from './consent-record';
 import { accountRateLimits } from './rate-limits';
 import { setPersonalDataSections } from './services/personal-data-registry';
+import { setAccountViews } from './session/account-view';
 import { eraseExports } from './services/export';
 import { recordErasure } from './services/erasure-ledger';
 import { exportSessions, eraseSessionsAndTokens } from './services/sessions';
@@ -62,11 +63,13 @@ import { accountJobs } from './jobs';
  * logic lives in `./session/resolver.ts`, alongside the rest of the session machinery; this file
  * only installs it.
  *
- * @param modules - every enabled module, for `POST /account/export`'s section list
+ * @param modules - every enabled module, for `POST /account/export`'s section list and the
+ *   members other modules add to the account answer
  */
 const onRegistered = (modules: readonly AppModule[]): void => {
     registerAuthResolver(accountAuthResolver);
     setPersonalDataSections(resolvePersonalDataSections(modules));
+    setAccountViews(resolveAccountViews(modules));
 };
 
 /** This module's manifest entry: routes, event subscriptions, and locales. */

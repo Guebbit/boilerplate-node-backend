@@ -25,4 +25,4 @@ export {
 export { actionsOf, type ActionFacts, type TaskActionFlags } from './actions';
 export { ownTasksFilter, type OwnerRef, type OwnTasksFilter } from './ownership';
 export { CONTACT_ROUTE_SET } from './routing';
-export { accountReviewOpening, exportFailedOpening, type SystemOpening } from './system';
+export { exportFailedOpening, type SystemOpening } from './system';

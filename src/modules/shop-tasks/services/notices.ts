@@ -151,7 +151,7 @@ export const shopNotices = {
                   }
               ]),
 
-    /** A buyer's checkout was paused: the staff who can ban hear of it, once per hold taken. */
+    /** A buyer's checkout was paused: the staff who can place a hold hear of it, once per hold taken. */
     onPurchaseHoldPlaced: ({
         tenantId,
         userId,
@@ -162,10 +162,7 @@ export const shopNotices = {
                 tenantId,
                 body: { code: 'shop-tasks.staff.purchase-hold-placed', params: { userId, until } },
                 route: SHOP_STAFF_ROUTES['shop-tasks.staff.purchase-hold-placed'],
-                link: {
-                    template: FRONTEND_LINK_RULES.staffPages.user,
-                    parameters: { id: userId }
-                },
+                link: { template: FRONTEND_LINK_RULES.staffPages.heldAccounts, parameters: {} },
                 dedupeKey: `purchase-hold-placed:${userId}:${until}`
             })
             .then(() => undefined),

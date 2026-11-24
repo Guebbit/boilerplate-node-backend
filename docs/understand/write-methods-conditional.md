@@ -63,7 +63,7 @@ sequenceDiagram
 ```
 
 - **Who:** creates (products, users, examples, orders, cart checkout, webhook subscriptions,
-  languages), restores (products, users, orders) and actions (user activation, role, purchase hold;
+  languages), restores (products, users, orders) and actions (user activation, role;
   order cancel, override, process; example publish, archive, unarchive; subscription enable,
   disable and secret rotation; language activate, deactivate; the caller's own email-change
   request, which answers what `GET /account` does).

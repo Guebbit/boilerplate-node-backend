@@ -15,7 +15,7 @@ import type { ClientSession } from 'mongoose';
 import { assertModuleConfig } from '@kernel/module-config';
 import type { ConfigSlice } from '@infrastructure/config/define';
 import { markDomainEventsWired } from '@kernel/events';
-import type { Config, RateLimitBudget } from '@types';
+import type { AccountView, Config, RateLimitBudget } from '@types';
 import type { AnalyticsEventInput } from '@infrastructure/observability/analytics';
 import type { AuditAction } from '@infrastructure/observability/audit';
 import type { ReencryptReport } from '@infrastructure/security/reencrypt';
@@ -515,6 +515,18 @@ export interface AppModule {
     publicConfig?: () => Promise<Partial<Config>>;
 
     /**
+     * What this module adds to the account answer: `GET /account` and the three sign-in answers
+     * (`AuthTokens.account`). `account` merges every module's answer for the signed-in person, so it
+     * names no module. The members must be the ones this module's own `openapi.root.yaml` adds to the
+     * contract's `AccountView`, the same rule as {@link publicConfig}, so a build without the module
+     * neither answers nor declares them. Rejecting fails the whole answer. Most modules add nothing.
+     *
+     * @param userId - whose account the answer is about
+     * @see docs/build/contract-fragmentation-other-bundles.md#extending-another-modules-contract
+     */
+    accountView?: (userId: string) => Promise<Partial<AccountView>>;
+
+    /**
      * The staff reads this module records (`admin.<resource>.viewed`), each with why staff open the
      * record, in words a data subject can read. `audit-logs` collects them: they are the actions
      * that count as a consultation in a person's data export, and the "purpose" it shows. A module
@@ -786,6 +798,20 @@ export const resolvePersonalDataSections = (
     appModules.flatMap((appModule) =>
         appModule.personalData === 'none' ? [] : appModule.personalData
     );
+
+/**
+ * Every enabled module's {@link AppModule.accountView}, in declaration order: a module with none
+ * contributes nothing.
+ *
+ * `account`'s `onRegistered` builds this once every module is known, the same pattern
+ * {@link resolvePersonalDataSections} follows, so `account` imports no sibling to merge its answer.
+ *
+ * @param appModules - the enabled module list
+ */
+export const resolveAccountViews = (
+    appModules: readonly AppModule[]
+): readonly NonNullable<AppModule['accountView']>[] =>
+    appModules.flatMap((appModule) => (appModule.accountView ? [appModule.accountView] : []));
 
 /**
  * Every registered module's {@link PersonalDataSection.erase}, flattened — a section with

@@ -59,6 +59,8 @@ flowchart LR
     inventory -. "inventory.hold_orphaned" .-> shop_tasks
     orders -. "order.canceled" .-> shop_tasks
     orders -. "order.purchase_hold_placed" .-> shop_tasks
+    orders -. "purchase_hold.review_cleared" .-> shop_tasks
+    orders -. "purchase_hold.review_flagged" .-> shop_tasks
     payments -. "payment.amount_mismatch" .-> shop_tasks
     payments -. "payment.dispute_opened" .-> shop_tasks
     payments -. "payment.dispute_updated" .-> shop_tasks

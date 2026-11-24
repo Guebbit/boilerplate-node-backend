@@ -110,6 +110,7 @@ const QUERY_FIXTURES: Partial<Record<string, QueryFixture>> = {
     'GET /tasks': { request: adminQuery('/tasks') },
     'GET /examples': { request: adminQuery('/examples') },
     'GET /orders': { request: adminQuery('/orders') },
+    'GET /purchase-holds': { request: adminQuery('/purchase-holds') },
     'GET /users': { request: adminQuery('/users') },
     'GET /orders/export': { request: adminQuery('/orders/export') },
     'GET /orders/{id}/timeline': {
@@ -357,9 +358,7 @@ const FIELD_OVERRIDES: Record<string, Record<string, FieldOverride>> = {
         // `role` is a plain string to the schema, because roles are data a deployment may add to.
         createUser: { role: () => 'editor' },
         assignUserRole: { role: () => 'editor' },
-        searchUsers: { id: () => [OBJECT_ID] },
-        // A generated date-time can be in the past; a purchase hold must end in the future.
-        placeUserPurchaseHold: { until: () => new Date(Date.now() + 7 * 86_400_000).toISOString() }
+        searchUsers: { id: () => [OBJECT_ID] }
     }),
     ...ownedBy('products', {
         /**
@@ -372,6 +371,8 @@ const FIELD_OVERRIDES: Record<string, Record<string, FieldOverride>> = {
         updateProductById: { translations: () => ({}) }
     }),
     ...ownedBy('orders', {
+        // A generated date-time can be in the past; a purchase hold must end in the future.
+        placePurchaseHold: { until: () => new Date(Date.now() + 7 * 86_400_000).toISOString() },
         createOrder: {
             userId: (world) => world.userId,
             /**

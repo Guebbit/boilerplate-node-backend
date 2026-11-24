@@ -114,6 +114,9 @@ roles:
           - TaskDisplay
           - TaskManagement
           - UserDisplay
+          # The review list and the badge the desk had through `read:User`; placing and lifting a
+          # hold stays the moderator's.
+          - PurchaseHoldDisplay
           - UserEditing
           # The fix this plan exists for: helping a customer with an order or a payment that is
           # never the support agent's own needs the WIDE read, not the narrow one.
@@ -157,6 +160,8 @@ roles:
           - UserCreation
           - UserEditing
           - UserBanning
+          - PurchaseHoldDisplay
+          - PurchaseHoldManagement
           # Erasing an account. Held explicitly rather than through a wildcard, so that this role
           # gaining it was a decision somebody made rather than a rule it absorbed. The route still
           # demands a freshly proved session — `delete:User` carries `stepUp: critical`.
@@ -213,6 +218,8 @@ roles:
           - UserCreation
           - UserEditing
           - UserBanning
+          - PurchaseHoldDisplay
+          - PurchaseHoldManagement
           - UserErasure
           - AuditDisplay
           - WebhookDisplay

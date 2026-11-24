@@ -15,7 +15,7 @@ import type { PermissionSetName } from '@api/permission-vocabulary';
 import { TaskKind, TaskLinkType } from '@types';
 import { HOUR_MS } from '@domain-primitives/time';
 
-/** How long a person has to look at an account flagged for review or a failed export. */
+/** How long a person has to look at a failed export. */
 const REVIEW_WINDOW_MS = 72 * HOUR_MS;
 
 /** The first facts of a system task. */
@@ -42,22 +42,6 @@ export interface SystemOpening {
     /** Set for a task that waits on someone else for weeks: no "due soon" reminder is sent. */
     noDueSoon?: true;
 }
-
-/**
- * An account the shop's rule flagged for review.
- *
- * @param userId - the flagged account
- * @param now - the clock
- */
-export const accountReviewOpening = (userId: string, now: Date): SystemOpening => ({
-    kind: TaskKind.account_review,
-    routeSet: 'UserBanning',
-    link: { type: TaskLinkType.user, id: userId },
-    subjectId: userId,
-    subject: 'Account flagged for review',
-    message: `Account ${userId} canceled paid orders over the limit. Review it: place a purchase hold, or lift the flag.`,
-    dueAt: new Date(now.getTime() + REVIEW_WINDOW_MS)
-});
 
 /**
  * A data export that could not be built: the person is still owed their file.

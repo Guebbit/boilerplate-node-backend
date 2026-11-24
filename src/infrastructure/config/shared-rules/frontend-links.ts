@@ -56,6 +56,8 @@ export const frontendLinksSchema = z.strictObject({
         inventory: template,
         /** The payments list. */
         salesPayments: template,
+        /** The held accounts list: accounts the shop paused or flagged for review. */
+        heldAccounts: template,
         /** Summary row: bank transfers still unpaid, on the awaiting tab. */
         transfersDue: template,
         /** Summary row: preorders past their expected date. */

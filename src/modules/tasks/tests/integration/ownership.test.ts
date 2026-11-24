@@ -96,8 +96,8 @@ describe('POST /tasks records who sent it', () => {
 const systemTask = (link: { type: TaskLinkType; id: string }, extra: object = {}) =>
     taskRepository.create({
         source: TaskSource.system,
-        kind: TaskKind.account_review,
-        routeSet: 'UserBanning',
+        kind: TaskKind.export_failed,
+        routeSet: 'UserErasure',
         subject: 'Review',
         message: 'A person must look.',
         link,

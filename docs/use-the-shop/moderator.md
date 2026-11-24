@@ -5,7 +5,7 @@ audience: [staff, owner]
 
 # The moderator
 
-![A customer's user page: the Purchase hold field reads None, and Pause checkout sits beside Edit user and Manage access](./img/moderator.webp)
+![A customer's user page: Edit user and Manage access](./img/moderator.webp)
 
 Accounts that need action taken against them, orders that need sorting out, and money that needs
 to go back.
@@ -54,15 +54,15 @@ three times in a week (cancelled, or left to expire without paying), their next 
 **paused** for at most seven days, and their account is **flagged "Needs review"**. When it is
 **paid** orders they cancel, nothing is paused: cancelling before dispatch is a legal right, so the
 shop only flags the account for a person to look at. Either way you get an email, and the account
-shows a "Needs review" chip in the Users list (filter: Review → Needs review).
+is listed under **Held accounts** in the Sales menu (filter: Review → Needs review). The menu entry wears a count of the accounts still waiting for you.
 
 The flag **stays until you act on it**, even after a pause has ended by itself. Setting or lifting a
-hold counts as acting. Both need the ban permission, so this is your job and not [support's](./support.md).
+hold counts as acting. Both need the purchase-hold permission, so this is your job and not [support's](./support.md): support can read the list, and nothing more.
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 55}}}%%
 flowchart TD
-    A["email: account flagged"] --> B["open the account<br/><i>Users → Needs review</i>"]
+    A["email: account flagged"] --> B["open Held accounts<br/><i>Sales → Held accounts → Needs review</i>"]
     B --> C{"a real buyer<br/>or a bot / abuse?"}
     C -->|"real buyer"| D["Lift the hold, or<br/>Mark as reviewed<br/><i>the flag clears</i>"]
     C -->|"bot / abuse"| E["Pause checkout by hand<br/><i>no maximum, with a note<br/>the buyer can read</i>"]
@@ -73,8 +73,8 @@ flowchart TD
     class D,E effect;
 ```
 
-Lifting asks no confirmation: the account page shows the hold's note and when it was set, and the
-toast says what happened. Lifted by mistake? Pause checkout again: the buyer gets the pause email
+Lifting asks no confirmation: the row shows the hold's note and when it was set, and the
+toast says what happened. To pause an account that is not in the list yet, pick it above the table. Lifted by mistake? Pause checkout again: the buyer gets the pause email
 again, and you write a new note.
 
 A **paid** cancellation is never a reason to pause on its own. Place a hold only for abuse, and write
