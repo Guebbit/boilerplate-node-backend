@@ -14,7 +14,7 @@ stream) and `mongorestore` (write a stream back).
 | Fact        | Value                                                                                                                            |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Licence     | Apache-2.0                                                                                                                       |
-| Pinned      | 100.20.1, the Ubuntu 24.04 build (amd64 and arm64), in `docker/Dockerfile.backup`, by SHA-256                                    |
+| Pinned      | 100.20.1, the Ubuntu 26.04 build (amd64 and arm64), in `docker/Dockerfile.backup`, by SHA-256                                    |
 | Watched     | no GitHub releases, so the weekly [pending-updates issue](../build/dependency-vetting.md#pending-updates) reads its `100.*` tags |
 | Maintenance | MongoDB's, released alongside the server; one version line for every supported server                                            |
 

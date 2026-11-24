@@ -14,11 +14,13 @@ import { analyticsConfig } from '@infrastructure/observability/config';
 
 /**
  * Stand-in user-agent for events with no browser behind them (webhooks, scheduled jobs, queue
- * consumers). Umami's collect endpoint silently DISCARDS an event missing `User-Agent` while
- * still answering `200` (verified against umami 2.14) — the header is never left off, and this
- * keeps server-originated events visible instead of silently absent.
+ * consumers). Umami's collect endpoint silently DISCARDS, still answering `200`, an event whose
+ * user-agent its bot check flags (verified against umami 3.5.0): `node`, `curl` and anything with
+ * `api` or `server` in it. This is the shape Umami's own Node client sends, which passes; the
+ * `Umami/` token is what clears the check, a bare `Mozilla/5.0` is flagged. The header is never
+ * left off, so server-originated events stay visible instead of silently absent.
  */
-const SERVER_USER_AGENT = 'boilerplate-node-api/server (analytics; no browser)';
+const SERVER_USER_AGENT = `Mozilla/5.0 Umami/${process.version}`;
 
 /**
  * Strip the port from a `Host` header.
@@ -114,7 +116,7 @@ export const umamiAnalyticsProvider: AnalyticsProvider = {
 
         /**
          * Fire-and-forget POST to Umami's collect endpoint — not awaited, so this returns before
-         * the network call resolves. User-Agent is required or Umami drops the event (see above);
+         * the network call resolves. A bot-flagged User-Agent makes Umami drop the event (see above);
          * X-Forwarded-For attributes it to the same visitor as the browser events around it.
          */
         fetch(`${config.host}/api/send`, {
@@ -140,15 +142,15 @@ export const umamiAnalyticsProvider: AnalyticsProvider = {
                     ...(event.hostname ? { hostname: stripPort(event.hostname) } : {}),
                     url: `/server/${eventName}`,
                     name: eventName,
-                    // No timestamp: `/api/send` has no such field, so Umami stamps ingest time.
+                    // No timestamp sent: Umami stamps ingest time. Its `/api/send` would take one (in seconds).
                     data: buildEventData(event)
                 }
             })
         })
             .then((response) => {
                 /**
-                 * A 404 here is the one misconfiguration Umami reports honestly: the website id
-                 * does not exist on that instance. Worth a log line, because every event after
+                 * A 400 here is the one misconfiguration Umami reports honestly (`Website not
+                 * found`): the website id does not exist on that instance. Worth a log line, because every event after
                  * it will fail the same way.
                  */
                 if (!response.ok)

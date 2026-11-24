@@ -6,8 +6,8 @@
  * silent by construction, and it is why the cases below assert on the wire payload rather than on
  * a return value: what a provider *sends* is the only observable it has.
  *
- * The Umami cases in particular encode a behaviour discovered against a live umami 2.14 and
- * invisible from its API: an event posted without a `User-Agent` header is discarded, and the
+ * The Umami cases in particular encode a behaviour discovered against a live umami 3.5.0 and
+ * invisible from its API: an event whose `User-Agent` its bot check flags is discarded, and the
  * response is still `200`. Nothing about that is guessable from the code, so it is pinned here.
  */
 import {
@@ -254,7 +254,7 @@ describe('the umami provider', () => {
         expect(body.payload.name).toBe('user_signed_up');
     });
 
-    it('ALWAYS sends a User-Agent, because Umami discards the event without one and still says 200', () => {
+    it('ALWAYS sends a User-Agent Umami does not flag as a bot, because it discards those and still says 200', () => {
         configureUmami();
         emitAnalyticsEvent({
             analyticsConsent: true,
@@ -262,7 +262,7 @@ describe('the umami provider', () => {
             event: accountAnalyticsEvents.ACCOUNT_RESTORED
         });
 
-        expect(sentRequest().headers['User-Agent']).toBeTruthy();
+        expect(sentRequest().headers['User-Agent']).toBe(`Mozilla/5.0 Umami/${process.version}`);
     });
 
     it("forwards the caller's user-agent so the event attributes to their visitor", () => {
@@ -407,7 +407,7 @@ describe('the umami provider', () => {
 
     it('warns when Umami rejects the event, because every later one fails the same way', () => {
         configureUmami();
-        (fetch as jest.Mock).mockResolvedValue({ ok: false, status: 404 });
+        (fetch as jest.Mock).mockResolvedValue({ ok: false, status: 400 });
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
@@ -416,7 +416,7 @@ describe('the umami provider', () => {
 
         return settle().then(() => {
             expect(mockLoggerWarn).toHaveBeenCalledWith(
-                expect.objectContaining({ status: 404, event: 'example_published' })
+                expect.objectContaining({ status: 400, event: 'example_published' })
             );
         });
     });

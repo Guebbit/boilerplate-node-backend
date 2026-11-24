@@ -9,7 +9,7 @@
 # Why its own image: the backup holds the restic password, the repository credentials and a
 # database login; the app image holds the app's keys. Each secret lives in one container.
 # Why Ubuntu: MongoDB ships its Database Tools as glibc builds for Debian/Ubuntu/RHEL on amd64,
-# and arm64 only for Ubuntu 24.04. Alpine has no official build.
+# and arm64 only for Ubuntu among the Debian family. Alpine has no official build.
 #
 # Every download is pinned by SHA-256 per architecture, and supercronic by the SHA-256 of its source; a mismatch fails the build.
 # docs/operate/backups.md#the-tools lists each tool, its licence and why it was chosen.
@@ -35,7 +35,7 @@ RUN set -eu; \
     tar -xzf /tmp/supercronic.tar.gz -C /src --strip-components=1; \
     GOTOOLCHAIN=local CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.Version=${SUPERCRONIC_VERSION}" -o /usr/local/bin/supercronic .
 
-FROM docker.io/library/ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55
+FROM docker.io/library/ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
 
 # Release versions, bumped together with the digests below.
 ARG RESTIC_VERSION=0.20.0
@@ -57,7 +57,7 @@ RUN echo "package refresh: ${APK_REFRESH}" \
     && rm -rf /var/lib/apt/lists/*
 
 # PostgreSQL client 17 (pg_dump, pg_restore, psql), PostgreSQL licence, from the PGDG apt repository:
-# Ubuntu 24.04 ships 16, and a client older than the server refuses its dump. 17 is the major of
+# Ubuntu 26.04 ships 18, and a dump from a newer client does not restore into an older server. 17 is the major of
 # Zammad's own Postgres (compose.production.yaml, `zammad-postgres`). The repository's signing key is
 # pinned by SHA-256 like every other download here; apt then verifies the packages against it.
 # https://www.postgresql.org/download/linux/ubuntu/
@@ -66,7 +66,7 @@ RUN set -eu; \
     curl -fsSL -o /tmp/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
     echo "${PGDG_KEY_SHA256}  /tmp/pgdg.asc" | sha256sum -c -; \
     install -D -m 0644 /tmp/pgdg.asc /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc; \
-    echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" \
+    echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt resolute-pgdg main" \
         > /etc/apt/sources.list.d/pgdg.list; \
     apt-get update; \
     apt-get install -y --no-install-recommends postgresql-client-17; \
@@ -89,15 +89,15 @@ RUN set -eu; \
 # https://www.mongodb.com/try/download/database-tools
 RUN set -eu; \
     case "$(dpkg --print-architecture)" in \
-        amd64) asset=x86_64; sum=20f43dcaa37f5a4841ac5a91da685a488a5ebbd81113c018e25a6b544cc350ea ;; \
-        arm64) asset=arm64; sum=7644e12e351bceea542921e60769e3ed658fc770dc09eed07bc5cc2a1ca2ca41 ;; \
+        amd64) asset=x86_64; sum=5ff5b95a8acf653e8236d043cc168351faa56bb6f577ecf507531065ef11bac0 ;; \
+        arm64) asset=arm64; sum=97f444222cbaf7bac2fd120fd2da939507aded712f55efc8941a3080f8d67985 ;; \
         *) echo "no pinned database tools for this architecture" >&2; exit 1 ;; \
     esac; \
-    curl -fsSL -o /tmp/tools.tgz "https://fastdl.mongodb.org/tools/db/mongodb-database-tools-ubuntu2404-${asset}-${MONGO_TOOLS_VERSION}.tgz"; \
+    curl -fsSL -o /tmp/tools.tgz "https://fastdl.mongodb.org/tools/db/mongodb-database-tools-ubuntu2604-${asset}-${MONGO_TOOLS_VERSION}.tgz"; \
     echo "${sum}  /tmp/tools.tgz" | sha256sum -c -; \
     tar -xzf /tmp/tools.tgz -C /tmp; \
-    install -m 0755 "/tmp/mongodb-database-tools-ubuntu2404-${asset}-${MONGO_TOOLS_VERSION}/bin/mongodump" \
-        "/tmp/mongodb-database-tools-ubuntu2404-${asset}-${MONGO_TOOLS_VERSION}/bin/mongorestore" /usr/local/bin/; \
+    install -m 0755 "/tmp/mongodb-database-tools-ubuntu2604-${asset}-${MONGO_TOOLS_VERSION}/bin/mongodump" \
+        "/tmp/mongodb-database-tools-ubuntu2604-${asset}-${MONGO_TOOLS_VERSION}/bin/mongorestore" /usr/local/bin/; \
     rm -rf /tmp/tools.tgz /tmp/mongodb-database-tools-*
 
 # supercronic, the same scheduler the `cron` service runs, from the `supercronic` stage above (MIT).
@@ -115,7 +115,7 @@ RUN chmod 0755 /usr/local/lib/backup/*.sh \
 # Same uid as the app's `node` user (1000), so the read-only uploads and mail-spool mounts are
 # readable whatever mode the app wrote them with. restic's cache lives in /cache and a local-disk
 # repository in /repo; both are volumes, and an empty volume takes the ownership set here.
-# Ubuntu 24.04 ships a `ubuntu` user at uid 1000 (removed so the id is free) and a system `backup` user (hence the name).
+# Ubuntu 26.04 ships a `ubuntu` user at uid 1000 (removed so the id is free) and a system `backup` user (hence the name).
 RUN userdel --remove ubuntu \
     && useradd --uid 1000 --create-home --shell /usr/sbin/nologin backupjob \
     && mkdir -p /cache /repo && chown backupjob:backupjob /cache /repo

@@ -196,8 +196,8 @@ Our restic [`backup`](./backups.md#one-run) service does it, not Zammad's:
 - **The restore drill** restores the dump into a throwaway Postgres 17 and compares ticket and user counts
   ([the restore drill](./backups-restore-drill.md#the-restore-drill)).
 
-The image carries the PostgreSQL **17** client from the PGDG repository: Ubuntu 24.04 ships 16, and a client
-older than the server refuses its dump.
+The image carries the PostgreSQL **17** client from the PGDG repository: Ubuntu 26.04 ships 18, and a dump
+from a newer client does not restore into Zammad's 17 server.
 
 ## Restore {#restore}
 

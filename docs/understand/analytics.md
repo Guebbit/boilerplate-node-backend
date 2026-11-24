@@ -288,14 +288,16 @@ Written down because that argument is not obvious and will otherwise be re-deriv
 
 ## Two things Umami does not tell you
 
-**A missing `User-Agent` header discards the event, and returns `200`.** Verified against umami
-2.14: the same payload sent with and without the header returns `200` both times, and only the
-one carrying it appears in `website_event`. The drop is undetectable from the response, so the
-provider never omits the header — it forwards the caller's, and substitutes a recognisable
-server placeholder for events with no browser behind them (a webhook, a scheduled job, a queue
-consumer).
+**A `User-Agent` its bot check flags discards the event, and returns `200`.** Verified against
+umami 3.5.0: `node`, `curl` and anything containing `api` or `server` answer `{"beep":"boop"}`
+with `200`, and nothing reaches `website_event`. The drop is undetectable from the response, so
+the provider never omits the header — it forwards the caller's, and substitutes the one Umami's
+own Node client sends (`Mozilla/5.0 Umami/<node version>`) for events with no browser behind
+them (a webhook, a scheduled job, a queue consumer). A caller whose own user-agent is flagged
+(`curl`, `okhttp`, a native Android client) is therefore dropped too; only the Vue frontend calls
+the API today.
 
-**An unknown website id is a `404`.** This one is loud, and it is what you get when the id the
+**An unknown website id is a `400 Website not found`.** This one is loud, and it is what you get when the id the
 API sends does not match the one the instance was seeded with.
 
 ## Attribution
