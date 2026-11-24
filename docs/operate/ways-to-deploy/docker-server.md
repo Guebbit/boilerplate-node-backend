@@ -103,12 +103,14 @@ The compose bind mount overlays the copied source with the live tree, so what la
   layer below. Nothing starts through them, and npm bundles its own undici and tar.
 - **The code is root-owned.** No `--chown`: `node` can read it and cannot rewrite it. Only `public/images`, `tmp/storage`
   and `tmp/quarantine` belong to `node`, and each exists before its volume is mounted over it.
-- **`apk upgrade` runs first.** The pinned Node tag is not rebuilt as fast as Alpine patches zlib and openssl, so the
-  layer pulls the fixed packages itself. Re-pin the tag, then drop the line.
+- **`apk upgrade` runs first, and stays.** The pinned Node tag is not rebuilt as fast as Alpine patches zlib and
+  openssl, so the layer pulls the fixed packages itself. `docker/deploy.sh` passes the ISO week as `APK_REFRESH`, a
+  cache key only: a new week re-runs the layer, so a server that deploys the same commit still gets that week's fixes.
+  `docker/Dockerfile.backup` does the same with `apt-get upgrade`.
 - **supercronic is built from source**, on a pinned Go image, and checked against the source tarball's SHA-256. The
-  upstream release binaries embed the Go standard library they were built with, and that one carries fixable CVEs.
-  Go back to a release download when upstream ships one built on Go 1.27.4 or newer. `docker/Dockerfile.backup` builds
-  its own copy the same way.
+  upstream release binaries embed the Go standard library they were built with, and that one carries fixable CVEs,
+  which turns the image scan red. The source build is permanent. `docker/Dockerfile.backup` builds its own copy the
+  same way: bump the version in both files.
 - **`dumb-init` is PID 1**, so SIGTERM reaches Node and graceful shutdown in `src/serve.ts` can run.
 - **`build` deletes `tests/` and `factories.ts`** after the type-check and before `runtime` copies `src/`.
 

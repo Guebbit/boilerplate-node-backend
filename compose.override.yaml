@@ -444,7 +444,7 @@ services:
     queue:
         logging: *container-logging
         # The `-management` flavour, in dev only: the UI on :15672 needs it. Production runs plain `4-alpine`.
-        image: docker.io/library/rabbitmq:4-management-alpine@sha256:4841f6384ef8313c3594cd3f2e9f40c10805f8a61c45f08a9a5d9ddea8199267
+        image: docker.io/library/rabbitmq:4-management-alpine@sha256:fa8746831e6096fc9111365960e1e56871dd5d0d362af67fd48bd8d156aba818
         restart: unless-stopped
         environment:
             RABBITMQ_DEFAULT_USER: guest
@@ -472,7 +472,7 @@ services:
     otel-collector:
         logging: *container-logging
         profiles: ['observability']
-        image: docker.io/otel/opentelemetry-collector-contrib:0.162.0@sha256:39923a8e431bd1f57be82411999d389fcfe40857492e4365456d97a4c1f74be6
+        image: docker.io/otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea
         restart: unless-stopped
         command: ['--config=/etc/otel-collector-config.yaml']
         volumes:
@@ -585,7 +585,7 @@ services:
     gatus:
         logging: *container-logging
         profiles: ['observability']
-        image: docker.io/twinproduction/gatus:v5.37.0@sha256:094eb186e55235db367e90e9d56140e5897b7044c41de23cde4cc18e6da1242e
+        image: docker.io/twinproduction/gatus:v5.38.0@sha256:085ed63da963728965d00a3c78aa6167e3bf135218485b893201758e079e8415
         restart: unless-stopped
         volumes:
             - ./docker/observability/gatus.dev.config.yaml:/config/config.yaml:ro,Z
@@ -682,7 +682,7 @@ services:
     umami-db:
         logging: *container-logging
         profiles: ['analytics']
-        image: docker.io/library/postgres:16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+        image: docker.io/library/postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
         restart: unless-stopped
         environment:
             POSTGRES_DB: '${UMAMI_DB_NAME:-umami}'
@@ -701,7 +701,7 @@ services:
     umami-init:
         logging: *container-logging
         profiles: ['analytics']
-        image: docker.io/library/postgres:16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+        image: docker.io/library/postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
         restart: 'no'
         entrypoint: ['/bin/sh', '/umami-init.sh']
         environment:
@@ -792,7 +792,7 @@ services:
     webhook-tester-tls:
         logging: *container-logging
         profiles: ['integrations']
-        image: docker.io/library/caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+        image: docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
         restart: unless-stopped
         depends_on:
             - webhook-tester
@@ -817,7 +817,7 @@ services:
     mailpit:
         logging: *container-logging
         profiles: ['integrations']
-        image: docker.io/axllent/mailpit:v1.31.5@sha256:94f6b70c1436defae6799d9ac7ff0eeff9540465b842026d5cdb018f1c0234ea
+        image: docker.io/axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce
         restart: unless-stopped
         environment:
             # Accept any login: the app sends NODE_SMTP_USER/PASS, and a sink has no accounts.

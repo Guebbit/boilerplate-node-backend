@@ -7,13 +7,14 @@
 # ────────────────────────────────────────────────────────────────────────────────────────────────
 # supercronic: the job scheduler, built from source. Not a target on its own; `dev` and `runtime` copy it.
 # Built here, on a current Go toolchain, because the upstream release binaries embed the Go standard
-# library they were compiled with and that one carries fixable CVEs. Drop this stage and go back to a
-# pinned release download once a supercronic release is built with Go 1.27.4 or newer.
+# library they were compiled with and that one carries fixable CVEs, which turns the image scan red.
+# The source build is permanent. `docker/Dockerfile.backup` builds its own copy: bump both together.
 # https://github.com/aptible/supercronic
 # ────────────────────────────────────────────────────────────────────────────────────────────────
 FROM docker.io/library/golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS supercronic
 
 # The release to build and the SHA-256 of its source tarball (one digest for every CPU). Bump both together.
+# Also bump `SUPERCRONIC_VERSION` and its SHA-256 in `docker/Dockerfile.backup`.
 ARG SUPERCRONIC_VERSION=v0.2.51
 ARG SUPERCRONIC_SOURCE_SHA256=0aa17d5a4ace02fb744bc8336781250835e1d0b215737765de9c08b1d560b69e
 
@@ -134,10 +135,11 @@ RUN --mount=type=bind,from=gitdir,target=/app/.git,readonly \
 # ────────────────────────────────────────────────────────────────────────────────────────────────
 # docs: the documentation site served by nginx (compose profile `docs`).
 # ────────────────────────────────────────────────────────────────────────────────────────────────
-FROM docker.io/library/nginx:1.31.8-alpine@sha256:fed7e14be83cbd2661a75cdc5b872d936cf155d46c327084d30b8df19ae88d72 AS docs
+# `alpine-slim`: nginx without the xslt, geoip and image-filter modules, so libxslt and its CVEs are not in the image.
+FROM docker.io/library/nginx:1.31.8-alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8 AS docs
 
-# `apk upgrade` pulls the fixed libxslt, libxml2, openssl and zlib that the pinned nginx tag was built
-# before. Drop it when the `nginx` tag above is re-pinned to an image that already has them.
+# `apk upgrade` stays for good: it pulls the Alpine fixes published since the pinned tag was built.
+# Not given `APK_REFRESH` like `runtime`: `docker/deploy.sh` never builds this stage.
 RUN apk upgrade --no-cache \
     && rm -rf /usr/share/nginx/html/*
 
@@ -163,10 +165,13 @@ ARG INSTALL_CHROMIUM=false
 
 WORKDIR /app
 
-# `apk upgrade` pulls the fixed zlib and openssl (libssl3, libcrypto3) that the pinned Node tag was
-# built before. Drop it when the `node` tag above is re-pinned to an image that already has them.
+# `apk upgrade` stays for good: it pulls the Alpine fixes (zlib, openssl) published since the pinned
+# Node tag was built. `APK_REFRESH` is a cache key only (`docker/deploy.sh` sets it to the ISO week):
+# a new value re-runs this layer, so a long-lived server picks up a week's fixes without re-pinning.
 # `dumb-init` is PID 1 so SIGTERM reaches Node and `src/serve.ts` can shut down gracefully.
-RUN apk upgrade --no-cache \
+ARG APK_REFRESH=unset
+RUN echo "apk refresh: ${APK_REFRESH}" \
+    && apk upgrade --no-cache \
     && apk add --no-cache dumb-init \
     && if [ "$INSTALL_CHROMIUM" = "true" ]; then \
     apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont; \

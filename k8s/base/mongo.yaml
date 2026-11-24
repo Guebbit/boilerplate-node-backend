@@ -20,17 +20,29 @@ spec:
                 app.kubernetes.io/name: mongo
         spec:
             automountServiceAccountToken: false
-            # The official image starts as root, chowns its data directory and drops to `mongodb`
-            # itself (the reason compose.production.yaml's data services keep a few capabilities
-            # and no read-only root). Pod-level hardening stops at the seccomp profile.
+            # Starts as the image's own `mongodb` user (uid/gid 999), never root: the image's
+            # entrypoint only chowns and drops privileges when it starts as root, so it has nothing
+            # left to do. `fsGroup` makes the claim writable by that group.
+            # HOME stays the user's own `/data/db`, where mongosh keeps `.mongodb`.
+            # https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
             securityContext:
+                runAsNonRoot: true
+                runAsUser: 999
+                runAsGroup: 999
+                fsGroup: 999
                 seccompProfile:
                     type: RuntimeDefault
             containers:
                 - name: mongo
-                  image: docker.io/library/mongo:9.0.4@sha256:452bdaf2127b8ff851e31410a267809b9829eded219979f2210e7c7efb85a058
+                  image: docker.io/library/mongo:9.0.8@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
                   # `--bind_ip_all`: reached by the pod's DNS name from other pods.
                   args: [mongod, --replSet, rs0, --bind_ip_all]
+                  # The only writable paths are the claim and `/tmp` (mongod's unix socket lives there).
+                  securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                          drop: [ALL]
                   ports:
                       - name: mongo
                         containerPort: 27017
@@ -49,6 +61,11 @@ spec:
                   volumeMounts:
                       - name: data
                         mountPath: /data/db
+                      - name: tmp
+                        mountPath: /tmp
+            volumes:
+                - name: tmp
+                  emptyDir: {}
     volumeClaimTemplates:
         - metadata:
               name: data
@@ -91,9 +108,28 @@ spec:
         spec:
             automountServiceAccountToken: false
             restartPolicy: OnFailure
+            # The same user as the pod it talks to. This Job holds no data: its HOME is `/tmp`, an
+            # emptyDir, because mongosh writes its history under HOME and the root is read-only.
+            securityContext:
+                runAsNonRoot: true
+                runAsUser: 999
+                runAsGroup: 999
+                seccompProfile:
+                    type: RuntimeDefault
             containers:
                 - name: init
-                  image: docker.io/library/mongo:9.0.4@sha256:452bdaf2127b8ff851e31410a267809b9829eded219979f2210e7c7efb85a058
+                  image: docker.io/library/mongo:9.0.8@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
+                  securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                          drop: [ALL]
+                  env:
+                      - name: HOME
+                        value: /tmp
+                  volumeMounts:
+                      - name: tmp
+                        mountPath: /tmp
                   command:
                       - bash
                       - -c
@@ -105,3 +141,6 @@ spec:
                               catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo-0.mongo:27017' }] }); print('replica set initiated'); }
                           "
                           until mongosh --host mongo-0.mongo --quiet --eval 'rs.isMaster().ismaster' 2>/dev/null | grep -q true; do sleep 1; done
+            volumes:
+                - name: tmp
+                  emptyDir: {}

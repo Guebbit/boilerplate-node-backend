@@ -27,6 +27,10 @@ docker/deploy.sh acme --rollback           # run the previous good image again
 ([First run](first-deploy.md#first-run)). `CONTAINER_ENGINE` picks `podman`
 (default) or `docker`, the same switch `npm run compose` uses.
 
+An image built here also gets the ISO week as the `APK_REFRESH` build argument (the `app` and `backup` images). It is a
+cache key and nothing else: a new week re-runs the OS-package upgrade layer, so redeploying the same commit weeks later
+still pulls that week's security fixes.
+
 ```mermaid
 flowchart LR
     CI["CI green on main"] -->|"vars.IMAGE_REGISTRY set"| Push["push image by sha"]

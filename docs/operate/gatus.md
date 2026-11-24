@@ -142,7 +142,7 @@ docker run -d --name gatus --restart unless-stopped \
   -p 8080:8080 \
   -v "$PWD/gatus/config.yaml:/config/config.yaml:ro" \
   -v gatus-data:/data \
-  twinproduction/gatus:v5.37.0
+  twinproduction/gatus:v5.38.0
 ```
 
 Put it behind TLS (Caddy or Traefik on that machine) before opening port 8080: the heartbeat token travels
@@ -168,8 +168,8 @@ The client's `BACKUP_HEARTBEAT_URL` is
 `https://GATUS_HOST/api/v1/endpoints/clients_acme-backup/external?success=true` and
 the client's `backup_heartbeat_token` secret file holds the token above. A finished run pings green; a failed one pings
 `success=false` with the reason, so a failing job, a dead container and a dead host all end in the same
-alert. The second machine's weekly upkeep can have its own endpoint the same way
-([Backup server](./backup-server.md#the-upkeep)). See [Backups](./backups.md#the-heartbeat).
+alert. The second machine's weekly upkeep can have its own endpoint the same way, its token in
+`backup-server/heartbeat_token` ([Backup server](./backup-server.md#the-upkeep)). See [Backups](./backups.md#the-heartbeat).
 
 ## Read next
 

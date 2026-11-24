@@ -77,6 +77,12 @@ build_sha() {
     echo "$sha"
 }
 
+# The ISO week, handed to the images built here as `APK_REFRESH`. It is only a cache key: a new week
+# misses the cache at the package-upgrade layer, so a server that deploys the same sha weekly still
+# pulls that week's OS fixes. `%G-W%V` (ISO year, not `%Y`) keeps the week stable across New Year.
+APK_REFRESH="$(date +%G-W%V)"
+export APK_REFRESH
+
 # Compose against this client's env file and the production files, with `APP_IMAGE` as currently set.
 compose() {
     $ENGINE compose --env-file "clients/$client/.env" "${COMPOSE_FLAGS[@]}" "$@"

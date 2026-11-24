@@ -29,7 +29,7 @@ BUILT_IMAGE=""
 MONGO_IMAGE="$(sed -n -E "s/^ +image: (docker.io\/library\/mongo:[^@ ]+@sha256:[0-9a-f]+).*/\1/p" compose.yaml | head -1)"
 POSTGRES_IMAGE="$(sed -n -E 's/^x-zammad-postgres-image: &zammad-postgres-image (.+)$/\1/p' compose.production.yaml)"
 RCLONE_IMAGE="$(sed -n -E 's/^ +image: (docker.io\/rclone\/rclone:[^ ]+).*/\1/p' compose.backup-server.yaml | head -1)"
-GATUS_IMAGE="${BACKUP_DRILL_GATUS_IMAGE:-docker.io/twinproduction/gatus:v5.37.0}"
+GATUS_IMAGE="${BACKUP_DRILL_GATUS_IMAGE:-docker.io/twinproduction/gatus:v5.38.0}"
 PASS=0
 # Extra `docker run` flags for `backup_image` (none by default).
 EXTRA=()
@@ -287,8 +287,8 @@ expect_heartbeat() {
 }
 BACKUP_HEARTBEAT_URL='http://gatus:8080/api/v1/endpoints/drill_backup/external?success=true'
 export BACKUP_HEARTBEAT_URL
-# The good run hands the token over as a file (production's form), the failing one as a variable (the
-# second machine's form, compose.backup-server.yaml): both reach Gatus, which refuses a wrong token.
+# The good run hands the token over as a file (production's form, on both machines), the failing one as
+# a plain variable (the development form): both reach Gatus, which refuses a wrong token.
 EXTRA=(-e BACKUP_HEARTBEAT_TOKEN_FILE=/run/secrets/backup_heartbeat_token)
 backup_image backup-job >/dev/null
 expect_heartbeat true

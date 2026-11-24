@@ -70,23 +70,27 @@ jobs:
 
     advisories-notify:
         # One issue, updated in place. Shares `notify-failure` with `audit.yml`. No npm, no install.
+        #
+        # `!cancelled()`, not `always()`: a job past its `timeout-minutes` ends `cancelled` while the run
+        # does not, and counts as red; a person cancelling the whole run stays quiet. A green run closes
+        # the issue (the action reads the results).
         needs: [advisories]
-        if: always() && contains(needs.*.result, 'failure')
+        if: ${{ !cancelled() }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
             issues: write
+            actions: read # to name the failed jobs in the issue
         steps:
             - name: Checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
                   persist-credentials: false # no step after the checkout needs the token on disk
-            - name: Open or update the advisory issue
+            - name: Open, update or close the advisory issue
               uses: ./.github/actions/notify-failure
               with:
-                  # Two issues, by cause: a covered pin needs a bump, a failed watcher needs a look at the log.
-                  title: ${{ needs.advisories.outputs.outcome == 'exposed' && 'Zammad security advisory covers the pinned version' || 'Zammad advisory watcher failed' }}
-                  label: 'zammad-advisory'
+                  results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'Zammad advisories'
-                  # The deadlines of docs/operate/zammad.md#security-releases, on the issue that asks for a bump only.
-                  details: ${{ needs.advisories.outputs.outcome == 'exposed' && 'Bump the pinned Zammad image within 7 days for a critical or high advisory, 30 days for medium or low (docs/operate/zammad.md#security-releases).' || '' }}
+                  # The cause rides in the body: a covered pin needs a bump (the deadlines of
+                  # docs/operate/zammad.md#security-releases), a failed watcher needs a look at the log.
+                  details: ${{ needs.advisories.outputs.outcome == 'exposed' && 'The pinned Zammad image is covered by a published advisory. Bump it within 7 days for a critical or high advisory, 30 days for medium or low (docs/operate/zammad.md#security-releases).' || 'The watcher could not decide (network, parse or an unreadable range). Read the job log.' }}
