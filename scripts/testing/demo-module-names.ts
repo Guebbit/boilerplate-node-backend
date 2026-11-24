@@ -1,7 +1,7 @@
 /**
  * @module
  * One shared reader for "which module folders does `demo:remove` take" — by default the
- * `group: shop` ones and the `group: example` one, or the list `--modules a,b,c` names. What
+ * `group: shop` ones, or the list `--modules a,b,c` names. What
  * `demo-remove.ts` asks, off each module's own `module.yaml` rather than a hand-kept list. A
  * relabelled module changes the script without an edit to it.
  */
@@ -10,13 +10,12 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { readAllModuleDescriptors } from '../docs/module-descriptor';
 
-/** The `module.yaml` groups `demo:remove` deletes: everything but `core`. */
-const REMOVABLE_GROUPS: ReadonlySet<string> = new Set(['shop', 'example']);
+/** The `module.yaml` group `demo:remove` deletes by default: `shop`. `core` and `example` stay. */
+const REMOVABLE_GROUPS: ReadonlySet<string> = new Set(['shop']);
 
 /**
- * Every module folder under `src/modules/<repoRoot>` labelled `group: shop` or `group: example`. The example module is the template to
- * copy; a deployment that has copied it deletes it, and it is mounted in production (anyone can
- * create a note), so the strip takes it too.
+ * Every module folder under `src/modules/<repoRoot>` labelled `group: shop`. The example module
+ * is the template to copy: the default strip leaves it, and `--modules example` takes it.
  * @param repoRoot - the checkout root to read `src/modules/` from (a scratch copy, or the real one)
  *
  * @see docs/understand/strategic-ddd.md#4a-core-and-shop
@@ -29,7 +28,7 @@ export const readDemoModuleNames = (repoRoot: string): string[] => {
 };
 
 /**
- * The modules a strip takes: the `--modules` list when the command line has one, else every demo
+ * The modules a strip takes: the `--modules` list when the command line has one, else every `shop`
  * module. A named list is taken as written, so `example` goes only when it is on the list.
  *
  * @param repoRoot - the checkout root to read `src/modules/` from

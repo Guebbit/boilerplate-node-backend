@@ -9,7 +9,8 @@
  *
  * The second block is the shop's half of the user's ask: after a scheduled self-deletion has run,
  * no collection still names the account except the ones the law lets the shop keep. The rest of
- * that sweep is `tests/integration/erasure.test.ts`.
+ * that sweep is `tests/integration/erasure.test.ts`. The notifications, the contact tasks and the
+ * staff purchase hold are in this block too: their modules are the shop's.
  */
 
 import { refundOrderPayment, payByCard } from '@modules/payments/tests/factories';
@@ -22,12 +23,14 @@ import addressesModule from '@modules/addresses/module';
 import invoicingModule from '@modules/invoicing/module';
 import paymentsModule from '@modules/payments/module';
 import returnsModule from '@modules/returns/module';
+import notificationsModule from '@modules/notifications/module';
 import tasksModule from '@modules/tasks/module';
 import { paymentService } from '@modules/payments';
 import { createProduct } from '@modules/products/tests/factories';
 import { createUser, userRepository } from '@modules/users/tests/factories';
 import { userService } from '@modules/users';
-import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
+import { createNotification } from '@modules/notifications/tests/factories';
+import { createOrder, createPurchaseHold, toOrderItem } from '@modules/orders/tests/factories';
 import { addressBookModel } from '@modules/addresses/model';
 import { giveAddress } from '@modules/addresses/tests/factories';
 import { invoiceModel, creditNoteModel } from '@modules/invoicing/model';
@@ -53,6 +56,7 @@ beforeEach(() => {
         paymentsModule,
         invoicingModule,
         returnsModule,
+        notificationsModule,
         tasksModule,
         wishlistModule,
         stockAlertsModule
@@ -130,6 +134,15 @@ describe('a scheduled self-deletion of an account that has shopped', () => {
         await cartService.addItemById(user.id, String(product._id), 1);
         await wishlistService.add(user.id, String(product._id), testCallerContext);
         await stockAlertModel.create({ userId: user._id, productId: product._id });
+        await createNotification({ userId: user.id });
+        await taskModel.create({ email, subject: 'Hello', message: 'A question' });
+        const otherBuyer = await createUser({ email: 'other-buyer@example.com' });
+        await createPurchaseHold(otherBuyer.id, {
+            until: new Date(Date.now() + 86_400_000),
+            reason: 'staff',
+            setBy: user.id,
+            setAt: new Date()
+        });
         await createOrder(user, [toOrderItem(product, 1)]);
         const paid = await createOrder(user, [toOrderItem(product, 1)]);
         await payByCard(paid, user);
@@ -153,14 +166,18 @@ describe('a scheduled self-deletion of an account that has shopped', () => {
             expect.arrayContaining([
                 'addressbooks',
                 'carts',
+                'notifications',
                 'orders',
                 'payments',
                 'stockalerts',
+                'tasks',
                 'wishlists'
             ])
         );
         const loaded = await userRepository.findById(user.id);
         await accountService.scheduleAccountDeletion(loaded!, testCallerContext);
+        // The lock is reversible, so a restore must find the message: it goes at the purge only.
+        expect(await taskModel.countDocuments({ email })).toBe(1);
         // The app clock reaches the date: the grace is the only thing that decides when.
         await userRepository.updateMany(
             { _id: user.id },

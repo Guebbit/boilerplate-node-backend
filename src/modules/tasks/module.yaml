@@ -1,6 +1,6 @@
 summary: 'Situations someone must take and close: contact messages and system-opened tasks, routed to the staff who hold the matching permission set.'
 subdomain: generic
-group: core
+group: shop
 dependsOn:
     - access # the roles of a person a task may be assigned to
     - account # subscribes to its events, a data export failed or became ready

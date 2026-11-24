@@ -140,7 +140,7 @@ at all, and the templates interpolate rather than translate.
 `src/modules/example` is this template in code: the module to copy when you start a new domain, and
 to delete once you have your own. It is only an example, which is why it has no page under
 `docs/modules/`: a page would restate files that are better read. It has its own group
-(`module.yaml#group: example`), so `npm run demo:remove` deletes it with the shop, nothing may import it, and it
+(`module.yaml#group: example`), so `npm run demo:remove` leaves it standing unless `--modules example` names it, nothing may import it, and it
 
 ### Standards the template carries
 

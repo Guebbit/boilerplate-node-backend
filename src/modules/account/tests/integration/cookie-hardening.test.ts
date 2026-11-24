@@ -8,6 +8,7 @@ import { api } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { setEnvironment } from '@tests/environment';
 import { setCookie, cookieHeader } from '@tests/cookies';
+import { isDeployed } from '@tests/paths';
 import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 import { sessionRowsOf } from '../factories';
 
@@ -110,17 +111,21 @@ describe('POST /account/logout', () => {
 });
 
 describe('the SSE streams a cookie alone authenticates', () => {
-    it.each(['/observability/events', '/notifications/stream'])(
-        '%s refuses a foreign origin before it looks at the cookie',
-        async (path) => {
-            const { cookie } = await login();
+    it.each(
+        [
+            ['observability', '/observability/events'],
+            ['notifications', '/notifications/stream']
+        ]
+            .filter(([module]) => isDeployed(module))
+            .map(([, path]) => path)
+    )('%s refuses a foreign origin before it looks at the cookie', async (path) => {
+        const { cookie } = await login();
 
-            const response = await api()
-                .get(path)
-                .set('Cookie', cookie)
-                .set('Origin', 'https://evil.example');
+        const response = await api()
+            .get(path)
+            .set('Cookie', cookie)
+            .set('Origin', 'https://evil.example');
 
-            expect(response.status).toBe(403);
-        }
-    );
+        expect(response.status).toBe(403);
+    });
 });

@@ -7,12 +7,12 @@
  *   completeness   every customer-reachable path, body and query id is in exactly one list of
  *                  `owned-ids.ts`, and every list entry is still derived. Whole app, derived
  *                  from the mounted routes and `openapi.yaml`, never written down.
- *   the sweep      the core families: login sessions and notifications.
+ *   the sweep      the core family: login sessions.
  *
  * Differs from `authorization-contract.test.ts`, which sweeps PERMISSIONS (does this role reach
  * this route). This file sweeps OWNERSHIP: a role that does reach it, aimed at someone else's row.
- * The shop families are `ownership-shop.contract.test.ts`, a separate file so `demo:remove` takes
- * exactly that half with the shop.
+ * The shop families, notifications included, are `ownership-shop.contract.test.ts`, a separate file
+ * so `demo:remove` takes exactly that half with the shop.
  *
  * @see docs/understand/defences/authorization.md#object-level-whose-row-is-it
  */
@@ -30,7 +30,6 @@ import { MISSING_ID } from '@tests/ids';
 import { FAMILIES, NOT_AN_ID_BY_NAME, OWNED_PATH } from '@tests/owned-ids';
 import type { OwnedId } from '@tests/owned-ids';
 import { judge } from '@tests/ownership-sweep';
-import { createNotification } from '@modules/notifications/tests/factories';
 import type { OwnedCase, Verb } from '@tests/ownership-sweep';
 
 setupTestDb();
@@ -152,23 +151,17 @@ describe('every id a customer can send is classified (derived from the routes an
     });
 });
 
-/** A's login session and A's notification, built the way a client would. */
+/** A's login session, built the way a client would. */
 const seedCore = async () => {
     const victim = await authenticateAs('user');
     const sessions = await api().get('/account/sessions').set('Authorization', victim.bearer);
     const attacker = await authenticateAsRole('customer');
-    const notification = await createNotification({ userId: victim.user.id });
-    return {
-        victim,
-        attacker,
-        sessionId: String(sessions.body.sessions[0].id),
-        notificationId: String(notification._id)
-    };
+    return { victim, attacker, sessionId: String(sessions.body.sessions[0].id) };
 };
 
-/** The cases of the core families, one per `OWNED_PATH` entry of `account` and `notifications`. */
+/** The cases of the core families, one per `OWNED_PATH` entry of `account`. */
 const coreCases = (world: Awaited<ReturnType<typeof seedCore>>): OwnedCase[] => {
-    const { attacker, sessionId, notificationId } = world;
+    const { attacker, sessionId } = world;
     /** A path case: `key`'s method and `template`, aimed at `victimId` or at nothing. */
     const at = (key: string, template: string, victimId: string, body?: object): OwnedCase => ({
         key,
@@ -182,31 +175,26 @@ const coreCases = (world: Awaited<ReturnType<typeof seedCore>>): OwnedCase[] => 
     });
     return [
         at('GET /account/sessions/:sessionId', '/account/sessions/:sessionId', sessionId),
-        at('DELETE /account/sessions/:sessionId', '/account/sessions/:sessionId', sessionId),
-        at('GET /notifications/:id', '/notifications/:id', notificationId),
-        at('DELETE /notifications/:id', '/notifications/:id', notificationId)
+        at('DELETE /account/sessions/:sessionId', '/account/sessions/:sessionId', sessionId)
     ];
 };
 
-describe('another customer’s login session and notification answer like a missing one', () => {
-    it('refuses every core path id, and leaves the victim’s rows as they were', async () => {
+describe('another customer’s login session answers like a missing one', () => {
+    it('refuses the session path id, and leaves the victim’s rows as they were', async () => {
         const world = await seedCore();
         const cases = coreCases(world);
         const { bearer } = world.victim;
         const watch = () =>
-            Promise.all([
-                api().get('/account/sessions').set('Authorization', bearer),
-                api().get('/notifications').set('Authorization', bearer)
-            ]).then(([sessions, notifications]) => ({
-                notifications: notifications.body,
+            api()
+                .get('/account/sessions')
+                .set('Authorization', bearer)
                 // `lastUsedAt` moves with the victim's own reads, so only the handles are compared.
-                sessions: (sessions.body.sessions as { id: string }[]).map((one) => one.id)
-            }));
+                .then((sessions) => ({
+                    sessions: (sessions.body.sessions as { id: string }[]).map((one) => one.id)
+                }));
 
         expect(cases.map((one) => one.key).toSorted()).toEqual(
-            deployed(
-                OWNED_PATH.filter(({ module }) => ['account', 'notifications'].includes(module))
-            ).toSorted()
+            deployed(OWNED_PATH.filter(({ module }) => module === 'account')).toSorted()
         );
         const problems: string[] = [];
         for (const one of cases) problems.push(...(await judge(one, watch)));

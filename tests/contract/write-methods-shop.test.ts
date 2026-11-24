@@ -1,7 +1,7 @@
 /**
  * @module
  * The shop's half of the write-method standard, over real HTTP: the empty-string rows for the cart,
- * orders, delivery, inventory, products and addresses, a stock write replayed under its
+ * orders, delivery, inventory, products, addresses and contact tasks, a stock write and a contact request replayed under their
  * `Idempotency-Key`, a product's conditional writes, and a public cached read answering 304. The
  * rules that hold across every module are in `tests/contract/write-methods.test.ts`.
  *
@@ -40,7 +40,8 @@ const EMPTY_STRING_CASES: readonly WriteCase[] = [
     ['post', `/inventory/levels/${MISSING_ID}/receive`, { quantity: 1, note: '' }],
     ['post', `/inventory/levels/${MISSING_ID}/adjust`, { delta: 1, note: '' }],
     ['patch', `/products/${MISSING_ID}`, { tags: [''] }],
-    ['patch', `/products/${MISSING_ID}`, { categories: [''] }]
+    ['patch', `/products/${MISSING_ID}`, { categories: [''] }],
+    ['post', '/tasks', { name: '', email: 'a@b.co', subject: 's', message: 'm' }]
 ];
 
 describe('an empty string is never a stored value', () => {
@@ -55,6 +56,25 @@ describe('an empty string is never a stored value', () => {
             .send(body);
 
         expect(response.status).toBe(422);
+    });
+});
+
+/** One contact request under a fixed key, as a client retrying would send it. */
+const sendKeyedContact = () =>
+    api()
+        .post('/tasks')
+        .set('Idempotency-Key', 'located-replay-1')
+        .send({ email: 'ada@example.com', subject: 'Replay', message: 'Once only, please.' });
+
+describe('a bodiless 202 under an Idempotency-Key', () => {
+    it('replays a keyed contact request as the same empty 202', async () => {
+        const first = await sendKeyedContact();
+        const second = await sendKeyedContact();
+
+        expect(first.status).toBe(202);
+        expect(second.status).toBe(202);
+        expect(second.headers['idempotent-replayed']).toBe('true');
+        expect(second.text).toBe('');
     });
 });
 

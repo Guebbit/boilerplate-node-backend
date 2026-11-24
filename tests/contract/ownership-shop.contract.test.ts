@@ -1,7 +1,7 @@
 /**
  * @module
- * Ownership sweep, shop half: another customer's saved address, order, payment, refund, credit note,
- * shipment, fulfillment order or return, named in the URL, the body or a list filter, answers
+ * Ownership sweep, shop half: another customer's notification, saved address, order, payment, refund,
+ * credit note, shipment, fulfillment order or return, named in the URL, the body or a list filter, answers
  * exactly like an id that does not exist.
  *
  * Its own file because `demo:remove` deletes every test that imports a shop module, and this one
@@ -26,6 +26,7 @@ import { judge } from '@tests/ownership-sweep';
 import type { OwnedCase, Verb } from '@tests/ownership-sweep';
 import { shownTotal } from '@tests/checkout-as';
 import { settleOutboxNudges } from '@kernel/outbox';
+import { createNotification } from '@modules/notifications/tests/factories';
 import { createProduct } from '@modules/products/tests/factories';
 import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
 import { payByCard, refundOrderPayment } from '@modules/payments/tests/factories';
@@ -42,6 +43,7 @@ const SHOP_MODULES = new Set([
     'cart',
     'delivery',
     'invoicing',
+    'notifications',
     'orders',
     'payments',
     'returns'
@@ -132,6 +134,7 @@ const seedShop = async () => {
     const shopper = { user: shopperUser, bearer: await loginBearer(shopperUser.email) };
     const orderId = await paidDeliveredOrder(victim);
     const { bearer } = victim;
+    const notification = await createNotification({ userId: victim.user.id });
     const paymentId = await firstId(`/orders/${orderId}/payments`, bearer);
     const refunds = await api().get(`/payments/${paymentId}`).set('Authorization', bearer);
     const returned = await api()
@@ -150,6 +153,7 @@ const seedShop = async () => {
         attacker,
         shopper,
         orderId,
+        notificationId: String(notification._id),
         paymentId,
         refundId: idOf(refunds.body.refunds[0]),
         creditNoteId: await firstId(`/orders/${orderId}/credit-notes`, bearer),
@@ -174,6 +178,7 @@ const readAs = (path: string, bearer: string) =>
 const watching = (world: ShopWorld) => () => {
     const { victim, attacker, orderId, paymentId, returnId } = world;
     return Promise.all([
+        readAs('/notifications', victim.bearer),
         readAs(`/orders/${orderId}`, victim.bearer),
         readAs(`/orders/${orderId}/payments`, victim.bearer),
         readAs(`/payments/${paymentId}`, victim.bearer),
@@ -226,14 +231,17 @@ const one = (value: string): unknown => value;
 /** A filter value sent as a one-item list. */
 const list = (value: string): unknown => [value];
 
-/** The shop's path cases, one per `OWNED_PATH` entry (the address book included). */
+/** The shop's path cases, one per `OWNED_PATH` entry (notifications and the address book included). */
 const shopPathCases = (world: ShopWorld): OwnedCase[] => {
     const { attacker } = world;
     const order = { id: world.orderId };
     const card = { paymentMethodRef: 'pm_card_visa' };
     const address = { addressId: world.addressId };
     const addressPath = '/account/addresses/:addressId';
+    const notification = { id: world.notificationId };
     return [
+        pathCase('GET /notifications/:id', notification, attacker),
+        pathCase('DELETE /notifications/:id', notification, attacker),
         pathCase(`GET ${addressPath}`, address, attacker),
         pathCase(`PUT ${addressPath}`, address, attacker, {
             fullName: 'Mallory',

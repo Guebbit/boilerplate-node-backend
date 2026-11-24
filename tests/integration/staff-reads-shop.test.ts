@@ -1,7 +1,7 @@
 /**
  * @module
- * The shop's staff reads: staff opening a customer's order or return leaves `admin.<resource>.viewed`,
- * and the customer finds the consultation in their own data export. The core's rows (users, tasks)
+ * The shop's staff reads: staff opening a customer's order or return, or a visitor's message, leaves `admin.<resource>.viewed`,
+ * and the customer finds the consultation in their own data export. The core's rows (users)
  * are in `tests/integration/staff-reads.test.ts`.
  */
 
@@ -9,6 +9,7 @@ import { api, authenticateAs } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { auditLogger } from '@infrastructure/adapters/logger';
 import { auditLogRepository, AUDIT_SORT } from '@modules/audit-logs/repository';
+import { createSystemTask, findAllTasks } from '@modules/tasks/tests/factories';
 import { createProduct } from '@modules/products/tests/factories';
 import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
 import { OrderStatus } from '@types';
@@ -134,6 +135,47 @@ describe('GET /returns/{id}', () => {
                 subjectId: String(customer.user._id)
             })
         ]);
+    });
+});
+
+describe('GET /tasks/{id}', () => {
+    it('records staff opening a visitor message, naming the task', async () => {
+        const admin = await authenticateAs('admin');
+        await api().post('/tasks').send({
+            name: 'Ada Lovelace',
+            email: 'ada@example.com',
+            subject: 'Broken checkout',
+            message: 'The checkout button does nothing on mobile.'
+        });
+        const [task] = await findAllTasks();
+        auditSpy.mockClear();
+
+        const response = await api()
+            .get(`/tasks/${String(task._id)}`)
+            .set('Authorization', admin.bearer);
+
+        expect(response.status).toBe(200);
+        // Filtered on the target: other staff reads of the same action may be target-less.
+        expect(viewed().filter((entry) => entry.targetId === String(task._id))).toEqual([
+            expect.objectContaining({
+                action: 'admin.task.viewed',
+                actorUserId: String(admin.user._id),
+                targetType: 'task'
+            })
+        ]);
+    });
+
+    it('records nothing for a system task, which holds no visitor data', async () => {
+        const admin = await authenticateAs('admin');
+        const task = await createSystemTask();
+        auditSpy.mockClear();
+
+        const response = await api()
+            .get(`/tasks/${String(task._id)}`)
+            .set('Authorization', admin.bearer);
+
+        expect(response.status).toBe(200);
+        expect(viewed()).toEqual([]);
     });
 });
 

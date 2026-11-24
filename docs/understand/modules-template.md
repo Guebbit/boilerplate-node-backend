@@ -12,7 +12,7 @@ What a new module copies, what it owns and how it declares itself.
 `src/modules/example` is this template in code: the module to copy when you start a new domain, and
 to delete once you have your own. It is only an example, which is why it has no page under
 `docs/modules/`: a page would restate files that are better read. It has its own group
-(`module.yaml#group: example`), so `npm run demo:remove` deletes it with the shop, nothing may import it, and it
+(`module.yaml#group: example`), so `npm run demo:remove` leaves it standing unless `--modules example` names it, nothing may import it, and it
 imports only the core (it reads the owner's name through the `users` barrel).
 
 The table above lists what a module MAY have; this is the same shape as one block, with the

@@ -1,3 +1,4 @@
+// requires-module: tasks
 /**
  * @module
  * A rolling restart behind a load balancer: every copy stopped and started in turn while traffic

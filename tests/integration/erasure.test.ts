@@ -1,7 +1,7 @@
 /**
  * @module
- * The user's ask, for everything that is not the shop: after a scheduled self-deletion has run, no
- * collection still names the account except the ones the law lets the app keep. The shop's half —
+ * The user's ask, for everything that is not the shop (the shop includes notifications, tasks and
+ * orders): after a scheduled self-deletion has run, no collection still names the account except the ones the law lets the app keep. The shop's half —
  * and the hard delete of an account that has bought — is `tests/integration/erasure-shop.test.ts`.
  */
 
@@ -15,19 +15,13 @@ import accountModule from '@modules/account/module';
 import apiKeysModule from '@modules/api-keys/module';
 import exampleModule from '@modules/example/module';
 import localesModule from '@modules/locales/module';
-import notificationsModule from '@modules/notifications/module';
-import tasksModule from '@modules/tasks/module';
 import usersModule from '@modules/users/module';
-import ordersModule from '@modules/orders/module';
 import webhooksModule from '@modules/webhooks/module';
 import { TranslationOrigin } from '@types';
 import { createUser, userRepository } from '@modules/users/tests/factories';
-import { taskModel } from '@modules/tasks/model';
 import { accountService } from '@modules/account/services';
 import { plantSession, plantToken } from '@modules/account/tests/factories';
-import { createNotification } from '@modules/notifications/tests/factories';
 import { createExample } from '@modules/example/tests/factories';
-import { createPurchaseHold } from '@modules/orders/tests/factories';
 import { webhookSubscriptionRepository } from '@modules/webhooks/repository';
 import { mintRingSecret } from '@modules/webhooks/secrets';
 import { mint } from '@modules/api-keys/services/api-keys';
@@ -41,11 +35,8 @@ beforeEach(() => {
     registerModules([
         accountModule,
         usersModule,
-        ordersModule,
-        tasksModule,
         webhooksModule,
         localesModule,
-        notificationsModule,
         exampleModule,
         accessModule,
         apiKeysModule
@@ -58,7 +49,6 @@ describe('a scheduled self-deletion that has run', () => {
     it('leaves no collection naming the account, except the ones the law keeps', async () => {
         const email = 'full-life@example.com';
         const user = await createUser({ email, verifiedAt: new Date() }, 'support');
-        await createNotification({ userId: user.id });
         await plantSession(user.id, 'a-session');
         await plantToken(user.id, 'password', 'a-reset-link');
         const example = await createExample({ userId: user.id });
@@ -96,14 +86,6 @@ describe('a scheduled self-deletion that has run', () => {
             user.id,
             undefined
         );
-        const otherBuyer = await createUser({ email: 'other-buyer@example.com' });
-        await createPurchaseHold(otherBuyer.id, {
-            until: new Date(Date.now() + 86_400_000),
-            reason: 'staff',
-            setBy: user.id,
-            setAt: new Date()
-        });
-        await taskModel.create({ email, subject: 'Hello', message: 'A question' });
         /**
          * The seeds landed: every home below names the account before the purge, so an empty
          * answer afterwards means the cascade worked, not that nothing was ever written.
@@ -113,9 +95,7 @@ describe('a scheduled self-deletion that has run', () => {
                 'apikeys',
                 'examples',
                 'memberships',
-                'notifications',
                 'sessions',
-                'tasks',
                 'translations',
                 'verificationtokens',
                 'webhooksubscriptions'
@@ -123,8 +103,6 @@ describe('a scheduled self-deletion that has run', () => {
         );
         const loaded = await userRepository.findById(user.id);
         await accountService.scheduleAccountDeletion(loaded!, testCallerContext);
-        // The lock is reversible, so a restore must find the message: it goes at the purge only.
-        expect(await taskModel.countDocuments({ email })).toBe(1);
         // The app clock reaches the date: the grace is the only thing that decides when.
         await userRepository.updateMany(
             { _id: user.id },

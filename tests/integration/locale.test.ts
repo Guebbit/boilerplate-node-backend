@@ -9,6 +9,8 @@
  * The concurrency case is the one that matters most: it is what stops `@infrastructure/i18n` being
  * "simplified" into an `i18next.changeLanguage()` call, which mutates one global and is async, so
  * two overlapping requests in different languages would answer each other's.
+ *
+ * The controller-parsed path (`POST /tasks`) is `tests/integration/locale-shop.test.ts`.
  */
 import { api, authenticateAs } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
@@ -133,64 +135,6 @@ describe('Accept-Language negotiation', () => {
                 emailRefusal(language === 'it' ? 'it' : 'en')
             );
         }
-    });
-});
-
-/**
- * The controller-parsed path, in the same language.
- *
- * `POST /tasks` validates in the controller against the orval-generated schema, which
- * declares no messages at all. `@infrastructure/http/validation-messages` translates Zod's refusals
- * globally, without touching the codegen, so it answers in the negotiated language like signup.
- * Public and rejected before any repository call, so these need no database.
- */
-const INVALID_CONTACT = { email: 'not-an-email', subject: '', message: '' };
-
-/** Posts the contact form with the given Accept-Language and returns the response. */
-const contactWith = (acceptLanguage?: string) => {
-    const pending = api().post('/tasks');
-    return acceptLanguage ? pending.set('Accept-Language', acceptLanguage) : pending;
-};
-
-describe('generated-schema validation answers in the negotiated language', () => {
-    it('answers in Italian when the client asks for it', async () => {
-        const response = await contactWith('it').send(INVALID_CONTACT);
-
-        expect(response.status).toBe(422);
-        expect(response.headers['content-language']).toBe('it');
-        expect(messagesOf(response.body)).toContain(emailRefusal('it'));
-    });
-
-    it('answers in English when the client asks for nothing', async () => {
-        const response = await contactWith().send(INVALID_CONTACT);
-
-        expect(response.status).toBe(422);
-        expect(messagesOf(response.body)).toContain(emailRefusal('en'));
-    });
-
-    it('never leaves a Zod default on the wire', async () => {
-        const [italian, english] = await Promise.all([
-            contactWith('it').send(INVALID_CONTACT),
-            contactWith('en').send(INVALID_CONTACT)
-        ]);
-
-        const italianMessages = messagesOf(italian.body);
-        const englishMessages = messagesOf(english.body);
-
-        expect(italianMessages).toHaveLength(3);
-        expect(englishMessages).toHaveLength(3);
-
-        /**
-         * Every message differs between the two languages — asserted without naming any copy, so
-         * it holds for whatever the dictionary says today. An untranslated Zod default is
-         * identical in both responses, which is exactly what this catches: before the shared map
-         * all three of these were the same English string on both sides.
-         */
-        for (const [index, message] of italianMessages.entries())
-            expect(message).not.toBe(englishMessages[index]);
-
-        // And nothing resolved to a raw dictionary key, the other way copy goes missing.
-        for (const message of italianMessages) expect(message).not.toMatch(/^\w+(?:\.[\w-]+)+$/);
     });
 });
 

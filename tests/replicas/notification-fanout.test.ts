@@ -1,3 +1,4 @@
+// requires-module: notifications
 /**
  * @module
  * A live notification stream is held by ONE copy, yet the write it must report can happen

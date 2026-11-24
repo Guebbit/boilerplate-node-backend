@@ -116,9 +116,9 @@ describe('requireId', () => {
     it('answers a malformed BODY id with a 422 naming the field, never a 404', () => {
         const { response, sent } = makeResponse();
 
-        const id = requireId(makeRequest({ body: { userId: 'abc' } }), response, {
+        const id = requireId(makeRequest({ body: { key: 'abc' } }), response, {
             notFound: 'example.not-found',
-            name: 'userId',
+            name: 'key',
             surface: 'write'
         });
 
@@ -128,9 +128,9 @@ describe('requireId', () => {
             {
                 code: 'VALIDATION_ERROR',
                 message: t('validation.invalid-format', {
-                    attribute: t('validation.attributes.userId')
+                    attribute: t('validation.attributes.key')
                 }),
-                details: { field: 'userId' }
+                details: { field: 'key' }
             }
         ]);
     });
@@ -183,7 +183,7 @@ describe('requireId', () => {
 
 describe('malformedIdIssues', () => {
     const schema = z.strictObject({
-        userId: idSchema().optional(),
+        key: idSchema().optional(),
         quantity: z.number(),
         id: z.array(idSchema()).optional(),
         items: z.array(z.strictObject({ productId: idSchema(), quantity: z.number() })).optional(),
@@ -202,7 +202,7 @@ describe('malformedIdIssues', () => {
     it('flags nothing when every id is an ObjectId', () => {
         expect(
             flaggedFields({
-                userId: OBJECT_ID,
+                key: OBJECT_ID,
                 id: [OBJECT_ID, OBJECT_ID],
                 items: [{ productId: OBJECT_ID, quantity: 1 }],
                 address: { id: OBJECT_ID },
@@ -214,7 +214,7 @@ describe('malformedIdIssues', () => {
     it('flags a scalar, an array element, a nested object and a piped field by their dotted path', () => {
         expect(
             flaggedFields({
-                userId: CONTRACT_VALID_NOT_AN_OBJECT_ID,
+                key: CONTRACT_VALID_NOT_AN_OBJECT_ID,
                 id: [OBJECT_ID, 'abc', 'def'],
                 items: [
                     { productId: OBJECT_ID, quantity: 1 },
@@ -223,7 +223,7 @@ describe('malformedIdIssues', () => {
                 address: { id: 'abc' },
                 filter: 'abc'
             })
-        ).toEqual(['address.id', 'filter', 'id.1', 'id.2', 'items.1.productId', 'userId']);
+        ).toEqual(['address.id', 'filter', 'id.1', 'id.2', 'items.1.productId', 'key']);
     });
 
     it('never reads a field that is not an id', () => {
@@ -231,23 +231,21 @@ describe('malformedIdIssues', () => {
     });
 
     it('leaves a missing, null or mistyped id to the schema', () => {
-        expect(flaggedFields({ address: { id: null }, userId: 7, items: 'nope' })).toEqual([]);
+        expect(flaggedFields({ address: { id: null }, key: 7, items: 'nope' })).toEqual([]);
     });
 
     it('does not report a field the schema already refused', () => {
-        expect(flaggedFields({ userId: 'abc', filter: 'abc' }, new Set(['userId']))).toEqual([
-            'filter'
-        ]);
+        expect(flaggedFields({ key: 'abc', filter: 'abc' }, new Set(['key']))).toEqual(['filter']);
     });
 
     it('answers VALIDATION_ERROR with the field and the format copy', () => {
-        expect(malformedIdIssues(schema, { userId: 'abc' })).toEqual([
+        expect(malformedIdIssues(schema, { key: 'abc' })).toEqual([
             {
                 code: 'VALIDATION_ERROR',
                 message: t('validation.invalid-format', {
-                    attribute: t('validation.attributes.userId')
+                    attribute: t('validation.attributes.key')
                 }),
-                details: { field: 'userId' }
+                details: { field: 'key' }
             }
         ]);
     });

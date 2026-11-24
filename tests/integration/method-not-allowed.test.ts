@@ -139,20 +139,6 @@ describe('OPTIONS says what a path accepts', () => {
         expect(response.headers['accept-patch']).toBeUndefined();
     });
 
-    /**
-     * The core's own pairs (a literal sub-path beside a templated sibling): the sibling's DELETE or
-     * GET must not leak into the literal's `Allow`. The one pair under a templated PARENT is
-     * `payments`', in `src/modules/payments/tests/integration/options-literal-subpath.test.ts`.
-     */
-    it.each([
-        ['/notifications/read-all', 'OPTIONS, POST'],
-        ['/tasks/summary', 'GET, HEAD, OPTIONS']
-    ])('lets the literal %s win over its templated sibling: Allow %s', async (path, allow) => {
-        const response = await api().options(path);
-
-        expect(response.headers.allow).toBe(allow);
-    });
-
     it('sends no Content-Length on the 204', async () => {
         const response = await api().options('/config');
 

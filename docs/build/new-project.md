@@ -153,8 +153,7 @@ unit suite). What goes with the shop is
 coverage that only existed because the shop did: a test that imported it is deleted whole, and where
 that test also covered a core module the shop-dependent cases were already in a file of their
 own, so the core cases stay. The exceptions are the **system** tests that used the shop as sample data
-throughout (the mailer-template sweep, the analytics port's suite, the write-methods and
-request-contract suites) — they go entirely;
+throughout — they go entirely;
 rewrite them around your own domain if you want that coverage back.
 
 **The published contract follows the modules that are left.** The module paths, the tags, the shop's

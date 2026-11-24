@@ -1,59 +1,55 @@
+// requires-module: example
 /**
  * @module
  * Real-database behaviour of the `Idempotency-Key` middleware, driven through
- * `POST /tasks` — the simplest opted-in route, public and single-field enough that a
- * test does not have to fight auth to reach it.
+ * `POST /examples` — an opted-in route of the module that stays when the shop is stripped.
  * `tests/unit/infrastructure/http/middlewares/idempotency.test.ts` covers the pure fingerprinting
  * logic; this is the three-way branch on a real collision.
  */
 
 import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
-import { api } from '@tests/http';
+import { api, authenticateAsRole } from '@tests/http';
 import { idempotencyRecordModel } from '@infrastructure/http/middlewares/idempotency-model';
 
 setupTestDb();
 
 /** A valid body for the write the replay cases repeat. */
-const PAYLOAD = {
-    name: 'Ada Lovelace',
-    email: 'ada@example.com',
-    subject: 'Broken checkout',
-    message: 'The checkout button does nothing on mobile.'
+const PAYLOAD = { title: 'First note', body: 'Hello' };
+
+/** The editor's bearer; one account per test, since a second one at the same address is refused. */
+let bearer: string;
+
+beforeEach(async () => {
+    ({ bearer } = await authenticateAsRole('editor'));
+});
+
+/** The route under test as the signed-in editor, with a key unless `key` is left out. */
+const create = (body: object, key?: string) => {
+    const request = api().post('/examples').set('Authorization', bearer);
+    return (key === undefined ? request : request.set('Idempotency-Key', key)).send(body);
 };
 
-describe('Idempotency-Key — POST /tasks', () => {
+describe('Idempotency-Key — POST /examples', () => {
     it('replays the first response verbatim for a repeat of the same key and body', async () => {
-        const first = await api()
-            .post('/tasks')
-            .set('Idempotency-Key', 'replay-key-1')
-            .send(PAYLOAD);
+        const first = await create(PAYLOAD, 'replay-key-1');
 
-        expect(first.status).toBe(202);
+        expect(first.status).toBe(201);
 
-        const second = await api()
-            .post('/tasks')
-            .set('Idempotency-Key', 'replay-key-1')
-            .send(PAYLOAD);
+        const second = await create(PAYLOAD, 'replay-key-1');
 
-        expect(second.status).toBe(202);
+        expect(second.status).toBe(201);
         expect(second.headers['idempotent-replayed']).toBe('true');
         expect(second.body).toEqual(first.body);
 
-        // One ledger row, and — the point of the whole feature — one task, not two.
+        // One ledger row, and — the point of the whole feature — one example, not two.
         expect(await idempotencyRecordModel.countDocuments({})).toBe(1);
     });
 
     it('replays a refusal as the problem it was, with its status and media type', async () => {
-        const invalid = { ...PAYLOAD, email: 'not-an-email' };
-        const first = await api()
-            .post('/tasks')
-            .set('Idempotency-Key', 'replay-error-key')
-            .send(invalid);
-        const second = await api()
-            .post('/tasks')
-            .set('Idempotency-Key', 'replay-error-key')
-            .send(invalid);
+        const invalid = { ...PAYLOAD, title: '' };
+        const first = await create(invalid, 'replay-error-key');
+        const second = await create(invalid, 'replay-error-key');
 
         expect(first.status).toBe(422);
         expect(second.status).toBe(422);
@@ -63,19 +59,19 @@ describe('Idempotency-Key — POST /tasks', () => {
     });
 
     it('answers 422 when the same key is reused with a different body', async () => {
-        await api().post('/tasks').set('Idempotency-Key', 'reuse-key-1').send(PAYLOAD);
+        await create(PAYLOAD, 'reuse-key-1');
 
-        const response = await api()
-            .post('/tasks')
-            .set('Idempotency-Key', 'reuse-key-1')
-            .send({ ...PAYLOAD, subject: 'A completely different subject' });
+        const response = await create(
+            { ...PAYLOAD, title: 'A completely different title' },
+            'reuse-key-1'
+        );
 
         expect(response.status).toBe(422);
         expect(response.body.errors[0].code).toBe('IDEMPOTENCY_KEY_MISMATCH');
     });
 
     it('answers 409 while a request with the same key is still in flight', async () => {
-        await api().post('/tasks').set('Idempotency-Key', 'in-flight-key-1').send(PAYLOAD);
+        await create(PAYLOAD, 'in-flight-key-1');
 
         /**
          * The first request already finished (state 'done'). Forcing it back to 'in_flight'
@@ -87,29 +83,23 @@ describe('Idempotency-Key — POST /tasks', () => {
             { $set: { state: 'in_flight' } }
         );
 
-        const response = await api()
-            .post('/tasks')
-            .set('Idempotency-Key', 'in-flight-key-1')
-            .send(PAYLOAD);
+        const response = await create(PAYLOAD, 'in-flight-key-1');
 
         expect(response.status).toBe(409);
         expect(response.body.errors[0].code).toBe('IDEMPOTENCY_IN_FLIGHT');
     });
 
     it('rejects a malformed key before writing to the ledger', async () => {
-        const response = await api()
-            .post('/tasks')
-            .set('Idempotency-Key', 'has a space')
-            .send(PAYLOAD);
+        const response = await create(PAYLOAD, 'has a space');
 
         expect(response.status).toBe(422);
         expect(await idempotencyRecordModel.countDocuments({})).toBe(0);
     });
 
     it('runs normally, with no ledger row at all, when no key is sent', async () => {
-        const response = await api().post('/tasks').send(PAYLOAD);
+        const response = await create(PAYLOAD);
 
-        expect(response.status).toBe(202);
+        expect(response.status).toBe(201);
         expect(await idempotencyRecordModel.countDocuments({})).toBe(0);
     });
 });

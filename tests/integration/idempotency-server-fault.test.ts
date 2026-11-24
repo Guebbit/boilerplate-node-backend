@@ -1,6 +1,7 @@
+// requires-module: example
 /**
- * What an `Idempotency-Key` does after the handler FAULTS (a 500), driven through the simplest
- * opted-in route, `POST /tasks`.
+ * What an `Idempotency-Key` does after the handler FAULTS (a 500), driven through
+ * `POST /examples`, an opted-in route of the module that stays when the shop is stripped.
  *
  * The middleware stores every finished attempt, a server fault included, and replays it for the
  * retention window. So a retry under the SAME key re-sends the failure without running the handler
@@ -10,22 +11,25 @@
  * @see docs/understand/idempotency.md#what-a-failure-stores
  */
 import { setupTestDb } from '@tests/setup-test-db';
-import { api } from '@tests/http';
-import { taskRepository } from '@modules/tasks/repository';
+import { api, authenticateAsRole } from '@tests/http';
+import { exampleRepository } from '@modules/example/repository';
 import { idempotencyRecordModel } from '@infrastructure/http/middlewares/idempotency-model';
 
 setupTestDb();
 
-/** A valid contact message; the route accepts it from a visitor with no account. */
-const PAYLOAD = {
-    name: 'Ada Lovelace',
-    email: 'ada@example.com',
-    subject: 'Broken checkout',
-    message: 'The checkout button does nothing on mobile.'
-};
+/** A valid example. */
+const PAYLOAD = { title: 'First note', body: 'Hello' };
 
-/** Sends the message under a key. */
-const send = (key: string) => api().post('/tasks').set('Idempotency-Key', key).send(PAYLOAD);
+/** The editor's bearer; one account per test, since a second one at the same address is refused. */
+let bearer: string;
+
+beforeEach(async () => {
+    ({ bearer } = await authenticateAsRole('editor'));
+});
+
+/** Creates the example under a key. */
+const send = (key: string) =>
+    api().post('/examples').set('Authorization', bearer).set('Idempotency-Key', key).send(PAYLOAD);
 
 afterEach(() => {
     jest.restoreAllMocks();
@@ -34,7 +38,7 @@ afterEach(() => {
 describe('Idempotency-Key — a handler that faulted', () => {
     it('stores the 500 and replays it for the same key, without running the handler again', async () => {
         const create = jest
-            .spyOn(taskRepository, 'create')
+            .spyOn(exampleRepository, 'create')
             .mockRejectedValueOnce(new Error('the database went away'));
 
         const first = await send('fault-key-1');
@@ -50,7 +54,7 @@ describe('Idempotency-Key — a handler that faulted', () => {
     });
 
     it('runs the handler again under a NEW key, and the write lands once', async () => {
-        jest.spyOn(taskRepository, 'create').mockRejectedValueOnce(
+        jest.spyOn(exampleRepository, 'create').mockRejectedValueOnce(
             new Error('the database went away')
         );
 
@@ -58,7 +62,7 @@ describe('Idempotency-Key — a handler that faulted', () => {
         expect(faulted.status).toBe(500);
 
         const fresh = await send('fault-key-3');
-        expect(fresh.status).toBe(202);
-        expect(await taskRepository.count({})).toBe(1);
+        expect(fresh.status).toBe(201);
+        expect(await exampleRepository.count({})).toBe(1);
     });
 });

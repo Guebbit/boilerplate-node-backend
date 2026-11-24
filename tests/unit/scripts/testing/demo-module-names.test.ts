@@ -34,13 +34,13 @@ afterEach(() => {
 });
 
 describe('readDemoModuleNames', () => {
-    it('names the shop modules and the example module, and never a core one', () => {
+    it('names the shop modules, and never a core one or the example module', () => {
         moduleOf('users', 'core');
         moduleOf('orders', 'shop');
         moduleOf('example', 'example');
         moduleOf('cart', 'shop');
 
-        expect(readDemoModuleNames(root).toSorted()).toEqual(['cart', 'example', 'orders']);
+        expect(readDemoModuleNames(root).toSorted()).toEqual(['cart', 'orders']);
     });
 });
 
@@ -52,8 +52,8 @@ describe('resolveStripModules', () => {
         moduleOf('cart', 'shop');
     });
 
-    it('takes every demo module when the flag is absent', () => {
-        expect(resolveStripModules(root, []).toSorted()).toEqual(['cart', 'example', 'orders']);
+    it('takes every shop module when the flag is absent, and keeps example', () => {
+        expect(resolveStripModules(root, []).toSorted()).toEqual(['cart', 'orders']);
     });
 
     it('takes exactly the named modules, so `example` stays unless it is listed', () => {

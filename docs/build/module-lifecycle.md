@@ -91,8 +91,8 @@ owns; [Contract Ownership & Fragmentation](contract-fragmentation.md) is what re
 
 ::: tip The module to copy is `example`
 Start from `src/modules/example` ([the module template](../understand/modules.md#the-module-template)), not from
-a shop module. It is `group: example` (`npm run demo:remove` deletes it with the shop, since it is mounted in
-production — copy it first), and it depends only on `users`. It carries a public route above a gate, guarded writes with an own-rows rule and a staff one, a
+a shop module. It is `group: example` (`npm run demo:remove` leaves it; `--modules example` deletes it once you
+have your own), and it depends only on `users`. It carries a public route above a gate, guarded writes with an own-rows rule and a staff one, a
 status lifecycle, a rate-limit budget, locales, a mail template, a personal-data section with an
 export and an erasure, an audit vocabulary and a contract slice, and it shows each optional
 capability in its own files. It has no page of its own on purpose, so there is nothing to keep in

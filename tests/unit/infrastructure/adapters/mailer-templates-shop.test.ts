@@ -1,7 +1,7 @@
 /**
  * @module
  * The shop's half of the email/PDF template guard: every template an `orders`, `payments`,
- * `delivery`, `stock-alerts`, `returns` or `shop-tasks` builder fills renders in every supported
+ * `delivery`, `stock-alerts`, `returns`, `shop-tasks`, `tasks` or `notifications` builder fills renders in every supported
  * locale with no unresolved key, and so does the invoice document. The core's half (every other
  * module's templates) is `tests/unit/infrastructure/adapters/mailer-templates.test.ts`.
  */
@@ -36,6 +36,12 @@ import {
 import { returnNoticeEmail } from '@modules/returns';
 import { backInStockEmail } from '@modules/stock-alerts';
 import { staffDigestEmail } from '@modules/shop-tasks/emails';
+import {
+    contactRequestEmail,
+    contactWaitingEmail,
+    erasureNoticeEmail
+} from '@modules/tasks/emails';
+import { staffNoticeEmail } from '@modules/notifications/emails';
 
 /** Every case renders against the real collection, the same one `app.ts` builds at boot. */
 registerTemplateDirectories(enabledModuleDirectories('templates'));
@@ -158,7 +164,25 @@ const contentFor = (locale: string): Record<string, EmailContent> => ({
     'shop-tasks.staff-digest': staffDigestEmail(locale, [
         { code: 'shop-tasks.staff.unshipped', count: 3 },
         { code: 'shop-tasks.staff.stale-refunds', count: 1 }
-    ])
+    ]),
+    'notifications.staff-notice': staffNoticeEmail(
+        locale,
+        {
+            code: 'notifications.staff.task-opened',
+            params: { taskId: '6ad69a48f753b902e5b98dfe', kind: 'export_failed' }
+        },
+        { template: 'tasks/{id}', parameters: { id: '6ad69a48f753b902e5b98dfe' } }
+    ),
+    'tasks.contact': contactRequestEmail(locale, {
+        id: '6ad69a48f753b902e5b98dfe',
+        name: 'Ada',
+        email: 'ada@example.com',
+        subject: 'A subject',
+        message: 'A message',
+        createdAt: '2026-08-06T00:00:00.000Z'
+    }),
+    'tasks.contact-waiting': contactWaitingEmail(locale, { id: '6ad69a48f753b902e5b98dfe' }),
+    'tasks.erasure-notice': erasureNoticeEmail(locale, ['6ad69a48f753b902e5b98dfe'])
 });
 
 /**

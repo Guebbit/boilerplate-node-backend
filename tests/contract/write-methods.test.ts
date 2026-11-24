@@ -30,7 +30,6 @@ const EMPTY_STRING_CASES: readonly WriteCase[] = [
     ['patch', `/users/${MISSING_ID}`, { username: 'ab' }],
     ['post', '/account/login/2fa', { challenge: '', code: '123456' }],
     ['post', '/account/password/reset/confirm', { token: '', password: 'Sup3r-secret-Passw0rd!' }],
-    ['post', '/tasks', { name: '', email: 'a@b.co', subject: 's', message: 'm' }],
     ['patch', `/webhooks/subscriptions/${MISSING_ID}`, { eventTypes: [''] }]
 ];
 
@@ -94,25 +93,6 @@ describe('the body media type', () => {
             .send(JSON.stringify({ username: 'abc', analyticsConsent: false }));
 
         expect(response.status).toBe(415);
-    });
-});
-
-/** One contact request under a fixed key, as a client retrying would send it. */
-const sendKeyedContact = () =>
-    api()
-        .post('/tasks')
-        .set('Idempotency-Key', 'located-replay-1')
-        .send({ email: 'ada@example.com', subject: 'Replay', message: 'Once only, please.' });
-
-describe('a bodiless 202 under an Idempotency-Key', () => {
-    it('replays a keyed contact request as the same empty 202', async () => {
-        const first = await sendKeyedContact();
-        const second = await sendKeyedContact();
-
-        expect(first.status).toBe(202);
-        expect(second.status).toBe(202);
-        expect(second.headers['idempotent-replayed']).toBe('true');
-        expect(second.text).toBe('');
     });
 });
 

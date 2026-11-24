@@ -1,6 +1,7 @@
 /**
  * Guards the email/PDF template collection for the core's modules; the shop's half (orders,
- * payments, delivery, stock-alerts, returns, shop-tasks and the invoice document) is
+ * payments, delivery, stock-alerts, returns, shop-tasks, tasks, notifications and the invoice
+ * document) is
  * `tests/unit/infrastructure/adapters/mailer-templates-shop.test.ts`.
  *
  *
@@ -34,13 +35,7 @@ import {
     exportFailedEmail,
     exportReadyEmail
 } from '@modules/account/emails';
-import {
-    contactRequestEmail,
-    contactWaitingEmail,
-    erasureNoticeEmail
-} from '@modules/tasks/emails';
 import { examplePublishedEmail } from '@modules/example';
-import { staffNoticeEmail } from '@modules/notifications/emails';
 import { apiKeyMintedEmail, apiKeysRevokedEmail } from '@modules/api-keys/emails';
 
 /**
@@ -59,7 +54,7 @@ describe('the template collection', () => {
         'account.deleted',
         'account.deletion-scheduled',
         'account.restored',
-        'tasks.contact'
+        'account.verify-request'
     ])('resolves %s to a real file', (name) => {
         expect(() => templateFile(name)).not.toThrow();
     });
@@ -112,25 +107,7 @@ const contentFor = (locale: string): Record<string, EmailContent> => ({
     'api-keys.revoked': apiKeysRevokedEmail(locale, 'logout-all', ['ci (sk_abcd1234)']),
     'account.export-failed': exportFailedEmail(locale, 'Ada'),
     'account.export-ready': exportReadyEmail(locale, 'Ada', 7),
-    'notifications.staff-notice': staffNoticeEmail(
-        locale,
-        {
-            code: 'notifications.staff.task-opened',
-            params: { taskId: '6ad69a48f753b902e5b98dfe', kind: 'export_failed' }
-        },
-        { template: 'tasks/{id}', parameters: { id: '6ad69a48f753b902e5b98dfe' } }
-    ),
-    'example.published': examplePublishedEmail(locale, 'Ada', 'A title'),
-    'tasks.contact': contactRequestEmail(locale, {
-        id: '6ad69a48f753b902e5b98dfe',
-        name: 'Ada',
-        email: 'ada@example.com',
-        subject: 'A subject',
-        message: 'A message',
-        createdAt: '2026-08-06T00:00:00.000Z'
-    }),
-    'tasks.contact-waiting': contactWaitingEmail(locale, { id: '6ad69a48f753b902e5b98dfe' }),
-    'tasks.erasure-notice': erasureNoticeEmail(locale, ['6ad69a48f753b902e5b98dfe'])
+    'example.published': examplePublishedEmail(locale, 'Ada', 'A title')
 });
 
 /**

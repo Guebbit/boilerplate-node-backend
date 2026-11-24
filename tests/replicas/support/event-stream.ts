@@ -1,3 +1,4 @@
+// requires-module: notifications
 /**
  * @module
  * A held Server-Sent Events stream for the multi-copy cases: opened on one copy, read as text, and

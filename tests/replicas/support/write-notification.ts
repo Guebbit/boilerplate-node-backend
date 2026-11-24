@@ -1,3 +1,4 @@
+// requires-module: notifications
 /**
  * @module
  * A plain process that writes one notification and exits: what a cron container's sweep is, to the
