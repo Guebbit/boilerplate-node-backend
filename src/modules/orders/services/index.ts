@@ -89,6 +89,8 @@ export type {
     PlaceOrderShipping
 } from './place';
 export type { CancelCause } from './cancel';
+/** The audit flag of a money step on the caller's own order, read by the money modules. */
+export { ownOrderFlag } from './own-order';
 export type { OrderExport } from './export';
 export type {
     PaidBucket,

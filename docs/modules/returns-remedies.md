@@ -178,7 +178,7 @@ excludes, and inside the window). **Staff** (out of stock for good) need
 the **refund key**, `create:Refund` — `stepUp: critical`, so the route asks for a fresh session —
 held by moderator and admin; the manager and the warehouse do not hold it. Holding the key is the
 whole rule, as on every door that sends money out: a refund of one's own order is allowed and its
-audit rows are flagged `ownOrder` ([your own money](../understand/authorization.md#your-own-money)).
+audit rows are flagged `ownOrder` (filter: `GET /audit?flag=ownOrder`; [your own money](../understand/authorization.md#your-own-money)).
 The refund's **request** is audited the moment its record opens (`admin.payment.refund_requested`),
 before the provider is asked, so a provider refusal that the sweep later finishes still leaves the
 decision on file; an approval or a receipt of one's own return carries the flag too. No new key and

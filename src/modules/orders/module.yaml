@@ -2,7 +2,7 @@ summary: 'What a checkout produces: its status machine, its totals and its invoi
 subdomain: core
 group: shop
 dependsOn:
-    - access # ownOrderFlag: the audit flag of a cancel on the caller's own order
+    - access # isOwnThing: who the caller is, for the `ownOrder` audit flag of a money step
     - account # termsVersion: the Terms version an order freezes
     - inventory # holds, commits, ships and releases its units
     - products # a line copies the catalogue row's fields at purchase time

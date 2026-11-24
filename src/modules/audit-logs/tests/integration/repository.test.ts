@@ -289,7 +289,7 @@ const walk = async (actor: string, limit: number) => {
 /** The target ids of a page, in a fixed order. */
 const targetsOf = (items: { targetId?: string }[]) => items.map((item) => item.targetId).toSorted();
 
-describe('auditLogService.search — the ownOrder filter', () => {
+describe('auditLogService.search — the flag filter', () => {
     beforeEach(async () => {
         await auditLogRepository.create(
             makeEntry({ targetId: 'own', metadata: { ownOrder: true } })
@@ -300,16 +300,10 @@ describe('auditLogService.search — the ownOrder filter', () => {
         await auditLogRepository.create(makeEntry({ targetId: 'bare' }));
     });
 
-    it('keeps only the flagged entries for true', async () => {
-        const { items } = await auditLogService.search({ ownOrder: true });
+    it('keeps only the entries carrying the named flag', async () => {
+        const { items } = await auditLogService.search({ flag: 'ownOrder' });
 
         expect(targetsOf(items)).toEqual(['own']);
-    });
-
-    it('keeps every unflagged entry, metadata or not, for false', async () => {
-        const { items } = await auditLogService.search({ ownOrder: false });
-
-        expect(targetsOf(items)).toEqual(['bare', 'other']);
     });
 
     it('keeps both when the filter is absent', async () => {

@@ -32,8 +32,6 @@ flowchart LR
     audit_logs["audit-logs"]
     notifications["notifications"]
     orders["orders"]
-    payments["payments"]
-    returns["returns"]
     tasks["tasks"]
     users["users"]
 
@@ -42,8 +40,6 @@ flowchart LR
     audit_logs --> access
     notifications --> access
     orders --> access
-    payments --> access
-    returns --> access
     tasks --> access
     users --> access
 
@@ -52,7 +48,7 @@ flowchart LR
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
     class orders core;
-    class notifications,payments,returns supporting;
+    class notifications supporting;
     class account,api_keys,audit_logs,tasks,users generic;
     class access centre;
 ```
@@ -156,8 +152,8 @@ membership row survives the user it points at.
 
 A key says what kind of thing; it never said whose. An account that holds a staff role may be
 changed only by a holder of `assign:Role`, or it is a `403 ROLE_MANAGEMENT_REQUIRED`.
-`mayChangeAccount` is the rule as a pure function in `domain/protection.ts`, beside `isOwnThing` and
-`ownOrderFlag`, and published through the barrel (`users` asks it of a whole page of rows for the
+`mayChangeAccount` is the rule as a pure function in `domain/protection.ts`, beside `isOwnThing`
+(who the caller is, which `orders` asks for its `ownOrder` audit flag), and published through the barrel (`users` asks it of a whole page of rows for the
 `actions` block); `canChangeAccount` answers it for a user id after a lookup, `roleProtectedRefusal` wraps it into the envelope the
 services return, and `holdsStaffRole` / `staffHoldersAmong` read from the memberships whether an
 account holds a role in either scope. A role has no level and nothing ranks. The rule, its

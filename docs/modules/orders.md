@@ -9,7 +9,7 @@ What a checkout produces: its status machine, its totals and its invoice link.
 
 ::: tip At a glance
 **Owns** — placed orders: the line items frozen at purchase time, the status machine, and what cancelling restores.
-**Depends on** — [`access`](./access.md) for the audit flag of a cancel on the caller's own order, [`inventory`](./inventory.md) for the units, [`products`](./products.md) for the shape it embeds, [`shop`](./shop.md) for the currency and seller, and [`users`](./users.md) for a buyer's locale and the erase hook.
+**Depends on** — [`access`](./access.md) for who the caller is, behind the `ownOrder` audit flag, [`inventory`](./inventory.md) for the units, [`products`](./products.md) for the shape it embeds, [`shop`](./shop.md) for the currency and seller, and [`users`](./users.md) for a buyer's locale and the erase hook.
 **Breaks if you change** — the `status` enum. `delivery` (status change, cancel, override), `payments` (cancel) and `invoicing` (status change) react to transitions in it, and `webhooks` relays them.
 :::
 
@@ -386,6 +386,14 @@ what happens to the invoice: [`invoicing`](./invoicing.md#correcting-the-buyer).
 Every cancel and every refund leaves one written trace, and each has exactly one mail:
 
 Full detail: [Creating an order, exports and mails](./orders-creation-and-exports.md#cancel-and-refund-mails).
+
+## The own-order audit flag {#the-own-order-audit-flag}
+
+A money step taken by the order's own buyer (a staff member who is also a customer) is allowed and
+recorded: its audit row carries `ownOrder: true`. `ownOrderFlag` (`services/own-order.ts`) builds
+that metadata for `orders`, `payments` and `returns`, and `openapi.audit-logs.yaml` adds `ownOrder` to
+`AuditFlag`, so `GET /audit?flag=ownOrder` filters by it. Why trust and record:
+[your own money](../understand/authorization.md#your-own-money).
 
 ## The purchase hold {#the-purchase-hold}
 

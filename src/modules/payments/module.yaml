@@ -2,7 +2,6 @@ summary: "An order's money, behind a provider port."
 subdomain: supporting
 group: shop
 dependsOn:
-    - access # ownOrderFlag: the audit flag of a money step on the caller's own order
     - orders # a payment freezes an order's total; a refunding cancel opens the refund
     - shop # the zone a transfer's pay-by deadline is printed in
 rateLimits:

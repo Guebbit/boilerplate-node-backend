@@ -31,6 +31,29 @@ const filled = (document: OpenApiDocument) => {
     return document.components?.schemas;
 };
 
+/** A document whose `Flag` is an open set, used by one query parameter beside another. */
+const withFlag = (extra: Record<string, unknown> = {}) =>
+    asStub<OpenApiDocument>({
+        openapi: '3.1.0',
+        paths: {
+            '/audit': {
+                get: {
+                    parameters: [
+                        { name: 'actor', in: 'query', schema: { type: 'string' } },
+                        {
+                            name: 'flag',
+                            in: 'query',
+                            schema: { $ref: '#/components/schemas/Flag' }
+                        }
+                    ]
+                }
+            }
+        },
+        components: {
+            schemas: { Flag: { type: 'string', 'x-enum-from': 'Flag' }, ...extra }
+        }
+    });
+
 describe('withFilledEnums', () => {
     it('writes the source into an enum, wherever the placeholder sits, and spends the markers', () => {
         const schemas = filled(bundle({ type: 'string', 'x-enum-from': 'colours' }));
@@ -100,6 +123,38 @@ describe('withFilledEnums', () => {
         expect(() => withFilledEnums(document, SOURCES)).toThrow(
             /names no known source \(kind\) and is not this schema's own name/
         );
+    });
+
+    describe('an open set nobody extends', () => {
+        it('drops the schema and the parameter that is a ref to it, keeping the others', () => {
+            const document = withFlag();
+
+            withFilledEnums(document, SOURCES);
+
+            expect(document.components?.schemas).toEqual({});
+            expect(document.paths?.['/audit']?.get?.parameters).toEqual([
+                { name: 'actor', in: 'query', schema: { type: 'string' } }
+            ]);
+        });
+
+        it('fills it as usual once a module supplies values', () => {
+            const document = withFlag();
+
+            withFilledEnums(document, { ...SOURCES, Flag: ['own'] });
+
+            expect(document.components?.schemas?.Flag).toEqual({ type: 'string', enum: ['own'] });
+            expect(document.paths?.['/audit']?.get?.parameters).toHaveLength(2);
+        });
+
+        it('refuses to drop it while something other than a parameter refers to it', () => {
+            const document = withFlag({
+                Row: { type: 'object', properties: { flag: { $ref: '#/components/schemas/Flag' } } }
+            });
+
+            expect(() => withFilledEnums(document, SOURCES)).toThrow(
+                /Flag has no values.*cannot be dropped/
+            );
+        });
     });
 
     it('leaves a document with no placeholder as it was', () => {

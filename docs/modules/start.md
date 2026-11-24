@@ -114,11 +114,9 @@ flowchart TD
     orders --> shop
     orders --> site
     orders --> users
-    payments --> access
     payments --> orders
     payments --> shop
     products --> shop
-    returns --> access
     returns --> delivery
     returns --> inventory
     returns --> orders
@@ -173,12 +171,12 @@ flowchart TD
 | `shop`          | site                                                                                                               | cart, delivery, inventory, invoicing, orders, payments, products, returns, shop-tasks, stats |
 | `cart`          | addresses, delivery, inventory, orders, payments, products, shop, users                                            | shop-tasks, wishlist                                                                         |
 | `users`         | access                                                                                                             | account, api-keys, cart, example, notifications, orders, stock-alerts, tasks, zammad         |
-| `access`        | —                                                                                                                  | account, api-keys, audit-logs, notifications, orders, payments, returns, tasks, users        |
 | `products`      | shop                                                                                                               | cart, delivery, inventory, orders, shop-tasks, sitemap, stock-alerts, wishlist               |
 | `inventory`     | products, shop                                                                                                     | cart, delivery, orders, returns, shop-tasks, stock-alerts                                    |
-| `payments`      | access, orders, shop                                                                                               | cart, invoicing, returns, shop-tasks, stats                                                  |
-| `returns`       | access, delivery, inventory, orders, payments, shop                                                                | shop-tasks, stats                                                                            |
+| `access`        | —                                                                                                                  | account, api-keys, audit-logs, notifications, orders, tasks, users                           |
 | `delivery`      | inventory, orders, products, shop                                                                                  | cart, returns, shop-tasks                                                                    |
+| `payments`      | orders, shop                                                                                                       | cart, invoicing, returns, shop-tasks, stats                                                  |
+| `returns`       | delivery, inventory, orders, payments, shop                                                                        | shop-tasks, stats                                                                            |
 | `account`       | access, users                                                                                                      | api-keys, orders, tasks, zammad                                                              |
 | `tasks`         | access, account, users                                                                                             | notifications, shop-tasks, zammad                                                            |
 | `invoicing`     | orders, payments, shop, site                                                                                       | stats                                                                                        |

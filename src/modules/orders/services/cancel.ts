@@ -22,7 +22,6 @@ import {
     type ResponseReject,
     type ResponseSuccess
 } from '@infrastructure/http/response';
-import { ownOrderFlag } from '@modules/access';
 import { inventoryService } from '@modules/inventory';
 import { announceInTransaction, announceWithin } from '@kernel/outbox';
 import type { OutboxAnnouncement } from '@kernel/outbox';
@@ -35,6 +34,7 @@ import { ordersAuditActions } from '../audit';
 import { ORDER_CANCELED } from '../events';
 import { orderRepository } from '../repository';
 import { buyerIdOf, statusesLeadingTo, type OrderActor } from '../domain';
+import { ownOrderFlag } from './own-order';
 import { getById } from './read';
 import { withTimeline } from './timeline';
 import { cancelScope, actorOf } from './scope';

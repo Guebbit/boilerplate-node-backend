@@ -10,7 +10,7 @@ import { callerContextAs, testCallerContext } from '@tests/callers';
 import { systemCallerContext } from '@kernel/permissions';
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { accessService } from '../../services';
-import { mayChangeAccount, ownOrderFlag } from '../../domain';
+import { mayChangeAccount } from '../../domain';
 
 /** One membership row, as the repository returns it. */
 interface Row {
@@ -183,17 +183,5 @@ describe('roleProtectedRefusal', () => {
                 metadata: { reason: 'role_protected' }
             }
         ]);
-    });
-});
-
-describe('ownOrderFlag', () => {
-    it('flags the caller’s own order, and only that', () => {
-        const me = callerContextAs('admin', 'me');
-
-        expect(ownOrderFlag(me, 'me')).toEqual({ ownOrder: true });
-        expect(ownOrderFlag(me, 'someone-else')).toEqual({});
-        expect(ownOrderFlag(me, undefined)).toEqual({});
-        expect(ownOrderFlag(undefined, 'me')).toEqual({});
-        expect(ownOrderFlag(systemCallerContext('Locale'), 'system')).toEqual({});
     });
 });

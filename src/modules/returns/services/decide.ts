@@ -22,8 +22,7 @@ import {
 import { recordAudit } from '@infrastructure/observability/audit';
 import { withTransaction } from '@infrastructure/runtime/database';
 import { enqueueOutboxEvent, nudgeOutbox } from '@kernel/outbox';
-import { ownOrderFlag } from '@modules/access';
-import { buyerIdOf, orderService } from '@modules/orders';
+import { buyerIdOf, orderService, ownOrderFlag } from '@modules/orders';
 import type { CallerContext, ReturnDeclineReason } from '@types';
 import { ERROR_CODES } from '@api/error-codes';
 import { returnRepository, type ReturnStamp } from '../repository';

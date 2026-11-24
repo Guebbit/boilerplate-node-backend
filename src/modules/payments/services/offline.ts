@@ -16,8 +16,7 @@ import {
     type ResponseReject
 } from '@infrastructure/http/response';
 import { PaymentMethod } from '@types';
-import { buyerIdOf, orderService, orderTotal, isPayable } from '@modules/orders';
-import { ownOrderFlag } from '@modules/access';
+import { buyerIdOf, orderService, orderTotal, isPayable, ownOrderFlag } from '@modules/orders';
 import { recordAudit } from '@infrastructure/observability/audit';
 import { emitAnalyticsEvent, buildAnalyticsBase } from '@infrastructure/observability/analytics';
 import type { CallerContext } from '@types';

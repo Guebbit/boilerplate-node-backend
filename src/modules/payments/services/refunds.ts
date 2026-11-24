@@ -51,8 +51,7 @@ import {
     subtractMoney,
     padDecimal
 } from '@domain-primitives/money';
-import { orderService, withdrawalRefundDueBy } from '@modules/orders';
-import { ownOrderFlag } from '@modules/access';
+import { orderService, ownOrderFlag, withdrawalRefundDueBy } from '@modules/orders';
 import { shopTimezone } from '@modules/shop';
 import { paymentsAuditActions } from '../audit';
 import { PaymentProviderError } from '../providers';

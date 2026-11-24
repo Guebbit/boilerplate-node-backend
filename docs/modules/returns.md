@@ -14,8 +14,7 @@ unshipped remainder was cancelled — its lines, and where it stands. A withdraw
 withdrawal before dispatch becomes), [`inventory`](./inventory.md) (received goods back on sale),
 [`payments`](./payments.md) (the refund, and `payment.refunded` closing the return) and
 [`delivery`](./delivery.md) (what has shipped, what remains of each fulfillment order, and the
-delivery a withdrawal refunds), [`access`](./access.md) (the audit flag of an approve or receive on
-the caller's own order) and [`shop`](./shop.md) (where goods come back to, who pays the postage).
+delivery a withdrawal refunds) and [`shop`](./shop.md) (where goods come back to, who pays the postage).
 **Breaks if you change** — `orders`' `OrderActions.withdraw`/`withdrawUntil` (the button reads them)
 and `orders`' `withdrawById`; `payments`' `openReturnRefund`, `sendOpenedRefund` and the `returnId` on a refund.
 :::
@@ -31,7 +30,6 @@ graph cannot see._
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 60}}}%%
 flowchart LR
     returns["returns<br/><i>this module</i>"]
-    access["access"]
     delivery["delivery"]
     inventory["inventory"]
     orders["orders"]
@@ -42,7 +40,6 @@ flowchart LR
 
     shop_tasks --> returns
     stats --> returns
-    returns --> access
     returns --> delivery
     returns --> inventory
     returns --> orders
@@ -58,7 +55,6 @@ flowchart LR
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
     class orders core;
     class delivery,inventory,payments,shop,shop_tasks,stats supporting;
-    class access generic;
     class returns centre;
 ```
 

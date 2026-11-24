@@ -24,11 +24,11 @@ export const mayChangeAccount = (
 ): boolean => !account.holdsStaffRole || caller.holdsAssignRole;
 
 /**
- * Does `ownerId` name the caller themselves? The question behind a money step's `ownOrder` audit
- * flag — no context, the system actor and a thing nobody owns are never the caller's own.
+ * Does `ownerId` name the caller themselves? The question behind an "own thing" audit flag — no
+ * context, the system actor and a thing nobody owns are never the caller's own.
  *
  * @param context - the caller, or `undefined` for a path with no request behind it
- * @param ownerId - who the order, payment or return belongs to
+ * @param ownerId - who the thing belongs to
  */
 export const isOwnThing = (
     context: CallerContext | undefined,
@@ -38,17 +38,3 @@ export const isOwnThing = (
     !context.caller.system &&
     Boolean(ownerId) &&
     context.caller.id === ownerId;
-
-/**
- * The audit metadata a money step carries when the caller is the order's own buyer: the step is
- * allowed (a customer who is staff is trusted with their own order), and the record says so, so a
- * review sees self-dealing at a glance.
- *
- * @param context - the caller, or `undefined` for a path with no request behind it
- * @param ownerId - who the order belongs to
- * @returns `{ ownOrder: true }` for the buyer's own order, otherwise nothing
- */
-export const ownOrderFlag = (
-    context: CallerContext | undefined,
-    ownerId: string | null | undefined
-): { ownOrder?: true } => (isOwnThing(context, ownerId) ? { ownOrder: true } : {});

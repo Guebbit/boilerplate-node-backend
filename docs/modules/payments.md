@@ -9,7 +9,7 @@ An order's money, behind a provider port.
 
 ::: tip At a glance
 **Owns** — an order's money, behind a provider port. The intent freezes a total; the confirm moves the order to `paid`.
-**Depends on** — [`orders`](./orders.md), [`access`](./access.md) (the audit flag of a money step on the caller's own order) and [`shop`](./shop.md) (the zone of a transfer's pay-by deadline).
+**Depends on** — [`orders`](./orders.md) (which also publishes the `ownOrder` audit flag of a money step on the caller's own order) and [`shop`](./shop.md) (the zone of a transfer's pay-by deadline).
 **Breaks if you change** — the confirm path. It is the single moment held units become a sale.
 :::
 
@@ -24,7 +24,6 @@ graph cannot see._
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 60}}}%%
 flowchart LR
     payments["payments<br/><i>this module</i>"]
-    access["access"]
     cart["cart"]
     invoicing["invoicing"]
     orders["orders"]
@@ -38,7 +37,6 @@ flowchart LR
     returns --> payments
     shop_tasks --> payments
     stats --> payments
-    payments --> access
     payments --> orders
     payments --> shop
     orders -. "order.canceled" .-> payments
@@ -63,7 +61,6 @@ flowchart LR
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
     class cart,orders core;
     class invoicing,returns,shop,shop_tasks,stats supporting;
-    class access generic;
     class payments centre;
 ```
 

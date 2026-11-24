@@ -29,8 +29,8 @@ export interface AuditLogSearchFilters {
     target?: string;
     /** The person whose data the row is about (`subjectId`): "who consulted this person's data". */
     subject?: string;
-    /** `true` keeps entries flagged `metadata.ownOrder`, `false` the rest; absent keeps both. */
-    ownOrder?: boolean;
+    /** Keeps only the entries whose `metadata.<flag>` is `true`; absent keeps every entry. */
+    flag?: string;
     page?: unknown;
     pageSize?: unknown;
 }
@@ -75,16 +75,14 @@ const sinceScope = (since?: Date): Record<string, unknown> =>
     since ? { timestamp: { $gt: since } } : {};
 
 /**
- * `ownOrder` as a scope fragment: the flag is only ever written as `true`, so "not flagged" is
- * "anything else", absent included.
+ * A metadata flag as a scope fragment: a flag is only ever written as `true`, so the filter keeps
+ * the entries carrying it. The name reaches here already checked against the contract's
+ * `AuditFlag` enum by the controller's generated schema; a caller inside the app passes a literal.
  *
- * @param ownOrder - `true` flagged only, `false` unflagged only, `undefined` both
+ * @param flag - the metadata key that must be `true`, or `undefined` for no filter
  */
-const ownOrderScope = (ownOrder?: boolean): Record<string, unknown> => {
-    if (ownOrder === undefined) return {};
-
-    return { 'metadata.ownOrder': ownOrder ? true : { $ne: true } };
-};
+const flagScope = (flag?: string): Record<string, unknown> =>
+    flag === undefined ? {} : { [`metadata.${flag}`]: true };
 
 /**
  * Where the next page of an actor's own entries starts, newest first. `timestamp` alone is not
@@ -191,7 +189,7 @@ export const auditLogRepository = {
     create: base.create,
     search: base.search,
     sinceScope,
-    ownOrderScope,
+    flagScope,
     ownEntriesPage,
     consultationsOf
 };

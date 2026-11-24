@@ -114,7 +114,7 @@ What the system adds is a record, not a refusal. The audit rows of the steps tha
 in — `payment.recorded_offline`, `admin.payment.refund_requested` and `admin.payment.refunded`
 (which also cover a return's refund and a remainder cancel), `order.canceled`, and a return's
 approval and receipt — carry `ownOrder: true` when the caller is the buyer (`ownOrderFlag` in
-`@modules/access`). The request row is written when a refund's record opens, before the provider is
+`@modules/orders`, filtered with `GET /audit?flag=ownOrder`). The request row is written when a refund's record opens, before the provider is
 asked: a provider that refuses leaves the record to the sweep, which has no caller, so without that
 row an own-order refund finished later would carry no evidence at all.
 

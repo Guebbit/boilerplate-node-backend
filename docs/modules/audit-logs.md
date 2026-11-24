@@ -211,8 +211,12 @@ Which fields of which action go in which column is the `valued` / `named` argume
 `admin.translation.updated` already lists the locales it upserted and deleted; the text itself is
 free text and stays out.
 
-`GET /audit` also filters on `ownOrder` (`true` keeps the entries flagged `metadata.ownOrder`,
-`false` the rest) so staff can separate actions on their own orders from actions on customers'.
+`GET /audit` also filters on `flag` (`?flag=<name>` keeps the entries whose `metadata.<name>` is `true`).
+The names are `AuditFlag` in the contract, and this module defines none: a module that writes a
+flag adds it with an `openapi.audit-logs.yaml` fragment (`x-extends: { AuditFlag: [...] }`). `orders`
+adds `ownOrder`, so staff can separate actions on their own orders from actions on customers'. With
+no such module the `flag` parameter is not in the contract at all (the bundler drops it with the
+empty enum). See [extending another module's contract](../build/contract-fragmentation-other-bundles.md#extending-another-modules-contract).
 
 ## Audit events
 

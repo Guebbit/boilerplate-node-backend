@@ -22,11 +22,10 @@ import {
 } from '@infrastructure/http/response';
 import { recordAudit } from '@infrastructure/observability/audit';
 import { withTransaction } from '@infrastructure/runtime/database';
-import { buyerIdOf, orderService } from '@modules/orders';
+import { buyerIdOf, orderService, ownOrderFlag } from '@modules/orders';
 import type { OrderDocument } from '@modules/orders';
 import { paymentService } from '@modules/payments';
 import type { OpenedReturnRefund } from '@modules/payments';
-import { ownOrderFlag } from '@modules/access';
 import type { CallerContext } from '@types';
 import { ERROR_CODES } from '@api/error-codes';
 import { returnRepository } from '../repository';

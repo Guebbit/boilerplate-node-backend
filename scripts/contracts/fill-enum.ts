@@ -20,14 +20,17 @@
  * `x-extends`, see `./openapi-extensions`); a source nobody supplies (the extending module is
  * gone) then appends nothing.
  *
+ * An open set with no written values and no extender is dropped, with its parameters (`AuditFlag`).
+ *
  * Runs on the bundled document, like the other post-bundle steps in `./openapi-bundle`. A new
  * source is one more entry in the object `openapi-bundle.ts` hands to {@link withFilledEnums};
  * a new use of an existing one is two lines in a fragment. Nothing here knows any source by name.
  *
  * @see docs/build/contract-fragmentation.md#where-the-rest-went
+ * @see docs/build/contract-fragmentation-other-bundles.md#extending-another-modules-contract
  */
 
-import type { OpenApiDocument } from './openapi-document';
+import { HTTP_METHODS, type OpenApiDocument } from './openapi-document';
 
 /** The lists the bundler can fill from, by the name a fragment's `x-enum-from` gives. */
 export type EnumSources = Readonly<Record<string, readonly string[]>>;
@@ -59,8 +62,10 @@ const isOwnName = (name: unknown, where: string): boolean =>
  * @param node - the schema node carrying `x-enum-from`
  * @param sources - every list the bundler can fill from
  * @param where - the node's location, for the error message
- * @throws Error if the source is unknown (with no written enum, or one that is not this schema's own
- *   name), empty with no written enum to fall back on, a list is malformed, or a value appears twice
+ * @returns the values, or an empty list for an open set nobody supplied (see the module comment)
+ * @throws Error if the source is unknown (with no written enum, and not this schema's own name), a
+ *   named source is empty with no written enum to fall back on, a list is malformed, or a value
+ *   appears twice
  */
 const enumFor = (node: Placeholder, sources: EnumSources, where: string): string[] => {
     const name = node['x-enum-from'];
@@ -68,6 +73,7 @@ const enumFor = (node: Placeholder, sources: EnumSources, where: string): string
     if (written !== undefined && !isStringList(written))
         throw new Error(`[openapi] ${where}: a hand-written enum must be a list of strings.`);
     const known = typeof name === 'string' && Object.hasOwn(sources, name);
+    if (!known && written === undefined && isOwnName(name, where)) return [];
     if (!known && written === undefined)
         throw new Error(
             `[openapi] ${where}: x-enum-from names no known source (${String(name)}); known: ${Object.keys(sources).join(', ')}.`
@@ -104,25 +110,56 @@ const enumFor = (node: Placeholder, sources: EnumSources, where: string): string
  * @param value - any parsed YAML node
  * @param sources - every list the bundler can fill from
  * @param where - the node's JSON-pointer-ish location
- * @returns how many placeholders were filled
+ * @param emptied - collects the names of the component schemas that ended with no values
  */
-const fillIn = (value: unknown, sources: EnumSources, where: string): number => {
-    if (typeof value !== 'object' || value === null) return 0;
-    let filled = 0;
+const fillIn = (value: unknown, sources: EnumSources, where: string, emptied: string[]): void => {
+    if (typeof value !== 'object' || value === null) return;
 
     if (!Array.isArray(value) && 'x-enum-from' in value) {
         // The `'x-enum-from' in value` check above is what marks a node as a placeholder.
         const node = value as Placeholder;
-        node.enum = enumFor(node, sources, where);
+        const values = enumFor(node, sources, where);
+        if (values.length === 0) emptied.push(where.split('/').at(-1) ?? where);
+        node.enum = values;
         // Instructions to this step, not part of the published contract.
         delete node['x-enum-from'];
         delete node['x-enum-also'];
-        filled += 1;
     }
 
     for (const [key, child] of Object.entries(value))
-        filled += fillIn(child, sources, `${where}/${key}`);
-    return filled;
+        fillIn(child, sources, `${where}/${key}`, emptied);
+};
+
+/** Whether anything under `node` is a `$ref` to `ref`. */
+const refersTo = (node: unknown, ref: string): boolean =>
+    typeof node === 'object' &&
+    node !== null &&
+    Object.entries(node).some(([key, child]) =>
+        key === '$ref' && child === ref ? true : refersTo(child, ref)
+    );
+
+/**
+ * Removes an emptied open set: the schema, and each parameter that is only a `$ref` to it.
+ *
+ * @throws Error if anything else still refers to the schema
+ */
+const dropEmptied = (document_: OpenApiDocument, name: string): void => {
+    const ref = `#/components/schemas/${name}`;
+    for (const pathItem of Object.values(document_.paths ?? {})) {
+        if (!pathItem) continue;
+        const holders = [pathItem, ...HTTP_METHODS.map((method) => pathItem[method])];
+        for (const holder of holders)
+            if (holder?.parameters)
+                holder.parameters = holder.parameters.filter(
+                    (parameter) => !('schema' in parameter && refersTo(parameter.schema, ref))
+                );
+    }
+    // The schema's own entry is not a reference to itself; everything else still pointing at it is.
+    delete document_.components?.schemas?.[name];
+    if (refersTo(document_, ref))
+        throw new Error(
+            `[openapi] ${name} has no values (no module extends it), but something other than a parameter refers to it, so it cannot be dropped.`
+        );
 };
 
 /**
@@ -134,5 +171,7 @@ const fillIn = (value: unknown, sources: EnumSources, where: string): number => 
  *   malformed or repeats a value
  */
 export const withFilledEnums = (document_: OpenApiDocument, sources: EnumSources): void => {
-    fillIn(document_, sources, '#');
+    const emptied: string[] = [];
+    fillIn(document_, sources, '#', emptied);
+    for (const name of emptied) dropEmptied(document_, name);
 };

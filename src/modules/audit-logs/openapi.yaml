@@ -66,11 +66,11 @@ paths:
                       type: string
                       format: date-time
                   description: Return events strictly after this ISO-8601 timestamp — an exclusive bound
-                - name: ownOrder
+                - name: flag
                   in: query
                   required: false
-                  schema: { type: boolean }
-                  description: Filter by whether the action was taken on the caller's own order. `true` keeps only the entries flagged `metadata.ownOrder`; `false` keeps the rest. Absent keeps both.
+                  schema: { $ref: '#/components/schemas/AuditFlag' }
+                  description: Keep only the entries carrying this flag, i.e. `metadata.<flag>` is `true`. Absent keeps every entry. A project that no module adds a flag to has no such parameter.
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageParam'
                 - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageSizeParam'
             responses:
@@ -87,6 +87,14 @@ paths:
 components:
     schemas:
         # ---------- audit-logs — the schemas only this module's paths reference. ----------
+        # The `metadata` keys a caller can filter by. Nothing is written here: a module that writes a
+        # flag adds it through `x-extends` (`openapi.audit-logs.yaml` in that module). A project with
+        # none has no values, so the bundler drops this schema and the `flag` parameter with it.
+        AuditFlag:
+            type: string
+            maxLength: 64
+            x-enum-from: AuditFlag
+
         # One row shape for every audit read: `GET /audit`, `GET /observability/audit` and the
         # account export all `$ref` it. One serializer (`applyAuditLogTransform`) answers all three.
         AuditEntryItem:
@@ -146,8 +154,9 @@ components:
                         declared-properties object would be validated closed by the generated schema.
                         Keys with a fixed meaning across actions:
 
-                        - `ownOrder` (boolean): `true` when staff acted on an order they placed
-                          themselves; absent otherwise. Filter with `GET /audit?ownOrder=`.
+                        - a flag a module defines (boolean): written `true` when its condition
+                          holds, absent otherwise. Where the `flag` query parameter exists, it
+                          filters by these.
                         - `changes` (object): an `*.updated` action's non-personal fields that moved,
                           `{ <field>: { from, to } }`; a side that is unset is the absent key, never `null`.
                         - `changedFields` (string[]): an `*.updated` action's free-text and personal

@@ -114,6 +114,10 @@ and modules add to (`Config`, `AccountView`):
 - **Enum**: values. The owner keeps its written `enum` and adds `x-enum-from: <its own name>`; the
   appended values follow the written ones. The bundle fails on a duplicate value, and on a target
   that does not declare `x-enum-from`.
+- **Enum with no written values** (`AuditFlag`): the owner writes `x-enum-from: <its own name>` and no
+  `enum`, so the set is open and starts empty. With no extender the bundler drops the schema and every
+  parameter that is only a `$ref` to it (`GET /audit` has no `flag` parameter), and fails the bundle on
+  any other reference to it.
 - **Union**: schema names the fragment declares under `components.schemas`. Each is added to the
   `oneOf`, and to the discriminator `mapping` under the value its `<propertyName>.enum` holds
   (`propertyName` is the union's own `discriminator.propertyName`). The fragment is staged into

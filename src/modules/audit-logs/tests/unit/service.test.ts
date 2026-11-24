@@ -35,7 +35,7 @@ jest.mock('@modules/audit-logs/repository', () => ({
          * `since` to `scope`, and a stubbed one would pass whether it did or not.
          */
         sinceScope: (since?: Date) => (since ? { timestamp: { $gt: since } } : {}),
-        ownOrderScope: () => ({})
+        flagScope: (flag?: string) => (flag ? { [`metadata.${flag}`]: true } : {})
     }
 }));
 
@@ -195,6 +195,18 @@ describe('auditLogService.search', () => {
         expect(mockedRepository.search).toHaveBeenCalledWith(
             { since },
             { timestamp: { $gt: since } },
+            { timestamp: -1, _id: -1 }
+        );
+    });
+
+    it('hands `flag` to the scope as a metadata key that must be true', async () => {
+        mockedRepository.search.mockResolvedValue(emptyPage);
+
+        await auditLogService.search({ flag: 'ownOrder' });
+
+        expect(mockedRepository.search).toHaveBeenCalledWith(
+            { flag: 'ownOrder' },
+            { 'metadata.ownOrder': true },
             { timestamp: -1, _id: -1 }
         );
     });
