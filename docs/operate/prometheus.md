@@ -125,7 +125,7 @@ The rules page on symptoms, not causes. Each of these was weighed and left out:
 | Loki log alerts                      | every failure worth paging already has a counter                                                                                         |
 | CPU / memory / event-loop lag alerts | causes; the latency and in-flight rules are the symptoms                                                                                 |
 
-The image stays on Prometheus `v2.55.1`: the move to v3 is its own upgrade, not taken yet.
+The image is Prometheus `v3.13.5` (the 3.13 LTS line). What the move from 2.x changed for us: [Upgrading the image](#upgrade).
 
 ## Alertmanager
 
@@ -296,6 +296,15 @@ These endpoints return **curated, domain-shaped summaries** — they are the dat
 Emits `metrics.snapshot` immediately on connect, then `metrics.updated` every 5 s and a `heartbeat` every 15 s.
 
 Use this for live widgets in a custom UI. For historical charts, query your backend (which can read Prometheus), not process-local memory.
+
+## Upgrading the image {#upgrade}
+
+The pin lives once, in `compose.yaml`; the CI promtool step in `ci.yml` reads it from there.
+
+- **Rollback floor: `v2.55.1`.** The TSDB format of v3 is read by v2.55 and no earlier 2.x, so go back to that tag, never lower.
+- **Back up the TSDB volume before the first start of a new major.** Find its real name, which carries the compose project prefix: `podman volume ls --filter name=prometheus` (the `prometheus_volume` volume in development, `prometheus-data` in production). With the container stopped, `podman volume export <name found> -o prometheus-tsdb.tar`.
+- **Check the files with the new image before `up`:** `promtool check config`, `check rules` and `test rules` on every file in `docker/observability/`.
+- **What v3 changed that touched us:** nothing in our files. We use no feature flags, `holt_winters`, `scrape_classic_histograms` or `remote_write`, and Alertmanager is reached over its v2 API, the only one v3 speaks. v3 makes range selectors left-open (a sample exactly on the left edge no longer counts) and normalises `le`; the rule tests cover both.
 
 ## Works with
 
