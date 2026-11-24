@@ -76,20 +76,24 @@ jobs:
         # Only the scheduled run speaks. One issue, updated in place; shares `notify-failure` with
         # `mutation.yml`. Separate from the test job on purpose: this one holds `issues: write`,
         # that one runs `npm ci` and its install scripts.
+        #
+        # `!cancelled()`, not `always()`: a job past its `timeout-minutes` ends `cancelled` while the run
+        # does not, and counts as red; a person cancelling the whole run stays quiet. A green run closes
+        # the issue (the action reads the results).
         needs: [fuzz]
-        if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
             issues: write
+            actions: read # to name the failed jobs in the issue
         steps:
             - name: Checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
                   persist-credentials: false # no step after the checkout needs the token on disk
-            - name: Open or update the fuzz-failure issue
+            - name: Open, update or close the fuzz-failure issue
               uses: ./.github/actions/notify-failure
               with:
-                  title: 'Nightly fuzz run failed'
-                  label: 'nightly-fuzz'
+                  results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'fuzz'

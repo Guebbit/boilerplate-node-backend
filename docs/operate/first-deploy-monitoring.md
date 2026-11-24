@@ -76,7 +76,9 @@ dev bind-mounts back in).
 Alloy is the one container in the profile that reaches past its own files.
 
 - **What it mounts:** the engine's whole container directory, read-only (`CONTAINER_LOGS_PATH`),
-  and it runs as root, because the engine's log files are root-owned.
+  and it runs as root, because the engine's log files are root-owned. Every capability is dropped and
+  the root filesystem is read-only: its state sits in the `alloy-data` volume, which it writes through
+  the image's own group (`group_add: ['473']`), not through root's power to override permissions.
 - **What it can read:** every container's log on the host, and each container's config file
   (Docker keeps it as config.v2.json, Podman as userdata/config.json). That file holds the container's
   environment, which here means `_FILE` paths and no secret value (bar `OTEL_EXPORTER_OTLP_HEADERS`, if

@@ -327,7 +327,7 @@ jobs:
         # `notify-failure` with `mutation.yml`. Separate from the build job on purpose: this one
         # holds `issues: write`, that one runs a Docker build.
         needs: [build-and-scan, third-party-list, third-party]
-        if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
@@ -342,10 +342,9 @@ jobs:
             # A matrix job cannot hand its cells to a later job, so the failed ones are read back from
             # this run's job list. Matrix jobs are named `build-and-scan (<tier>, <image>)`. A cell whose ONLY
             # failed step is the gating scan found a vulnerability; any other failed step (the build, the
-            # SBOM, the scan itself erroring, the known-findings expiry) is an error and files under its
-            # own title, so a broken build is never read as "a CVE to patch". The issue titles stay
-            # fixed (they are the de-dupe key), so the cells ride in the comment: a new red image never
-            # hides behind a known one.
+            # SBOM, the scan itself erroring, the known-findings expiry) is an error and is listed under
+            # its own heading, so a broken build is never read as "a CVE to patch". The cells ride in the
+            # issue body and each comment: a new red image never hides behind a known one.
             # https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run
             - name: Name the failed cells
               id: cells
@@ -370,28 +369,18 @@ jobs:
                       const onlyTheScan = (job) =>
                           job.steps.filter((step) => step.conclusion === 'failure').every((step) => step.name.startsWith(gating[kind(job)]) && !step.name.includes('(SARIF)'));
                       const list = (title, jobs) => (jobs.length ? [title, ...jobs.map((job) => `- ${cell(job)}`)].join('\n') : '');
-                      core.setOutput('findings', list('Cells with a fixable high finding (tier / image):', failed.filter(onlyTheScan)));
+                      const findings = list('Cells with a fixable high finding (tier / image):', failed.filter(onlyTheScan));
                       // The job that lists the images: when it fails (an expired or undated report-only list), every `third-party` cell is skipped, not failed.
                       const listFailed = data.jobs.some((job) => job.name === 'third-party-list' && job.conclusion === 'failure')
                           ? 'third-party-list: report-only list expired or unreadable'
                           : '';
                       const scanErrors = list('Cells that failed to build or scan (tier / image):', failed.filter((job) => !onlyTheScan(job)));
-                      core.setOutput('errors', [scanErrors, listFailed].filter((part) => part !== '').join('\n\n'));
+                      // One issue per red streak, so a broken build and a CVE ride in the same body, each under its own heading.
+                      core.setOutput('details', [findings, scanErrors, listFailed].filter((part) => part !== '').join('\n\n'));
 
-            - name: Open or update the image-scan issue
-              if: steps.cells.outputs.findings != ''
+            - name: Open, update or close the image-scan issue
               uses: ./.github/actions/notify-failure
               with:
-                  title: 'Weekly image scan found a fixable high vulnerability'
-                  label: 'image-scan'
+                  results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'image scan'
-                  details: ${{ steps.cells.outputs.findings }}
-
-            - name: Open or update the image-scan error issue
-              if: steps.cells.outputs.errors != ''
-              uses: ./.github/actions/notify-failure
-              with:
-                  title: 'Weekly image scan failed to build or scan an image'
-                  label: 'image-scan'
-                  workflow-name: 'image scan'
-                  details: ${{ steps.cells.outputs.errors }}
+                  details: ${{ steps.cells.outputs.details }}

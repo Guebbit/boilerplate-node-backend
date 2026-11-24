@@ -167,7 +167,7 @@ security updates do not fire for Zammad: the advisories carry no ecosystem, and 
 GitHub's global database. So the daily `zammad-advisories` workflow
 (`.github/workflows/zammad-advisories.yml`) does it: it reads
 <https://github.com/zammad/zammad/security/advisories>, compares each affected range with the pin and opens one
-tracking issue, labelled `zammad-advisory`, while the pin is covered or a range cannot be read.
+tracking issue ([the alarm](../reference/ops.md#the-red-run-alarm)) while the pin is covered or a range cannot be read; the body says which, and a green run closes it.
 Zammad's version numbers carry a build suffix (`7.2.3-0017`); the advisory ranges do not, so the script strips it.
 Some advisories list the affected releases one by one (`7.0.2, 7.1.0`) instead of bounding them. The pin is exposed
 when it is one of them. It is clear when the patched version of its own minor line is above every listed version of

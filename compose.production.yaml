@@ -1383,6 +1383,17 @@ services:
         profiles: [monitoring]
         <<: *monitoring-hardening
         user: root
+        # With every capability dropped, root has no DAC_OVERRIDE, so it needs the image's own group
+        # to write `/var/lib/alloy`: that directory is 0770, owned by uid/gid 473 (`alloy`).
+        # 473 is the alloy image's own uid/gid: re-check it whenever the image is bumped.
+        # Compose: https://docs.docker.com/reference/compose-file/services/#group_add
+        group_add: ['473']
+        # The root filesystem is never written: the state lives in the named volume, and the two
+        # tmpfs mounts take what Alloy scratches (`/tmp`, and the CLI's `$HOME/.cache`).
+        read_only: true
+        tmpfs:
+            - /tmp:mode=1777,size=64m,noexec,nosuid
+            - /root/.cache:mode=0700,size=16m,noexec,nosuid
         command:
             - 'run'
             - '--server.http.listen-addr=127.0.0.1:12345'

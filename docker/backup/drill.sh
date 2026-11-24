@@ -287,8 +287,8 @@ expect_heartbeat() {
 }
 BACKUP_HEARTBEAT_URL='http://gatus:8080/api/v1/endpoints/drill_backup/external?success=true'
 export BACKUP_HEARTBEAT_URL
-# The good run hands the token over as a file (production's form), the failing one as a variable (the
-# second machine's form, compose.backup-server.yaml): both reach Gatus, which refuses a wrong token.
+# The good run hands the token over as a file (production's form, on both machines), the failing one as
+# a plain variable (the development form): both reach Gatus, which refuses a wrong token.
 EXTRA=(-e BACKUP_HEARTBEAT_TOKEN_FILE=/run/secrets/backup_heartbeat_token)
 backup_image backup-job >/dev/null
 expect_heartbeat true

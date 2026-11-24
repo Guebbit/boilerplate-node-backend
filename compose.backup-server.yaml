@@ -16,6 +16,7 @@
 #   htpasswd                 one line per client: user = client name, bcrypt hash
 #   tls.crt, tls.key         the certificate the clients verify (any CA, Let's Encrypt included)
 #   clients/<name>/password  the client's restic password, for the prune job
+#   heartbeat_token          the bearer token of this machine's own Gatus endpoint; an empty file = none
 #
 # `--private-repos` ties each user to the folder of the same name, so `acme` reaches /acme/ only.
 # Setup, adding a client, restoring from here: docs/operate/backup-server.md
@@ -109,9 +110,12 @@ services:
             # No Zammad dump is kept longer than this: set it to the clients' NODE_ERASURE_LEDGER_RETENTION_DAYS.
             BACKUP_HELPDESK_MAX_DAYS: '${BACKUP_HELPDESK_MAX_DAYS:-220}'
             BACKUP_CHECK_SUBSET: '${BACKUP_CHECK_SUBSET:-5%}'
-            # This machine's own freshness check (a second Gatus endpoint). Empty = off.
+            # This machine's own freshness check (a second Gatus endpoint). An empty URL = off.
+            # The token is a file, like every other secret here; an empty file sends no bearer header.
             BACKUP_HEARTBEAT_URL: '${BACKUP_HEARTBEAT_URL:-}'
-            BACKUP_HEARTBEAT_TOKEN: '${BACKUP_HEARTBEAT_TOKEN:-}'
+            BACKUP_HEARTBEAT_TOKEN_FILE: /run/secrets/backup_heartbeat_token
+        secrets:
+            - backup_heartbeat_token
         tmpfs:
             - /tmp:mode=1777,size=64m,noexec,nosuid
         volumes:
@@ -138,6 +142,8 @@ secrets:
         file: ./backup-server/tls.crt
     tls_key:
         file: ./backup-server/tls.key
+    backup_heartbeat_token:
+        file: ./backup-server/heartbeat_token
 
 volumes:
     # Every client's repository, one folder each. The thing to back up and the thing to size.

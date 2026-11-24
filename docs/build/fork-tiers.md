@@ -48,4 +48,4 @@ skipped instead of red. Add an output there when another job starts to need a mo
 
 Dependabot's security alerts and security updates read the default branch only. The weekly `audit.yml`
 runs `npm audit --omit=dev --audit-level=moderate` on every tier and opens its tracking issue when one
-fails, so an advisory against a dependency only `core` or `demo-shop` ships is still seen.
+fails (and closes it when the next run is green), so an advisory against a dependency only `core` or `demo-shop` ships is still seen.
