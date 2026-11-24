@@ -105,7 +105,8 @@ first script.
 What still guards a version change:
 
 - the lockfile integrity hash, and the human merge of the bump PR;
-- the 7-day dependabot `cooldown`, plus `.npmrc` `min-release-age=7` for local installs;
+- the 7-day dependabot `cooldown`, plus `.npmrc` `min-release-age=7` for local installs (it does not reach the
+  binaries listed under [Pending updates](#pending-updates));
 - production installs with `--ignore-scripts` (the `runtime` stage of `docker/Dockerfile`), so no script runs
   in the shipped image whatever `allowScripts` says.
 
@@ -132,8 +133,9 @@ warning.
 ### The sibling checkout token
 
 `ci.yml` checks out the paired frontend with `SPEC_SIBLING_TOKEN` when the sibling is private. That
-token only ever reads the sibling's contents, so mint it read-only (fine-grained, `Contents: read` on
-that one repository). It sits next to `npm ci` in the same job, and a write-capable token there is a
+token only ever reads the sibling, so mint it read-only (fine-grained, `Contents: read` on that one
+repository). The weekly `pending-updates` run also lists the sibling's pull requests (`gh pr list`), so a
+private sibling needs `Pull requests: read` on it too. In `ci.yml` the token sits next to `npm ci` in the same job, and a write-capable token there is a
 push credential in reach of every install script.
 
 ## What is in `overrides`, and why
@@ -178,6 +180,29 @@ Why that is acceptable here, and the two conditions that would change it:
 
 The alternative — dropping `@stoplight/prism-cli` — closes all six at the cost of `test:prism`. Weighed and declined: the smoke test catches
 a spec whose examples do not satisfy its own schema, which no other check here does.
+
+## Pending updates
+
+Dependabot moves a package or an image tag. It does not see a version written in an `ARG`, an `env:` entry
+or a shell variable, and it never reads a workflow's `container:` image. Two things close that gap, with no
+tool beyond Dependabot and `gh`:
+
+| What                                                           | How it is watched                                                                                                                                                                                                                   |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every image a CI service container or a test starts            | Read from the compose files (`images` job of `ci.yml`, `tests/support/compose-image.ts`; `boilerplate-vue-frontend/.github/workflows/e2e-live.yml` reads the backend's compose). Dependabot's `docker-compose` entry watches those. |
+| restic, supercronic, mongo-tools, kind, kubectl, Envoy Gateway | The weekly `pending-updates` workflow compares each pin with its upstream release.                                                                                                                                                  |
+| The frontend's `cypress/included` image                        | The same workflow (`boilerplate-vue-frontend/.github/workflows/lighthouse.yml` and `boilerplate-vue-frontend/.github/workflows/visual.yml`).                                                                                        |
+
+The workflow keeps **one** issue, labelled `pending-updates`, in this repository. It lists the open Dependabot
+pull requests of both repositories and the binaries that are behind, with the release date. It is rewritten
+every Monday and never closed: a quiet week reads `Nothing pending (checked YYYY-MM-DD)`. It lands in GitHub
+notifications, not in mail.
+
+- kubectl is compared inside its own minor (the pinned node allows one minor of skew), so a new minor is a
+  decision, not a row.
+- mongo-tools has no GitHub releases, so its tags are read.
+- Run it by hand, writing nothing: `bash scripts/security/pending-updates.sh --print`.
+- A bump is still by hand: version and checksum together, from the release's own checksum file, after its notes.
 
 ## If a rule keeps getting skipped
 

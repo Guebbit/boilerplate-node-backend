@@ -12,15 +12,15 @@
 
 import net from 'node:net';
 import { containerEngine, containerEngineAvailable, startContainer } from '@tests/container-engine';
+import { composeImage } from '@tests/compose-image';
 import { retryUntil } from '@tests/eventually';
 
 /**
- * Container image the throwaway Redis runs; overridable for an air-gapped host. The one `compose.yaml`
- * pins for `cache` and `limits`, so the suite runs on the Redis that dev and production run.
+ * Container image the throwaway Redis runs; overridable for an air-gapped host. Read from
+ * `compose.yaml` (`cache`), so the suite runs on the Redis that dev and production run.
  */
-const IMAGE =
-    process.env.NODE_TEST_REDIS_IMAGE ??
-    'docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3';
+const image = (): string =>
+    process.env.NODE_TEST_REDIS_IMAGE ?? composeImage('compose.yaml', 'cache');
 
 /** A running throwaway Redis: its url and how to stop it. */
 export interface TestRedis {
@@ -70,7 +70,7 @@ export const startRedis = (): Promise<TestRedis> => {
         );
 
     return startContainer({
-        image: IMAGE,
+        image: image(),
         namePrefix: 'node-backend-replicas-redis',
         ports: [6379]
     }).then(({ hostPorts, stop }) => {

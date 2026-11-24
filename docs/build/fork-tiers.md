@@ -27,6 +27,7 @@ A fix lands on `main`, then flows to `core`, then to `demo-shop`.
 | `audit`, `codeql`, `image-scan` cron  | All three tiers: one matrix job each, `ref:` set to the tier.                                              |
 | `fuzz`, `order-random`, `k8s-rig`     | A matrix over `core` and `demo-shop`; the empty `main` has nothing to run.                                 |
 | `mutation` sweep, `zammad-advisories` | `demo-shop` only: the full tree, and the one tier that carries the Zammad module and its pin.              |
+| `pending-updates` cron                | The default branch (`main`) only: the pins it reads are the same in every tier.                            |
 | Dependabot version updates            | `target-branch` entries for `core` and `demo-shop` beside the default branch, in `.github/dependabot.yml`. |
 
 A cron schedule runs the workflow file of the **default branch** (`main`). That is why every scheduled
