@@ -115,6 +115,13 @@ barrel may not export and a module importing its own barrel. The full rules and 
 
 ## Scope
 
+- **Simplest code that does the job.** No feature, option or abstraction beyond the request, and no
+  handling for a case that can't happen. If it could be much shorter, rewrite it.
+- **Surgical changes.** Every changed line traces to the request. Match the surrounding style; don't
+  "improve" adjacent code, comments or formatting, and don't refactor what isn't broken. Remove what
+  your own change left unused; mention other dead code instead of deleting it.
+- **A verifiable goal.** Turn the task into checks ("a test that reproduces the bug, then make it
+  pass") and loop until they pass. A multi-step task gets a short plan with a check per step.
 - **Backward compatibility is the default.** A change keeps working for what the previous release
   left behind:
   - API clients, including a browser tab still running the old frontend: add fields and endpoints;
