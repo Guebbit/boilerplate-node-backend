@@ -133,6 +133,7 @@ export default defineConfig({
                                 { text: 'The four tiers', link: '/understand/modules-tiers' }
                             ]
                         },
+                        { text: 'Branches and forks', link: '/understand/branches-and-forks' },
                         {
                             text: 'Domain layer & DDD',
                             link: '/understand/domain-layer',
