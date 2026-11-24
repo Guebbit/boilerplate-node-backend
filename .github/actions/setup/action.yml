@@ -65,7 +65,21 @@ runs:
               sudo apt-get update
               sudo apt-get install -y gnupg curl
               # MongoDB signs each major's apt repo with https://pgp.mongodb.com/server-<major>.asc.
-              curl -fsSL https://pgp.mongodb.com/server-${major}.asc | gpg --dearmor | sudo tee /usr/share/keyrings/mongodb-server-${major}.gpg >/dev/null
+              # Pin the signing key by fingerprint: import into a throwaway keyring, export only that key.
+              # A key appended to the downloaded file is dropped. gpg exits 0 on an empty export, so check it.
+              fingerprint="$(jq -r '.config.mongodbAptKeyFingerprint' package.json)"
+              if [ -z "$fingerprint" ] || [ "$fingerprint" = "null" ]; then
+                  echo "mongodbAptKeyFingerprint missing from the backend's package.json" >&2
+                  exit 1
+              fi
+              gnupg_home="$(mktemp -d)"
+              curl -fsSL "https://pgp.mongodb.com/server-${major}.asc" | gpg --homedir "$gnupg_home" --batch --import
+              gpg --homedir "$gnupg_home" --batch --export "$fingerprint" | sudo tee "/usr/share/keyrings/mongodb-server-${major}.gpg" >/dev/null
+              if [ ! -s "/usr/share/keyrings/mongodb-server-${major}.gpg" ]; then
+                  echo "MongoDB apt key ${fingerprint} is not in server-${major}.asc" >&2
+                  exit 1
+              fi
+              rm -rf "$gnupg_home"
               # 9.0.4 carries SERVER-131779, so mongod boots on kernel >= 6.19 (GitHub runners).
               echo "deb [ signed-by=/usr/share/keyrings/mongodb-server-${major}.gpg ] https://repo.mongodb.org/apt/ubuntu $(lsb_release -cs)/mongodb-org/${series} multiverse" | sudo tee "/etc/apt/sources.list.d/mongodb-org-${series}.list"
               sudo apt-get update

@@ -237,7 +237,8 @@
     "config": {
         "mongodbMemoryServer": {
             "version": "9.0.8"
-        }
+        },
+        "mongodbAptKeyFingerprint": "B3B42B6C39E5CDDEC0A27E3CF366D55B602E502D"
     },
     "allowScripts": {
         "mongodb-memory-server": true,
