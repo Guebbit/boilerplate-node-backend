@@ -35,6 +35,7 @@ env:
     # kind v0.33.0 and the Kubernetes release it is drilled against. kubectl may differ from the node
     # by one minor at most; the node is pinned to 1.35.8 in k8s/overlays/kind/kind-cluster.yaml.
     # A new release: bump the version and the sha together, from the release's own checksum file.
+    # The weekly `pending-updates` issue says when kind or kubectl (newest patch of this minor) has one.
     # https://kind.sigs.k8s.io/docs/user/quick-start/#installation
     KIND_VERSION: v0.33.0
     KIND_SHA256: aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d

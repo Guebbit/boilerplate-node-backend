@@ -11,7 +11,7 @@ import type { Document, Model } from 'mongoose';
 import { hashPassword } from '@infrastructure/security/password-hash';
 import { localeConfig } from '@infrastructure/i18n/config';
 import { canonicalLocaleSetter } from '@infrastructure/i18n';
-import { PurchaseHoldReason, type User } from '@types';
+import type { User } from '@types';
 import { revisionPlugin } from '@infrastructure/persistence/revision-plugin';
 import { applySerialization } from '@infrastructure/persistence/serialize';
 
@@ -33,8 +33,6 @@ export interface UserRecord extends Omit<
     | 'verifiedAt'
     | 'analyticsConsentAt'
     | 'termsAcceptedAt'
-    | 'purchaseHold'
-    | 'purchaseHoldFlaggedAt'
     | 'role'
 > {
     /**
@@ -150,26 +148,6 @@ export interface UserRecord extends Omit<
     /** Same ISO-string-vs-`Date` redeclaration; see the schema field. */
     termsAcceptedAt?: Date;
 
-    /**
-     * A purchase hold, kept after it ends so its `setAt` still marks where the count of cancellations
-     * restarts. Active only while `until` is in the future: read it through `./services/purchase-hold`.
-     */
-    purchaseHold?: PurchaseHoldRecord;
-
-    /**
-     * When staff last lifted a hold: cancellations up to this instant are not counted again. With
-     * the hold's own `setAt` it is the "count from here" mark. Never on the wire.
-     */
-    purchaseHoldResetAt?: Date;
-
-    /**
-     * When the shop's rule flagged this account for a person to look at: set with an automatic hold
-     * or on its own (paid cancellations never pause), cleared only when staff set or lift a hold. It
-     * outlives the hold, so an unreviewed pause does not drop off the staff list when it ends.
-     * Real `Date`; the contract's ISO string is what a `/users` read answers.
-     */
-    purchaseHoldFlaggedAt?: Date;
-
     /** The provider identities linked to this account — see `OAuthAccount` below. */
     oauthAccounts: OAuthAccount[];
 
@@ -189,20 +167,6 @@ export interface UserRecord extends Omit<
      * undo, and useless without the one-time undo token that names this account.
      */
     previousEmail?: string;
-}
-
-/**
- * A protective pause on checkout. `until` is always stored: for an automatic hold it is the instant
- * the counted cancellations fall back under the limit, for a manual one the date staff chose.
- */
-export interface PurchaseHoldRecord {
-    until: Date;
-    reason: PurchaseHoldReason;
-    /** Written for the buyer to read. Absent on an automatic hold. */
-    note?: string;
-    /** The staff account that set it; absent for the shop's own automatic hold. Never in any output. */
-    setBy?: string;
-    setAt: Date;
 }
 
 /** The four fields one delivered code occupies — in a method's entry and in `reauthCode` alike. */
@@ -507,29 +471,6 @@ export const userSchema = new Schema<UserDocument, UserModel>(
         purgeAt: {
             type: Date
         },
-        /* A purchase hold; see {@link PurchaseHoldRecord}. A sub-document, so absent reads as `undefined`. */
-        purchaseHold: {
-            type: new Schema(
-                {
-                    until: { type: Date, required: true },
-                    reason: {
-                        type: String,
-                        enum: Object.values(PurchaseHoldReason),
-                        required: true
-                    },
-                    note: { type: String, maxlength: 500 },
-                    setBy: { type: String },
-                    setAt: { type: Date, required: true }
-                },
-                { _id: false }
-            )
-        },
-        purchaseHoldResetAt: {
-            type: Date
-        },
-        purchaseHoldFlaggedAt: {
-            type: Date
-        },
         /**
          * Two-factor authentication. Asymmetric storage on purpose: a device method's `secret`
          * must be recoverable to recompute a code against, so it is ENCRYPTED
@@ -772,8 +713,7 @@ const WIRE_OMITTED_FIELDS = [
     'mfaFailures',
     'mfaLockedUntil',
     'tokensValidAfter',
-    'previousEmail',
-    'purchaseHoldResetAt'
+    'previousEmail'
 ] as const;
 
 /**
@@ -807,13 +747,6 @@ export const applyUserTransform = applySerialization(userSchema, {
      */
     omit: [...WIRE_OMITTED_FIELDS],
     after: (serialized) => {
-        /**
-         * `setBy` names the staff member who set a hold: the audit row keeps that, no output does
-         * (the data export serialises this document whole, and the account's owner reads it).
-         * One `as`: the serialized bag is untyped, and the hold's stored shape is known here.
-         */
-        const hold = serialized.purchaseHold as Partial<PurchaseHoldRecord> | undefined;
-        if (hold) delete hold.setBy;
         // Stored `null` means unverified; the wire says it by leaving the key out.
         if (serialized.verifiedAt === null) delete serialized.verifiedAt;
     }

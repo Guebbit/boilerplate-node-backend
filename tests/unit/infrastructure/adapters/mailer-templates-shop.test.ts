@@ -12,7 +12,12 @@ import { registerTemplateDirectories, templateFile } from '@infrastructure/adapt
 import { enabledModuleDirectories } from '../../../../src/modules';
 import { listSupportedLocales } from '@infrastructure/i18n';
 import { templatesOf } from '@tests/mailer-templates';
-import { orderConfirmEmail, holdExpiredEmail, orderCanceledEmail } from '@modules/orders/emails';
+import {
+    orderConfirmEmail,
+    holdExpiredEmail,
+    orderCanceledEmail,
+    purchaseHoldPlacedEmail
+} from '@modules/orders/emails';
 import {
     paymentReceivedEmail,
     refundIssuedEmail,
@@ -37,6 +42,15 @@ registerTemplateDirectories(enabledModuleDirectories('templates'));
 
 /** Every shop template, against the builder that fills it, all asked for the same language. */
 const contentFor = (locale: string): Record<string, EmailContent> => ({
+    'orders.purchase-hold-placed': purchaseHoldPlacedEmail(locale, {
+        until: new Date('2026-10-26T22:00:00.000Z'),
+        reason: 'repeated_cancellations',
+        cancelCount: 3,
+        windowDays: 7,
+        note: 'Please write to us.',
+        contactUrl: 'https://shop.example/en/contact?category=account',
+        privacyUrl: 'https://shop.example/en/privacy'
+    }),
     'orders.order-confirm': orderConfirmEmail(
         locale,
         'Ada',
@@ -152,6 +166,12 @@ const contentFor = (locale: string): Record<string, EmailContent> => ({
  * builder with an optional input has an entry.
  */
 const minimalContentFor = (locale: string): Record<string, EmailContent> => ({
+    'orders.purchase-hold-placed': purchaseHoldPlacedEmail(locale, {
+        until: new Date('2026-10-26T22:00:00.000Z'),
+        reason: 'staff',
+        contactUrl: 'https://shop.example/en/contact?category=account',
+        privacyUrl: 'https://shop.example/en/privacy'
+    }),
     'orders.order-canceled': orderCanceledEmail(
         locale,
         'Ada',

@@ -209,7 +209,7 @@ components:
                     $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
                 kind:
                     type: string
-                    description: The task's kind (`contact`, `account_review`, ...).
+                    description: The task's kind (`contact`, `export_failed`, ...).
                 category:
                     type: string
                     description: A contact task's category, when the visitor chose one.

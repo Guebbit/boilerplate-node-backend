@@ -33,7 +33,18 @@ export const ordersAuditActions = {
     /* Staff wrote a note on an order. `metadata` carries the entry id and the text's LENGTH, never the text. */
     ADMIN_ORDER_NOTE_ADDED: 'admin.order.note_added',
     /* Staff withdrew a note's text. `metadata` carries the entry id and the withdrawn text's LENGTH. */
-    ADMIN_ORDER_NOTE_DELETED: 'admin.order.note_deleted'
+    ADMIN_ORDER_NOTE_DELETED: 'admin.order.note_deleted',
+    /** Staff paused checkout for one account, with their own end date. */
+    ADMIN_ORDER_PURCHASE_HOLD_SET: 'admin.order.purchase_hold_set',
+    /**
+     * Staff ended a hold, or cleared a review flag with no hold left in force: the review, and the
+     * point the count restarts from. `metadata.inForce` tells the two apart.
+     */
+    ADMIN_ORDER_PURCHASE_HOLD_LIFTED: 'admin.order.purchase_hold_lifted',
+    /** The shop paused checkout after repeated cancellations: nobody at the keyboard, so `system.*`. */
+    SYSTEM_ORDER_PURCHASE_HOLD_SET: 'system.order.purchase_hold_set',
+    /** The shop's rule flagged an account for staff review without pausing it (paid cancellations). */
+    SYSTEM_ORDER_PURCHASE_HOLD_FLAGGED: 'system.order.purchase_hold_flagged'
 } as const;
 
 /** Registers this module's actions into the app-wide `AuditActionMap` union. */

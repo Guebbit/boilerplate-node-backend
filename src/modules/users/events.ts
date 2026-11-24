@@ -26,9 +26,3 @@ export const USER_ERASED = 'user.erased' satisfies DomainEventName;
 
 /** See the `user.profile_changed` channel in `asyncapi.domain-events.yaml`. */
 export const USER_PROFILE_CHANGED = 'user.profile_changed' satisfies DomainEventName;
-
-/** See the `user.review_flagged` channel in `asyncapi.domain-events.yaml`. */
-export const USER_REVIEW_FLAGGED = 'user.review_flagged' satisfies DomainEventName;
-
-/** See the `user.review_cleared` channel in `asyncapi.domain-events.yaml`. */
-export const USER_REVIEW_CLEARED = 'user.review_cleared' satisfies DomainEventName;

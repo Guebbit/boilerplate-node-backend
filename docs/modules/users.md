@@ -48,8 +48,6 @@ flowchart LR
     users -. "user.deactivated" .-> account
     users -. "user.deletion_canceled" .-> account
     users -. "user.setup_requested" .-> account
-    users -. "user.review_cleared" .-> tasks
-    users -. "user.review_flagged" .-> tasks
     users -. "user.profile_changed" .-> zammad
 
     classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
@@ -75,7 +73,7 @@ Every rule this module declares and who holds it, role by role. The rule is what
 | `read:User`   | `UserDisplay`  | —       | —            | —          | —         | —           | ✅        | —        | ✅          | ✅      | —          | ✅         | Read other people's accounts. Reading your own is `account`, not a key.                                                                                 |
 | `create:User` | `UserCreation` | —       | —            | —          | —         | —           | —         | —        | ✅          | ✅      | —          | ✅         | Create an account for someone else.                                                                                                                     |
 | `update:User` | `UserEditing`  | —       | —            | —          | —         | —           | ✅        | —        | ✅          | ✅      | —          | ✅         | Change someone else's profile: username, image, locale, phone, website. Never a credential, never `active`, and never the role (that is `assign:Role`). |
-| `ban:User`    | `UserBanning`  | —       | —            | —          | —         | —           | —         | —        | ✅          | ✅      | —          | ✅         | Deactivate someone else's account, or lift the deactivation; pause someone's checkout, or lift the pause.                                               |
+| `ban:User`    | `UserBanning`  | —       | —            | —          | —         | —           | —         | —        | ✅          | ✅      | —          | ✅         | Deactivate someone else's account, or lift the deactivation.                                                                                            |
 | `delete:User` | `UserErasure`  | —       | —            | —          | —         | —           | —         | —        | ✅ ⚡c      | ✅ ⚡c  | —          | —          | Erase someone else's account.                                                                                                                           |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
@@ -132,7 +130,7 @@ shared factory.
 | the account holds a staff role | `403 ROLE_MANAGEMENT_REQUIRED`                     | [R1](../understand/authorization.md#protecting-people) |
 | handing a role out (create)    | `403 ROLE_MANAGEMENT_REQUIRED`, or `422` on `role` | only a holder of `assign:Role` hands out a staff role  |
 
-The same protection covers soft delete, hard delete, restore, the purchase hold and the activate / deactivate switch. A
+The same protection covers soft delete, hard delete, restore and the activate / deactivate switch (and, in [`orders`](./orders.md#the-purchase-hold), placing and lifting a purchase hold). A
 refused attempt on a staff account is audited as `security.forbidden` with
 `metadata.reason: role_protected`.
 
@@ -231,24 +229,22 @@ lookups it needs (the caller's keys, who holds a staff role) made once per reque
 The presenter only maps the finished block. `/account` serves a different schema, `Account`, which
 has no `actions` and no review flag: a person's own record has no one to protect.
 
-| Flag                | Endpoint                               | The caller needs | And the account must be         |
-| ------------------- | -------------------------------------- | ---------------- | ------------------------------- |
-| `update`            | `PUT` / `PATCH /users/{id}`            | `update:User`    | reachable (below)               |
-| `assignRole`        | `POST /users/{id}/assign-role`         | `assign:Role`    | not soft-deleted                |
-| `revokeRole`        | `POST /users/{id}/revoke-role`         | `assign:Role`    | holding a tenant role           |
-| `delete`            | `DELETE /users/{id}`                   | `delete:User`    | not soft-deleted                |
-| `hardDelete`        | `DELETE /users/{id}/hard`              | `delete:User`    | reachable                       |
-| `restore`           | `POST /users/{id}/restore`             | `delete:User`    | soft-deleted                    |
-| `placePurchaseHold` | `POST /users/{id}/place-purchase-hold` | `ban:User`       | reachable                       |
-| `liftPurchaseHold`  | `POST /users/{id}/lift-purchase-hold`  | `ban:User`       | holding a hold or a review flag |
-| `activate`          | `POST /users/{id}/activate`            | `ban:User`       | deactivated                     |
-| `deactivate`        | `POST /users/{id}/deactivate`          | `ban:User`       | active                          |
+| Flag         | Endpoint                       | The caller needs | And the account must be |
+| ------------ | ------------------------------ | ---------------- | ----------------------- |
+| `update`     | `PUT` / `PATCH /users/{id}`    | `update:User`    | reachable (below)       |
+| `assignRole` | `POST /users/{id}/assign-role` | `assign:Role`    | not soft-deleted        |
+| `revokeRole` | `POST /users/{id}/revoke-role` | `assign:Role`    | holding a tenant role   |
+| `delete`     | `DELETE /users/{id}`           | `delete:User`    | not soft-deleted        |
+| `hardDelete` | `DELETE /users/{id}/hard`      | `delete:User`    | reachable               |
+| `restore`    | `POST /users/{id}/restore`     | `delete:User`    | soft-deleted            |
+| `activate`   | `POST /users/{id}/activate`    | `ban:User`       | deactivated             |
+| `deactivate` | `POST /users/{id}/deactivate`  | `ban:User`       | active                  |
 
 "Reachable" is `access`'s one pure rule, `mayChangeAccount`: an account that holds no staff role, or
 the caller holds `assign:Role` (the caller's own account is judged like any other). The role door's
 two flags are the grant alone, not this rule. The service's `canChangeAccount` asks the
 same function after a lookup, so the flag and the refusal cannot disagree. `ban:User` is the key of
-every ban-class move: deactivating is a ban today, and [support](../use-the-shop/support.md) keeps none of it.
+every ban-class move: deactivating is a ban today, and [support](../use-the-shop/support.md) keeps none of it. Pausing a buyer's checkout is not one of them: it is [`orders`' own key](./orders.md#the-purchase-hold).
 
 ```mermaid
 flowchart LR
@@ -275,21 +271,18 @@ analytics provider to forget the id ([PostHog erasure](../understand/analytics.m
 
 A sibling reaches `users` through two objects, and the second is for one module only:
 
-Full detail: [Sibling doors, purchase hold and erasure](./users-siblings-and-erasure.md#the-doors-a-sibling-module-may-use).
+Full detail: [Sibling doors and erasure](./users-siblings-and-erasure.md#the-doors-a-sibling-module-may-use).
 
 ## The list row {#the-list-row}
 
 `GET /users` and `POST /users/search` answer a `UserListItem`: identity, role, active, avatar, dates,
-the `purchaseHeld` flag, the review flag and `actions`. No phone, website or pending address, and not
-the hold's reason or note: those are `GET /users/{id}`, the audited read. See
+and `actions`. No phone, website or pending address: those are `GET /users/{id}`, the audited read. See
 [a list row is a list item](../reference/responses.md#a-list-row-is-a-list-item).
 
 ## Purchase hold {#purchase-hold}
 
-A protective pause on checkout for one account, so a person steps in before a bot or a loop does
-damage. It is a field on the user (`purchaseHold`) with its own two doors and one reader:
-
-Full detail: [Sibling doors, purchase hold and erasure](./users-siblings-and-erasure.md#purchase-hold).
+Not here any more: the pause on a buyer's checkout is the shop's, so [`orders`](./orders.md#the-purchase-hold)
+owns its record, its doors and its list. This module's account answers carry no hold field.
 
 ## Soft delete vs. erasure {#soft-delete-vs-erasure}
 
@@ -300,7 +293,7 @@ repeated `DELETE` changes nothing. `POST /users/:id/restore` undoes it; the owne
 signs in again. `?hardDelete=true` is the one that runs every module's `personalData.erase` hook (the cascade above) and
 actually removes the row.
 
-Full detail: [Sibling doors, purchase hold and erasure](./users-siblings-and-erasure.md#soft-delete-vs-erasure).
+Full detail: [Sibling doors and erasure](./users-siblings-and-erasure.md#soft-delete-vs-erasure).
 
 ## Webhook events
 
@@ -319,12 +312,12 @@ catalogue and the delivery pipeline are [`webhooks`](./webhooks.md). In process,
 
 ## What this module adds to the data export {#what-this-module-adds-to-the-data-export}
 
-Two sections of `POST /account/export`: `profile` (the record, its purchase hold included while one is in force) and `signInMethods`. The second
+Two sections of `POST /account/export`: `profile` (the record) and `signInMethods`. The second
 exists because a linked provider's own subject id is an online identifier (GDPR Art. 4(1)) and
 part of what an access request answers (Art. 15), yet it sits behind `select: false` and so is not
 in `profile`.
 
-Full detail: [Sibling doors, purchase hold and erasure](./users-siblings-and-erasure.md#what-this-module-adds-to-the-data-export).
+Full detail: [Sibling doors and erasure](./users-siblings-and-erasure.md#what-this-module-adds-to-the-data-export).
 
 ## Libraries
 
@@ -334,7 +327,7 @@ which `account` verifies against as well: no package to choose, keep patched or 
 
 ## Read next
 
-- [Sibling doors, purchase hold and erasure](./users-siblings-and-erasure.md) — a deeper page of this module
+- [Sibling doors and erasure](./users-siblings-and-erasure.md) — a deeper page of this module
 - [Modules overview](./start.md) — the whole context map
 - [`account`](./account.md) — the other service over this collection
 - [Strategic DDD](../understand/strategic-ddd.md#_5-published-language-—-the-barrel) — why a wide barrel is a map edge, not a private detail

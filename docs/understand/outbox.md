@@ -166,7 +166,7 @@ it and sends. The full list of mails, with the trigger of each, is
 request the caller is waiting on, so the service sends them itself:
 
 - `payments.transfer-instructions` and `payments.transfer-expired` (`payments/services/notify.ts`)
-- `users.purchase-hold-placed` (`users/services/purchase-hold.ts`)
+- `orders.purchase-hold-placed` (`orders/services/purchase-hold-records.ts`)
 - `tasks.erasure-notice` (`tasks/services/personal-data.ts`)
 - `stock-alerts.back-in-stock` (`stock-alerts/service.ts`)
 - the tracking-code notice of `delivery.shipment-shipped` (`mailTrackingChanged` in `delivery/services/notify.ts`)

@@ -1,0 +1,73 @@
+name: Pending updates (weekly)
+
+# Keeps ONE issue, labelled `pending-updates`, current: the open Dependabot pull requests of this
+# repository and the paired frontend, plus the version-pinned binaries that have a newer upstream
+# release (restic, supercronic, mongo-tools, kind, kubectl, Envoy Gateway, the frontend's
+# `cypress/included`). Dependabot cannot see those binaries. The issue lands in GitHub notifications,
+# not in mail, and is never closed: a quiet week rewrites it to "Nothing pending".
+#
+# `scripts/security/pending-updates.sh` does the work with `gh` alone. No `npm ci` in this job: it holds
+# `issues: write`, and install scripts never run next to that permission (the split zammad-advisories.yml makes).
+#
+# Tiers: a schedule runs on the default branch (`main`, the empty tier), whose Dockerfiles and k8s rig
+# carry the same pins as the other two. docs/build/fork-tiers.md
+#
+# Runbook and what each row means: docs/build/dependency-vetting.md#pending-updates
+
+on:
+    schedule:
+        # Monday, after the image scan (06:00) and the Kubernetes rig (06:30).
+        - cron: '0 7 * * 1'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: pending-updates-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    pending:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+            issues: write # finds, creates or rewrites the one issue, and makes its label
+            pull-requests: read # lists the open Dependabot PRs
+        steps:
+            - name: Checkout
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Rewrite the pending-updates issue
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  # The frontend is another repository: this job's token cannot read it when it is private.
+                  # Same pair of names `ci.yml` uses to reach it.
+                  FRONTEND_REPO: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-vue-frontend' }}
+                  FRONTEND_TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
+              run: bash scripts/security/pending-updates.sh
+
+    pending-notify:
+        # A failed run (a rate limit, a renamed pin the script cannot find) opens one tracking issue, closed by
+        # the next green run. Shares `notify-failure` with `audit.yml`. No npm, no install. `!cancelled()`, not
+        # `always()`: a person cancelling the run stays quiet. docs/reference/ops.md#the-red-run-alarm
+        needs: [pending]
+        if: ${{ !cancelled() }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            issues: write
+            actions: read # to name the failed jobs in the issue
+        steps:
+            - name: Checkout
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+            - name: Open, update or close the red-run issue
+              uses: ./.github/actions/notify-failure
+              with:
+                  results: ${{ join(needs.*.result, ',') }}
+                  workflow-name: 'Pending updates'

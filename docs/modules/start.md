@@ -260,7 +260,7 @@ Ships with every deployment, whatever the project becomes.
 - [`observability`](./observability.md) — Health, metrics, the platform operator's audit read and the SSE stream.
 - [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes and invoices and order mails print.
 - [`tasks`](./tasks.md) — Situations someone must take and close: contact messages and system-opened tasks, routed to the staff who hold the matching permission set. Deeper: [Task kinds, jurisdiction and lifecycle](./tasks-lifecycle.md), [Task notices and the staff badge](./tasks-notices.md).
-- [`users`](./users.md) — Admin-side user management; the self-service half is account. Deeper: [Sibling doors, purchase hold and erasure](./users-siblings-and-erasure.md).
+- [`users`](./users.md) — Admin-side user management; the self-service half is account. Deeper: [Sibling doors and erasure](./users-siblings-and-erasure.md).
 - [`webhooks`](./webhooks.md) — Outbound event delivery to a subscriber's own URL. Deeper: [Webhook delivery, switches and updates](./webhooks-delivery.md).
 - [`zammad`](./zammad.md) — An optional help desk: hands contact-form messages to a self-hosted Zammad, and keeps its copy of a customer inside the shop's erasure, export and profile rules.
 

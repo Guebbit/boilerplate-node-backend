@@ -296,6 +296,35 @@ cases:
       resource: { tenantId: shop_1 }
       expect: deny
 
+    - name: read:PurchaseHold reads the held accounts
+      caller: { id: usr_4, scope: tenant, tenantId: shop_1, permissions: [read:PurchaseHold] }
+      action: read
+      subject: PurchaseHold
+      resource: { tenantId: shop_1 }
+      expect: allow
+
+    - name: read:PurchaseHold cannot pause a checkout
+      caller: { id: usr_4, scope: tenant, tenantId: shop_1, permissions: [read:PurchaseHold] }
+      action: update
+      subject: PurchaseHold
+      resource: { tenantId: shop_1 }
+      expect: deny
+
+    - name: update:PurchaseHold pauses a checkout
+      caller: { id: usr_9, scope: tenant, tenantId: shop_1, permissions: [update:PurchaseHold] }
+      action: update
+      subject: PurchaseHold
+      resource: { tenantId: shop_1 }
+      expect: allow
+
+    - name: ban:User does not pause a checkout
+      # The pause is its own key: banning an account and holding its checkout are two decisions.
+      caller: { id: usr_9, scope: tenant, tenantId: shop_1, permissions: [read:User, ban:User] }
+      action: update
+      subject: PurchaseHold
+      resource: { tenantId: shop_1 }
+      expect: deny
+
     - name: the support desk may not erase an account
       caller: { id: usr_4, scope: tenant, tenantId: shop_1, permissions: [read:User, update:User] }
       action: delete

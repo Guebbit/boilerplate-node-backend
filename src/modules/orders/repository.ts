@@ -16,9 +16,15 @@ import {
     applyOrderTransform,
     orderNumberCounterModel,
     orderEventModel,
-    applyOrderEventTransform
+    applyOrderEventTransform,
+    purchaseHoldModel
 } from './model';
-import type { OrderDocument, OrderEventDocument, OrderReference } from './model';
+import type {
+    OrderDocument,
+    OrderEventDocument,
+    OrderReference,
+    PurchaseHoldDocument
+} from './model';
 import { paymentStatusFilter, returnStatusFilter, type OrderTimelineType } from './domain';
 import type {
     DeliveryClock,
@@ -34,7 +40,7 @@ import { ANONYMIZED_EMAIL } from './domain/anonymization';
 import { announceInTransaction } from '@kernel/outbox';
 import { ORDER_REDACTED } from './events';
 import { OrderStatus } from '@types';
-import type { OrderPaymentStatus, OrderReturnStatus } from '@types';
+import type { OrderPaymentStatus, OrderReturnStatus, PurchaseHoldReason } from '@types';
 import type { Order, OrderAddress, OrderBillingAddress } from '@types';
 import {
     createRepository,
@@ -57,6 +63,7 @@ import { normalizeEmail } from '@infrastructure/persistence/normalize-email';
 import { updateStatusIfIn as sharedUpdateStatusIfIn } from '@infrastructure/persistence/conditional-status';
 import { setAndUnset } from '@infrastructure/persistence/changes';
 import { checkedDelete, type DeleteOutcome } from '@infrastructure/persistence/versioning';
+import { isDuplicateKey } from '@infrastructure/persistence/mongo-errors';
 
 /**
  * What `sort` may order by: wire field → column. `totalPrice` is derived at serialisation, so it
@@ -1165,4 +1172,273 @@ export const orderEventRepository: AppendOnlyLedger<
             .then(({ deletedCount }) => deletedCount),
 
     reencrypt: reencryptOf(orderEventModel)
+};
+
+/** What staff set when they place a hold: everything but `userId`, `resetAt` and `flaggedAt`. */
+export interface StaffHoldFields {
+    until: Date;
+    note?: string;
+    setBy?: string;
+    setAt: Date;
+}
+
+/** The two filters of the staff list, each `true` or absent. */
+export interface PurchaseHoldFilters {
+    /** Only the accounts under a hold right now. */
+    held?: true;
+    /** Only the accounts flagged for review that nobody has acted on. */
+    review?: true;
+}
+
+/**
+ * Make sure the account's row exists, so the conditional writes below can be plain updates. An
+ * upsert inside a transaction that loses the race to the unique `userId` is aborted by the server,
+ * so the row is made first, outside any transaction; a duplicate key means someone else just made it.
+ *
+ * @param userId - the account
+ */
+const ensureRow = (userId: string): Promise<void> =>
+    purchaseHoldModel
+        .updateOne(
+            { userId: toObjectId(userId) },
+            { $setOnInsert: { userId: toObjectId(userId) } },
+            // Mongoose: `upsert` inserts the row of an account that has none yet.
+            { upsert: true }
+        )
+        .exec()
+        .then(() => undefined)
+        .catch((error: unknown) => {
+            if (isDuplicateKey(error)) return;
+            throw error;
+        });
+
+/** The fields one hold occupies, in the order a reduction or a lift unsets them. */
+const HOLD_FIELDS = { until: 1, reason: 1, note: 1, setBy: 1, setAt: 1 } as const;
+
+/**
+ * The purchase holds: one row per account (`purchaseholds`, unique `userId`). Every write is one
+ * conditional statement, because two cancellations racing to the limit must produce one hold, one
+ * mail and one audit row, not two.
+ */
+export const purchaseHoldRepository: {
+    findByUserId: (userId: string) => Promise<PurchaseHoldDocument | null>;
+    findPage: (
+        filters: PurchaseHoldFilters,
+        now: Date,
+        pagination: PaginationResult
+    ) => Promise<{ rows: PurchaseHoldDocument[]; totalItems: number }>;
+    claimHold: (
+        userId: string,
+        hold: { until: Date; reason: PurchaseHoldReason; setAt: Date },
+        now: Date
+    ) => Promise<boolean>;
+    claimReview: (userId: string, now: Date, session?: ClientSession) => Promise<boolean>;
+    placeStaffHold: (
+        userId: string,
+        hold: StaffHoldFields,
+        session?: ClientSession
+    ) => Promise<PurchaseHoldDocument | null>;
+    lift: (
+        userId: string,
+        now: Date,
+        session?: ClientSession
+    ) => Promise<PurchaseHoldDocument | null>;
+    reduceExpired: (now: Date) => Promise<number>;
+    forgetSetter: (staffId: string, session: ClientSession) => Promise<void>;
+    deleteByUserId: (userId: string, session: ClientSession) => Promise<void>;
+} = {
+    findByUserId: (userId) => purchaseHoldModel.findOne({ userId: toObjectId(userId) }).exec(),
+
+    /**
+     * One page of holds, the newest change first (the hold's own `setAt`, else the flag's). `held`
+     * is a question about NOW (an expired hold is not a hold), so it compares `until` to `now`.
+     *
+     * @param filters - which of the two questions to ask
+     * @param now - what "in force" is measured against
+     * @param pagination - which page, from `normalizePagination`
+     */
+    findPage: (filters, now, pagination) => {
+        const where: QueryFilter<PurchaseHoldDocument> = {
+            ...(filters.held ? { until: { $gt: now } } : {}),
+            ...(filters.review ? { flaggedAt: { $exists: true } } : {}),
+            // A row that carries only the count's restart mark is nothing to show staff.
+            ...(filters.held || filters.review
+                ? {}
+                : { $or: [{ until: { $exists: true } }, { flaggedAt: { $exists: true } }] })
+        };
+        return Promise.all([
+            purchaseHoldModel
+                .find(where)
+                .sort({ setAt: -1, flaggedAt: -1, _id: -1 })
+                .skip(pagination.skip)
+                .limit(pagination.pageSize)
+                .exec(),
+            purchaseHoldModel.countDocuments(where).exec()
+        ]).then(([rows, totalItems]) => ({ rows, totalItems }));
+    },
+
+    /**
+     * Put the shop's own hold on an account, unless one is in force. One conditional update, so two
+     * cancellations racing to the limit cannot both take it: the loser matches nothing. The review
+     * flag rides in the same write: an automatic hold is also a case for a person to look at.
+     *
+     * @param userId - the account
+     * @param hold - the hold to store; an old staff note and setter are cleared with it
+     * @param now - what "in force" is measured against, and the flag's instant
+     * @returns whether this call took the hold
+     */
+    claimHold: (userId, hold, now) =>
+        ensureRow(userId)
+            .then(() =>
+                purchaseHoldModel
+                    .updateOne(
+                        {
+                            userId: toObjectId(userId),
+                            $or: [{ until: { $exists: false } }, { until: { $lte: now } }]
+                        },
+                        {
+                            $set: { ...hold, flaggedAt: now },
+                            $unset: { note: 1, setBy: 1 }
+                        }
+                    )
+                    .exec()
+            )
+            .then(({ modifiedCount }) => modifiedCount > 0),
+
+    /**
+     * Flag an account for staff review without pausing it. One conditional update (only an account
+     * not already flagged matches), so two paid cancellations racing to the limit flag it once and
+     * only the winner mails staff and writes the audit row.
+     *
+     * @param userId - the account
+     * @param now - the flag's instant
+     * @param session - joins the caller's transaction, so the flag and its announcement commit together
+     * @returns whether this call set the flag
+     */
+    claimReview: (userId, now, session) =>
+        ensureRow(userId)
+            .then(() =>
+                purchaseHoldModel
+                    .updateOne(
+                        { userId: toObjectId(userId), flaggedAt: { $exists: false } },
+                        { $set: { flaggedAt: now } },
+                        session ? { session } : {}
+                    )
+                    .exec()
+            )
+            .then(({ modifiedCount }) => modifiedCount > 0),
+
+    /**
+     * Replace the account's hold with a staff one and clear the review flag, in one write (after making sure the row exists). Answers
+     * the row as it was BEFORE, so the caller can tell whether a flag was acted on.
+     *
+     * @param userId - the account
+     * @param hold - the end date, the buyer's note and who placed it
+     * @param session - joins the caller's transaction
+     */
+    placeStaffHold: (userId, hold, session) =>
+        ensureRow(userId).then(() =>
+            purchaseHoldModel
+                .findOneAndUpdate(
+                    { userId: toObjectId(userId) },
+                    {
+                        $set: {
+                            until: hold.until,
+                            reason: 'staff',
+                            setAt: hold.setAt,
+                            ...(hold.note === undefined ? {} : { note: hold.note }),
+                            ...(hold.setBy === undefined ? {} : { setBy: hold.setBy })
+                        },
+                        $unset: {
+                            flaggedAt: 1,
+                            ...(hold.note === undefined ? { note: 1 } : {}),
+                            ...(hold.setBy === undefined ? { setBy: 1 } : {})
+                        }
+                    },
+                    // `before`: the row as it was, to read the flag it carried.
+                    { returnDocument: 'before', ...(session ? { session } : {}) }
+                )
+                .exec()
+        ),
+
+    /**
+     * End the hold and clear the flag, restarting the count from `now`. Conditional: only a row with
+     * a hold or a flag matches, so there is a clear answer for "nothing to lift". Answers the row as
+     * it was BEFORE (whether the hold was in force, whether a flag was cleared).
+     *
+     * @param userId - the account
+     * @param now - the count restarts from here
+     * @param session - joins the caller's transaction
+     * @returns the row before the lift, or `null` when there was nothing to clear
+     */
+    lift: (userId, now, session) =>
+        purchaseHoldModel
+            .findOneAndUpdate(
+                {
+                    userId: toObjectId(userId),
+                    $or: [{ until: { $exists: true } }, { flaggedAt: { $exists: true } }]
+                },
+                { $set: { resetAt: now }, $unset: { ...HOLD_FIELDS, flaggedAt: 1 } },
+                { returnDocument: 'before', ...(session ? { session } : {}) }
+            )
+            .exec(),
+
+    /**
+     * Reduce every expired hold to the mark that restarts the count of cancellations: the later of
+     * the row's own mark and the hold's `setAt`, with the hold itself (its note, its staff id)
+     * removed. Past its end a hold is personal data kept for nothing but that one date. One pipeline
+     * update, so the mark is computed in the same write; nightly job only, a whole-collection
+     * `updateMany` over the sparse `until` index.
+     *
+     * @param now - a hold ending at or before this instant is expired
+     * @returns how many rows were reduced
+     */
+    reduceExpired: (now) =>
+        purchaseHoldModel
+            .updateMany(
+                { until: { $lte: now } },
+                [
+                    {
+                        /**
+                         * https://www.mongodb.com/docs/manual/reference/operator/aggregation/max/
+                         * `$max` skips a missing or null operand, so a row with no mark yet takes
+                         * the hold's `setAt`.
+                         */
+                        $set: { resetAt: { $max: ['$resetAt', '$setAt'] } }
+                    },
+                    { $unset: Object.keys(HOLD_FIELDS) }
+                ],
+                /**
+                 * `updatePipeline`: Mongoose refuses an array update without it
+                 * (https://mongoosejs.com/docs/api/query.html#Query.prototype.setUpdate()).
+                 */
+                { updatePipeline: true }
+            )
+            .exec()
+            .then(({ modifiedCount }) => modifiedCount),
+
+    /**
+     * Unset `setBy` on every hold one staff account placed: the hold stays in force, the person
+     * goes. The audit row keeps who placed it, for as long as the trail is kept.
+     *
+     * @param staffId - the erased staff account's id
+     * @param session - joins the clear to the erasure's transaction
+     */
+    forgetSetter: (staffId, session) =>
+        purchaseHoldModel
+            .updateMany({ setBy: staffId }, { $unset: { setBy: 1 } }, { session })
+            .exec()
+            .then(() => undefined),
+
+    /**
+     * Delete the account's own row: its erasure takes the pause, the flag and the mark with it.
+     *
+     * @param userId - the erased account
+     * @param session - joins the delete to the erasure's transaction
+     */
+    deleteByUserId: (userId, session) =>
+        purchaseHoldModel
+            .deleteOne({ userId: toObjectId(userId) }, { session })
+            .exec()
+            .then(() => undefined)
 };

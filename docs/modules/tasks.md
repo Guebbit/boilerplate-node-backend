@@ -39,8 +39,6 @@ flowchart LR
     tasks --> users
     account -. "account.export_failed" .-> tasks
     account -. "account.export_ready" .-> tasks
-    users -. "user.review_cleared" .-> tasks
-    users -. "user.review_flagged" .-> tasks
     tasks -. "task.assigned" .-> notifications
     tasks -. "task.due_soon" .-> notifications
     tasks -. "task.opened" .-> notifications

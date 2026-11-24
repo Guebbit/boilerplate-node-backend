@@ -26,6 +26,16 @@ import { placeOrder } from './place';
 import { mailOrderPlaced, mailBuyer, mailBuyerOfOrder } from './notify';
 import { mailOrderCanceled } from './cancel-mail';
 import { considerPurchaseHold } from './purchase-hold';
+import {
+    collectPurchaseHold,
+    erasePurchaseHold,
+    heldAccountView,
+    listPurchaseHolds,
+    liftPurchaseHold,
+    purchaseHoldOf,
+    reapExpiredPurchaseHolds,
+    setPurchaseHold
+} from './purchase-hold-records';
 import { detachUserId, eraseUserOrders, startOrderPiiClock, anonymizeDueOrders } from './retention';
 import { callerScope, cancelScope, actorOf, ownerScope, ownLiveScope } from './scope';
 import { withActions, withListActions } from './actions';
@@ -130,6 +140,14 @@ export const orderService = {
     mailOrderPlaced,
     mailOrderCanceled,
     considerPurchaseHold,
+    purchaseHoldOf,
+    listPurchaseHolds,
+    setPurchaseHold,
+    liftPurchaseHold,
+    heldAccountView,
+    collectPurchaseHold,
+    erasePurchaseHold,
+    reapExpiredPurchaseHolds,
     mailBuyer,
     mailBuyerOfOrder,
     openUnpaidOrderIds,

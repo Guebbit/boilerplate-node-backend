@@ -4,30 +4,9 @@
         "not-deleted": "Questo utente non è eliminato.",
         "already-active": "Questo utente è già attivo.",
         "already-inactive": "Questo utente è già disattivato.",
-        "purchase-hold-already-set": "Questo utente ha già questo blocco acquisti, con la stessa data di fine e la stessa nota.",
-        "purchase-hold-not-set": "Questo utente non ha alcun blocco acquisti o segnalazione da rimuovere.",
         "erasure-due": "Il titolare ha chiesto di eliminare questo account e il periodo di tolleranza è scaduto: verrà cancellato alla prossima esecuzione e non può più essere ripristinato.",
         "role-already-assigned": "Questo utente ha già questo ruolo.",
         "role-not-assigned": "Questo utente non ha alcun ruolo di staff da togliere.",
-        "role-not-assignable": "Questo ruolo non esiste o non può essere assegnato a un account.",
-        "purchase-hold-until-past": "La data di fine deve essere nel futuro.",
-        "email": {
-            "purchase-hold": {
-                "subject": "Il checkout è sospeso sul tuo account",
-                "meta-title": "Checkout sospeso",
-                "title": "Il checkout è sospeso sul tuo account",
-                "greeting": "Ciao,",
-                "summary": "Abbiamo sospeso i nuovi ordini sul tuo account fino al {{date}}.",
-                "reason-repeated_cancellations": "Perché: {{count}} tuoi ordini non pagati sono stati annullati o lasciati scadere entro {{days}} giorni, e dopo di questo una regola sospende il checkout. È stato applicato in automatico e dura al massimo 7 giorni; una persona del nostro team lo esaminerà.",
-                "reason-staff": "Perché: un membro del nostro team lo ha sospeso.",
-                "note-label": "La sua nota per te",
-                "still-works": "Non cambia nulla per pagare un ordine già effettuato, annullare, recedere, restituire la merce e i tuoi diritti sui dati.",
-                "contact-intro": "Se pensi sia un errore, o vuoi raccontarci la tua versione, una persona leggerà il tuo messaggio.",
-                "contact-label": "Scrivici su questa sospensione",
-                "objection-title": "Il tuo diritto di opposizione",
-                "objection": "Applichiamo questa sospensione perché abbiamo un legittimo interesse a evitare abusi del checkout. Puoi opporti in qualsiasi momento (art. 21 GDPR): scrivilo nel messaggio e indica il motivo. Puoi anche presentare reclamo alla tua autorità per la protezione dei dati (art. 77).",
-                "privacy-label": "Come trattiamo i tuoi dati"
-            }
-        }
+        "role-not-assignable": "Questo ruolo non esiste o non può essere assegnato a un account."
     }
 }

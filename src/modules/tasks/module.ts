@@ -11,7 +11,6 @@ import path from 'node:path';
 import type { AppModule } from '@kernel/registry';
 import { onDomainEvent } from '@kernel/events';
 import { ACCOUNT_EXPORT_FAILED, ACCOUNT_EXPORT_READY } from '@modules/account';
-import { USER_REVIEW_CLEARED, USER_REVIEW_FLAGGED } from '@modules/users';
 import { router } from './routes';
 import { tasksJobs } from './jobs';
 import { systemTasks } from './services/system';
@@ -51,8 +50,6 @@ export default {
     ],
     /** Each situation's opening event and the event that ends it: see `./services/system`. */
     subscribe: () => {
-        onDomainEvent(USER_REVIEW_FLAGGED, systemTasks.onReviewFlagged);
-        onDomainEvent(USER_REVIEW_CLEARED, systemTasks.onReviewCleared);
         onDomainEvent(ACCOUNT_EXPORT_FAILED, systemTasks.onExportFailed);
         onDomainEvent(ACCOUNT_EXPORT_READY, systemTasks.onExportReady);
     },

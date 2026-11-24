@@ -92,11 +92,11 @@ never pause anyone. The same limit and window only FLAG the account for a person
 are two doors to the same act, the cancel button and a withdrawal through `POST /returns` before
 dispatch, and both count.
 
-| Count                | What it counts                                                                                                                                             | What happens                                                                                                                               |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Pause** (and flag) | UNPAID cancels by the buyer, by either door (cause `customer` or `withdrawal`), plus orders whose reservation ran out unpaid (cause `reservation_expired`) | checkout answers `409`, for at most 7 days; staff are mailed ("paused")                                                                    |
-| **Flag only**        | PAID cancels by the buyer, by either door                                                                                                                  | nothing is paused; an `account_review` task opens (`user.review_flagged`), and its notice reaches UserBanning staff by bell and mail, once |
-| Never counts         | a cancel by staff, an erasure, a payment mismatch; returns after delivery                                                                                  |                                                                                                                                            |
+| Count                | What it counts                                                                                                                                             | What happens                                                                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pause** (and flag) | UNPAID cancels by the buyer, by either door (cause `customer` or `withdrawal`), plus orders whose reservation ran out unpaid (cause `reservation_expired`) | checkout answers `409`, for at most 7 days; staff are mailed ("paused")                                                                                          |
+| **Flag only**        | PAID cancels by the buyer, by either door                                                                                                                  | nothing is paused; an `account_review` task opens (`purchase_hold.review_flagged`), and its notice reaches `PurchaseHoldManagement` staff by bell and mail, once |
+| Never counts         | a cancel by staff, an erasure, a payment mismatch; returns after delivery                                                                                  |                                                                                                                                                                  |
 
 Both counts read the order timeline (`canceled` rows: `by` and, for the system's causes, `cause`),
 only the rows after the last hold was set or staff last acted on the account (set or lifted a hold),
@@ -106,14 +106,14 @@ and split orders by whether money ever reached them (`paidAt`).
 flowchart TD
     cancel["order.canceled<br/>cause customer, withdrawal or reservation_expired"] --> count["count the buyer's cancels since the last hold or review,<br/>inside the window, in two piles:<br/>unpaid (+ expired reservations) and paid"]
     count --> unpaid{"unpaid pile<br/>reached the limit?"}
-    unpaid -- yes --> claim["users — takeAutomaticPurchaseHold<br/>one atomic write: hold + review flag"]
+    unpaid -- yes --> claim["takeAutomaticPurchaseHold<br/>one atomic write: hold + review flag"]
     claim --> won{"this call took it?"}
     won -- yes --> notify["audit row + mail to staff: paused"]
     won -- no --> done["nothing"]
     unpaid -- no --> paid{"paid pile<br/>reached the limit?"}
-    paid -- yes --> flag["users — flagPurchaseHoldReview<br/>one atomic write: flag only"]
+    paid -- yes --> flag["flagPurchaseHoldReview<br/>one atomic write: flag only"]
     flag --> flagged{"this call set it?"}
-    flagged -- yes --> notify2["audit row + account_review task<br/>(its notice mails UserBanning staff)"]
+    flagged -- yes --> notify2["audit row + account_review task<br/>(its notice mails PurchaseHoldManagement staff)"]
     flagged -- no --> done
     paid -- no --> done
 ```
@@ -122,17 +122,57 @@ An automatic hold ends by itself when the cancellations that caused it fall back
 (`until` = the oldest counted cancel + the window, or a later one when more were counted), but NEVER
 later than 7 days after it was placed (`AUTOMATIC_PURCHASE_HOLD_MAX_DAYS` in `orders/domain/purchase-hold.ts`,
 not a setting: a raised window does not lengthen it). A machine's decision stays temporary, and a person
-looks at the flag before it ends: staff can lift it, or place a manual hold, which has no maximum. The
-account also carries a review flag (`purchaseHoldFlaggedAt`), set with an automatic hold or alone by
-the paid count. The flag outlives the hold's end, so an unreviewed pause does not drop off the staff
-list; it stays until a staff member acts: placing a hold or `POST /users/{id}/lift-purchase-hold` clears
-it and restarts the count from that moment, so the same cancellations never trigger a second hold. The hold is stored on the user (`users` owns it, see
-[users](./users.md#purchase-hold)); `orders` only owns the count. Staff are told by a work notice
-(`order.purchase_hold_placed` → [shop-tasks](./shop-tasks.md#the-notices): the bell,
-and one mail to each member who can ban), an audit row `system.user.purchase_hold_set`
-(or `system.user.purchase_hold_flagged` for a flag alone), and the users-list filters
-`purchaseHold=true` (held right now) and `purchaseHoldReview=true` (flagged, not yet reviewed). The buyer is told too, by a mail to the account's own
-address sent from `users` ([what it says](./users.md#purchase-hold)).
+looks at the flag before it ends: staff can lift it, or place a manual hold, which has no maximum.
+
+**The record.** `orders` owns it, one row per account in `purchaseholds` (unique `userId`): the pause
+(`until`, `reason`, the buyer's `note`, `setBy`, `setAt`), the review flag (`flaggedAt`) and the mark
+that restarts the count (`resetAt`). A hold is in force while `until` is in the future, so every reader
+ignores an expired one at once; the nightly job `reap:purchase-holds` then reduces it to `resetAt`, the
+later of its own `setAt` and the last staff lift, dropping the note and `setBy`. `setBy` (which staff
+member) is never in any output, the export included: the audit row names them. Every write is one
+conditional statement, so two cancellations racing to the limit take one hold and mail once.
+
+**The doors.**
+
+| Door                                  | Who                                | What it does                                                                                                                                                                               |
+| ------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /purchase-holds`                 | staff with `read:PurchaseHold`     | the accounts with a hold or a flag, each with its identity; `held=true` (under a hold right now) and `review=true` (flagged, not yet reviewed) narrow it                                   |
+| `POST /purchase-holds/{userId}/place` | staff with `update:PurchaseHold`   | a manual hold ending at `until`, with an optional `note` written for the buyer; replaces any; the same staff hold again (same `until` and `note`) is `409 ORDER_PURCHASE_HOLD_ALREADY_SET` |
+| `POST /purchase-holds/{userId}/lift`  | staff with `update:PurchaseHold`   | the review: ends the hold now, clears the flag and restarts the count; `409 ORDER_PURCHASE_HOLD_NOT_SET` with nothing to clear                                                             |
+| `takeAutomaticPurchaseHold`           | the rule above, inside this module | the shop's own hold after repeated cancellations; atomic, so only one of two racing calls wins                                                                                             |
+| `orderService.purchaseHoldOf`         | `cart`'s checkout                  | the hold in force, if any                                                                                                                                                                  |
+
+Placing and lifting keep the protection of staff accounts: a caller who may not manage an account that
+holds a staff role gets `403 ROLE_MANAGEMENT_REQUIRED`, as on every other staff act on an account.
+
+**What a buyer sees.** `orders` adds `purchaseHold` to the account answer (`GET /account` and the three
+sign-in answers) through the account socket: `AppModule.accountView` (`kernel/registry.ts`), which
+`account` collects without importing this module. The cart and the profile page show it as a notice.
+The data export has its own `purchaseHold` section (the hold in force and the flag); erasing an
+account deletes its row and unsets `setBy` on every hold that staff member placed.
+
+**The review flag.** `flaggedAt` marks an account for a person to look at: it is set in the same write
+as an automatic hold, or alone when only PAID cancellations reached the limit
+(`system.order.purchase_hold_flagged`; those are statutory withdrawals and never pause anyone). It
+outlives the hold, so an unreviewed pause does not drop off the staff list when it ends by itself; it
+stays until a staff member acts. Placing a hold or lifting one clears it and restarts the count from
+that moment, so the same cancellations never trigger a second hold. Setting the flag alone announces
+`purchase_hold.review_flagged` and clearing it `purchase_hold.review_cleared`, in the same transaction:
+[`shop-tasks`](./shop-tasks.md#the-shop-s-to-dos) opens and closes the review task from them. The
+automatic hold announces neither; it has its own staff notice (`order.purchase_hold_placed` →
+[shop-tasks](./shop-tasks.md#the-notices): the bell, and one mail to each member who holds
+`PurchaseHoldManagement`).
+
+**The buyer's mail.** Every hold placed, by staff or by the shop's rule, mails the account's own
+address once. It says until when (the instant in UTC), why (the rule's count and window, or the staff
+note), what still works, a link to the contact page pre-filled for an account question
+(`NODE_FRONTEND_LINK_CONTACT`), and, in its own paragraph, the right to object and to complain with the
+privacy notice linked (`NODE_FRONTEND_LINK_PRIVACY`). The greeting names nobody: the display name is
+free text. A mail that cannot be built or queued is logged and never undoes the hold.
+
+Audit: `admin.order.purchase_hold_set`; `admin.order.purchase_hold_lifted` (`metadata.inForce` says
+whether a hold was still running, so "reviewed, no hold" is audited too; a lift with nothing to clear
+is refused, so it writes no row); `system.order.purchase_hold_set`; `system.order.purchase_hold_flagged`.
 
 What it never blocks: paying an order that already exists, cancelling your own unpaid orders, a
 withdrawal or a return, delivery of paid orders, and the account's own data rights (access, export,

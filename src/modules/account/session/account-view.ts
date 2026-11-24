@@ -19,6 +19,7 @@ import {
     staffRoleWithheld,
     PERMISSION_RULES
 } from '@kernel/permissions';
+import type { AppModule } from '@kernel/registry';
 import { accountUserService } from '@modules/users/friends/account';
 import type {
     Abilities,
@@ -122,8 +123,24 @@ export const activityOf = (context: AuthContext): SessionActivity => {
     };
 };
 
+/** The members other modules add to the account answer, empty until the app tier supplies them. */
+let accountViews: readonly NonNullable<AppModule['accountView']>[] = [];
+
 /**
- * What `GET /account` answers: the account plus the abilities and the idle clock.
+ * Declare the modules' account-view parts, replacing any previous list. Called once at boot, from
+ * `../module.ts`'s `onRegistered`; tests call it again to install a fixture and to restore an empty one.
+ *
+ * @param registered - every enabled module's `accountView`
+ */
+export const setAccountViews = (
+    registered: readonly NonNullable<AppModule['accountView']>[]
+): void => {
+    accountViews = registered;
+};
+
+/**
+ * What `GET /account` answers: the account plus the abilities and the idle clock, and whatever
+ * other modules add for this person (see `AppModule.accountView`).
  *
  * @param user - the account, as the users module reads it (with its pending email)
  * @param context - the resolved signed-in caller
@@ -131,11 +148,17 @@ export const activityOf = (context: AuthContext): SessionActivity => {
 export const accountViewOf = (
     user: Parameters<typeof accountUserService.toAccount>[0],
     context: AuthContext
-): AccountView => ({
-    ...accountUserService.toAccount(user, context.roles.tenant),
-    abilities: abilitiesOf(context),
-    activity: activityOf(context)
-});
+): Promise<AccountView> =>
+    Promise.all(accountViews.map((part) => part(context.id))).then((parts) => {
+        const view: AccountView = {
+            ...accountUserService.toAccount(user, context.roles.tenant),
+            abilities: abilitiesOf(context),
+            activity: activityOf(context)
+        };
+        // Each module's members are ones the base answer lacks, so merge order decides nothing.
+        for (const part of parts) Object.assign(view, part);
+        return view;
+    });
 
 /**
  * The abilities a refresh answers with, so a role granted mid-session shows within one refresh.
@@ -166,5 +189,7 @@ export const withAccountView = (
         resolveProof(userId, { authTime: Math.floor(proof.provedAt / 1000), amr: proof.amr }),
         accountUserService.findByIdWithPendingEmail(userId)
     ]).then(([context, user]) =>
-        context && user ? { ...issued, account: accountViewOf(user, context) } : issued
+        context && user
+            ? accountViewOf(user, context).then((account) => ({ ...issued, account }))
+            : issued
     );

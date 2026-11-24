@@ -1,14 +1,16 @@
 /**
  * @module
- * The demo profile's control surface, mounted only by `scenarios/run-server.ts`, which hands
- * {@link installDemo} and {@link restoreScenario} to `createApp` (`npm run demo`). Nothing under
- * `src/` knows it exists: production has no such routes.
+ * The control surface of the two `scenarios/` entries that serve the paired frontend's e2e suite:
+ * `run-server.ts` (`npm run demo`, in-memory) and `run-live.ts` (`npm run e2e:live`, real Mongo,
+ * Redis and RabbitMQ). Each hands {@link installDemo} and {@link restoreScenario} to `createApp`.
+ * Nothing under `src/` knows it exists: a deployed backend has no such routes.
  *
  * Seven routes for the paired frontend's e2e suite, all under `/__test/*`:
  *   `POST /__test/restore`    empty the database, put a named scenario back, clear the outbox and
  *                             return the clock to real time
  *   `GET /__test/scenario`    what is restored: the logins, and a row id per guarantee name
- *   `GET /__test/emails`      what the app "sent" since the last restore
+ *   `GET /__test/emails`      what the app "sent" since the last restore; not mounted unless the
+ *                             mail transport is the in-memory outbox (a live run reads Mailpit)
  *   `GET /__test/clock`       the demo clock: what `Date.now()` answers, and its lead on real time
  *   `POST /__test/clock`      move it FORWARD by `advanceMs`, never back; then trigger a job that
  *                             should react through its own door (e.g. the reservation sweep)
@@ -18,13 +20,18 @@
  * /__test/payments/refund-failure` and `POST /__test/payments/dispute`.
  *
  * Built:  a scenario is BUILT once per process and REPLAYED after that ({@link buildOnce}).
- * Auth:   none, since the profile only binds beside a database `npm run demo` just created.
+ * Auth:   none, since both entries bind loopback only and refuse a deployment.
  */
 
 import type { Express, Request, Response } from 'express';
 import { clearCache } from '@infrastructure/adapters/cache';
+import { mailConfig } from '@infrastructure/adapters/config';
+import { limitsRedisUrl } from '@infrastructure/adapters/limits-redis';
 import { logger } from '@infrastructure/adapters/logger';
-import { resetMemoryRateLimitCounters } from '@infrastructure/http/middlewares/rate-limit-store';
+import {
+    clearRateLimitCounters,
+    resetMemoryRateLimitCounters
+} from '@infrastructure/http/middlewares/rate-limit-store';
 import { rejectResponse } from '@infrastructure/http/response';
 import { refreshLocaleOverrides } from '@infrastructure/i18n';
 import type { JobDeclaration } from '@kernel/registry';
@@ -63,6 +70,34 @@ interface ScenarioCopy {
     subjects: Readonly<Record<string, string>>;
 }
 
+/**
+ * The broker, or the API that counts its in-flight jobs, cannot be reached: the restore answers 503
+ * and the boot refuses, rather than guess that nothing is running.
+ */
+export class BrokerUnavailableError extends Error {
+    /**
+     * @param message - what could not be reached
+     * @param cause - the underlying failure, when there is one
+     */
+    constructor(message: string, cause?: unknown) {
+        super(message, { cause });
+    }
+}
+
+/**
+ * What the live entry adds around a build and a restore: the broker is part of the state a restore
+ * has to put back. The in-memory demo has no broker, so it passes none.
+ */
+export interface BrokerGate {
+    /** Resolves once no queue holds a message and no outbox row is pending; rejects on a timeout. */
+    quiesce: () => Promise<void>;
+    /** Empties every work, retry and dead-letter queue. */
+    purge: () => Promise<void>;
+}
+
+/** The gate {@link installDemo} was given, if any; read by {@link buildOnce} and {@link runRestore}. */
+let brokerGate: BrokerGate | undefined;
+
 /** What has been built so far, by scenario name. A restore of a name in here is a replay. */
 const copies = new Map<string, ScenarioCopy>();
 
@@ -100,11 +135,14 @@ const buildOnce = (name: string | undefined): Promise<ScenarioCopy> =>
         return emptyDatabase()
             .then(() => buildScenario(requested, demoApp))
             .then((subjects) =>
-                captureDatabase().then((database) => {
-                    const copy = { name: requested, database, subjects };
-                    copies.set(requested, copy);
-                    return copy;
-                })
+                // Before the snapshot: a row a worker is still about to rewrite must not be captured.
+                (brokerGate?.quiesce() ?? Promise.resolve())
+                    .then(() => captureDatabase())
+                    .then((database) => {
+                        const copy = { name: requested, database, subjects };
+                        copies.set(requested, copy);
+                        return copy;
+                    })
             );
     });
 
@@ -127,6 +165,8 @@ const buildOnce = (name: string | undefined): Promise<ScenarioCopy> =>
  */
 const runRestore = (scenario: string | undefined): Promise<void> =>
     buildOnce(scenario)
+        // Before the rows go back: a job queued by the previous spec must not run against the restored shop.
+        .then((copy) => (brokerGate?.purge() ?? Promise.resolve()).then(() => copy))
         .then((copy) =>
             restoreDatabaseCopy(copy.database).then(() => {
                 currentScenario = copy.name;
@@ -139,6 +179,8 @@ const runRestore = (scenario: string | undefined): Promise<void> =>
         })
         // A spent login or checkout budget must not outlive a restore: the keys are the same after a reseed.
         .then(() => resetMemoryRateLimitCounters())
+        // A live run counts in Redis, which the line above cannot reach; `not-configured` for the in-memory demo.
+        .then(() => clearRateLimitCounters(limitsRedisUrl()))
         .then(() => refreshLocaleOverrides())
         .then(() => clearCache())
         .then(() => undefined);
@@ -208,13 +250,19 @@ const jobLevers = (jobs: readonly JobDeclaration[]): ReadonlyMap<string, JobDecl
     new Map(jobs.map((job) => [job.name.replaceAll(':', '-'), job]));
 
 /**
- * Mount the demo profile's routes — `createApp`'s `extension.install`, called by `run-server.ts` alone.
+ * Mount the control routes — `createApp`'s `extension.install`, called by `run-server.ts` and `run-live.ts`.
  * @param app - the application being assembled
  * @param jobs - the declared jobs `POST /__test/jobs/:name` may run; each module's own, so a
  *   deleted module takes its lever with it
+ * @param broker - the live entry's broker gate; the in-memory demo has no broker and passes none
  */
-export const installDemo = (app: Express, jobs: readonly JobDeclaration[]): void => {
+export const installDemo = (
+    app: Express,
+    jobs: readonly JobDeclaration[],
+    broker?: BrokerGate
+): void => {
     const levers = jobLevers(jobs);
+    brokerGate = broker;
 
     /**
      * Kept for `buildOnce`: the flow runner drives the real application over real HTTP, on a
@@ -229,11 +277,20 @@ export const installDemo = (app: Express, jobs: readonly JobDeclaration[]): void
             return;
         }
 
-        restoreScenario(body.data.scenario)
+        // An empty name is the frontend's live reset command with no scenario filled in: the default.
+        restoreScenario(body.data.scenario || undefined)
             .then(() => response.status(204).end())
             .catch((error: unknown) => {
                 if (error instanceof UnknownScenarioError) {
                     rejectResponse(response, 400, [error.message]);
+                    return;
+                }
+                if (error instanceof BrokerUnavailableError) {
+                    logger.error({
+                        message: 'scenario restore refused: broker unreachable',
+                        error
+                    });
+                    rejectResponse(response, 503, [error.message]);
                     return;
                 }
                 // Stryker disable next-line all
@@ -296,7 +353,12 @@ export const installDemo = (app: Express, jobs: readonly JobDeclaration[]): void
     // Levers a `group: shop` module owns (e.g. the payments refund failure) mount themselves.
     installModuleLevers(app);
 
-    app.get('/__test/emails', (_request: Request, response: Response) => {
-        response.json({ emails: readDemoOutbox() });
-    });
+    /**
+     * Only where the mail goes to the in-memory outbox. A live run sends through SMTP and reads
+     * Mailpit, so an empty list here would look like "no mail was sent"; the route is absent instead.
+     */
+    if (mailConfig().NODE_MAIL_TRANSPORT === 'outbox')
+        app.get('/__test/emails', (_request: Request, response: Response) => {
+            response.json({ emails: readDemoOutbox() });
+        });
 };

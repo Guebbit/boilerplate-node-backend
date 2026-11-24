@@ -10,12 +10,13 @@ static binary that writes **encrypted, deduplicated snapshots** to a repository.
 
 ## What it is
 
-| Fact        | Value                                                                                                 |
-| ----------- | ----------------------------------------------------------------------------------------------------- |
-| Licence     | BSD-2-Clause                                                                                          |
-| Pinned      | 0.20.0 (released 2026-11-19), in `docker/Dockerfile.backup`, by SHA-256 per architecture              |
-| Maintenance | the largest community of the options, a steady release cadence                                        |
-| Reads from  | stdin or files; writes to a local disk, SFTP, S3-compatible storage, B2, Azure, GCS, or a REST server |
+| Fact        | Value                                                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------------------------- |
+| Licence     | BSD-2-Clause                                                                                                |
+| Pinned      | 0.20.0 (released 2026-11-19), in `docker/Dockerfile.backup`, by SHA-256 per architecture                    |
+| Watched     | a newer release shows in the weekly [pending-updates issue](../build/dependency-vetting.md#pending-updates) |
+| Maintenance | the largest community of the options, a steady release cadence                                              |
+| Reads from  | stdin or files; writes to a local disk, SFTP, S3-compatible storage, B2, Azure, GCS, or a REST server       |
 
 ## Why it was chosen
 

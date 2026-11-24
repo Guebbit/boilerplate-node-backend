@@ -1,10 +1,10 @@
 /**
  * @module
  * The shop's own answer to repeated cancellations, taken from the `order.canceled` fact. `orders`
- * owns the count (the timeline rows); `users` owns the hold and the review flag it lands on. Every
+ * owns the count (the timeline rows) and the hold and review flag it lands on. Every
  * cancel is still processed normally: the rule only closes the NEXT checkout or flags the account,
  * and staff are told when a pause is taken (`order.purchase_hold_placed`) so a person steps in
- * before a bot or a loop does damage. A mere flag for review is found through the users list filter.
+ * before a bot or a loop does damage. A mere flag for review is found through the held-accounts list.
  *
  * Two counts, one limit and one window:
  *
@@ -20,12 +20,15 @@ import { logger } from '@infrastructure/adapters/logger';
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { emitDomainEvent, type DomainEventMap } from '@kernel/events';
 import { systemCallerContext } from '@kernel/permissions';
-import { userService } from '@modules/users';
-import { takeAutomaticPurchaseHold } from '@modules/users/friends/orders';
 import { purchaseHoldCancelCount, purchaseHoldWindowDays } from '../config';
 import { purchaseHoldUntil } from '../domain';
 import { ORDER_PURCHASE_HOLD_PLACED } from '../events';
 import { orderEventRepository, orderRepository } from '../repository';
+import {
+    flagPurchaseHoldReview,
+    purchaseHoldCountingSince,
+    takeAutomaticPurchaseHold
+} from './purchase-hold-records';
 
 /** The causes that can move either count; every other cause is staff's or the system's own doing. */
 const COUNTED_CAUSES: ReadonlySet<string> = new Set([
@@ -49,10 +52,7 @@ interface Findings {
  * @param now - the instant to count from
  */
 const findingsFor = (userId: string, now: Date): Promise<Findings> =>
-    Promise.all([
-        userService.purchaseHoldCountingSince(userId),
-        orderRepository.findCanceledIdsOf(userId)
-    ])
+    Promise.all([purchaseHoldCountingSince(userId), orderRepository.findCanceledIdsOf(userId)])
         .then(([countingSince, { paid, unpaid }]) =>
             Promise.all([
                 orderEventRepository.findBuyerCancelTimes(unpaid, countingSince, true),
@@ -87,7 +87,7 @@ const findingsFor = (userId: string, now: Date): Promise<Findings> =>
 const actOn = (userId: string, findings: Findings): Promise<void> => {
     if (findings.pauseUntil) {
         const until = findings.pauseUntil;
-        return takeAutomaticPurchaseHold(userId, until, systemCallerContext('User'), {
+        return takeAutomaticPurchaseHold(userId, until, systemCallerContext('PurchaseHold'), {
             cancelCount: purchaseHoldCancelCount(),
             windowDays: purchaseHoldWindowDays()
         }).then((taken) =>
@@ -102,7 +102,7 @@ const actOn = (userId: string, findings: Findings): Promise<void> => {
     }
     if (!findings.review) return Promise.resolve();
 
-    return userService.flagPurchaseHoldReview(userId, systemCallerContext('User')).then(() => {
+    return flagPurchaseHoldReview(userId, systemCallerContext('PurchaseHold')).then(() => {
         // explicit void return
     });
 };

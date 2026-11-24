@@ -8,15 +8,8 @@ audience: [developer, operator]
 The repository ships as three long-lived branches. CI treats each as a branch of its own and pairs it
 with the same tier of the frontend.
 
-```mermaid
-flowchart LR
-    main["main<br/>the empty tier"] --> core["core<br/>the platform"] --> shop["demo-shop<br/>core + the shop"]
-
-    classDef tier fill:#dbeafe,stroke:#2563eb,color:#111827;
-    class main,core,shop tier;
-```
-
-A fix lands on `main`, then flows to `core`, then to `demo-shop`.
+The tiers, what each holds and where a fix lands are in [Branches and forks](../understand/branches-and-forks.md).
+This page is only what CI does on each of them.
 
 ## What runs where
 
@@ -27,6 +20,7 @@ A fix lands on `main`, then flows to `core`, then to `demo-shop`.
 | `audit`, `codeql`, `image-scan` cron  | All three tiers: one matrix job each, `ref:` set to the tier.                                              |
 | `fuzz`, `order-random`, `k8s-rig`     | A matrix over `core` and `demo-shop`; the empty `main` has nothing to run.                                 |
 | `mutation` sweep, `zammad-advisories` | `demo-shop` only: the full tree, and the one tier that carries the Zammad module and its pin.              |
+| `pending-updates` cron                | The default branch (`main`) only: the pins it reads are the same in every tier.                            |
 | Dependabot version updates            | `target-branch` entries for `core` and `demo-shop` beside the default branch, in `.github/dependabot.yml`. |
 
 A cron schedule runs the workflow file of the **default branch** (`main`). That is why every scheduled

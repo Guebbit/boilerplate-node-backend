@@ -16,7 +16,7 @@ flowchart LR
     subgraph image["Production: NODE_ENV=production / the image"]
         entry["src/main.ts"] --> registries["Registries: real adapters only"]
     end
-    subgraph dev["NODE_ENV=development: dev / e2e:serve / debug / every script"]
+    subgraph dev["NODE_ENV=development: dev / e2e:serve / e2e:live / debug / every script"]
         loader["src/app/development-doubles.ts<br/>(a runtime import())"] --> file["scenarios/support/development-doubles.ts"]
         file --> doubles["registers the doubles"]
     end
@@ -51,6 +51,7 @@ is the one runtime door from `src/` to `scenarios/`: under `development` it impo
 | Who loads the doubles                                                  | How                                                                                                   |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `dev`, `dev:docker`, `e2e:serve`, `debug`, the `tests/replicas` copies | `src/main.ts` awaits the loader after `startTracing()` and before `serve`                             |
+| `e2e:live`                                                             | `scenarios/run-live.ts` does the same, in the same order as `src/main.ts`                             |
 | `dev:worker`, `dev:worker:docker`, `e2e:worker`                        | `src/worker.ts` awaits the loader after `startTracing()` and before it builds the worker              |
 | every `db:*`, `ops/*`, `job` script, the dev `cron` container          | `runScript` awaits it before `assertProcessConfig()`; the cron container needs nothing but `NODE_ENV` |
 | `demo`                                                                 | `scenarios/run-server.ts` imports the file first: it forces `NODE_ENV` itself, after imports          |

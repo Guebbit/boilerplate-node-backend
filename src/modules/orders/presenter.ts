@@ -5,9 +5,18 @@
  * this caller may do — but this is the one line that turns storage into wire.
  */
 
-import type { ExportOrder, Order, OrderActions, OrderListItem, OrderTimelineEntry } from '@types';
+import type {
+    ExportOrder,
+    HeldAccount,
+    Order,
+    OrderActions,
+    OrderListItem,
+    OrderTimelineEntry,
+    PurchaseHold,
+    PurchaseHoldStanding
+} from '@types';
 import type { OrderDocument, OrderEventDocument } from './model';
-import { TIMELINE_AUDIENCE } from './domain';
+import { TIMELINE_AUDIENCE, activeHoldOf, type PurchaseHoldFacts } from './domain';
 import { decryptPii } from '@infrastructure/security/pii-encryption';
 import { timelineNoteAad } from './pii';
 
@@ -90,3 +99,61 @@ export const presentTimeline = (
     events: readonly OrderEventDocument[],
     reader: 'buyer' | 'staff'
 ): OrderTimelineEntry[] => events.map((event) => presentTimelineEntry(event, reader));
+
+/**
+ * The hold in force as the contract states it, or nothing: an expired or lifted hold is left out,
+ * and who set it never reaches the wire (the audit row names them).
+ *
+ * @param facts - the stored record, or nothing when the account has none
+ * @param now - the instant to judge against
+ */
+export const presentPurchaseHold = (
+    facts: PurchaseHoldFacts | null | undefined,
+    now: Date
+): PurchaseHold | undefined => {
+    const hold = activeHoldOf(facts, now);
+    return hold === undefined
+        ? undefined
+        : {
+              until: hold.until.toISOString(),
+              reason: hold.reason,
+              ...(hold.note === undefined ? {} : { note: hold.note }),
+              setAt: hold.setAt.toISOString()
+          };
+};
+
+/**
+ * What the shop holds about one account's checkout, for the data export: the hold in force and the
+ * review flag.
+ *
+ * @param facts - the stored record
+ * @param now - the instant to judge against
+ */
+export const presentPurchaseHoldStanding = (
+    facts: PurchaseHoldFacts,
+    now: Date
+): PurchaseHoldStanding => {
+    const hold = presentPurchaseHold(facts, now);
+    return {
+        ...(hold ? { hold } : {}),
+        ...(facts.flaggedAt === undefined ? {} : { flaggedAt: facts.flaggedAt.toISOString() })
+    };
+};
+
+/**
+ * One account of the staff list, and what place and lift answer: who it is beside its standing.
+ *
+ * @param user - who it is
+ * @param facts - the stored record; absent when the answer is "no hold, no flag" (a lift)
+ * @param now - the instant to judge against
+ */
+export const presentHeldAccount = (
+    user: { id: string; email: string; username: string },
+    facts: PurchaseHoldFacts | null | undefined,
+    now: Date
+): HeldAccount => ({
+    userId: user.id,
+    email: user.email,
+    username: user.username,
+    ...presentPurchaseHoldStanding(facts ?? {}, now)
+});

@@ -8,7 +8,7 @@ dependsOn:
     - products # a line copies the catalogue row's fields at purchase time
     - shop # the currency a total is frozen in, and the seller on its emails
     - site # operatorIdentity: the seller on its emails
-    - users # a buyer's stored locale for emails; its hard delete runs the erase hook
+    - users # a buyer's stored locale for emails; the account a hold is placed on; its hard delete runs the erase hook
 rateLimits:
     ordersExport:
         name: Order CSV exports
@@ -39,3 +39,11 @@ jobs:
         summary:
             Anonymizes an order's remaining PII once its retention window has passed, and unsets
             a timeline row's staff text once its own window has.
+    reapPurchaseHolds:
+        name: reap:purchase-holds
+        # Nightly with the other reapers: an expired hold is already ignored by every reader, so
+        # this only trims what is kept. Idempotent: a reduced row has no hold left to match.
+        schedule: 12 2 * * *
+        summary:
+            Reduces every expired purchase hold to the date that restarts the count of cancellations,
+            dropping its note and who set it.

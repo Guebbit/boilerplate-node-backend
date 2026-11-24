@@ -1,6 +1,6 @@
 /**
  * @module
- * User service — the User document's admin CRUD and search, and the few reads and holds a sibling
+ * User service — the User document's admin CRUD and search, and the few reads a sibling
  * module really uses. The rest of what touches the document (authenticate, register, verify,
  * 2FA-protect, erase) is `account`'s and lives behind `../friends/account.ts`. One file per flow,
  * not one big file.
@@ -18,13 +18,6 @@ import { create } from './create';
 import { updateById } from './update';
 import { assignUserRole, revokeUserRole } from './role';
 import { restoreById, removeById } from './remove';
-import {
-    purchaseHoldOf,
-    purchaseHoldCountingSince,
-    setPurchaseHold,
-    liftPurchaseHold,
-    flagPurchaseHoldReview
-} from './purchase-hold';
 import { findAuthenticatableById } from './lookups';
 import { touchApiKeyUse } from './credentials';
 
@@ -33,7 +26,6 @@ export { personalDataSubjectOf } from './personal-data-subject';
 // The privacy-notice link: `account`'s setup mail is a person's first contact (GDPR Art. 14(3)(b)).
 export { privacyFrontendLink } from '../config';
 export type { TwoFactorSecretRing } from './reencrypt';
-export type { ActivePurchaseHold } from './purchase-hold';
 export type { StaffContact } from './read';
 
 /**
@@ -55,11 +47,6 @@ export const userService = {
     deactivate,
     removeById,
     restoreById,
-    purchaseHoldOf,
-    purchaseHoldCountingSince,
-    setPurchaseHold,
-    liftPurchaseHold,
-    flagPurchaseHoldReview,
     findAuthenticatableById,
     touchApiKeyUse,
     /**

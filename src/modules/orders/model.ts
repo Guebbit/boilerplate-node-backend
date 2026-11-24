@@ -39,7 +39,7 @@ import {
     type StampedPaymentStatus,
     type StampedReturnStatus
 } from './domain/projections';
-import { OrderStatus, PaymentMethodId, RateType } from '@types';
+import { OrderStatus, PaymentMethodId, PurchaseHoldReason, RateType } from '@types';
 import type { Order } from '@types';
 
 /**
@@ -783,4 +783,66 @@ export const applyOrderEventTransform = applySerialization(orderEventSchema);
 export const orderEventModel = model<OrderEventDocument, OrderEventModel>(
     'OrderEvent',
     orderEventSchema
+);
+
+/**
+ * What the shop holds about one account's checkout, one row per account (the unique `userId`): a
+ * protective pause while `until` is in the future, the review flag, and the mark that restarts the
+ * count of cancellations. A row can carry only a mark or only a flag. Read the pause through
+ * `./domain/purchase-hold`, never `until` alone: an ended hold stays here until the nightly reap
+ * reduces it.
+ */
+export interface PurchaseHoldDocument extends Document {
+    /** The account the row is about. */
+    userId: Types.ObjectId;
+    /**
+     * When checkout opens again. Always stored with the rest of the pause: for an automatic hold the
+     * instant the counted cancellations fall back under the limit, for a manual one the date staff chose.
+     */
+    until?: Date;
+    /** Who decided: the shop's own rule, or a person. Set and unset with `until`. */
+    reason?: PurchaseHoldReason;
+    /** Written for the buyer to read. Absent on an automatic hold. */
+    note?: string;
+    /** The staff account that set it; absent for the shop's own hold. Never in any output. */
+    setBy?: string;
+    /** When the pause was placed. Set and unset with `until`; it is also where counting restarts. */
+    setAt?: Date;
+    /**
+     * When staff last lifted a hold: cancellations up to this instant are not counted again. With
+     * `setAt` it is the "count from here" mark. Never on the wire.
+     */
+    resetAt?: Date;
+    /**
+     * When the shop's rule flagged the account for a person to look at: set with an automatic hold
+     * or on its own (paid cancellations never pause), cleared only when staff set or lift a hold.
+     */
+    flaggedAt?: Date;
+}
+
+/** Mongoose model type for {@link PurchaseHoldDocument}. */
+export type PurchaseHoldModel = Model<PurchaseHoldDocument>;
+
+/** Purchase-hold schema. No timestamps: `setAt`, `resetAt` and `flaggedAt` are the facts' own instants. */
+const purchaseHoldSchema = new Schema<PurchaseHoldDocument, PurchaseHoldModel>({
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    until: { type: Date },
+    reason: { type: String, enum: Object.values(PurchaseHoldReason) },
+    note: { type: String, maxlength: 500 },
+    setBy: { type: String },
+    setAt: { type: Date },
+    resetAt: { type: Date },
+    flaggedAt: { type: Date }
+});
+
+/* One row per account, and the one read: "what is this buyer's standing". Also what the claims upsert against. */
+purchaseHoldSchema.index({ userId: 1 }, { unique: true, name: 'purchaseholds_userId' });
+/* The staff list's two filters: a hold in force, and a flag nobody acted on. Sparse: most rows carry neither. */
+purchaseHoldSchema.index({ until: 1 }, { name: 'purchaseholds_until', sparse: true });
+purchaseHoldSchema.index({ flaggedAt: 1 }, { name: 'purchaseholds_flaggedAt', sparse: true });
+
+/** Mongoose model for the holds. Collection `purchaseholds`, Mongoose's default pluralization. */
+export const purchaseHoldModel = model<PurchaseHoldDocument, PurchaseHoldModel>(
+    'PurchaseHold',
+    purchaseHoldSchema
 );

@@ -10,27 +10,6 @@ import type { Account, User, UserActions, UserListItem } from '@types';
 import { carryVersion } from '@infrastructure/persistence/versioning';
 import { decryptPii } from '@infrastructure/security/pii-encryption';
 import { phoneAad, type UserWire } from './model';
-import { activeHoldOf } from './services/purchase-hold';
-
-/**
- * The `purchaseHold` field while a hold is in force, or nothing: an expired or lifted hold is left
- * out, and who set it never reaches the wire (the audit row names them).
- *
- * @param document - the account
- */
-const presentPurchaseHold = (document: UserWire): Pick<Account, 'purchaseHold'> => {
-    const hold = activeHoldOf(document, new Date());
-    return hold === undefined
-        ? {}
-        : {
-              purchaseHold: {
-                  until: hold.until.toISOString(),
-                  reason: hold.reason,
-                  ...(hold.note === undefined ? {} : { note: hold.note }),
-                  setAt: hold.setAt.toISOString()
-              }
-          };
-};
 
 /**
  * The fields `Account` and `User` share, ISO-stringifying the four {@link UserWire} redeclares as
@@ -79,13 +58,11 @@ const sharedFields = (document: UserWire, role: string | null): Account => ({
         : {}),
     ...(document.createdAt ? { createdAt: document.createdAt.toISOString() } : {}),
     ...(document.updatedAt ? { updatedAt: document.updatedAt.toISOString() } : {}),
-    ...(document.deletedAt ? { deletedAt: document.deletedAt.toISOString() } : {}),
-    ...presentPurchaseHold(document)
+    ...(document.deletedAt ? { deletedAt: document.deletedAt.toISOString() } : {})
 });
 
 /**
- * An account as its own holder sees it (`/account`, the signup answer): no `actions`, and not the
- * shop's flag for staff.
+ * An account as its own holder sees it (`/account`, the signup answer): no `actions`.
  *
  * @param role - the account's CURRENT tenant role, `null` for none
  */
@@ -94,7 +71,7 @@ export const presentAccount = (document: UserWire, role: string | null): Account
 
 /**
  * An account as staff see it on the `/users` reads and writes: every shared field, the finished
- * `actions` block ({@link userActionsFor}, assembled by the caller) and the review flag. Only maps;
+ * `actions` block ({@link userActionsFor}, assembled by the caller). Only maps;
  * the rules behind `actions` live in `./services/actions`.
  *
  * @param document - the account
@@ -105,10 +82,7 @@ export const presentUser = (document: UserWire, role: string | null, actions: Us
     carryVersion(document, {
         ...sharedFields(document, role),
         actions,
-        ...(document.purgeAt ? { purgeAt: document.purgeAt.toISOString() } : {}),
-        ...(document.purchaseHoldFlaggedAt === undefined
-            ? {}
-            : { purchaseHoldFlaggedAt: document.purchaseHoldFlaggedAt.toISOString() })
+        ...(document.purgeAt ? { purgeAt: document.purgeAt.toISOString() } : {})
     });
 
 /**
@@ -132,10 +106,6 @@ export const presentUserListItem = (
     ...(document.active === undefined ? {} : { active: document.active }),
     ...(document.imageUrl === undefined ? {} : { imageUrl: document.imageUrl }),
     ...(document.thumbnailUrl === undefined ? {} : { thumbnailUrl: document.thumbnailUrl }),
-    ...(activeHoldOf(document, new Date()) === undefined ? {} : { purchaseHeld: true as const }),
-    ...(document.purchaseHoldFlaggedAt === undefined
-        ? {}
-        : { purchaseHoldFlaggedAt: document.purchaseHoldFlaggedAt.toISOString() }),
     ...(document.purgeAt ? { purgeAt: document.purgeAt.toISOString() } : {}),
     ...(document.createdAt ? { createdAt: document.createdAt.toISOString() } : {}),
     ...(document.deletedAt ? { deletedAt: document.deletedAt.toISOString() } : {}),

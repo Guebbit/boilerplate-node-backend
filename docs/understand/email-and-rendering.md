@@ -62,7 +62,7 @@ One row per template (`src/modules/<name>/templates/*.ejs`, collected by `regist
 | `delivery.hold-notice`           | [delivery](../modules/delivery.md)                                  | a hold gives the buyer something to do or read                                                                                                                                                                                                                  | the buyer                                                                    |
 | `delivery.fulfillment-delayed`   | [delivery](../modules/delivery.md)                                  | a waiting fulfillment order's date moved or will be missed                                                                                                                                                                                                      | the buyer                                                                    |
 | `returns.notice`                 | [returns](../modules/returns.md)                                    | one template, nine kinds: `withdrawal-acknowledged`, `withdrawal-recorded`, `return-requested`, `return-opened`, `return-approved`, `return-declined`, `return-closed`, `return-replaced`, `return-repaired`                                                    | the customer                                                                 |
-| `users.purchase-hold-placed`     | [users](../modules/users.md)                                        | a checkout is paused for review                                                                                                                                                                                                                                 | the held buyer                                                               |
+| `orders.purchase-hold-placed`    | [orders](../modules/orders.md#the-purchase-hold)                    | a checkout is paused for review                                                                                                                                                                                                                                 | the held buyer                                                               |
 | `stock-alerts.back-in-stock`     | [stock-alerts](../modules/stock-alerts.md)                          | a product the buyer asked about can be ordered again                                                                                                                                                                                                            | the person who asked, unless the account is locked or its address unverified |
 | `notifications.staff-notice`     | [notifications](../modules/notifications.md#work-notices-for-staff) | a work notice whose route says `email: 'now'`: a to-do opened, due in three days or overdue, a purchase hold, a refund, ship or stock write whose outcome is unknown                                                                                            | staff holding the notice's sets                                              |
 | `shop-tasks.staff-digest`        | [shop-tasks](../modules/shop-tasks.md)                              | the daily digest (the weekly one for the late-preorder summary), when a summary appeared or grew                                                                                                                                                                | staff whose role does that work                                              |
@@ -132,11 +132,11 @@ A live e2e run fires signup, reset and order mail at invented recipients. If `.e
 SMTP credentials, that mail leaves the machine. So the run has its own entry point:
 
 ```sh
-npm run host -- e2e:serve
+npm run host -- e2e:live      # or e2e:serve; e2e:live also mounts the test reset (see the demo profile)
 npm run host -- e2e:worker    # only when a broker is configured: the consumers send the mail
 ```
 
-Both set `NODE_E2E_RUN=1`, and boot then refuses `smtp` unless `NODE_SMTP_HOST` is `localhost`,
+All three set `NODE_E2E_RUN=1`, and boot then refuses `smtp` unless `NODE_SMTP_HOST` is `localhost`,
 `127.0.0.1`, `::1` or `mailpit`. `log` and `outbox` open no socket and always pass.
 
 For a readable inbox, run Mailpit and point the app at it (`NODE_SMTP_HOST=127.0.0.1`,

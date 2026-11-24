@@ -16,6 +16,7 @@ import { paymentAttentionMinutes, paymentService, type RefundDue } from '@module
 import { shopCountry, shopTimezone } from '@modules/shop';
 import { taskService } from '@modules/tasks';
 import {
+    accountReviewOpening,
     amountMismatchOpening,
     consentDueOpening,
     disputeAwaitingBankOpening,
@@ -34,6 +35,9 @@ import { MINUTE_MS, dayInZone } from '@domain-primitives/time';
 
 /** The payments page, on the tab of what needs a person. */
 const PAYMENTS_ATTENTION_WORK = `${FRONTEND_LINK_RULES.staffPages.salesPayments}?tab=attention`;
+
+/** The held-accounts list: where a flagged account is reviewed and a hold placed or lifted. */
+const HELD_ACCOUNTS_WORK = FRONTEND_LINK_RULES.staffPages.heldAccounts;
 
 /** The to-do's `work` link: the order's staff screen, filled with its id. */
 const orderWork = (orderId: string): string =>
@@ -330,6 +334,24 @@ export const shopTasks = {
                           }
                 )
             )
+        ),
+
+    /** `purchase_hold.review_flagged`: an account to look at. */
+    onReviewFlagged: (
+        payload: DomainEventMap['purchase_hold.review_flagged'],
+        meta: DomainEventMeta
+    ) =>
+        guarded('purchase_hold.review_flagged', () =>
+            open(accountReviewOpening(payload.userId, new Date()), HELD_ACCOUNTS_WORK, meta)
+        ),
+
+    /** `purchase_hold.review_cleared`: staff acted on the flag. */
+    onReviewCleared: (payload: DomainEventMap['purchase_hold.review_cleared']) =>
+        guarded('purchase_hold.review_cleared', () =>
+            taskService.clearSystemTasks([TaskKind.account_review], {
+                type: 'user',
+                id: payload.userId
+            })
         ),
 
     /** `inventory.hold_orphaned`: paid, nothing set aside. */

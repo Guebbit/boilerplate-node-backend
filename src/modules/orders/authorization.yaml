@@ -47,6 +47,16 @@ rules:
       # Exporting everyone's orders cannot need less proof than exporting your own data does
       # (`POST /account/export`, also `sensitive`): the file leaves the application whole.
       stepUp: sensitive
+    - action: read
+      subject: PurchaseHold
+      module: orders
+      scope: tenant
+      description: See which accounts are held and which the shop flagged for review.
+    - action: update
+      subject: PurchaseHold
+      module: orders
+      scope: tenant
+      description: Pause someone's checkout, or lift the pause.
 
 sets:
     - name: OrderOwn
@@ -84,3 +94,13 @@ sets:
       description: Take every order out as a file.
       rules:
           - export:Order
+    - name: PurchaseHoldDisplay
+      module: orders
+      description: See which accounts are held and which the shop flagged for review.
+      rules:
+          - read:PurchaseHold
+    - name: PurchaseHoldManagement
+      module: orders
+      description: Pause someone's checkout, or lift the pause.
+      rules:
+          - update:PurchaseHold

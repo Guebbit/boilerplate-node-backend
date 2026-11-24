@@ -33,6 +33,7 @@
     },
     "tasks": {
         "task-kind": {
+            "account_review": "Account in verifica",
             "manual_refund_owed": "Rimborso da fare a mano",
             "refund_refused": "Rimborso rifiutato",
             "amount_mismatch": "Importo del pagamento non corrispondente",

@@ -63,8 +63,8 @@ const scenarioArgument = process.argv.slice(2).find((argument) => !argument.star
  * serves — the accounts and the subject ids.
  *
  * A file rather than stdout, because `npm run` prints its own banner lines there and the paired
- * frontend's live-profile reset has to parse what comes back. It is the only way a LIVE backend
- * can describe its own dataset: `/__test/*` is never mounted on one.
+ * frontend's antibot run (and the PHP twin) has to parse what comes back. `/__test/*` is never
+ * mounted on a deployed backend, only by the `scenarios/` entries (`run-server.ts`, `run-live.ts`).
  */
 const describeTo = process.argv
     .find((argument) => argument.startsWith('--describe-to='))

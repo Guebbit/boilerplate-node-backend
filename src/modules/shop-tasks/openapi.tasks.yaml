@@ -1,8 +1,8 @@
 # The shop's additions to the tasks contract: the kinds of to-do the shop opens by itself, the
 # records they point at, and the categories a buyer's contact message can name. `x-extends` appends
 # each list to the enum of the same name in `../tasks/openapi.yaml` (which declares `x-enum-from`
-# beside its own values); `tasks` never names them, so a project without a shop keeps `contact`,
-# `account_review` and `export_failed`.
+# beside its own values); `tasks` never names them, so a project without a shop keeps `contact`
+# and `export_failed`.
 #
 # See: docs/build/contract-fragmentation.md#extending-another-modules-contract
 openapi: 3.1.0
@@ -11,6 +11,7 @@ info:
     version: '0.1.0'
 x-extends:
     TaskKind:
+        - account_review
         - manual_refund_owed
         - refund_refused
         - amount_mismatch

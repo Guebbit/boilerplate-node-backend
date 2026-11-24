@@ -108,7 +108,7 @@ Both reads page and report `meta.totalItems`, and neither is bounded in the serv
 
 > The domain behind these routes: [`users`](../modules/users.md) · routes and middleware: `src/modules/users/routes.ts`
 
-Full user management, behind `read:User` / `create:User` / `update:User` / `delete:User` per route; the action doors have their own keys: `ban:User` (activate, deactivate, purchase holds) and `assign:Role` (assign and revoke a role). The equivalent self-service actions (profile read, account deletion) live under `/account`.
+Full user management, behind `read:User` / `create:User` / `update:User` / `delete:User` per route; the action doors have their own keys: `ban:User` (activate, deactivate) and `assign:Role` (assign and revoke a role). The equivalent self-service actions (profile read, account deletion) live under `/account`.
 
 The three `/hard` routes are not extra operations in disguise. Each mounts the same handler as its
 `:id` sibling behind `routeFlag('hardDelete')`, so the destructive variant has a URL of its own —

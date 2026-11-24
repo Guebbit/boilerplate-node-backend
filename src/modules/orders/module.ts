@@ -8,8 +8,9 @@
  * and inventory (a claim on units, released on cancel or `RESERVATION_EXPIRED`); cart depends on
  * this module in turn, keeping the import graph acyclic. `users` is reached two ways: the
  * `personalData.erase` hook below, for the detach-on-delete cascade, and `userService.getById`
- * (`services/crud.ts`, `services/cancel.ts`) for a buyer's stored locale — the confirmation and
- * expiry emails this module sends, never a live account's authorization state.
+ * (`services/crud.ts`, `services/cancel.ts`, `services/purchase-hold-records.ts`) for a buyer's
+ * stored locale and the account a purchase hold is placed on — never a live account's
+ * authorization state.
  *
  * No queue consumer of its own. `invoicing` depends on this module (for the VAT breakdown and an
  * auth-scoped order read) and reacts to `ORDER_STATUS_CHANGED` on its own — this module has no
@@ -24,6 +25,7 @@ import type { AppModule, PublicEventTarget } from '@kernel/registry';
 import { onDomainEvent, type DomainEventMap } from '@kernel/events';
 import { RESERVATION_EXPIRED } from '@modules/inventory';
 import { router } from './routes';
+import { router as purchaseHoldRouter } from './purchase-hold-routes';
 import { orderService } from './services';
 /** Reached directly, never through this module's own barrel (CLAUDE.md, "Module barrels"). */
 import { ORDER_CANCELED, ORDER_CREATED, ORDER_REDACTED, ORDER_STATUS_CHANGED } from './events';
@@ -72,7 +74,10 @@ const publicEvents: Readonly<Record<string, PublicEventTarget>> = {
 /** This module's manifest entry: routes, the order config gate, event subscriptions, and locales. */
 export default {
     name: 'orders',
-    mounts: [{ basePath: '/orders', routes: router }],
+    mounts: [
+        { basePath: '/orders', routes: router },
+        { basePath: '/purchase-holds', routes: purchaseHoldRouter }
+    ],
     jobs: ordersJobs,
     publicEvents,
     /** Bank transfer, the order rules and the order link: see `./config`. */
@@ -81,6 +86,11 @@ export default {
     /** The frozen addresses and the notes are PII-encrypted. */
     reencrypt: orderService.reencryptOrders,
     staffReadPurposes: { [ordersAuditActions.ADMIN_ORDER_VIEWED]: 'handling your order' },
+    /**
+     * The pause on the caller's checkout, for the cart banner: `GET /account` and the sign-in answers
+     * ask each module for the members its own `openapi.root.yaml` adds to `AccountView`.
+     */
+    accountView: orderService.heldAccountView,
     personalData: [
         {
             section: 'orders',
@@ -102,6 +112,15 @@ export default {
              */
             section: 'orderTimeline',
             collect: (subject) => orderService.collectTimelineOf(subject.userId)
+        },
+        {
+            /**
+             * The pause on the account's checkout and the shop's review flag. Erased with the
+             * account: its own row goes, and a hold it placed as staff loses the name.
+             */
+            section: 'purchaseHold',
+            collect: (subject) => orderService.collectPurchaseHold(subject.userId),
+            erase: ({ userId }, session) => orderService.erasePurchaseHold(userId, session)
         }
     ],
     /**

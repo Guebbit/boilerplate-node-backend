@@ -44,6 +44,7 @@ KUBECONFIG_FILE="$STATE/kubeconfig"
 
 # Envoy Gateway: the newest release at least two weeks old on build day, fetched by URL and checked
 # against a hash written here, never vendored. A new release: bump both lines, after reading its notes.
+# The weekly `pending-updates` issue says when one is out.
 # https://github.com/envoyproxy/gateway/releases
 EG_VERSION=v1.10.0
 EG_SHA256=f87f4d59b983aa760da52a2a0002c612028106fe69beefdf3d30cfb03905944e

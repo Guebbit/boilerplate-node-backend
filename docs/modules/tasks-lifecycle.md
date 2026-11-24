@@ -14,14 +14,13 @@ A producer module announces a situation through the outbox; `tasks` subscribes (
 closes it as `resolved` with `resolution: cleared`, so "the system closed it" shows, and its notes
 are kept. The producers never import `tasks`.
 
-| Kind             | Opens on                                                  | Cleared by                                          | Due (`dueAt`) |
-| ---------------- | --------------------------------------------------------- | --------------------------------------------------- | ------------- |
-| `account_review` | `user.review_flagged` (paid cancellations over the limit) | `user.review_cleared` (a hold placed or lifted)     | +72 h         |
-| `export_failed`  | `account.export_failed`                                   | a later `account.export_ready` for the same account | +72 h         |
+| Kind            | Opens on                | Cleared by                                          | Due (`dueAt`) |
+| --------------- | ----------------------- | --------------------------------------------------- | ------------- |
+| `export_failed` | `account.export_failed` | a later `account.export_ready` for the same account | +72 h         |
 
-**One situation is a task or a notice, never both.** `account_review` is opened only by the
-review flag that pauses nothing; the automatic hold already tells the staff who can ban it
-(`shop-tasks.staff.purchase-hold-placed`). A `task.opened` is what `notifications` turns into
+**One situation is a task or a notice, never both.** `shop-tasks`' `account_review` is opened only by
+the review flag that pauses nothing; the automatic hold already tells the staff who can place a
+hold (`shop-tasks.staff.purchase-hold-placed`). A `task.opened` is what `notifications` turns into
 a work notice.
 
 **Dedup and replays.** The dedup key is `<kind>:<link.type>:<link.id>`, unique while open. A repeat
@@ -48,11 +47,10 @@ Each kind of task is routed to one **permission set**, frozen on the task when i
 (`domain/routing.ts`). A role is a bundle of sets, so routing to a set routes to every role that
 holds it, and the administrator holds every set, with no special case.
 
-| Kind             | Route set     |
-| ---------------- | ------------- |
-| `contact`        | `TaskDisplay` |
-| `account_review` | `UserBanning` |
-| `export_failed`  | `UserErasure` |
+| Kind            | Route set     |
+| --------------- | ------------- |
+| `contact`       | `TaskDisplay` |
+| `export_failed` | `UserErasure` |
 
 The shop's kinds route to the sets listed in [shop-tasks](./shop-tasks.md#the-shop-s-to-dos).
 

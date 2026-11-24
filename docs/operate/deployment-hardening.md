@@ -116,11 +116,23 @@ is actually running.
 | Registry must accept referrers | any OCI 1.1 registry does; some older self-hosted ones do not                                          |
 | Verification must be enforced  | a signature nobody checks at deploy is decoration                                                      |
 
-**Where it stands in this repo:** the SBOM and the vulnerability scan exist. `.github/workflows/image-scan.yml`
-runs Syft into Grype over every image this repo builds (a report on a push, a gate on the Monday
-schedule), and the `publish-image` job in `.github/workflows/ci.yml` attaches build
-provenance and an SBOM attestation to the pushed image. What is not done is the cosign signature
-above; like the scan, it should **alert rather than gate** — a missing signature must not block a merge.
+**Where it stands in this repo:** the "produce" side is closed.
+
+- `.github/workflows/image-scan.yml` runs Syft into Grype over every image this repo builds (a report
+  on a push, a gate on the Monday schedule).
+- The `publish-image` job in `.github/workflows/ci.yml` pushes the image with an SBOM and signs the
+  pushed **digest** with `actions/attest-build-provenance` (`push-to-registry`, keyless through
+  GitHub's OIDC), so the signature sits next to the image in any OCI registry that accepts referrers.
+  It replaces BuildKit's unsigned provenance. The same job scans the digest right after the push, and
+  only reports: this repo publishes on every merge, so there is no release to hold back, and a finding
+  in a base-image package must not block the merge that published it.
+- Verifying at deploy time stays alert-only and is the operator's step, for example
+  `gh attestation verify oci://<image>@<digest> --repo <owner>/<repo>`. A missing signature must not
+  block a rollback.
+
+Attestations need a repository GitHub allows them on (a private repository on a personal account does
+not get them) and a registry that accepts OCI referrers. This path has been run only against a local
+registry, not yet against a real one.
 
 ### What the scan covers
 
@@ -131,6 +143,7 @@ above; like the scan, it should **alert rather than gate** — a missing signatu
 | `backup`                  | `docker/Dockerfile.backup`                                                                                                                                                           | gate                                        |
 | `docs`                    | `docker/Dockerfile`, target `docs`                                                                                                                                                   | gate                                        |
 | Pinned third-party images | every `image: name:tag@sha256:…` in `compose.yaml`, `compose.production.yaml`, `compose.backup-server.yaml` and `k8s/base` (not `compose.override.yaml`: the dev stack, not shipped) | gate per image; the listed ones report only |
+| Published image           | the digest the `core` and `demo-shop` tier tags point at in `IMAGE_REGISTRY`; no build, the registry digest is pulled and scanned (see below)                                        | gate (Monday only)                          |
 | `dev`                     | `docker/Dockerfile`, target `dev`                                                                                                                                                    | not scanned: no production file uses it     |
 
 A red weekly run opens an issue and comments on it every Monday, listing the failed cells (tier and
@@ -145,6 +158,13 @@ that file passes. The Security tab still shows every finding.
 
 CI scans a rebuild from the same sources, not the bytes a deploy host builds itself (the no-registry
 path of `docker/deploy.sh`); only a registry-pushed digest is the very image that runs.
+
+That digest is scanned too, in the `published` cell of the Monday run: one cell per tier that publishes
+(`core`, `demo-shop`), resolving `<IMAGE_REGISTRY>/boilerplate-api:<tier>` to its digest and running
+Grype on it, so a CVE disclosed after the push is found without a new push. It is skipped only when
+`IMAGE_REGISTRY` is unset. With a registry set, a missing tag or a login failure turns the cell red,
+never a silent skip. The empty `main` tier publishes nothing and has no cell. The cells go live with
+the fork tiers' publish step that pushes the tier tags; until then, with a registry set, they are red.
 
 The third-party job gates per image. A finding there is closed by bumping an upstream digest, not by
 a change to a Dockerfile of ours, so an image whose fixed version upstream has not shipped yet is

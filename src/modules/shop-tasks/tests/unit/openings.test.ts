@@ -9,6 +9,7 @@ import { PERMISSION_SETS } from '@kernel/permissions';
 import { TaskKind, TaskLinkType } from '@types';
 import { openKeyOf, type SystemOpening } from '@modules/tasks';
 import {
+    accountReviewOpening,
     amountMismatchOpening,
     consentDueOpening,
     disputeAwaitingBankOpening,
@@ -430,5 +431,25 @@ describe('refundOwedAfterDisputeOpening', () => {
         expect(message).toContain('the dispute was then won');
         expect(message).toContain('then close this to-do');
         expect(message).not.toContain('mark the refund returned');
+    });
+});
+
+describe('accountReviewOpening — an account the shop flagged', () => {
+    it('is worked by the staff who may place a hold, and is about that account', () => {
+        expect(accountReviewOpening('u1', NOW)).toMatchObject({
+            kind: TaskKind.account_review,
+            routeSet: 'PurchaseHoldManagement',
+            link: { type: TaskLinkType.user, id: 'u1' },
+            // The person it is about, so their export and erasure follow the task.
+            subjectId: 'u1'
+        });
+    });
+
+    it('falls due 72 hours after it opens, and names no one by name or address', () => {
+        const opening = accountReviewOpening('u1', NOW);
+
+        expect(opening.dueAt.getTime() - NOW.getTime()).toBe(72 * 60 * 60 * 1000);
+        expect(opening.message).not.toMatch(/@/);
+        expect(PERMISSION_SETS.map((set) => set.name)).toContain(opening.routeSet);
     });
 });

@@ -6,20 +6,13 @@
 
 import { PERMISSION_SETS } from '@kernel/permissions';
 import { TaskKind, TaskLinkType } from '@types';
-import {
-    accountReviewOpening,
-    clear,
-    exportFailedOpening,
-    openKeyOf,
-    type SystemOpening
-} from '../../domain';
+import { clear, exportFailedOpening, openKeyOf, type SystemOpening } from '../../domain';
 
 /** The instant openings are judged at. */
 const NOW = new Date('2030-05-01T10:00:00Z');
 
 describe('the openings', () => {
     const all: [string, SystemOpening][] = [
-        ['account review', accountReviewOpening('u1', NOW)],
         ['export failed', exportFailedOpening({ userId: 'u1', exportId: 'e1' }, NOW)]
     ];
 
@@ -31,19 +24,14 @@ describe('the openings', () => {
         );
     });
 
-    it('routes an account review to the set that bans, and a failed export to the one that erases', () => {
-        expect(accountReviewOpening('u1', NOW)).toMatchObject({
-            routeSet: 'UserBanning',
-            link: { type: TaskLinkType.user, id: 'u1' }
-        });
+    it('routes a failed export to the set that erases', () => {
         expect(exportFailedOpening({ userId: 'u1', exportId: 'e1' }, NOW)).toMatchObject({
             routeSet: 'UserErasure',
             link: { type: TaskLinkType.export, id: 'e1' }
         });
     });
 
-    it('ties both openings to their person, so export and erasure follow it', () => {
-        expect(accountReviewOpening('u1', NOW).subjectId).toBe('u1');
+    it('ties the opening to its person, so export and erasure follow it', () => {
         expect(exportFailedOpening({ userId: 'u1', exportId: 'e1' }, NOW).subjectId).toBe('u1');
     });
 
