@@ -134,8 +134,9 @@ above; like the scan, it should **alert rather than gate** — a missing signatu
 | `dev`                     | `docker/Dockerfile`, target `dev`                                                                                                                                                    | not scanned: no production file uses it     |
 
 A red weekly run opens an issue and comments on it every Monday, listing the failed cells (tier and
-image). A cell that failed to build or scan files under a different title from one that found a
-vulnerability, so a broken build is not read as a CVE to patch.
+image); the next green run closes it ([the alarm](../reference/ops.md#the-red-run-alarm)). A cell that
+failed to build or scan is listed under a different heading from one that found a vulnerability, so a
+broken build is not read as a CVE to patch.
 
 The `backup` cell carries a short, dated list of known findings, `.github/grype/backup-known.yaml`:
 the x/net inside mongo-tools, scoped to its binary and listed by id. The cell is green while only

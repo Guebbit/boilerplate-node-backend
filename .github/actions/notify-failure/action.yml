@@ -1,75 +1,141 @@
 name: Notify on failure
-description: Open or update one tracking issue when a recurring workflow fails.
+description: Open, update or close the one tracking issue of a workflow's red streak.
 
-# Opens or updates one tracking issue for a recurring scheduled workflow's failure, instead of
-# adding a channel nobody watches.
+# One issue per red streak of a workflow on a branch, found by LABEL (never by title):
+#   red    comment on the open issue; else reopen one closed under 7 days ago (a flapping check is one
+#          streak, not a new notification each time); else open "<workflow> red since YYYY-MM-DD".
+#   green  close every open issue with the label, with a comment.
+# A run whose results are all skipped (or none) changes nothing.
+#
+# The label is derived: `ci-red:<workflow file>:<branch>`, so a tier branch has its own streak.
+# The body names the workflow, the run link and the jobs that failed or were cancelled (a job that
+# hits its timeout is `cancelled`, not `failure`).
+#
+# The calling job needs `issues: write` and `actions: read` (to list the run's jobs), and runs on
+# `!cancelled()` so a manual cancel of the whole run stays quiet.
+#
+# See: docs/reference/ops.md#the-red-run-alarm
 
 inputs:
-    title:
+    results:
         description: >
-            The tracking issue's title. Also the de-dupe key — a later run with the same title
-            comments on the existing issue instead of opening a second one.
-        required: true
-    label:
-        description: The issue label used both to find the existing tracking issue and to tag a new one.
+            The results of the jobs this run is judged by: `${{ join(needs.*.result, ',') }}`.
+            Red when any is `failure`, `cancelled` or `timed_out`; green when none is and at least
+            one is `success`.
         required: true
     workflow-name:
         description: >
-            Human name of the failed workflow, used in the issue body
+            Human name of the workflow, used in the issue title and body
             ("The <workflow-name> workflow failed on <date>.").
         required: true
     details:
         description: >
-            Extra lines appended to the issue body, after the run link (for example a deadline the
-            reader must meet). Optional.
+            Extra lines appended to the issue body, after the run link (for example which matrix
+            cells failed). Optional.
         required: false
         default: ''
 
 runs:
     using: composite
     steps:
-        - name: Open or update the failure issue
+        - name: Open, update or close the tracking issue
           uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
           env:
               NOTIFY_DETAILS: ${{ inputs.details }}
-              NOTIFY_TITLE: ${{ inputs.title }}
-              NOTIFY_LABEL: ${{ inputs.label }}
+              NOTIFY_RESULTS: ${{ inputs.results }}
               NOTIFY_WORKFLOW_NAME: ${{ inputs.workflow-name }}
           with:
               script: |
-                  const title = process.env.NOTIFY_TITLE;
-                  const label = process.env.NOTIFY_LABEL;
+                  const results = process.env.NOTIFY_RESULTS.split(',').map((result) => result.trim());
+                  const red = results.some((result) => ['failure', 'cancelled', 'timed_out'].includes(result));
+                  const green = !red && results.includes('success');
+                  if (!red && !green) {
+                      core.info(`Nothing to say: the results were ${process.env.NOTIFY_RESULTS}.`);
+                      return;
+                  }
+
+                  const { owner, repo } = context.repo;
                   const workflowName = process.env.NOTIFY_WORKFLOW_NAME;
-                  const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+                  const branch = process.env.GITHUB_REF_NAME;
+                  // The workflow FILE's name (`order-random` for `.github/workflows/order-random.yml`), not its `name:`,
+                  // which carries cadence words that change. `GITHUB_WORKFLOW_REF` is `owner/repo/<path>@<ref>`.
+                  // GitHub caps a label at 50 characters: the slug gives way, the branch never does.
+                  const slug = process.env.GITHUB_WORKFLOW_REF.split('@')[0].split('/').pop().replace(/\.ya?ml$/, '');
+                  const label = `ci-red:${slug.slice(0, 50 - 'ci-red::'.length - branch.length).replace(/-$/, '')}:${branch}`;
+                  const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+                  const today = new Date().toISOString().slice(0, 10);
+                  const isIssue = (issue) => issue.pull_request === undefined;
+                  const onDefaultBranch = branch === context.payload.repository.default_branch;
+
+                  // https://docs.github.com/en/rest/issues/issues#list-repository-issues
+                  const findByLabel = (state) =>
+                      github.rest.issues
+                          .listForRepo({ owner, repo, state, labels: label, sort: 'updated', direction: 'desc', per_page: 100 })
+                          .then(({ data }) => data.filter(isIssue));
+                  const comment = (issue, body) => github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body });
+
+                  if (green) {
+                      const open = await findByLabel('open');
+                      await Promise.all(
+                          open.map((issue) =>
+                              comment(issue, `Green again on ${runUrl}`).then(() =>
+                                  github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed', state_reason: 'completed' })
+                              )
+                          )
+                      );
+                      return;
+                  }
+
+                  // Which jobs of this run went red. The notify job itself is still in progress
+                  // (conclusion null), so it never lists itself. A caller without `actions: read`
+                  // gets a 403 here: the issue is still filed, only the job list is missing.
+                  // https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run
+                  const failedJobs = await github
+                      .paginate(github.rest.actions.listJobsForWorkflowRun, { owner, repo, run_id: context.runId, per_page: 100 })
+                      .then((jobs) =>
+                          jobs
+                              .filter((job) => ['failure', 'cancelled', 'timed_out'].includes(job.conclusion ?? ''))
+                              .map((job) => `- ${job.name} (${job.conclusion})`)
+                      )
+                      .catch((error) => {
+                          core.warning(`Could not list the run's jobs (the caller needs actions: read): ${error.message}`);
+                          return null;
+                      });
+                  let failedJobsLines = ['- the job list was unavailable (the notify job lacks `actions: read`)'];
+                  if (failedJobs !== null) {
+                      failedJobsLines = failedJobs.length > 0 ? failedJobs : ['- none listed (the run was red without a failed job)'];
+                  }
+
                   const details = process.env.NOTIFY_DETAILS;
                   const body = [
-                      `The ${workflowName} workflow failed on ${new Date().toISOString().slice(0, 10)}.`,
+                      `The ${workflowName} workflow failed on ${today}.`,
                       '',
                       `Run: ${runUrl}`,
-                      ...(details ? ['', details] : [])
+                      ...(details ? ['', details] : []),
+                      '',
+                      'Failed jobs:',
+                      ...failedJobsLines
                   ].join('\n');
 
-                  const { data: openIssues } = await github.rest.issues.listForRepo({
-                      owner: context.repo.owner,
-                      repo: context.repo.repo,
-                      state: 'open',
-                      labels: label
-                  });
-                  const existing = openIssues.find((issue) => issue.title === title);
-
+                  const [existing] = await findByLabel('open');
                   if (existing) {
-                      await github.rest.issues.createComment({
-                          owner: context.repo.owner,
-                          repo: context.repo.repo,
-                          issue_number: existing.number,
-                          body
-                      });
-                  } else {
-                      await github.rest.issues.create({
-                          owner: context.repo.owner,
-                          repo: context.repo.repo,
-                          title,
-                          body,
-                          labels: [label]
-                      });
+                      await comment(existing, body);
+                      return;
                   }
+
+                  // A streak that broke and returned inside a week is the same streak: reopen it.
+                  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+                  const recent = await findByLabel('closed').then((closed) => closed.find((issue) => Date.parse(issue.closed_at) >= weekAgo));
+                  if (recent) {
+                      await github.rest.issues.update({ owner, repo, issue_number: recent.number, state: 'open' });
+                      await comment(recent, body);
+                      return;
+                  }
+
+                  await github.rest.issues.create({
+                      owner,
+                      repo,
+                      title: `${workflowName} red${onDefaultBranch ? '' : ` on ${branch}`} since ${today}`,
+                      body,
+                      labels: [label]
+                  });

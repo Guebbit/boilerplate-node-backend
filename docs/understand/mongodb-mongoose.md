@@ -24,7 +24,9 @@ That means the persistence example is document-oriented, not SQL-oriented.
 
 MongoDB is pinned to exactly **9.0.8** everywhere: the compose images and the Kubernetes base
 (`k8s/base/mongo.yaml`, by multi-arch index digest), `config.mongodbMemoryServer.version` in
-`package.json`, which the CI apt install (`.github/actions/setup`) reads. The boot check and the
+`package.json`, which the CI apt install (`.github/actions/setup`) reads, together with the fingerprint of
+the apt signing key (`config.mongodbAptKeyFingerprint`). A major bump changes the version and the pin
+in one edit. The boot check and the
 backup drill take their image from the production compose.
 
 Why 9.0 (4 or later) and not an 8.x:

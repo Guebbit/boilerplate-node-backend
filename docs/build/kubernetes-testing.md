@@ -161,8 +161,9 @@ Tier 1 does not need a cluster, so a renamed variable fails the PR that renames 
 shows the manifests schedule, the probes pass and the rollout drops nothing.
 
 **Tier 2 runs when:** every Monday (06:30 UTC), on a pull request that touches `k8s/**`, `docker/Dockerfile` or the
-workflow, and by hand (`Actions` → `Kubernetes rig` → `Run workflow`). A failed scheduled run opens or updates one issue
-labelled `k8s-rig` through the shared `notify-failure` action; a PR run shows its own red square instead.
+workflow, and by hand (`Actions` → `Kubernetes rig` → `Run workflow`). A failed scheduled run opens or updates one issue,
+and a green one closes it, through the shared `notify-failure` action ([how](../reference/ops.md#the-red-run-alarm));
+a PR run shows its own red square instead.
 
 **It is its own workflow and gates no merge.** `ci.yml`'s `ci` aggregate cannot depend on it (`needs:` only links jobs
 in the same workflow), so a red rig run shows as its own check and, on a schedule, as the tracking issue.

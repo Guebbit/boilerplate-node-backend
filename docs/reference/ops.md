@@ -216,8 +216,24 @@ sit on top of them, are in [Data Protection](../understand/data-protection.md).
 | Folder / file        | What lives here                                                                                                                                                                                              | Read next                                                                                           |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | `.github/workflows/` | One workflow per concern: the gate on every push (`ci`), the PR-title lint, the mutation sweep and its diff job, the scheduled fuzz and random-order runs, the image scan, CodeQL and the weekly `npm audit` | [Testing and docs](../build/testing-and-docs.md) · [Mutation testing](../build/mutation-testing.md) |
-| `.github/actions/`   | The composite actions the workflows share: `setup`, `mutation-runner`, `notify-failure`                                                                                                                      | —                                                                                                   |
+| `.github/actions/`   | The composite actions the workflows share: `setup`, `mutation-runner`, `notify-failure` ([the red-run alarm](#the-red-run-alarm))                                                                            | —                                                                                                   |
 | `.github/`           | `dependabot.yml` (update schedule), `CODEOWNERS` (who reviews) and `copilot-instructions.md` (a pointer to `CLAUDE.md`)                                                                                      | —                                                                                                   |
+
+### The red-run alarm
+
+Every scheduled workflow, the `ci` push gate and CodeQL end in a notify job that calls the
+`notify-failure` action with the results of the jobs it judges. One streak of red is one issue:
+
+| The run is                                    | The action                                                                                                     |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| red (a job `failure`, `cancelled`, timed out) | comments on the open issue; else reopens one closed under 7 days ago; else opens `<workflow> red since <date>` |
+| green (no job red, at least one `success`)    | closes every open issue of the streak, with a comment                                                          |
+| cancelled by a person, or all skipped         | nothing (the notify job runs on `!cancelled()`)                                                                |
+
+The issue is found by its label, `ci-red:<workflow file>:<branch>` (for example `ci-red:order-random:main`), never by its title, so a streak per
+workflow and per tier branch. The body lists the failed jobs, which is how a matrix names its tier.
+A manual run of a workflow that tests nothing the schedule tests (the `check-only` mutation run)
+stays out of the notify job, so its green cannot close a sweep that never ran.
 
 ## Rendered templates
 
