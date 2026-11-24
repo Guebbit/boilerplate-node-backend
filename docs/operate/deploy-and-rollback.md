@@ -95,15 +95,21 @@ exists: with `IMAGE_REGISTRY` unset the job is skipped, and a run shows it as sk
 ```mermaid
 flowchart LR
     Push["push to main"] --> Gate["ci + boot green"]
-    Gate -->|"IMAGE_REGISTRY set"| Build["build + push<br/>provenance + SBOM"]
+    Gate -->|"IMAGE_REGISTRY set"| Build["build + push<br/>SBOM"]
     Gate -->|"IMAGE_REGISTRY unset"| Skip["job skipped"]
-    Build --> Digest["digest in the job summary"]
+    Build --> Sign["signed provenance<br/>+ report-only scan"]
+    Sign --> Digest["digest in the job summary"]
     Digest --> Deploy["docker/deploy.sh client ref@digest"]
 ```
 
 The tag is the commit sha; the job summary prints the **digest**, which is what `deploy.sh` takes. A
 tag can be moved, a digest cannot. The job is not part of the `ci` aggregate: a registry outage
 never turns the merge gate red.
+
+After the push the job signs the digest (build provenance, stored next to the image in the registry)
+and scans it. The scan only reports: its table is in the job summary and never fails the merge. What
+the signature is and how to check it:
+[Supply-chain provenance](./deployment-hardening.md#supply-chain-provenance-sbom-and-signing).
 
 ## The log
 
