@@ -56,6 +56,12 @@ export interface SpecWorldContribution {
     pathPrefixes?: RegExp[];
     /** Fixed values for path parameters that name this module's vocabulary, not a row. */
     literals?: Record<string, string>;
+    /**
+     * The `personalData` section (`PersonalDataSection.section`) the seeded row lands in, when the
+     * row is about {@link seed}'s `owner`. The export isolation sweep seeds two accounts and reads
+     * one export, so a tagged entry is a section that is held to "only mine".
+     */
+    personalData?: string;
 }
 
 /**
@@ -90,7 +96,7 @@ const hasContribution = (loaded: unknown): loaded is { specWorld: SpecWorldContr
  *
  * @throws {Error} naming the module whose `spec-world.ts` has no `specWorld` export
  */
-const loadContributions = (): Promise<SpecWorldContribution[]> => {
+export const loadContributions = (): Promise<SpecWorldContribution[]> => {
     contributions ??= Promise.all(
         modulesWith(MODULES_ROOT, 'tests/spec-world.ts').map((name) =>
             // `import()` with a computed specifier: jest's CJS runtime resolves it through `moduleNameMapper`.

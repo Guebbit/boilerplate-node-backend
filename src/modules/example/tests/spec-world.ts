@@ -15,5 +15,6 @@ export const specWorld: SpecWorldContribution = {
     seed: (owner) => createExample({ userId: String(owner._id) }).then((row) => String(row._id)),
     pathPrefixes: [/^\/locales\/translations\//, /^\/examples\//],
     // The translation paths name the entity kind, and the seeded row is an example.
-    literals: { entityType: 'example' }
+    literals: { entityType: 'example' },
+    personalData: 'examples'
 };

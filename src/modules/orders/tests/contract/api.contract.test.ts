@@ -102,20 +102,6 @@ describe('GET /orders', () => {
         expect(response.status).toBe(200);
     });
 
-    it('matches the contract for a scoped caller, limited to their own orders', async () => {
-        const { bearer, user } = await authenticateAs('user');
-        const own = await seedOrderFor(user);
-        // Someone else's order in the same collection: the scope is only proven by its absence.
-        const stranger = await createUser({ email: 'stranger@example.com', username: 'stranger' });
-        await seedOrderFor(stranger);
-
-        const response = await api().get('/orders').set('Authorization', bearer);
-
-        expect(response.status).toBe(200);
-        expect(response.body.items.map((o: { id: string }) => o.id)).toEqual([String(own._id)]);
-        expect(response.body.meta.totalItems).toBe(1);
-    });
-
     /**
      * `deleted=only` is a staff view: if the flag outlived the caller's scope, a customer would be
      * listing soft-deleted orders, which hold other people's personal data.
@@ -428,23 +414,6 @@ describe('POST /orders/{id}/restore', () => {
         );
         expect(rows.get(String(hidden._id))).toMatchObject({ restore: true, delete: false });
         expect(rows.get(String(live._id))).toMatchObject({ restore: false, delete: true });
-    });
-});
-
-describe('POST /orders/search', () => {
-    it("matches the contract for a customer, answering only the caller's own orders", async () => {
-        const { bearer, user } = await authenticateAs('user');
-        const own = await seedOrderFor(user);
-        const stranger = await createUser({ email: 'search-stranger@example.com', username: 'ss' });
-        await seedOrderFor(stranger);
-
-        const response = await api()
-            .post('/orders/search')
-            .set('Authorization', bearer)
-            .send({ page: 1, pageSize: 10 });
-
-        expect(response.status).toBe(200);
-        expect(response.body.items.map((o: { id: string }) => o.id)).toEqual([String(own._id)]);
     });
 });
 

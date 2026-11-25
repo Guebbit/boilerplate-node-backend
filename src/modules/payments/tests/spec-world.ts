@@ -19,5 +19,6 @@ export const specWorld: SpecWorldContribution = {
             return intent.data.id;
         }),
     parameters: ['paymentId'],
-    pathPrefixes: [/^\/payments\//]
+    pathPrefixes: [/^\/payments\//],
+    personalData: 'payments'
 };

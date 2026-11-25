@@ -7,14 +7,13 @@
  * The ownership and cap rules are in the integration suite. `GET /notifications/stream` is an
  * endless SSE stream, read here only as far as the one frame each test needs.
  */
-import type { IncomingMessage } from 'node:http';
 import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs } from '@tests/http';
-import { setCookie } from '@tests/cookies';
+import { sessionCookie, untilEvent } from '@tests/notification-stream';
 import { MISSING_ID } from '@tests/ids';
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
-import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
+import { createUser } from '@modules/users/tests/factories';
 import { notificationsService } from '@modules/notifications/services';
 import { createNotification } from '@modules/notifications/tests/factories';
 import { notificationModel } from '@modules/notifications/model';
@@ -244,49 +243,6 @@ describe('DELETE /notifications/{id}', () => {
         expect(response.status).toBe(404);
     });
 });
-
-/**
- * Reads an endless SSE response until a frame naming `event` arrives, then hangs up. `onOpen` runs
- * once the headers are in, which is the moment the stream is registered — so a notification
- * written from it is one the stream must deliver.
- */
-const untilEvent =
-    (event: string, onOpen: () => Promise<unknown>) =>
-    (response: unknown, callback: (error: Error | null, body: string) => void) => {
-        // supertest hands its raw response over as `unknown`; it is the node stream.
-        const stream = response as IncomingMessage;
-        let text = '';
-        let settled = false;
-        const finish = () => {
-            if (settled) return;
-            settled = true;
-            callback(null, text);
-        };
-        stream.on('data', (chunk: Buffer) => {
-            text += chunk.toString();
-            if (text.includes(`event: ${event}`) && text.endsWith('\n\n')) stream.destroy();
-        });
-        stream.on('close', finish);
-        stream.on('end', finish);
-        // A rejected opener ends the response the way a dropped connection would, with the error.
-        onOpen().catch((error: unknown) => {
-            if (settled) return;
-            settled = true;
-            callback(error instanceof Error ? error : new Error(String(error)), text);
-        });
-    };
-
-/** The `jwt` session cookie a real login sets — the only credential `EventSource` can carry. */
-const sessionCookie = async (identity: { email: string; username: string }) => {
-    const user = await createUser(identity, 'customer');
-    const login = await api()
-        .post('/account/login')
-        .send({ email: user.email, password: PLAIN_PASSWORD });
-    return {
-        user,
-        cookie: `__Host-session=${/^__Host-session=([^;]+)/.exec(setCookie(login, '__Host-session') ?? '')?.[1] ?? ''}`
-    };
-};
 
 describe('GET /notifications/stream', () => {
     it('matches the contract for a session: an event stream carrying a new notification', async () => {

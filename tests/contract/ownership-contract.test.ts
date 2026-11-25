@@ -3,11 +3,13 @@
  * Ownership sweep, core half: another customer's id, in the URL or in the body, answers
  * exactly like an id that does not exist (the IDOR row).
  *
- * Holds two things:
+ * Holds three things:
  *   completeness   every customer-reachable path, body and query id is in exactly one list of
  *                  `owned-ids.ts`, and every list entry is still derived. Whole app, derived
- *                  from the mounted routes and `openapi.yaml`, never written down.
+ *                  from the mounted routes and `openapi.yaml`, never written down. The same
+ *                  holds for every customer read with no id (a list), both ways.
  *   the sweep      the core family: login sessions.
+ *   the lists      the core lists (sessions, OAuth links) and the one core write with no id.
  *
  * Differs from `authorization-contract.test.ts`, which sweeps PERMISSIONS (does this role reach
  * this route). This file sweeps OWNERSHIP: a role that does reach it, aimed at someone else's row.
@@ -27,8 +29,19 @@ import { isDeployed } from '@tests/paths';
 import { readSpec } from '@tests/spec-walk';
 import type { SchemaNode } from '@tests/spec-walk';
 import { MISSING_ID } from '@tests/ids';
-import { FAMILIES, NOT_AN_ID_BY_NAME, OWNED_PATH } from '@tests/owned-ids';
+import {
+    FAMILIES,
+    LIST_FAMILIES,
+    NOT_AN_ID_BY_NAME,
+    OWNED_LIST,
+    OWNED_PATH,
+    OWNED_WRITE
+} from '@tests/owned-ids';
 import type { OwnedId } from '@tests/owned-ids';
+import { judgeList, judgeWrite, reader, world } from '@tests/list-sweep';
+import type { ListCase, WriteCase } from '@tests/list-sweep';
+import { userRepository } from '@modules/users/tests/factories';
+import { randomUUID } from 'node:crypto';
 import { judge } from '@tests/ownership-sweep';
 import type { OwnedCase, Verb } from '@tests/ownership-sweep';
 
@@ -151,6 +164,62 @@ describe('every id a customer can send is classified (derived from the routes an
     });
 });
 
+/** The route key of a mounted route: its method, and its path without the trailing slash. */
+const keyOf = (route: { method: string; path: string }): string =>
+    `${route.method} ${withoutTrailingSlash(route.path)}`;
+
+/**
+ * Customer reads with no id in the path, and `…/search`: what a customer is shown a list of. The
+ * stream is one too, though it authenticates by cookie, a guard the identity sweeps do not know.
+ */
+const customerLists = everyMountedRoute()
+    .filter(
+        (route) =>
+            (identityGuardIndex(route.guards) >= 0 ||
+                route.guards.some((guard) => guard.startsWith('requireSessionViaCookie'))) &&
+            route.permissions.every((ask) => holds(callerAs('customer'), ask.action, ask.subject))
+    )
+    .filter(
+        (route) =>
+            !route.path.includes(':') &&
+            (route.method === 'GET' ||
+                (route.method === 'POST' && withoutTrailingSlash(route.path).endsWith('/search')))
+    )
+    .map((route) => keyOf(route));
+
+describe('every list a customer reads is classified (derived from the routes)', () => {
+    const derivedLists = [...new Set(customerLists)];
+    const registered = Object.values(LIST_FAMILIES).flatMap((entries) => deployed(entries));
+
+    it('finds the lists (the check is not vacuous)', () => {
+        expect(derivedLists).toContain('GET /account/sessions');
+    });
+
+    it('has no customer read with no path id that sits in no family', () => {
+        expect(
+            derivedLists
+                .filter((key) => !registered.includes(key))
+                .map(
+                    (key) =>
+                        `${key} is a customer read with no path id: add it to OWNED_LIST (with a case) or NOT_A_LIST (with a reason)`
+                )
+        ).toEqual([]);
+    });
+
+    it('has no list entry the routes no longer derive', () => {
+        expect(registered.filter((key) => !derivedLists.includes(key))).toEqual([]);
+    });
+
+    it('lists no read twice, across or within a family', () => {
+        expect(registered.filter((key, index) => registered.indexOf(key) !== index)).toEqual([]);
+    });
+
+    it('names a write only while it is still mounted', () => {
+        const mounted = new Set(customerRoutes.map((route) => keyOf(route)));
+        expect(deployed(OWNED_WRITE).filter((key) => !mounted.has(key))).toEqual([]);
+    });
+});
+
 /** A's login session, built the way a client would. */
 const seedCore = async () => {
     const victim = await authenticateAs('user');
@@ -198,6 +267,76 @@ describe('another customer’s login session answers like a missing one', () => 
         );
         const problems: string[] = [];
         for (const one of cases) problems.push(...(await judge(one, watch)));
+
+        expect(problems).toEqual([]);
+    });
+});
+
+/** The core lists: the sessions of an account, and the sign-in providers linked to it. */
+const coreListCases: ListCase[] = [
+    {
+        key: 'GET /account/sessions',
+        seed: world('sessionId'),
+        read: reader('GET', '/account/sessions'),
+        rows: (body) => body.sessions as unknown[]
+    },
+    {
+        key: 'GET /account/oauth/links',
+        // The provider name is what the answer shows, so it is the marker.
+        seed: (owner) => {
+            const provider = `provider-${randomUUID()}`;
+            return userRepository
+                .linkOAuthAccount(String(owner._id), {
+                    provider,
+                    providerId: randomUUID(),
+                    connectedAt: new Date()
+                })
+                .then(() => provider);
+        },
+        read: reader('GET', '/account/oauth/links'),
+        rows: (body) => body.links as unknown[]
+    }
+];
+
+/** The core write with no id: revoking all of one's own sessions. */
+const coreWriteCases: WriteCase[] = [
+    {
+        key: 'DELETE /account/sessions',
+        seed: world('sessionId'),
+        act: (bearer) =>
+            Promise.resolve(api().delete('/account/sessions').set('Authorization', bearer)),
+        watch: (bearer) =>
+            api()
+                .get('/account/sessions')
+                .set('Authorization', bearer)
+                // `lastUsedAt` moves with the owner's own reads, so only the handles are compared.
+                .then((sessions) =>
+                    (sessions.body.sessions as { id: string }[]).map((one) => one.id)
+                )
+    }
+];
+
+describe('another customer’s rows never show in a list, or move under a write', () => {
+    it('keeps B’s sessions and sign-in providers out of A’s lists', async () => {
+        const own = await authenticateAs('user');
+        const other = await authenticateAsRole('customer');
+        expect(coreListCases.map((one) => one.key).toSorted()).toEqual(
+            deployed(OWNED_LIST.filter(({ module }) => module === 'account')).toSorted()
+        );
+        const problems: string[] = [];
+        for (const one of coreListCases) problems.push(...(await judgeList(one, own, other)));
+
+        expect(problems).toEqual([]);
+    });
+
+    it('leaves B’s sessions as they were when A revokes all of A’s', async () => {
+        const own = await authenticateAs('user');
+        const other = await authenticateAsRole('customer');
+        expect(coreWriteCases.map((one) => one.key).toSorted()).toEqual(
+            deployed(OWNED_WRITE.filter(({ module }) => module === 'account')).toSorted()
+        );
+        const problems: string[] = [];
+        for (const one of coreWriteCases) problems.push(...(await judgeWrite(one, own, other)));
 
         expect(problems).toEqual([]);
     });

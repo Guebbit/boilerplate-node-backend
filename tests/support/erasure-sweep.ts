@@ -9,7 +9,7 @@ import mongoose from 'mongoose';
  * A stored document flattened to lower-case text. An ObjectId serialises to its hex string, so a
  * deep scan finds an account whether the row holds it as a string or as an ObjectId.
  */
-const textOf = (value: unknown): string => JSON.stringify(value).toLowerCase();
+export const textOf = (value: unknown): string => JSON.stringify(value).toLowerCase();
 
 /**
  * The collections whose documents mention `needles`, by name. Reads every collection, so a home

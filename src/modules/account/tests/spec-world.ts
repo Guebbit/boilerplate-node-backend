@@ -15,5 +15,6 @@ export const specWorld: SpecWorldContribution = {
     seed: (owner) =>
         plantSession(String(owner._id), randomUUID()).then((row) => String(row.familyId)),
     parameters: ['sessionId'],
-    pathPrefixes: [/^\/account\/sessions\//]
+    pathPrefixes: [/^\/account\/sessions\//],
+    personalData: 'sessions'
 };
