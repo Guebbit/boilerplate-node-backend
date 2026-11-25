@@ -3,13 +3,22 @@
 # API, so `imageUrl` stays a relative `/images/<name>` that the frontend resolves against the API.
 #
 # Production has the same split in `media.Caddyfile` and `media.nginx.conf`, on the operator's own proxy.
+#
+# Every environment placeholder below carries its compose value as the default, so the `edge` service
+# changes nothing. `docker/e2e-media-rig.sh` sets them to run this same file on the host's loopback,
+# in front of a backend that is not in the compose network. Caddy does not nest defaults, so the app's
+# host and port are two placeholders.
+# https://caddyserver.com/docs/caddyfile/concepts#environment-variables
 {
 	# Plain HTTP on a loopback port: no ACME, no :80 redirect listener, no admin API.
 	auto_https off
 	admin off
+	# The address every site listens on, unless it names its own: all interfaces in the container.
+	# https://caddyserver.com/docs/caddyfile/options#default-bind
+	default_bind {$EDGE_BIND:0.0.0.0}
 }
 
-:8080 {
+{$EDGE_LISTEN::8080} {
 	# The bucket's website endpoint picks the bucket by Host, so the Host is rewritten to
 	# `<bucket>.web.garage`. CORP and nosniff are what `app/static-assets.ts` sets on a local image:
 	# Garage sends neither, and the frontend loads images from another origin.
@@ -19,14 +28,14 @@
 			Cross-Origin-Resource-Policy cross-origin
 			X-Content-Type-Options nosniff
 		}
-		reverse_proxy media:3902 {
+		reverse_proxy {$EDGE_MEDIA:media:3902} {
 			header_up Host media.web.garage
 		}
 	}
 
 	# `flush_interval -1`: flush every write at once, so the live streams (SSE) are not held back.
 	handle {
-		reverse_proxy app:{$NODE_PORT:3000} {
+		reverse_proxy {$EDGE_APP_HOST:app}:{$NODE_PORT:3000} {
 			flush_interval -1
 		}
 	}
