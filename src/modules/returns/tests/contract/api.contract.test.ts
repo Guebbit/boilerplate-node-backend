@@ -12,9 +12,10 @@ import { api, authenticateAs, authenticateAsRole, loginBearer, staleBearerFor } 
 import { createUser } from '@modules/users/tests/factories';
 import type { UserDocument } from '@modules/users';
 import { createProduct } from '@modules/products/tests/factories';
-import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
+import { createOrder, forceOrderStatus, toOrderItem } from '@modules/orders/tests/factories';
 import { carryOrderTo, fulfillmentOrdersOf } from '@modules/delivery/tests/factories';
 import { deliveryService } from '@modules/delivery';
+import { orderService } from '@modules/orders';
 import { asAdmin, callerContextAs } from '@tests/callers';
 import { OrderStatus } from '@types';
 import { returnRepository } from '../../repository';
@@ -180,6 +181,23 @@ describe('GET /returns and GET /returns/{id}', () => {
         expect(list.body.items).toHaveLength(1);
         expect(one.status).toBe(200);
         expect(one.body.note).toBe('Cracked');
+    });
+
+    it('leaves out the return of an order staff deleted', async () => {
+        const { bearer, orderId } = await customerWithOrder(OrderStatus.delivered);
+        const created = await api()
+            .post('/returns')
+            .set('Authorization', bearer)
+            .send({ orderId, reason: 'defective' });
+        expect(created.status).toBe(201);
+        // Only a finished order can be hidden.
+        await forceOrderStatus(orderId, OrderStatus.canceled);
+        await orderService.removeById(orderId, false, callerContextAs('admin'));
+
+        const list = await api().get('/returns').set('Authorization', bearer);
+
+        expect(list.status).toBe(200);
+        expect(list.body.items).toEqual([]);
     });
 
     it('lists a list item: the table’s fields, never the note, the decline message or the lines', async () => {

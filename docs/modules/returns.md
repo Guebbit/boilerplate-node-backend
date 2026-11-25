@@ -110,6 +110,8 @@ with a proof of sending on file, `false` those without), and sort by `proofOfSen
 staff digest rows about late goods open the list on one value each
 ([the staff digest](./shop-tasks-notices.md#the-staff-digest)).
 
+A buyer's list leaves out the returns of an order staff deleted: it is hidden from its buyer, as the order is.
+
 ## The lifecycle
 
 ```mermaid

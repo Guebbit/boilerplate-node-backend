@@ -16,7 +16,7 @@ import { ordersAnalyticsEvents } from '../analytics';
 import { decryptOrderAddress } from '../pii';
 import { orderRepository } from '../repository';
 import { resolveCurrentImages } from './current';
-import { callerScope, ownerScope } from './scope';
+import { callerScope, ownerScope, ownLiveScope } from './scope';
 import { buyerIdOf, fulfillmentStatusFilter } from '../domain';
 import { parseOrderNumber } from './order-numbering';
 
@@ -82,23 +82,40 @@ export const search = (
     );
 
 /**
- * Every order id belonging to `userId` — the narrow read a sibling module needing only ids (not
- * full order documents, and none of `search`'s image resolution or analytics emit) asks for,
- * paged internally with `readAll` so an account with more orders than one page still gets every
- * id. `.search()`'s items are the wire shape (`Order`, carrying `id`), not `OrderDocument`.
- * @param userId - the account whose own orders these are
+ * Every order id matching `scope`, paged internally with `readAll` so an account with more orders
+ * than one page still gets every id. `.search()`'s items are the wire shape (`Order`, carrying
+ * `id`), not `OrderDocument`.
+ * @param scope - which orders; the caller's own, live or not
+ * @param deleted - whether soft-deleted rows are in play
  */
-export const ownOrderIds = (userId: string): Promise<string[]> =>
+const orderIdsWhere = (
+    scope: Record<string, unknown>,
+    deleted: 'include' | 'exclude'
+): Promise<string[]> =>
     readAll(
         (page) =>
             orderRepository
-                .search(
-                    { page, pageSize: MAX_CONFIGURED_PAGE_SIZE, deleted: 'include' },
-                    ownerScope(userId)
-                )
+                .search({ page, pageSize: MAX_CONFIGURED_PAGE_SIZE, deleted }, scope)
                 .then((result) => result.items),
         MAX_CONFIGURED_PAGE_SIZE
     ).then((orders) => orders.map((order) => order.id));
+
+/**
+ * Every order id belonging to `userId`, soft-deleted ones too — the narrow read a sibling module
+ * needing only ids (not full order documents, and none of `search`'s image resolution or analytics
+ * emit) asks for, for the account's own data (export, erasure, timeline).
+ * @param userId - the account whose own orders these are
+ */
+export const ownOrderIds = (userId: string): Promise<string[]> =>
+    orderIdsWhere(ownerScope(userId), 'include');
+
+/**
+ * The ids of `userId`'s orders that still exist: {@link ownOrderIds} without the soft-deleted
+ * ones. What a buyer-facing list scopes itself by, since a deleted order is hidden from its buyer.
+ * @param userId - the account whose own live orders these are
+ */
+export const ownLiveOrderIds = (userId: string): Promise<string[]> =>
+    orderIdsWhere(ownLiveScope(userId), 'exclude');
 
 /** What a board needs to name an order's buyer and when it was paid — nothing more. */
 export interface OrderBrief {

@@ -23,6 +23,7 @@ import {
 import { deliveryService } from '@modules/delivery/services';
 import deliveryModule from '@modules/delivery/module';
 import { forceOrderStatus } from '@modules/orders/tests/factories';
+import { orderService } from '@modules/orders';
 import { productService } from '@modules/products';
 import { OrderStatus } from '@types';
 import { shopDayOf } from '@modules/shop';
@@ -226,6 +227,22 @@ describe('who may read which rows', () => {
         expect(orderIdsOf(asBuyer.items)).toEqual([mine.orderId]);
         expect(summaryAsBuyer.items.map(({ productId }) => productId)).toEqual(mine.productIds);
         expect(orderIdsOf(asStaff.items)).toEqual([mine.orderId, theirs.orderId].toSorted());
+    });
+
+    it('hides an order staff deleted from its buyer, and keeps it for an admin', async () => {
+        const gone = await placed(1, 30, 'gone@example.com');
+        // Only a finished order can be hidden.
+        await forceOrderStatus(gone.orderId, OrderStatus.canceled);
+        await orderService.removeById(gone.orderId, false, callerContextAs('admin'));
+
+        const asBuyer = await deliveryService.listPreorderFulfillmentOrders(
+            {},
+            asCustomer(String(gone.user._id))
+        );
+        const asStaff = await deliveryService.listPreorderFulfillmentOrders({}, asAdmin());
+
+        expect(asBuyer.items).toEqual([]);
+        expect(orderIdsOf(asStaff.items)).toEqual([gone.orderId]);
     });
 
     it("shows nobody's rows to a caller with no session", async () => {

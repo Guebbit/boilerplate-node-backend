@@ -128,7 +128,7 @@ export const listReturns = (
     if (isStaff(authContext)) return search({}).then(withCallerActions);
 
     return orderService
-        .ownOrderIds(authContext.id)
+        .ownLiveOrderIds(authContext.id)
         .then((ids) => search({ orderId: { $in: ids } }))
         .then(withCallerActions);
 };

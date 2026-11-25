@@ -16,6 +16,7 @@ import {
     openUnpaidOrderIds,
     findManyByIds,
     ownOrderIds,
+    ownLiveOrderIds,
     findOwnOrders,
     orderBriefsByIds
 } from './read';
@@ -131,6 +132,7 @@ export const orderService = {
     billingAddressOf,
     shippingAddressOf,
     ownOrderIds,
+    ownLiveOrderIds,
     findOwnOrders,
     orderBriefsByIds,
     freezeOrderLines,

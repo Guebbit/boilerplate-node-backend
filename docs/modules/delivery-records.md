@@ -326,7 +326,8 @@ transaction, so `paidAt` here orders the buyers the way `inventory` does.
 **Who reads it** is the audience of the orders themselves: the key is `display:Order` (decided A5.2,
 because there is one audience and one permission for it). A route guard cannot tell that key from a
 buyer's own `read:Order`, which collapses onto it, so the scope is in the query: staff who read
-every order see every row; anyone else sees only their own orders' fulfillment orders. The buyer and
+every order see every row; anyone else sees only their own orders' fulfillment orders, and not those of
+an order staff deleted (hidden from its buyer). The buyer and
 `paidAt` come from `orders`, one batched read a page (`orderBriefsByIds`).
 
 ### When they are made

@@ -45,7 +45,7 @@ export interface BoardQuery extends PaginationInput {
 
 /**
  * The orders the caller may read, or `undefined` for all of them. Staff holding `display:Order`
- * read every order; anyone else reads their own, and a caller with no id reads none.
+ * read every order; anyone else reads their own live ones, and a caller with no id reads none.
  *
  * @param authContext - the caller
  */
@@ -54,7 +54,7 @@ const readableOrders = (
 ): Promise<readonly string[] | undefined> => {
     if (!authContext) return Promise.resolve([]);
     const readsEvery = heldRules(callerForSubject(authContext, 'Order')).has('display:Order');
-    return readsEvery ? Promise.resolve(undefined) : orderService.ownOrderIds(authContext.id);
+    return readsEvery ? Promise.resolve(undefined) : orderService.ownLiveOrderIds(authContext.id);
 };
 
 /**

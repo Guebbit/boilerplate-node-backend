@@ -252,6 +252,20 @@ describe('orderService.search', () => {
         expect(orders.map((order) => order.id).toSorted()).toEqual(expected);
     });
 
+    // A buyer-facing list scopes by this: a deleted order is hidden from its buyer.
+    it('lists only the live orders of the account in ownLiveOrderIds', async () => {
+        const user = await createUser({ email: 'live@example.com', username: 'live' });
+        const product = await createProduct({ price: '10.00' });
+        const live = await createOrder(user, [toOrderItem(product, 1)]);
+        await createOrder(user, [toOrderItem(product, 1)], {
+            deletedAt: new Date().toISOString()
+        });
+
+        const ids = await orderService.ownLiveOrderIds(String(user._id));
+
+        expect(ids).toEqual([String(live._id)]);
+    });
+
     it('returns empty results when no orders exist', async () => {
         const result = await orderService.search({});
 
