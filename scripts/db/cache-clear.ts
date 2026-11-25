@@ -11,8 +11,8 @@
  * Scoped to `NODE_REDIS_CACHE_PREFIX`, never `FLUSHALL`, so a shared Redis is safe.
  *
  * Usage:
- *   npm run db:cache:clear         # against the compose Redis hostname
- *   npm run host -- db:cache:clear  # against localhost
+ *   npm run tool -- db:cache:clear         # against the compose Redis hostname
+ *   npm run host -- tool -- db:cache:clear  # against localhost
  */
 import '@infrastructure/config/dotenv';
 import { clearCache, stopCache } from '@infrastructure/adapters/cache';

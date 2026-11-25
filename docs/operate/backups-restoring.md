@@ -226,7 +226,7 @@ that a customer swears was sent.
 ### 3 · Zammad on its own {#zammad-on-its-own}
 
 Restoring only the help desk's database (a bad Zammad upgrade, say) while the shop stays as it is brings back
-the customers erased since the dump. That has its own order, ending in `npm run zammad:replay-erasures`:
+the customers erased since the dump. That has its own order, ending in `npm run tool -- zammad:replay-erasures`:
 [Zammad: Restore](./zammad.md#restore).
 
 ## Read next

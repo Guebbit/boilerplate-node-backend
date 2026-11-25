@@ -164,15 +164,10 @@ anything and says so; `scenario:apply:reset` is how you rebuild on purpose.
 | `db:sync`              | add the indexes the schemas declare (never drops by surprise); `-- --check` plans, `-- --prune` also drops the undeclared | [Data](data.md)                                            |
 | `scenario:apply`       | build the demo dataset (skipped if anything is present; refused outside `development`/`test`)                             | [Demo profile](../build/demo-profile.md)                   |
 | `scenario:apply:reset` | empty the database and the rate-limit counters, then build it                                                             | [Demo profile](../build/demo-profile.md)                   |
-| `db:cache:clear`       | drop every cached response under the app's prefix                                                                         | [Redis cache](../understand/redis-cache.md)                |
-| `scenario:images`      | regenerate the seed thumbnails                                                                                            | [Demo profile](../build/demo-profile.md)                   |
-| `scenario:tls`         | regenerate the webhook sink's TLS material (the development doubles trust it)                                             | [Demo profile](../build/demo-profile.md)                   |
 | `db:bootstrap`         | the index sync with `--prune` (`db:sync` loads the development doubles) followed by `scenario:apply`                      | runs on container boot                                     |
-| `access:bootstrap`     | upsert the shop row; no accounts, no demo data                                                                            | [Deployment hardening](../operate/deployment-hardening.md) |
-| `deploy:setup`         | `db:sync` followed by `access:bootstrap` — a deployment's first run                                                       | [Deployment hardening](../operate/deployment-hardening.md) |
-| `config:check`         | judge the environment and exit; `cron` runs it before its scheduler                                                       | [Health checks](../operate/health-checks.md)               |
+| `deploy:setup`         | `db:sync` followed by the `access:bootstrap` tool — a deployment's first run                                              | [Deployment hardening](../operate/deployment-hardening.md) |
 
-`scenario:apply` calls `db:cache:clear`'s logic itself after building. Run the
+`scenario:apply` calls the `db:cache:clear` tool's logic itself after building. Run the
 script by hand after editing the database another way (`mongosh`, a GUI) — those writes never
 reach the API, so nothing else invalidates the cache. See _Seeding and the response cache_ in the
 repo README.
@@ -219,21 +214,40 @@ live in `.env` and this one cannot.
 
 ## Maintenance & publishing scripts
 
-| Script                       | Job                                                                                                                                                                                                               | Read more                                                                                          |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `setup`                      | first run: copies `.env-example` to `.env` if absent and fills the placeholder secrets                                                                                                                            | [First run](../operate/configuration.md#first-run-npm-run-setup)                                   |
-| `refresh:breached-passwords` | rebuild the committed breached-password list the signup/password check reads (`scripts/security/refresh-breached-passwords.ts`)                                                                                   | [Breached passwords](../understand/defences/authentication.md)                                     |
-| `scaffold:module`            | generate a new module's skeleton                                                                                                                                                                                  | [Module scaffolder](../build/module-scaffolder.md)                                                 |
-| `demo:remove`                | strip the `shop` modules and the demo scenarios from THIS checkout, to start a real project (`--modules` names the ones to take instead)                                                                          | [Getting started: new project](../build/new-project.md)                                            |
-| `postinstall`                | npm lifecycle hook — `regenerate --install`: rebuilds the scenario registries, the authorization bundle, the shared rules, the bundles, `api.generated/` and `asyncapi.generated.ts` after `npm install`/`npm ci` | [Regenerating After a Change](../build/regenerating.md#the-generated-output-and-what-is-committed) |
-| `prepare`                    | npm lifecycle hook — installs the husky hooks after `npm install`                                                                                                                                                 | not run by hand                                                                                    |
+| Script            | Job                                                                                                                                                                                                               | Read more                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `setup`           | first run: copies `.env-example` to `.env` if absent and fills the placeholder secrets                                                                                                                            | [First run](../operate/configuration.md#first-run-npm-run-setup)                                   |
+| `scaffold:module` | generate a new module's skeleton                                                                                                                                                                                  | [Module scaffolder](../build/module-scaffolder.md)                                                 |
+| `demo:remove`     | strip the `shop` modules and the demo scenarios from THIS checkout, to start a real project (`--modules` names the ones to take instead)                                                                          | [Getting started: new project](../build/new-project.md)                                            |
+| `postinstall`     | npm lifecycle hook — `regenerate --install`: rebuilds the scenario registries, the authorization bundle, the shared rules, the bundles, `api.generated/` and `asyncapi.generated.ts` after `npm install`/`npm ci` | [Regenerating After a Change](../build/regenerating.md#the-generated-output-and-what-is-committed) |
+| `prepare`         | npm lifecycle hook — installs the husky hooks after `npm install`                                                                                                                                                 | not run by hand                                                                                    |
 
 ## Periodic jobs
 
 `npm run job <name>` runs one scheduled job: `reap:*` (retention deletes) and `sweep:*` (retry and
-repair loops), the names the production crontab uses. With no name it lists them. `reencrypt` is
-run by hand against a deployment. The schedule table and what each one deletes live in
-[Ops](ops.md).
+repair loops), the names the production crontab uses. With no name it lists them. The schedule
+table and what each one deletes live in [Ops](ops.md).
+
+## Tools
+
+`npm run tool -- <name> [args]` runs one of the one-file operator scripts. With no name it lists
+the tools this build holds, each with the first line of its file's header; an unknown name exits
+non-zero with the same list. A tool the checkout or image does not ship (`scripts/security/`,
+`scenarios/`) is left off the list. The production image has no npm: there, `node --import tsx scripts/tool.ts <name>` from `/app`. Through the `host` prefix: `npm run host -- tool -- db:cache:clear`.
+
+| Tool                         | Job                                                                                        | Read more                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| `reencrypt`                  | re-encrypt every stored secret onto the newest key of its ring; `--dry-run` writes nothing | [Key rotation](../operate/key-rotation.md)                     |
+| `config:check`               | judge the environment and exit; `cron` runs it before its scheduler                        | [Health checks](../operate/health-checks.md)                   |
+| `access:bootstrap`           | upsert the shop row; no accounts, no demo data                                             | [Deployment hardening](../operate/deployment-hardening.md)     |
+| `db:cache:clear`             | drop every cached response under the app's prefix                                          | [Redis cache](../understand/redis-cache.md)                    |
+| `zammad:setup`               | create the ticket fields, set the retention setting, confirm the integration role          | [Zammad](../modules/zammad.md#setup)                           |
+| `zammad:replay-erasures`     | delete again, in Zammad, the customers erased since a dump                                 | [Zammad](../operate/zammad.md#restore)                         |
+| `ops:reapply-erasures`       | erase again the accounts the erasure ledger names, on a restored database                  | [Data retention](../understand/data-retention.md)              |
+| `refresh:breached-passwords` | rebuild the committed breached-password list the signup/password check reads               | [Breached passwords](../understand/defences/authentication.md) |
+| `security:zammad-advisories` | compare Zammad's published advisories with the image `compose.production.yaml` pins        | [Zammad](../operate/zammad.md#security-releases)               |
+| `scenario:images`            | regenerate the seed thumbnails                                                             | [Demo profile](../build/demo-profile.md)                       |
+| `scenario:tls`               | regenerate the webhook sink's TLS material (the development doubles trust it)              | [Demo profile](../build/demo-profile.md)                       |
 
 ## Related pages
 

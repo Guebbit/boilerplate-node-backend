@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * @module
- * Give a fresh production database its shop — `npm run access:bootstrap`.
+ * Give a fresh production database its shop — `npm run tool -- access:bootstrap`.
  *
  * The counterpart to `scenarios/apply.ts` that is actually safe in production: the write here is an
  * upsert keyed on the fixed `DEPLOYMENT_TENANT_ID`, so running this against an already-seeded

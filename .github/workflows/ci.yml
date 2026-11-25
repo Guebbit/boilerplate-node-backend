@@ -970,7 +970,7 @@ jobs:
         # pins CI proves are the pins an operator runs: a Dependabot bump is proven before it merges.
         # Seeded by docker/zammad/autowizard.drill.json (`AUTOWIZARD_JSON`); the API token is minted with
         # one basic-auth `POST /api/v1/user_access_token` (the wizard's own token is not an API token).
-        # Then a smoke check (the token creates and reads a ticket), `npm run zammad:setup` for our ticket
+        # Then a smoke check (the token creates and reads a ticket), `npm run tool -- zammad:setup` for our ticket
         # fields, `npm run test:zammad` (the adapter contract, the module's journeys and its GDPR checks
         # against this real Zammad), and `npm run helpdesk:drill` for the client-address,
         # `Authorization` and geo-lookup checks on Docker (the same script runs on Podman on a laptop).
@@ -1091,7 +1091,7 @@ jobs:
                   dbdir=$(mktemp -d)
                   "$mongod_bin" --dbpath "$dbdir" --port 27099 --bind_ip 127.0.0.1 --fork --logpath "$dbdir/mongod.log" >/dev/null
                   trap '"$mongod_bin" --dbpath "$dbdir" --shutdown >/dev/null 2>&1 || true' EXIT
-                  out=$(NODE_ENV=test NODE_DB_URI="mongodb://127.0.0.1:27099/zammad-setup" NODE_ZAMMAD_URL="http://127.0.0.1:$ZAMMAD_PORT" NODE_ZAMMAD_API_TOKEN="$admin" NODE_ZAMMAD_GROUP=Users ZAMMAD_ADMIN_TOKEN="$admin" npm run zammad:setup 2>&1) || { echo "$out"; exit 1; }
+                  out=$(NODE_ENV=test NODE_DB_URI="mongodb://127.0.0.1:27099/zammad-setup" NODE_ZAMMAD_URL="http://127.0.0.1:$ZAMMAD_PORT" NODE_ZAMMAD_API_TOKEN="$admin" NODE_ZAMMAD_GROUP=Users ZAMMAD_ADMIN_TOKEN="$admin" npm run tool -- zammad:setup 2>&1) || { echo "$out"; exit 1; }
                   echo "$out"
                   if echo "$out" | grep -q '"restartNeeded":true'; then
                       restarted=no

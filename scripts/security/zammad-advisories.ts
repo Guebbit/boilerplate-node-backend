@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * @module
- * The daily Zammad advisory watcher — `npm run security:zammad-advisories`.
+ * The daily Zammad advisory watcher — `npm run tool -- security:zammad-advisories`.
  *
  * Reads Zammad's published security advisories from GitHub, compares their vulnerable ranges with
  * the image pinned in `compose.production.yaml`, and exits non-zero when the pin is exposed (2)

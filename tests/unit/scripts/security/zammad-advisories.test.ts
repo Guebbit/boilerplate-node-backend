@@ -38,7 +38,7 @@ const advisoryWith = (range: string | null) => ({
 let mockLog: jest.SpyInstance;
 
 /**
- * Run the script once, as `npm run security:zammad-advisories` would, and wait for its detached
+ * Run the script once, as `npm run tool -- security:zammad-advisories` would, and wait for its detached
  * chain to settle.
  *
  * @returns the exit code the script set

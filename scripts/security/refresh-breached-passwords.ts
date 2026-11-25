@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * @module
- * Rebuild the bundled breached-password list — `npm run refresh:breached-passwords`.
+ * Rebuild the bundled breached-password list — `npm run tool -- refresh:breached-passwords`.
  *
  * Fetches SecLists' `Pwdb_top-10000000` (10M real breached passwords, most common first) and
  * keeps the first `LIST_LIMIT` distinct lines whose length fits `PasswordNew`'s `minLength` and

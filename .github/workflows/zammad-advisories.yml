@@ -62,7 +62,7 @@ jobs:
               if: steps.module.outputs.present == 'true'
               run: |
                   status=0
-                  npm run security:zammad-advisories || status=$?
+                  npm run tool -- security:zammad-advisories || status=$?
                   if [ "$status" -eq 2 ]; then echo "outcome=exposed" >> "$GITHUB_OUTPUT"; fi
                   exit "$status"
               env:

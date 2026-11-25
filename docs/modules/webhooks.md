@@ -294,7 +294,7 @@ real host. GitHub secret scanning flags a committed private key once; the alert 
 **Remake** (before the ten years run out; a unit test fails a month ahead):
 
 ```sh
-npm run scenario:tls      # needs the openssl CLI; rewrites the three files
+npm run tool -- scenario:tls      # needs the openssl CLI; rewrites the three files
 npm run sync:frontend     # hands the same three to the paired frontend
 ```
 
