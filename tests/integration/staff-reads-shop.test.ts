@@ -17,6 +17,7 @@ import { carryOrderTo } from '@modules/delivery/tests/factories';
 import { settleInlineExports } from '@modules/account/services/export';
 import { requestAndDownloadExport } from '@tests/account-export';
 import { emptyFileSandbox } from '@tests/file-sandbox';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -51,7 +52,11 @@ const viewed = (): Entry[] =>
 /** Polls until the sink has stored a staff read about `subjectId`: the write is not awaited by the request. */
 const waitForStoredRead = async (subjectId: string): Promise<void> => {
     for (let attempt = 0; attempt < 50; attempt += 1) {
-        const stored = await auditLogRepository.search({ subject: subjectId }, {}, AUDIT_SORT);
+        const stored = await auditLogRepository.search(
+            { subject: subjectId },
+            UNSCOPED,
+            AUDIT_SORT
+        );
         if (stored.items.length > 0) return;
         await new Promise((resolve) => {
             setTimeout(resolve, 20);

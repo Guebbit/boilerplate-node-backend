@@ -43,6 +43,13 @@ export interface SpecWorldContribution {
      * @param world - the rows seeded so far, the ones {@link needs} names among them
      */
     seed: (owner: UserDocument, world: World) => Promise<string>;
+    /**
+     * Bring the seeded row into a state its DELETE accepts, when the module refuses to delete the
+     * row as seeded (an order must be canceled first).
+     *
+     * @param id - the id {@link seed} returned
+     */
+    prepareForDelete?: (id: string) => Promise<void>;
     /** Path-parameter names that always mean this row, wherever they appear. */
     parameters?: string[];
     /** Templated-path prefixes whose parameters (`{id}` included) mean this row. */
@@ -98,14 +105,43 @@ const loadContributions = (): Promise<SpecWorldContribution[]> => {
 };
 
 /**
- * Seed every module's row, each after the rows it `needs`, and return the ids.
+ * Whether a path names the row a contribution seeds: by one of its `parameters`, or by a prefix.
+ *
+ * @param entry - the contribution
+ * @param path - the templated path
+ */
+const namesRowOf = (entry: SpecWorldContribution, path: string): boolean =>
+    (entry.parameters ?? []).some((name) => path.includes(`{${name}}`)) ||
+    (entry.pathPrefixes ?? []).some((prefix) => prefix.test(path));
+
+/**
+ * Seed the rows a request needs, each after the rows it `needs`, and return the ids. Seeding
+ * every module's row for every request is the sweeps' biggest cost, so a path asks only for what
+ * it names.
  *
  * @param owner - who the rows belong to (the admin the first pass runs as)
+ * @param path - the templated path about to be called; every module's row when absent
+ * @param alsoKeys - rows the request's body names besides the path's own (an `orderId` in a payment body)
  * @throws {Error} when a contribution needs a key no module seeds
  */
-export const seedWorld = async (owner: UserDocument): Promise<World> => {
+export const seedWorld = async (
+    owner: UserDocument,
+    path?: string,
+    alsoKeys: string[] = []
+): Promise<World> => {
     const world: World = {};
-    let pending = await loadContributions();
+    const all = await loadContributions();
+    const byKey = new Map(all.map((entry) => [entry.key, entry]));
+    const wanted = new Set<string>();
+    // A wanted row drags in the rows it needs; a key no module seeds is left for the loop below to refuse.
+    const want = (key: string): void => {
+        if (wanted.has(key)) return;
+        wanted.add(key);
+        for (const needed of byKey.get(key)?.needs ?? []) want(needed);
+    };
+    for (const entry of all) if (path === undefined || namesRowOf(entry, path)) want(entry.key);
+    for (const key of alsoKeys) want(key);
+    let pending = all.filter((entry) => wanted.has(entry.key));
     seededFrom.set(world, pending);
     while (pending.length > 0) {
         const ready = pending.filter((entry) => (entry.needs ?? []).every((key) => key in world));
@@ -143,12 +179,40 @@ const parameterValue = (path: string, name: string, world: World): string => {
     const owners = seededFrom.get(world) ?? [];
     const literal = owners.find((entry) => entry.literals && name in entry.literals);
     if (literal?.literals) return literal.literals[name];
-    const owner = owners.find(
-        (entry) =>
-            (entry.parameters ?? []).includes(name) ||
-            (entry.pathPrefixes ?? []).some((prefix) => prefix.test(path))
-    );
+    const owner = owningContribution(world, path, name);
     return owner ? world[owner.key] : OBJECT_ID;
+};
+
+/**
+ * The contribution whose row a path parameter names.
+ *
+ * @param world - a world {@link seedWorld} returned
+ * @param path - the templated path
+ * @param name - the path parameter
+ */
+const owningContribution = (
+    world: World,
+    path: string,
+    name: string
+): SpecWorldContribution | undefined => {
+    const seeded = seededFrom.get(world) ?? [];
+    // The parameter's own name is the stronger claim: `{orderId}` under another module's prefix is still an order.
+    return (
+        seeded.find((entry) => (entry.parameters ?? []).includes(name)) ??
+        seeded.find((entry) => (entry.pathPrefixes ?? []).some((prefix) => prefix.test(path)))
+    );
+};
+
+/**
+ * Run the owning module's {@link SpecWorldContribution.prepareForDelete} for the row `{id}` names
+ * in `path`; a module that ships none leaves the row as seeded.
+ *
+ * @param path - the templated record path, e.g. `/orders/{id}`
+ * @param world - the rows seeded for this operation
+ */
+export const prepareForDelete = (path: string, world: World): Promise<void> => {
+    const owner = owningContribution(world, path, 'id');
+    return owner?.prepareForDelete?.(world[owner.key]) ?? Promise.resolve();
 };
 
 /**

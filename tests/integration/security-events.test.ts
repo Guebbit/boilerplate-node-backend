@@ -17,6 +17,7 @@ import { withEnvironmentOverrides } from '@tests/environment';
 import { coreAuditActions } from '@infrastructure/observability/audit';
 import { observabilityAuditActions } from '@modules/observability/audit';
 import { staleCredentialsTotal } from '@infrastructure/observability/security-events';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -32,7 +33,7 @@ const audited = (spy: jest.SpyInstance): { action: string; metadata?: Record<str
  */
 const waitForStored = async (action: string): Promise<void> => {
     for (let attempt = 0; attempt < 50; attempt += 1) {
-        const stored = await auditLogRepository.search({ action }, {}, AUDIT_SORT);
+        const stored = await auditLogRepository.search({ action }, UNSCOPED, AUDIT_SORT);
         if (stored.items.length > 0) return;
         await new Promise((resolve) => {
             setTimeout(resolve, 20);

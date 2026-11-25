@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Validates the configs that production runs (Loki, Alloy) with the image the base compose file
-# pins, so a version bump of an image and a config the new version refuses cannot land
+# Validates the configs that production runs (Loki, Alloy, the Faro receiver's proxy snippet) with the
+# image the base compose file (or, for nginx, the Dockerfile's `docs` stage) pins, so a version bump of an image and a config the new version refuses cannot land
 # separately. Dev-only configs are not checked: a bad one fails at once on `compose up`.
 #
 #   bash docker/observability/validate-configs.sh
 #
-# Each tool's own check: `loki -verify-config`, `alloy validate`. Needs a container engine (`docker`, or the podman shim).
+# Each tool's own check: `loki -verify-config`, `alloy validate`, `nginx -t`. Needs a container engine (`docker`, or the podman shim).
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -38,5 +38,16 @@ check "loki" "$loki" "$loki" -config.file=/obs/loki.config.yaml -verify-config
 alloy_prod="$(image_in "$base" 'grafana/alloy')"
 check "alloy production" "$alloy_prod" -v "$PWD/docker/observability/alloy.logs.config.alloy:/conf/logs.alloy:ro" \
     "$alloy_prod" validate /conf
+
+# The opt-in Faro receiver (compose profile `faro`). It reads its origin list from the environment,
+# so a value is passed: `alloy validate` evaluates `sys.env` like a run does.
+check "alloy faro production" "$alloy_prod" -e ALLOY_FARO_ALLOWED_ORIGINS=https://example.com \
+    -v "$PWD/docker/observability/alloy.faro.production.alloy:/conf/faro.alloy:ro" \
+    "$alloy_prod" validate /conf/faro.alloy
+
+# The proxy snippet for it, in a minimal nginx.conf. nginx is pinned once, by the `docs` stage.
+nginx="$(sed -n -E 's#^FROM (docker\.io/library/nginx:[^ ]+) AS docs$#\1#p' docker/Dockerfile)"
+check "nginx faro snippet" "$nginx" -v "$PWD/docker/proxy:/proxy:ro" "$nginx" sh -c \
+    'printf "events {}\nhttp { include /proxy/faro.nginx.conf; }\n" > /tmp/nginx.conf && nginx -t -c /tmp/nginx.conf'
 
 echo "validate-configs: all configs accepted"

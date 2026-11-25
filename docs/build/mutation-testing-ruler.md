@@ -47,6 +47,7 @@ and `bson`'s 17 MiB buffer makes each leftover file expensive. The cause and the
             "<rootDir>/tests/cross-cutting/contract-bundles.test.ts",
             "<rootDir>/tests/replicas/",
             "<rootDir>/tests/broker/",
+            "<rootDir>/tests/storage/",
             "<rootDir>/tmp/",
             "<rootDir>/.claude/worktrees/"
         ]
@@ -65,7 +66,7 @@ produces a score that moves on its own, which is the one thing a ratchet cannot 
 lot in. See [Journeys](../reference/tests.md#tests-integration-journeys-—-one-user-across-modules).
 
 `tests/replicas/` boots separate copies of the app against a Redis and is not part of `npm test` either; neither is
-`tests/broker/`, which needs a real RabbitMQ. `tmp/` and
+`tests/broker/`, which needs a real RabbitMQ, and `tests/storage/`, which needs a real S3 server. `tmp/` and
 `.claude/worktrees/` are not suites at all: they hold Stryker's own sandboxes and other checkouts'
 copies of the tests, which jest would otherwise discover and run as if they were this tree's.
 

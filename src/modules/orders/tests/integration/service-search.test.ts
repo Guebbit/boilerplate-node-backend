@@ -10,6 +10,7 @@ import { createUser } from '@modules/users/tests/factories';
 import { createProduct, saveProduct, deleteProduct } from '@modules/products/tests/factories';
 import { createOrder, orderRepository, toOrderItem } from '@modules/orders/tests/factories';
 import { orderService } from '@modules/orders/services';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -29,7 +30,7 @@ describe('orderService.search — derived totals', () => {
         // One order with two product lines
         await createOrder(user, [toOrderItem(p1, 1), toOrderItem(p2, 3)]);
 
-        const { items } = await orderService.search();
+        const { items } = await orderService.search({}, UNSCOPED);
         const [order] = items;
 
         // 2 distinct product lines → totalItems = 2
@@ -43,7 +44,7 @@ describe('orderService.search — derived totals', () => {
         // 4 units of the same product
         await createOrder(user, [toOrderItem(product, 4)]);
 
-        const { items } = await orderService.search();
+        const { items } = await orderService.search({}, UNSCOPED);
         const [order] = items;
 
         expect(order.totalQuantity).toBe(4);
@@ -55,7 +56,7 @@ describe('orderService.search — derived totals', () => {
 
         await createOrder(user, [toOrderItem(product, 3)]); // 3 × 15 = $45
 
-        const { items } = await orderService.search();
+        const { items } = await orderService.search({}, UNSCOPED);
         const [order] = items;
 
         expect(order.totalPrice).toBe('45.00');
@@ -70,7 +71,7 @@ describe('orderService.search — derived totals', () => {
 
         await createOrder(user, [toOrderItem(p1, 2), toOrderItem(p2, 4)]);
 
-        const { items } = await orderService.search();
+        const { items } = await orderService.search({}, UNSCOPED);
         const [order] = items;
 
         expect(order.totalItems).toBe(2); // 2 product lines
@@ -87,7 +88,7 @@ describe('orderService.search', () => {
         await createOrder(user, [toOrderItem(product, 1)]);
         await createOrder(user, [toOrderItem(product, 2)]);
 
-        const result = await orderService.search({});
+        const result = await orderService.search({}, UNSCOPED);
 
         expect(result.items).toHaveLength(2);
         expect(result.meta.totalItems).toBe(2);
@@ -101,9 +102,12 @@ describe('orderService.search', () => {
         await createOrder(user1, [toOrderItem(product, 1)]);
         await createOrder(user2, [toOrderItem(product, 2)]);
 
-        const result = await orderService.search({
-            userId: user1._id.toString()
-        });
+        const result = await orderService.search(
+            {
+                userId: user1._id.toString()
+            },
+            UNSCOPED
+        );
 
         expect(result.items).toHaveLength(1);
     });
@@ -122,7 +126,7 @@ describe('orderService.search', () => {
         await createOrder(user1, [toOrderItem(product, 1)]);
         await createOrder(user2, [toOrderItem(product, 2)]);
 
-        const result = await orderService.search({ email: 'alice@example.com' });
+        const result = await orderService.search({ email: 'alice@example.com' }, UNSCOPED);
 
         expect(result.items).toHaveLength(1);
     });
@@ -132,7 +136,7 @@ describe('orderService.search', () => {
         const product = await createProduct({ price: '10.00' });
         await createOrder(user, [toOrderItem(product, 1)]);
 
-        const result = await orderService.search({ email: 'ALICE@Example.com' });
+        const result = await orderService.search({ email: 'ALICE@Example.com' }, UNSCOPED);
 
         expect(result.items).toHaveLength(1);
     });
@@ -150,10 +154,13 @@ describe('orderService.search', () => {
             paymentMethod: 'card'
         });
 
-        const result = await orderService.search({
-            paymentMethod: 'bank_transfer',
-            status: 'pending'
-        });
+        const result = await orderService.search(
+            {
+                paymentMethod: 'bank_transfer',
+                status: 'pending'
+            },
+            UNSCOPED
+        );
 
         expect(result.items).toHaveLength(1);
     });
@@ -165,9 +172,12 @@ describe('orderService.search', () => {
         const target = await createOrder(user, [toOrderItem(product, 1)]);
         await createOrder(user, [toOrderItem(product, 2)]);
 
-        const result = await orderService.search({
-            id: [target._id.toString()]
-        });
+        const result = await orderService.search(
+            {
+                id: [target._id.toString()]
+            },
+            UNSCOPED
+        );
 
         expect(result.items).toHaveLength(1);
     });
@@ -183,9 +193,12 @@ describe('orderService.search', () => {
         await createOrder(user, [toOrderItem(p1, 1)]);
         await createOrder(user, [toOrderItem(p2, 1)]);
 
-        const result = await orderService.search({
-            productId: p1._id.toString()
-        });
+        const result = await orderService.search(
+            {
+                productId: p1._id.toString()
+            },
+            UNSCOPED
+        );
 
         expect(result.items).toHaveLength(1);
     });
@@ -198,8 +211,8 @@ describe('orderService.search', () => {
             await createOrder(user, [toOrderItem(product, i + 1)]);
         }
 
-        const page1 = await orderService.search({ page: 1, pageSize: 3 });
-        const page2 = await orderService.search({ page: 2, pageSize: 3 });
+        const page1 = await orderService.search({ page: 1, pageSize: 3 }, UNSCOPED);
+        const page2 = await orderService.search({ page: 2, pageSize: 3 }, UNSCOPED);
 
         expect(page1.items).toHaveLength(3);
         expect(page2.items).toHaveLength(2);
@@ -213,7 +226,7 @@ describe('orderService.search', () => {
 
         await createOrder(user, [toOrderItem(product, 3)]); // 3 × $25 = $75
 
-        const result = await orderService.search({});
+        const result = await orderService.search({}, UNSCOPED);
         const [order] = result.items;
 
         expect(order.totalItems).toBe(1);
@@ -267,7 +280,7 @@ describe('orderService.search', () => {
     });
 
     it('returns empty results when no orders exist', async () => {
-        const result = await orderService.search({});
+        const result = await orderService.search({}, UNSCOPED);
 
         expect(result.items).toHaveLength(0);
         expect(result.meta.totalItems).toBe(0);
@@ -287,7 +300,7 @@ describe('orderService.search — current (live) image', () => {
 
         await createOrder(user, [toOrderItem(product, 1)]);
 
-        const { items } = await orderService.search({});
+        const { items } = await orderService.search({}, UNSCOPED);
 
         expect(items[0].items[0].current).toEqual({ imageUrl: '/images/original.jpg' });
     });
@@ -305,7 +318,7 @@ describe('orderService.search — current (live) image', () => {
         product.imageUrl = '/images/replaced.jpg';
         await saveProduct(product);
 
-        const { items } = await orderService.search({});
+        const { items } = await orderService.search({}, UNSCOPED);
 
         expect(items[0].items[0].current).toEqual({ imageUrl: '/images/replaced.jpg' });
     });
@@ -316,7 +329,7 @@ describe('orderService.search — current (live) image', () => {
 
         await createOrder(user, [toOrderItem(product, 1)]);
 
-        const { items } = await orderService.search({});
+        const { items } = await orderService.search({}, UNSCOPED);
 
         expect(items[0].items[0].current).toEqual({});
     });
@@ -328,7 +341,7 @@ describe('orderService.search — current (live) image', () => {
         await createOrder(user, [toOrderItem(product, 1)]);
         await deleteProduct(product);
 
-        const { items } = await orderService.search({});
+        const { items } = await orderService.search({}, UNSCOPED);
 
         expect(items[0].items[0].current).toBeUndefined();
     });
@@ -351,15 +364,21 @@ describe('orderService.search — the Awaiting-transfer view', () => {
             payBy: '2026-07-01T00:00:00Z'
         });
 
-        const asc = await orderService.search({
-            paymentMethod: 'bank_transfer',
-            status: 'pending',
-            sort: ['payBy']
-        });
-        const desc = await orderService.search({
-            paymentMethod: 'bank_transfer',
-            sort: ['-payBy']
-        });
+        const asc = await orderService.search(
+            {
+                paymentMethod: 'bank_transfer',
+                status: 'pending',
+                sort: ['payBy']
+            },
+            UNSCOPED
+        );
+        const desc = await orderService.search(
+            {
+                paymentMethod: 'bank_transfer',
+                sort: ['-payBy']
+            },
+            UNSCOPED
+        );
 
         expect(asc.items.map((order) => order.id)).toEqual([String(sooner._id), String(later._id)]);
         expect(desc.items.map((order) => order.id)).toEqual([
@@ -397,11 +416,13 @@ const seed = async (extras: Parameters<typeof createOrder>[2]) => {
 
 /** The ids a search answers, sorted so the comparison ignores order. */
 const sortedIds = (filters: Parameters<typeof orderService.search>[0]) =>
-    orderService.search(filters).then(({ items }) => items.map((item) => item.id).toSorted());
+    orderService
+        .search(filters, UNSCOPED)
+        .then(({ items }) => items.map((item) => item.id).toSorted());
 
 /** The ids a search answers, in the order it answered them. */
 const idsInOrder = (filters: Parameters<typeof orderService.search>[0]) =>
-    orderService.search(filters).then(({ items }) => items.map((item) => item.id));
+    orderService.search(filters, UNSCOPED).then(({ items }) => items.map((item) => item.id));
 
 describe('orderService.search — the staff list filters', () => {
     it('narrows by creation date and by paid date, one-sided or both', async () => {
@@ -462,7 +483,7 @@ describe('orderService.search — the staff list filters', () => {
         const late = await seed({ paidAt: '2026-05-01T00:00:00Z' });
         const early = await seed({ paidAt: '2026-04-01T00:00:00Z' });
 
-        const { items } = await orderService.search({ sort: ['paidAt'] });
+        const { items } = await orderService.search({ sort: ['paidAt'] }, UNSCOPED);
 
         expect(items.map((item) => item.id)).toEqual([String(early._id), String(late._id)]);
         // As the HTTP layer serializes it: the wire carries an ISO string.

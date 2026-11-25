@@ -165,7 +165,7 @@ const withProjectionFilters = (filters: object): Record<string, unknown> => {
  */
 const search = async (
     filters: object = {},
-    scope: Record<string, unknown> = {}
+    scope: Record<string, unknown>
 ): Promise<{ items: Order[]; meta: PaginatedMeta }> => {
     const pagination = normalizePagination(filters);
     /**
@@ -916,8 +916,8 @@ export const orderRepository: Omit<Repository<OrderDocument, Order>, 'search'> &
     aggregate: <T = OrderDocument>(pipeline: PipelineStage[]) => Promise<T[]>;
     reencrypt: (spec: ReencryptSpec<OrderDocument>, dryRun?: boolean) => Promise<ReencryptReport>;
     search: (
-        filters?: object,
-        scope?: Record<string, unknown>
+        filters: object | undefined,
+        scope: Record<string, unknown>
     ) => Promise<{ items: Order[]; meta: PaginatedMeta }>;
     countMatching: (filters?: object, scope?: Record<string, unknown>) => Promise<number>;
     streamMatching: (filters?: object, scope?: Record<string, unknown>) => AsyncGenerator<Order>;

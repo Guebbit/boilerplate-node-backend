@@ -472,6 +472,55 @@ rules:
           by itself, stops flagging the account for review, or blocks an order already placed
           (cancelling a contract is a legal effect, WP251 p.21).
 
+    - id: order-button-label
+      title: The order button does not say the order carries an obligation to pay
+      category: consumer-protection
+      responsibility: frontend
+      severity: high
+      rule: >
+          Where an order places the buyer under an obligation to pay, the button (or similar
+          function) must be labelled, in easily legible form, "order with obligation to pay" or an
+          equivalent unambiguous wording. Without it the buyer is not bound by the contract.
+      applies_when: >
+          Always applicable to a shop selling to EU consumers at a distance. Not applicable where
+          the button only reserves or requests a quote with no payment duty.
+      evidence:
+          backend: []
+          frontend:
+              - boilerplate-vue-frontend src/modules/cart/components/SignedInCart.vue (the `cart-checkout` button)
+              - boilerplate-vue-frontend src/modules/cart/locales/en.json (`cart-page.button-checkout`) and the other locales
+      references:
+          - Directive 2011/83/EU Art. 8(2)
+      notes: >
+          The wording per language is the operator's to check with a lawyer; the demo ships
+          "Order with obligation to pay" in English and "Ordina con obbligo di pagamento" in Italian. See docs/use-the-shop/before-you-sell.md#the-checklist
+          (row "The order button").
+
+    - id: gpsr-product-fields
+      title: Product listings lack the manufacturer, responsible-person, identifier and warning fields
+      category: consumer-protection
+      responsibility: both
+      severity: medium
+      rule: >
+          The product has fields for the manufacturer (name, postal and electronic address), the EU
+          responsible person, the identifiers (type, batch or serial number), and the warnings and
+          safety information, and the listing shows them with the product picture. The content is
+          the seller's duty; the rule checks the fields exist and are shown.
+      applies_when: >
+          Applicable to a shop selling physical consumer products to EU buyers. Not applicable to
+          a shop selling only digital goods or services.
+      evidence:
+          backend:
+              - 'src/modules/products/openapi.yaml:627 (`sku`, the only identifier; the image is there too; no manufacturer, responsible-person or warning field)'
+          frontend:
+              - boilerplate-vue-frontend src/modules/products product detail view (what the listing shows)
+      references:
+          - Regulation (EU) 2023/988 Art. 19
+      notes: >
+          Open gap: the product model has an identifier (`sku`) and an image, and no manufacturer, responsible-person or warning field. The operator
+          carries the rest in the description until fields exist. See
+          docs/use-the-shop/before-you-sell.md#the-checklist (row "Product safety information").
+
 suggested_rules:
     - id: policy-material-change-reconsent
       title: No notice to existing accounts when the Terms or privacy notice change materially

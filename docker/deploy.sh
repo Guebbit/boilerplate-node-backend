@@ -9,6 +9,8 @@
 #   CONTAINER_ENGINE      podman (default) or docker; the same switch `npm run compose` uses
 #   DEPLOY_TIMEOUT        seconds to wait for a healthy stack (default 240)
 #   DEPLOY_KEEP           local `boilerplate-api:<sha>` images kept on the no-registry path (default 5)
+#   DEPLOY_COMPOSE_OVERLAY  a drill hook, never set on a server: one more compose file, layered last
+#                         (docker/deploy-drill.sh and docker/dependency-drill.sh label their containers with it)
 #   COMPOSE_PROFILES      read by compose, from the shell or `clients/<client>/.env`; `backup` among
 #                         them makes the deploy build and check the backup image too
 #
@@ -29,6 +31,7 @@ ENGINE="${CONTAINER_ENGINE:-podman}"
 # An explicit `-f` turns off the auto-load of `compose.override.yaml`, so the development stack can
 # never be layered onto a server.
 COMPOSE_FLAGS=(-f compose.yaml -f compose.production.yaml)
+if [ -n "${DEPLOY_COMPOSE_OVERLAY:-}" ]; then COMPOSE_FLAGS+=(-f "$DEPLOY_COMPOSE_OVERLAY"); fi
 TIMEOUT="${DEPLOY_TIMEOUT:-240}"
 KEEP="${DEPLOY_KEEP:-5}"
 IMAGE_REPO="boilerplate-api"

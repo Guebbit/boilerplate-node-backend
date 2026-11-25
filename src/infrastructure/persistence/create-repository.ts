@@ -327,10 +327,13 @@ export interface Repository<TDocument extends Document, TWire> {
      * runs on its own, outside any transaction.
      */
     deleteOne: (document: TDocument, session?: ClientSession) => Promise<void>;
-    /** Filter → count → page → normalize, per the declared search spec. Answers wire rows, not documents. */
+    /**
+     * Filter → count → page → normalize, per the declared search spec. Answers wire rows, not documents.
+     * `scope` is required: name whose rows are readable, or say {@link UNSCOPED}.
+     */
     search: (
-        filters?: object,
-        scope?: Record<string, unknown>,
+        filters: object | undefined,
+        scope: Record<string, unknown>,
         sort?: Record<string, 1 | -1>
     ) => Promise<PaginatedResult<TWire>>;
     /** Apply the model's transform to lean/aggregate output, producing this collection's wire shape. */
@@ -350,6 +353,22 @@ export type AppendOnlyLedger<TDocument extends Document, TWire> = Pick<
     Repository<TDocument, TWire>,
     'create' | 'search'
 >;
+
+/**
+ * Brand on {@link UNSCOPED}: it makes "every row" a named, greppable choice at the call site.
+ * A caller's own scope stays a plain `Record<string, unknown>`: an unrestricted caller's compiled
+ * scope is itself `{}`, meaning "this caller's scope happened to be unrestricted". `UNSCOPED`
+ * means "deliberately everyone".
+ */
+declare const unscopedBrand: unique symbol;
+
+/**
+ * "No restriction": the scope for a read that is meant to see every row (a staff-only list, a
+ * ledger). Pass it to `search()` instead of an empty object so review can see the choice.
+ */
+export const UNSCOPED: Readonly<Record<string, never>> & { readonly [unscopedBrand]: true } =
+    // `Object.freeze({})` carries no brand at runtime; the cast only names the type-level tag.
+    Object.freeze({}) as Readonly<Record<string, never>> & { readonly [unscopedBrand]: true };
 
 /**
  * A filter narrowed by an authorization scope: both must match. The scope alone when there is no
@@ -501,7 +520,7 @@ export function createRepository<TDocument extends Document, TWire>(
      */
     const search = async (
         filters: object = {},
-        scope: Record<string, unknown> = {},
+        scope: Record<string, unknown>,
         sort?: Record<string, 1 | -1>
     ): Promise<PaginatedResult<TWire>> => {
         const pagination = normalizePagination(filters);

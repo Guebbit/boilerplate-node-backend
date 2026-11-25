@@ -15,6 +15,7 @@ import { userRepository } from '../../repository';
  * that.
  */
 import { userModel as Users } from '@modules/users/model';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -152,7 +153,8 @@ describe('userRepository', () => {
                 await liveAndDeleted();
 
                 const { items } = await userRepository.search(
-                    deleted === undefined ? {} : { deleted }
+                    deleted === undefined ? {} : { deleted },
+                    UNSCOPED
                 );
 
                 expect(items.map(({ email }) => email).toSorted()).toEqual(emails);

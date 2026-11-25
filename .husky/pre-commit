@@ -52,7 +52,9 @@ npx lint-staged
 # is honoured) to a scratch folder, regenerates there and fails if anything changed. It names the
 # files; the fix is `npm run regenerate` and staging them.
 npm run check:generated
-npm run complete:light:gates
+# `SKIP_REGENERATE_CHECK=1` (this line only, never exported) makes `regenerate --check` inside the
+# gates a no-op: this hook regenerated at the top, so a third rebuild would verify nothing.
+SKIP_REGENERATE_CHECK=1 npm run complete:light:gates
 
 # Last, because it is the one step that starts `mongod`: every integration, contract or fuzz test
 # file this commit adds or changes, run by file. Light skips those layers, so a new one would

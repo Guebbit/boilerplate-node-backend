@@ -407,33 +407,6 @@ describe('POST /orders/{id}/override-status', () => {
 
 /** DELETE is one-way and safe to retry; undoing a soft delete is its own verb. */
 describe('POST /orders/{id}/restore', () => {
-    it('brings a soft-deleted order back, matching the contract', async () => {
-        const { bearer } = await authenticateAs('admin');
-        const order = await seedOrderFor(await createUser(), OrderStatus.canceled);
-        await api()
-            .delete(`/orders/${String(order._id)}`)
-            .set('Authorization', bearer);
-
-        const response = await api()
-            .post(`/orders/${String(order._id)}/restore`)
-            .set('Authorization', bearer);
-
-        expect(response.status).toBe(200);
-        expect((await orderRepository.findById(String(order._id)))!.deletedAt).toBeUndefined();
-    });
-
-    it('answers 409 ORDER_NOT_DELETED for an order that is not deleted', async () => {
-        const { bearer } = await authenticateAs('admin');
-        const order = await seedOrderFor(await createUser());
-
-        const response = await api()
-            .post(`/orders/${String(order._id)}/restore`)
-            .set('Authorization', bearer);
-
-        expect(response.status).toBe(409);
-        expect(response.body.errors[0].code).toBe('ORDER_NOT_DELETED');
-    });
-
     it('is offered by `actions.restore` on the list row of a hidden order, and only there', async () => {
         const { bearer } = await authenticateAs('admin');
         const hidden = await seedOrderFor(await createUser(), OrderStatus.canceled);

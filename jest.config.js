@@ -150,6 +150,7 @@ module.exports = {
      * the app as child processes, all over one Mongo (and Redis as the case needs), and a proxy in front of them,
      * so none of this file's setup applies.
      * `tests/broker` runs under `jest.config.broker.js`: it needs a real RabbitMQ and no database.
+     * `tests/storage` runs under `jest.config.storage.js`: it needs a real S3-compatible server and no database.
      * `src/modules/zammad/tests/real-zammad` runs under `jest.config.zammad.js`: it needs a booted Zammad.
      */
     testPathIgnorePatterns: [
@@ -158,6 +159,7 @@ module.exports = {
         '<rootDir>/.claude/worktrees/',
         '<rootDir>/tests/replicas/',
         '<rootDir>/tests/broker/',
+        '<rootDir>/tests/storage/',
         '<rootDir>/src/modules/[^/]+/tests/real-zammad/'
     ],
     modulePathIgnorePatterns: ['<rootDir>/tmp/', '<rootDir>/.claude/worktrees/'],

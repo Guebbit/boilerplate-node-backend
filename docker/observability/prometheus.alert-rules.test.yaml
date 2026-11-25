@@ -346,17 +346,17 @@ tests:
                       description: reap:orders has not recorded a success in more than twice its expected daily interval — see docker/crontab and docs/reference/ops.md#scheduled-jobs.
     - interval: 1m
       input_series:
-          - series: http_request_duration_milliseconds_bucket{route="a",le="100"}
+          - series: http_request_duration_seconds_bucket{route="a",le="0.1"}
             values: '0x20'
-          - series: http_request_duration_milliseconds_bucket{route="a",le="5000"}
+          - series: http_request_duration_seconds_bucket{route="a",le="5"}
             values: 0+100x20
-          - series: http_request_duration_milliseconds_bucket{route="a",le="+Inf"}
+          - series: http_request_duration_seconds_bucket{route="a",le="+Inf"}
             values: 0+100x20
-          - series: http_request_duration_milliseconds_bucket{route="b",le="100"}
+          - series: http_request_duration_seconds_bucket{route="b",le="0.1"}
             values: '0x20'
-          - series: http_request_duration_milliseconds_bucket{route="b",le="5000"}
+          - series: http_request_duration_seconds_bucket{route="b",le="5"}
             values: 0+100x20
-          - series: http_request_duration_milliseconds_bucket{route="b",le="+Inf"}
+          - series: http_request_duration_seconds_bucket{route="b",le="+Inf"}
             values: 0+100x20
       alert_rule_test:
           - eval_time: 15m
@@ -369,11 +369,11 @@ tests:
                       description: The 95th-percentile request duration has exceeded 2 000 ms for 5 minutes.
     - interval: 1m
       input_series:
-          - series: http_request_duration_milliseconds_bucket{route="a",le="100"}
+          - series: http_request_duration_seconds_bucket{route="a",le="0.1"}
             values: 0+100x20
-          - series: http_request_duration_milliseconds_bucket{route="a",le="5000"}
+          - series: http_request_duration_seconds_bucket{route="a",le="5"}
             values: 0+100x20
-          - series: http_request_duration_milliseconds_bucket{route="a",le="+Inf"}
+          - series: http_request_duration_seconds_bucket{route="a",le="+Inf"}
             values: 0+100x20
       alert_rule_test:
           - eval_time: 15m

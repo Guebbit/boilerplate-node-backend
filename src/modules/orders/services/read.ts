@@ -35,23 +35,19 @@ import { parseOrderNumber } from './order-numbering';
  */
 export const withFulfillmentFilter = (
     request: SearchOrdersRequest,
-    scope: Record<string, unknown> | undefined
-): [SearchOrdersRequest, Record<string, unknown> | undefined] => {
+    scope: Record<string, unknown>
+): [SearchOrdersRequest, Record<string, unknown>] => {
     const { fulfillmentStatus, orderNumber, ...rest } = request;
     const canonical = orderNumber === undefined ? undefined : parseOrderNumber(orderNumber);
     const conditions = [
-        ...(scope ? [scope] : []),
+        scope,
         ...(fulfillmentStatus ? [fulfillmentStatusFilter(fulfillmentStatus)] : []),
         // `$in: []` matches no row: the page for a quoted number that cannot be one.
         ...(orderNumber !== undefined && canonical === undefined ? [{ _id: { $in: [] } }] : [])
     ];
     return [
         canonical === undefined ? rest : { ...rest, orderNumber: canonical },
-        conditions.length === 0
-            ? undefined
-            : conditions.length === 1
-              ? conditions[0]
-              : { $and: conditions }
+        conditions.length === 1 ? scope : { $and: conditions }
     ];
 };
 
@@ -63,7 +59,7 @@ export const withFulfillmentFilter = (
  */
 export const search = (
     search: SearchOrdersRequest = {},
-    scope?: Record<string, unknown>,
+    scope: Record<string, unknown>,
     context?: CallerContext
 ): Promise<{
     items: ExportOrder[];

@@ -12,7 +12,8 @@
 
 import path from 'node:path';
 import { ConfigError, defineConfig } from '@infrastructure/config/define';
-import { choice, csv, email, flag, int, text } from '@infrastructure/config/fields';
+import { choice, csv, email, flag, int, secret, text } from '@infrastructure/config/fields';
+import type { Environment } from '@infrastructure/config/store';
 import { sharedDefaults } from '@infrastructure/config/defaults.generated';
 
 /**
@@ -113,6 +114,18 @@ export const redisConfig = defineConfig({
     }
 });
 
+/** Where promoted images live: the machine's own disk, or an S3-compatible bucket. */
+const MEDIA_DRIVERS = ['local', 's3'] as const;
+
+/**
+ * Whether the S3 settings are not needed: any driver but `s3`. Reads the raw selector the way its
+ * own `choice` field does (trimmed, lower-cased) — an unset one is `local`.
+ *
+ * @param environment - the environment being judged at boot
+ */
+const keepsMediaLocal = (environment: Environment): boolean =>
+    (environment.NODE_MEDIA_DRIVER?.trim().toLowerCase() ?? 'local') !== 's3';
+
 /** Image processing limits and where uploads land. */
 export const imageConfig = defineConfig({
     name: 'images',
@@ -128,7 +141,19 @@ export const imageConfig = defineConfig({
             default: sharedDefaults.images.quarantineRetentionHours,
             min: 1
         }),
-        NODE_QUARANTINE_PATH: text({ default: path.join('tmp', 'quarantine') })
+        NODE_QUARANTINE_PATH: text({ default: path.join('tmp', 'quarantine') }),
+        NODE_MEDIA_DRIVER: choice(MEDIA_DRIVERS, { default: 'local' }),
+        // The S3 settings below are read only when NODE_MEDIA_DRIVER=s3, and then all but the
+        // bucket and region must be set: a boot without them refuses rather than failing at the
+        // first upload.
+        NODE_MEDIA_S3_ENDPOINT: text({ required: { minLength: 1, skipWhen: keepsMediaLocal } }),
+        NODE_MEDIA_S3_BUCKET: text({ default: 'media' }),
+        // Garage's own default region name; any S3 server that ignores the region accepts it.
+        NODE_MEDIA_S3_REGION: text({ default: 'garage' }),
+        NODE_MEDIA_S3_ACCESS_KEY_ID: text({
+            required: { minLength: 1, skipWhen: keepsMediaLocal }
+        }),
+        NODE_MEDIA_S3_SECRET_ACCESS_KEY: secret({ minLength: 1, skipWhen: keepsMediaLocal })
     }
 });
 

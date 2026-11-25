@@ -12,6 +12,7 @@ import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
 import { asAdmin, asCustomer, callerContextAs } from '@tests/callers';
 import { orderService } from '../../services';
 import { orderModel } from '../../model';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -26,7 +27,7 @@ const orderNumbered = async (orderNumber: string, email: string) => {
 
 /** The ids a staff search by this quoted number answers. */
 const found = (orderNumber: string): Promise<string[]> =>
-    orderService.search({ orderNumber }, {}).then(({ items }) => items.map(({ id }) => id));
+    orderService.search({ orderNumber }, UNSCOPED).then(({ items }) => items.map(({ id }) => id));
 
 describe('the orderNumber filter', () => {
     it.each(['1999-000041', '#1999-000041', ' 1999-41 ', '#1999-41'])(

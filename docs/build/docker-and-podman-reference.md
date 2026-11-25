@@ -50,6 +50,12 @@ another host): `init` (a one-shot that creates the repositories folder), `rest` 
 
 All of them run read-only, with every capability dropped, as uid 1000.
 
+### Browser telemetry (production, opt-in)
+
+| Container    | Profile | Role                                                                                                                                | Read next                                                                    |
+| ------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `alloy-faro` | `faro`  | Alloy's Faro receiver for the frontend: logs only, to the `monitoring` profile's Loki. One port, on the loopback, behind your proxy | [Browser telemetry](../operate/first-deploy-monitoring.md#browser-telemetry) |
+
 ### Observability stack
 
 Behind the `observability` profile: start it with `--profile observability` or `npm run compose:up:full`.

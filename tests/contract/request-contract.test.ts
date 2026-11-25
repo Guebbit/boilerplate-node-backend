@@ -35,6 +35,7 @@ import * as zodSchemas from '@api/schemas.zod';
 import { givenLocale } from '@modules/locales/tests/factories';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { MODULES_ROOT, isDeployed } from '@tests/paths';
 
 setupTestDb();
@@ -117,17 +118,23 @@ const QUERY_FIXTURES: Partial<Record<string, QueryFixture>> = {
         request: adminQuery('/orders/ffffffffffffffffffffffff/timeline')
     },
     'GET /returns': { request: adminQuery('/returns') },
-    'GET /returns/options': { request: adminQuery('/returns/options') },
+    'GET /returns/options': { request: adminQueryWith('/returns/options', `orderId=${OBJECT_ID}`) },
     'GET /inventory/movements': { request: adminQuery('/inventory/movements') },
     'GET /delivery/fulfillment-orders': { request: adminQuery('/delivery/fulfillment-orders') },
     'GET /delivery/fulfillment-orders/summary': {
         request: adminQuery('/delivery/fulfillment-orders/summary')
     },
     'GET /delivery/fulfillment-orders/release-date-impact': {
-        request: adminQuery('/delivery/fulfillment-orders/release-date-impact')
+        request: adminQueryWith(
+            '/delivery/fulfillment-orders/release-date-impact',
+            `productId=${OBJECT_ID}`
+        )
     },
     'GET /delivery/fulfillment-orders/restock-date-impact': {
-        request: adminQuery('/delivery/fulfillment-orders/restock-date-impact')
+        request: adminQueryWith(
+            '/delivery/fulfillment-orders/restock-date-impact',
+            `productId=${OBJECT_ID}`
+        )
     },
     'GET /webhooks/deliveries': { request: adminQuery('/webhooks/deliveries') },
     'GET /products': { request: adminQuery('/products') },
@@ -249,6 +256,51 @@ describe('invalid query parameters (contract-derived)', () => {
             expect(response.status).toBe(422);
         }
     );
+
+    /**
+     * Routes that answer a stray query parameter with a success until their card is decided:
+     * the `F-252-<n>` id each. Each is pinned at 200 instead of 422, and keeps its control.
+     */
+    const ACCEPTS_STRAY_QUERY: Record<string, string> = {
+        // F-252-1: the list answers 200 to `bogus=1` although it parses its own query schema.
+        'GET /purchase-holds': 'F-252-1'
+    };
+
+    /** Every operation the deployed modules declare: a `demo:remove` checkout lacks some reads. */
+    const OPERATION_KEYS = new Set(
+        listOperations().map((operation) => `${operation.method.toUpperCase()} ${operation.path}`)
+    );
+
+    /**
+     * A stray parameter is a 422, not a silent no-op that returns everything as though a filter
+     * had been honoured. The control (the same request without it is not refused) keeps the 422
+     * earned by the parameter and not by a route that refuses everything. Only routes with a
+     * QUERY_FIXTURES entry are covered. One request per test: each authenticates its own caller.
+     */
+    describe.each(Object.keys(QUERY_FIXTURES).filter((key) => OPERATION_KEYS.has(key)))(
+        '%s',
+        (key) => {
+            // An excluded route is pinned at 200, so fixing it fails this test and forces its entry out.
+            if (key in ACCEPTS_STRAY_QUERY)
+                it(`still answers a stray parameter with 200 until ${ACCEPTS_STRAY_QUERY[key]} is decided`, async () => {
+                    const response = await QUERY_FIXTURES[key]!.request('bogus=1');
+
+                    expect(response.status).toBe(200);
+                });
+            else
+                it('refuses an undeclared query parameter with 422', async () => {
+                    const response = await QUERY_FIXTURES[key]!.request('bogus=1');
+
+                    expect(response.status).toBe(422);
+                });
+
+            it('does not refuse the same request without it', async () => {
+                const response = await QUERY_FIXTURES[key]!.request('');
+
+                expect(response.status).not.toBe(422);
+            });
+        }
+    );
 });
 
 /**
@@ -263,12 +315,60 @@ describe('invalid query parameters (contract-derived)', () => {
 
 /** The operations whose relinked legal body must be answered with a 2xx, not just not refused. */
 const STRICT_2XX = new Set([
-    ...idsOwnedBy('users', ['createUser']),
-    ...idsOwnedBy('products', ['createProduct']),
-    ...idsOwnedBy('orders', ['createOrder']),
-    ...idsOwnedBy('cart', ['addCartItem']),
-    ...idsOwnedBy('tasks', ['createContactTask']),
-    ...idsOwnedBy('account', ['signup'])
+    ...idsOwnedBy('account', [
+        'changePassword',
+        'checkPasswordBreached',
+        'reauth',
+        'replaceAccount',
+        'requestEmailChange',
+        'requestPasswordReset',
+        'setupTwoFactorMethod',
+        'signup',
+        'updateAccount'
+    ]),
+    ...idsOwnedBy('addresses', ['createAddress', 'replaceAddress', 'updateAddress']),
+    ...idsOwnedBy('analytics', ['createAnalyticsEvent']),
+    ...idsOwnedBy('api-keys', ['createApiKey']),
+    ...idsOwnedBy('cart', ['addCartItem', 'mergeCart']),
+    ...idsOwnedBy('example', [
+        'createExample',
+        'replaceExampleById',
+        'searchExamples',
+        'updateExampleById'
+    ]),
+    ...idsOwnedBy('inventory', ['adjustStock', 'receiveStock', 'updateInventoryLevel']),
+    ...idsOwnedBy('locales', ['replaceEntityTranslations', 'updateEntityTranslations']),
+    ...idsOwnedBy('orders', [
+        'addOrderNote',
+        'cancelOrderById',
+        'correctOrderBillingAddress',
+        'createOrder',
+        'replaceOrderById',
+        'searchOrders',
+        'updateOrderById'
+    ]),
+    ...idsOwnedBy('payments', [
+        'confirmPayment',
+        'createPayment',
+        'recordOrderPayment',
+        'searchPayments'
+    ]),
+    ...idsOwnedBy('products', [
+        'createProduct',
+        'replaceProductById',
+        'searchProducts',
+        'updateProductById'
+    ]),
+    ...idsOwnedBy('tasks', ['createContactTask', 'searchTasks']),
+    ...idsOwnedBy('users', [
+        'assignUserRole',
+        'createUser',
+        'replaceUserById',
+        'searchUsers',
+        'updateUserById'
+    ]),
+    ...idsOwnedBy('webhooks', ['createWebhookSubscription']),
+    ...idsOwnedBy('wishlist', ['createWishlistItem'])
 ]);
 
 /** Every POST/PUT/PATCH with a JSON body. */
@@ -424,7 +524,12 @@ const FIELD_OVERRIDES: Record<string, Record<string, FieldOverride>> = {
          * `otp` is optional and only legal for an account with a second factor armed; the generated
          * account has none, so the legal body leaves it out (it is a 422, not a schema refusal).
          */
-        reauth: { password: () => PLAIN_PASSWORD, otp: () => undefined }
+        reauth: { password: () => PLAIN_PASSWORD, otp: () => undefined },
+        /**
+         * The guess budget is keyed on the challenge (5 per challenge, on purpose, see
+         * `setup-environment.ts`); the generated one is the same every call, so each case gets its own.
+         */
+        loginTwoFactor: { challenge: () => randomUUID() }
     }),
     ...ownedBy('api-keys', { createApiKey: { permissions: () => ['read:User'] } }),
     // An event name is legal only if the catalogue lists it, which the schema cannot say: `*` always is.
@@ -433,6 +538,22 @@ const FIELD_OVERRIDES: Record<string, Record<string, FieldOverride>> = {
         replaceWebhookSubscription: { eventTypes: () => ['*'] },
         updateWebhookSubscription: { eventTypes: () => ['*'] }
     })
+};
+
+/**
+ * The rows an operation's `FIELD_OVERRIDES` read from the world, when its path names none of them
+ * (`POST /orders` names no order, yet its body carries a product and a buyer).
+ */
+const ROWS_THE_BODY_NAMES: Record<string, string[]> = {
+    ...ownedBy('orders', {
+        createOrder: ['userId', 'productId'],
+        searchOrders: ['userId', 'productId']
+    }),
+    ...ownedBy('cart', { addCartItem: ['productId'] }),
+    ...ownedBy('wishlist', { createWishlistItem: ['productId'] }),
+    ...ownedBy('stock-alerts', { createStockAlert: ['productId'] }),
+    ...ownedBy('payments', { createPayment: ['orderId'] }),
+    ...ownedBy('returns', { createReturn: ['orderId', 'productId'] })
 };
 
 /** A legal translations body: one language besides the default, with one field. */
@@ -480,7 +601,11 @@ const sendWrite = async (
     skipField?: string
 ): Promise<Response> => {
     const { user, bearer } = await authenticateAs(roleReaching(operation));
-    const world = await seedWorld(user);
+    const world = await seedWorld(
+        user,
+        operation.path,
+        ROWS_THE_BODY_NAMES[operation.operationId ?? '']
+    );
     const payload = { ...body };
     for (const [field, override] of Object.entries(
         FIELD_OVERRIDES[operation.operationId ?? ''] ?? {}
@@ -665,7 +790,7 @@ describe('every operation that requires an Idempotency-Key (contract-derived)', 
             '$label refuses a request without the key as 400 IDEMPOTENCY_KEY_REQUIRED',
             async ({ operation }) => {
                 const { user, bearer } = await authenticateAs(roleReaching(operation));
-                const world = await seedWorld(user);
+                const world = await seedWorld(user, operation.path);
 
                 const response = await api()
                     [operation.method](buildUrl(operation, world))
