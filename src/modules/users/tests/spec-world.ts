@@ -15,5 +15,6 @@ export const specWorld: SpecWorldContribution = {
         createUser({ email: 'fuzz-target@example.com', username: 'fuzz-target' }).then((user) =>
             String(user._id)
         ),
+    parameters: ['userId'],
     pathPrefixes: [/^\/users\//]
 };
