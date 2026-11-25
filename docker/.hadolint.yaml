@@ -1,0 +1,15 @@
+# hadolint (Dockerfile linter) for docker/Dockerfile and docker/Dockerfile.backup, run by the
+# `hadolint` job of ci.yml. A rule is ignored here only with the reason it does not apply, so a
+# NEW finding fails the job. A known finding that is not fixed yet is ignored on its own line with
+# `# hadolint ignore=<rule>` in the Dockerfile, citing its card.
+# https://github.com/hadolint/hadolint#configure
+ignored:
+    # Pin versions in `apt-get install`. Packages are left unpinned on purpose, so each build picks
+    # up the distro's current security fixes (`APK_REFRESH`, a weekly cache key); the distros drop
+    # superseded versions, so a pinned package would stop building.
+    - DL3008
+    # The same, for `apk add`.
+    - DL3018
+    # Non-numeric user (`USER node`, `USER backupjob`). Both are fixed users of the image at uid
+    # 1000; a numeric id would hide which user it is.
+    - DL3066

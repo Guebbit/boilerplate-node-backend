@@ -181,17 +181,32 @@ Why that is acceptable here, and the two conditions that would change it:
 The alternative — dropping `@stoplight/prism-cli` — closes all six at the cost of `test:prism`. Weighed and declined: the smoke test catches
 a spec whose examples do not satisfy its own schema, which no other check here does.
 
+## CI linters
+
+Three static linters, none an npm dependency, so none is in `scripts/docs/dependency-groups.ts`. Each is one
+static binary: it reads files, opens no network connection of its own and installs nothing. The user approved
+the first two on 2026-11-25.
+
+| Tool                                                          | Where it runs                                                          | Why this one                                                                                                                                                                          | Vetted                                                                                                                                                                                       |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [hadolint](https://github.com/hadolint/hadolint) v2.15.1      | `hadolint` job of `ci.yml`, over both Dockerfiles                      | The Dockerfile linter everyone uses (GPL-3.0, a standalone tool, nothing of it ships in an image). Parses the Dockerfile and runs ShellCheck over each `RUN`.                         | Release of 2026-07-31. The pinned sha256 is the one in the release's own `checksums.sha256`. Rules we skip: `docker/.hadolint.yaml`                                                          |
+| [kube-linter](https://github.com/stackrox/kube-linter) v0.8.3 | `kube-linter` job of `ci.yml`, over `k8s/base` and `k8s/overlays/kind` | Static, no cluster, reads a Kustomize directory directly. Smaller than kubescape, which scans clusters as well as files; this check needs only files. Apache-2.0, StackRox (Red Hat). | Release of 2026-03-10. It publishes no checksum file: the pinned sha256 is the digest GitHub shows for the asset (a sigstore bundle sits beside it). Checks we skip: `k8s/.kube-linter.yaml` |
+| [actionlint](https://github.com/rhysd/actionlint) v1.7.12     | By hand, over the workflows a change touches. Not in CI                | Checks workflow syntax, expressions and shell steps, which no other tool here does. MIT.                                                                                              | Release of 2026-03-30. Fetched with its `actionlint_1.7.12_checksums.txt` (sha256 matched) and run from a scratch directory, never installed.                                                |
+
+A pin is the version plus the sha256, bumped together after reading the release's notes. Neither CI binary is a
+Dependabot-watched action, so both are in the weekly `pending-updates` issue (next section).
+
 ## Pending updates
 
 Dependabot moves a package or an image tag. It does not see a version written in an `ARG`, an `env:` entry
 or a shell variable, and it never reads a workflow's `container:` image. Two things close that gap, with no
 tool beyond Dependabot and `gh`:
 
-| What                                                           | How it is watched                                                                                                                                                                                                                   |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Every image a CI service container or a test starts            | Read from the compose files (`images` job of `ci.yml`, `tests/support/compose-image.ts`; `boilerplate-vue-frontend/.github/workflows/e2e-live.yml` reads the backend's compose). Dependabot's `docker-compose` entry watches those. |
-| restic, supercronic, mongo-tools, kind, kubectl, Envoy Gateway | The weekly `pending-updates` workflow compares each pin with its upstream release.                                                                                                                                                  |
-| The frontend's `cypress/included` image                        | The same workflow (`boilerplate-vue-frontend/.github/workflows/lighthouse.yml` and `boilerplate-vue-frontend/.github/workflows/visual.yml`).                                                                                        |
+| What                                                                                  | How it is watched                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every image a CI service container or a test starts                                   | Read from the compose files (`images` job of `ci.yml`, `tests/support/compose-image.ts`; `boilerplate-vue-frontend/.github/workflows/e2e-live.yml` reads the backend's compose). Dependabot's `docker-compose` entry watches those. |
+| restic, supercronic, mongo-tools, kind, kubectl, Envoy Gateway, hadolint, kube-linter | The weekly `pending-updates` workflow compares each pin with its upstream release.                                                                                                                                                  |
+| The frontend's `cypress/included` image                                               | The same workflow (`boilerplate-vue-frontend/.github/workflows/lighthouse.yml` and `boilerplate-vue-frontend/.github/workflows/visual.yml`).                                                                                        |
 
 The workflow keeps **one** issue, labelled `pending-updates`, in this repository. It lists the open Dependabot
 pull requests of both repositories and the binaries that are behind, with the release date. It is rewritten

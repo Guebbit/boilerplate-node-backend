@@ -1304,6 +1304,66 @@ jobs:
             - name: Measure the scaffolder
               run: npm run measure:scaffold
 
+    hadolint:
+        # Lints the two Dockerfiles we ship. The binary is downloaded at a pinned version and checked
+        # against the sha below before it runs (as `k8s-rig.yml` does for kind). A new release: bump
+        # both lines, from the release's own `checksums.sha256`, after reading its notes. The weekly
+        # `pending-updates` issue says when one is out. Rules we do not follow, with why:
+        # `docker/.hadolint.yaml`. https://github.com/hadolint/hadolint/releases
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: read
+        env:
+            HADOLINT_VERSION: v2.15.1
+            HADOLINT_SHA256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Install hadolint
+              run: |
+                  curl -fsSL -o hadolint "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-linux-x86_64"
+                  echo "${HADOLINT_SHA256}  hadolint" | sha256sum --check --strict
+                  sudo install -m 0755 hadolint /usr/local/bin/
+
+            # Exits 1 on any finding the config does not ignore.
+            - name: Lint the Dockerfiles
+              run: hadolint --config docker/.hadolint.yaml docker/Dockerfile docker/Dockerfile.backup
+
+    kube-linter:
+        # Lints the Kubernetes manifests: `k8s/base` and the kind overlay (which adds the Gateway
+        # component), each built by Kustomize first. Pinned and checked like `hadolint` above; kube-linter
+        # publishes no checksum file, so the sha is the digest GitHub shows for the release asset.
+        # Checks we do not follow, with why: `k8s/.kube-linter.yaml`. https://github.com/stackrox/kube-linter/releases
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: read
+        env:
+            KUBE_LINTER_VERSION: v0.8.3
+            KUBE_LINTER_SHA256: 618d299a3e2839c8ca9d86fce0db617be0fba41f0fecbbbfb7fbf1c04299fae1
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Install kube-linter
+              run: |
+                  curl -fsSL -o kube-linter "https://github.com/stackrox/kube-linter/releases/download/${KUBE_LINTER_VERSION}/kube-linter-linux"
+                  echo "${KUBE_LINTER_SHA256}  kube-linter" | sha256sum --check --strict
+                  sudo install -m 0755 kube-linter /usr/local/bin/
+
+            # A directory with a `kustomization.yaml` is built first, so this reads what `kubectl apply -k` would apply.
+            # Exits 1 on any finding the config does not exclude.
+            - name: Lint the manifests
+              run: |
+                  kube-linter lint --config k8s/.kube-linter.yaml k8s/base
+                  kube-linter lint --config k8s/.kube-linter.yaml k8s/overlays/kind
+
     ci:
         # Single status check to require in branch protection, so adding/renaming
         # jobs above doesn't require updating the required-checks list every time.
@@ -1330,6 +1390,8 @@ jobs:
             - test-contract
             - test-contract-cookie
             - container-gate
+            - hadolint
+            - kube-linter
             - resolve-frontend
             - frontend-e2e
             # `boot`, `backup-drill`, `deploy-drill`, `zammad`, `publish-image`, `audit` and (until its first

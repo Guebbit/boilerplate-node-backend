@@ -1,0 +1,14 @@
+# kube-linter (manifest linter) for k8s/base and k8s/overlays/kind, run by the `kube-linter` job of
+# ci.yml. Default checks are on; one is listed here only with the reason it does not apply, so a NEW
+# finding fails the job. A known finding that is not fixed yet is ignored on its own object with an
+# `ignore-check.kube-linter.io/<check>` annotation, citing its card.
+# https://docs.kubelinter.io/#/configuring-kubelinter
+checks:
+    exclude:
+        # `app` runs 3 replicas with no pod anti-affinity. The shipped target is ONE host (one node
+        # for kind, one machine in production), where an anti-affinity rule would only make replicas
+        # unschedulable. Revisit when a multi-node target exists.
+        - no-anti-affinity
+        # The `setup` and `mongo-init` Jobs are waited on by name (`kubectl wait job/setup` in
+        # k8s/rig.sh); a TTL could delete them before the wait reads the result.
+        - job-ttl-seconds-after-finished

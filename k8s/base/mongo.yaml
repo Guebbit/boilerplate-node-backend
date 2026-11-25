@@ -99,6 +99,11 @@ apiVersion: batch/v1
 kind: Job
 metadata:
     name: mongo-init
+    # F-258-2: this Job sets no CPU request and no memory limit; the app and workers set theirs.
+    # Ignored on this object only, so another unsized container still fails kube-linter.
+    annotations:
+        ignore-check.kube-linter.io/unset-cpu-requirements: 'F-258-2, no CPU request yet'
+        ignore-check.kube-linter.io/unset-memory-requirements: 'F-258-2, no memory limit yet'
 spec:
     backoffLimit: 6
     template:
