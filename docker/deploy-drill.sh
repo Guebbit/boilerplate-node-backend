@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end proof of docker/deploy.sh on the real production compose file, with a throwaway client:
-#   1. deploy the image built here: healthy, `/livez` answers, the log records it
+#   1. deploy an image built here under a name of its own: healthy, `/livez` answers, the log records it
 #   2. deploy a broken image (the same image with a CMD that exits): refused, and the first image
 #      is running again ("auto-rollback" in the log, exit 1)
 #   3. deploy a second good image, then `--rollback`: the first image runs again ("rollback")
@@ -8,13 +8,16 @@
 # its Prometheus scrape behind the token, and the `worker-heavy` is the one consumer of the image queue.
 # The client has generated secrets and lives under `clients/` (gitignored); the stack, its volumes,
 # the drill images and the client directory are all removed at the end, whatever happened.
+# Every container carries `crew=boilerplate` (CLAUDE.md § Containers), from the overlay deploy.sh layers on.
 # Run it: `npm run deploy:drill`. Docs: docs/operate/deploy-and-rollback.md#the-drill
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 ENGINE="${CONTAINER_ENGINE:-podman}"
-CLIENT="deploydrill$$"
+# shellcheck source=docker/drill-lib.sh
+. docker/drill-lib.sh
+CLIENT="boilerplate-deploy-drill-$$"
 PORT="${DEPLOY_DRILL_PORT:-3996}"
 DIR="clients/$CLIENT"
 TMP="$(mktemp -d)"
@@ -33,9 +36,9 @@ cleanup() {
     if [ -n "${DEPLOY_DRILL_KEEP:-}" ]; then echo "kept: client $CLIENT, tmp $TMP"; return; fi
     COMPOSE_PROJECT_NAME="$CLIENT" APP_IMAGE=unused \
         $ENGINE compose --env-file "$DIR/.env" -f compose.yaml -f compose.production.yaml down -v --remove-orphans >/dev/null 2>&1 || true
-    $ENGINE ps -aq --filter "label=com.docker.compose.project=$CLIENT" | xargs -r $ENGINE rm -f >/dev/null 2>&1 || true
+    drill_remove_project "$CLIENT"
     for tag in "${DRILL_TAGS[@]:-}"; do [ -n "$tag" ] && $ENGINE rmi -f "$tag" >/dev/null 2>&1 || true; done
-    rm -rf "$DIR" "$TMP"
+    rm -rf "$TMP"
     if [ "$code" -eq 0 ] && [ "$PASS" -eq 1 ]; then echo "DEPLOY DRILL PASSED"; else echo "DEPLOY DRILL DID NOT PASS (exit $code)" >&2; fi
     exit "$code"
 }
@@ -45,15 +48,13 @@ trap cleanup EXIT
 # Runs docker/deploy.sh and keeps its exit code in $deploy_code instead of aborting the drill.
 deploy() {
     set +e
-    docker/deploy.sh "$CLIENT" "$@"
+    DEPLOY_COMPOSE_OVERLAY="$TMP/labels.yaml" docker/deploy.sh "$CLIENT" "$@"
     deploy_code=$?
     set -e
 }
 
 # The id of a service's container in the drill stack.
-container_of() {
-    $ENGINE ps -aq --filter "label=com.docker.compose.project=$CLIENT" --filter "label=com.docker.compose.service=$1" | head -n 1
-}
+container_of() { drill_container_of "$CLIENT" "$1"; }
 
 # The image the running `app` was created from.
 running_image() { $ENGINE inspect --format '{{.Config.Image}}' "$(container_of app)"; }
@@ -126,51 +127,22 @@ derive() {
 
 step "a throwaway client with generated secrets"
 if curl -fsS "http://127.0.0.1:$PORT/livez" >/dev/null 2>&1; then die "port $PORT is already in use"; fi
-mkdir -p -m 0700 "$DIR/secrets"
-for name in mongo_root_password mongo_app_password mongo_backup_password restic_password \
-    redis_password limits_password rabbitmq_password token_access token_refresh totp_encryption_key \
-    pii_encryption_key webhook_secret_encryption_key pseudonym_key metrics_token device_cookie_secret \
-    smtp_password zammad_postgres_password zammad_postgres_superuser_password; do
-    openssl rand -hex 32 >"$DIR/secrets/$name"
-    chmod 0644 "$DIR/secrets/$name"
-done
-: >"$DIR/secrets/restic_repository_env"
-# The integration secrets are optional: an empty file is unset.
-for name in payment_webhook_secret oauth_google_client_secret oauth_github_client_secret \
-    antibot_altcha_secret antibot_turnstile_secret posthog_personal_api_key \
-    alert_webhook_url alert_heartbeat_token alert_ntfy_url alert_ntfy_token alert_telegram_bot_token \
-    alert_pushover_user_key alert_pushover_token backup_heartbeat_token zammad_api_token; do
-    : >"$DIR/secrets/$name"
-done
-cat >"$DIR/.env" <<E
-COMPOSE_PROFILES=bundled
-NODE_PORT=$PORT
-NODE_URL=https://api.example.com
-NODE_FRONTEND_URL=https://shop.example.com
-NODE_CORS_ORIGIN=https://shop.example.com
-NODE_SMTP_HOST=smtp.invalid
-NODE_SMTP_USER=drill@example.com
-NODE_SMTP_SENDER="Drill <drill@example.com>"
-NODE_LEGAL_COUNTRY=IT
-NODE_SHOP_TIMEZONE=Europe/Rome
-NODE_LEGAL_NAME=Deploy Drill S.r.l.
-NODE_LEGAL_STREET=Via Roma 1
-NODE_LEGAL_CITY=Bologna
-NODE_LEGAL_ZIP=40121
-NODE_SUPPORT_EMAIL=support@example.com
-NODE_LEGAL_PHONE=+39 051 555 0100
-NODE_VAT_RATE_DEFAULT=0.22
-NODE_VAT_RATE_REDUCED=0.10
-E
+drill_make_client "$CLIENT" "$PORT" smtp.invalid 587
+drill_overlay "$CLIENT" "$TMP/labels.yaml"
 
 step "deploy 1: build the image here and start the stack"
-deploy
-[ "$deploy_code" -eq 0 ] || die "the first deploy exited $deploy_code"
-read -r _ _ FIRST_IMAGE <<<"$(tail -n 1 "$DIR/deploys.log")"
+# Built and named here, never left to deploy.sh: its own tag is the git sha, which another stack on this
+# machine may use, and a deploy with no image prunes every other local boilerplate-api tag.
+FIRST_IMAGE="boilerplate-api:deploy-drill-$$"
 DRILL_TAGS+=("$FIRST_IMAGE")
+COMPOSE_PROJECT_NAME="$CLIENT" APP_IMAGE="$FIRST_IMAGE" \
+    $ENGINE compose --env-file "$DIR/.env" -f compose.yaml -f compose.production.yaml build app
+deploy "$FIRST_IMAGE"
+[ "$deploy_code" -eq 0 ] || die "the first deploy exited $deploy_code"
 assert_log_tail deploy "${FIRST_IMAGE##*:}"
 assert_running "${FIRST_IMAGE##*:}"
 assert_alive
+drill_assert_labelled "$CLIENT" || die "a container of the stack has no crew=boilerplate label"
 assert_worker_consuming
 assert_heavy_worker_consuming
 assert_worker_scrape
@@ -191,19 +163,19 @@ for service in app worker worker-heavy cron setup; do
 done
 
 step "deploy 2: an image that exits at once is refused and the first one comes back"
-derive boilerplate-api:drill-broken 'CMD ["node", "-e", "process.exit(1)"]'
-deploy boilerplate-api:drill-broken
+derive "boilerplate-api:drill-broken-$$" 'CMD ["node", "-e", "process.exit(1)"]'
+deploy "boilerplate-api:drill-broken-$$"
 [ "$deploy_code" -eq 1 ] || die "the broken deploy exited $deploy_code, expected 1"
 assert_log_tail auto-rollback "${FIRST_IMAGE##*:}"
 assert_running "${FIRST_IMAGE##*:}"
 assert_alive
 
 step "deploy 3: a second good image"
-derive boilerplate-api:drill-second 'ENV DEPLOY_DRILL=second'
-deploy boilerplate-api:drill-second
+derive "boilerplate-api:drill-second-$$" 'ENV DEPLOY_DRILL=second'
+deploy "boilerplate-api:drill-second-$$"
 [ "$deploy_code" -eq 0 ] || die "the second deploy exited $deploy_code"
-assert_log_tail deploy drill-second
-assert_running drill-second
+assert_log_tail deploy "drill-second-$$"
+assert_running "drill-second-$$"
 assert_alive
 
 step "--rollback: back to the first image, without running setup"
