@@ -446,12 +446,16 @@ const violationsForField = (fieldSchema: ZodType): { violation: string; value: u
     return violations;
 };
 
+/** A body key no schema declares, used by the "unknown key" case of {@link invalidPayloads}. */
+const UNKNOWN_KEY = 'undeclaredKey';
+
 /**
  * Builds one payload per constraint violated: each is otherwise `validPayload(schema)`, with
  * exactly one field mutated — missing (for a required field) or out of bounds / wrong format
- * (for a field carrying a min/max/format constraint). Object schemas are supported, and a union of
- * them (a tagged body, like `POST /account/reauth`'s) is walked branch by branch; every `*Body`
- * export in `api.generated/schemas.zod.ts` is one of the two.
+ * (for a field carrying a min/max/format constraint) — plus one carrying a key the schema does not
+ * declare. Object schemas are supported, and a union of them (a tagged body, like
+ * `POST /account/reauth`'s) is walked branch by branch; every `*Body` export in
+ * `api.generated/schemas.zod.ts` is one of the two.
  * @throws {Error} when the schema is not an object schema
  */
 export const invalidPayloads = (schema: ZodType): InvalidPayloadCase[] => {
@@ -475,6 +479,13 @@ export const invalidPayloads = (schema: ZodType): InvalidPayloadCase[] => {
         for (const { violation, value } of violationsForField(fieldSchema))
             cases.push({ field: key, violation, payload: { ...basePayload, [key]: value } });
     }
+
+    // Mass assignment: a key the schema does not declare is refused, not silently dropped.
+    cases.push({
+        field: UNKNOWN_KEY,
+        violation: 'unknown key',
+        payload: { ...basePayload, [UNKNOWN_KEY]: 1 }
+    });
 
     return cases;
 };
