@@ -188,6 +188,10 @@ The contract is OpenAPI **3.1.0**, where `nullable: true` does not exist: JSON S
 
 A 3.1 `$ref` may carry its own `description` beside it, so a shared parameter such as `OrderIdPathParam` is referenced with a per-operation description. The generated clients keep the component's description, not the sibling one.
 
+## Date fields
+
+A string property named `*At` or `*Date` declares `format: date-time` (an instant) or `format: date` (a calendar day). Without it a client and a validator see a bare string, and a malformed value passes. The `date-fields-have-format` Spectral rule fails the lint on it. A `$ref`, or a `type: string` beside an `allOf`/`oneOf` of `$ref`s (`releaseDate`), is accepted: the shared schema owns the format.
+
 ## Who may call an operation
 
 Every operation declares `security`, and the `operation-security-declared` Spectral rule fails the lint when one does not: silence is ambiguous (public on purpose, or forgotten?).

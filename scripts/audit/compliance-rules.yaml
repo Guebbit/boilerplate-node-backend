@@ -521,6 +521,42 @@ rules:
           carries the rest in the description until fields exist. See
           docs/use-the-shop/before-you-sell.md#the-checklist (row "Product safety information").
 
+    - id: payment-page-script-control
+      title: Scripts on a page that embeds a card form are inventoried, authorised and integrity-checked
+      category: data-security
+      responsibility: both
+      severity: high
+      rule: >
+          A page that embeds the payment provider's card form (hosted fields or an iframe) keeps
+          an inventory of every script it loads, with a written reason for each (6.4.3). Only
+          authorised scripts run there, and each one's integrity is checked, for example by
+          Subresource Integrity or by loading it from the provider's own origin (6.4.3).
+          An unauthorised change to the page's scripts or to its HTTP headers is detected and
+          the responsible personnel are alerted (11.6.1). A Content-Security-Policy that names the
+          provider's origin for `script-src`, `frame-src`, `connect-src` and `form-action` is the
+          usual way to enforce the authorisation half.
+      applies_when: >
+          An embedded card form exists: the checkout page loads a provider script or iframe so the
+          card number is typed into the provider's field. NOT applicable while payment is a redirect
+          to the provider's own page, or an offline method, since no card form sits on this
+          application's page.
+      evidence:
+          backend:
+              - src/modules/payments/openapi.yaml (`clientSecret` on `POST /payments`, the sign that a provider element is confirmed in the browser)
+              - src/modules/payments/providers/registry.ts (which provider is wired, and so which origin the frontend must allow)
+          frontend:
+              - docker/nginx.conf (`Permissions-Policy` `payment=()` at the server block, the commented checkout CSP template `<provider-origin>` beside the note that no CSP is set here)
+              - the checkout view and the provider script it loads
+      references:
+          - PCI DSS v4.0.1 Requirements 6.4.3 and 11.6.1 (payment page scripts, change and tamper detection; in force since 2025-03-31)
+          - SAQ A eligibility criteria (the merchant's page must not be exposed to script attacks)
+      notes: >
+          The boilerplate sets no CSP in the frontend container on purpose (the origins depend on the
+          deployment); the template there is where an operator starts. The control itself is the
+          operator's, set at the reverse proxy. A report of an embedded card form with no CSP and no
+          script list is a finding. Card data never reaches this backend (`cardLast4` only, see
+          `sensitive-data-plaintext-storage`), so the backend half is the provider wiring.
+
 suggested_rules:
     - id: policy-material-change-reconsent
       title: No notice to existing accounts when the Terms or privacy notice change materially

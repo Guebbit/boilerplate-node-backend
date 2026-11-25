@@ -4,7 +4,7 @@
  * route and the tests share one source.
  *
  * Off by default: a fork must never publish the boilerplate author's contact.
- * Off again once `Expires` passes: RFC 9116 §2.5.5 says an expired file must not be trusted.
+ * Off again once `Expires` passes: RFC 9116 §2.5.5 says an expired file should not be trusted.
  *
  * @see docs/understand/security.md#reporting-a-vulnerability
  */

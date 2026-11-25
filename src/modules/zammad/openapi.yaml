@@ -75,6 +75,7 @@ components:
                     type: string
                 createdAt:
                     type: string
+                    format: date-time
                 tickets:
                     type: array
                     items:
@@ -93,6 +94,7 @@ components:
                     type: string
                 createdAt:
                     type: string
+                    format: date-time
                 articles:
                     type: array
                     items:
@@ -120,6 +122,7 @@ components:
                     type: string
                 createdAt:
                     type: string
+                    format: date-time
                 from:
                     type: string
                 to:
