@@ -100,10 +100,17 @@ export interface SearchSpec {
     /** Mongo path → the two filter keys bounding it as instants, e.g. `createdAt: { min: 'createdFrom', … }`. */
     dateRanges?: Record<string, { min: string; max: string }>;
     /**
-     * Whether a field holds a value at all, from a boolean filter — `deleted: 'deletedAt'` reads
-     * `true` as "soft-deleted" and `false` as "not". Same pre-decoded boolean as `booleans`.
+     * Whether a field holds a value at all, from a boolean filter — `disabled: 'disabledAt'` reads
+     * `true` as "disabled" and `false` as "not". Same pre-decoded boolean as `booleans`.
      */
     presence?: Record<string, string>;
+    /**
+     * The Mongo path holding the soft-delete stamp, read from the filter key `deleted`: `only`
+     * keeps stamped rows, `exclude` keeps live ones, `include` or absent adds no clause. No
+     * default here — the HTTP contract owns `exclude`, so an internal read that omits it still
+     * sees every row.
+     */
+    softDelete?: string;
 }
 
 /** Treat empty/blank/nullish as "the caller did not filter on this". */
@@ -188,6 +195,11 @@ const buildWhere = (filters: object, spec: SearchSpec): Record<string, unknown> 
      */
     for (const [key, path] of Object.entries(spec.presence ?? {}))
         if (typeof bag[key] === 'boolean') where[path] = bag[key] ? { $ne: null } : null;
+
+    if (spec.softDelete) {
+        if (bag.deleted === 'only') where[spec.softDelete] = { $ne: null };
+        else if (bag.deleted === 'exclude') where[spec.softDelete] = null;
+    }
 
     // Both regex helpers escape the input — an unescaped `$regex` is a public ReDoS.
     for (const [key, path] of Object.entries(spec.regex ?? {}))

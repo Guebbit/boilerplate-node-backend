@@ -69,6 +69,28 @@ describe('GET /users', () => {
         expect(items.find((item) => item.id === String(user._id))?.role).toBe('admin');
     });
 
+    it('lists live accounts when `deleted` is absent, and the soft-deleted ones for only or include', async () => {
+        const { bearer, user } = await authenticateAs('admin');
+        const gone = await createUser({
+            email: 'gone@example.com',
+            username: 'gone',
+            deletedAt: new Date()
+        });
+        const idsOf = (query: string) =>
+            api()
+                .get(`/users${query}`)
+                .set('Authorization', bearer)
+                .then((response) => (response.body.items as { id: string }[]).map(({ id }) => id));
+
+        const absent = await idsOf('');
+        const only = await idsOf('?deleted=only');
+        const both = await idsOf('?deleted=include');
+
+        expect(absent).toEqual([String(user._id)]);
+        expect(only).toEqual([String(gone._id)]);
+        expect(both.toSorted()).toEqual([String(user._id), String(gone._id)].toSorted());
+    });
+
     it('lists a list item: no phone, website or pending address', async () => {
         const { bearer } = await authenticateAs('admin');
         const held = await createUser({
@@ -842,7 +864,9 @@ describe('GET /users — what the caller may do to each account', () => {
         );
         await createUser({ email: 'off@row.test', username: 'row-off', active: false }, 'customer');
 
-        const response = await api().get('/users?pageSize=50').set('Authorization', bearer);
+        const response = await api()
+            .get('/users?pageSize=50&deleted=include')
+            .set('Authorization', bearer);
         const byName = new Map(
             (
                 response.body as {

@@ -72,7 +72,7 @@ export const productRepository: Repository<ProductDocument, Product> & {
              * clauses contradict and the page is empty rather than listing the unlisted catalogue.
              */
             booleans: { active: 'active', purchasable: 'purchasable' },
-            presence: { deleted: 'deletedAt' },
+            softDelete: 'deletedAt',
             ranges: { price: { min: 'priceMin', max: 'priceMax' } },
             /** `title` is the fallback-locale column the public catalogue exposes. */
             sortable: { createdAt: 'createdAt', price: 'price', title: 'title' }

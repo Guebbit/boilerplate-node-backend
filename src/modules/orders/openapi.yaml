@@ -12,6 +12,7 @@ tags:
 x-error-codes:
     ORDER_INSUFFICIENT_STOCK: { status: 409, description: 'An admin-created order references a quantity beyond the product''s available stock. `errors[].details.lines` names each short line with its `productId`, `title`, `requested` quantity and `quantityAvailable`, how many of it can be bought now, the same line shape as `CART_INSUFFICIENT_STOCK`.' }
     ORDER_PRODUCT_UNAVAILABLE: { status: 409, description: 'An admin-created order names a product that has been removed (soft-deleted). Hidden and off-sale products can be sold by hand, so only a removed one is refused. `errors[].details.productIds` names each one.' }
+    ORDER_BUYER_UNAVAILABLE: { status: 409, description: 'An admin-created order names a buyer whose account is deleted or in its deletion grace period, so there is nobody to sell to.' }
     ORDER_EXPORT_TOO_LARGE: { status: 422, description: 'The export would carry more orders than `NODE_ORDER_EXPORT_MAX_ROWS` allows. The message names the cap; narrow the filters and ask again.' }
     ORDER_INVOICED: { status: 409, description: 'This action is not allowed once an order has been invoiced.' }
     ORDER_LINE_LIMIT_EXCEEDED: { status: 422, description: 'An admin-created order has more lines, or a larger quantity on one line, than this deployment allows (`NODE_ADMIN_ORDER_MAX_LINES`, `NODE_ADMIN_ORDER_MAX_LINE_QUANTITY`). The message names the limit.' }
@@ -104,11 +105,11 @@ paths:
                 - name: deleted
                   in: query
                   description: >-
-                      `true` lists only soft-deleted rows, `false` only live ones; absent lists
-                      both. Admin-effective: a caller who cannot see deleted rows at all gets an
-                      empty page for `true`.
+                      Which rows by soft-deletion. `exclude` (the default) lists live rows only, `only`
+                      lists soft-deleted rows only, `include` lists both. Admin-effective: a caller who
+                      cannot see deleted rows at all gets an empty page for `only`.
                   schema:
-                      type: boolean
+                      $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/DeletedFilter'
                 - name: createdFrom
                   in: query
                   schema: { type: string, format: date-time }
@@ -164,7 +165,7 @@ paths:
                 it answers `422` with `ORDER_LINE_LIMIT_EXCEEDED`.
             operationId: createOrder
             x-error-codes:
-                '409': [IDEMPOTENCY_IN_FLIGHT, ORDER_INSUFFICIENT_STOCK, ORDER_PRODUCT_UNAVAILABLE]
+                '409': [IDEMPOTENCY_IN_FLIGHT, ORDER_BUYER_UNAVAILABLE, ORDER_INSUFFICIENT_STOCK, ORDER_PRODUCT_UNAVAILABLE]
                 '422': [IDEMPOTENCY_KEY_MISMATCH, ORDER_LINE_LIMIT_EXCEEDED]
             security:
                 - bearerAuth: ['create:Order']
@@ -250,7 +251,7 @@ paths:
                 - name: deleted
                   in: query
                   schema:
-                      type: boolean
+                      $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/DeletedFilter'
                 - name: createdFrom
                   in: query
                   schema: { type: string, format: date-time }
@@ -2294,11 +2295,11 @@ components:
                     $ref: '#/components/schemas/OrderFulfillmentFilter'
                 paymentMethod:
                     $ref: '#/components/schemas/PaymentMethodId'
-                # `true`: only soft-deleted rows; `false`: only live ones; absent: both.
+                # `exclude` (the default): live rows; `only`: soft-deleted rows; `include`: both.
                 # Admin-effective, like `active`: a caller who cannot see deleted rows at all
-                # gets an empty page for `true`.
+                # gets an empty page for `only`.
                 deleted:
-                    type: boolean
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/DeletedFilter'
                 # Instants, inclusive at both ends. `paidFrom`/`paidTo` never match an unpaid order.
                 createdFrom: { type: string, format: date-time }
                 createdTo: { type: string, format: date-time }

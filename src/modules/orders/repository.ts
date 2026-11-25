@@ -96,7 +96,7 @@ const base = createRepository<OrderDocument, Order>(orderModel, {
             paymentMethod: 'paymentMethod',
             orderNumber: 'orderNumber'
         },
-        presence: { deleted: 'deletedAt' },
+        softDelete: 'deletedAt',
         dateRanges: {
             createdAt: { min: 'createdFrom', max: 'createdTo' },
             paidAt: { min: 'paidFrom', max: 'paidTo' }

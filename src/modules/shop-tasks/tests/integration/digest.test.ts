@@ -150,7 +150,7 @@ describe('the daily digest', () => {
 
         // The bell carries the filtered list path, and the mail links the very same one.
         const work = await unshippedWorkOf('warehouse', warehouse.id);
-        expect(work).toBe('sales/orders?fulfillmentStatus=awaiting_shipment&deleted=false');
+        expect(work).toBe('sales/orders?fulfillmentStatus=awaiting_shipment');
 
         const mails = digestMails();
         expect(mails).toHaveLength(1);

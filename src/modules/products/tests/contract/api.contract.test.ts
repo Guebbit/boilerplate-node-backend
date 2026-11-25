@@ -584,16 +584,23 @@ describe('DELETE /products/{id} repeated', () => {
 const idsOf = (body: { items: { id: string }[] }) => body.items.map((item) => item.id);
 
 describe('GET /products?deleted=', () => {
-    it('lists only soft-deleted products for true, and only live ones for false', async () => {
+    it('lists live products when absent or exclude, soft-deleted for only, and both for include', async () => {
         const { bearer } = await authenticateAs('admin');
         const live = await createProduct();
         const gone = await createProduct({ deletedAt: new Date() });
+        const list = (query: string) => api().get(`/products${query}`).set('Authorization', bearer);
 
-        const deleted = await api().get('/products?deleted=true').set('Authorization', bearer);
-        const kept = await api().get('/products?deleted=false').set('Authorization', bearer);
+        const absent = await list('');
+        const excluded = await list('?deleted=exclude');
+        const only = await list('?deleted=only');
+        const both = await list('?deleted=include');
 
-        expect(idsOf(deleted.body)).toEqual([String(gone._id)]);
-        expect(idsOf(kept.body)).toEqual([String(live._id)]);
+        expect(idsOf(absent.body)).toEqual([String(live._id)]);
+        expect(idsOf(excluded.body)).toEqual([String(live._id)]);
+        expect(idsOf(only.body)).toEqual([String(gone._id)]);
+        expect(idsOf(both.body).toSorted()).toEqual(
+            [String(live._id), String(gone._id)].toSorted()
+        );
     });
 });
 
@@ -601,7 +608,7 @@ describe('GET /products?deleted= — for a caller who may not see deleted rows',
     it('shows a guest nothing of the soft-deleted product, whatever the flag says', async () => {
         await createProduct({ deletedAt: new Date() });
 
-        const response = await api().get('/products?deleted=true');
+        const response = await api().get('/products?deleted=only');
 
         expect(response.status).toBe(200);
         expect(response.body.items).toEqual([]);

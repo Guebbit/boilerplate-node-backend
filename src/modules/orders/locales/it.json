@@ -77,6 +77,7 @@
             "refund-none": "Con questo annullamento non è stato effettuato alcun rimborso. Se pensi sia un errore, contattaci.",
             "refund-unpaid": "Non avevi pagato questo ordine, quindi non è stato addebitato nulla."
         },
+        "buyer-unavailable": "L'account dell'acquirente è eliminato o in fase di eliminazione, quindi non si può creare un ordine per lui.",
         "product-unavailable": "Alcuni prodotti di questo ordine sono stati rimossi e non si possono ordinare — vedi `details.productIds`.",
         "insufficient-stock": "Alcuni articoli di questo ordine non sono più disponibili nella quantità richiesta — vedi `details.lines`.",
         "line-limit-lines": "Questo ordine ha più di {{limit}} righe.",

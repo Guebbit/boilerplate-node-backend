@@ -53,7 +53,7 @@ staffPages:
     returnsProofGoodsLate: sales/returns?status=approved&proofOfSending=true
     returnsUndecided: sales/returns?status=requested
     lowStock: inventory?levels-lowOnly=true
-    unshipped: sales/orders?fulfillmentStatus=awaiting_shipment&deleted=false
+    unshipped: sales/orders?fulfillmentStatus=awaiting_shipment
     awaitingTracking: sales/orders?status=shipped
     undelivered: sales/orders?status=shipped
     staleRefunds: sales/payments?tab=attention

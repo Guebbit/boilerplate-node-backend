@@ -117,10 +117,10 @@ describe('GET /orders', () => {
     });
 
     /**
-     * `deleted=true` is a staff view: if the flag outlived the caller's scope, a customer would be
+     * `deleted=only` is a staff view: if the flag outlived the caller's scope, a customer would be
      * listing soft-deleted orders, which hold other people's personal data.
      */
-    it('ignores deleted=true for a customer, whose scope has no soft-deleted rows to show', async () => {
+    it('ignores deleted=only for a customer, whose scope has no soft-deleted rows to show', async () => {
         const { bearer, user } = await authenticateAs('user');
         const stranger = await createUser({ email: 'stranger@example.com', username: 'stranger' });
         const product = await createProduct();
@@ -129,7 +129,7 @@ describe('GET /orders', () => {
             deletedAt: new Date().toISOString()
         });
 
-        const response = await api().get('/orders?deleted=true').set('Authorization', bearer);
+        const response = await api().get('/orders?deleted=only').set('Authorization', bearer);
 
         expect(response.status).toBe(200);
         expect(response.body.items).toEqual([]);
@@ -154,6 +154,28 @@ describe('GET /orders', () => {
         ]) {
             expect(item).not.toHaveProperty(hidden);
         }
+    });
+
+    it('lists live orders when `deleted` is absent, and the soft-deleted ones for only or include', async () => {
+        const { bearer, user } = await authenticateAs('admin');
+        const product = await createProduct();
+        const live = await createOrder(user, [toOrderItem(product, 1)]);
+        const gone = await createOrder(user, [toOrderItem(product, 1)], {
+            deletedAt: new Date().toISOString()
+        });
+        const idsOf = (query: string) =>
+            api()
+                .get(`/orders${query}`)
+                .set('Authorization', bearer)
+                .then((response) => (response.body.items as { id: string }[]).map(({ id }) => id));
+
+        const absent = await idsOf('');
+        const only = await idsOf('?deleted=only');
+        const both = await idsOf('?deleted=include');
+
+        expect(absent).toEqual([String(live._id)]);
+        expect(only).toEqual([String(gone._id)]);
+        expect(both.toSorted()).toEqual([String(live._id), String(gone._id)].toSorted());
     });
 
     it('answers a customer’s own list in the same shape', async () => {
@@ -423,7 +445,7 @@ describe('POST /orders/{id}/restore', () => {
             .delete(`/orders/${String(hidden._id)}`)
             .set('Authorization', bearer);
 
-        const list = await api().get('/orders').set('Authorization', bearer);
+        const list = await api().get('/orders?deleted=include').set('Authorization', bearer);
 
         const rows = new Map(
             (list.body.items as { id: string; actions: Record<string, boolean> }[]).map((row) => [

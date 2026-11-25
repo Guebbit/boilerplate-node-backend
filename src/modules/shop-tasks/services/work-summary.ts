@@ -49,7 +49,7 @@ const BADGES: readonly Badge[] = [
         count: (caller) =>
             orderService
                 .search(
-                    { ...ONE_ROW, fulfillmentStatus: 'awaiting_shipment', deleted: false },
+                    { ...ONE_ROW, fulfillmentStatus: 'awaiting_shipment', deleted: 'exclude' },
                     orderService.callerScope(caller)
                 )
                 .then(totalOf)

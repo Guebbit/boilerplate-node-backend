@@ -38,7 +38,7 @@ describe('GET /products — actions', () => {
         const gone = await createProduct({ title: 'Gone', deletedAt: new Date() });
         const { bearer } = await authenticateAsRole('admin');
 
-        const response = await api().get('/products').set('Authorization', bearer);
+        const response = await api().get('/products?deleted=include').set('Authorization', bearer);
 
         const byId = Object.fromEntries(
             (response.body.items as { id: string; actions: unknown }[]).map((row) => [

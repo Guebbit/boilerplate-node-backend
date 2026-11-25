@@ -23,8 +23,7 @@ import type { PaginatedMeta } from '@infrastructure/persistence/search';
 const searchUsersQuerySchema = SearchUsersBody.extend({
     page: pageSchema,
     pageSize: pageSizeSchema,
-    active: optionalBooleanSchema,
-    deleted: optionalBooleanSchema
+    active: optionalBooleanSchema
 });
 
 /**

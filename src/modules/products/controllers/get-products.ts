@@ -36,8 +36,7 @@ const searchProductsQuerySchema = SearchProductsBody.extend({
     priceMax: z.preprocess(blankToUndefined, SearchProductsBody.shape.priceMax),
     // A query string spells a boolean as text; the body carries a real one.
     active: optionalBooleanSchema,
-    purchasable: optionalBooleanSchema,
-    deleted: optionalBooleanSchema
+    purchasable: optionalBooleanSchema
 });
 
 /**

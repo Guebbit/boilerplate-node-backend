@@ -851,6 +851,13 @@ components:
                 Rows per page, a whole number from 1 to 100. Absent or empty: the deployment's default
                 (10 unless the deployment configures another). Anything else, 0
                 included, is a 422; nothing is clamped.
+        DeletedFilter:
+            type: string
+            enum: [exclude, include, only]
+            default: exclude
+            description: >-
+                Which rows a list returns by soft-deletion: `exclude` (the default) the live ones,
+                `include` live and soft-deleted together, `only` the soft-deleted ones.
         Id:
             type: string
             minLength: 1
