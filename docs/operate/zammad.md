@@ -157,6 +157,8 @@ fails there, not in production.
 
 ## Security releases {#security-releases}
 
+The general windows are in [Deploy and rollback](./deploy-and-rollback.md#remediation-windows); Zammad keeps these because it patches only its current line.
+
 | Severity       | The pin is bumped within | Then                                               |
 | -------------- | ------------------------ | -------------------------------------------------- |
 | critical, high | 7 days                   | Each operator backs up and runs `docker/deploy.sh` |

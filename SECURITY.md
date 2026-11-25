@@ -18,6 +18,11 @@ operator configures it, so a fork never advertises someone else's address.
 This is an alpha-stage boilerplate with no version policy yet: the latest commit on `main` is the
 only supported one. There is no LTS branch to backport a fix to.
 
+## Dependencies
+
+How this repository keeps its own dependencies patched is in
+[the dependency page](docs/build/dependency-vetting.md#remediation-time-frames).
+
 ## Scope
 
 This repository is a boilerplate meant to be forked and adapted — a real deployment's security
