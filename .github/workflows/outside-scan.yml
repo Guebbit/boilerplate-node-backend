@@ -1,0 +1,128 @@
+name: Outside scan
+
+# Looks at a deployed host the way a stranger does: from a GitHub runner, over the public internet.
+# Run by hand after a deploy (docs/operate/first-deploy-staging.md#steps); never on a schedule.
+#
+# Targets:  the repository variable `OUTSIDE_SCAN_TARGETS`, a JSON array of base URLs, e.g.
+#           ["https://api.example.com", "https://shop.example.com"]. There is no URL input on purpose:
+#           a dispatcher cannot aim the runner at a host the operator did not list. An empty or malformed
+#           variable fails the run.
+# Per target, four checks:
+#   ZAP baseline  passive scan, report only (`-I`). A finding is a card to decide, never a failure.
+#   nmap          every TCP port (`-Pn -p-`), report only. Expected: 80 and 443.
+#   testssl       TLS quality, report only.
+#   headers       HSTS, CSP and nosniff after the proxy. The one check that fails the run on a finding.
+# A scan tool that errors out (cannot connect, bad arguments) also fails its step; findings never do.
+# Reports are uploaded as one artifact per target.
+#
+# LIVE-UNPROVEN until the variable exists and a run has happened on GitHub.
+# Images: pinned `tag@sha256`, listed by `scripts/security/pending-updates.sh`
+# (docs/build/dependency-vetting.md#pending-updates). nmap has no official image, so it comes from the
+# runner's Ubuntu archive (signed, not digest-pinned).
+
+on:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    targets:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        outputs:
+            list: ${{ steps.read.outputs.list }}
+        steps:
+            - name: Read and check OUTSIDE_SCAN_TARGETS
+              id: read
+              env:
+                  TARGETS: ${{ vars.OUTSIDE_SCAN_TARGETS }}
+              run: |
+                  # A non-empty array of `https://host[:port]`, nothing else (no trailing newline, no leading `-`):
+                  # the value reaches nmap and testssl below, where a leading `-` would read as an option.
+                  if ! jq -e 'type == "array" and length > 0 and all(.[]; type == "string" and test("^https://[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]+)?\\z"))' <<< "${TARGETS:-null}" > /dev/null; then
+                      echo "::error::The repository variable OUTSIDE_SCAN_TARGETS is empty or not a JSON array of https://host URLs."
+                      exit 1
+                  fi
+                  echo "list=$(jq -c . <<< "$TARGETS")" >> "$GITHUB_OUTPUT"
+
+    scan:
+        needs: targets
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                target: ${{ fromJSON(needs.targets.outputs.list) }}
+        env:
+            # https://www.zaproxy.org/docs/docker/baseline-scan/
+            ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
+            # https://github.com/testssl/testssl.sh/blob/3.2/Dockerfile.md
+            TESTSSL_IMAGE: ghcr.io/testssl/testssl.sh:3.2@sha256:c24449ff42391fede3aa4d6f24cb00bfdbd53784625750f03fc20c7fcbc63711
+            TARGET: ${{ matrix.target }}
+        steps:
+            - name: Name the target
+              id: name
+              run: |
+                  authority="${TARGET#https://}"
+                  {
+                      echo "host=${authority%%:*}"
+                      echo "hostport=${authority}"
+                      echo "slug=${authority//:/-}"
+                  } >> "$GITHUB_OUTPUT"
+                  # Both containers run as a non-root user of their own and write here.
+                  mkdir -m 777 reports
+
+            - name: Headers after the proxy
+              run: |
+                  headers="$(curl --silent --show-error --head --max-time 30 "$TARGET/")"
+                  printf '%s\n' "$headers" | tee reports/headers.txt
+                  missing=0
+                  for pattern in '^strict-transport-security:' '^content-security-policy:' '^x-content-type-options: *nosniff'; do
+                      if ! grep -qi "$pattern" <<< "$headers"; then
+                          echo "::error::$TARGET is missing the header matching $pattern"
+                          missing=1
+                      fi
+                  done
+                  exit "$missing"
+
+            - name: ZAP baseline (report only)
+              if: ${{ !cancelled() }}
+              run: |
+                  # zap-baseline.py: passive scan with a short spider. -I: warnings and failures do not set the exit code.
+                  # -r / -J: HTML and JSON reports, written under /zap/wrk.
+                  docker run --rm -v "$PWD/reports:/zap/wrk:rw" "$ZAP_IMAGE" \
+                      zap-baseline.py -t "$TARGET" -I -r zap.html -J zap.json
+
+            - name: nmap, every TCP port (report only)
+              if: ${{ !cancelled() }}
+              env:
+                  HOST: ${{ steps.name.outputs.host }}
+              run: |
+                  sudo apt-get update -q
+                  sudo apt-get install -y -q --no-install-recommends nmap
+                  # -Pn: skip host discovery (a cloud firewall drops pings). -p-: all 65535 ports. -oN / -oX: text and XML reports.
+                  # https://nmap.org/book/man.html
+                  # --host-timeout: a slow host ends this step with the partial report, so testssl and the upload still run.
+                  nmap -Pn -p- --host-timeout 20m -oN reports/nmap.txt -oX reports/nmap.xml "$HOST"
+                  grep '/tcp' reports/nmap.txt || true
+
+            - name: testssl (report only)
+              if: ${{ !cancelled() }}
+              env:
+                  HOSTPORT: ${{ steps.name.outputs.hostport }}
+              run: |
+                  # --jsonfile / --htmlfile: reports under /out, mounted from reports/ (not /home/testssl: the script lives there).
+                  # --warnings batch: never stop to ask a question. A bare host:port means TLS on that port; 443 by default.
+                  # https://testssl.sh/doc/testssl.1.html
+                  docker run --rm -v "$PWD/reports:/out:rw" "$TESTSSL_IMAGE" \
+                      --warnings batch --jsonfile /out/testssl.json --htmlfile /out/testssl.html "$HOSTPORT"
+
+            - name: Upload the reports
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: outside-scan-${{ steps.name.outputs.slug }}
+                  path: reports
+                  retention-days: 7 # the repository is public: anyone signed in to GitHub can download these
+                  if-no-files-found: error
