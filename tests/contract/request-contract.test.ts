@@ -179,18 +179,6 @@ const QUERY_FIXTURES: Partial<Record<string, QueryFixture>> = {
 };
 
 /**
- * (operation, parameter) pairs where a declared enum/pattern/bound violation does NOT answer 422 today
- * — verified live, not assumed:
- *
- * - `GET /locales/{locale}/messages` `app`: NOT a bug — `services/messages.ts#readMessages`
- *   answers 404 for anything that isn't a configured frontend app, malformed or merely unknown
- *   alike, so a 403 or an empty 200 for "wrong kind of app" can't leak that a draft translation
- *   exists under a different (backend) app. A malformed id is just one more way to not be a
- *   frontend app.
- */
-const KNOWN_GAPS = new Set(['GET /locales/{locale}/messages::app']);
-
-/**
  * Every value that violates `schema`: one for an `enum` or a `pattern`, and one past each numeric
  * bound the field declares (`maximum + 1`, `minimum - 1`). The bound is our own code, a `.max()` in
  * each list controller's schema, so only a walk over the real routes sees one that was never wired.
@@ -251,7 +239,7 @@ describe('invalid query parameters (contract-derived)', () => {
         expect(missing).toEqual([]);
     });
 
-    it.each(QUERY_CASES.filter(({ key, paramName }) => !KNOWN_GAPS.has(`${key}::${paramName}`)))(
+    it.each(QUERY_CASES)(
         '$key rejects $paramName=$value with 422',
         async ({ key, paramName, value }) => {
             const response = await QUERY_FIXTURES[key]!.request(

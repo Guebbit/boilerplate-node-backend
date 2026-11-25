@@ -1113,3 +1113,23 @@ describe('the helpdesk profile: networks', () => {
         });
     });
 });
+
+/**
+ * Compose only: the k8s rig's Mongo runs without auth, so `mongo-init.js` never runs there.
+ */
+describe('the Mongo init script grants only least-privilege roles', () => {
+    const source = readFileSync(path.join(REPO_ROOT, 'docker', 'mongo-init.js'), 'utf8');
+
+    /** Every `role:` the script hands out, with the database it is scoped to. */
+    const grants = [
+        ...source.matchAll(/roles:\s*\[\{\s*role:\s*'(\w+)',\s*db:\s*([^}\s]+)\s*\}\]/g)
+    ].map(([, role, db]) => `${role}@${db}`);
+
+    it('gives the app readWrite on its own database and the backup user backup on admin, nothing else', () => {
+        expect(grants).toEqual(['readWrite@process.env.MONGO_INITDB_DATABASE', "backup@'admin'"]);
+    });
+
+    it('matches every `roles:` entry, so an odd grant cannot slip past the pattern', () => {
+        expect(grants).toHaveLength(source.match(/\broles:/g)?.length ?? 0);
+    });
+});
