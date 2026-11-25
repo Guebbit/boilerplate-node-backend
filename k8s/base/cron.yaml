@@ -86,11 +86,9 @@ spec:
                       - name: secrets
                         mountPath: /run/secrets
                         readOnly: true
-                      # The jobs sweep the same files the app writes (reap:quarantine, the mail spool,
-                      # orphaned images): without the claim they walk an empty path and report nothing.
-                      - name: data
-                        mountPath: /app/public/images
-                        subPath: images
+                      # The jobs sweep the same files the app writes (reap:quarantine, the mail spool):
+                      # without the claim they walk an empty path and report nothing. The images are in
+                      # the `media` bucket, which `reap:orphaned-images` reaches over S3.
                       - name: data
                         mountPath: /app/tmp/storage
                         subPath: storage

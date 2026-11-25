@@ -1189,3 +1189,79 @@ describe('the Mongo init script grants only least-privilege roles', () => {
         expect(grants).toHaveLength(source.match(/\broles:/g)?.length ?? 0);
     });
 });
+
+/**
+ * Mounts that would put an image on a volume instead of in the bucket.
+ *
+ * @param name - the service
+ */
+const imageVolumes = (name: string) =>
+    (compose.services[name]?.volumes ?? []).filter((volume) =>
+        volume.includes('/app/public/images')
+    );
+
+describe('the media bucket holds every image, and no service keeps them on a volume', () => {
+    it.each(OWN_CODE_SERVICES)('%s mounts no volume at the images path', (name) => {
+        expect(imageVolumes(name)).toEqual([]);
+    });
+
+    it.each(OWN_CODE_SERVICES)('%s reaches the bucket over S3, with the key as a file', (name) => {
+        const environment = environmentOf(name);
+
+        expect(environment.NODE_MEDIA_DRIVER).toBe('s3');
+        expect(environment.NODE_MEDIA_S3_SECRET_ACCESS_KEY_FILE).toBe(
+            '/run/secrets/media_secret_key'
+        );
+        expect(compose.services[name]?.secrets).toContain('media_secret_key');
+    });
+
+    it('runs the bucket read-only with no capabilities, and publishes only its web port on loopback', () => {
+        const { media } = compose.services;
+
+        expect(media?.read_only).toBe(true);
+        expect(media?.cap_drop).toEqual(['ALL']);
+        expect(media?.security_opt).toContain('no-new-privileges:true');
+        expect(media?.ports).toEqual(['127.0.0.1:${MEDIA_WEB_PORT:-3074}:3902']);
+    });
+
+    /**
+     * One key id, three readers: the one that creates it, the one that writes with it and the one that
+     * reads with it. A drift between them is a bucket nobody can open.
+     */
+    it('names the same key id in the bucket, the app and the backup', () => {
+        expect([
+            environmentOf('media').GARAGE_DEFAULT_ACCESS_KEY,
+            environmentOf('app').NODE_MEDIA_S3_ACCESS_KEY_ID,
+            environmentOf('backup').BACKUP_MEDIA_ACCESS_KEY_ID
+        ]).toEqual(
+            Array.from({ length: 3 }, () => environmentOf('app').NODE_MEDIA_S3_ACCESS_KEY_ID)
+        );
+    });
+
+    it('lets the backup read the bucket, not write to it from a mount', () => {
+        expect(compose.services.backup?.volumes).toContain('backup-media:/media-mirror');
+        expect(
+            (compose.services.backup?.volumes ?? []).filter((volume) => volume.includes('uploads'))
+        ).toEqual([]);
+    });
+
+    /**
+     * The restore drill's throwaway Garage is the same image as the live one, which `compose.yaml`
+     * pins once: a drill that proved a restore on another version would prove nothing about this one.
+     */
+    it('runs the drill bucket on the live bucket image, with no published port', () => {
+        const base = parse(
+            readFileSync(path.join(REPO_ROOT, 'compose.yaml'), 'utf8')
+        ) as ComposeFile;
+
+        expect(base.services.media?.image).toMatch(/@sha256:[0-9a-f]{64}$/);
+        expect(compose.services['restore-drill-media']?.image).toBe(base.services.media?.image);
+        expect(compose.services['restore-drill-media']?.ports ?? []).toEqual([]);
+    });
+
+    it('keeps the k8s copy of the Garage configuration equal to the compose one', () => {
+        expect(readFileSync(path.join(REPO_ROOT, 'k8s/base/garage.toml'), 'utf8')).toBe(
+            readFileSync(path.join(REPO_ROOT, 'docker/garage.toml'), 'utf8')
+        );
+    });
+});

@@ -140,7 +140,8 @@ create_secrets_and_edge() {
     k apply -f k8s/base/namespace.yaml >/dev/null
     local args=() name
     for name in token_access token_refresh totp_encryption_key pii_encryption_key \
-        webhook_secret_encryption_key pseudonym_key metrics_token device_cookie_secret smtp_password; do
+        webhook_secret_encryption_key pseudonym_key metrics_token device_cookie_secret smtp_password \
+        media_secret_key; do
         args+=("--from-literal=$name=$(openssl rand -hex 32)")
     done
     # The integration secrets are optional: an empty value is unset (src/infrastructure/config/secret-files.ts).
@@ -149,6 +150,7 @@ create_secrets_and_edge() {
         args+=("--from-literal=$name=")
     done
     k -n "$NAMESPACE" create secret generic app-secrets "${args[@]}" >/dev/null
+    k -n "$NAMESPACE" create secret generic media-secrets "--from-literal=rpc_secret=$(openssl rand -hex 32)" >/dev/null
     k -n "$NAMESPACE" create configmap edge-env \
         "--from-literal=NODE_URL=http://localhost:$PORT/" \
         "--from-literal=NODE_FRONTEND_URL=http://localhost:$PORT" \

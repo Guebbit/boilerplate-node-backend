@@ -37,8 +37,10 @@ drill_make_client() {
         if grep -qx "$name" <<<"$DRILL_EMPTY_SECRETS"; then : >"clients/$client/secrets/$name"; else openssl rand -hex 32 >"clients/$client/secrets/$name"; fi
         chmod 0644 "clients/$client/secrets/$name"
     done
+    # Garage reads its key from the environment only, so the .env carries the same value as the secret file.
     cat >"clients/$client/.env" <<E
 COMPOSE_PROFILES=$profiles
+MEDIA_SECRET_KEY=$(cat "clients/$client/secrets/media_secret_key")
 NODE_PORT=$port
 NODE_URL=https://api.example.com
 NODE_FRONTEND_URL=https://shop.example.com

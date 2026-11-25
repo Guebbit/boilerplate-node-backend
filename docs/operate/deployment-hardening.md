@@ -289,20 +289,25 @@ Two things worth repeating, because they are the failures everyone actually has:
   server finds the restic password on it. Point `BACKUP_REPOSITORY` at the append-only second machine
   and set `BACKUP_PRUNE=false`: it accepts new backups and refuses deletes.
 
-## Uploads and the host volume {#object-storage-for-uploads}
+## Uploads and the media bucket {#object-storage-for-uploads}
 
-Uploads live on the host's own volume under `NODE_PUBLIC_PATH`. That is deliberate:
-[no third-party sub-processor](../understand/data-protection.md), and one host per stack by decision (2026-09-30).
-No S3-compatible store ships and none is planned now. `ImageStore` (`src/infrastructure/adapters/image-store.ts`) is the port a second store would plug into.
+Promoted images live in a bucket the stack runs itself: [Garage](./garage.md), the `media` service, on the
+host's own disk. That keeps [no third-party sub-processor](../understand/data-protection.md), one host per
+stack by decision (2026-09-30), and an object store every replica and worker shares.
+`ImageStore` (`src/infrastructure/adapters/image-store.ts`) is the port; `NODE_MEDIA_S3_*` point it at
+another S3-compatible server instead.
 
-Two consequences a deployment inherits:
+What a deployment inherits:
 
 - **A full disk takes the whole app down**, not just uploads. Until a per-account quota exists
   (tracked as an open item), a disk watermark alarm is the cheap backstop.
-- **The volume must outlive the container**, and replicas on other hosts would not see it:
-  [Uploaded images do not outlive the container](./first-deploy-proxy-and-storage.md#uploaded-images-do-not-outlive-the-container).
-
-Back the volume up: [Uploaded images and the mail spool](./backups-restoring.md#uploaded-images-and-the-mail-spool).
+- **The bucket's volume (`media-data`) must outlive the container.** Back it up: the `backup` service mirrors
+  the bucket into restic ([Uploaded images and the mail spool](./backups-restoring.md#uploaded-images-and-the-mail-spool)).
+- **`/images/*` is served from the bucket's web endpoint, through your proxy.** Garage shows no listing and
+  sends the `Content-Type` the app stored, taken from a closed set; the proxy adds
+  `Cross-Origin-Resource-Policy` and `X-Content-Type-Options`
+  ([the proxy snippets](./first-deploy-proxy-and-storage.md#serve-images-from-the-bucket)). Quarantined
+  uploads never reach the bucket: they wait on a local volume until the digest step promotes them.
 
 ## Clock
 

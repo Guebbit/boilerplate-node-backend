@@ -2,7 +2,8 @@
 # End-to-end proof of the backup system, with plain `docker run` (no compose, no host ports):
 #   1. a real replica-set Mongo, started the way compose.production.yaml starts `database`
 #      (keyFile, TLS, the `backup` role created by docker/mongo-init.js), seeded with data
-#   2. the backup image backs it up into a local-disk repository: dump, counts, files
+#   2. the backup image backs it up into a local-disk repository: dump, counts, files; the images come
+#      from a real Garage bucket, mirrored by rclone, and the drill loads them into a throwaway one
 #   3. a second run after a small change: restic deduplicates (the second run stores little)
 #   4. the restore drill restores into a throwaway Mongo and compares the counts
 #   5. a damaged repository makes the drill fail
@@ -26,6 +27,9 @@ IMAGE="${BACKUP_DRILL_IMAGE:-boilerplate-backup:drill}"
 # Removed at the end only when this drill built it.
 BUILT_IMAGE=""
 # The same pinned images the compose files use.
+MEDIA_IMAGE="$(sed -n -E 's/^ +image: (docker.io\/dxflrs\/garage:[^ ]+).*/\1/p' compose.yaml | head -1)"
+# The drill's own bucket and key, on its private network; the live ones are never read.
+MEDIA_KEY_ID=GK64726c6c000000000000000b
 MONGO_IMAGE="$(sed -n -E "s/^ +image: (docker.io\/library\/mongo:[^@ ]+@sha256:[0-9a-f]+).*/\1/p" compose.yaml | head -1)"
 POSTGRES_IMAGE="$(sed -n -E 's/^x-zammad-postgres-image: &zammad-postgres-image (.+)$/\1/p' compose.production.yaml)"
 RCLONE_IMAGE="$(sed -n -E 's/^ +image: (docker.io\/rclone\/rclone:[^ ]+).*/\1/p' compose.backup-server.yaml | head -1)"
@@ -70,8 +74,10 @@ backup_image() {
         -v "$TMP/secrets/mongo_backup_password:/run/secrets/mongo_backup_password:ro" \
         -v "$TMP/secrets/backup_heartbeat_token:/run/secrets/backup_heartbeat_token:ro" \
         -v "$TMP/secrets/zammad_postgres_password:/run/secrets/zammad_postgres_password:ro" \
-        -v "$ID-ca:/ca-dir:ro" -v "$ID-uploads:/data/uploads:ro" -v "$ID-storage:/data/storage:ro" \
-        -v "$ID-cache:/cache" -v "$ID-repo:/repo" \
+        -v "$TMP/secrets/media_secret_key:/run/secrets/media_secret_key:ro" \
+        -v "$ID-ca:/ca-dir:ro" -v "$ID-storage:/data/storage:ro" \
+        -v "$ID-cache:/cache" -v "$ID-repo:/repo" -v "$ID-media-mirror:/media-mirror" \
+        -e BACKUP_MEDIA_ENDPOINT=http://media:3900 -e BACKUP_MEDIA_ACCESS_KEY_ID="$MEDIA_KEY_ID" \
         -e BACKUP_HOST=drill -e BACKUP_REPOSITORY="${BACKUP_REPOSITORY:-/repo}" \
         -e BACKUP_HEARTBEAT_URL="${BACKUP_HEARTBEAT_URL:-}" \
         --entrypoint "$script" "$IMAGE" "$@"
@@ -89,13 +95,22 @@ mongosh_root() {
         -u root -p "$(cat "$TMP/secrets/mongo_root_password")" --authenticationDatabase admin --eval "$1"
 }
 
+# Waits until a Garage answers its own CLI.
+wait_for_garage() {
+    for _ in $(seq 1 60); do
+        docker exec "$1" /garage status >/dev/null 2>&1 && return 0
+        sleep 1
+    done
+    die "$1 never answered"
+}
+
 step "build the backup image"
 docker build -q -f docker/Dockerfile.backup -t "$IMAGE" . >/dev/null
 BUILT_IMAGE="$IMAGE"
 
 step "secrets and network"
 mkdir -p "$TMP/secrets"
-for name in mongo_root_password mongo_app_password mongo_backup_password restic_password zammad_postgres_password zammad_postgres_superuser_password; do
+for name in mongo_root_password mongo_app_password mongo_backup_password restic_password zammad_postgres_password zammad_postgres_superuser_password media_secret_key; do
     openssl rand -hex 32 >"$TMP/secrets/$name"
     chmod 0644 "$TMP/secrets/$name"
 done
@@ -104,7 +119,7 @@ printf '%s\n' drill-token >"$TMP/secrets/backup_heartbeat_token"
 chmod 0644 "$TMP/secrets/backup_heartbeat_token"
 chmod 0755 "$TMP" "$TMP/secrets"
 docker network create --internal --label "$ID" "$NET" >/dev/null
-for v in mongo-data keyfile ca repo cache uploads storage; do volume "$ID-$v"; done
+for v in mongo-data keyfile ca repo cache media-mirror storage; do volume "$ID-$v"; done
 
 step "a replica-set Mongo, as compose.production.yaml starts it"
 run -d --name "$ID-database" --network "$NET" --network-alias database \
@@ -132,6 +147,16 @@ run --rm --network "$NET" --entrypoint bash -e MONGO_ROOT_USER=root \
     -v "$ID-ca:/ca-dir:ro" -v "$ROOT/docker/mongo-rs-init.sh:/mongo-rs-init.sh:ro" \
     "$MONGO_IMAGE" /mongo-rs-init.sh
 
+step "the media bucket: a real Garage, as compose.production.yaml starts it"
+# One node, the bucket and key made on first start. The image has no shell, so it is probed by its own CLI.
+# `garage.toml` is mounted as in compose; the secrets are the drill's own.
+run -d --name "$ID-media" --network "$NET" --network-alias media --read-only --cap-drop ALL \
+    -e GARAGE_RPC_SECRET="$(openssl rand -hex 32)" -e GARAGE_DEFAULT_BUCKET=media \
+    -e GARAGE_DEFAULT_ACCESS_KEY="$MEDIA_KEY_ID" -e GARAGE_DEFAULT_SECRET_KEY="$(cat "$TMP/secrets/media_secret_key")" \
+    -v "$ROOT/docker/garage.toml:/etc/garage.toml:ro" --tmpfs /var/lib/garage:size=1g \
+    "$MEDIA_IMAGE" /garage server --single-node --default-bucket >/dev/null
+wait_for_garage "$ID-media"
+
 step "seed: three collections, an upload, a queued mail"
 seed='
     const words = () => Array.from({ length: 40 }, () => Math.random().toString(36).slice(2)).join(" ");
@@ -143,12 +168,18 @@ seed='
     print("seeded " + ["users", "orders", "products"].map((n) => n + "=" + target.getCollection(n).countDocuments()).join(" "));
 '
 mongosh_root "$seed"
-run --rm --user 0 --entrypoint bash -v "$ID-uploads:/u" -v "$ID-storage:/s" "$IMAGE" -c '
-    head -c 2000000 /dev/urandom > /u/photo.jpg
+run --rm --user 0 --entrypoint bash -v "$ID-storage:/s" "$IMAGE" -c '
     mkdir -p /s/mail-spool /s/documents
     echo "queued mail" > /s/mail-spool/1.eml
     echo "regenerable" > /s/documents/invoice.pdf
-    chown -R 1000:1000 /u /s'
+    chown -R 1000:1000 /s'
+# The image goes into the bucket the way the app puts one there: over the S3 API, under `images/`.
+head -c 2000000 /dev/urandom >"$TMP/photo.jpg"
+chmod 0644 "$TMP/photo.jpg"
+run --rm --network "$NET" -v "$TMP/photo.jpg:/photo.jpg:ro" \
+    -e RCLONE_S3_PROVIDER=Other -e RCLONE_S3_ENDPOINT=http://media:3900 -e RCLONE_S3_REGION=garage \
+    -e RCLONE_S3_ACCESS_KEY_ID="$MEDIA_KEY_ID" -e RCLONE_S3_SECRET_ACCESS_KEY="$(cat "$TMP/secrets/media_secret_key")" \
+    --entrypoint rclone "$IMAGE" copyto /photo.jpg :s3:media/images/photo.jpg >/dev/null
 
 step 'backup 1 (the backup role, TLS, no gzip, into a local repository)'
 backup_image backup-job
@@ -179,6 +210,14 @@ throwaway() {
     docker rm -f "$ID-throwaway" >/dev/null 2>&1 || true
     run -d --name "$ID-throwaway" --network "$NET" --network-alias restore-drill-db --tmpfs /data/db:size=2g \
         "$MONGO_IMAGE" mongod --bind_ip_all --noauth >/dev/null
+    # And a fresh throwaway bucket, as compose's `restore-drill-media`: the restored images are loaded into it.
+    docker rm -f "$ID-throwaway-media" >/dev/null 2>&1 || true
+    run -d --name "$ID-throwaway-media" --network "$NET" --network-alias restore-drill-media --read-only --cap-drop ALL \
+        -e GARAGE_RPC_SECRET="$(openssl rand -hex 32)" -e GARAGE_DEFAULT_BUCKET=media \
+        -e GARAGE_DEFAULT_ACCESS_KEY="$MEDIA_KEY_ID" -e GARAGE_DEFAULT_SECRET_KEY=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc \
+        -v "$ROOT/docker/garage.toml:/etc/garage.toml:ro" --tmpfs /var/lib/garage:size=1g \
+        "$MEDIA_IMAGE" /garage server --single-node --default-bucket >/dev/null
+    wait_for_garage "$ID-throwaway-media"
 }
 
 # The restore drill, as the `restore-drill` compose service runs it. Extra `docker run` flags via EXTRA.
@@ -187,12 +226,17 @@ drill() {
         --tmpfs /tmp:mode=1777,size=256m --tmpfs /restore:mode=1777,size=512m \
         -v "$TMP/secrets/restic_password:/run/secrets/restic_password:ro" -v "$ID-cache:/cache" -v "$ID-repo:/repo" \
         -e BACKUP_HOST=drill -e BACKUP_REPOSITORY="${BACKUP_REPOSITORY:-/repo}" -e DRILL_MONGO_HOST=restore-drill-db \
+        -e DRILL_MEDIA_ENDPOINT=http://restore-drill-media:3900 -e DRILL_MEDIA_ACCESS_KEY_ID="$MEDIA_KEY_ID" \
+        -e DRILL_MEDIA_SECRET_KEY=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc \
         --entrypoint backup-restore-drill "$IMAGE"
 }
 
-step "the restore drill: throwaway Mongo, counts, files, repository check"
+step "the restore drill: throwaway Mongo, counts, files, the images into a throwaway bucket, repository check"
 throwaway
-drill
+drill 2>&1 | tee "$TMP/media-drill.log"
+grep -q '0 differences found' "$TMP/media-drill.log" || die "the drill did not compare the restored images with the throwaway bucket"
+grep -q 'matching files' "$TMP/media-drill.log" || die "the drill found no image to compare"
+echo "the restored images loaded into a throwaway bucket and match"
 
 step "Zammad: a real Postgres 17, dumped into restic, restored into a throwaway, counts compared"
 # `zammad-postgres` as compose.production.yaml starts it: the same pinned image, the same initdb script.
@@ -305,8 +349,10 @@ step "the scheduler: an every-minute schedule produces runs, and an empty reposi
 run -d --name "$ID-scheduled" --network "$NET" --user 1000:1000 --read-only --cap-drop ALL --tmpfs /tmp:mode=1777,size=256m \
     -v "$TMP/secrets/restic_password:/run/secrets/restic_password:ro" \
     -v "$TMP/secrets/mongo_backup_password:/run/secrets/mongo_backup_password:ro" \
-    -v "$ID-ca:/ca-dir:ro" -v "$ID-uploads:/data/uploads:ro" -v "$ID-storage:/data/storage:ro" \
-    -v "$ID-cache:/cache" -v "$ID-repo:/repo" \
+    -v "$TMP/secrets/media_secret_key:/run/secrets/media_secret_key:ro" \
+    -v "$ID-ca:/ca-dir:ro" -v "$ID-storage:/data/storage:ro" \
+    -v "$ID-cache:/cache" -v "$ID-repo:/repo" -v "$ID-media-mirror:/media-mirror" \
+    -e BACKUP_MEDIA_ENDPOINT=http://media:3900 -e BACKUP_MEDIA_ACCESS_KEY_ID="$MEDIA_KEY_ID" \
     -e BACKUP_HOST=drill -e BACKUP_REPOSITORY=/repo -e 'BACKUP_SCHEDULE=* * * * *' "$IMAGE" >/dev/null
 run -d --name "$ID-dormant" --network "$NET" --user 1000:1000 --read-only --cap-drop ALL --tmpfs /tmp:mode=1777,size=16m \
     "$IMAGE" >/dev/null

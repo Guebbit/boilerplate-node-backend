@@ -6,7 +6,7 @@
 #   Secret    `app-secrets`  one key per file the app reads from /run/secrets (secrets.example.txt)
 #   ConfigMap `edge-env`     NODE_URL, NODE_FRONTEND_URL, NODE_CORS_ORIGIN: where clients reach the API
 #
-# Order: `mongo`, `mongo-init`, `cache` and `setup` first, wait for `setup` to complete, then
+# Order: `mongo`, `mongo-init`, `cache`, `media` and `setup` first, wait for `setup` to complete, then
 # `app`, `worker`, `worker-heavy` and `cron`. Compose says this with `depends_on: service_completed_successfully`; here the
 # objects carry `boilerplate/stage: app` so `-l boilerplate/stage!=app` and `-l boilerplate/stage=app`
 # can apply the two halves in turn, as k8s/rig.sh does. Applying everything at once boots `app`
@@ -23,6 +23,7 @@ resources:
     - networkpolicy.yaml
     - mongo.yaml
     - cache.yaml
+    - media.yaml
     - setup.yaml
     - app.yaml
     - cron.yaml
@@ -39,6 +40,10 @@ configMapGenerator:
     - name: crontab
       files:
           - crontab
+    # Garage's configuration (no secret in it); the hash in the name rolls `media` on an edit.
+    - name: garage-config
+      files:
+          - garage.toml
 
 # The image every app-code workload runs. `localhost/boilerplate-app:rig` is what k8s/rig.sh
 # builds and loads into the kind node; a real cluster sets its own (`kustomize edit set image`).

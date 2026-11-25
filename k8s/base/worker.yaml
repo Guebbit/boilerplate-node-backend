@@ -107,10 +107,7 @@ spec:
                         mountPath: /run/secrets
                         readOnly: true
                       # A mail job reads the spool and attachments; an image job reads the quarantine
-                      # and writes the images. Same claim and paths as `app`.
-                      - name: data
-                        mountPath: /app/public/images
-                        subPath: images
+                      # and writes the bucket. Same claim and paths as `app`.
                       - name: data
                         mountPath: /app/tmp/storage
                         subPath: storage

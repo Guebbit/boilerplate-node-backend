@@ -214,13 +214,14 @@ COPY --from=build /app/shared ./shared
 COPY --from=build /app/scripts/run-script.ts /app/scripts/cli.ts /app/scripts/tool.ts ./scripts/
 COPY --from=build /app/scripts/db/index-sync.ts \
     /app/scripts/db/sync-indexes.ts /app/scripts/db/cache-clear.ts \
-    /app/scripts/db/bootstrap-access.ts ./scripts/db/
+    /app/scripts/db/bootstrap-access.ts /app/scripts/db/sync-media.ts ./scripts/db/
 COPY --from=build /app/scripts/ops ./scripts/ops
 COPY --from=build /app/public ./public
 COPY --from=build /app/tsconfig.json ./
 
-# Uploads, the invoice cache and the mail spool land here. Each must exist and belong to `node`
-# BEFORE its volume is mounted over it (compose.production.yaml mounts one on each).
+# The quarantine, the invoice cache and the mail spool land here (promoted images are in the media
+# bucket). Each must exist and belong to `node` BEFORE its volume is mounted over it
+# (compose.production.yaml mounts one on each); `public/images` stays for a deployment on the local driver.
 RUN mkdir -p public/images tmp/storage tmp/quarantine \
     && chown -R node:node public/images tmp/storage tmp/quarantine
 

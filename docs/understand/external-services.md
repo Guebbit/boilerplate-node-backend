@@ -102,10 +102,10 @@ answer, not a placeholder.
 
 Honest entries. Each is a decision someone has to make before a vendor can help.
 
-| Concern                  | What is missing                                                                                                                        | Where it is tracked                                                                               |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **Object storage**       | uploads land on a local disk; no S3-shaped port exists                                                                                 | [a recipe in Deployment Hardening](../operate/deployment-hardening.md#object-storage-for-uploads) |
-| **Fraud / risk scoring** | nothing consumes a third-party risk verdict; per-account velocity and decline limits (`payments/rate-limits.ts`) are the whole defence | —                                                                                                 |
+| Concern                  | What is missing                                                                                                                        | Where it is tracked                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **Object storage**       | none: images are in a bucket the stack runs itself (Garage); a hosted bucket is a `NODE_MEDIA_S3_*` setting                            | [Uploads and the media bucket](../operate/deployment-hardening.md#object-storage-for-uploads) |
+| **Fraud / risk scoring** | nothing consumes a third-party risk verdict; per-account velocity and decline limits (`payments/rate-limits.ts`) are the whole defence | —                                                                                             |
 
 ## 3 · What you actually give up by choosing nothing
 

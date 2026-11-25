@@ -115,11 +115,8 @@ spec:
                       - name: secrets
                         mountPath: /run/secrets
                         readOnly: true
-                      # An image job reads the quarantine and writes the images; an export writes its file
+                      # An image job reads the quarantine and writes the bucket; an export writes its file
                       # under storage. Same claim and paths as `app`.
-                      - name: data
-                        mountPath: /app/public/images
-                        subPath: images
                       - name: data
                         mountPath: /app/tmp/storage
                         subPath: storage

@@ -204,6 +204,14 @@ refuses to start. The sweep lists `images/` with a delimiter, so `images/seed/` 
 `images/system/` are never candidates. The S3 store is checked against a real Garage by
 `npm run test:storage`.
 
+In the compose stacks the bucket is [Garage](../operate/garage.md), the `media` service, and `/images/*` is read
+from its web endpoint by whatever sits in front of the API: the `edge` Caddy in development (it takes the API's
+port 3000, so `imageUrl` still resolves against the same address), your own proxy in production
+([the snippets](../operate/first-deploy-proxy-and-storage.md#serve-images-from-the-bucket)), the Gateway route in
+Kubernetes. `scripts/db/sync-media.ts` (the `setup` step, and `db:bootstrap` in development) switches the bucket's
+website on and uploads the committed fixture images (`public/images/seed/`, `public/images/system/`), skipping
+what is already there: they ship in the app image, but the proxy reads the bucket.
+
 Besides the file size, multer bounds the shape of an upload (`middlewares/upload.ts`): at most 1 file
 part, 32 non-file fields of at most 100 KiB each, and 64 parts in all. Past any of them the request is
 refused with the matching `LIMIT_*` code (400 for a count or a field name, 413 for a size).
@@ -221,8 +229,8 @@ refused with the matching `LIMIT_*` code (400 for a count or a field name, 413 f
   docblock for why a promoted image cannot be swept the way quarantine is.
 
 Under the `local` driver, the orphan sweep and every account erasure (which deletes the avatar and its
-thumbnail) need the `uploads` volume mounted in the container that runs them. In the production compose file that means
-`cron` mounts it like `app`; without it both walk an empty folder and report success.
+thumbnail) need the images folder mounted in the container that runs them, the same one `app` writes; without it both walk
+an empty folder and report success. Under `s3` there is no such folder: they reach the bucket by `NODE_MEDIA_S3_*`.
 
 ## Who owns an upload
 

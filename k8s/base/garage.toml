@@ -1,0 +1,31 @@
+# Garage, the S3-compatible store behind the media bucket. Read by the `media` service of both compose
+# stacks and, as a copy, by `media` in k8s/base (a kustomization cannot read outside its own folder;
+# `tests/cross-cutting/production-topology.test.ts` keeps the two equal).
+#
+# No secret lives here: the RPC secret and the bucket's key are set by whoever starts Garage
+# (`GARAGE_RPC_SECRET[_FILE]`, `--default-bucket` with `GARAGE_DEFAULT_*`), so this file can be committed
+# and mounted read-only.
+# The admin API is left out on purpose: no `[admin]` section means no admin port at all.
+# https://garagehq.deuxfleurs.fr/documentation/reference-manual/configuration/
+
+# sqlite: the smallest metadata engine, durable on a plain volume.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+
+# The cluster-internal port. A single node talks to itself on loopback and publishes nothing.
+rpc_bind_addr = "127.0.0.1:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+# What the app and the backup job reach: the S3 API, path-style (`/<bucket>/<key>`).
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "0.0.0.0:3900"
+
+# What the edge reads `/images/*` from: the bucket as a website, picked by the Host header
+# (`<bucket>.web.garage`). It serves keys only, never a listing, and takes Content-Type and
+# Cache-Control from what the app wrote.
+[s3_web]
+bind_addr = "0.0.0.0:3902"
+root_domain = ".web.garage"
