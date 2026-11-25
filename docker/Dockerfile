@@ -41,6 +41,10 @@ RUN set -eu; \
 # https://docs.docker.com/reference/dockerfile/#from
 FROM docker.io/library/node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS dev
 
+# bash, because Debian's `/bin/sh` is dash and has no `pipefail`: a failing left side of a pipe fails the build.
+# https://docs.docker.com/reference/dockerfile/#shell
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 WORKDIR /app
 
 # Chromium for puppeteer (invoice PDFs), `libcurl4` for the baked `mongod`, `git` for the
@@ -73,8 +77,6 @@ COPY . .
 # esbuild, swc, the file watcher), then the root `postinstall`. Then the lockfile stamp, in the form
 # `docker/ensure-deps.sh` checks, so a fresh `/app/node_modules` volume is not reinstalled by the compose
 # services' own run of that script.
-# F-258-1: this pipe has no `pipefail`; the fix is a per-stage `SHELL [..., "-o", "pipefail", "-c"]`.
-# hadolint ignore=DL4006
 RUN npm rebuild && npm run postinstall \
     && sha256sum package-lock.json | cut -d ' ' -f 1 > node_modules/.package-lock.sha256
 
