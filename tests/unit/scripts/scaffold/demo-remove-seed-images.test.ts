@@ -31,16 +31,6 @@ export const customers = names.map((name, index) =>
 );
 `;
 
-/** A package.json with the seed-image scripts the removal must edit. */
-const PACKAGE_JSON = `{
-    "scripts": {
-        "scenario:tls": "tsx scenarios/tools/generate-webhook-sink-tls.ts",
-        "scenario:images": "tsx scenarios/tools/generate-seed-images.ts",
-        "scenario:apply": "tsx scenarios/apply.ts"
-    }
-}
-`;
-
 /** A throwaway checkout holding just what the step touches. */
 let root: string;
 
@@ -62,7 +52,6 @@ beforeEach(() => {
     write('scenarios/users-images.generated.json', '{}');
     write('scenarios/tools/generate-seed-images.ts', 'export {};');
     write('scenarios/users.ts', USERS);
-    write('package.json', PACKAGE_JSON);
 });
 
 afterEach(() => {
@@ -82,15 +71,6 @@ describe('removeSeedImages', () => {
 
         expect(existsSync(path.join(root, 'scenarios/users-images.generated.json'))).toBe(false);
         expect(existsSync(path.join(root, 'scenarios/tools/generate-seed-images.ts'))).toBe(false);
-    });
-
-    it('removes the generator’s npm script and only that one', () => {
-        removeSeedImages(root);
-
-        const { scripts } = JSON.parse(read('package.json')) as {
-            scripts: Record<string, string>;
-        };
-        expect(Object.keys(scripts)).toEqual(['scenario:tls', 'scenario:apply']);
     });
 
     it('drops every avatar spread and the import, leaving each user a valid call', () => {

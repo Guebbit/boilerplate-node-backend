@@ -111,7 +111,7 @@ branch, or after committing whatever you had in progress. It touches:
   flows that drive and backdate a shop's order history) — deleted, since none of it means anything
   without a shop.
 - **The seed images**: the whole `public/images/seed/` folder (2 MB of photos, thumbnails and
-  avatars), the avatar manifest, the `scenario:images` generator and its npm script, and the avatar
+  avatars), the avatar manifest, the `scenario:images` generator, and the avatar
   of each seeded user. Nothing core reads that folder. The `shop` scenario keeps seeding its
   core-only fixtures (named accounts, address books, locale entries, a webhook subscription);
   the default scenario becomes `blank` once there is no catalogue left to make `shop` the more

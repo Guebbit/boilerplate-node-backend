@@ -2,7 +2,7 @@
  * @module
  * Create or update the ticket fields our hand-over writes into Zammad, set the Zammad setting
  * the retention clock rests on, and give the integration role read access to every group —
- * `npm run zammad:setup`.
+ * `npm run tool -- zammad:setup`.
  *
  * Why: Zammad drops a field it does not know, so without `shop_category`, `order_number`,
  * `request_ref`, `shop_sender_verified` and `shop_account` the hand-over would store nothing of them.

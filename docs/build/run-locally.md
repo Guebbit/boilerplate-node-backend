@@ -196,7 +196,7 @@ the stack (or at least Mongo and Redis) first:
 npm run host -- dev              # the API on the host, against the containerised database
 npm run host -- db:bootstrap     # any script works the same way
 npm run host -- scenario:apply:reset
-npm run host -- db:cache:clear
+npm run host -- tool -- db:cache:clear
 ```
 
 `.env-example` ships `NODE_RABBITMQ_URL` commented out, so a host-run API has no broker configured

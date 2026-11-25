@@ -600,7 +600,7 @@ export interface AppModule {
 
     /**
      * Moves this module's encrypted fields onto the newest key of their ring, after a rotation.
-     * `npm run reencrypt` runs every enabled module's, so deleting a module deletes its walk.
+     * `npm run tool -- reencrypt` runs every enabled module's, so deleting a module deletes its walk.
      * Most modules store nothing encrypted and have none.
      *
      * @see docs/understand/security.md#database-credential-and-key-rotation

@@ -10,7 +10,7 @@
  * Filler:     `./products-filler` adds rows combinatorially, so the catalogue reads like a real
  *             pet-supply retailer, not a list of edge cases. Filler rows cycle a fixed pool of
  *             images (`FILLER_IMAGE_ROLE_KEYS`), so a larger grid never means a new download.
- * Images:     all from `./products-images.generated.json` (`npm run scenario:images`); none hand-placed.
+ * Images:     all from `./products-images.generated.json` (`npm run tool -- scenario:images`); none hand-placed.
  * Copy:       the English `title`/`description` are the product document's own (the default
  *             language: what `text`/`title=` search and the stock board's sort read); the other
  *             languages are `translations` rows ({@link seedProductsCollection}).

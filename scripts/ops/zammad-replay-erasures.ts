@@ -1,5 +1,5 @@
 /**
- * Delete again, in Zammad, the customers erased since a Zammad dump — `npm run zammad:replay-erasures -- --since <time>`.
+ * Delete again, in Zammad, the customers erased since a Zammad dump — `npm run tool -- zammad:replay-erasures --since <time>`.
  *
  * Why: restoring Zammad alone from a dump brings back customers that were erased after it. Our
  * erase-job rows (`zammaderasejobs`) outlive the dump, so they still know the Zammad ids.

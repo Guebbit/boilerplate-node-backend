@@ -26,11 +26,13 @@ import { registerImageWriteback } from './workers';
  * Connect what both processes need, in the order that works: database, cache, queue (which
  * publishes; consuming is the worker's business), then rendering and the messages that read it.
  *
+ * @param serverSelectionTimeoutMs - how long the database connection waits for a reachable server;
+ *   undefined keeps the driver's default
  * @returns once everything above is up; rejects if a store cannot connect
  */
-export const bootProcess = (): Promise<void> =>
+export const bootProcess = (serverSelectionTimeoutMs?: number): Promise<void> =>
     Promise.resolve()
-        .then(() => startDatabase())
+        .then(() => startDatabase(undefined, serverSelectionTimeoutMs))
         .then(() => startCache())
         .then(() => startQueue())
         /**

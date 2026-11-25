@@ -58,17 +58,17 @@ Each of the three keys rotates the same way (`NODE_TOTP_ENCRYPTION_KEY` shown). 
 1. Prepend the new secret, keep the old one: `NODE_TOTP_ENCRYPTION_KEY=v2:<new>,v1:<old>`. Deploy —
    every new TOTP enrollment and every delivered-code HMAC now uses `v2`; every row still stamped
    `v1` keeps decrypting against the entry that wrote it.
-2. Re-encrypt existing rows onto the new key: `npm run reencrypt`. In a deployed container, which
+2. Re-encrypt existing rows onto the new key: `npm run tool -- reencrypt`. In a deployed container, which
    has no npm, run it from `/app` as `node --import tsx scripts/ops/reencrypt.ts` (same flags). Nothing re-encrypts a row lazily:
    only a fresh write of that same field or this script moves it, so skipping it leaves `v1` rows
-   that the next step would strand. `npm run reencrypt -- --dry-run` writes nothing and prints, per
+   that the next step would strand. `npm run tool -- reencrypt --dry-run` writes nothing and prints, per
    field, how many values sit on each key version. Batched, and safe to repeat: a value already on
    `v2` is not touched, so a second run writes nothing. Each owning module declares its own walk
    on its manifest (`reencrypt` in `module.ts`: address books, user phones, order and invoice
    addresses and notes, order staff notes, TOTP secrets, webhook secrets); `scripts/ops/reencrypt.ts` runs every
    enabled module's, so it names none. Not scheduled: a rotation is an event, not a cadence.
    Until it finishes, both entries must stay in the ring.
-3. Once `npm run reencrypt -- --dry-run` reports nothing on `v1`, drop it from the ring and deploy
+3. Once `npm run tool -- reencrypt --dry-run` reports nothing on `v1`, drop it from the ring and deploy
    again. A row still stamped with a dropped version fails loudly (`Unknown TOTP key version: v1`)
    rather than reading as garbage.
 

@@ -201,13 +201,13 @@ RUN npm ci --omit=dev --ignore-scripts \
 #   src/            the application (with each module's own templates)
 #   api.generated/  generated types and zod schemas, imported as @api/*
 #   shared/         the EJS layout partials and the contract fragments
-#   scripts/        the entry wrapper and flag reader, the deploy-time `db` scripts (file by file), and
-#                   `ops/` whole (the cron jobs and `reencrypt`)
+#   scripts/        the entry wrapper, flag reader and `tool` dispatcher, the deploy-time `db` scripts
+#                   (file by file), and `ops/` whole (the cron jobs and the one-file tools)
 #   public/         express.static root
 COPY --from=build /app/src ./src
 COPY --from=build /app/api.generated ./api.generated
 COPY --from=build /app/shared ./shared
-COPY --from=build /app/scripts/run-script.ts /app/scripts/cli.ts ./scripts/
+COPY --from=build /app/scripts/run-script.ts /app/scripts/cli.ts /app/scripts/tool.ts ./scripts/
 COPY --from=build /app/scripts/db/index-sync.ts \
     /app/scripts/db/sync-indexes.ts /app/scripts/db/cache-clear.ts \
     /app/scripts/db/bootstrap-access.ts ./scripts/db/

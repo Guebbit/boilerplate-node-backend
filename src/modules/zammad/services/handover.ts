@@ -195,7 +195,8 @@ const settle = (
 ): Promise<void> => {
     if (!ticket.refKept)
         logger.error({
-            message: 'zammad: the ticket answer carries no request_ref; run `npm run zammad:setup`',
+            message:
+                'zammad: the ticket answer carries no request_ref; run `npm run tool -- zammad:setup`',
             ticketId: ticket.id
         });
 

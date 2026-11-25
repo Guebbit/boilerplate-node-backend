@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * @module
- * Remake the demo webhook sink's TLS fixtures — `npm run scenario:tls`.
+ * Remake the demo webhook sink's TLS fixtures — `npm run tool -- scenario:tls`.
  *
  * Writes three files into `scenarios/support/tls/`:
  *

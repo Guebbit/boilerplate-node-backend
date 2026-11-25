@@ -174,7 +174,7 @@ when it is one of them. It is clear when the patched version of its own minor li
 that line and the pin is at or past it, or when no listed version is on its line and it is at or past every patched
 version. Anything else, a list that mixes in an operator, or an entry like `7.1` is unreadable: a person looks.
 
-To check by hand: `npm run security:zammad-advisories`. It reads `compose.production.yaml` and exits 2 on an
+To check by hand: `npm run tool -- security:zammad-advisories`. It reads `compose.production.yaml` and exits 2 on an
 exposed pin, 1 when a range cannot be read or GitHub cannot be reached. A pin that is exposed to one advisory while
 another is unreadable still exits 2: the exposure is the actionable signal. `GITHUB_TOKEN` lifts GitHub's anonymous limit of 60 requests an hour.
 
@@ -213,7 +213,7 @@ jobs (`zammaderasejobs`) outlive the dump, so they can delete those customers ag
 4. **Run the replay**, then re-file the hand-made erasures from step 1 by hand (Admin, Data Privacy):
 
     ```sh
-    npm run zammad:replay-erasures -- --since <dump time> --snapshot <restic snapshot id> --by <your name>
+    npm run tool -- zammad:replay-erasures --since <dump time> --snapshot <restic snapshot id> --by <your name>
     ```
 
     It sets the erase jobs completed since the dump back to `pending` and runs one erase pass; the scheduled

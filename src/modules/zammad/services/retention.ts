@@ -175,7 +175,7 @@ export const reapRetention = async (): Promise<RetentionReport> => {
     logger.info({ message: 'Zammad retention pass done.', tickets, customers, spam });
     if (!verified)
         throw new Error(
-            'Zammad retention skipped customers: run `npm run zammad:setup`, which confirms the integration role reads every group.'
+            'Zammad retention skipped customers: run `npm run tool -- zammad:setup`, which confirms the integration role reads every group.'
         );
     return { tickets, customers, spam };
 };

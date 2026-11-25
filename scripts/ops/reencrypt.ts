@@ -1,5 +1,5 @@
 /**
- * Re-encrypt every stored secret onto the newest key of its ring — `npm run reencrypt`.
+ * Re-encrypt every stored secret onto the newest key of its ring — `npm run tool -- reencrypt`.
  *
  * Why: a key rotation prepends a new key and keeps the old one so old rows still decrypt. Nothing
  * else moves those rows, so without this the old key can never be dropped. Run it after the

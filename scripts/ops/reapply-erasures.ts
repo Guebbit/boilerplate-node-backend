@@ -1,5 +1,5 @@
 /**
- * Erase again the accounts the erasure ledger names — `npm run ops:reapply-erasures -- --since <time>`.
+ * Erase again the accounts the erasure ledger names — `npm run tool -- ops:reapply-erasures --since <time>`.
  *
  * Why: a restore of an older snapshot brings back accounts that were erased after it. The ledger
  * (`erasureledgers`) outlives the oldest backup, so it still knows them.

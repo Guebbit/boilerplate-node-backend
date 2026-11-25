@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * @module
- * Generate the demo catalogue's images: `npm run scenario:images`.
+ * Generate the demo catalogue's images: `npm run tool -- scenario:images`.
  *
  * Does:      downloads a real photo per catalogue role from Lorem Picsum and runs it through the
  *            SAME digest/thumbnail pipeline a real upload uses (`@infrastructure/adapters/image`),

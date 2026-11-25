@@ -51,7 +51,7 @@ export const removeShopOnlyScenarioFiles = (repoRoot: string): RemovalNote[] =>
  * longer has.
  *
  * Also takes what pointed at it: the user avatars' manifest, the `scenario:images` generator that
- * wrote both, its npm script, and the avatar spread in each seeded user — so no seeded row names
+ * wrote both, and the avatar spread in each seeded user — so no seeded row names
  * a file that is gone.
  * @param repoRoot - the checkout to edit
  */
@@ -62,16 +62,6 @@ export const removeSeedImages = (repoRoot: string): RemovalNote[] => {
         'scenarios/tools/generate-seed-images.ts'
     ])
         rmSync(path.join(repoRoot, file), { force: true });
-
-    const packageFile = path.join(repoRoot, 'package.json');
-    writeFileSync(
-        packageFile,
-        removeOnce(
-            readFileSync(packageFile, 'utf8'),
-            /^ {8}"scenario:images": "[^"\n]*",?\n/m,
-            'package.json'
-        )
-    );
 
     const usersFile = path.join(repoRoot, 'scenarios', 'users.ts');
     const label = 'scenarios/users.ts';
@@ -104,7 +94,6 @@ export const removeSeedImages = (repoRoot: string): RemovalNote[] => {
         { file: 'public/images/seed/', detail: 'deleted' },
         { file: 'scenarios/users-images.generated.json', detail: 'deleted' },
         { file: 'scenarios/tools/generate-seed-images.ts', detail: 'deleted' },
-        { file: 'package.json', detail: 'removed the "scenario:images" script' },
         ...(usersRemain ? [{ file: label, detail: 'dropped the avatar of each seeded user' }] : [])
     ];
 };

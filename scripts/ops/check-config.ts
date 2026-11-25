@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * @module
- * Judge the environment and exit — `npm run config:check`. Opens no connection, does no work.
+ * Judge the environment and exit — `npm run tool -- config:check`. Opens no connection, does no work.
  *
  * Why it exists: `cron`'s healthcheck can only see that supercronic is alive, and every job
  * judges the configuration on its own, so a broken `.env` would read as a healthy container

@@ -66,10 +66,6 @@ describe('removeShopCatalogue', () => {
             path.join(root, 'scenarios/users.ts'),
             "import userImages from './users-images.generated.json';\n"
         );
-        writeFileSync(
-            path.join(root, 'package.json'),
-            '{\n    "scripts": {\n        "scenario:images": "x"\n    }\n}\n'
-        );
     });
 
     it('takes the seed images and the shop scenario files when `products` goes', () => {
