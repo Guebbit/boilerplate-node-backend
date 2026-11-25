@@ -77,7 +77,8 @@ The two IETF drafts move. The page was checked on 2026-11-06 against
 draft when it runs, because a draft's number is not a fact that keeps.
 
 The OWASP API Security Top 10 is deliberately not an audit. It is a list of risks, not of rules,
-and [Web Attacks & Defences](../understand/defences/index.md) already answers each one.
+and [Web Attacks & Defences](../understand/defences/index.md) already answers each one. OWASP ASVS 5.0
+is the audit: a checklist of verifiable requirements, run by `scripts/audit/owasp-asvs/SKILL.md`.
 
 Compatibility and sunset rules are not covered yet. There is nothing to compare before 1.0; then
 the right tool is a deterministic contract diff such as oasdiff, not an AI.
