@@ -66,6 +66,35 @@ describe('probeFrom', () => {
         });
     });
 
+    it('creates a pod the restricted Pod Security level admits', () => {
+        const kubectl = fakeKubectl({ phases: ['Succeeded'], log: 'OPEN\n' });
+
+        return probeFrom(kubectl.run, spec, fast).then(() => {
+            const overrides = kubectl.calls[0]?.find((argument) =>
+                argument.startsWith('--overrides=')
+            );
+            const pod: unknown = JSON.parse(overrides?.slice('--overrides='.length) ?? '{}');
+
+            expect(pod).toMatchObject({
+                spec: {
+                    securityContext: {
+                        runAsNonRoot: true,
+                        seccompProfile: { type: 'RuntimeDefault' }
+                    },
+                    containers: [
+                        {
+                            name: 'netpol-probe-x-0',
+                            securityContext: {
+                                allowPrivilegeEscalation: false,
+                                capabilities: { drop: ['ALL'] }
+                            }
+                        }
+                    ]
+                }
+            });
+        });
+    });
+
     it('returns the last log line, so a probe that printed a warning first still has its verdict', () => {
         const kubectl = fakeKubectl({ phases: ['Succeeded'], log: 'warning\nTIMEOUT\n' });
 

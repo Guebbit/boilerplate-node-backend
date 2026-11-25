@@ -78,6 +78,30 @@ export const probeFrom = (
         // The image is on the node already; the node has no registry for `localhost/…`.
         '--image-pull-policy=Never',
         `--labels=app.kubernetes.io/name=${spec.role}`,
+        // The namespace enforces Pod Security `restricted` (k8s/base/namespace.yaml), which refuses a bare
+        // `kubectl run` pod. Same user as the app's own pods (k8s/base/app.yaml). The container's name is
+        // the pod's; `strategic` merges the container by that name, where the default `merge` would
+        // replace the whole list and drop the image.
+        // https://kubernetes.io/docs/concepts/security/pod-security-standards/#restricted
+        '--override-type=strategic',
+        `--overrides=${JSON.stringify({
+            spec: {
+                securityContext: {
+                    runAsNonRoot: true,
+                    runAsUser: 1000,
+                    seccompProfile: { type: 'RuntimeDefault' }
+                },
+                containers: [
+                    {
+                        name: pod,
+                        securityContext: {
+                            allowPrivilegeEscalation: false,
+                            capabilities: { drop: ['ALL'] }
+                        }
+                    }
+                ]
+            }
+        })}`,
         '--command',
         '--',
         'node',
