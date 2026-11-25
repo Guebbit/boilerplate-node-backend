@@ -18,10 +18,9 @@ import {
     buildRateLimiter,
     rateLimitInfoOf,
     priorHits,
-    accountIdOf,
     addressBlockOf,
     KEYED_BY_ADDRESS_BLOCK,
-    KEYED_BY_AUTHENTICATED_ACCOUNT
+    ACCOUNT_KEYING
 } from '@infrastructure/http/middlewares/rate-limit';
 import { humanChallengeGate } from '@infrastructure/http/middlewares/human-challenge';
 import { paymentsRateLimitData } from './rate-limits.generated';
@@ -54,8 +53,7 @@ export const webhookLimiter: RequestHandler = buildRateLimiter(WEBHOOK_BUDGET);
  */
 const CONFIRM_ATTEMPT_BUDGET: RateLimitBudget = {
     ...paymentsRateLimitData.paymentsConfirmAttempts,
-    keyedBy: KEYED_BY_AUTHENTICATED_ACCOUNT,
-    keyGenerator: accountIdOf
+    ...ACCOUNT_KEYING
 };
 
 /** The budget for confirm attempts — see {@link CONFIRM_ATTEMPT_BUDGET}. */
@@ -80,8 +78,7 @@ const PAYMENT_DECLINE_RATE_LIMIT_PROPERTY = 'paymentDeclineRateLimit';
  */
 const CONFIRM_DECLINE_BUDGET: RateLimitBudget = {
     ...paymentsRateLimitData.paymentsConfirmDeclines,
-    keyedBy: KEYED_BY_AUTHENTICATED_ACCOUNT,
-    keyGenerator: accountIdOf,
+    ...ACCOUNT_KEYING,
     skipSuccessfulRequests: true,
     requestWasSuccessful: (request) => !request.paymentConfirmDeclined,
     requestPropertyName: PAYMENT_DECLINE_RATE_LIMIT_PROPERTY
@@ -98,8 +95,7 @@ export const paymentConfirmDeclineLimiter: RequestHandler =
  */
 const INTENT_SYNC_BUDGET: RateLimitBudget = {
     ...paymentsRateLimitData.paymentsIntentSync,
-    keyedBy: KEYED_BY_AUTHENTICATED_ACCOUNT,
-    keyGenerator: accountIdOf
+    ...ACCOUNT_KEYING
 };
 
 /**

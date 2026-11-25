@@ -349,6 +349,15 @@ export const KEYED_BY_AUTHENTICATED_ACCOUNT = 'the authenticated account';
  */
 export const accountIdOf = (request: Request): string => request.authContext!.id;
 
+/**
+ * The two fields every account-keyed budget carries: its table label and its `keyGenerator`.
+ * Spread into the budget so no one of them can name the account in one and key on another.
+ */
+export const ACCOUNT_KEYING = {
+    keyedBy: KEYED_BY_AUTHENTICATED_ACCOUNT,
+    keyGenerator: accountIdOf
+} as const;
+
 /** `keyedBy` label for a budget bucketed on a hashed challenge string, falling back to the address block. */
 export const KEYED_BY_CHALLENGE =
     'the challenge string, hashed: from the body, else the OAuth continuation cookie (falls back to address block when absent)';

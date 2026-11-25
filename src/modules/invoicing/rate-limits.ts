@@ -12,11 +12,7 @@
 
 import type { RequestHandler } from 'express';
 import type { RateLimitBudget } from '@types';
-import {
-    buildRateLimiter,
-    accountIdOf,
-    KEYED_BY_AUTHENTICATED_ACCOUNT
-} from '@infrastructure/http/middlewares/rate-limit';
+import { buildRateLimiter, ACCOUNT_KEYING } from '@infrastructure/http/middlewares/rate-limit';
 import { invoicingRateLimitData } from './rate-limits.generated';
 
 /**
@@ -26,8 +22,7 @@ import { invoicingRateLimitData } from './rate-limits.generated';
  */
 const INVOICING_RENDER_BUDGET: RateLimitBudget = {
     ...invoicingRateLimitData.invoicingRender,
-    keyedBy: KEYED_BY_AUTHENTICATED_ACCOUNT,
-    keyGenerator: accountIdOf
+    ...ACCOUNT_KEYING
 };
 
 /** The budget for both download routes — see {@link INVOICING_RENDER_BUDGET}. */

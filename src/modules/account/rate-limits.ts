@@ -24,8 +24,7 @@ import {
     KEYED_BY_ADDRESS_BLOCK,
     KEYED_BY_SUBMITTED_EMAIL,
     KEYED_BY_CHALLENGE,
-    KEYED_BY_AUTHENTICATED_ACCOUNT,
-    accountIdOf
+    ACCOUNT_KEYING
 } from '@infrastructure/http/middlewares/rate-limit';
 import { humanChallengeGate } from '@infrastructure/http/middlewares/human-challenge';
 import { MAIL_RECIPIENT_BUDGET } from './mail-budget';
@@ -83,8 +82,7 @@ const CREDENTIAL_IDENTITY_BUDGET: RateLimitBudget = {
  */
 const SIGNED_IN_CREDENTIAL_BUDGET: RateLimitBudget = {
     ...accountRateLimitData.credentialsSignedIn,
-    keyedBy: KEYED_BY_AUTHENTICATED_ACCOUNT,
-    keyGenerator: accountIdOf,
+    ...ACCOUNT_KEYING,
     skipSuccessfulRequests: true
 };
 
@@ -347,8 +345,7 @@ export const mfaSendLimiter: RequestHandler = buildRateLimiter(MFA_SEND_BUDGET);
  */
 const ACCOUNT_CODE_SEND_BUDGET: RateLimitBudget = {
     ...accountRateLimitData.mfaAccountSend,
-    keyedBy: KEYED_BY_AUTHENTICATED_ACCOUNT,
-    keyGenerator: accountIdOf
+    ...ACCOUNT_KEYING
 };
 
 /** The budget for both signed-in code sends — see {@link ACCOUNT_CODE_SEND_BUDGET}. */

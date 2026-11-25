@@ -11,11 +11,7 @@
 
 import type { RequestHandler } from 'express';
 import type { RateLimitBudget } from '@types';
-import {
-    buildRateLimiter,
-    accountIdOf,
-    KEYED_BY_AUTHENTICATED_ACCOUNT
-} from '@infrastructure/http/middlewares/rate-limit';
+import { buildRateLimiter, ACCOUNT_KEYING } from '@infrastructure/http/middlewares/rate-limit';
 import { ordersRateLimitData } from './rate-limits.generated';
 
 /**
@@ -25,8 +21,7 @@ import { ordersRateLimitData } from './rate-limits.generated';
  */
 const ORDERS_EXPORT_BUDGET: RateLimitBudget = {
     ...ordersRateLimitData.ordersExport,
-    keyedBy: KEYED_BY_AUTHENTICATED_ACCOUNT,
-    keyGenerator: accountIdOf
+    ...ACCOUNT_KEYING
 };
 
 /** The budget for the export route — see {@link ORDERS_EXPORT_BUDGET}. */
@@ -38,8 +33,7 @@ export const ordersExportLimiter: RequestHandler = buildRateLimiter(ORDERS_EXPOR
  */
 const ORDERS_NOTE_BUDGET: RateLimitBudget = {
     ...ordersRateLimitData.ordersNote,
-    keyedBy: KEYED_BY_AUTHENTICATED_ACCOUNT,
-    keyGenerator: accountIdOf
+    ...ACCOUNT_KEYING
 };
 
 /** The budget for the note route — see {@link ORDERS_NOTE_BUDGET}. */
