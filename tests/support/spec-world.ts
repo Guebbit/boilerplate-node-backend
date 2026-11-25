@@ -43,6 +43,13 @@ export interface SpecWorldContribution {
      * @param world - the rows seeded so far, the ones {@link needs} names among them
      */
     seed: (owner: UserDocument, world: World) => Promise<string>;
+    /**
+     * Bring the seeded row into a state its DELETE accepts, when the module refuses to delete the
+     * row as seeded (an order must be canceled first).
+     *
+     * @param id - the id {@link seed} returned
+     */
+    prepareForDelete?: (id: string) => Promise<void>;
     /** Path-parameter names that always mean this row, wherever they appear. */
     parameters?: string[];
     /** Templated-path prefixes whose parameters (`{id}` included) mean this row. */
@@ -143,12 +150,38 @@ const parameterValue = (path: string, name: string, world: World): string => {
     const owners = seededFrom.get(world) ?? [];
     const literal = owners.find((entry) => entry.literals && name in entry.literals);
     if (literal?.literals) return literal.literals[name];
-    const owner = owners.find(
+    const owner = owningContribution(world, path, name);
+    return owner ? world[owner.key] : OBJECT_ID;
+};
+
+/**
+ * The contribution whose row a path parameter names.
+ *
+ * @param world - a world {@link seedWorld} returned
+ * @param path - the templated path
+ * @param name - the path parameter
+ */
+const owningContribution = (
+    world: World,
+    path: string,
+    name: string
+): SpecWorldContribution | undefined =>
+    (seededFrom.get(world) ?? []).find(
         (entry) =>
             (entry.parameters ?? []).includes(name) ||
             (entry.pathPrefixes ?? []).some((prefix) => prefix.test(path))
     );
-    return owner ? world[owner.key] : OBJECT_ID;
+
+/**
+ * Run the owning module's {@link SpecWorldContribution.prepareForDelete} for the row `{id}` names
+ * in `path`; a module that ships none leaves the row as seeded.
+ *
+ * @param path - the templated record path, e.g. `/orders/{id}`
+ * @param world - the rows seeded for this operation
+ */
+export const prepareForDelete = (path: string, world: World): Promise<void> => {
+    const owner = owningContribution(world, path, 'id');
+    return owner?.prepareForDelete?.(world[owner.key]) ?? Promise.resolve();
 };
 
 /**
