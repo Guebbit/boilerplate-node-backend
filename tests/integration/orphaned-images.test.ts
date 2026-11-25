@@ -15,6 +15,9 @@ setupTestDb();
 
 afterEach(emptyFileSandbox);
 
+// A case that replaced a connection property must not leave it replaced when its assertion fails.
+afterEach(() => jest.restoreAllMocks());
+
 /** Where the originals live. */
 const imagesDirectory = () => path.join(publicRoot(), IMAGES_SEGMENT);
 
@@ -62,6 +65,15 @@ describe('reapOrphanedImages', () => {
         await reapOrphanedImages(['products']);
 
         expect(await fileExists(original)).toBe(true);
+    });
+
+    it('refuses to sweep with no database, rather than read an empty list as "nothing is wanted"', async () => {
+        const orphan = await imageAged('no-database.jpg', 5);
+        jest.replaceProperty(mongoose.connection, 'db', undefined);
+
+        await expect(reapOrphanedImages(['products'])).rejects.toThrow(/database connection/);
+
+        expect(await fileExists(orphan)).toBe(true);
     });
 
     it('reads only the collections it is told about', async () => {

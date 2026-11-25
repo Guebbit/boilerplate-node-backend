@@ -91,6 +91,46 @@ Alloy is the one container in the profile that reaches past its own files.
   Alloy reads the other stack's logs, audit lines and personal data included, and forwards them if
   `ALLOY_AUDIT_FORWARD_CONFIG` is set. Run that set-up without the profile, or accept the shared trust.
 
+### Browser telemetry (optional) {#browser-telemetry}
+
+The frontend can report its errors, console lines and web vitals (LCP, INP, CLS) to your Loki, through
+Grafana Faro. It is **off by default**: nothing listens until you do the steps. Logs only: no traces,
+so no OTel Collector or Tempo is needed.
+
+```mermaid
+flowchart LR
+    browser["visitor's browser<br/>(Faro SDK)"] -- "POST /collect" --> proxy["your proxy<br/>faro.nginx.conf"]
+    proxy -- "127.0.0.1:ALLOY_FARO_PORT" --> faro["alloy-faro<br/>(redacts URLs)"]
+    faro --> loki["loki"]
+    loki -- "p75 LCP / INP / CLS rules" --> am["alertmanager"]
+```
+
+1. **Allow the site's origin.** In the client's `.env`: `ALLOY_FARO_ALLOWED_ORIGINS=https://shop.example`
+   (comma-separated, no spaces). Empty allows none, and every browser post is refused. `ALLOY_FARO_PORT` is
+   the loopback port, `12347` by default.
+2. **Start it next to `monitoring`:** `COMPOSE_PROFILES=bundled,monitoring,faro`. It writes to that Loki, so
+   without `monitoring` it has nowhere to send.
+3. **Put the proxy in front.** Copy `docker/proxy/faro.nginx.conf` into your nginx `conf.d`, set its
+   `server_name` (a host of its own, such as `telemetry.example.com`) and TLS lines, and set `proxy_pass` to
+   your `ALLOY_FARO_PORT`. It limits each address to 5 posts a second and refuses a body over 256 KB.
+   Alloy itself has no login: the allowed origin stops a browser from another site, not a script, so
+   keep the proxy's limit.
+4. **Point the frontend at it.** Set `VITE_FARO_URL=https://telemetry.example.com/collect` on the
+   frontend's container ([the frontend's environment page](https://github.com/Guebbit/boilerplate-vue-frontend/blob/main/docs/operate/environment.md)).
+   It reaches the app as the runtime `FARO_URL`, so no rebuild.
+5. **Check it.** Open the site, then in Loki: `{service="frontend"}`. A line per error, log and web
+   vital shows up. A URL in it ends in `?[redacted]` or `#[redacted]`.
+
+- **What is kept out.** Before a line is stored, `alloy.faro.production.alloy` replaces a URL's query string
+  and fragment (the account links carry their one-time token in `#token=` or `?t=`) and a long segment after a
+  token route such as `/password-reset/`. Stack traces and messages are scrubbed the same way. A message
+  the application writes with a secret in plain words is not caught: write none.
+- **The rules.** `docker/observability/loki.faro.rules.yaml` alerts when the p75 of LCP, INP or CLS stays
+  past Google's "poor" line for 15 minutes, with at least 20 samples in the window. Tune the thresholds to
+  your site. It reaches you through the Alertmanager receiver above.
+- **Personal data.** Page URLs and browser details are personal data under GDPR. The visitor's
+  consent and the retention are yours: [data protection](../understand/data-protection.md).
+
 See [Docker & Podman](../build/docker-and-podman.md) for what each of those containers does and
 [Observability Reference](./observability-reference.md) for how the app talks to them.
 

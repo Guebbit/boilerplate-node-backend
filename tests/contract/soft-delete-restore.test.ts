@@ -73,7 +73,7 @@ describe('a soft delete is hidden, repeatable, restorable and ends at the hard d
 
             const { bearer: plain, user } = await authenticateAs('user');
             const { bearer: admin } = await authenticateAs('admin');
-            const world = await seedWorld(user);
+            const world = await seedWorld(user, read.path);
             const recordUrl = buildUrl(read, world);
             const id = recordUrl.slice(recordUrl.lastIndexOf('/') + 1);
 

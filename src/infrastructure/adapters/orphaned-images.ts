@@ -14,12 +14,7 @@
 import path from 'node:path';
 import mongoose from 'mongoose';
 import { logger } from '@infrastructure/adapters/logger';
-import { pruneUnreferenced } from '@infrastructure/adapters/filesystem';
-import {
-    IMAGES_SEGMENT,
-    publicRoot,
-    thumbnailsDirectory
-} from '@infrastructure/adapters/image-store';
+import { imageStore } from '@infrastructure/adapters/image-store';
 import { HOUR_MS } from '@domain-primitives/time';
 
 /** A file younger than this is never swept: it may be promoted but not yet saved on its row. */
@@ -31,12 +26,15 @@ const MIN_AGE_MS = HOUR_MS;
  * every collection generically, the same constraint `image.worker.ts` is under.
  *
  * @param collections - every collection that holds an image reference
+ * @throws {Error} When there is no database connection.
  * @returns the set of filenames (with extension) still in use — never a full path, since a
  *   promoted url and the file on disk share only their basename
  */
 const referencedFilenames = async (collections: readonly string[]): Promise<Set<string>> => {
     const { db: database } = mongoose.connection;
-    if (!database) return new Set();
+    // No database is no reference list, and an empty one would read as "nothing is wanted": the
+    // sweep would delete every image over an hour old from a store several replicas share.
+    if (!database) throw new Error('Cannot sweep orphaned images without a database connection.');
 
     const rows = await Promise.all(
         collections.map((collection) =>
@@ -64,11 +62,10 @@ export interface OrphanSweep {
 }
 
 /**
- * Scan both image directories against the live reference set and delete what nothing names.
- * `images/seed/` and `images/system/` are left alone unconditionally; the thumbnails directory is
- * swept like the main one —
- * `pruneUnreferenced` only ever touches a FILE directly under the directory it is given, the same
- * carve-out `.gitignore`'s own `public/images/*` rule makes. Anything younger than an hour is
+ * Scan the stored originals and thumbnails against the live reference set and delete what nothing
+ * names, in whichever store `NODE_MEDIA_DRIVER` picks. `images/seed/` and `images/system/` are left
+ * alone unconditionally: the store only ever touches a FILE directly under `images/` and under the
+ * thumbnails folder, the same carve-out `.gitignore`'s own `public/images/*` rule makes. Anything younger than an hour is
  * spared: an upload is promoted a moment before its row is saved. "Does a document still name it"
  * is the only test, because a promoted image is durable and age says nothing about whether it is
  * wanted.
@@ -78,11 +75,8 @@ export interface OrphanSweep {
  * @returns how many files each directory held and how many it removed
  */
 export const reapOrphanedImages = async (collections: readonly string[]): Promise<OrphanSweep> => {
-    const root = publicRoot();
     const keep = await referencedFilenames(collections);
-
-    const originals = await pruneUnreferenced(path.join(root, IMAGES_SEGMENT), keep, MIN_AGE_MS);
-    const thumbnails = await pruneUnreferenced(thumbnailsDirectory(root), keep, MIN_AGE_MS);
+    const { originals, thumbnails } = await imageStore.reapUnreferenced(keep, MIN_AGE_MS);
 
     const sweep = {
         originalsChecked: originals.checked,

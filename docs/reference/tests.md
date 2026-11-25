@@ -296,6 +296,16 @@ spawns two real `src/worker.ts` processes and sends one SIGTERM mid-job.
 | --------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `tests/broker/` | The queue adapter against a real RabbitMQ; a worker's graceful stop mid-job | [RabbitMQ](../understand/rabbitmq.md) · [Broker testing](../build/broker-testing.md) |
 
+## `tests/storage/` — a real S3 server
+
+The S3 image store runs the same spec as the filesystem one, against a throwaway Garage started
+through the container engine (`CONTAINER_ENGINE`, default podman; it refuses to skip without one).
+Not in `npm test`: `npm run test:storage`, in `complete:manual` and the `storage` CI job.
+
+| Folder           | What lives here                                                      | Read next                                                           |
+| ---------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `tests/storage/` | One `ImageStore` spec over both stores, plus what only S3 can answer | [Image processing](../understand/image-processing.md#configuration) |
+
 ## `tests/contract/` and `tests/fuzz/`
 
 | Folder            | What lives here                                                                                                                                                 | Read next                                        |

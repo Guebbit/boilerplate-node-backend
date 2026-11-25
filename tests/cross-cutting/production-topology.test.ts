@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { BlockList } from 'node:net';
 import { parse } from 'yaml';
+import { composeImage } from '@tests/compose-image';
 import { REPO_ROOT } from '@tests/paths';
 
 /**
@@ -51,6 +52,8 @@ interface ComposeFile {
             profiles?: string[];
             logging?: { driver?: string; options?: Record<string, string> };
             image?: string;
+            /** The services started first, in compose's list spelling. */
+            depends_on?: string[];
             user?: string;
             /** The networks a service joins: a list of names, or a map of name to its per-service options. */
             networks?: string[] | Record<string, { ipv4_address?: string } | null>;
@@ -514,6 +517,59 @@ describe('the monitoring profile', () => {
 
         expect(alloy ?? []).toEqual([]);
         expect(loki ?? []).toEqual([]);
+    });
+});
+
+describe('the faro profile: the browser-telemetry receiver, off by default', () => {
+    const faro = compose.services['alloy-faro'];
+
+    const faroConfig = readFileSync(
+        path.join(REPO_ROOT, 'docker', 'observability', 'alloy.faro.production.alloy'),
+        'utf8'
+    );
+
+    /** A plain `up`, and `monitoring` alone, must not open a port for the internet's browsers. */
+    it('starts only under its own profile, hardened like the monitoring set', () => {
+        expect(faro.profiles).toEqual(['faro']);
+        expect(faro.read_only).toBe(true);
+        expect(faro.cap_drop).toEqual(['ALL']);
+        expect(faro.security_opt).toContain('no-new-privileges:true');
+    });
+
+    /** It listens; it never reads the host. A log mount or a secret here would be readable by whoever posts. */
+    it('mounts only its own config: no container logs, no volume, no secret', () => {
+        expect(faro.volumes).toEqual([
+            './docker/observability/alloy.faro.production.alloy:/etc/alloy/conf.d/faro.alloy:ro'
+        ]);
+        expect(faro.secrets ?? []).toEqual([]);
+    });
+
+    /** The proxy snippet is its one door: the port is on the loopback, so it needs no listing in `BACKING_SERVICES`. */
+    it('publishes one port, on the loopback', () => {
+        expect((faro.ports ?? []).map((port) => hostInterfaceOf(port))).toEqual(['127.0.0.1']);
+    });
+
+    it('waits for the Loki it writes to', () => {
+        expect(compose.services.loki.profiles).toEqual(['monitoring']);
+        expect(faro.depends_on).toEqual(['loki']);
+    });
+
+    /** One pin for Alloy: a bump in `compose.yaml` that missed this service would run two versions. */
+    it('runs the image the base compose file pins for alloy', () => {
+        expect(faro.image).toBe(composeImage('compose.yaml', 'alloy'));
+    });
+
+    /** The three properties that make a public endpoint safe to leave open: who, how big, how often. */
+    it('takes its origins from the environment and sends logs only, rate-limited', () => {
+        expect(faroConfig).toMatch(
+            /cors_allowed_origins\s*=\s*string\.split\(sys\.env\("ALLOY_FARO_ALLOWED_ORIGINS"\)/u
+        );
+        expect(faroConfig).toMatch(/max_allowed_payload_size/u);
+        expect(faroConfig).toMatch(/rate_limiting\s*\{\s*enabled\s*=\s*true/u);
+        expect(faroConfig).not.toMatch(/^\s*traces\s*=/mu);
+        expect(environmentOf('alloy-faro').ALLOY_FARO_ALLOWED_ORIGINS).toBe(
+            '${ALLOY_FARO_ALLOWED_ORIGINS:-}'
+        );
     });
 });
 

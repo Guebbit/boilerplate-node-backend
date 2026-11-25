@@ -1,0 +1,80 @@
+// Grafana Alloy — the production receiver for the browser's Grafana Faro SDK. OFF by default: it
+// runs only when the `faro` compose profile is on, next to `monitoring` (it writes to that Loki).
+// Turn it on: docs/operate/first-deploy-monitoring.md#browser-telemetry
+//
+// Logs only: errors, console lines and web-vitals measurements become Loki lines. There is no
+// trace output on purpose, so no OTel Collector or Tempo is needed in production.
+// The dev receiver, with traces and any origin allowed, is `alloy.config.alloy`.
+
+// Faro receiver: the one endpoint the browser posts to, at `/collect`.
+// https://grafana.com/docs/alloy/latest/reference/components/faro/faro.receiver/
+faro.receiver "frontend" {
+    server {
+        listen_address = "0.0.0.0"
+        // Container-internal port; compose publishes it on the host's loopback only.
+        listen_port = 12347
+
+        // Only the site's own origins may post, from `ALLOY_FARO_ALLOWED_ORIGINS` (comma-separated).
+        // A browser enforces CORS; a script does not, so the proxy's rate limit is the other half.
+        cors_allowed_origins = string.split(sys.env("ALLOY_FARO_ALLOWED_ORIGINS"), ",")
+
+        // One payload larger than this is refused (413). Browsers send small batches.
+        max_allowed_payload_size = "256KiB"
+
+        // One global budget for the receiver: a flood is dropped, not stored. The per-IP limit is
+        // the proxy's (`docker/proxy/faro.nginx.conf`). Alloy counts every client together.
+        rate_limiting {
+            enabled    = true
+            rate       = 20
+            burst_size = 50
+        }
+    }
+
+    sourcemaps {
+        // Off: Alloy would fetch each file named in a stack trace from inside this container.
+        download = false
+    }
+
+    // Same labels as the dev receiver, so one `{service="frontend"}` selector works everywhere.
+    extra_log_labels = {
+        service = "frontend",
+        kind    = "",
+    }
+
+    output {
+        logs = [loki.process.redact.receiver]
+    }
+}
+
+// What a log line must not carry into storage: a URL's query string and fragment (the account
+// links put their one-time token in `#token=` or `?t=`), and an opaque segment after a token route.
+// https://grafana.com/docs/alloy/latest/reference/components/loki/loki.process/#stagereplace-block
+loki.process "redact" {
+    // `?…` up to the next space or quote, whatever the key was.
+    stage.replace {
+        expression = "(\\?[^\\s\"]+)"
+        replace    = "?[redacted]"
+    }
+
+    // `#…` the same way (the fragment holds the token in the default account links).
+    stage.replace {
+        expression = "(#[^\\s\"]+)"
+        replace    = "#[redacted]"
+    }
+
+    // `/password-reset/<token>`, `/verify-email/<token>`, …: a custom `NODE_FRONTEND_LINK_*` that
+    // puts the token in the path. Anything 16+ characters long after one of these names.
+    stage.replace {
+        expression = "/(?:password-reset|reset|verify-email|verify|account-setup|account-restore|email-change)(?:/(?:confirm|undo))?/([A-Za-z0-9_.~-]{16,})"
+        replace    = "[redacted]"
+    }
+
+    forward_to = [loki.write.production.receiver]
+}
+
+// Loki of the `monitoring` profile.
+loki.write "production" {
+    endpoint {
+        url = "http://loki:3100/loki/api/v1/push"
+    }
+}

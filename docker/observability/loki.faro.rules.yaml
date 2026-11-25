@@ -1,0 +1,42 @@
+# Core Web Vitals alerts, from the measurement lines `alloy-faro` stores (compose profile `faro`).
+# Loki's ruler evaluates them and sends what fires to the Alertmanager `loki.config.yaml` names.
+# No browser traffic, no lines, no alert. Tune the thresholds to your site.
+#
+# Each value is the p75 over 30 minutes, the percentile Google assesses a page at, against its
+# "poor" boundary (LCP 4 s, INP 500 ms, CLS 0.25). Under 20 lines in the window is too few
+# visitors to say anything, so it stays quiet. A line missing the field (the SDK may send each
+# vital alone) is dropped by `__error__=""` instead of failing the query.
+# https://web.dev/articles/vitals#core-web-vitals
+groups:
+    - name: web-vitals
+      rules:
+          - alert: FrontendLcpSlow
+            expr: |
+                quantile_over_time(0.75, {service="frontend", kind="measurement"} | logfmt | __error__="" | unwrap lcp [30m]) by (service) > 4000
+                and
+                sum by (service) (count_over_time({service="frontend", kind="measurement"} | logfmt | __error__="" | lcp != "" [30m])) > 20
+            for: 15m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'p75 Largest Contentful Paint is over 4 s'
+          - alert: FrontendInpSlow
+            expr: |
+                quantile_over_time(0.75, {service="frontend", kind="measurement"} | logfmt | __error__="" | unwrap inp [30m]) by (service) > 500
+                and
+                sum by (service) (count_over_time({service="frontend", kind="measurement"} | logfmt | __error__="" | inp != "" [30m])) > 20
+            for: 15m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'p75 Interaction to Next Paint is over 500 ms'
+          - alert: FrontendClsHigh
+            expr: |
+                quantile_over_time(0.75, {service="frontend", kind="measurement"} | logfmt | __error__="" | unwrap cls [30m]) by (service) > 0.25
+                and
+                sum by (service) (count_over_time({service="frontend", kind="measurement"} | logfmt | __error__="" | cls != "" [30m])) > 20
+            for: 15m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'p75 Cumulative Layout Shift is over 0.25'

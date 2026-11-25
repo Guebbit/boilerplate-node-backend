@@ -78,10 +78,17 @@ export const RUNTIME_GROUPS: DependencyGroup[] = [
         name: 'Email, rendering, media',
         purpose:
             'transactional email, templates, PDF rendering, CSV export with formula escaping, ' +
-            'and image processing',
+            'image processing, and the S3 client the image store uses when `NODE_MEDIA_DRIVER=s3`',
         readMore:
-            '[Email & PDF Rendering](../understand/email-and-rendering.md), [orders](../modules/orders.md#libraries)',
-        match: ['nodemailer', 'ejs', 'puppeteer-core', 'sharp', 'csv-stringify']
+            '[Email & PDF Rendering](../understand/email-and-rendering.md), [orders](../modules/orders.md#libraries), [Image processing](../understand/image-processing.md#configuration)',
+        match: [
+            'nodemailer',
+            'ejs',
+            'puppeteer-core',
+            'sharp',
+            'csv-stringify',
+            '@aws-sdk/client-s3'
+        ]
     },
     {
         name: 'Observability',

@@ -315,12 +315,60 @@ describe('invalid query parameters (contract-derived)', () => {
 
 /** The operations whose relinked legal body must be answered with a 2xx, not just not refused. */
 const STRICT_2XX = new Set([
-    ...idsOwnedBy('users', ['createUser']),
-    ...idsOwnedBy('products', ['createProduct']),
-    ...idsOwnedBy('orders', ['createOrder']),
-    ...idsOwnedBy('cart', ['addCartItem']),
-    ...idsOwnedBy('tasks', ['createContactTask']),
-    ...idsOwnedBy('account', ['signup'])
+    ...idsOwnedBy('account', [
+        'changePassword',
+        'checkPasswordBreached',
+        'reauth',
+        'replaceAccount',
+        'requestEmailChange',
+        'requestPasswordReset',
+        'setupTwoFactorMethod',
+        'signup',
+        'updateAccount'
+    ]),
+    ...idsOwnedBy('addresses', ['createAddress', 'replaceAddress', 'updateAddress']),
+    ...idsOwnedBy('analytics', ['createAnalyticsEvent']),
+    ...idsOwnedBy('api-keys', ['createApiKey']),
+    ...idsOwnedBy('cart', ['addCartItem', 'mergeCart']),
+    ...idsOwnedBy('example', [
+        'createExample',
+        'replaceExampleById',
+        'searchExamples',
+        'updateExampleById'
+    ]),
+    ...idsOwnedBy('inventory', ['adjustStock', 'receiveStock', 'updateInventoryLevel']),
+    ...idsOwnedBy('locales', ['replaceEntityTranslations', 'updateEntityTranslations']),
+    ...idsOwnedBy('orders', [
+        'addOrderNote',
+        'cancelOrderById',
+        'correctOrderBillingAddress',
+        'createOrder',
+        'replaceOrderById',
+        'searchOrders',
+        'updateOrderById'
+    ]),
+    ...idsOwnedBy('payments', [
+        'confirmPayment',
+        'createPayment',
+        'recordOrderPayment',
+        'searchPayments'
+    ]),
+    ...idsOwnedBy('products', [
+        'createProduct',
+        'replaceProductById',
+        'searchProducts',
+        'updateProductById'
+    ]),
+    ...idsOwnedBy('tasks', ['createContactTask', 'searchTasks']),
+    ...idsOwnedBy('users', [
+        'assignUserRole',
+        'createUser',
+        'replaceUserById',
+        'searchUsers',
+        'updateUserById'
+    ]),
+    ...idsOwnedBy('webhooks', ['createWebhookSubscription']),
+    ...idsOwnedBy('wishlist', ['createWishlistItem'])
 ]);
 
 /** Every POST/PUT/PATCH with a JSON body. */
@@ -492,6 +540,22 @@ const FIELD_OVERRIDES: Record<string, Record<string, FieldOverride>> = {
     })
 };
 
+/**
+ * The rows an operation's `FIELD_OVERRIDES` read from the world, when its path names none of them
+ * (`POST /orders` names no order, yet its body carries a product and a buyer).
+ */
+const ROWS_THE_BODY_NAMES: Record<string, string[]> = {
+    ...ownedBy('orders', {
+        createOrder: ['userId', 'productId'],
+        searchOrders: ['userId', 'productId']
+    }),
+    ...ownedBy('cart', { addCartItem: ['productId'] }),
+    ...ownedBy('wishlist', { createWishlistItem: ['productId'] }),
+    ...ownedBy('stock-alerts', { createStockAlert: ['productId'] }),
+    ...ownedBy('payments', { createPayment: ['orderId'] }),
+    ...ownedBy('returns', { createReturn: ['orderId', 'productId'] })
+};
+
 /** A legal translations body: one language besides the default, with one field. */
 const LEGAL_TRANSLATIONS = {
     it: { fields: { title: 'Generated Product Title' }, origin: 'human' }
@@ -537,7 +601,11 @@ const sendWrite = async (
     skipField?: string
 ): Promise<Response> => {
     const { user, bearer } = await authenticateAs(roleReaching(operation));
-    const world = await seedWorld(user);
+    const world = await seedWorld(
+        user,
+        operation.path,
+        ROWS_THE_BODY_NAMES[operation.operationId ?? '']
+    );
     const payload = { ...body };
     for (const [field, override] of Object.entries(
         FIELD_OVERRIDES[operation.operationId ?? ''] ?? {}
@@ -722,7 +790,7 @@ describe('every operation that requires an Idempotency-Key (contract-derived)', 
             '$label refuses a request without the key as 400 IDEMPOTENCY_KEY_REQUIRED',
             async ({ operation }) => {
                 const { user, bearer } = await authenticateAs(roleReaching(operation));
-                const world = await seedWorld(user);
+                const world = await seedWorld(user, operation.path);
 
                 const response = await api()
                     [operation.method](buildUrl(operation, world))

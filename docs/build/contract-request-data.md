@@ -148,6 +148,16 @@ names the operations a legal body cannot reach a 2xx on, with the reason):
 - **Strings for an arbitrary `pattern`.** Producing a value from a regex is a whole library's worth of work, and not worth it for a handful of patterns. `tests/support/pattern-samples.ts` holds a hand-written sample per tricky pattern, keyed on the regex source, and `satisfyPattern()` **throws** when a pattern has no entry — because ignoring the `pattern` would hand the endpoint a payload the contract forbids, and the resulting 422 would read as an endpoint bug rather than a generator gap. The fuzz generator reads the same table; see [Fuzz Testing](./fuzz-testing.md#the-tripwires-on-itself).
 - **Referential validity.** `CreateOrderBody.userId` / `items[].productId` are opaque strings to the schema — nothing in `openapi.yaml` can say "must reference a real document". The test file creates a real product and a real user first (the `world`) and `FIELD_OVERRIDES` patches their ids in, again skipping the patch for whichever field a given `invalidPayloads()` case is actually testing (skipping it wrongly would silently "fix" every one of that field's own violation cases — worth knowing if you're extending this pattern to a new endpoint).
 
+## The world
+
+A templated path needs rows for `{id}` to name, or a handler never gets past its 404. `seedWorld(owner, path)` in `tests/support/spec-world.ts` seeds them, per request, because every test starts on an empty database.
+
+- **A path seeds only what it names.** A contribution is named by one of its `parameters` appearing in the path, or by one of its `pathPrefixes` matching it, and brings the rows it `needs` along. `/payments/{id}` seeds a payment, its order and the order's product; `GET /orders` seeds nothing.
+- **A body can name more.** A body field `FIELD_OVERRIDES` relinks to a row (`POST /orders` carries a product and a buyer) is listed per operation in `ROWS_THE_BODY_NAMES`, and passed as the third argument.
+- **No path, every row.** A sweep that must not prove less than the whole surface calls `seedWorld(owner)`: both fuzz files do, because a fuzzed body draws its ids from the world and a list read should answer something, not an empty page. The sweeps that scope by path are the request-contract walk, the soft-delete restore walk, `malformed-ids` and `method-not-allowed`.
+- **The parameter's name beats the URL's prefix.** `{productId}` under `/orders/` is a product, so `buildUrl` asks for an exact `parameters` match before it tries a prefix.
+- **Each module ships its own.** `src/modules/<module>/tests/spec-world.ts`, found from disk: the module owns the row it seeds, and a removed module takes its seeder along.
+
 ## Real findings, left as findings
 
 When this layer finds drift between `openapi.yaml` and a hand-written validator, the test is not
@@ -173,7 +183,7 @@ Worth remembering when extending the walker: `unwrapField` had handled `'default
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tests/support/contract-data.ts`          | The walker: `validPayload`, `invalidPayloads`, the PRNG, the zod introspection helpers                                                                                                                                                        |
 | `tests/contract/request-contract.test.ts` | Two top-level `describe`s: the invalid-query walk, and [the walk over every write operation](#every-write-operation); the endpoint-specific glue lives here as data tables (`FIELD_OVERRIDES`, `NEEDS_STATE_OR_SIGNATURE`), not in the walker |
-| `tests/support/spec-world.ts`             | The seeded rows a templated path names (`{id}`, `{app}`, ...), shared with the fuzz suite                                                                                                                                                     |
+| `tests/support/spec-world.ts`             | The seeded rows a templated path names (`{id}`, `{app}`, ...), shared with the fuzz suite; [how it picks them](#the-world)                                                                                                                    |
 | `api.generated/schemas.zod.ts`            | The generated `*Body` schemas this file walks                                                                                                                                                                                                 |
 
 ## Commands
