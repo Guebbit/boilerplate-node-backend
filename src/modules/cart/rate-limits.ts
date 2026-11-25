@@ -9,11 +9,7 @@
 
 import type { RequestHandler } from 'express';
 import type { RateLimitBudget } from '@types';
-import {
-    buildRateLimiter,
-    accountIdOf,
-    KEYED_BY_AUTHENTICATED_ACCOUNT
-} from '@infrastructure/http/middlewares/rate-limit';
+import { buildRateLimiter, ACCOUNT_KEYING } from '@infrastructure/http/middlewares/rate-limit';
 import { cartRateLimitData } from './rate-limits.generated';
 
 /**
@@ -25,8 +21,7 @@ import { cartRateLimitData } from './rate-limits.generated';
  */
 const CHECKOUT_BUDGET: RateLimitBudget = {
     ...cartRateLimitData.checkout,
-    keyedBy: KEYED_BY_AUTHENTICATED_ACCOUNT,
-    keyGenerator: accountIdOf
+    ...ACCOUNT_KEYING
 };
 
 /** The budget for `POST /cart/checkout` — see {@link CHECKOUT_BUDGET}. */
@@ -46,8 +41,7 @@ export const checkoutLimiter: RequestHandler = buildRateLimiter(CHECKOUT_BUDGET)
  */
 const MERGE_BUDGET: RateLimitBudget = {
     ...cartRateLimitData.cartMerge,
-    keyedBy: KEYED_BY_AUTHENTICATED_ACCOUNT,
-    keyGenerator: accountIdOf
+    ...ACCOUNT_KEYING
 };
 
 /** The budget for `POST /cart/merge` — see {@link MERGE_BUDGET}. */

@@ -40,8 +40,8 @@ know _which domain_, the third line is the one.
 | `test:unit:report` + `test:report` | Which module owns the failure, and where did the time go?                                             | +1s       | ✅ (prints in CI)    |
 | `test:prism`                       | Does the spec's own example server answer?                                                            | ~5s       | ❌ `complete:manual` |
 | `mutation`                         | Do the tests **notice** when the source is wrong?                                                     | minutes   | ❌ every PR (diff)   |
-| `bench [path]`                     | How fast is one endpoint?                                                                             | 30s each  | ❌ by hand           |
-| `bench:k6 [browse\|checkout]`      | Does it hold up under ramping load, with a verdict?                                                   | ~70s each | ❌ by hand           |
+| `bench hit [path]`                 | How fast is one endpoint?                                                                             | 30s each  | ❌ by hand           |
+| `bench browse\|checkout`           | Does it hold up under ramping load, with a verdict?                                                   | ~70s each | ❌ by hand           |
 | `complete`                         | All of the gate, in CI's order                                                                        | ~10 min   | —                    |
 
 ## Running one thing
@@ -151,11 +151,11 @@ Two tools, deliberately:
 
 ```bash
 npm run bench            # k6: one endpoint, flat load, reports numbers
-npm run bench:k6         # k6: ramping load, several endpoints, PASSES OR FAILS
-npm run bench:k6 checkout  # the write path — login, cart, checkout under contention
+npm run bench browse     # k6: ramping load, several endpoints, PASSES OR FAILS
+npm run bench checkout   # the write path — login, cart, checkout under contention
 ```
 
-`bench` tells you how fast something is. `bench:k6` tells you whether it is fast **enough**,
+`bench` (the `hit` script) tells you how fast something is. `bench browse` tells you whether it is fast **enough**,
 because it carries thresholds. Neither is in the gate: load results depend on the machine, and a
 noisy gate is a disabled gate.
 
@@ -164,7 +164,7 @@ app, run `npm run bench`, read the p95, and set the threshold to roughly 1.4× i
 threshold is to catch a regression, not to express an ambition; leave headroom or it fires on an
 unlucky afternoon and everyone learns to ignore it.
 
-`bench:k6 checkout` **writes** — it creates orders and moves stock. Point it at a throwaway
+`bench checkout` **writes** — it creates orders and moves stock. Point it at a throwaway
 database and `npm run scenario:apply:reset` afterwards.
 
 ## Read next

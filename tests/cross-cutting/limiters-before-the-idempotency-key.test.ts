@@ -10,8 +10,14 @@
  * The mounted route table is read, so a new keyed route anywhere is covered the moment its module
  * is enabled. The limiters are recognised by tagging what `buildRateLimiter` returns, so a budget
  * added later is covered without a list to edit.
+ *
+ * Also: a contract operation declares `IdempotencyKeyHeader` exactly when its route mounts
+ * `idempotencyKey`, and any key middleware has a declared header. The required header is swept
+ * live in `tests/contract/request-contract.test.ts`.
  */
 import { effectiveRouteTable, guardsOn } from '@tests/routes';
+import { everyMountedRoute } from '@tests/contract-routes';
+import { readSpec } from '@tests/spec-walk';
 import { ROUTED_MODULES } from '@tests/routed-modules';
 
 jest.mock('@infrastructure/http/middlewares/cache', () =>
@@ -81,5 +87,44 @@ describe('every budget refuses before the idempotency key is claimed', () => {
         const behind = guards.slice(claim + 1).filter((guard) => guard.startsWith('limiter:'));
 
         expect(behind).toEqual([]);
+    });
+});
+
+/** The parameter `$ref` of the optional key; the required one is `RequiredIdempotencyKeyHeader`. */
+const OPTIONAL_KEY_REF = '#/components/parameters/IdempotencyKeyHeader';
+
+/** The parameter `$ref` of the required key. */
+const REQUIRED_KEY_REF = '#/components/parameters/RequiredIdempotencyKeyHeader';
+
+/** One mounted route, its guards, and the key `$ref`s its spec operation declares. */
+const keyParity = everyMountedRoute().map(({ method, path: routePath, guards }) => {
+    const specPath = routePath.replaceAll(/:(\w+)/g, '{$1}').replace(/\/$/, '');
+    const operation = readSpec().paths[specPath]?.[method.toLowerCase()] as
+        { parameters?: { $ref?: string }[] } | undefined;
+    const refs = new Set((operation?.parameters ?? []).flatMap(({ $ref }) => ($ref ? [$ref] : [])));
+
+    return {
+        label: `${method} ${specPath}`,
+        optionalRef: refs.has(OPTIONAL_KEY_REF),
+        requiredRef: refs.has(REQUIRED_KEY_REF),
+        optionalMounted: guards.includes('idempotencyKey'),
+        anyMounted: guards.some((guard) => KEY_CLAIMS.has(guard))
+    };
+});
+
+describe('the Idempotency-Key header and the middleware agree', () => {
+    it('sees operations declaring each header, and routes mounting a key', () => {
+        // A vacuous pass would read as green: each side of the pairing must have members.
+        expect(keyParity.some((row) => row.optionalRef)).toBe(true);
+        expect(keyParity.some((row) => row.requiredRef)).toBe(true);
+        expect(keyParity.some((row) => row.optionalMounted)).toBe(true);
+    });
+
+    it.each(keyParity)('$label: IdempotencyKeyHeader ⇔ idempotencyKey mounted', (row) => {
+        expect(row.optionalRef).toBe(row.optionalMounted);
+    });
+
+    it.each(keyParity)('$label: a mounted key middleware declares a key header', (row) => {
+        expect(!row.anyMounted || row.optionalRef || row.requiredRef).toBe(true);
     });
 });

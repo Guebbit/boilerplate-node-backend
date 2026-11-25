@@ -7,11 +7,12 @@
  *
  * Usage:
  *   npm run bench                       # GET /products
- *   npm run bench /orders               # any other path, same host
- *   TOKEN=<access token> npm run bench /orders
+ *   npm run bench hit /orders           # any other path, same host
+ *   TOKEN=<access token> npm run bench hit /orders
  *
  * Environment (passed through by the npm script):
- *   TARGET    the full URL to hit (the npm script builds it from NODE_PORT and the path)
+ *   BASE_URL     the host to hit, default `http://localhost:$NODE_PORT` (3000 when unset)
+ *   TARGET_PATH  the path on it, default /products (the second argument of `npm run bench`)
  *   TOKEN     optional bearer token, for routes that need a session
  *   VUS       concurrent virtual users, default 20
  *   DURATION  how long, default 30s
@@ -22,7 +23,7 @@
 import http from 'k6/http';
 import { check } from 'k6';
 
-const TARGET = __ENV.TARGET || 'http://localhost:3000/products';
+const TARGET = `${__ENV.BASE_URL || 'http://localhost:3000'}${__ENV.TARGET_PATH || '/products'}`;
 
 const TOKEN = __ENV.TOKEN;
 
