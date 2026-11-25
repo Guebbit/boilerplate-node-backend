@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The part every production-compose drill shares: a throwaway client with generated secrets, a
 # `crew: boilerplate` label on every container it starts, and a way to find a service's container.
-# Sourced, never run: `docker/deploy-drill.sh` and `docker/dependency-drill.sh` start with
+# Sourced, never run: `docker/deploy-drill.sh`, `docker/dependency-drill.sh` and `docker/helpdesk-drill.sh` start with
 #   . docker/drill-lib.sh
 # after they have `cd`'d to the repo root and set `ENGINE`.
 # Docs: docs/operate/deploy-and-rollback.md#the-drill
@@ -27,9 +27,10 @@ backup_heartbeat_token
 zammad_api_token"
 
 # Creates `clients/$1` with a secret file per `secrets:` entry of compose.production.yaml and an `.env`.
-# $2 = the published API port, $3 / $4 = the SMTP host and port the app mails through.
+# $2 = the published API port, $3 / $4 = the SMTP host and port the app mails through,
+# $5 = the compose profiles (default `bundled`).
 drill_make_client() {
-    local client="$1" port="$2" smtp_host="$3" smtp_port="$4" name
+    local client="$1" port="$2" smtp_host="$3" smtp_port="$4" profiles="${5:-bundled}" name
     mkdir -p -m 0700 "clients/$client/secrets"
     # Every `file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/<name>` line: the names compose will look for.
     for name in $(grep -oE 'secrets/[a-z_]+$' compose.production.yaml | cut -d/ -f2 | sort -u); do
@@ -37,7 +38,7 @@ drill_make_client() {
         chmod 0644 "clients/$client/secrets/$name"
     done
     cat >"clients/$client/.env" <<E
-COMPOSE_PROFILES=bundled
+COMPOSE_PROFILES=$profiles
 NODE_PORT=$port
 NODE_URL=https://api.example.com
 NODE_FRONTEND_URL=https://shop.example.com

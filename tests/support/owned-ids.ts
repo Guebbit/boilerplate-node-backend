@@ -12,6 +12,12 @@
  * Key shapes:
  *   path id          `METHOD /path/:param` (the route as mounted, no trailing slash)
  *   body or query id `METHOD /path#field`, `[]` marking an array (`lines[].productId`)
+ *   list             `METHOD /path`, a customer read with no id in its path, or a `…/search`
+ *
+ * A list has no id to swap, so it is held to the other half of the claim: read as one customer
+ * with another's rows in the same collection, the answer holds none of them. The MongoDB
+ * equivalent of Postgres row-level security, checked from outside. Rows of staff and API keys are
+ * out of scope: a module copied from `example` inherits a staff-only rule no sweep covers.
  *
  * No module imports: `demo:remove` strips the shop, and this file must survive it. `module` says
  * whose route it is, so a stripped checkout drops the entry instead of failing the check.
@@ -128,10 +134,80 @@ export const OWNED_FILTER: readonly OwnedId[] = [
     ])
 ];
 
+/** One customer read with no id in its path, and why it is not a list of someone's rows. */
+export interface NotAList extends OwnedId {
+    /** Why no other customer's row can be in the answer. */
+    reason: string;
+}
+
+/**
+ * Customer reads with no path id whose answer is not a list of rows owned by someone: each says
+ * why. Everything else, a new list included, has to be in {@link OWNED_LIST} with a case.
+ */
+export const NOT_A_LIST: readonly NotAList[] = [
+    ...of('account', [
+        'GET /account',
+        'GET /account/reauth',
+        'GET /account/2fa',
+        'GET /account/export'
+    ]).map((entry) => ({
+        ...entry,
+        reason: 'one document, the caller’s own account; the id comes from the session, not the request'
+    })),
+    ...of('returns', ['GET /returns/options']).map((entry) => ({
+        ...entry,
+        reason: 'needs an orderId; the foreign id is held by OWNED_BODY (`GET /returns/options#orderId`)'
+    }))
+];
+
+/**
+ * Lists of the caller's rows: seed A twice and B once, read as A, and none of B's markers may
+ * appear. A single object (the cart), a count (the summaries) and the live stream are in here too:
+ * each is "what I am shown", and each has a case in a sweep.
+ */
+export const OWNED_LIST: readonly OwnedId[] = [
+    ...of('account', ['GET /account/sessions', 'GET /account/oauth/links']),
+    ...of('addresses', ['GET /account/addresses']),
+    ...of('notifications', ['GET /notifications', 'GET /notifications/stream']),
+    ...of('orders', ['GET /orders', 'POST /orders/search']),
+    ...of('returns', ['GET /returns']),
+    ...of('wishlist', ['GET /wishlist']),
+    ...of('stock-alerts', ['GET /stock-alerts']),
+    ...of('cart', ['GET /cart', 'GET /cart/summary']),
+    ...of('delivery', [
+        'GET /delivery/fulfillment-orders',
+        'GET /delivery/fulfillment-orders/summary'
+    ]),
+    ...of('shop-tasks', ['GET /shop-tasks/summary'])
+];
+
+/**
+ * The personal-data export, a list of everything one account holds: swept once for every module
+ * by the cross-cutting export isolation test, not per module.
+ */
+export const OWNED_EXPORT: readonly OwnedId[] = of('account', ['GET /account/export/file']);
+
+/**
+ * Writes with no id in the path: they act on "all of mine". A acts, B's rows must be as they were.
+ * Not derived (a write names no list), so the sweeps only check each entry is still mounted.
+ */
+export const OWNED_WRITE: readonly OwnedId[] = [
+    ...of('account', ['DELETE /account/sessions']),
+    ...of('notifications', ['POST /notifications/read-all', 'DELETE /notifications']),
+    ...of('cart', ['DELETE /cart/items'])
+];
+
 /** The keys the sweeps own, by family, for the completeness check. */
 export const FAMILIES = {
     NOT_AN_OWNED_ID,
     OWNED_PATH,
     OWNED_BODY,
     OWNED_FILTER
+} as const;
+
+/** The families whose keys the list completeness check derives, as one. */
+export const LIST_FAMILIES = {
+    NOT_A_LIST,
+    OWNED_LIST,
+    OWNED_EXPORT
 } as const;

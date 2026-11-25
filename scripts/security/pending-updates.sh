@@ -91,6 +91,15 @@ check kubectl "$kubectl_pin" "$kubectl_latest" .github/workflows/k8s-rig.yml
 read -r envoy_latest envoy_date < <(latest_release envoyproxy/gateway)
 check "Envoy Gateway" "$(pin_in k8s/rig.sh '^EG_VERSION=(.+)$')" "$envoy_latest" k8s/rig.sh "$envoy_date"
 
+# The outside-scan workflow's two images (a workflow `env:` value, which Dependabot does not read). ZAP is pinned to a
+# release tag. testssl publishes only a floating minor tag (`3.2`), so a row means a new MINOR; the digest moves by hand.
+read -r zap_latest zap_date < <(latest_release zaproxy/zaproxy)
+check ZAP "$(pin_in .github/workflows/outside-scan.yml '^ +ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:([0-9.]+)@.*$')" "$zap_latest" .github/workflows/outside-scan.yml "$zap_date"
+
+read -r testssl_latest testssl_date < <(latest_release testssl/testssl.sh)
+testssl_latest_minor="$(printf '%s' "$testssl_latest" | sed -E 's/^v?([0-9]+\.[0-9]+).*$/\1/')"
+check testssl "$(pin_in .github/workflows/outside-scan.yml '^ +TESTSSL_IMAGE: ghcr.io/testssl/testssl.sh:([0-9.]+)@.*$')" "$testssl_latest_minor" .github/workflows/outside-scan.yml "$testssl_date"
+
 # mongo-tools publishes no GitHub releases, only tags (`100.20.1`).
 mongo_tools_latest="$(latest_tag mongodb/mongo-tools 100. '^100\.[0-9]+\.[0-9]+$')"
 check mongo-tools "$(pin_in docker/Dockerfile.backup '^ARG MONGO_TOOLS_VERSION=(.+)$')" "$mongo_tools_latest" docker/Dockerfile.backup

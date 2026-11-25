@@ -190,21 +190,6 @@ describe('GET /orders/{id}/fulfillment-orders and /shipments', () => {
         expect(response.body.items[0]).not.toHaveProperty('holdNote');
     });
 
-    it('answer 404 for another customer’s order, on both lists', async () => {
-        const { order } = await authenticateWithShipment();
-        const { bearer } = await authenticateAsRole('customer');
-
-        const plan = await api()
-            .get(`/orders/${String(order._id)}/fulfillment-orders`)
-            .set('Authorization', bearer);
-        const left = await api()
-            .get(`/orders/${String(order._id)}/shipments`)
-            .set('Authorization', bearer);
-
-        expect(plan.status).toBe(404);
-        expect(left.status).toBe(404);
-    });
-
     it('answer 401 with no token, and 404 for a malformed id', async () => {
         const { bearer } = await authenticateAs('user');
 

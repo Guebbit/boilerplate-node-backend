@@ -8,6 +8,9 @@
  * does. The completeness check, the core families and the shared vocabulary are in
  * `ownership-contract.test.ts` and `@tests/ownership-sweep`; the lists are `@tests/owned-ids`.
  *
+ * The lists and the writes with no id are held here too (`OWNED_LIST`, `OWNED_WRITE`): B's rows,
+ * seeded through the modules' spec-world entries, never show in A's list.
+ *
  * Customer A owns a paid, delivered, partly refunded order with its invoice, credit note,
  * shipment and a return. Customer B attacks all of it over HTTP. A's world is
  * built with the modules' `tests/factories.ts`; the attacks only ever use the routes.
@@ -20,8 +23,13 @@ import { asAdmin, callerContextAs } from '@tests/callers';
 import { eventually } from '@tests/eventually';
 import { isDeployed } from '@tests/paths';
 import { MISSING_ID } from '@tests/ids';
-import { OWNED_BODY, OWNED_FILTER, OWNED_PATH } from '@tests/owned-ids';
+import { OWNED_BODY, OWNED_FILTER, OWNED_LIST, OWNED_PATH, OWNED_WRITE } from '@tests/owned-ids';
 import type { OwnedId } from '@tests/owned-ids';
+import { judgeList, judgeWrite, reader, world } from '@tests/list-sweep';
+import type { Account, ListCase, WriteCase } from '@tests/list-sweep';
+import { sessionCookie, untilEvent } from '@tests/notification-stream';
+import { randomUUID } from 'node:crypto';
+import { notificationsService } from '@modules/notifications/services';
 import { judge } from '@tests/ownership-sweep';
 import type { OwnedCase, Verb } from '@tests/ownership-sweep';
 import { shownTotal } from '@tests/checkout-as';
@@ -46,7 +54,10 @@ const SHOP_MODULES = new Set([
     'notifications',
     'orders',
     'payments',
-    'returns'
+    'returns',
+    'shop-tasks',
+    'stock-alerts',
+    'wishlist'
 ]);
 
 /** The entries of one family that this file owns, in the modules this checkout still has. */
@@ -543,5 +554,173 @@ describe('another customer’s order, payment and return answer like a missing o
         const world = await seedShop();
 
         expect(await sweep(await shopFilterCases(world), world, OWNED_FILTER)).toEqual([]);
+    });
+});
+
+/** B's email and B's order number as filter values: they narrow A's list, they never widen it. */
+const textFilters = async (other: Account, orderId: string): Promise<Record<string, unknown>[]> => {
+    const order = await readAs(`/orders/${orderId}`, other.bearer);
+    const { orderNumber } = order as { orderNumber?: unknown };
+    // Without a number the filter would go out empty and match everything, proving nothing.
+    if (typeof orderNumber !== 'string') throw new TypeError('B’s order has no orderNumber');
+    return [{ email: other.user.email }, { orderNumber }];
+};
+
+/** The shop's lists, one per `OWNED_LIST` entry of a shop module except the stream (its own test). */
+const shopListCases: ListCase[] = [
+    {
+        key: 'GET /account/addresses',
+        seed: world('addressId'),
+        read: reader('GET', '/account/addresses'),
+        rows: (body) => body.addresses as unknown[]
+    },
+    {
+        key: 'GET /notifications',
+        seed: world('notificationId'),
+        read: reader('GET', '/notifications')
+    },
+    {
+        key: 'GET /orders',
+        seed: world('orderId'),
+        read: reader('GET', '/orders'),
+        paged: true,
+        filters: textFilters
+    },
+    {
+        key: 'POST /orders/search',
+        seed: world('orderId'),
+        read: reader('POST', '/orders/search'),
+        paged: true,
+        filters: textFilters
+    },
+    {
+        key: 'GET /returns',
+        seed: world('returnId'),
+        read: reader('GET', '/returns'),
+        paged: true
+    },
+    { key: 'GET /wishlist', seed: world('wishlistProductId'), read: reader('GET', '/wishlist') },
+    {
+        key: 'GET /stock-alerts',
+        seed: world('stockAlertProductId'),
+        read: reader('GET', '/stock-alerts')
+    },
+    // A cart is one object per account: A's lines are A's, and B's lines are B's.
+    { key: 'GET /cart', seed: world('cartProductId'), read: reader('GET', '/cart') },
+    {
+        key: 'GET /cart/summary',
+        seed: world('cartProductId'),
+        read: reader('GET', '/cart/summary'),
+        count: true,
+        movesWithOwnRows: true
+    },
+    {
+        key: 'GET /delivery/fulfillment-orders',
+        seed: world('fulfillmentOrderId'),
+        read: reader('GET', '/delivery/fulfillment-orders'),
+        paged: true
+    },
+    // A count: what A is told must not move when B gains a row that would be counted.
+    {
+        key: 'GET /delivery/fulfillment-orders/summary',
+        seed: world('fulfillmentOrderId'),
+        read: reader('GET', '/delivery/fulfillment-orders/summary'),
+        count: true,
+        movesWithOwnRows: true
+    },
+    {
+        key: 'GET /shop-tasks/summary',
+        seed: world('returnId'),
+        read: reader('GET', '/shop-tasks/summary'),
+        count: true
+    }
+];
+
+/** The writes with no id, which act on all of the caller's own rows. */
+const shopWriteCases: WriteCase[] = [
+    {
+        key: 'POST /notifications/read-all',
+        seed: world('notificationId'),
+        act: (bearer) =>
+            Promise.resolve(api().post('/notifications/read-all').set('Authorization', bearer)),
+        watch: (bearer) => readAs('/notifications', bearer)
+    },
+    {
+        key: 'DELETE /notifications',
+        seed: world('notificationId'),
+        act: (bearer) =>
+            Promise.resolve(api().delete('/notifications').set('Authorization', bearer)),
+        watch: (bearer) => readAs('/notifications', bearer)
+    },
+    {
+        key: 'DELETE /cart/items',
+        seed: world('cartProductId'),
+        act: (bearer) => Promise.resolve(api().delete('/cart/items').set('Authorization', bearer)),
+        watch: (bearer) => readAs('/cart', bearer)
+    }
+];
+
+describe('another customer’s rows never show in a list, or move under a write', () => {
+    it('keeps B’s rows out of A’s shop lists, counts and cart', async () => {
+        const own = await authenticateAs('user');
+        const other = await authenticateAsRole('customer');
+        expect(shopListCases.map((one) => one.key).toSorted()).toEqual(
+            mine(OWNED_LIST)
+                .filter((key) => key !== 'GET /notifications/stream')
+                .toSorted()
+        );
+        const problems: string[] = [];
+        for (const one of shopListCases) problems.push(...(await judgeList(one, own, other)));
+
+        expect(problems).toEqual([]);
+    });
+
+    it('leaves B’s notifications as they were when A writes to all of A’s', async () => {
+        const own = await authenticateAs('user');
+        const other = await authenticateAsRole('customer');
+        expect(shopWriteCases.map((one) => one.key).toSorted()).toEqual(
+            mine(OWNED_WRITE).toSorted()
+        );
+        const problems: string[] = [];
+        for (const one of shopWriteCases) problems.push(...(await judgeWrite(one, own, other)));
+
+        expect(problems).toEqual([]);
+    });
+
+    /**
+     * The stream authenticates by cookie, so it is read with the cookie. B's notification is written
+     * first and A's second, and A's own frame is what ends the read: a frame leaked to A for B
+     * would already be in the text by then.
+     */
+    it('delivers A only A’s notifications on the live stream', async () => {
+        const own = await sessionCookie({ email: 'sse-a@example.com', username: 'sse-a' });
+        const other = await createUser(
+            { email: 'sse-b@example.com', username: 'sse-b' },
+            'customer'
+        );
+        const [ownMarker, otherMarker] = [randomUUID(), randomUUID()];
+        /** One notification, whose params carry the marker. */
+        const notify = (userId: typeof other._id, marker: string) =>
+            notificationsService.create([
+                {
+                    userId,
+                    code: 'notifications.staff.webhook-disabled',
+                    severity: 'warning',
+                    params: { subscriptionId: marker }
+                }
+            ]);
+
+        const response = await api()
+            .get('/notifications/stream')
+            .set('Cookie', own.cookie)
+            .buffer(true)
+            .parse(
+                untilEvent('notifications.created', () =>
+                    notify(other._id, otherMarker).then(() => notify(own.user._id, ownMarker))
+                )
+            );
+
+        expect(String(response.body)).toContain(ownMarker);
+        expect(String(response.body)).not.toContain(otherMarker);
     });
 });

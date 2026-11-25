@@ -13,5 +13,6 @@ export const specWorld: SpecWorldContribution = {
     key: 'notificationId',
     seed: (owner) =>
         createNotification({ userId: String(owner._id) }).then((row) => String(row._id)),
-    pathPrefixes: [/^\/notifications\//]
+    pathPrefixes: [/^\/notifications\//],
+    personalData: 'notifications'
 };

@@ -15,7 +15,6 @@
 import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs, authenticateAsRole } from '@tests/http';
-import { requestAndDownloadExport } from '@tests/account-export';
 import { emptyFileSandbox } from '@tests/file-sandbox';
 import { MISSING_ID } from '@tests/ids';
 import { createUser } from '@modules/users/tests/factories';
@@ -516,22 +515,6 @@ describe('PUT /examples/{id}/cover', () => {
             .attach('imageUpload', PNG_BYTES, { filename: 'cover.png', contentType: 'image/png' });
 
         expect(response.status).toBe(404);
-    });
-});
-
-describe('POST /account/export', () => {
-    it('lists the caller’s own examples, drafts included, and nobody else’s', async () => {
-        const { user, bearer } = await authenticateAsRole('editor');
-        const other = await createUser({ email: 'other@example.com' });
-        await createExample({ userId: user.id, title: 'Mine' });
-        await createExample({ userId: other.id, title: 'Theirs' });
-
-        const response = await requestAndDownloadExport(bearer);
-
-        expect(response.status).toBe(200);
-        expect(
-            (response.data.examples as { title: string }[]).map((example) => example.title)
-        ).toEqual(['Mine']);
     });
 });
 

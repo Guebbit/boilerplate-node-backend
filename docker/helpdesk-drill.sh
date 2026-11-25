@@ -18,9 +18,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ENGINE="${CONTAINER_ENGINE:-podman}"
+# shellcheck source=docker/drill-lib.sh
+. docker/drill-lib.sh
 PROJECT="boilerplate-helpdesk-drill"
 OTHER="boilerplate-helpdesk-drill-b"
 PORT="${HELPDESK_DRILL_PORT:-3961}"
+# The API port the throwaway client's `.env` names. No `app` is started here, so it only has to be a number.
+APP_PORT=3963
 EDGE_PORT="${HELPDESK_DRILL_EDGE_PORT:-3962}"
 EDGE="http://127.0.0.1:$EDGE_PORT"
 # The address the drill's "staff member" connects from, and the one it forges.
@@ -45,10 +49,7 @@ cleanup() {
     $ENGINE rm -f -v "$PROJECT-edge" >/dev/null 2>&1 || true
     for project in "$PROJECT" "$OTHER"; do
         compose "$project" down -v --remove-orphans >/dev/null 2>&1 || true
-        $ENGINE ps -aq --filter "label=com.docker.compose.project=$project" | xargs -r $ENGINE rm -f -v >/dev/null 2>&1 || true
-        $ENGINE volume ls -q --filter "label=com.docker.compose.project=$project" | xargs -r $ENGINE volume rm -f >/dev/null 2>&1 || true
-        $ENGINE network ls -q --filter "label=com.docker.compose.project=$project" | xargs -r $ENGINE network rm >/dev/null 2>&1 || true
-        rm -rf "clients/$project"
+        drill_remove_project "$project"
     done
     rm -rf "$TMP"
     if [ "$code" -eq 0 ] && [ "$PASS" -eq 1 ]; then echo "HELPDESK DRILL PASSED"; else echo "HELPDESK DRILL DID NOT PASS (exit $code)" >&2; fi
@@ -64,32 +65,7 @@ compose() {
     COMPOSE_PROJECT_NAME="$project" APP_IMAGE="${DRILL_APP_IMAGE:-$ZAMMAD_IMAGE}" ZAMMAD_PORT="$PORT" \
         ZAMMAD_AUTOWIZARD_JSON="$(base64 -w0 docker/zammad/autowizard.drill.json)" \
         $ENGINE compose --env-file "clients/$project/.env" -f compose.yaml -f compose.production.yaml \
-        -f "$TMP/labels.yaml" "$@"
-}
-
-# A throwaway client directory $1 with generated secrets. The integration secrets are optional: empty is unset.
-make_client() {
-    mkdir -p "clients/$1"
-    mkdir -m 0700 "clients/$1/secrets"
-    for name in mongo_root_password mongo_app_password mongo_backup_password restic_password \
-        redis_password limits_password rabbitmq_password token_access token_refresh totp_encryption_key \
-        pii_encryption_key webhook_secret_encryption_key pseudonym_key metrics_token device_cookie_secret \
-        smtp_password zammad_postgres_password zammad_postgres_superuser_password; do
-        openssl rand -hex 32 >"clients/$1/secrets/$name"
-        chmod 0644 "clients/$1/secrets/$name"
-    done
-    for name in restic_repository_env payment_webhook_secret oauth_google_client_secret oauth_github_client_secret \
-        antibot_altcha_secret antibot_turnstile_secret posthog_personal_api_key alert_webhook_url \
-        alert_heartbeat_token alert_ntfy_url alert_ntfy_token alert_telegram_bot_token alert_pushover_user_key \
-        alert_pushover_token backup_heartbeat_token zammad_api_token; do
-        : >"clients/$1/secrets/$name"
-    done
-    printf 'COMPOSE_PROFILES=%s\n' "$2" >"clients/$1/.env"
-}
-
-# The id of a service's container in project $1.
-container_of() {
-    $ENGINE ps -aq --filter "label=com.docker.compose.project=$1" --filter "label=com.docker.compose.service=$2" | head -n 1
+        -f "$TMP/labels-$project.yaml" "$@"
 }
 
 # Signs in as the seeded admin through the edge, with the curl options in "$@" (the source address,
@@ -120,21 +96,10 @@ signed_in_address() {
 }
 
 step "the compose file parses, with and without the helpdesk profile"
-cat >"$TMP/labels.yaml" <<'E'
-services:
-    app: { labels: { crew: boilerplate } }
-    zammad-postgres: { labels: { crew: boilerplate } }
-    zammad-redis: { labels: { crew: boilerplate } }
-    zammad-memcached: { labels: { crew: boilerplate } }
-    zammad-init: { labels: { crew: boilerplate } }
-    zammad-railsserver: { labels: { crew: boilerplate } }
-    zammad-scheduler: { labels: { crew: boilerplate } }
-    zammad-websocket: { labels: { crew: boilerplate } }
-    zammad-nginx: { labels: { crew: boilerplate } }
-E
 if curl -fsS "http://127.0.0.1:$PORT/" >/dev/null 2>&1; then die "port $PORT is already in use"; fi
 if curl -fsS "$EDGE/" >/dev/null 2>&1; then die "port $EDGE_PORT is already in use"; fi
-make_client "$PROJECT" helpdesk
+drill_make_client "$PROJECT" "$APP_PORT" smtp.invalid 587 helpdesk
+drill_overlay "$PROJECT" "$TMP/labels-$PROJECT.yaml"
 COMPOSE_PROFILES=bundled compose "$PROJECT" config -q || die "the compose file does not parse without the profile"
 COMPOSE_PROFILES=bundled,helpdesk compose "$PROJECT" config -q || die "the compose file does not parse with the profile"
 echo "both parse"
@@ -144,7 +109,7 @@ compose "$PROJECT" up -d zammad-init zammad-nginx zammad-scheduler zammad-websoc
 # `zammad-init` migrates and exits 0; nginx answers once Rails is ready. Both can take minutes on a cold pull.
 ready=""
 for _ in $(seq 1 120); do
-    init="$($ENGINE inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$(container_of "$PROJECT" zammad-init)" 2>/dev/null || true)"
+    init="$($ENGINE inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$(drill_container_of "$PROJECT" zammad-init)" 2>/dev/null || true)"
     if [ "$init" = "exited 0" ] && curl -fsS "http://127.0.0.1:$PORT/api/v1/getting_started" >/dev/null 2>&1; then ready=1; break; fi
     sleep 5
 done
@@ -239,7 +204,8 @@ echo "geo_ip_backend is empty"
 step "a second client stack, without the profile, comes up beside it"
 # `app` is created, not started: the point is the networks. Both stacks have `helpdesk`, and only the
 # stack running the profile has `helpdesk-edge` (a fixed subnet that a second one would clash with).
-make_client "$OTHER" bundled
+drill_make_client "$OTHER" "$APP_PORT" smtp.invalid 587
+drill_overlay "$OTHER" "$TMP/labels-$OTHER.yaml"
 COMPOSE_PROFILES=bundled compose "$OTHER" up --no-start --no-deps app >/dev/null
 $ENGINE network inspect "${PROJECT}_helpdesk" "${OTHER}_helpdesk" >/dev/null || die "a stack is missing its helpdesk network"
 if $ENGINE network inspect "${OTHER}_helpdesk-edge" >/dev/null 2>&1; then die "a stack without the profile created helpdesk-edge"; fi

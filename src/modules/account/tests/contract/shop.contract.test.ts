@@ -18,7 +18,6 @@ import { giveAddress } from '@modules/addresses/tests/factories';
 import { createExample } from '@modules/example/tests/factories';
 import { createSystemTask } from '@modules/tasks/tests/factories';
 import { createNotification } from '@modules/notifications/tests/factories';
-import { createUser } from '@modules/users/tests/factories';
 import { createProduct } from '@modules/products/tests/factories';
 import { createOrder, forceOrderStatus, toOrderItem } from '@modules/orders/tests/factories';
 import { deliveryService } from '@modules/delivery';
@@ -231,18 +230,6 @@ describe('POST /account/export', () => {
         expect(data.fulfillmentOrders).toContainEqual(
             expect.objectContaining({ orderId: String(waiting._id), holdNote: 'rang twice' })
         );
-    });
-
-    it("never includes another account's orders", async () => {
-        const { bearer } = await loginWithCookie();
-        const stranger = await createUser({ email: 'export-stranger@example.com' });
-        const product = await createProduct();
-        const strangerOrder = await createOrder(stranger, [toOrderItem(product, 1)]);
-
-        const response = await requestAndDownloadExport(bearer);
-
-        const data = response.data as { orders: { id: string }[] };
-        expect(data.orders.map((each) => each.id)).not.toContain(String(strangerOrder._id));
     });
 });
 

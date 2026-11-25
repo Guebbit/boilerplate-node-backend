@@ -56,9 +56,13 @@ flowchart TD
 6. **The three things only a real host can show:**
     - an alert reaches you: [Prove it once](./first-deploy-monitoring.md#monitoring-and-alerts);
     - a reboot brings everything back: [Surviving a reboot](./first-deploy.md#surviving-a-reboot);
-    - from another machine, only 80 and 443 answer and TLS is clean:
-      `nmap -Pn -p- staging.<domain>`, `testssl.sh staging.<domain>`,
-      and `curl -sI https://staging.<domain>/livez` to see the headers after the proxy.
+    - from outside, only 80 and 443 answer, TLS is clean and the headers survive the proxy: run the
+      `outside-scan` workflow (Actions, "Run workflow") after setting the
+      repository variable `OUTSIDE_SCAN_TARGETS` to `["https://staging.<domain>"]`. It runs nmap, testssl and a
+      ZAP baseline from a GitHub runner and fails only if HSTS, CSP or `nosniff` is missing. Read the uploaded
+      reports; each ZAP finding is a decision, not a to-do.
+      The reports stay downloadable for 7 days by anyone signed in to GitHub when the repository is public, and
+      a port scan can break a cloud provider's rules: read yours before the first run.
 7. **Rebuild from scratch now and then.** A stack only ever upgraded in place hides what works only
    because of leftovers.
 

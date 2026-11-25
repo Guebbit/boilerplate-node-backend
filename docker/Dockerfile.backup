@@ -37,6 +37,10 @@ RUN set -eu; \
 
 FROM docker.io/library/ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
 
+# bash, because Ubuntu's `/bin/sh` is dash and has no `pipefail`: a failing left side of a pipe fails the build.
+# https://docs.docker.com/reference/dockerfile/#shell
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 # Release versions, bumped together with the digests below.
 ARG RESTIC_VERSION=0.20.0
 ARG MONGO_TOOLS_VERSION=100.20.1
@@ -61,8 +65,6 @@ RUN echo "package refresh: ${APK_REFRESH}" \
 # Zammad's own Postgres (compose.production.yaml, `zammad-postgres`). The repository's signing key is
 # pinned by SHA-256 like every other download here; apt then verifies the packages against it.
 # https://www.postgresql.org/download/linux/ubuntu/
-# F-258-1: this pipe has no `pipefail`; the fix is a per-stage `SHELL [..., "-o", "pipefail", "-c"]`.
-# hadolint ignore=DL4006
 RUN set -eu; \
     export DEBIAN_FRONTEND=noninteractive; \
     curl -fsSL -o /tmp/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
@@ -75,8 +77,6 @@ RUN set -eu; \
     rm -rf /var/lib/apt/lists/* /tmp/pgdg.asc
 
 # restic, https://github.com/restic/restic/releases (BSD-2-Clause). Digest = the release asset's.
-# F-258-1: this pipe has no `pipefail`; the fix is a per-stage `SHELL [..., "-o", "pipefail", "-c"]`.
-# hadolint ignore=DL4006
 RUN set -eu; \
     case "$(dpkg --print-architecture)" in \
         amd64) asset=amd64; sum=0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7 ;; \
@@ -91,8 +91,6 @@ RUN set -eu; \
 
 # MongoDB Database Tools (mongodump, mongorestore), Apache-2.0.
 # https://www.mongodb.com/try/download/database-tools
-# F-258-1: this pipe has no `pipefail`; the fix is a per-stage `SHELL [..., "-o", "pipefail", "-c"]`.
-# hadolint ignore=DL4006
 RUN set -eu; \
     case "$(dpkg --print-architecture)" in \
         amd64) asset=x86_64; sum=5ff5b95a8acf653e8236d043cc168351faa56bb6f577ecf507531065ef11bac0 ;; \

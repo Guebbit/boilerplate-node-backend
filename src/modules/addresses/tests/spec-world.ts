@@ -27,5 +27,6 @@ export const specWorld: SpecWorldContribution = {
                 return created.data.id;
             }),
     parameters: ['addressId'],
-    pathPrefixes: [/^\/account\/addresses\//]
+    pathPrefixes: [/^\/account\/addresses\//],
+    personalData: 'addresses'
 };

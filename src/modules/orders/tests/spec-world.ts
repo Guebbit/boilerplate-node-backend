@@ -24,5 +24,6 @@ export const specWorld: SpecWorldContribution = {
     // An order is deleted only once canceled.
     prepareForDelete: (id) => forceOrderStatus(id, 'canceled').then(() => undefined),
     parameters: ['orderId'],
-    pathPrefixes: [/^\/orders\//]
+    pathPrefixes: [/^\/orders\//],
+    personalData: 'orders'
 };
