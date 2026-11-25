@@ -31,7 +31,12 @@
             "link-label": "View your order and receipt",
             "promise-preorder": "ships from {{date}}",
             "promise-owed-dated": "{{count}} to arrive by {{date}}",
-            "promise-owed-default": "{{count}} to arrive within 30 days"
+            "promise-owed-default": "{{count}} to arrive within 30 days",
+            "shipping": "Shipping: {{shipping}}",
+            "taxes-included": "Prices include VAT.",
+            "trader": "Sold by {{- trader}}.",
+            "guarantee": "Goods, digital content and digital services are covered by the legal guarantee of conformity.",
+            "contact": "Questions or complaints: write to {{- email}}."
         },
         "email-withdrawal": {
             "heading": "Right of withdrawal",

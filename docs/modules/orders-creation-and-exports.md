@@ -153,6 +153,13 @@ The only trace of that relationship here is `paidAt` (`model.ts`), stamped by `s
 The placed-order email carries no invoice: nothing is invoiced yet at that point, whatever the
 payment method — see [`invoicing`](./invoicing.md) for where the invoice comes from.
 
+Besides the lines and the withdrawal notice, the placed-order email prints, always, the trader (the
+operator's name, address, phone and e-mail), a reminder of the legal guarantee of conformity (no
+period named) and "questions or complaints" with the operator's e-mail. A shipping line appears only
+when the order has a shipping cost, and "prices include VAT" only when a line froze a `taxRate` above
+zero. The words are the demo's; the operator adapts them with a lawyer (see
+[Before you sell](../use-the-shop/before-you-sell.md)).
+
 ## Correcting the shipping address {#correcting-the-shipping-address}
 
 `PUT /orders/{id}/shipping-address` (`update:Order`) replaces where an order ships, for the case a held

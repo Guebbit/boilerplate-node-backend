@@ -31,7 +31,12 @@
             "link-label": "Visualizza il tuo ordine e la ricevuta",
             "promise-preorder": "spedizione dal {{date}}",
             "promise-owed-dated": "{{count}} in arrivo entro il {{date}}",
-            "promise-owed-default": "{{count}} in arrivo entro 30 giorni"
+            "promise-owed-default": "{{count}} in arrivo entro 30 giorni",
+            "shipping": "Spedizione: {{shipping}}",
+            "taxes-included": "I prezzi includono l'IVA.",
+            "trader": "Venduto da {{- trader}}.",
+            "guarantee": "Beni, contenuti digitali e servizi digitali sono coperti dalla garanzia legale di conformità.",
+            "contact": "Domande o reclami: scrivi a {{- email}}."
         },
         "email-withdrawal": {
             "heading": "Diritto di recesso",

@@ -251,6 +251,47 @@ describe('the shared partial, rendered', () => {
         expect(html).not.toContain('Model withdrawal form');
     });
 
+    it('prints the trader line even when everything is excluded, and keeps the form-less notice', async () => {
+        const html = await withEnvironmentOverrides({ NODE_LEGAL_NAME: 'Smith Sons' }, () =>
+            render(
+                orderConfirmEmail(
+                    'en',
+                    'Ada',
+                    { items: [line('Custom mug', { noWithdrawal: true })], currency: 'EUR' },
+                    ORDER_ID
+                )
+            )
+        );
+
+        expect(html).toContain('Sold by Smith Sons');
+        expect(html).toContain('legal guarantee of conformity');
+        expect(html).toContain('Questions or complaints');
+        expect(html).not.toContain('Model withdrawal form');
+    });
+
+    it('shows shipping and the VAT note in the rendered mail only when they apply', async () => {
+        const html = await render(
+            orderConfirmEmail(
+                'it',
+                'Ada',
+                {
+                    items: [
+                        { quantity: 1, product: { title: 'Cuccia', price: '10.00', taxRate: 0.22 } }
+                    ],
+                    shippingCost: '5.00',
+                    currency: 'EUR'
+                },
+                ORDER_ID
+            )
+        );
+        const plain = await render(orderConfirmEmail('it', 'Ada', GOODS, ORDER_ID));
+
+        expect(html).toContain('Spedizione: 5,00');
+        expect(html).toContain('I prezzi includono l&#39;IVA.');
+        expect(plain).not.toContain('Spedizione:');
+        expect(plain).not.toContain('includono');
+    });
+
     it('escapes a shop name once, not twice', () =>
         withEnvironmentOverrides({ NODE_LEGAL_NAME: 'Smith & Sons' }, async () => {
             const html = await render(orderConfirmEmail('en', 'Ada', GOODS, ORDER_ID));
