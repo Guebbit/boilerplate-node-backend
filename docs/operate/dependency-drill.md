@@ -1,0 +1,64 @@
+---
+type: task
+audience: [operator, developer]
+---
+
+# The dependency drill
+
+What does the app do while its database, cache or broker is down? This drill stops each one, looks,
+starts it again and checks the app came back. It runs on the real production compose file with a
+throwaway client, so it proves what an operator would see, not what a mock says.
+
+```sh
+npm run dependency:drill        # Docker or Podman; set CONTAINER_ENGINE=docker for Docker
+```
+
+## What it checks, per dependency
+
+```mermaid
+flowchart LR
+    Base["baseline<br/>/readyz 200, a read and a write work"] --> Stop["stop the service"]
+    Stop --> Ready["/readyz"]
+    Ready --> Answer["a read and a write<br/>answer inside 6 s"]
+    Answer --> Mail["a signup made now<br/>queues its mail"]
+    Mail --> Start["start the service"]
+    Start --> Back["/readyz 200, read and write work,<br/>the mail reaches the sink"]
+```
+
+| Service    | `/readyz` while it is down | A read                     | A write (signup) | The mail queued meanwhile          |
+| ---------- | -------------------------- | -------------------------- | ---------------- | ---------------------------------- |
+| `database` | 503                        | 503 in about 5 s           | 503 in about 5 s | none: nothing could be written     |
+| `cache`    | 200                        | 200 (the cache fails open) | 201              | sent: the cache is not on its path |
+| `queue`    | 200                        | 200                        | 201              | held, then delivered on recovery   |
+
+- **The 5 s** is the server-selection limit the web process gives Mongo ([MongoDB and Mongoose](../understand/mongodb-mongoose.md)); the drill allows a second more for the round trip.
+- **The read** asks for a catalogue title nobody asked for before. An answer the response cache already holds would say nothing about the database.
+- **`/readyz` stays 200** for the cache and the broker on purpose: it reads the Mongo connection only ([Health checks](./health-checks.md#liveness-and-readiness)).
+- **The mail** goes to a [mailpit](https://mailpit.axllent.org/) sink the drill adds to its own project. It never sends real mail.
+- **The broker** case shows the held job: the signup answers 201, the mail waits in the `jobs` collection, and a worker sends it once the broker is back ([When the broker is down](../understand/rabbitmq.md#when-the-broker-is-down)).
+
+## A finding is a card
+
+The drill reports every surprise as a `FINDING:` line, counts them, and exits 1. A finding is a
+question for the owner of that behaviour, never something the drill or its author patches on the
+spot: write it up as a card.
+
+The rate-limit Redis (`limits`) is not one of the three. Stopping it is a separate question: whether a
+signup is refused or let through while the counters are unreachable.
+
+## Where it runs
+
+| Where   | How                                                                                                                                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| By hand | `npm run dependency:drill`. Ports 3997 (API) and 3998 (the sink's inbox) on loopback; `DEPENDENCY_DRILL_PORT` and `DEPENDENCY_DRILL_MAIL_PORT` change them                                                    |
+| In CI   | `.github/workflows/dependency-drill.yml`: Monday morning and on demand. It is outside the `ci` job's `needs:`, so a red run gates no merge; a red scheduled run opens or updates one issue (`notify-failure`) |
+
+It builds the production image once, starts the stack through `docker/deploy.sh` (so the stack is
+healthy before the first stop), and removes the project, its volumes, the image and the client directory at the end,
+whatever happened. Every container carries `crew=boilerplate` ([Deploy and rollback](./deploy-and-rollback.md#the-drill)).
+
+## Read next
+
+- [Deploy and rollback](./deploy-and-rollback.md#the-drill): the deploy drill this one shares its client and labels with
+- [Health checks](./health-checks.md): what `/livez` and `/readyz` each answer
+- [RabbitMQ](../understand/rabbitmq.md): the held-job path

@@ -150,7 +150,7 @@ default engine, so it reads `inspect` itself and treats a restart as a failure t
 `npm run deploy:drill` (`docker/deploy-drill.sh`) proves all of this on the real production compose
 file, with a throwaway client and generated secrets:
 
-1. deploy the image built here: healthy, `/livez` answers, the log records it;
+1. deploy an image built here under a name of its own (`boilerplate-api:deploy-drill-<pid>`, so no other local tag is touched): healthy, `/livez` answers, the log records it;
 2. deploy a broken image (the same image with a `CMD` that exits): refused, the first image is
    running again, the log ends in `auto-rollback`, exit code 1;
 3. deploy a second good image, then `--rollback`: the first image runs again, `setup` was not
@@ -158,6 +158,12 @@ file, with a throwaway client and generated secrets:
 
 The stack, its volumes, the drill images and the client directory are removed at the end, whatever
 happened. Needs Docker or Podman; set `DEPLOY_DRILL_PORT` if 3996 is taken.
+
+The project and its containers are named `boilerplate-deploy-drill-<pid>` and every container carries
+`crew=boilerplate`, so a leftover is traced to its owner. The throwaway client (its secrets are read from
+`compose.production.yaml`, so a new secret needs no edit) and the labels come from `docker/drill-lib.sh`, shared
+with [the dependency drill](./dependency-drill.md). The labels reach the stack through
+`DEPLOY_COMPOSE_OVERLAY`, a hook of `docker/deploy.sh` that adds one compose file; it is for drills and unset on a server.
 
 ## Read next
 
