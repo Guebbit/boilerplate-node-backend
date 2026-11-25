@@ -130,6 +130,18 @@ x-monitoring-hardening: &monitoring-hardening
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
 
+# ── BROWSER TELEMETRY, OFF BY DEFAULT ───────────────────────────────────────────────────────────
+# `profiles: [faro]` starts `alloy-faro`, the receiver for the frontend's Grafana Faro SDK:
+#   COMPOSE_PROFILES=bundled,monitoring,faro
+# It needs `monitoring` (the Loki it writes to). `ALLOY_FARO_ALLOWED_ORIGINS` lists the origins the
+# browser may post from; empty (no `:?`, which would break every stack without this profile) allows
+# none, so every browser post is refused. Logs only, no traces.
+#
+#   one port   `127.0.0.1:${ALLOY_FARO_PORT}`, loopback like `app`: the browser reaches it through
+#              the proxy snippet `docker/proxy/faro.nginx.conf`, which adds the per-address limit.
+#   redaction  URL query strings, fragments and token paths are stripped before Loki stores a line.
+# docs/operate/first-deploy-monitoring.md#browser-telemetry
+
 # ── BACKUPS, OFF BY DEFAULT ─────────────────────────────────────────────────────────────────────
 # `profiles: [backup]` starts the `backup` service: COMPOSE_PROFILES=bundled,backup
 # It stays DORMANT while `BACKUP_REPOSITORY` is empty: it idles, healthy, and runs nothing.
@@ -1348,6 +1360,9 @@ services:
         command: ['-config.file=/etc/loki/loki-config.yaml']
         volumes:
             - ./docker/observability/loki.config.yaml:/etc/loki/loki-config.yaml:ro
+            # The p75 web-vitals alerts. Always loaded: with no `alloy-faro` there are no lines and no alert.
+            # `fake` is the tenant name Loki gives a stack with `auth_enabled: false`.
+            - ./docker/observability/loki.faro.rules.yaml:/var/loki/rules/fake/faro.yaml:ro
             - loki-data:/var/loki
 
     # node_exporter: the host's disk, and nothing else. Only the filesystem collector runs, so the
@@ -1407,6 +1422,35 @@ services:
             - ${ALLOY_AUDIT_FORWARD_CONFIG:-/dev/null}:/etc/alloy/conf.d/audit-forward.alloy:ro
             - ${CONTAINER_LOGS_PATH:-/var/lib/docker/containers}:/var/log/host-containers:ro
             - alloy-data:/var/lib/alloy/data
+        depends_on:
+            - loki
+
+    # ── faro profile (see "BROWSER TELEMETRY, OFF BY DEFAULT" above) ─────────────────────────────
+
+    # Alloy's Faro receiver for the browser: logs only, to the `monitoring` profile's Loki, which it
+    # needs, so turn both on. The image is the base file's `alloy` pin (a test keeps them equal).
+    # It mounts no log directory and no secret: it reads nothing on the host, it only listens.
+    alloy-faro:
+        logging: *logging
+        networks: [default]
+        image: docker.io/grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+        restart: unless-stopped
+        profiles: [faro]
+        <<: *monitoring-hardening
+        read_only: true
+        tmpfs:
+            - /tmp:mode=1777,size=64m,noexec,nosuid
+        command:
+            - 'run'
+            - '--server.http.listen-addr=127.0.0.1:12345'
+            - '--storage.path=/tmp/alloy'
+            - '/etc/alloy/conf.d'
+        environment:
+            ALLOY_FARO_ALLOWED_ORIGINS: '${ALLOY_FARO_ALLOWED_ORIGINS:-}'
+        ports:
+            - '127.0.0.1:${ALLOY_FARO_PORT:-12347}:12347'
+        volumes:
+            - ./docker/observability/alloy.faro.production.alloy:/etc/alloy/conf.d/faro.alloy:ro
         depends_on:
             - loki
 
