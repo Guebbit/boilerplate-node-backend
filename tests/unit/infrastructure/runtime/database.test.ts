@@ -101,6 +101,58 @@ describe('start', () => {
         connect.mockRestore();
     });
 
+    describe('the server-selection limit', () => {
+        it('is set when the caller passes one', async () => {
+            const connect = jest.spyOn(mongoose, 'connect').mockResolvedValue(mongoose);
+
+            await start(undefined, 5000);
+
+            expect(connect).toHaveBeenCalledWith(expect.any(String), {
+                monitorCommands: true,
+                serverSelectionTimeoutMS: 5000
+            });
+            connect.mockRestore();
+        });
+
+        it('is left to the driver when the caller passes none, as a scheduled job does', async () => {
+            const connect = jest.spyOn(mongoose, 'connect').mockResolvedValue(mongoose);
+
+            await startJob();
+
+            expect(connect).toHaveBeenCalledWith(expect.any(String), { monitorCommands: true });
+            connect.mockRestore();
+        });
+
+        it.each([
+            ['a single-host URI', 'mongodb://db:27017/app?serverSelectionTimeoutMS=1000'],
+            [
+                'a multi-host URI, in any letter case',
+                'mongodb://a:1,b:2/app?w=1&SERVERSELECTIONTIMEOUTMS=1000'
+            ]
+        ])('is left alone when %s sets its own', async (_label, uri) => {
+            setEnvironment({ NODE_DB_URI: uri });
+            const connect = jest.spyOn(mongoose, 'connect').mockResolvedValue(mongoose);
+
+            await start(undefined, 5000);
+
+            expect(connect).toHaveBeenCalledWith(uri, { monitorCommands: true });
+            connect.mockRestore();
+        });
+
+        it('is still set when the URI carries other options only', async () => {
+            setEnvironment({ NODE_DB_URI: 'mongodb://a:1,b:2/app?replicaSet=rs0' });
+            const connect = jest.spyOn(mongoose, 'connect').mockResolvedValue(mongoose);
+
+            await start(undefined, 5000);
+
+            expect(connect).toHaveBeenCalledWith(expect.any(String), {
+                monitorCommands: true,
+                serverSelectionTimeoutMS: 5000
+            });
+            connect.mockRestore();
+        });
+    });
+
     describe('autoIndex', () => {
         it('turns autoIndex off before connecting, in production', async () => {
             setEnvironment({ NODE_ENV: 'production' });

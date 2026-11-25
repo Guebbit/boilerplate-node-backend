@@ -161,6 +161,16 @@ past it, instead of letting it hold a connection and a core for as long as it li
   `tests/integration/persistence/query-time-limit.test.ts` proves the server really kills a slow
   find and a slow aggregate.
 
+## Mongo down: the web app answers in 5 s
+
+The processes that boot the web app (the server and `scenario:apply`) wait at most `WEB_SERVER_SELECTION_TIMEOUT_MS` (**5 s**) for a reachable Mongo
+server, so a request during an outage answers `503` with `Retry-After` instead of hanging for the
+driver's 30 s. The worker and the scheduled jobs keep the driver's 30 s: nobody is waiting on them.
+
+- **Escape hatch.** A `serverSelectionTimeoutMS` in `NODE_DB_URI`'s query string wins; there is no
+  separate env variable.
+- **Proof.** `tests/integration/mongo-down-fails-fast.test.ts` stops mongod under a connected app.
+
 ## An undeclared path in a filter is an error
 
 `applyMongooseDefaults()` (`infrastructure/runtime/mongoose-defaults.ts`) sets Mongoose's
