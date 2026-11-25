@@ -58,6 +58,7 @@ const SCAN_FILES = [
     'jest.config.js',
     'jest.config.replicas.js',
     'jest.config.broker.js',
+    'jest.config.storage.js',
     '.dependency-cruiser.cjs'
 ];
 

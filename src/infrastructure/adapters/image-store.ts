@@ -4,8 +4,8 @@
  * may turn an `imageUrl` into a filesystem path: spelling that construction in a service and
  * again in each write controller is what makes "move uploads to a bucket" a change to five files
  * instead of one. `imageUrl` is an opaque handle — only this module knows whether it names a file
- * under `public/`, a bucket object, or something it does not own at all. One backend exists
- * today: local, under `NODE_PUBLIC_PATH/images/`.
+ * under `public/`, a bucket object, or something it does not own at all. Two backends exist, picked
+ * by `NODE_MEDIA_DRIVER`: local, under `NODE_PUBLIC_PATH/images/`, and an S3-compatible bucket.
  *
  * @see docs/understand/image-processing.md#where-the-code-lives
  */
@@ -13,20 +13,40 @@
 import path from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import {
+    DeleteObjectCommand,
+    DeleteObjectsCommand,
+    HeadObjectCommand,
+    ListObjectsV2Command,
+    PutObjectCommand,
+    S3Client,
+    S3ServiceException
+} from '@aws-sdk/client-s3';
+import {
     deleteFile,
     moveFile,
+    pruneUnreferenced,
     toPosixPath,
-    writeFileAtomically
+    writeFileAtomically,
+    type ReapResult
 } from '@infrastructure/adapters/filesystem';
+import { logger } from '@infrastructure/adapters/logger';
 import type { ReencodableImageMime } from '@infrastructure/adapters/image';
 import { imageRuleData } from '@infrastructure/adapters/images.generated';
 import { imageConfig } from '@infrastructure/adapters/config';
 import type { ServerImageFields } from '@types';
 
+/** What one {@link ImageStore.reapUnreferenced} sweep looked at and removed, per kind of file. */
+export interface ReapedImages {
+    /** The main images, directly under `images/`. */
+    originals: ReapResult;
+    /** The thumbnails, under `images/thumbs/<version>/`. */
+    thumbnails: ReapResult;
+}
+
 /**
- * The seam between an upload and wherever bytes actually live. One implementation ships today —
- * local, under `NODE_PUBLIC_PATH/images/` — and `imageUrl` stays an opaque handle so a second one
- * needs no caller to change.
+ * The seam between an upload and wherever bytes actually live. Two implementations ship — local,
+ * under `NODE_PUBLIC_PATH/images/`, and an S3-compatible bucket — and `imageUrl` stays an opaque
+ * handle, so no caller knows which one it is talking to.
  */
 export interface ImageStore {
     /**
@@ -106,6 +126,18 @@ export interface ImageStore {
      * @returns whether the main image was actually deleted
      */
     remove(imageUrl: string | undefined): Promise<boolean>;
+
+    /**
+     * Delete every promoted original and thumbnail whose filename is not in `keep`. Only files
+     * directly under `images/` and `images/thumbs/<version>/` are touched: `images/seed/` and
+     * `images/system/` hold committed fixtures and are never swept.
+     *
+     * @param keep - the basenames a live document still names
+     * @param minAgeMs - an unreferenced file younger than this is left for the next sweep, because
+     *   an upload is promoted a moment before its row is saved
+     * @returns how many files each kind held and how many were removed
+     */
+    reapUnreferenced(keep: ReadonlySet<string>, minAgeMs: number): Promise<ReapedImages>;
 }
 
 /**
@@ -261,22 +293,305 @@ export const filesystemImageStore: ImageStore = {
         return Promise.all([deleteFile(target), deleteFile(thumbnailPath)]).then(
             ([deleted]) => deleted
         );
+    },
+
+    reapUnreferenced: (keep, minAgeMs) => {
+        const root = publicRoot();
+        return Promise.all([
+            pruneUnreferenced(path.join(root, IMAGES_SEGMENT), keep, minAgeMs),
+            pruneUnreferenced(thumbnailsDirectory(root), keep, minAgeMs)
+        ]).then(([originals, thumbnails]) => ({ originals, thumbnails }));
     }
 };
 
+/** What an S3-compatible bucket is reached with. */
+export interface S3MediaSettings {
+    endpoint: string;
+    bucket: string;
+    region: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+}
+
 /**
- * The store the application uses.
- *
- * Uploads land on the container's own filesystem, so **rebuilding the container loses every
- * uploaded image**, and replicas don't share what they store. A mounted volume is the stopgap;
- * the durable answer is another {@link ImageStore} over an S3-compatible bucket or a CDN.
- *
- * Nothing selects a backend yet, ON PURPOSE — a switch offering one nobody wrote invites a
- * half-migrated deployment. Watch for `promote` starting to return ABSOLUTE urls while existing
- * rows hold `/images/x.png`: both are legal (`ImageUrl` is a `uri-reference`) and both must keep
- * working.
+ * The browser-cache lifetime every promoted object is served with: a promoted name is the owner
+ * plus a hash of the re-encoded bytes (`contentStem`), so a url only ever names one set of bytes
+ * and may be cached for a year without revalidation.
  */
-export const imageStore: ImageStore = filesystemImageStore;
+const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+
+/** The bucket key prefix of the thumbnails, `images/thumbs/<version>/`. */
+const THUMBNAIL_KEY_PREFIX = `${IMAGES_SEGMENT}/thumbs/${THUMBNAIL_VERSION}/`;
+
+/**
+ * Whether an S3 error is the plain "that key is not there" answer, which `HeadObject` gives as a
+ * bare 404 with no body.
+ *
+ * @param error - whatever the call rejected with
+ */
+const isMissingObject = (error: unknown): boolean =>
+    error instanceof S3ServiceException && error.$metadata.httpStatusCode === 404;
+
+/**
+ * An {@link ImageStore} over an S3-compatible bucket. Keys mirror the local layout —
+ * `images/<name>` and `images/thumbs/<version>/<stem>.webp` — so the stored `imageUrl` is the same
+ * `/images/<name>` either way, and the proxy in front of the bucket serves it unchanged.
+ *
+ * The quarantine trio stays on `quarantine`: an unvalidated upload must never be reachable from
+ * the bucket's public side, and it is read back by the digest job on the same machine.
+ *
+ * @param client - the S3 client; the seam a unit test fakes
+ * @param bucket - the bucket every key lives in
+ * @param quarantine - where unvalidated uploads wait; the local store in production
+ */
+export const createS3ImageStore = (
+    client: Pick<S3Client, 'send'>,
+    bucket: string,
+    quarantine: Pick<ImageStore, 'quarantine' | 'readQuarantined' | 'removeQuarantined'>
+): ImageStore => {
+    /**
+     * Writes one object. S3 publishes a PUT atomically, so no temp-file-and-rename dance is needed.
+     * `ContentType` comes from the closed set of formats the digest step produces — never from
+     * what the client claimed — and the bucket's website endpoint serves it back verbatim.
+     * https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html
+     */
+    const put = (key: string, body: Buffer, contentType: string): Promise<void> =>
+        client
+            .send(
+                new PutObjectCommand({
+                    Bucket: bucket,
+                    Key: key,
+                    Body: body,
+                    ContentType: contentType,
+                    CacheControl: IMMUTABLE_CACHE_CONTROL
+                })
+            )
+            .then(() => undefined);
+
+    /**
+     * Deletes one object only if it exists, so `remove` can answer whether it deleted anything:
+     * S3's `DeleteObject` answers 204 for a missing key too.
+     * https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html
+     */
+    const deleteIfPresent = (key: string): Promise<boolean> =>
+        client
+            .send(new HeadObjectCommand({ Bucket: bucket, Key: key }))
+            .then(
+                () => client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })),
+                (error: unknown) => {
+                    if (isMissingObject(error)) return undefined;
+                    throw error;
+                }
+            )
+            .then((deleted) => deleted !== undefined);
+
+    /**
+     * Sweeps the files directly under `prefix`. `Delimiter: '/'` makes the listing flat: a nested
+     * folder (`images/seed/`, `images/thumbs/`) comes back as a common prefix, never as keys, so
+     * it is never a candidate for deletion.
+     * https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html
+     */
+    const sweep = (
+        prefix: string,
+        keep: ReadonlySet<string>,
+        minAgeMs: number,
+        token?: string,
+        checkedSoFar = 0,
+        reapedSoFar = 0
+    ): Promise<ReapResult> =>
+        client
+            .send(
+                new ListObjectsV2Command({
+                    Bucket: bucket,
+                    Prefix: prefix,
+                    Delimiter: '/',
+                    ContinuationToken: token
+                })
+            )
+            .then((page) => {
+                const objects = (page.Contents ?? []).filter(
+                    (object) => object.Key !== undefined && !object.Key.endsWith('/')
+                );
+                // Like the local sweep: with a grace period, an object that cannot be aged (no
+                // `LastModified`) is spared rather than guessed at.
+                const doomed = objects.filter(
+                    (object) =>
+                        !keep.has(path.posix.basename(object.Key ?? '')) &&
+                        (minAgeMs <= 0 ||
+                            (object.LastModified !== undefined &&
+                                Date.now() - object.LastModified.getTime() >= minAgeMs))
+                );
+                const checked = checkedSoFar + objects.length;
+                const failed: Promise<number> =
+                    doomed.length === 0
+                        ? Promise.resolve(0)
+                        : client
+                              .send(
+                                  new DeleteObjectsCommand({
+                                      Bucket: bucket,
+                                      Delete: {
+                                          // One listing page is at most 1000 keys, which is also
+                                          // the most one DeleteObjects call takes.
+                                          Objects: doomed.map((object) => ({ Key: object.Key })),
+                                          // Quiet: the answer lists only the keys that failed.
+                                          Quiet: true
+                                      }
+                                  })
+                              )
+                              .then((answer) => {
+                                  for (const error of answer.Errors ?? [])
+                                      logger.warn({
+                                          message: 'Could not delete an orphaned image.',
+                                          key: error.Key,
+                                          code: error.Code
+                                      });
+                                  return answer.Errors?.length ?? 0;
+                              });
+                return failed.then((failures) => {
+                    const reaped = reapedSoFar + doomed.length - failures;
+                    return page.NextContinuationToken
+                        ? sweep(prefix, keep, minAgeMs, page.NextContinuationToken, checked, reaped)
+                        : { checked, reaped };
+                });
+            });
+
+    return {
+        quarantine: (stagedPath) => quarantine.quarantine(stagedPath),
+        readQuarantined: (key) => quarantine.readQuarantined(key),
+        removeQuarantined: (key) => quarantine.removeQuarantined(key),
+
+        promote: (stem, digested, mime) => {
+            const filename = `${path.basename(stem)}${EXTENSION_OF[mime]}`;
+            return put(`${IMAGES_SEGMENT}/${filename}`, digested, mime).then(
+                () => `/${IMAGES_SEGMENT}/${filename}`
+            );
+        },
+
+        putDerivative: (stem, thumbnail) => {
+            const filename = thumbnailFilename(stem);
+            return put(`${THUMBNAIL_KEY_PREFIX}${filename}`, thumbnail, 'image/webp').then(
+                () => `/${IMAGES_SEGMENT}/thumbs/${THUMBNAIL_VERSION}/${filename}`
+            );
+        },
+
+        remove: (imageUrl) => {
+            if (!imageUrl || isRemoteUrl(imageUrl)) return Promise.resolve(false);
+
+            // `normalize` collapses `..`, so a client-supplied `/images/../x` cannot name another key.
+            const key = path.posix.normalize(`/${toPosixPath(imageUrl)}`).slice(1);
+            // Same carve-out as the local store: only a flat name directly under `images/` is ours.
+            if (path.posix.dirname(key) !== IMAGES_SEGMENT) return Promise.resolve(false);
+
+            return Promise.all([
+                deleteIfPresent(key),
+                deleteIfPresent(`${THUMBNAIL_KEY_PREFIX}${thumbnailFilename(key)}`)
+            ])
+                .then(([deleted]) => deleted)
+                .catch((error: unknown) => {
+                    logger.error({ message: 'Could not delete a stored image.', key, error });
+                    return false;
+                });
+        },
+
+        reapUnreferenced: (keep, minAgeMs) =>
+            Promise.all([
+                sweep(`${IMAGES_SEGMENT}/`, keep, minAgeMs),
+                sweep(THUMBNAIL_KEY_PREFIX, keep, minAgeMs)
+            ]).then(([originals, thumbnails]) => ({ originals, thumbnails }))
+    };
+};
+
+/**
+ * Builds the S3 store a deployment configured.
+ *
+ * `forcePathStyle`: the bucket is named in the URL path (`<endpoint>/<bucket>/<key>`), because a
+ * self-hosted server has no wildcard DNS for `<bucket>.<endpoint>`.
+ * `requestChecksumCalculation`/`responseChecksumValidation: 'WHEN_REQUIRED'`: since SDK 3.729 the
+ * client adds a CRC checksum to every request, which S3-compatible servers older than the feature
+ * refuse; asking for it only when an operation demands it works on all of them.
+ * https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/s3/
+ *
+ * @param settings - endpoint, bucket and credentials
+ * @param quarantine - the store holding unvalidated uploads
+ */
+export const s3ImageStore = (
+    settings: S3MediaSettings,
+    quarantine: Pick<ImageStore, 'quarantine' | 'readQuarantined' | 'removeQuarantined'>
+): ImageStore =>
+    createS3ImageStore(
+        new S3Client({
+            endpoint: settings.endpoint,
+            region: settings.region,
+            forcePathStyle: true,
+            requestChecksumCalculation: 'WHEN_REQUIRED',
+            responseChecksumValidation: 'WHEN_REQUIRED',
+            credentials: {
+                accessKeyId: settings.accessKeyId,
+                secretAccessKey: settings.secretAccessKey
+            }
+        }),
+        settings.bucket,
+        quarantine
+    );
+
+/**
+ * The S3 store, built on first use: a `local` deployment never needs the settings, and reading them
+ * at import time would make the import order of the config store matter.
+ */
+let s3Store: ImageStore | undefined;
+
+/**
+ * Which backend `NODE_MEDIA_DRIVER` selects.
+ *
+ * @throws {Error} When the driver is `s3` and a setting is missing — boot already refuses that
+ *   outside `NODE_ENV=test`, so this only narrows the types.
+ */
+const activeStore = (): ImageStore => {
+    const config = imageConfig();
+    if (config.NODE_MEDIA_DRIVER !== 's3') return filesystemImageStore;
+
+    const {
+        NODE_MEDIA_S3_ENDPOINT: endpoint,
+        NODE_MEDIA_S3_ACCESS_KEY_ID: accessKeyId,
+        NODE_MEDIA_S3_SECRET_ACCESS_KEY: secretAccessKey
+    } = config;
+    if (!endpoint || !accessKeyId || !secretAccessKey)
+        throw new Error(
+            'NODE_MEDIA_DRIVER=s3 needs NODE_MEDIA_S3_ENDPOINT, NODE_MEDIA_S3_ACCESS_KEY_ID and NODE_MEDIA_S3_SECRET_ACCESS_KEY.'
+        );
+
+    s3Store ??= s3ImageStore(
+        {
+            endpoint,
+            bucket: config.NODE_MEDIA_S3_BUCKET,
+            region: config.NODE_MEDIA_S3_REGION,
+            accessKeyId,
+            secretAccessKey
+        },
+        filesystemImageStore
+    );
+    return s3Store;
+};
+
+/**
+ * The store the application uses: `NODE_MEDIA_DRIVER=local` (the default) keeps uploads on the
+ * container's own filesystem — so **rebuilding the container loses every uploaded image** unless a
+ * volume is mounted — and `s3` keeps them in a bucket every replica shares.
+ *
+ * The backend is asked on every call, not once at import, so a test that changes the driver (and a
+ * boot that loads `.env` after this module is imported) sees the change. Both are legal
+ * `imageUrl`s (`ImageUrl` is a `uri-reference`) and a row written under one keeps working under
+ * the other, since both store `/images/<name>`.
+ */
+export const imageStore: ImageStore = {
+    quarantine: (stagedPath) => activeStore().quarantine(stagedPath),
+    readQuarantined: (key) => activeStore().readQuarantined(key),
+    removeQuarantined: (key) => activeStore().removeQuarantined(key),
+    promote: (stem, digested, mime) => activeStore().promote(stem, digested, mime),
+    putDerivative: (stem, thumbnail) => activeStore().putDerivative(stem, thumbnail),
+    remove: (imageUrl) => activeStore().remove(imageUrl),
+    reapUnreferenced: (keep, minAgeMs) => activeStore().reapUnreferenced(keep, minAgeMs)
+};
 
 /**
  * The three fields an editable image occupies on a document — see {@link ServerImageFields}. `users`

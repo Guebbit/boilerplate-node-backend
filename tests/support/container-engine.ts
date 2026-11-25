@@ -30,10 +30,16 @@ export interface ContainerSpec {
     ports: readonly number[];
     /** Environment variables handed to the container. */
     env?: Readonly<Record<string, string>>;
+    /** Extra labels, `key: value`, on top of the ones every test container carries. */
+    labels?: Readonly<Record<string, string>>;
+    /** Bind mounts, each in the engine's `-v` form (`/host/file:/container/file:ro`). */
+    mounts?: readonly string[];
 }
 
 /** A running container: where its published ports landed, and the way to remove it. */
 export interface RunningContainer {
+    /** The generated container name, for `exec`. */
+    name: string;
     /** The host port each requested container port was published on, in `ports` order. */
     hostPorts: readonly number[];
     /** Removes the container; never rejects, so it is safe in an `afterAll`. */
@@ -138,6 +144,12 @@ export const startContainer = (spec: ContainerSpec): Promise<RunningContainer> =
                         `${key}=${value}`
                     ]);
 
+                    const labels = Object.entries(spec.labels ?? {}).flatMap(([key, value]) => [
+                        '--label',
+                        `${key}=${value}`
+                    ]);
+                    const mounts = (spec.mounts ?? []).flatMap((mount) => ['-v', mount]);
+
                     // `execFile`: starts the container detached (`-d`) and removed on stop (`--rm`), publishing the ports
                     // and env above; the callback gets the error, if any.
                     execFile(
@@ -152,7 +164,9 @@ export const startContainer = (spec: ContainerSpec): Promise<RunningContainer> =
                             `${TEST_LABEL}=1`,
                             '--label',
                             `${OWNER_LABEL}=${String(process.pid)}`,
+                            ...labels,
                             ...publish,
+                            ...mounts,
                             ...env,
                             spec.image
                         ],
@@ -163,6 +177,7 @@ export const startContainer = (spec: ContainerSpec): Promise<RunningContainer> =
                                 return;
                             }
                             resolve({
+                                name,
                                 hostPorts,
                                 stop: () =>
                                     new Promise<void>((done) => {

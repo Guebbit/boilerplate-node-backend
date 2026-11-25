@@ -83,19 +83,20 @@ and a wrong type answers 415 with the contract's list in `details.accepted`.
 
 ## Where the code lives
 
-| Concern                                          | File                                                                         |
-| ------------------------------------------------ | ---------------------------------------------------------------------------- |
-| sharp wrapper — `digestImage`/`thumbnailImage`   | `src/infrastructure/adapters/image.ts`                                       |
-| Storage — quarantine/promote/derivative/remove   | `src/infrastructure/adapters/image-store.ts`                                 |
-| Upload middleware — quarantine + inline fallback | `src/infrastructure/http/middlewares/upload.ts` → `quarantineUploadedImages` |
-| Shared pipeline + queue worker + inline dispatch | `src/infrastructure/adapters/image.worker.ts`                                |
-| Queue name                                       | `src/infrastructure/adapters/queue.ts` → `IMAGE_QUEUE`                       |
-| Worker registration                              | `src/app/workers.ts`                                                         |
-| Module writeback registration                    | `src/kernel/registry.ts` → `ImageTarget`, `resolveImageTargets`              |
-| `products` writeback                             | `src/modules/products/repository.ts` → `writebackImage`                      |
-| `users`/`account` writeback                      | `src/modules/users/repository.ts` → `writebackImage`                         |
-| `example` writeback (the copyable template)      | `src/modules/example/repository.ts` → `writebackImage`                       |
-| Quarantine reaper                                | `reap:quarantine`                                                            |
+| Concern                                          | File                                                                                              |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| sharp wrapper — `digestImage`/`thumbnailImage`   | `src/infrastructure/adapters/image.ts`                                                            |
+| Storage — quarantine/promote/derivative/remove   | `src/infrastructure/adapters/image-store.ts` (local and S3 stores, picked by `NODE_MEDIA_DRIVER`) |
+| Orphan sweep — what no document names            | `src/infrastructure/adapters/orphaned-images.ts` → `ImageStore.reapUnreferenced`                  |
+| Upload middleware — quarantine + inline fallback | `src/infrastructure/http/middlewares/upload.ts` → `quarantineUploadedImages`                      |
+| Shared pipeline + queue worker + inline dispatch | `src/infrastructure/adapters/image.worker.ts`                                                     |
+| Queue name                                       | `src/infrastructure/adapters/queue.ts` → `IMAGE_QUEUE`                                            |
+| Worker registration                              | `src/app/workers.ts`                                                                              |
+| Module writeback registration                    | `src/kernel/registry.ts` → `ImageTarget`, `resolveImageTargets`                                   |
+| `products` writeback                             | `src/modules/products/repository.ts` → `writebackImage`                                           |
+| `users`/`account` writeback                      | `src/modules/users/repository.ts` → `writebackImage`                                              |
+| `example` writeback (the copyable template)      | `src/modules/example/repository.ts` → `writebackImage`                                            |
+| Quarantine reaper                                | `reap:quarantine`                                                                                 |
 
 ## How it's used
 
@@ -180,6 +181,12 @@ a record with no image at all, which has no `imageUrl` and is drawn with the fro
 | Variable                          | Default                             | Meaning                                                                                           |
 | --------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `NODE_QUARANTINE_PATH`            | `tmp/quarantine`                    | Where uploads wait between staging and digesting                                                  |
+| `NODE_MEDIA_DRIVER`               | `local`                             | Where promoted images live: `local` (`NODE_PUBLIC_PATH/images/`) or `s3` (a bucket)               |
+| `NODE_MEDIA_S3_ENDPOINT`          | —                                   | The S3 API address, e.g. `http://media:3900`. Required under `s3`                                 |
+| `NODE_MEDIA_S3_BUCKET`            | `media`                             | The bucket every image key lives in                                                               |
+| `NODE_MEDIA_S3_REGION`            | `garage`                            | The signing region; Garage's own name for it                                                      |
+| `NODE_MEDIA_S3_ACCESS_KEY_ID`     | —                                   | Required under `s3`                                                                               |
+| `NODE_MEDIA_S3_SECRET_ACCESS_KEY` | —                                   | Required under `s3`; or `NODE_MEDIA_S3_SECRET_ACCESS_KEY_FILE`                                    |
 | `NODE_IMAGE_MAX_INPUT_PIXELS`     | `50_000_000`                        | Decompression-bomb guard, checked before any resize                                               |
 | `NODE_IMAGE_MAX_DIMENSION`        | `2048`                              | Longest edge of a digested original                                                               |
 | `NODE_IMAGE_THUMBNAIL_DIMENSION`  | `320`                               | Longest edge of a thumbnail                                                                       |
@@ -187,6 +194,15 @@ a record with no image at all, which has no `imageUrl` and is drawn with the fro
 | `NODE_PENDING_THUMBNAIL_URL`      | `/images/system/pending-thumb.webp` | Placeholder thumbnail, same lifetime as the above                                                 |
 | `NODE_QUARANTINE_RETENTION_HOURS` | `24`                                | Age at which `reap:quarantine` unlinks a leftover file                                            |
 | `NODE_MAX_UPLOAD_BYTES`           | `5242880` (5 MB)                    | Largest file multer accepts, per file — its own default is unlimited, so this is the only ceiling |
+
+Under `s3` the keys mirror the local layout, so `imageUrl` is `/images/<name>` either way and a row
+written under one driver reads under the other. Every object is written with its `Content-Type` and
+`Cache-Control: public, max-age=31536000, immutable` (a promoted name is the owner plus a hash of
+the re-encoded bytes, so a url only ever names one set of bytes). Quarantine stays on local disk: an
+unvalidated upload is never reachable from the bucket. A boot with `s3` and no endpoint or key
+refuses to start. The sweep lists `images/` with a delimiter, so `images/seed/` and
+`images/system/` are never candidates. The S3 store is checked against a real Garage by
+`npm run test:storage`.
 
 Besides the file size, multer bounds the shape of an upload (`middlewares/upload.ts`): at most 1 file
 part, 32 non-file fields of at most 100 KiB each, and 64 parts in all. Past any of them the request is
@@ -204,8 +220,8 @@ refused with the matching `LIMIT_*` code (400 for a count or a field name, 413 f
   persistent `public/images/`. Reference-based rather than age-based — see the script's own
   docblock for why a promoted image cannot be swept the way quarantine is.
 
-The orphan sweep and every account erasure (which deletes the avatar and its thumbnail) need the
-`uploads` volume mounted in the container that runs them. In the production compose file that means
+Under the `local` driver, the orphan sweep and every account erasure (which deletes the avatar and its
+thumbnail) need the `uploads` volume mounted in the container that runs them. In the production compose file that means
 `cron` mounts it like `app`; without it both walk an empty folder and report success.
 
 ## Who owns an upload

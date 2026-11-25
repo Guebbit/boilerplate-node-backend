@@ -222,7 +222,9 @@ itself uses: the WHATWG `URL` refuses a multi-host replica-set string
 (`mongodb://a:27017,b:27017/db`). Every other URL goes through Node's `URL`. Both percent-encode
 the password, keep the user the URL names, and a URL that does not parse is left as it was.
 
-Every `NODE_*` secret has a file form. How the production stack uses this:
+Every `NODE_*` secret has a file form, `NODE_MEDIA_S3_SECRET_ACCESS_KEY_FILE` among them; the media
+driver's own variables are listed in [image processing](../understand/image-processing.md#configuration).
+How the production stack uses this:
 [docs/operate/first-deploy.md](first-deploy.md).
 
 ## In tests

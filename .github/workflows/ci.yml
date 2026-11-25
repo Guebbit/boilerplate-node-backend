@@ -18,7 +18,7 @@ name: CI
 #                     `postinstall` in package.json — so there is nothing left to go stale for
 #                     them to check.
 #   - observability   alert-rules
-#   - correctness     typecheck, test-unit, test-integration, test-contract, replicas, broker
+#   - correctness     typecheck, test-unit, test-integration, test-contract, replicas, broker, storage
 #   - architecture    dependency-graph, docs
 #   - container       container-gate — the same correctness gate again, but inside the image
 #                     `docker/Dockerfile` actually ships, with no services and no network
@@ -443,6 +443,30 @@ jobs:
               env:
                   NODE_TEST_RABBITMQ_URL: amqp://guest:guest@127.0.0.1:5672
               run: npm run test:broker
+
+    storage:
+        # The S3 image store against a real Garage — the in-memory bucket of the unit suite cannot say
+        # what a server does with the same calls. Not in `complete`: it starts a container.
+        # `complete:manual` is the local equivalent.
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Setup
+              uses: ./.github/actions/setup
+
+            - name: The S3 image store against a real Garage
+              # Docker, not podman: runners ship Docker, and `CONTAINER_ENGINE` exists precisely so
+              # the suite starts its own Garage — see tests/storage/support/garage.ts.
+              env:
+                  CONTAINER_ENGINE: docker
+              run: npm run test:storage
 
     dependency-graph:
         # The two questions ESLint cannot answer, because it sees one file's imports and no
@@ -1323,6 +1347,7 @@ jobs:
             - typecheck
             - replicas
             - broker
+            - storage
             - dependency-graph
             - docs
             - test-unit
