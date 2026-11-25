@@ -118,12 +118,44 @@ assert_worker_scrape() {
     echo "the worker's scrape answers 401 without the token and 200 with it"
 }
 
+# Proves the two prunes of docker/deploy-prune.sh delete only the client's own old images. Two clients on one
+# host, tiny local images (no deploy, no stack): client A's prune must leave client B's images, B's rollback
+# tag included, and the unscoped names the other drills use (`boilerplate-backup:drill`,
+# `boilerplate-api:dependency-drill-*`) alone, and must remove A's own stale ones.
+# deploy.sh runs the prunes only on the build-here path, which the drill's deploys never take.
+assert_prune_scoped() {
+    local a="boilerplate-api-$CLIENT" b="boilerplate-api-$CLIENT-b"
+    local backup_a="boilerplate-backup-$CLIENT" backup_b="boilerplate-backup-$CLIENT-b"
+    local other_backup="boilerplate-backup:drill-$$" other_api="boilerplate-api:dependency-drill-$$"
+    local survivors=("$a:good" "$a:latest" "$b:good" "$b:stale" "$backup_a:current" "$backup_a:latest" "$backup_b:current" "$backup_b:stale" "$other_backup" "$other_api")
+    local gone=("$a:stale" "$backup_a:stale") tag
+    # The prunes' inputs, as deploy.sh sets them for client A: the last good image, one kept.
+    local ENGINE="$ENGINE" KEEP=1 IMAGE_REPO="$a" BACKUP_REPO="$backup_a" BACKUP_IMAGE="$backup_a:current" log_file="$TMP/prune-deploys.log"
+    printf '2026-01-01T00:00:00Z deploy %s:old\n2026-01-02T00:00:00Z deploy %s:good\n' "$a" "$a" >"$log_file"
+    printf 'FROM scratch\nLABEL purpose=deploy-drill-prune\n' >"$TMP/prune.Dockerfile"
+    $ENGINE build -q -f "$TMP/prune.Dockerfile" -t "$a:good" "$TMP" >/dev/null
+    for tag in "${survivors[@]}" "${gone[@]}"; do
+        $ENGINE tag "$a:good" "$tag"
+        DRILL_TAGS+=("$tag")
+    done
+    # shellcheck source=docker/deploy-prune.sh
+    . docker/deploy-prune.sh
+    prune_images
+    prune_backup_images
+    for tag in "${survivors[@]}"; do $ENGINE image inspect "$tag" >/dev/null 2>&1 || die "the prune for $CLIENT removed $tag"; done
+    for tag in "${gone[@]}"; do if $ENGINE image inspect "$tag" >/dev/null 2>&1; then die "the prune for $CLIENT left $tag"; fi; done
+    echo "the prune removed only $CLIENT's stale images: ${gone[*]}"
+}
+
 # Builds a derived image: the first image plus the Dockerfile lines in $2, tagged $1.
 derive() {
     printf 'FROM %s\n%s\n' "$FIRST_IMAGE" "$2" >"$TMP/Dockerfile"
     $ENGINE build -q -f "$TMP/Dockerfile" -t "$1" "$TMP" >/dev/null
     DRILL_TAGS+=("$1")
 }
+
+step "the prunes touch only their own client's images"
+assert_prune_scoped
 
 step "a throwaway client with generated secrets"
 if curl -fsS "http://127.0.0.1:$PORT/livez" >/dev/null 2>&1; then die "port $PORT is already in use"; fi
@@ -132,7 +164,7 @@ drill_overlay "$CLIENT" "$TMP/labels.yaml"
 
 step "deploy 1: build the image here and start the stack"
 # Built and named here, never left to deploy.sh: its own tag is the git sha, which another stack on this
-# machine may use, and a deploy with no image prunes every other local boilerplate-api tag.
+# machine may use, and a deploy with no image prunes its client's old boilerplate-api-<client> tags.
 FIRST_IMAGE="boilerplate-api:deploy-drill-$$"
 DRILL_TAGS+=("$FIRST_IMAGE")
 COMPOSE_PROJECT_NAME="$CLIENT" APP_IMAGE="$FIRST_IMAGE" \

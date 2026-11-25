@@ -8,7 +8,7 @@
 # Environment:
 #   CONTAINER_ENGINE      podman (default) or docker; the same switch `npm run compose` uses
 #   DEPLOY_TIMEOUT        seconds to wait for a healthy stack (default 240)
-#   DEPLOY_KEEP           local `boilerplate-api:<sha>` images kept on the no-registry path (default 5)
+#   DEPLOY_KEEP           local `boilerplate-api-<client>:<sha>` images kept on the no-registry path (default 5)
 #   DEPLOY_COMPOSE_OVERLAY  a drill hook, never set on a server: one more compose file, layered last
 #                         (docker/deploy-drill.sh and docker/dependency-drill.sh label their containers with it)
 #   COMPOSE_PROFILES      read by compose, from the shell or `clients/<client>/.env`; `backup` among
@@ -34,8 +34,6 @@ COMPOSE_FLAGS=(-f compose.yaml -f compose.production.yaml)
 if [ -n "${DEPLOY_COMPOSE_OVERLAY:-}" ]; then COMPOSE_FLAGS+=(-f "$DEPLOY_COMPOSE_OVERLAY"); fi
 TIMEOUT="${DEPLOY_TIMEOUT:-240}"
 KEEP="${DEPLOY_KEEP:-5}"
-IMAGE_REPO="boilerplate-api"
-BACKUP_REPO="boilerplate-backup"
 
 # Prints the usage and fails.
 usage() {
@@ -44,8 +42,15 @@ usage() {
 }
 
 client="${1:-}"
-[[ "$client" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || usage
+# A valid image-name component, because the client names its images: `compose build` refuses `acme-` or `a___b`.
+[[ "$client" =~ ^[a-z0-9]+([_-][a-z0-9]+)*$ ]] || usage
 shift
+
+# Per client, so a deploy for one never prunes an image another client on this host can roll back to.
+IMAGE_REPO="boilerplate-api-$client"
+BACKUP_REPO="boilerplate-backup-$client"
+# shellcheck source=docker/deploy-prune.sh
+. docker/deploy-prune.sh
 
 mode=deploy
 requested_image=""
@@ -190,29 +195,6 @@ show_logs() {
         echo "deploy: database health probes:"
         $ENGINE inspect --format '{{.State.Status}}: {{range .State.Health.Log}}[exit {{.ExitCode}}] {{.Output}}{{"\n"}}{{end}}' "$id" 2>&1 || true
     fi
-}
-
-# No-registry path only: removes local `boilerplate-api:<tag>` images older than the last $KEEP good ones.
-# Podman reports a local build as `localhost/boilerplate-api:<tag>`; the log names it without that prefix.
-prune_images() {
-    local keep image short
-    keep="$(awk '{print $3}' "$log_file" | awk '!seen[$0]++' | tail -n "$KEEP")"
-    $ENGINE images --format '{{.Repository}}:{{.Tag}}' --filter "reference=$IMAGE_REPO" | while read -r image; do
-        short="${image#localhost/}"
-        [ "$short" = "$IMAGE_REPO:latest" ] && continue
-        grep -qxF "$short" <<<"$keep" || $ENGINE rmi "$image" >/dev/null 2>&1 || true
-    done
-}
-
-# Removes local backup images other than the one this deploy runs. `latest` stays: it is the tag the
-# docs tell you to build by hand. An image a container still uses cannot be removed, so one that is
-# still in use survives.
-prune_backup_images() {
-    local image short
-    $ENGINE images --format '{{.Repository}}:{{.Tag}}' --filter "reference=$BACKUP_REPO" | while read -r image; do
-        short="${image#localhost/}"
-        [ "$short" = "$BACKUP_REPO:latest" ] || [ "$short" = "${BACKUP_IMAGE:-}" ] || $ENGINE rmi "$image" >/dev/null 2>&1 || true
-    done
 }
 
 if [ "$mode" = rollback ]; then

@@ -1021,7 +1021,7 @@ services:
     backup:
         logging: *logging
         networks: [default, helpdesk]
-        image: '${BACKUP_IMAGE:-boilerplate-backup:latest}'
+        image: '${BACKUP_IMAGE:-boilerplate-backup-${COMPOSE_PROJECT_NAME}:latest}'
         build:
             context: .
             dockerfile: docker/Dockerfile.backup
@@ -1100,7 +1100,7 @@ services:
     restore-drill:
         logging: *logging
         networks: [default, helpdesk]
-        image: '${BACKUP_IMAGE:-boilerplate-backup:latest}'
+        image: '${BACKUP_IMAGE:-boilerplate-backup-${COMPOSE_PROJECT_NAME}:latest}'
         profiles: [restore-drill]
         restart: 'no'
         read_only: true

@@ -35,7 +35,7 @@ still pulls that week's security fixes.
 flowchart LR
     CI["CI green on main"] -->|"vars.IMAGE_REGISTRY set"| Push["push image by sha"]
     Push --> Deploy
-    Local["no registry: build on host,<br/>tag boilerplate-api:&lt;sha&gt;"] --> Deploy
+    Local["no registry: build on host,<br/>tag boilerplate-api-&lt;client&gt;:&lt;sha&gt;"] --> Deploy
     Deploy["docker/deploy.sh &lt;client&gt; [image]"] --> Setup["setup: add-only db:sync"]
     Setup --> Wait["up, then poll health + /readyz"]
     Wait -->|healthy| Log["append to clients/&lt;client&gt;/deploys.log"]
@@ -64,16 +64,16 @@ only those two) and exits 1.
 
 ## The two image sources
 
-| Source          | How you call it               | What happens                                                                                                                                                               |
-| --------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **No registry** | `docker/deploy.sh acme`       | `build app`, tagged `boilerplate-api:<git short sha>` (`-dirty` when the tree has changes). Old tags are pruned: only the last 5 good ones stay.                           |
-| **A registry**  | `docker/deploy.sh acme <ref>` | `pull` (skipped when the exact ref is already on the host), then run it. Pass the **digest**, which never changes. A registry keeps its own history, so nothing is pruned. |
+| Source          | How you call it               | What happens                                                                                                                                                                                                        |
+| --------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **No registry** | `docker/deploy.sh acme`       | `build app`, tagged `boilerplate-api-<client>:<git short sha>` (`-dirty` when the tree has changes). Old tags of that client are pruned: only its last 5 good ones stay. Another client's images are never touched. |
+| **A registry**  | `docker/deploy.sh acme <ref>` | `pull` (skipped when the exact ref is already on the host), then run it. Pass the **digest**, which never changes. A registry keeps its own history, so nothing is pruned.                                          |
 
 With the `backup` profile on (`COMPOSE_PROFILES` in the shell, else in `clients/<client>/.env`) the script
-also builds the backup image from this checkout, on either path, and tags it `boilerplate-backup:<git short
+also builds the backup image from this checkout, on either path, and tags it `boilerplate-backup-<client>:<git short
 sha>`; it sets `BACKUP_IMAGE`, which `compose.production.yaml` reads, to that tag. The backup image is never in
-a registry, so without this step `up --no-build` had no image to start. Backup tags other than the one in use
-(and `latest`) are removed after a good deploy.
+a registry, so without this step `up --no-build` had no image to start. Backup tags of that client other than the one in use
+(and its `latest`) are removed after a good deploy.
 
 `APP_IMAGE` has no default in `compose.production.yaml` any more. The old `latest` tag was
 overwritten by every build, so there was nothing to go back to. The script sets it; set it by hand
@@ -116,9 +116,9 @@ the signature is and how to check it:
 Every good state is appended to `clients/<client>/deploys.log` (`clients/` is gitignored):
 
 ```text
-2026-10-20T09:14:02Z deploy boilerplate-api:3f9c2ab
-2026-10-20T11:40:51Z deploy boilerplate-api:b71e0d4
-2026-10-20T11:52:10Z auto-rollback boilerplate-api:3f9c2ab
+2026-10-20T09:14:02Z deploy boilerplate-api-acme:3f9c2ab
+2026-10-20T11:40:51Z deploy boilerplate-api-acme:b71e0d4
+2026-10-20T11:52:10Z auto-rollback boilerplate-api-acme:3f9c2ab
 ```
 
 That file is the whole record. `--rollback` runs the newest entry whose image differs from the last
@@ -155,6 +155,11 @@ file, with a throwaway client and generated secrets:
    running again, the log ends in `auto-rollback`, exit code 1;
 3. deploy a second good image, then `--rollback`: the first image runs again, `setup` was not
    recreated, the log ends in `rollback`.
+
+Before any of that, with no stack at all, it puts two clients' tiny images on the host and runs the prunes of
+`docker/deploy-prune.sh` for one of them (a deploy that builds here is the only one that prunes, and the drill's
+deploys all pass an image). Its stale images go; the other client's images (its rollback tag too) and the unscoped
+`boilerplate-backup:drill` and `boilerplate-api:dependency-drill-*` stay.
 
 The stack, its volumes, the drill images and the client directory are removed at the end, whatever
 happened. Needs Docker or Podman; set `DEPLOY_DRILL_PORT` if 3996 is taken.

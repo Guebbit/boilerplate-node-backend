@@ -147,7 +147,7 @@ to the container; none reaches the app.
 | `MONGO_BACKUP_USER`                                      | `backup`                                   | The database account name                                                                                                                      |
 | `BACKUP_HELPDESK`                                        | `auto`                                     | `auto` backs [Zammad](./zammad.md#backup) up when its Postgres answers by name, `true` insists (a missing one fails the run), `false` skips it |
 | `BACKUP_HELPDESK_MAX_DAYS`                               | `NODE_ERASURE_LEDGER_RETENTION_DAYS` (220) | No Zammad dump is kept longer, so a restore can always replay the [erasure ledger](./backups-restoring.md#erasures-after-a-restore) over it    |
-| `BACKUP_IMAGE`                                           | `boilerplate-backup:latest`                | The image tag. `docker/deploy.sh` builds `boilerplate-backup:<git sha>` and sets this itself                                                   |
+| `BACKUP_IMAGE`                                           | `boilerplate-backup-<client>:latest`       | The image tag. `docker/deploy.sh` builds `boilerplate-backup-<client>:<git sha>` and sets this itself                                          |
 
 `BACKUP_PRUNE` defaults to `true` on purpose. Forgotten `false` on a plain disk or S3 repository, the
 repository grows forever, silently. Forgotten `true` on an append-only server, `forget` is refused,
