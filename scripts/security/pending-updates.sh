@@ -95,6 +95,13 @@ check "Envoy Gateway" "$(pin_in k8s/rig.sh '^EG_VERSION=(.+)$')" "$envoy_latest"
 mongo_tools_latest="$(latest_tag mongodb/mongo-tools 100. '^100\.[0-9]+\.[0-9]+$')"
 check mongo-tools "$(pin_in docker/Dockerfile.backup '^ARG MONGO_TOOLS_VERSION=(.+)$')" "$mongo_tools_latest" docker/Dockerfile.backup
 
+# The two CI linters, pinned in `env:` of their `ci.yml` jobs.
+read -r hadolint_latest hadolint_date < <(latest_release hadolint/hadolint)
+check hadolint "$(pin_in .github/workflows/ci.yml '^ +HADOLINT_VERSION: (.+)$')" "$hadolint_latest" .github/workflows/ci.yml "$hadolint_date"
+
+read -r kube_linter_latest kube_linter_date < <(latest_release stackrox/kube-linter)
+check kube-linter "$(pin_in .github/workflows/ci.yml '^ +KUBE_LINTER_VERSION: (.+)$')" "$kube_linter_latest" .github/workflows/ci.yml "$kube_linter_date"
+
 # ---- the frontend's `cypress/included` image (a workflow `container:`, which Dependabot does not read) ----
 
 read -r cypress_latest cypress_date < <(latest_release cypress-io/cypress)

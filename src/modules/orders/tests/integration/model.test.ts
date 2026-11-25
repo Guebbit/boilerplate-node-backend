@@ -13,6 +13,7 @@ import { createProduct } from '@modules/products/tests/factories';
 import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
 import { orderService } from '@modules/orders/services';
 import { orderSchema } from '@modules/orders/model';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -39,7 +40,7 @@ describe('order serialization', () => {
         const product = await createProduct({ title: 'Aggregate Product' });
         await createOrder(user, [toOrderItem(product, 1)]);
 
-        const { items: orders } = await orderService.search();
+        const { items: orders } = await orderService.search({}, UNSCOPED);
         const raw = asStub<Record<string, unknown>>(orders[0]);
 
         expect(raw.id).toMatch(/^[\da-f]{24}$/);

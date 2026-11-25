@@ -1,0 +1,62 @@
+name: Dependency drill
+
+# Stops the database, the cache and the broker one at a time on the real production compose file and
+# checks what the app does: `/readyz`, a read and a write inside the 5 s limit, a mail queued meanwhile
+# held and then delivered. The same script runs on a laptop: `npm run dependency:drill`.
+# docs/operate/dependency-drill.md
+#
+# Its own workflow, outside the `ci` job's `needs:`: it builds the production image and starts the whole
+# stack, which takes minutes. A red run is a FINDING for a card, never a reason to patch the drill.
+
+on:
+    schedule:
+        # Monday, after the image scan (06:00) and the Kubernetes rig (06:30): the base images move between merges too.
+        - cron: '0 7 * * 1'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: dependency-drill-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    drill:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        env:
+            CONTAINER_ENGINE: docker
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Stop each dependency, then start it again
+              run: npm run dependency:drill
+
+    drill-notify:
+        # Only the scheduled run speaks: a manual run shows its own red square. One issue, updated in
+        # place. Separate from `drill` so the job that runs the stack holds no `issues: write`.
+        #
+        # `!cancelled()`, not `always()`: a job past its `timeout-minutes` ends `cancelled` while the run
+        # does not, and counts as red; a person cancelling the whole run stays quiet. A green run closes
+        # the issue (the action reads the results).
+        needs: [drill]
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            issues: write
+            actions: read # to name the failed jobs in the issue
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+            - name: Open, update or close the drill-failure issue
+              uses: ./.github/actions/notify-failure
+              with:
+                  results: ${{ join(needs.*.result, ',') }}
+                  workflow-name: 'Dependency drill'

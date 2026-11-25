@@ -76,6 +76,7 @@
         "compose:restart": "npm run compose -- down && npm run compose -- up -d",
         "compose:rebuild": "npm run compose -- down -v && npm run compose -- build --no-cache && npm run compose -- up -d",
         "backup:drill": "bash docker/backup/drill.sh",
+        "dependency:drill": "bash docker/dependency-drill.sh",
         "deploy:drill": "bash docker/deploy-drill.sh",
         "helpdesk:drill": "bash docker/helpdesk-drill.sh",
         "k8s:rig": "bash k8s/rig.sh",

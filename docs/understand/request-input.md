@@ -140,6 +140,13 @@ spelled, purely on the strength of its transport. OR has no such asymmetry — t
 a hard delete is for someone to have asked for one, and the only way to avoid one is for nobody
 to have.
 
+**Unknown keys are refused, in the body and in the query.** A body key the schema does not
+declare is a 422: every body schema is `.strict()`. A query parameter a read does not declare is a
+422 too, on every operation that declares query parameters. Neither is dropped quietly, because a
+dropped filter reads as "honoured" and returns everything the caller may see.
+`request-contract.test.ts` sends one stray key to every write operation and `bogus=1` to every
+read in its query fixtures, each beside a control that is not refused.
+
 **A value outside an enum is refused, on a read as on a write.**
 
 | Where                              | Value outside the closed set                                   |
@@ -252,8 +259,11 @@ client for.
 
 ## Known discrepancies
 
-None outstanding: `openapi.yaml` and the declarations agree, and `tests/contract/request-sources.test.ts`
-keeps it that way.
+None outstanding between `openapi.yaml` and the declarations: `tests/contract/request-sources.test.ts`
+keeps them in step.
+
+One route breaks the unknown-query rule: `GET /purchase-holds` answers 200 to a stray parameter
+(F-252-1, pinned in `tests/contract/request-contract.test.ts`).
 
 What remains is a granularity, not a discrepancy. The comparison is per controller against the union
 of its routes, so a source declared on one route it serves excuses that source on all of them. The

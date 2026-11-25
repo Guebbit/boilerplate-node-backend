@@ -62,6 +62,19 @@ describe('recordRequestMetric', () => {
         expect(metrics).toContain('route="/test"');
     });
 
+    it('files the duration in seconds, the Prometheus base unit', async () => {
+        recordRequestMetric({ method: 'GET', route: '/timed', statusCode: 200, durationMs: 50 });
+        const metrics = await getPrometheusMetrics();
+        const sumLine = metrics
+            .split('\n')
+            .find(
+                (line) =>
+                    line.startsWith('http_request_duration_seconds_sum') &&
+                    line.includes('route="/timed"')
+            );
+        expect(sumLine?.endsWith(' 0.05')).toBe(true);
+    });
+
     it('increments http_request_errors_total for 4xx responses', async () => {
         recordRequestMetric({ method: 'GET', route: '/bad', statusCode: 404, durationMs: 5 });
         const metrics = await getPrometheusMetrics();

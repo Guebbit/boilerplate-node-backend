@@ -7,7 +7,7 @@
  */
 import type { SpecWorldContribution } from '@tests/spec-world';
 import { readProduct } from '@modules/products/tests/factories';
-import { createOrder, toOrderItem } from './factories';
+import { createOrder, forceOrderStatus, toOrderItem } from './factories';
 
 /** One unit of the world's product, so the order and the product it embeds are the same row. */
 export const specWorld: SpecWorldContribution = {
@@ -21,6 +21,8 @@ export const specWorld: SpecWorldContribution = {
                 return createOrder(owner, [toOrderItem(product, 1)]);
             })
             .then((order) => String(order._id)),
+    // An order is deleted only once canceled.
+    prepareForDelete: (id) => forceOrderStatus(id, 'canceled').then(() => undefined),
     parameters: ['orderId'],
     pathPrefixes: [/^\/orders\//]
 };

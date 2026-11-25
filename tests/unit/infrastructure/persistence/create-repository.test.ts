@@ -15,6 +15,7 @@ import {
     isObjectIdString,
     type SearchSpec,
     type Wire,
+    UNSCOPED,
     withScope
 } from '@infrastructure/persistence/create-repository';
 import { asStub } from '@tests/stub';
@@ -272,6 +273,24 @@ describe('withScope', () => {
     it('is the filter alone when there is no scope, and the scope alone when there is no filter', () => {
         expect(withScope({ a: 1 }, {})).toEqual({ a: 1 });
         expect(withScope({}, { b: 2 })).toEqual({ b: 2 });
+    });
+});
+
+describe('search() scope', () => {
+    it('is required: a call that names no scope does not compile', () => {
+        const { search } = createRepository<FixtureDocument, Wire<FixtureDocument>>(stubModel, {
+            transform: identityTransform
+        });
+
+        // The compile error is the thing under test (tsc checks specs); this arrow is never called.
+        // @ts-expect-error `search` takes the scope as its second argument, with no default
+        const withoutScope = () => search({});
+
+        expect(withoutScope).toBeDefined();
+    });
+
+    it('UNSCOPED is frozen, so one caller cannot widen it for the next', () => {
+        expect(Object.isFrozen(UNSCOPED)).toBe(true);
     });
 });
 

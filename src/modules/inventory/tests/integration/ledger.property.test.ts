@@ -16,6 +16,7 @@ import { inventoryService } from '../../services';
 import { stockMovementRepository } from '../../repository';
 import { stockMovementModel } from '../../model';
 import { testCallerContext } from '@tests/callers';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -215,7 +216,7 @@ describe('the ledger reproduces the counters', () => {
         expect(outcome.held).toBe(false);
         expect(await replay(productId)).toMatchObject({ rows: 0 });
 
-        const ledger = await stockMovementRepository.search({ productId });
+        const ledger = await stockMovementRepository.search({ productId }, UNSCOPED);
         expect(ledger.items).toEqual([]);
         expect(ledger.meta.totalItems).toBe(0);
     });

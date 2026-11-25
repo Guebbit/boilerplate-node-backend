@@ -103,6 +103,14 @@ describe('metricsSchema', () => {
         ).toBe(false);
     });
 
+    it('wants a duration histogram in seconds', () => {
+        const histogram = { ...counter, kind: 'histogram', buckets: [1] };
+        const parse = (name: string) =>
+            metricsSchema.safeParse({ metrics: { things: { ...histogram, name } } }).success;
+        expect(parse('request_duration_milliseconds')).toBe(false);
+        expect(parse('request_duration_seconds')).toBe(true);
+    });
+
     it('refuses a help text too short to act on', () => {
         expect(
             metricsSchema.safeParse({ metrics: { things: { ...counter, help: 'Things.' } } })

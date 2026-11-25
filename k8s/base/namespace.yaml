@@ -1,6 +1,13 @@
 # One namespace for the whole stack: `kubectl delete namespace boilerplate` removes everything,
 # claims included.
+#
+# Pod Security Admission `restricted`: the cluster refuses a pod that runs as root, keeps a
+# privilege, lacks a seccomp profile or mounts a host path, so a manifest edit cannot drift away
+# from the hardening in `app.yaml`. `enforce` rejects; the version defaults to the cluster's own.
+# https://kubernetes.io/docs/concepts/security/pod-security-admission/
 apiVersion: v1
 kind: Namespace
 metadata:
     name: boilerplate
+    labels:
+        pod-security.kubernetes.io/enforce: restricted

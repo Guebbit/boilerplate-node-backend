@@ -103,6 +103,7 @@ along with it. Only the specs that belong to no domain live centrally.
 | `tests/contract/system.test.ts`                          | `/` — the one route that belongs to no module                                                                                   |
 | `tests/contract/route-spec-parity.test.ts`               | Every mounted route is in the spec, and every spec operation is mounted                                                         |
 | `tests/contract/request-contract.test.ts`                | The other half — see [Contract-Derived Request Data](./contract-request-data.md)                                                |
+| `tests/contract/soft-delete-restore.test.ts`             | Every `POST …/{id}/restore` in the spec: delete, hidden, repeat, restore, 409, hard delete, 404                                 |
 | `tests/support/http.ts`                                  | `api()`, `authenticateAs()`, `loginBearer()`, `bearerForCookie()` — shared with [Integration Testing](./integration-testing.md) |
 
 ## Both session modes

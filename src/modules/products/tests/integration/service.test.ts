@@ -19,6 +19,7 @@ import { settleOutboxNudges } from '@kernel/outbox';
 import { registerCheckoutModules } from '@tests/checkout-modules';
 import { callerAs, testCallerContext } from '@tests/callers';
 import { registerTranslationPort, type TranslationPort } from '@kernel/translation';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 /**
  * A port double whose methods are jest mocks by default, overridable per test — stands in for
@@ -178,8 +179,8 @@ describe('productService.search', () => {
             await createProduct({ title: `Product ${i}`, active: true });
         }
 
-        const page1 = await productService.search({ page: 1, pageSize: 3 });
-        const page2 = await productService.search({ page: 2, pageSize: 3 });
+        const page1 = await productService.search({ page: 1, pageSize: 3 }, UNSCOPED);
+        const page2 = await productService.search({ page: 2, pageSize: 3 }, UNSCOPED);
 
         expect(page1.items).toHaveLength(3);
         expect(page2.items).toHaveLength(2);
@@ -188,7 +189,7 @@ describe('productService.search', () => {
     });
 
     it('returns empty results when the collection is empty', async () => {
-        const result = await productService.search({});
+        const result = await productService.search({}, UNSCOPED);
 
         expect(result.items).toHaveLength(0);
         expect(result.meta.totalItems).toBe(0);

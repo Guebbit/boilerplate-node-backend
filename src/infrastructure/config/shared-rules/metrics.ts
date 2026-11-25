@@ -32,7 +32,17 @@ const metricDataSchema = z
     // One way only: a counter ends in `_total`, but a gauge may carry the suffix in the wild.
     .refine((metric) => metric.kind !== 'counter' || metric.name.endsWith('_total'), {
         message: 'a counter name ends in _total'
-    });
+    })
+    // Prometheus base unit: a duration is in seconds, so a dashboard never has to guess the unit.
+    .refine(
+        (metric) =>
+            metric.kind !== 'histogram' ||
+            !metric.name.includes('duration') ||
+            metric.name.endsWith('_seconds'),
+        {
+            message: 'a duration histogram name ends in _seconds'
+        }
+    );
 
 /** A `metrics:` block, keyed by the camelCase name of the code's constant. */
 const metricsBlockSchema = z.record(z.string().regex(/^[a-z][A-Za-z0-9]*$/), metricDataSchema);

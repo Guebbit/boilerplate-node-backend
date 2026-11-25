@@ -19,6 +19,7 @@ import { givenLocale } from '@modules/locales/tests/factories';
 import { registerModules } from '@kernel/registry';
 import localesModule from '@modules/locales/module';
 import productsModule from '@modules/products/module';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -78,7 +79,7 @@ describe('productService.create', () => {
     });
 
     it('rejects the default language as a translation, and writes nothing', async () => {
-        const before = await productService.search({}, undefined);
+        const before = await productService.search({}, UNSCOPED);
 
         const result = await productService.create(
             productService.zodProductCreateSchema.parse({
@@ -94,12 +95,12 @@ describe('productService.create', () => {
         expect(result.errors.some((error) => error.details?.field === 'translations.en')).toBe(
             true
         );
-        const after = await productService.search({}, undefined);
+        const after = await productService.search({}, UNSCOPED);
         expect(after.items).toHaveLength(before.items.length);
     });
 
     it('rejects, and writes nothing, when a translation locale does not exist', async () => {
-        const before = await productService.search({}, undefined);
+        const before = await productService.search({}, UNSCOPED);
 
         const result = await productService.create(
             productService.zodProductCreateSchema.parse({
@@ -116,7 +117,7 @@ describe('productService.create', () => {
             true
         );
 
-        const after = await productService.search({}, undefined);
+        const after = await productService.search({}, UNSCOPED);
         expect(after.items).toHaveLength(before.items.length);
     });
 });
