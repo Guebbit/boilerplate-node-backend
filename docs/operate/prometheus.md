@@ -30,7 +30,7 @@ Liveness and readiness are separate: `/livez` and `/readyz`, see [Health Checks]
 | Metric                                                    | Why it is here                                                                                  |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `http_requests_total`                                     | request rate, split by method/route/status                                                      |
-| `http_request_duration_milliseconds`                      | latency histogram for p50/p95/p99                                                               |
+| `http_request_duration_seconds`                           | latency histogram for p50/p95/p99                                                               |
 | `http_request_errors_total`                               | 4xx/5xx counts                                                                                  |
 | `http_requests_in_flight`                                 | concurrency at a glance                                                                         |
 | `dependency_up`                                           | each backing service serving (1) or not (0); unconfigured ones are not reported                 |

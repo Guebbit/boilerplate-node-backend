@@ -36,7 +36,7 @@ export const httpRequestsTotal = new Counter({
     registers: [metricsRegistry]
 });
 
-/** Request duration histogram (milliseconds). */
+/** Request duration histogram (seconds, the Prometheus base unit). */
 export const httpRequestDuration = new Histogram({
     ...histogramConfig(infrastructureMetricData.httpRequestDuration),
     /**
@@ -122,7 +122,7 @@ export const recordRequestMetric = ({
      * `observe(labels, value)` files the duration into the matching bucket. Note the narrower
      * label set — the histogram has no `status_code` dimension.
      */
-    httpRequestDuration.observe({ method, route }, durationMs);
+    httpRequestDuration.observe({ method, route }, durationMs / 1000);
     /**
      * 4xx and 5xx both count as errors here. Splitting client from server faults is left to
      * queries over the `status_code` label.
