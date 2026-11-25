@@ -55,8 +55,12 @@ describe('every path of the spec, asked with every method it does not declare', 
         expect(Object.keys(world).toSorted()).toEqual(
             [
                 'userId',
+                ...(isDeployed('account') ? ['sessionId'] : []),
+                ...(isDeployed('addresses') ? ['addressId'] : []),
                 ...(isDeployed('example') ? ['exampleId'] : []),
+                ...(isDeployed('notifications') ? ['notificationId'] : []),
                 ...(isDeployed('orders') ? ['orderId'] : []),
+                ...(isDeployed('payments') ? ['paymentId'] : []),
                 ...(isDeployed('products') ? ['productId'] : [])
             ].toSorted()
         );
@@ -69,7 +73,7 @@ describe('every path of the spec, asked with every method it does not declare', 
             // every shadowed template; only a templated path with no more specific sibling reaches the
             // router's auth, and so a 401 for an anonymous caller, first.
             const { user, bearer } = await authenticateAs('admin');
-            const url = buildUrl(operation, await seedWorld(user));
+            const url = buildUrl(operation, await seedWorld(user, operation.path));
             // HEAD rides on GET, and OPTIONS is listed wherever the path has any method (the guard's rule).
             const allow = [
                 ...declared.map((method) => method.toUpperCase()),

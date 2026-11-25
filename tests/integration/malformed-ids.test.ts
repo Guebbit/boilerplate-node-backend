@@ -215,7 +215,7 @@ describe('an id in the URL path', () => {
 
         it('answers 404 for a malformed value, as it does for an unknown one', async () => {
             const { user, bearer } = await authenticateAs(roleReaching(operation));
-            const world = await seedWorld(user);
+            const world = await seedWorld(user, operation.path);
             const body =
                 BODY_THAT_REACHES_THE_404[`${operation.method} ${operation.path}`] ??
                 validBodyFor(operation.bodySchema);
@@ -270,7 +270,7 @@ describe('an id in a request body', () => {
 
         it('answers 422 VALIDATION_ERROR naming the field', async () => {
             const { user, bearer } = await authenticateAs(roleReaching(operation));
-            const world = await seedWorld(user);
+            const world = await seedWorld(user, operation.path);
             const body = validBodyFor(operation.bodySchema) ?? {};
             setPath(body, segments, BAD_ID);
 
@@ -297,7 +297,7 @@ describe('an id in a query string', () => {
 
         it('answers 422 VALIDATION_ERROR naming the field', async () => {
             const { user, bearer } = await authenticateAs(roleReaching(operation));
-            const world = await seedWorld(user);
+            const world = await seedWorld(user, operation.path);
             const [name] = segments;
 
             const answer = await send(
