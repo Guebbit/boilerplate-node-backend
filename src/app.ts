@@ -35,6 +35,7 @@ import { installEnvironment, type EnvironmentOverrides } from '@infrastructure/c
 import { logger } from '@infrastructure/adapters/logger';
 import { serverConfig } from '@infrastructure/runtime/config';
 import { listenOn } from '@infrastructure/runtime/server-lifecycle';
+import { WEB_SERVER_SELECTION_TIMEOUT_MS } from '@infrastructure/runtime/database';
 import { markServerListening } from '@infrastructure/runtime/readiness';
 import { isTranslationAvailable } from '@kernel/translation';
 
@@ -112,6 +113,9 @@ export interface AppOptions {
     extension?: AppExtension;
 }
 
+/** The shared boot, with the web process's short wait for a reachable Mongo server. */
+const boot = (): Promise<void> => bootProcess(WEB_SERVER_SELECTION_TIMEOUT_MS);
+
 /**
  * Builds one Express application, synchronously: validates every module's required config,
  * attaches its domain-event handlers, lets each pull whatever cross-module lookup it needs
@@ -138,7 +142,7 @@ export const createApp = (options: AppOptions = {}): AppInstance => {
         if (activeServer?.listening) return Promise.resolve(activeServer);
 
         return (
-            bootProcess()
+            boot()
                 /**
                  * The extension's own step — for the demo, only ever the initial build:
                  * `POST /__test/restore` replays it from memory afterwards. Before `listen`, so the
@@ -235,5 +239,5 @@ export const createApp = (options: AppOptions = {}): AppInstance => {
     installRoutes(app);
     installErrorHandling(app);
 
-    return { app, boot: bootProcess, start, stop };
+    return { app, boot, start, stop };
 };

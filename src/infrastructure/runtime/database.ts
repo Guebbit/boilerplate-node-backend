@@ -65,6 +65,13 @@ export const isPermanentConnectError = (error: unknown): boolean => {
 export const JOB_MAX_TIME_MS = 10 * MINUTE_MS;
 
 /**
+ * How long the web process waits for a reachable Mongo server before a query or connect fails, in
+ * ms. The driver's own 30 s keeps a request hanging through an outage; 5 s turns it into a 503
+ * (`http/errors.ts#databaseErrorInterpreter`). A worker and a scheduled job keep the driver's 30 s.
+ */
+export const WEB_SERVER_SELECTION_TIMEOUT_MS = 5000;
+
+/**
  * Accept either a full Mongo URI or host/port/database fragments, URI taking precedence.
  *
  * The truthiness check (not `!== undefined`) is load-bearing: an EMPTY `NODE_DB_URI` falls
@@ -80,6 +87,21 @@ export const getDatabaseUri = () => {
     if (config.NODE_DB_URI) return config.NODE_DB_URI;
 
     return `mongodb://${config.NODE_MONGODB_HOST}:${String(config.NODE_MONGODB_PORT)}/${config.NODE_MONGODB_NAME}`;
+};
+
+/**
+ * Whether the URI's query string already sets `serverSelectionTimeoutMS`. Client options override
+ * the URI, so a limit passed to `connect()` would silently beat an operator's own setting.
+ * The query is read by hand: `new URL()` throws on a multi-host URI (`mongodb://a,b/db`).
+ *
+ * @param uri - the connection string
+ */
+const uriSetsServerSelectionTimeout = (uri: string): boolean => {
+    const query = uri.includes('?') ? uri.slice(uri.indexOf('?') + 1) : '';
+    // Option names in a Mongo URI are case-insensitive.
+    return [...new URLSearchParams(query).keys()].some(
+        (key) => key.toLowerCase() === 'serverselectiontimeoutms'
+    );
 };
 
 /**
@@ -123,9 +145,17 @@ export const configureMongoose = (
  *
  * @param maxTimeMs - the per-query time limit, see {@link configureMongoose}; a scheduled job passes
  *   {@link JOB_MAX_TIME_MS} through {@link startJob}
+ * @param serverSelectionTimeoutMs - how long to wait for a reachable server; undefined keeps the
+ *   driver's 30 s. Ignored when `NODE_DB_URI` sets `serverSelectionTimeoutMS` itself.
  */
-export const start = (maxTimeMs?: number) => {
+export const start = (maxTimeMs?: number, serverSelectionTimeoutMs?: number) => {
     configureMongoose(maxTimeMs);
+
+    const uri = getDatabaseUri();
+    const connectOptions =
+        serverSelectionTimeoutMs === undefined || uriSetsServerSelectionTimeout(uri)
+            ? COMMAND_MONITORING
+            : { ...COMMAND_MONITORING, serverSelectionTimeoutMS: serverSelectionTimeoutMs };
 
     /**
      * Recursive rather than a `for` loop so each retry chains onto the previous promise
@@ -136,7 +166,7 @@ export const start = (maxTimeMs?: number) => {
          * `mongoose.connect()` resolves once the driver has completed the handshake. It also
          * sets `mongoose.connection`, so everything else in the app is wired up as a side effect.
          */
-        mongoose.connect(getDatabaseUri(), COMMAND_MONITORING).then(
+        mongoose.connect(uri, connectOptions).then(
             // Callers only need "connected", not the Mongoose handle: start timing commands and drop it.
             () => observeDatabaseCommands(mongoose.connection),
             (error: unknown) => {
