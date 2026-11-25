@@ -481,7 +481,7 @@ It is **off by default**, so a fork never publishes the author's contact:
 | `NODE_SECURITY_POLICY_URL` | optional `Policy:` link                                 |
 
 `Expires` is a renewal duty. It is a fixed date on purpose: a rolling one always looks fresh and
-so says nothing. Once it passes the route answers 404 (RFC 9116 §2.5.5: an expired file must not be
+so says nothing. Once it passes the route answers 404 (RFC 9116 §2.5.5: an expired file should not be
 trusted), judged on every request rather than at boot. Not published: PGP `Encryption:` and
 signatures.
 

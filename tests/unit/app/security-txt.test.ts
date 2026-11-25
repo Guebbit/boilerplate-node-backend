@@ -32,7 +32,7 @@ describe('buildSecurityTxt', () => {
         );
     });
 
-    it('is undefined once Expires has passed, since an expired file must not be trusted', () => {
+    it('is undefined once Expires has passed, since an expired file should not be trusted', () => {
         const settings = {
             NODE_SECURITY_CONTACT: 'mailto:a@b.c',
             NODE_SECURITY_EXPIRES: '2026-09-01T00:00:00Z'

@@ -60,6 +60,7 @@ describe('GET /.well-known/security.txt', () => {
 
         expect(response.status).toBe(200);
         expect(response.headers['content-type']).toContain('text/plain');
+        expect(response.headers['content-type']).toContain('charset=utf-8');
         expect(response.text).toContain('Contact: https://example.test/advisories/new');
         expect(response.text).toContain('Expires: 2099-01-01T00:00:00.000Z');
     });

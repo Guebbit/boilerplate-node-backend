@@ -8,8 +8,13 @@
     <ul>
         <% lines.forEach(function (line) { %><li><%= line %></li><% }); %>
     </ul>
+    <% if (shipping) { %><p><%= shipping %></p><% } %>
     <p><%= total %></p>
+    <% if (taxNote) { %><p><%= taxNote %></p><% } %>
     <p><a href="<%= linkUrl %>"><%= linkLabel %></a></p>
+    <p><%= trader %></p>
+    <p><%= guarantee %></p>
+    <p><%= contact %></p>
     <%- include("./partials/orders.withdrawal-notice.ejs"); %>
 </main>
 <%- include("/shared/templates/layouts/default-footer.ejs"); %>

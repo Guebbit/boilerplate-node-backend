@@ -89,6 +89,39 @@ rules:
             functionOptions:
                 notMatch: '^array$'
 
+    # --- A date field says it is a date ---
+    #
+    # A string property named `*At` or `*Date` with no `format` is a bare string to every generated
+    # client and every schema validator: nothing says it is an instant, so a malformed value passes.
+    # `format: date-time` (an instant) or `date` (a calendar day) is the answer. A `$ref` or an
+    # `allOf`/`oneOf` of refs has no `type` of its own, so the shared schema carries the format.
+    date-fields-have-format:
+        description: 'A string property named `*At` or `*Date` declares `format: date` or `date-time` (or is a `$ref`).'
+        severity: error
+        given: '$..properties[?(@property.match(/(At|Date)$/))]'
+        then:
+            function: schema
+            functionOptions:
+                schema:
+                    if:
+                        required: [type]
+                        properties:
+                            type:
+                                anyOf:
+                                    - const: string
+                                    - type: array
+                                      contains:
+                                          const: string
+                    then:
+                        anyOf:
+                            - required: [format]
+                              properties:
+                                  format:
+                                      enum: [date, date-time]
+                            # `type: string` beside an `allOf`/`oneOf` of `$ref`s: the shared schema owns the format.
+                            - required: [allOf]
+                            - required: [oneOf]
+
     # --- operationId naming matches the HTTP verb ---
     #
     # `replace*` means a full, idempotent replace; `update*` means a partial change — and these

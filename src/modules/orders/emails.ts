@@ -45,6 +45,8 @@ export interface OrderLines {
         product: {
             title: string;
             price: string;
+            /** Frozen at checkout: the VAT rate the price includes; absent counts as no VAT. */
+            taxRate?: number | null;
             /** Frozen at checkout; absent counts as shipped. */
             requiresShipping?: boolean | null;
             /** Frozen at checkout: Art. 16 takes the right of withdrawal away from this line. */
@@ -127,6 +129,20 @@ const goodsEffects = (t: ReturnType<typeof translator>): string[] => [
 ];
 
 /**
+ * The shop's identity as the one line the trader is named by: name, address, phone and e-mail.
+ * @param t - the translator
+ */
+const traderLine = (t: ReturnType<typeof translator>): string => {
+    const identity = operatorIdentity();
+    return t('orders.email-withdrawal.trader', {
+        name: identity.legalName,
+        address: addressLine(identity),
+        phone: traderPhone(),
+        email: identity.email
+    });
+};
+
+/**
  * The right-of-withdrawal information and model form every placed-order email must carry on a
  * durable medium (CRD Art. 6(1)(h), 8(7) and Annex I). Every placeholder is filled: the period, the
  * shop's identity, where goods go, who pays postage. Lines Art. 16 excludes are named.
@@ -164,13 +180,7 @@ export const withdrawalNotice = (
             form: []
         };
 
-    const identity = operatorIdentity();
-    const trader = t('orders.email-withdrawal.trader', {
-        name: identity.legalName,
-        address: addressLine(identity),
-        phone: traderPhone(),
-        email: identity.email
-    });
+    const trader = traderLine(t);
     const days = withdrawalPeriodDays();
     return {
         heading,
@@ -240,6 +250,9 @@ const linePromise = (
  * per-line values and can't be a single string decided up front. The total is `orderTotal`'s
  * arithmetic, not a fresh sum — the email quotes what the order stands for, shipping included.
  * Every amount is spelled in the order's own currency and the recipient's locale, never a bare number.
+ * Beside the withdrawal notice it names the trader, the legal guarantee of conformity and where to
+ * complain, on the durable medium (CRD Art. 6(1)(c), (d), (l)); shipping and "taxes included" are
+ * empty strings when the order has none.
  *
  * Sent immediately at order creation, never held for anything the receipt needs: it renders on
  * demand, the moment someone actually asks for it. `linkUrl` points at the order's page, where
@@ -270,9 +283,20 @@ export const orderConfirmEmail = (
                 const promise = linePromise(t, locale, item);
                 return promise ? `${line} — ${promise}` : line;
             }),
+            shipping: order.shippingCost
+                ? t('orders.email-confirm.shipping', {
+                      shipping: formatMoney(locale, order.shippingCost, order.currency)
+                  })
+                : '',
             total: t('orders.email-confirm.total', {
                 total: formatMoney(locale, orderTotal(order), order.currency)
             }),
+            taxNote: order.items.some((item) => Number(item.product.taxRate) > 0)
+                ? t('orders.email-confirm.taxes-included')
+                : '',
+            trader: t('orders.email-confirm.trader', { trader: traderLine(t) }),
+            guarantee: t('orders.email-confirm.guarantee'),
+            contact: t('orders.email-confirm.contact', { email: operatorIdentity().email }),
             linkLabel: t('orders.email-confirm.link-label'),
             linkUrl: orderFrontendLink({ locale, id: orderId }),
             withdrawal,

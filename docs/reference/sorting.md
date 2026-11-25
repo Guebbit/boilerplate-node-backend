@@ -27,6 +27,11 @@ and not just the ten rows on screen. One parameter, one grammar, everywhere.
 | A CSV inside a body item | **422** — only the query string is split on commas                                                                                                                                                           |
 | A field outside the list | **422** — the contract enum refuses it                                                                                                                                                                       |
 
+Only the sort grammar is borrowed from JSON:API. The rest of that specification is not adopted:
+there is no `data`/`included` envelope, errors are RFC 9457 problem documents, and the media type
+stays `application/json` rather than `application/vnd.api+json` (Zalando #172: use standard media
+types). Borrowing one idea from a specification does not oblige a service to follow the rest.
+
 Ties always end on the id, so page 2 never repeats or skips a row of page 1. Text fields compare
 case-insensitively (`Apple` before `banana`).
 

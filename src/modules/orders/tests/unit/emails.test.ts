@@ -15,6 +15,7 @@ import {
     type OrderLines
 } from '@modules/orders/emails';
 import { orderTotal } from '@modules/orders/domain';
+import { withEnvironmentOverrides } from '@tests/environment';
 import { orderFrontendLink } from '@modules/orders/config';
 
 /** The recipient name the templates are rendered with. */
@@ -197,6 +198,53 @@ describe('orderConfirmEmail', () => {
             expect(value).not.toMatch(/^orders\./);
         }
     });
+
+    it('prints shipping as its own line when the order has a shipping cost, and none otherwise', () => {
+        const { data } = orderConfirmEmail('en', NAME, ORDER, ORDER_ID);
+        const none = orderConfirmEmail('en', NAME, { ...ORDER, shippingCost: undefined }, ORDER_ID);
+
+        expect(data.shipping).toBe('Shipping: €4.25');
+        expect(none.data.shipping).toBe('');
+    });
+
+    it('says taxes are included only when a line carries VAT', () => {
+        const withVat: OrderLines = {
+            items: [{ quantity: 1, product: { title: 'Taxed', price: '10.00', taxRate: 0.22 } }],
+            currency: 'EUR'
+        };
+        const noVat: OrderLines = {
+            items: [{ quantity: 1, product: { title: 'Exempt', price: '10.00', taxRate: 0 } }],
+            currency: 'EUR'
+        };
+
+        expect(orderConfirmEmail('en', NAME, withVat, ORDER_ID).data.taxNote).toBe(
+            'Prices include VAT.'
+        );
+        expect(orderConfirmEmail('en', NAME, noVat, ORDER_ID).data.taxNote).toBe('');
+        expect(orderConfirmEmail('en', NAME, ORDER, ORDER_ID).data.taxNote).toBe('');
+    });
+
+    it('names the trader, the legal guarantee and the complaints address, in the recipient"s language', () =>
+        withEnvironmentOverrides(
+            { NODE_LEGAL_NAME: 'Smith Sons', NODE_LEGAL_EMAIL: 'legal@smith.example' },
+            () =>
+                Promise.resolve().then(() => {
+                    const english = orderConfirmEmail('en', NAME, ORDER, ORDER_ID).data;
+                    const italian = orderConfirmEmail('it', NAME, ORDER, ORDER_ID).data;
+
+                    expect(english.trader).toContain('Smith Sons');
+                    expect(english.guarantee).toBe(
+                        'Goods, digital content and digital services are covered by the legal guarantee of conformity.'
+                    );
+                    expect(english.guarantee).not.toMatch(/\d{4}|year/i);
+                    expect(english.contact).toContain('legal@smith.example');
+                    expect(italian.trader).toContain('Smith Sons');
+                    expect(italian.guarantee).toBe(
+                        'Beni, contenuti digitali e servizi digitali sono coperti dalla garanzia legale di conformità.'
+                    );
+                    expect(italian.contact).toContain('legal@smith.example');
+                })
+        ));
 
     /**
      * The link is what lets a customer reach the order's page and its invoice download button —
