@@ -32,7 +32,7 @@ interface LatencyBucket {
 
 /**
  * Collapse histogram values into per-boundary bucket totals.
- * prom-client histogram get() mixes _sum/_count rows (metricName set) with bucket rows — skip the former.
+ * prom-client histogram get() mixes _sum/_count rows with bucket rows — skip the former.
  * The +Inf bucket gives the total request count.
  */
 const aggregateLatencyBuckets = (
@@ -51,10 +51,10 @@ const aggregateLatencyBuckets = (
 
     for (const { value, labels, metricName } of values) {
         /**
-         * prom-client sets `metricName` only on the derived `_sum` and `_count` rows; bucket
-         * rows leave it undefined. Including them would inflate the counts badly.
+         * prom-client names every row (`..._bucket`, `..._sum`, `..._count`); only the derived
+         * `_sum` and `_count` rows are not buckets. Including them would inflate the counts badly.
          */
-        if (metricName) continue;
+        if (metricName?.endsWith('_sum') || metricName?.endsWith('_count')) continue;
         // `le` ("less than or equal") is the standard Prometheus bucket-boundary label.
         const { le } = labels;
         if (le === undefined) continue;
@@ -64,7 +64,8 @@ const aggregateLatencyBuckets = (
             continue;
         }
 
-        const boundary = Number(le);
+        // The histogram is in seconds; the overview contract reports milliseconds.
+        const boundary = Number(le) * 1000;
         totals.set(boundary, (totals.get(boundary) ?? 0) + value);
     }
 
