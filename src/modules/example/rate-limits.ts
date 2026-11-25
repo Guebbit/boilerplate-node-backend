@@ -10,11 +10,7 @@
 
 import type { RequestHandler } from 'express';
 import type { RateLimitBudget } from '@types';
-import {
-    accountIdOf,
-    buildRateLimiter,
-    KEYED_BY_AUTHENTICATED_ACCOUNT
-} from '@infrastructure/http/middlewares/rate-limit';
+import { buildRateLimiter, ACCOUNT_KEYING } from '@infrastructure/http/middlewares/rate-limit';
 import { exampleRateLimitData } from './rate-limits.generated';
 
 /**
@@ -24,8 +20,7 @@ import { exampleRateLimitData } from './rate-limits.generated';
  */
 const CREATE_EXAMPLE_BUDGET: RateLimitBudget = {
     ...exampleRateLimitData.exampleCreate,
-    keyedBy: KEYED_BY_AUTHENTICATED_ACCOUNT,
-    keyGenerator: accountIdOf
+    ...ACCOUNT_KEYING
 };
 
 /** The budget for `POST /examples` — see {@link CREATE_EXAMPLE_BUDGET}. */

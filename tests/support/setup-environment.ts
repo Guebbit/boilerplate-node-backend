@@ -113,7 +113,7 @@ process.env.NODE_INVOICING_RATE_LIMIT_MAX ??= '1000';
 /** `ordersExportLimiter` is keyed on the account too, and the suites export the same seeded shop repeatedly. */
 process.env.NODE_ORDER_EXPORT_RATE_LIMIT_MAX ??= '1000';
 
-/** `ordersNoteLimiter` is keyed on the account; the rate-limit test sets its own small cap. */
+/** `ordersNoteLimiter` is keyed on the account. */
 process.env.NODE_ORDER_NOTE_RATE_LIMIT_MAX ??= '1000';
 
 /**
