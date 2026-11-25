@@ -32,6 +32,12 @@ const skipSync = hasFlag('no-sync');
 /** `--check` verifies instead: every step that can, run with `--check`; nothing written. */
 const checkOnly = process.argv.includes('--check');
 
+/**
+ * Set by `.husky/pre-commit` on its `complete:light:gates` line (inline, never exported): the hook has just regenerated, so the
+ * `--check` half would rebuild every artifact a third time to learn nothing.
+ */
+const skipCheck = checkOnly && process.env.SKIP_REGENERATE_CHECK === '1';
+
 /** `--install` runs only the steps `npm install` needs (`postinstall`), and hands nothing over. */
 const installOnly = hasFlag('install');
 
@@ -172,6 +178,11 @@ const steps = checkOnly
     : installOnly
       ? STEPS.filter((step) => step.install)
       : STEPS;
+
+if (skipCheck) {
+    console.info('[regenerate] --check skipped (pre-commit already regenerated)');
+    process.exit(0);
+}
 
 // Run every step in order, announcing each with the reason it exists.
 for (const [index, step] of steps.entries()) {
