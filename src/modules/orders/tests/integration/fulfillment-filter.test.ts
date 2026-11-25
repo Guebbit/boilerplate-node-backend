@@ -15,6 +15,7 @@ import type { OrderFulfillmentFilter } from '@types';
 import { orderService } from '../../services';
 import { orderModel } from '../../model';
 import type { FulfillmentSummary } from '../../domain';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -51,7 +52,9 @@ const orderWith = async (status: OrderStatus, fulfillment?: Partial<FulfillmentS
 
 /** The ids a listing by `fulfillmentStatus` answers. */
 const listed = (fulfillmentStatus: OrderFulfillmentFilter): Promise<string[]> =>
-    orderService.search({ fulfillmentStatus }, {}).then(({ items }) => items.map(({ id }) => id));
+    orderService
+        .search({ fulfillmentStatus }, UNSCOPED)
+        .then(({ items }) => items.map(({ id }) => id));
 
 describe('listing by fulfillmentStatus', () => {
     it('selects each value’s orders and no others', async () => {
@@ -104,8 +107,11 @@ describe('listing by fulfillmentStatus', () => {
         await orderWith(OrderStatus.processing, { remaining: 2, onHold: 2 });
         await orderWith(OrderStatus.processing, { shipped: true, remaining: 1 });
 
-        const onHold = await orderService.search({ fulfillmentStatus: 'on_hold' }, {});
-        const partial = await orderService.search({ fulfillmentStatus: 'partially_fulfilled' }, {});
+        const onHold = await orderService.search({ fulfillmentStatus: 'on_hold' }, UNSCOPED);
+        const partial = await orderService.search(
+            { fulfillmentStatus: 'partially_fulfilled' },
+            UNSCOPED
+        );
 
         expect(onHold.items.map(({ fulfillmentStatus }) => fulfillmentStatus)).toEqual(['on_hold']);
         expect(partial.items.map(({ fulfillmentStatus }) => fulfillmentStatus)).toEqual([

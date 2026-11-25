@@ -22,6 +22,7 @@ import { stockLevelRepository, stockMovementRepository } from '../repository';
 import { roomOn } from '../domain';
 import { presentInventoryLevel, presentPreorderLevel } from '../presenter';
 import type { PaginationInput } from '@infrastructure/persistence/search';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 import type { LevelFilters, MovementFilters, StockPosition } from './types';
 
 /**
@@ -201,4 +202,4 @@ export const listMovements = (
      * No sort argument: `search`'s default is `DEFAULT_SORT`, which is this exact order and
      * the only one that makes a paged ledger stable.
      */
-    stockMovementRepository.search(filters);
+    stockMovementRepository.search(filters, UNSCOPED);

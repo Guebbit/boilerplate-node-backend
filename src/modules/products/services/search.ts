@@ -35,7 +35,7 @@ const TRANSLATABLE_SEARCH_FIELDS = ['title', 'description'] as const;
  */
 export const search = (
     filters: SearchProductsRequest = {},
-    scope?: Record<string, unknown>
+    scope: Record<string, unknown>
 ): Promise<{
     items: Product[];
     meta: PaginatedMeta;
@@ -70,7 +70,7 @@ export const search = (
  */
 const searchWithTranslatedText = (
     filters: SearchProductsRequest,
-    scope: Record<string, unknown> | undefined,
+    scope: Record<string, unknown>,
     pattern: string
 ): Promise<{ items: Product[]; meta: PaginatedMeta }> => {
     const { text, title, ...rest } = filters;
@@ -92,7 +92,7 @@ const searchWithTranslatedText = (
                   };
 
         // `withScope`, not a spread: `union` carries an `$or`, and so may the scope.
-        return productRepository.search(rest, withScope(union, scope ?? {}));
+        return productRepository.search(rest, withScope(union, scope));
     });
 };
 
@@ -106,7 +106,7 @@ const searchWithTranslatedText = (
  */
 export const searchForCaller = (
     filters: SearchProductsRequest,
-    scope: Record<string, unknown> | undefined,
+    scope: Record<string, unknown>,
     context: CallerContext
 ): Promise<{ items: Product[]; meta: PaginatedMeta }> =>
     search(filters, scope).then((result) => {

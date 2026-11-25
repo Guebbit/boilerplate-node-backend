@@ -19,6 +19,7 @@ import {
     stockMovementRepository
 } from '../../repository';
 import { removeLevel } from '../factories';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -127,7 +128,7 @@ describe('reserveMoreForOrder', () => {
 
         await topUp(orderId, productId, 3);
 
-        const ledger = await stockMovementRepository.search({ productId });
+        const ledger = await stockMovementRepository.search({ productId }, UNSCOPED);
         const toppedUp = ledger.items.filter(({ reference }) => reference === orderId);
         expect(toppedUp.map(({ reason, backorderedDelta }) => [reason, backorderedDelta])).toEqual(
             expect.arrayContaining([['owed', 2]])
@@ -140,7 +141,7 @@ describe('reserveMoreForOrder', () => {
         const orderId = await shippedOrder(productId, 3);
 
         const taken = await topUp(orderId, productId, 3);
-        const ledger = await stockMovementRepository.search({ productId });
+        const ledger = await stockMovementRepository.search({ productId }, UNSCOPED);
         const owedRows = ledger.items.filter(({ reason }) => reason === 'owed');
         const sale = await inventoryService.reserveForOrder(anOrderId(), [
             { productId, quantity: 1, spill: true as const }

@@ -26,6 +26,7 @@ import { inventoryAuditActions } from '../../audit';
 import { observePort } from '@tests/ports';
 import { callerContextAs, testCallerContext } from '@tests/callers';
 import * as auditPort from '@infrastructure/observability/audit';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 /* The audit port is replaced, not spied on — see `tests/support/ports.ts`. */
 jest.mock('@infrastructure/observability/audit', () =>
@@ -127,7 +128,7 @@ describe('reserving a preorder', () => {
 
         await inventoryService.reserveForOrder(anOrderId(), [claim(productId, 2)]);
 
-        const { items } = await stockMovementRepository.search({ productId });
+        const { items } = await stockMovementRepository.search({ productId }, UNSCOPED);
         expect(items).toMatchObject([
             {
                 reason: StockMovementReason.backorder,
@@ -277,7 +278,7 @@ describe('a receipt serving the queue', () => {
 
         const level = await stockLevelRepository.findByProductId(productId);
         expect(level?.available).toBe(0);
-        const { items } = await stockMovementRepository.search({ productId });
+        const { items } = await stockMovementRepository.search({ productId }, UNSCOPED);
         expect(items.map(({ reason }) => reason).toSorted()).toEqual(
             [
                 StockMovementReason.backorder,

@@ -20,6 +20,7 @@ import { seedWebhooksCollection } from '@scenarios/webhooks';
 import { setEnvironment } from '@tests/environment';
 import { registerWebhookSinkExemption } from '@scenarios/support/doubles/webhook-sink';
 import { clearSsrfExemptOrigins } from '@infrastructure/adapters/ssrf-exemptions';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -57,7 +58,7 @@ afterEach(() => {
 /** Seed, then read the one subscription it wrote. */
 const seededSubscription = () =>
     seedWebhooksCollection()
-        .then(() => webhookSubscriptionRepository.search({}, {}, { _id: 1 }))
+        .then(() => webhookSubscriptionRepository.search({}, UNSCOPED, { _id: 1 }))
         .then(({ items }) => {
             const [subscription] = items;
             if (!subscription) throw new Error('the seeder wrote no subscription');

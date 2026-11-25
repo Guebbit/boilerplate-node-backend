@@ -16,6 +16,7 @@ import {
 import { coreAuditActions, type AuditEntry } from '@infrastructure/observability/audit';
 import type { AuditLogDocument } from '@modules/audit-logs/model';
 import { auditLogsConfig } from '@modules/audit-logs/config';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -261,7 +262,7 @@ describe('auditLogRepository', () => {
              */
             const pages = await Promise.all(
                 [1, 2, 3].map((page) =>
-                    auditLogRepository.search({ page, pageSize: 100 }, {}, AUDIT_SORT)
+                    auditLogRepository.search({ page, pageSize: 100 }, UNSCOPED, AUDIT_SORT)
                 )
             );
             const seen = pages.flatMap(({ items }) => items.map((item) => item.requestId));

@@ -5,6 +5,7 @@
 
 import type { Caller, SearchUsersRequest, User, UserListItem } from '@types';
 import type { PaginatedMeta } from '@infrastructure/persistence/search';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { getDefaultLocale } from '@infrastructure/i18n';
 import { accessService } from '@modules/access';
@@ -14,7 +15,7 @@ import { userRepository } from '../repository';
 import { userActionsFor } from './actions';
 
 /**
- * Search users (DTO-friendly) — admin panel. No scope argument: `active` is an ordinary
+ * Search users (DTO-friendly) — admin panel, so {@link UNSCOPED}: `active` is an ordinary
  * searchable column, handled by the repository's `searchable.booleans` like any other filter,
  * independent of `deletedAt`.
  */
@@ -23,7 +24,7 @@ export const search = (
 ): Promise<{
     items: UserWire[];
     meta: PaginatedMeta;
-}> => userRepository.search(filters);
+}> => userRepository.search(filters, UNSCOPED);
 
 /** Get a single user by ID. Returns undefined when no id is provided. */
 export const getById = (id?: string): Promise<UserDocument | undefined> => {

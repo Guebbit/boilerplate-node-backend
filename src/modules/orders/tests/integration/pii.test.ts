@@ -11,6 +11,7 @@ import { createProduct } from '@modules/products/tests/factories';
 import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
 import { orderService } from '../../services';
 import { orderModel } from '../../model';
+import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
@@ -100,8 +101,8 @@ describe('order PII at rest', () => {
         await seedPiiOrder(user, 'zed@example.com');
         await seedPiiOrder(user, 'amy@example.com');
 
-        const filtered = await orderService.search({ email: 'amy@example.com' });
-        const sorted = await orderService.search({ sort: ['email'] });
+        const filtered = await orderService.search({ email: 'amy@example.com' }, UNSCOPED);
+        const sorted = await orderService.search({ sort: ['email'] }, UNSCOPED);
 
         expect(filtered.items.map((item) => item.email)).toEqual(['amy@example.com']);
         expect(sorted.items.map((item) => item.email)).toEqual([
