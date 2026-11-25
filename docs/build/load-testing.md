@@ -22,25 +22,27 @@ Nothing about load testing ships in the server, and k6 is not an npm dependency.
 ## k6 runs in a container, not on the host
 
 k6 has no npm package — it is a Go binary nobody installs by hand, and this repo does not ask you
-to. `bench` and `bench:k6` run it through whichever engine `CONTAINER_ENGINE` already names (`podman`
+to. `bench` runs it through whichever engine `CONTAINER_ENGINE` already names (`podman`
 by default), from the image `grafana/k6:1.8.1`. That tag is pinned to an exact version (published
 2026-08-12) so a run today and a run in a year use the same tool; move it on purpose.
 
 ```
-${CONTAINER_ENGINE:-podman} run --rm -i --network=host -e BASE_URL -v ./tests/load:/scripts:Z grafana/k6:1.8.1 run /scripts/browse.js
+${CONTAINER_ENGINE:-podman} run --rm -i --network=host -e BASE_URL="${BASE_URL:-http://localhost:${NODE_PORT:-3000}}" -e TARGET_PATH="$2" -e TOKEN -e VUS -e DURATION -e K6_EMAIL -e K6_PASSWORD -v ./tests/load:/scripts:Z grafana/k6:1.8.1 run /scripts/${1:-hit}.js
 ```
 
 Two kinds of script live in `tests/load/`:
 
-| Command                     | Script        | What it does                                                        |
-| --------------------------- | ------------- | ------------------------------------------------------------------- |
-| `npm run bench [path]`      | `hit.js`      | one URL at constant virtual users, reports numbers, no verdict      |
-| `npm run bench:k6`          | `browse.js`   | ramping read journey with thresholds: passes or fails               |
-| `npm run bench:k6 checkout` | `checkout.js` | the write path: log in, fill a cart, check out (throwaway database) |
+| Command                      | Script        | What it does                                                        |
+| ---------------------------- | ------------- | ------------------------------------------------------------------- |
+| `npm run bench [hit] [path]` | `hit.js`      | one URL at constant virtual users, reports numbers, no verdict      |
+| `npm run bench browse`       | `browse.js`   | ramping read journey with thresholds: passes or fails               |
+| `npm run bench checkout`     | `checkout.js` | the write path: log in, fill a cart, check out (throwaway database) |
 
-`-e BASE_URL` passes your shell's `BASE_URL` into k6, so `BASE_URL=https://staging.example npm run bench:k6`
-aims it elsewhere. Unset, the scripts use `http://localhost:3000`. `bench` builds its `TARGET` from
-`NODE_PORT` and the path argument, and also passes `TOKEN`, `VUS` and `DURATION` through when set.
+`BASE_URL` is passed into k6, so `BASE_URL=https://staging.example npm run bench browse` aims it
+elsewhere. Unset, it is `http://localhost:` plus `NODE_PORT` (3000 when that is unset too). The second
+argument becomes `TARGET_PATH`, which only `hit` reads. `TOKEN` and `VUS`/`DURATION` are passed through
+when set, and `VUS`/`DURATION` apply to `hit` only: the other two set their own stages. `checkout`
+also reads `K6_EMAIL` and `K6_PASSWORD`.
 
 `--network=host` is what lets the containerized k6 reach the app on the host's own port — the
 opposite of most `docker run` traffic, which stays inside the container's network. `tests/load/` is
@@ -72,12 +74,12 @@ Start the stack, then point a run at it:
 ```bash
 npm run compose:restart     # or: npm run dev
 npm run bench               # GET /products — cached read path
-npm run bench /orders       # any other GET path
-TOKEN=<access token> npm run bench /orders   # a route that needs a session
-VUS=50 DURATION=60s npm run bench /products/<id>
+npm run bench hit /orders   # any other GET path
+TOKEN=<access token> npm run bench hit /orders   # a route that needs a session
+VUS=50 DURATION=60s npm run bench hit /products/<id>
 ```
 
-`bench` takes the path as its one argument, `/products` by default. It uses 20 virtual users for
+`bench hit` takes the path as its second argument, `/products` by default. It uses 20 virtual users for
 30 seconds unless `VUS` and `DURATION` say otherwise, and reads `NODE_PORT`, defaulting to 3000.
 k6 prints its summary at the end: request rate, the latency percentiles and the failed-request rate.
 

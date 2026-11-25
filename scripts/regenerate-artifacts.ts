@@ -6,6 +6,8 @@
  *            exceptions are the shared-rules schemas, the authorization keys, the crontab and the
  *            docs tables the doc steps rewrite.
  * `--check`: verifies instead of writing; the first half of `npm run check`.
+ * `--install`: the steps flagged `install` only, never the paired-repo hand-over; what `postinstall`
+ *            runs, so `npm install` and `regenerate` share one list.
  * When:      after changing anything a generator reads (a module's `openapi.yaml` or
  *            `asyncapi.yaml`, `shared/contracts/asyncapi.workers.yaml`, a `probes.ts`). Usually
  *            automatic: `.husky/pre-commit` runs it with `--no-sync`, then refuses a commit whose
@@ -30,6 +32,9 @@ const skipSync = hasFlag('no-sync');
 /** `--check` verifies instead: every step that can, run with `--check`; nothing written. */
 const checkOnly = process.argv.includes('--check');
 
+/** `--install` runs only the steps `npm install` needs (`postinstall`), and hands nothing over. */
+const installOnly = hasFlag('install');
+
 /** One entry in the {@link STEPS} chain. */
 interface Step {
     /** The step's name in the progress report. */
@@ -38,6 +43,8 @@ interface Step {
     command: readonly [string, ...string[]];
     /** Whether the command takes `--check`, and so runs under {@link checkOnly}. */
     checks: boolean;
+    /** Whether `npm install` runs it (`--install`): what the app and the tests need to boot. */
+    install: boolean;
     /** What it produces, and why it sits where it does. One line, shown as the run proceeds. */
     because: string;
 }
@@ -50,6 +57,7 @@ const STEPS: readonly Step[] = [
         name: 'scenario registries',
         command: ['tsx', 'scripts/docs/generate-scenario-registries.ts'],
         checks: true,
+        install: true,
         because:
             'the scenario, fixture and doubles registries (scenarios/*.generated.ts), from the scenario files on disk — first, since a strip leaves them naming deleted files and everything below that boots the app imports them'
     },
@@ -57,6 +65,7 @@ const STEPS: readonly Step[] = [
         name: 'authorization bundle',
         command: ['tsx', 'scripts/contracts/authorization-bundle.ts'],
         checks: true,
+        install: true,
         because:
             'shared/authorization-keys.generated.yaml, from one fragment per module — read by kernel/permissions.ts at boot, so this runs before anything below that boots the app to read docs off it'
     },
@@ -64,6 +73,7 @@ const STEPS: readonly Step[] = [
         name: 'gen:permission-vocabulary',
         command: ['npm', 'run', 'gen:permission-vocabulary'],
         checks: false,
+        install: true,
         because:
             'api.generated/permission-vocabulary.ts, from shared/authorization-keys.generated.yaml — kernel/permissions.ts imports it, and the bundler below loads the kernel, so it must exist before the first bundle on a clean checkout'
     },
@@ -71,6 +81,7 @@ const STEPS: readonly Step[] = [
         name: 'shared rules',
         command: ['tsx', 'scripts/contracts/generate-shared-rule-schemas.ts'],
         checks: true,
+        install: true,
         because:
             'shared/rules/schemas/*.generated.schema.json (the PHP twin validates with them) and every committed *.generated.ts built from a rules file — the kernel imports audit-actions.generated.ts, and the bundler below loads the kernel, so it must exist before the first bundle on a clean checkout'
     },
@@ -78,12 +89,14 @@ const STEPS: readonly Step[] = [
         name: 'contracts:bundle',
         command: ['tsx', 'scripts/contracts/build-bundles.ts'],
         checks: true,
+        install: true,
         because: 'openapi.yaml and the two asyncapi bundles, from the per-module sources'
     },
     {
         name: 'gen:api',
         command: ['npm', 'run', 'gen:api'],
         checks: false,
+        install: true,
         because:
             'api.generated/ — the typed client, zod schemas and error codes from openapi.yaml, and the permission actions from shared/authorization-keys.generated.yaml; the app itself imports them'
     },
@@ -91,12 +104,14 @@ const STEPS: readonly Step[] = [
         name: 'gen:asyncapi',
         command: ['npm', 'run', 'gen:asyncapi'],
         checks: false,
+        install: true,
         because: 'src/types/asyncapi.generated.ts, from the full asyncapi.yaml'
     },
     {
         name: 'module graph',
         command: ['tsx', 'scripts/docs/generate-module-graph.ts'],
         checks: true,
+        install: false,
         because:
             "docs/modules/start.md's module graph, read off the real imports by dependency-cruiser"
     },
@@ -104,6 +119,7 @@ const STEPS: readonly Step[] = [
         name: 'role matrix',
         command: ['tsx', 'scripts/docs/generate-role-matrix.ts'],
         checks: true,
+        install: false,
         because:
             "docs/use-the-shop/start.md's role tables, asked of the permission evaluator rather than restated"
     },
@@ -111,6 +127,7 @@ const STEPS: readonly Step[] = [
         name: 'dependency map',
         command: ['tsx', 'scripts/docs/generate-dependency-map.ts'],
         checks: true,
+        install: false,
         because:
             "docs/reference/package-dependencies.md's tables, read off package.json and who actually imports each package"
     },
@@ -118,6 +135,7 @@ const STEPS: readonly Step[] = [
         name: 'rate-limit budgets',
         command: ['tsx', 'scripts/docs/generate-rate-limit-budgets.ts'],
         checks: true,
+        install: false,
         because:
             "docs/understand/security.md's rate-limit budget table, read off every module's own manifest"
     },
@@ -125,6 +143,7 @@ const STEPS: readonly Step[] = [
         name: 'scheduled jobs',
         command: ['tsx', 'scripts/docs/generate-jobs.ts'],
         checks: true,
+        install: false,
         because:
             "docker/crontab and the jobs table in docs/reference/ops.md, from every module's declared jobs"
     },
@@ -132,6 +151,7 @@ const STEPS: readonly Step[] = [
         name: 'audit actions',
         command: ['tsx', 'scripts/docs/generate-audit-actions.ts'],
         checks: true,
+        install: false,
         because:
             "docs/modules/audit-logs.md's audit action table, read off every module's audit.ts and its call sites' target types"
     }
@@ -146,12 +166,18 @@ const run = ([file, ...arguments_]: readonly [string, ...string[]]): void => {
     execFileSync(file, arguments_, { cwd: REPO_ROOT, stdio: 'inherit' });
 };
 
-/** The steps this run takes: all of them, or under `--check` the ones that can verify. */
-const steps = checkOnly ? STEPS.filter((step) => step.checks) : STEPS;
+/** The steps this run takes: all of them, or under `--check` / `--install` the ones that apply. */
+const steps = checkOnly
+    ? STEPS.filter((step) => step.checks)
+    : installOnly
+      ? STEPS.filter((step) => step.install)
+      : STEPS;
 
 // Run every step in order, announcing each with the reason it exists.
 for (const [index, step] of steps.entries()) {
-    console.info(`\n[regenerate] ${index + 1}/${steps.length + 1}  ${step.name}`);
+    console.info(
+        `\n[regenerate] ${index + 1}/${steps.length + (installOnly ? 0 : 1)}  ${step.name}`
+    );
     console.info(`             ${step.because}`);
     run(checkOnly ? [...step.command, '--check'] : step.command);
 }
@@ -186,6 +212,7 @@ const handOver = (): void => {
     );
 };
 
-// A verification run writes nothing, so it has nothing to hand over.
+// A verification run writes nothing and an install run never touches the paired repo.
 if (checkOnly) console.info('\n[regenerate] Done. Every checked artifact matches its sources.');
+else if (installOnly) console.info('\n[regenerate] Done. The install-time artifacts are built.');
 else handOver();

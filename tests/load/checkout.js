@@ -15,7 +15,8 @@
  *   higher than for reads because writes are slower, not because they matter less.
  *
  * Usage:
- *   BASE_URL=http://localhost:3000 npm run bench:k6 checkout
+ *   BASE_URL=http://localhost:3000 npm run bench checkout
+ *   (`VUS` and `DURATION` apply to `hit.js` only; the stages below set this script's load.)
  */
 import http from 'k6/http';
 import { check, group } from 'k6';

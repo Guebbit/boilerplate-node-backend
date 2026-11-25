@@ -14,7 +14,8 @@
  *   nightly against a fixed environment.
  *
  * Usage:
- *   BASE_URL=http://localhost:3000 npm run bench:k6
+ *   BASE_URL=http://localhost:3000 npm run bench browse
+ *   (`VUS` and `DURATION` apply to `hit.js` only; the stages below set this script's load.)
  */
 import http from 'k6/http';
 import { check, group } from 'k6';

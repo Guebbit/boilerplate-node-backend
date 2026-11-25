@@ -17,8 +17,8 @@ this shape. This page is the short version you keep open while working.
 
 ## The bundles, `api.generated/` and the generated TypeScript are not committed
 
-`postinstall` runs the scenario registries, the authorization bundle, the permission vocabulary, the shared-rules step and then
-`contracts:bundle` + `gen:api` + `gen:asyncapi` automatically after `npm install`/`npm ci`, so a
+`postinstall` runs `regenerate --install`: the steps of the chain flagged `install` (the scenario registries, the authorization bundle, the permission vocabulary, the shared-rules step and then
+`contracts:bundle` + `gen:api` + `gen:asyncapi`), never the docs tables or the frontend hand-over, automatically after `npm install`/`npm ci`, so a
 fresh clone has all of it without anyone doing anything. The rest of this page still matters the
 moment you're actively editing a fragment mid-session — `postinstall` only fires on install, not on
 every save — but there is no committed copy of these to go stale, forget to regenerate, or diff in
