@@ -77,6 +77,7 @@
             "refund-none": "No refund was issued with this cancellation. If you think that is a mistake, please contact us.",
             "refund-unpaid": "You had not paid for this order, so nothing was charged."
         },
+        "buyer-unavailable": "The buyer's account is deleted or being deleted, so an order cannot be placed for it.",
         "product-unavailable": "Some products on this order have been removed and cannot be ordered — see `details.productIds`.",
         "insufficient-stock": "Some items on this order are no longer available in the quantity requested — see `details.lines`.",
         "line-limit-lines": "This order has more than {{limit}} lines.",

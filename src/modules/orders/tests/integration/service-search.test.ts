@@ -235,6 +235,23 @@ describe('orderService.search', () => {
         expect(result.items).toHaveLength(1);
     });
 
+    // The account's own data (export, erasure, timeline) reaches the soft-deleted orders too.
+    it('lists a soft-deleted order of the account in ownOrderIds and findOwnOrders', async () => {
+        const user = await createUser({ email: 'own@example.com', username: 'own' });
+        const product = await createProduct({ price: '10.00' });
+        const live = await createOrder(user, [toOrderItem(product, 1)]);
+        const gone = await createOrder(user, [toOrderItem(product, 1)], {
+            deletedAt: new Date().toISOString()
+        });
+        const expected = [String(live._id), String(gone._id)].toSorted();
+
+        const ids = await orderService.ownOrderIds(String(user._id));
+        const orders = await orderService.findOwnOrders(String(user._id));
+
+        expect([...ids].toSorted()).toEqual(expected);
+        expect(orders.map((order) => order.id).toSorted()).toEqual(expected);
+    });
+
     it('returns empty results when no orders exist', async () => {
         const result = await orderService.search({});
 

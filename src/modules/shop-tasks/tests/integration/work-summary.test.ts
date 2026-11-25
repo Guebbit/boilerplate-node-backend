@@ -69,7 +69,7 @@ describe('GET /shop-tasks/summary', () => {
         expect(response.body).toEqual({
             salesOrders: await listTotal(
                 bearer,
-                '/orders?fulfillmentStatus=awaiting_shipment&deleted=false&pageSize=1'
+                '/orders?fulfillmentStatus=awaiting_shipment&pageSize=1'
             ),
             salesPayments: 0,
             returns: await listTotal(bearer, '/returns?status=requested&pageSize=1'),

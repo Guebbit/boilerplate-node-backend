@@ -243,6 +243,37 @@ describe('create', () => {
         expect(await countersOf(fine._id)).toMatchObject({ reserved: 0 });
     });
 
+    // A deleted account and one in its owner's grace period both carry `deletedAt`.
+    it.each([
+        ['soft-deleted', () => ({ deletedAt: new Date() })],
+        [
+            'in its owner’s deletion grace period',
+            () => ({
+                deletedAt: new Date(),
+                deletedBy: 'owner' as const,
+                purgeAt: new Date(Date.now() + 30 * 86_400_000)
+            })
+        ]
+    ])(
+        'refuses a buyer %s with 409 ORDER_BUYER_UNAVAILABLE, and writes nothing',
+        async (_name, stamp) => {
+            const buyer = await createUser(stamp());
+            const product = await createProduct({ price: '10.00', onHand: 5 });
+
+            const result = await orderService.create(
+                String(buyer._id),
+                buyer.email,
+                [{ productId: String(product._id), quantity: 1 }],
+                callerContextAs('admin')
+            );
+
+            expect(asReject(result).status).toBe(409);
+            expect(asReject(result).errors[0]).toMatchObject({ code: 'ORDER_BUYER_UNAVAILABLE' });
+            expect(await countOrders()).toBe(0);
+            expect(await countersOf(product._id)).toMatchObject({ reserved: 0 });
+        }
+    );
+
     /**
      * A caller who cannot read a hidden or removed product sees the same 404 as for an unknown id:
      * the order would otherwise copy the product's title and price, and the 409 would confirm it exists.

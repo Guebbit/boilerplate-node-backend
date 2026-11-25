@@ -67,11 +67,11 @@ paths:
                 - name: deleted
                   in: query
                   description: >-
-                      `true` lists only soft-deleted rows, `false` only live ones; absent lists
-                      both. Admin-effective: a caller who cannot see deleted rows at all gets an
-                      empty page for `true`.
+                      Which rows by soft-deletion. `exclude` (the default) lists live rows only, `only`
+                      lists soft-deleted rows only, `include` lists both. Admin-effective: a caller who
+                      cannot see deleted rows at all gets an empty page for `only`.
                   schema:
-                      type: boolean
+                      $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/DeletedFilter'
             responses:
                 '200':
                     description: Users list page
@@ -533,11 +533,11 @@ components:
                 # "deactivated", never "deleted".
                 active:
                     type: boolean
-                # `true`: only soft-deleted rows; `false`: only live ones; absent: both.
+                # `exclude` (the default): live rows; `only`: soft-deleted rows; `include`: both.
                 # Admin-effective, like `active`: a caller who cannot see deleted rows at all
-                # gets an empty page for `true`.
+                # gets an empty page for `only`.
                 deleted:
-                    type: boolean
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/DeletedFilter'
 
         # `POST /users/{id}/assign-role`. A name from `grantableRoles` (`abilities` on `GET /account`);
         # any other name is a `422` naming `role`.

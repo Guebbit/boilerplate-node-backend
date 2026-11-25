@@ -127,6 +127,15 @@ export const create = async (
     if (userId && !buyer) return generateReject(404, [t('users.not-found')]);
 
     /**
+     * A deleted account, or one in its owner's deletion grace period (which stamps `deletedAt`
+     * too), is not someone to sell to: the order would sit under an account about to vanish.
+     */
+    if (buyer?.deletedAt)
+        return generateReject(409, [
+            { code: ERROR_CODES.ORDER_BUYER_UNAVAILABLE, message: t('orders.buyer-unavailable') }
+        ]);
+
+    /**
      * The snapshot each line freezes wants the BUYER's stored language, never the caller's: this
      * endpoint lets an admin place an order for someone else, and `context.locale` there is the
      * admin's own UI language, not the recipient's. Same rule as `@modules/cart`'s checkout. A

@@ -142,16 +142,22 @@ describe('userRepository', () => {
 
     describe('search', () => {
         it.each([
-            [true, ['gone@example.com']],
-            [false, ['live@example.com']],
+            ['only', ['gone@example.com']],
+            ['exclude', ['live@example.com']],
+            ['include', ['gone@example.com', 'live@example.com']],
             [undefined, ['gone@example.com', 'live@example.com']]
-        ])('answers %s for `deleted` with exactly those accounts', async (deleted, emails) => {
-            await liveAndDeleted();
+        ] as const)(
+            'answers %s for `deleted` with exactly those accounts',
+            async (deleted, emails) => {
+                await liveAndDeleted();
 
-            const { items } = await userRepository.search(deleted === undefined ? {} : { deleted });
+                const { items } = await userRepository.search(
+                    deleted === undefined ? {} : { deleted }
+                );
 
-            expect(items.map(({ email }) => email).toSorted()).toEqual(emails);
-        });
+                expect(items.map(({ email }) => email).toSorted()).toEqual(emails);
+            }
+        );
     });
 
     describe('count', () => {

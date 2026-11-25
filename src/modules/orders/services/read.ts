@@ -92,7 +92,10 @@ export const ownOrderIds = (userId: string): Promise<string[]> =>
     readAll(
         (page) =>
             orderRepository
-                .search({ page, pageSize: MAX_CONFIGURED_PAGE_SIZE }, ownerScope(userId))
+                .search(
+                    { page, pageSize: MAX_CONFIGURED_PAGE_SIZE, deleted: 'include' },
+                    ownerScope(userId)
+                )
                 .then((result) => result.items),
         MAX_CONFIGURED_PAGE_SIZE
     ).then((orders) => orders.map((order) => order.id));
@@ -146,9 +149,10 @@ export const orderBriefsByIds = (orderIds: readonly string[]): Promise<Map<strin
 export const findOwnOrders = (userId: string): Promise<ExportOrder[]> =>
     readAll(
         (page) =>
-            search({ page, pageSize: MAX_CONFIGURED_PAGE_SIZE }, ownerScope(userId)).then(
-                (result) => result.items
-            ),
+            search(
+                { page, pageSize: MAX_CONFIGURED_PAGE_SIZE, deleted: 'include' },
+                ownerScope(userId)
+            ).then((result) => result.items),
         MAX_CONFIGURED_PAGE_SIZE
     );
 

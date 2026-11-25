@@ -75,7 +75,9 @@ describe('POST /users/{id}/restore on an owner-scheduled account', () => {
         const inside = await scheduled(new Date(Date.now() + 5 * 86_400_000), 'inside@example.com');
         const past = await scheduled(new Date(Date.now() - 1000), 'past@example.com');
 
-        const rows = await api().get('/users?pageSize=50').set('Authorization', bearer);
+        const rows = await api()
+            .get('/users?pageSize=50&deleted=include')
+            .set('Authorization', bearer);
 
         const { items } = rows.body as {
             items: { email: string; purgeAt?: string; actions: { restore: boolean } }[];

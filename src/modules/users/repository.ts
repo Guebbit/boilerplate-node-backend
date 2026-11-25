@@ -244,7 +244,7 @@ export const userRepository: Repository<UserDocument, UserWire> & {
              * generic `exact` filter can't express; deliberately not rebuilt yet.
              */
             booleans: { active: 'active' },
-            presence: { deleted: 'deletedAt' },
+            softDelete: 'deletedAt',
             sortable: { createdAt: 'createdAt', email: 'email', username: 'username' }
         }
     }),

@@ -94,7 +94,8 @@ Each row carries `params.work`: the filtered list path, from the `staffPages:` b
 `shared/rules/frontend-links.yaml` (`SUMMARY_PAGES`). The bell opens it as it is, and the digest mail
 links the same entry, so the two cannot drift. Some rows open a list slightly wider than the count
 (`unshipped` lists every age, not only the late ones). Its link,
-`fulfillmentStatus=awaiting_shipment&deleted=false`, otherwise opens exactly the counted set.
+`fulfillmentStatus=awaiting_shipment`, otherwise opens exactly the counted set: a list hides
+soft-deleted orders unless it is asked for them.
 
 There is no digest extension point in `notifications`: all eleven rows are the shop's, so a registry
 would have one caller. The primitives (`writeSummary`, `clearSummary`, `staffRecipients`) are the
