@@ -5,7 +5,7 @@ audience: [operator, developer]
 
 # The dependency drill
 
-What does the app do while its database, cache or broker is down? This drill stops each one, looks,
+What does the app do while its database, cache, broker or rate-limit Redis is down? This drill stops each one, looks,
 starts it again and checks the app came back. It runs on the real production compose file with a
 throwaway client, so it proves what an operator would see, not what a mock says.
 
@@ -25,15 +25,16 @@ flowchart LR
     Start --> Back["/readyz 200, read and write work,<br/>the mail reaches the sink"]
 ```
 
-| Service    | `/readyz` while it is down | A read                     | A write (signup) | The mail queued meanwhile          |
-| ---------- | -------------------------- | -------------------------- | ---------------- | ---------------------------------- |
-| `database` | 503                        | 503 in about 5 s           | 503 in about 5 s | none: nothing could be written     |
-| `cache`    | 200                        | 200 (the cache fails open) | 201              | sent: the cache is not on its path |
-| `queue`    | 200                        | 200                        | 201              | held, then delivered on recovery   |
+| Service    | `/readyz` while it is down | A read                     | A write (signup) | The mail queued meanwhile            |
+| ---------- | -------------------------- | -------------------------- | ---------------- | ------------------------------------ |
+| `database` | 503                        | 503 in about 5 s           | 503 in about 5 s | none: nothing could be written       |
+| `cache`    | 200                        | 200 (the cache fails open) | 201              | sent: the cache is not on its path   |
+| `queue`    | 200                        | 200                        | 201              | held, then delivered on recovery     |
+| `limits`   | 200                        | 200                        | 201              | sent: the limiter is not on its path |
 
 - **The 5 s** is the server-selection limit the web process gives Mongo ([MongoDB and Mongoose](../understand/mongodb-mongoose.md)); the drill allows a second more for the round trip.
 - **The read** asks for a catalogue title nobody asked for before. An answer the response cache already holds would say nothing about the database.
-- **`/readyz` stays 200** for the cache and the broker on purpose: it reads the Mongo connection only ([Health checks](./health-checks.md#liveness-and-readiness)).
+- **`/readyz` stays 200** for the cache, the broker and the rate-limit Redis on purpose: it reads the Mongo connection only ([Health checks](./health-checks.md#liveness-and-readiness)).
 - **The mail** goes to a [mailpit](https://mailpit.axllent.org/) sink the drill adds to its own project. It never sends real mail.
 - **The broker** case shows the held job: the signup answers 201, the mail waits in the `jobs` collection, and a worker sends it once the broker is back ([When the broker is down](../understand/rabbitmq.md#when-the-broker-is-down)).
 
@@ -43,8 +44,16 @@ The drill reports every surprise as a `FINDING:` line, counts them, and exits 1.
 question for the owner of that behaviour, never something the drill or its author patches on the
 spot: write it up as a card.
 
-The rate-limit Redis (`limits`) is not one of the three. Stopping it is a separate question: whether a
-signup is refused or let through while the counters are unreachable.
+## While `limits` is down
+
+The rate-limit Redis holds the budgets' counters and the single-use claims. With it down the app answers
+instead of refusing:
+
+- **Budgets** fall back to a counter in each process's memory, so a limit still holds, per process rather than per deployment. The drill reads `rate_limit_store_fallback_total` (summed over the `signup-*` namespaces the drill's own signups hit) from `GET /observability/metrics` before the stop and after the signup made meanwhile; it must have risen.
+- **The browsing brake** (the global budget) lets requests through unbudgeted: it is the one budget that fails open, so a scanner is no longer braked until the Redis is back.
+- **ALTCHA's single-use rule** holds per process only: a solved challenge is still claimed in the process that took it, but a second replica no longer sees the claim. The drill leaves the ALTCHA secret empty, so it does not exercise this path.
+
+The drill makes twelve signups from loopback in all, under the per-address signup limit of 15.
 
 ## Where it runs
 

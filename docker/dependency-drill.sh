@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # End-to-end proof of what the app does while one of its backing services is down, on the real production
 # compose file, with a throwaway client and a mailpit sink in place of a mail server. For `database`,
-# `cache` and `queue` in turn (one at a time):
+# `cache`, `queue` and `limits` (the rate-limit Redis) in turn (one at a time):
 #   1. baseline: `/readyz` answers 200, a read and a write work
 #   2. stop the service: `/readyz` is 503 for the database (it reads the Mongo connection only) and stays
-#      200 for the other two
+#      200 for the other three
 #   3. a read and a write each answer inside the 5 s server-selection limit (the database: 503)
-#   4. a signup made meanwhile is held, not lost: the cache and the broker are down but the account is
+#   4. a signup made meanwhile is held, not lost: the cache, the broker or the limiter are down but the account is
 #      created and its mail is queued (the database has no writes to hold)
 #   5. start the service: `/readyz` is 200 again, and the held mail reaches the sink
+# For `limits`, step 4 also reads `rate_limit_store_fallback_total` from the scrape endpoint: it must rise
+# while the service is down, because the budgets then count in each process's memory. Only the `signup-*`
+# namespaces are summed: the drill's own signups hit them, and the global budget fails open instead.
 # The drill reports what it sees. A surprise is a FINDING, printed and counted: it is a card for the
 # owner, never an auto-fix, and it makes the drill exit 1.
 # The client has generated secrets and lives under `clients/` (gitignored); the stack, its volumes, the
@@ -146,9 +149,19 @@ expect_answer() {
     if [ "$millis" -gt "$ANSWER_BUDGET_MS" ]; then finding "$dependency down: $what took $millis ms, the budget is $ANSWER_BUDGET_MS ms"; fi
 }
 
+# Prints `rate_limit_store_fallback_total` summed over its `signup-*` `namespace` labels: how many signup
+# budget operations the app served from process memory without the `limits` Redis. Read from the scrape endpoint, which wants the
+# `metrics_token` secret as a bearer token (the drill's client generated it).
+fallback_total() {
+    local token
+    token="$(tr -d '\n' <"clients/$PROJECT/secrets/metrics_token")"
+    curl -fsS --max-time 10 -H "Authorization: Bearer $token" "http://127.0.0.1:$PORT/observability/metrics" |
+        awk '/^rate_limit_store_fallback_total\{namespace="signup-/ { sum += $NF } END { printf "%d", sum }'
+}
+
 # Drills one dependency: $1 = the compose service, $2 = what `/readyz` answers while it is down.
 drill() {
-    local service="$1" ready_down="$2" id held_email held_status
+    local service="$1" ready_down="$2" id held_email held_status fallbacks_before fallbacks_after
     id="$(container_of "$service")"
     [ -n "$id" ] || die "no $service container in the stack"
 
@@ -160,6 +173,7 @@ drill() {
     signup "$service-baseline"
     [ "$status" = 201 ] || die "signup answers $status before $service is touched ($(cat "$TMP/body"))"
     echo "ready, a read and a write work"
+    if [ "$service" = limits ]; then fallbacks_before="$(fallback_total)"; fi
 
     step "$service: stopped"
     $ENGINE stop -t 5 "$id" >/dev/null
@@ -178,6 +192,14 @@ drill() {
     held_email="$email"
     held_status="$status"
     if [ "$service" = database ]; then expect_answer "write POST /account/signup" 503 "$service"; else expect_answer "write POST /account/signup" 2xx "$service"; fi
+
+    if [ "$service" = limits ]; then
+        # The budgets counted in this process's memory instead: the counter is what says so.
+        fallbacks_after="$(fallback_total)"
+        echo "rate_limit_store_fallback_total: $fallbacks_before before, $fallbacks_after after"
+        [ "$fallbacks_after" -gt "$fallbacks_before" ] ||
+            finding "$service down: rate_limit_store_fallback_total did not rise ($fallbacks_before -> $fallbacks_after), so the budgets did not fall back to memory"
+    fi
 
     if [ "${held_status:0:1}" = 2 ]; then
         echo "the mail to $held_email: $([ "$(mails_for "$held_email")" -ge 1 ] && echo "already delivered by a worker" || echo "held, not yet delivered")"
@@ -222,6 +244,8 @@ drill_assert_labelled "$PROJECT" || die "a container of the stack has no crew=bo
 drill database 503
 drill cache 200
 drill queue 200
+# Three signups per drill from this one address: 12 in all, under the per-address signup limit of 15.
+drill limits 200
 
 [ "${#FINDINGS[@]}" -eq 0 ] || exit 1
 PASS=1
