@@ -6,17 +6,19 @@ audience: [operator]
 # rclone
 
 [rclone](https://rclone.org) is a command-line tool for moving files between storage systems. This
-repo uses exactly one command: [`rclone serve restic`](https://rclone.org/commands/rclone_serve_restic/),
-which speaks restic's REST protocol over a folder on disk. It is the server half of the
-[Backup server](./backup-server.md).
+repo uses three commands. [`rclone serve restic`](https://rclone.org/commands/rclone_serve_restic/)
+speaks restic's REST protocol over a folder on disk: the server half of the
+[Backup server](./backup-server.md). [`rclone sync`](https://rclone.org/commands/rclone_sync/) mirrors the
+[media bucket](./garage.md) into a folder restic can back up, and [`rclone check`](https://rclone.org/commands/rclone_check/)
+compares a restored mirror with a throwaway bucket in the restore drill. Both run in the backup image.
 
 ## What it is
 
-| Fact        | Value                                                                        |
-| ----------- | ---------------------------------------------------------------------------- |
-| Licence     | MIT                                                                          |
-| Pinned      | 1.76.0 (released 2026-11-06), the `docker.io/rclone/rclone` image, by digest |
-| Maintenance | very active: frequent releases, a large contributor base                     |
+| Fact        | Value                                                                                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Licence     | MIT                                                                                                                                                                       |
+| Pinned      | 1.76.0 (released 2026-11-06): the `docker.io/rclone/rclone` image, by digest, on the server; `docker/Dockerfile.backup`, by SHA-256 per architecture, in the backup image |
+| Maintenance | very active: frequent releases, a large contributor base                                                                                                                  |
 
 ## Why it was chosen
 
@@ -31,9 +33,11 @@ which speaks restic's REST protocol over a folder on disk. It is the server half
 
 ## What it is used for here, and not
 
-| Used                                                     | Not used                                    |
-| -------------------------------------------------------- | ------------------------------------------- |
-| `serve restic /data/repos --append-only --private-repos` | rclone's own sync, mount and crypt backends |
+| Used                                                     | Not used                                     |
+| -------------------------------------------------------- | -------------------------------------------- |
+| `serve restic /data/repos --append-only --private-repos` | rclone's mount and crypt backends            |
+| `sync :s3:media /media-mirror`, from the media bucket    | `sync` towards any remote: it only reads one |
+| `check /restore/media-mirror :s3:media`, in the drill    |                                              |
 
 ## External references
 

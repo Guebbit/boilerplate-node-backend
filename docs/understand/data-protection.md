@@ -119,9 +119,9 @@ No row for HIBP: only the first 5 hex characters of the password's SHA-1 leave t
 identifies no one. No row for the sign-in providers (Google, GitHub): the person picks one to sign
 in with, and the provider is their own controller, not ours to sign a DPA with.
 
-No object storage sub-processor: uploaded images are written under `NODE_PUBLIC_PATH` on the app
-server's own disk, not a third-party bucket. A deployment that adds one (S3, R2, …) adds a row
-here.
+No object storage sub-processor: uploaded images are kept in a bucket the stack runs itself (Garage, the
+`media` service), on the same host's disk, not a third-party one. A deployment that points `NODE_MEDIA_S3_*`
+at a hosted bucket (S3, R2, …) adds a row here.
 
 Two attribution pointers are forgotten when the staff account they name is erased, so the register
 needs no row for them: `webhooks.ownerUserId` (who configured an integration) and `locales.translatedBy`

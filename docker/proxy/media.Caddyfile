@@ -1,0 +1,32 @@
+# Production: serve `/images/*` from the media bucket. Import this inside the site block that
+# terminates TLS for the API, before the `reverse_proxy` to the app:
+#
+#     api.example.com {
+#         import media.Caddyfile
+#         reverse_proxy 127.0.0.1:3000
+#     }
+#
+# `imageUrl` is a relative `/images/<name>`, so the browser asks the API's own address and this
+# `handle` answers from the bucket's web endpoint (the `media` service, published on loopback).
+# `handle` blocks are exclusive, so `/images/*` never reaches the app.
+# Checked by `docker/observability/validate-configs.sh`. Setup: docs/operate/first-deploy-proxy-and-storage.md
+handle /images/* {
+	# Read only: a write to the bucket goes through the app, never through this path.
+	@write not method GET HEAD
+	respond @write 405
+
+	# What `app/static-assets.ts` sets on a local image and Garage does not: the frontend loads
+	# images from another origin, and a response is never sniffed into another type.
+	# `Cache-Control` and `Content-Type` come from Garage: the app stored them with the object.
+	header {
+		Cross-Origin-Resource-Policy cross-origin
+		X-Content-Type-Options nosniff
+	}
+
+	# The bucket is picked by the Host header: `<bucket>.web.garage` (`docker/garage.toml`).
+	# 3074 is `MEDIA_WEB_PORT`; change both together.
+	# https://caddyserver.com/docs/caddyfile/directives/reverse_proxy
+	reverse_proxy 127.0.0.1:3074 {
+		header_up Host media.web.garage
+	}
+}

@@ -622,7 +622,8 @@ export default defineConfig({
                         { text: 'Two Client Stacks', link: '/operate/two-client-stacks' },
                         { text: 'Deployment hardening', link: '/operate/deployment-hardening' },
                         { text: 'Health checks', link: '/operate/health-checks' },
-                        { text: 'Zammad (helpdesk)', link: '/operate/zammad' }
+                        { text: 'Zammad (helpdesk)', link: '/operate/zammad' },
+                        { text: 'Garage (image bucket)', link: '/operate/garage' }
                     ]
                 },
                 {

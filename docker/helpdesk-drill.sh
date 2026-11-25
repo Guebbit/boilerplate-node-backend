@@ -74,7 +74,7 @@ make_client() {
     for name in mongo_root_password mongo_app_password mongo_backup_password restic_password \
         redis_password limits_password rabbitmq_password token_access token_refresh totp_encryption_key \
         pii_encryption_key webhook_secret_encryption_key pseudonym_key metrics_token device_cookie_secret \
-        smtp_password zammad_postgres_password zammad_postgres_superuser_password; do
+        smtp_password zammad_postgres_password zammad_postgres_superuser_password media_secret_key media_rpc_secret; do
         openssl rand -hex 32 >"clients/$1/secrets/$name"
         chmod 0644 "clients/$1/secrets/$name"
     done
@@ -84,7 +84,8 @@ make_client() {
         alert_pushover_token backup_heartbeat_token zammad_api_token; do
         : >"clients/$1/secrets/$name"
     done
-    printf 'COMPOSE_PROFILES=%s\n' "$2" >"clients/$1/.env"
+    # Garage reads its key from the environment only, so the .env carries the same value as the secret file.
+    printf 'COMPOSE_PROFILES=%s\nMEDIA_SECRET_KEY=%s\n' "$2" "$(cat "clients/$1/secrets/media_secret_key")" >"clients/$1/.env"
 }
 
 # The id of a service's container in project $1.

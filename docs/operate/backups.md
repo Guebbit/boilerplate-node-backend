@@ -24,7 +24,7 @@ restores the latest one, for real, with one command; CI runs the same thing on e
 flowchart LR
     subgraph stack["one client stack"]
         DB[("database<br/>replica set of one")]
-        Files[("uploads +<br/>mail spool<br/>read-only")]
+        Files[("media bucket +<br/>mail spool<br/>read-only")]
         B["backup container<br/>supercronic"]
         DB -->|"mongodump --oplog<br/>the backup role"| B
         Files --> B
@@ -42,7 +42,7 @@ flowchart LR
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Image          | `docker/Dockerfile.backup`: restic, the [MongoDB Database Tools](./mongodb-database-tools.md), the PostgreSQL 17 client, supercronic. Non-root, read-only |
 | Service        | `backup` in `compose.production.yaml`, `profiles: [backup]`. One per client stack                                                                         |
-| Mounts         | `uploads` and `storage` volumes **read-only**, the Mongo CA certificate. **No Docker socket**                                                             |
+| Mounts         | `storage` **read-only**, the Mongo CA certificate, `backup-media` (the bucket mirror, writable). **No Docker socket**                                     |
 | Secrets        | `restic_password`, `mongo_backup_password`, `restic_repository_env`: this container holds them, the app and `cron` do not                                 |
 | Scheduler      | supercronic builds its crontab at start from the knobs below (`docker/backup/entrypoint.sh`). It serves `/health` for the check                           |
 | Why not `cron` | the `cron` container runs the app image with the app's keys. Backups need other secrets, and each secret lives in one container                           |
@@ -78,7 +78,8 @@ and every backup is unreadable.
    Postgres, streamed into restic the same way (tag `helpdesk-db`), and its ticket and user counts as a
    tiny snapshot (tag `helpdesk-counts`). Skipped, without a warning, while `zammad-postgres` does not
    answer by name.
-4. **The files.** The uploads and the mail spool, as plain files, and Zammad's attachment volume when it
+4. **The files.** The media bucket (mirrored first into the `backup-media` volume with `rclone sync`, which only
+   reads it), the mail spool, as plain files, and Zammad's attachment volume when it
    keeps them on disk. The rendered invoice PDFs are left out: regenerable.
 5. **Forget.** `restic forget` per the keep knobs, unless `BACKUP_PRUNE=false`. Zammad's dumps get a
    second pass: none is kept longer than `BACKUP_HELPDESK_MAX_DAYS`. With `BACKUP_PRUNE=false` (an append-only
@@ -147,6 +148,7 @@ to the container; none reaches the app.
 | `MONGO_BACKUP_USER`                                      | `backup`                                   | The database account name                                                                                                                      |
 | `BACKUP_HELPDESK`                                        | `auto`                                     | `auto` backs [Zammad](./zammad.md#backup) up when its Postgres answers by name, `true` insists (a missing one fails the run), `false` skips it |
 | `BACKUP_HELPDESK_MAX_DAYS`                               | `NODE_ERASURE_LEDGER_RETENTION_DAYS` (220) | No Zammad dump is kept longer, so a restore can always replay the [erasure ledger](./backups-restoring.md#erasures-after-a-restore) over it    |
+| `BACKUP_MEDIA_ENDPOINT` / `_ACCESS_KEY_ID`               | the bundled `media` / its key id           | The S3 bucket to mirror into the files snapshot (the secret is `media_secret_key`). Empty endpoint = no bucket in this stack                   |
 | `BACKUP_IMAGE`                                           | `boilerplate-backup:latest`                | The image tag. `docker/deploy.sh` builds `boilerplate-backup:<git sha>` and sets this itself                                                   |
 
 `BACKUP_PRUNE` defaults to `true` on purpose. Forgotten `false` on a plain disk or S3 repository, the
@@ -167,7 +169,7 @@ No size cap exists in restic. The keep knobs bound the number of snapshots, and 
 data is stored once, the repository grows with what _changed_, not with how often you back up.
 
 **An external database** (`bundled` profile off): the provider backs it up. Set `BACKUP_DATABASE=false`:
-the dump is skipped, the uploads and mail spool are still backed up.
+the dump is skipped, the images and mail spool are still backed up.
 
 ### 2 · The second machine {#the-second-machine}
 
@@ -214,7 +216,7 @@ One command proves a backup restores: [The restore drill](./backups-restore-dril
 
 ## Restoring
 
-How to restore the database and the uploads: [Restoring](./backups-restoring.md#restoring). Erasures after a restore are in [the same page](./backups-restoring.md#erasures-after-a-restore).
+How to restore the database and the images: [Restoring](./backups-restoring.md#restoring). Erasures after a restore are in [the same page](./backups-restoring.md#erasures-after-a-restore).
 
 ### Erasures after a restore
 
@@ -222,17 +224,17 @@ A restore can resurrect erased data; re-apply the erasures: [Restoring](./backup
 
 ## Uploaded images and the mail spool
 
-Uploads and the mail spool are not in the database dump: [Restoring](./backups-restoring.md#uploaded-images-and-the-mail-spool).
+The images and the mail spool are not in the database dump: [Restoring](./backups-restoring.md#uploaded-images-and-the-mail-spool).
 
 ## The tools
 
-| Tool                                                                             | Role                                                   | Page                                          |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------- |
-| [restic](https://restic.net)                                                     | encrypted, deduplicating snapshots                     | [restic](./restic.md)                         |
-| [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/)           | `mongodump`, `mongorestore`                            | [Database Tools](./mongodb-database-tools.md) |
-| [PostgreSQL client 17](https://www.postgresql.org/docs/17/reference-client.html) | `pg_dump`, `pg_restore`, `psql`, for Zammad's database | [Zammad](./zammad.md#backup)                  |
-| [supercronic](https://github.com/aptible/supercronic)                            | the scheduler, also in the `cron` container            | [Health checks](./health-checks.md)           |
-| [rclone](https://rclone.org)                                                     | `serve restic --append-only` on the second machine     | [rclone](./rclone.md)                         |
+| Tool                                                                             | Role                                                                           | Page                                          |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------- |
+| [restic](https://restic.net)                                                     | encrypted, deduplicating snapshots                                             | [restic](./restic.md)                         |
+| [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/)           | `mongodump`, `mongorestore`                                                    | [Database Tools](./mongodb-database-tools.md) |
+| [PostgreSQL client 17](https://www.postgresql.org/docs/17/reference-client.html) | `pg_dump`, `pg_restore`, `psql`, for Zammad's database                         | [Zammad](./zammad.md#backup)                  |
+| [supercronic](https://github.com/aptible/supercronic)                            | the scheduler, also in the `cron` container                                    | [Health checks](./health-checks.md)           |
+| [rclone](https://rclone.org)                                                     | `serve restic --append-only` on the second machine; `sync` of the media bucket | [rclone](./rclone.md)                         |
 
 Considered and not used: **resticprofile** (restic now does natively what it added: `--stdin-from-command`,
 `--retry-lock`, `RESTIC_*` variables; one maintainer), **Percona Backup for MongoDB** (see

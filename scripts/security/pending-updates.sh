@@ -72,6 +72,10 @@ restic_pin="$(pin_in docker/Dockerfile.backup '^ARG RESTIC_VERSION=(.+)$')"
 read -r restic_latest restic_date < <(latest_release restic/restic)
 check restic "$restic_pin" "$restic_latest" docker/Dockerfile.backup "$restic_date"
 
+# rclone: the backup image's ARG, and the append-only server's image tag in compose.backup-server.yaml.
+read -r rclone_latest rclone_date < <(latest_release rclone/rclone)
+check rclone "$(pin_in docker/Dockerfile.backup '^ARG RCLONE_VERSION=(.+)$')" "$rclone_latest" docker/Dockerfile.backup "$rclone_date"
+
 # The same pin sits in two Dockerfiles; each is checked, so a drift between them shows too.
 read -r supercronic_latest supercronic_date < <(latest_release aptible/supercronic)
 for file in docker/Dockerfile docker/Dockerfile.backup; do

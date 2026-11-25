@@ -1,4 +1,4 @@
-# Backup image: restic + the MongoDB Database Tools + the PostgreSQL 17 client + supercronic, and the scripts that use them.
+# Backup image: restic + rclone + the MongoDB Database Tools + the PostgreSQL 17 client + supercronic, and the scripts that use them.
 #
 # One image, three jobs:
 #   backup service        entrypoint.sh: turns the BACKUP_* knobs into a crontab, runs supercronic
@@ -40,11 +40,13 @@ FROM docker.io/library/ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e807009
 # Release versions, bumped together with the digests below.
 ARG RESTIC_VERSION=0.20.0
 ARG MONGO_TOOLS_VERSION=100.20.1
+# Same version as the append-only server in `compose.backup-server.yaml`; bump both together.
+ARG RCLONE_VERSION=1.76.0
 # SHA-256 of the PGDG repository signing key (the key file itself, not a fingerprint).
 ARG PGDG_KEY_SHA256=0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
 
 # bash for the scripts, jq to read `restic ... --json`, curl for the heartbeat and the health
-# check, bzip2 to unpack restic's release asset. The apt lists are dropped in the same layer.
+# check, bzip2 to unpack restic's release asset, unzip for rclone's. The apt lists are dropped in the same layer.
 # `apt-get upgrade` stays for good: it pulls the Ubuntu security fixes published since the pinned base
 # digest. `APK_REFRESH` is a cache key only (`docker/deploy.sh` sets it to the ISO week): a new value
 # re-runs this layer, so a long-lived server picks up a week's fixes without re-pinning the digest.
@@ -53,7 +55,7 @@ RUN echo "package refresh: ${APK_REFRESH}" \
     && export DEBIAN_FRONTEND=noninteractive \
     && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends bash bzip2 ca-certificates curl jq \
+    && apt-get install -y --no-install-recommends bash bzip2 ca-certificates curl jq unzip \
     && rm -rf /var/lib/apt/lists/*
 
 # PostgreSQL client 17 (pg_dump, pg_restore, psql), PostgreSQL licence, from the PGDG apt repository:
@@ -85,6 +87,21 @@ RUN set -eu; \
     chmod 0755 /usr/local/bin/restic; \
     rm /tmp/restic.bz2
 
+# rclone, https://github.com/rclone/rclone/releases (MIT). Mirrors the media bucket into a folder restic
+# can back up, and loads a restored mirror back into a throwaway bucket. Digest = the release asset's,
+# from the release's SHA256SUMS.
+RUN set -eu; \
+    case "$(dpkg --print-architecture)" in \
+        amd64) asset=amd64; sum=b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7 ;; \
+        arm64) asset=arm64; sum=ee169016675e23a69d77240565133ff7dbc9b33d16fa8f7053d4af39f1eaeb78 ;; \
+        *) echo "no pinned rclone for this architecture" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL -o /tmp/rclone.zip "https://github.com/rclone/rclone/releases/download/v${RCLONE_VERSION}/rclone-v${RCLONE_VERSION}-linux-${asset}.zip"; \
+    echo "${sum}  /tmp/rclone.zip" | sha256sum -c -; \
+    unzip -q -j /tmp/rclone.zip "rclone-v${RCLONE_VERSION}-linux-${asset}/rclone" -d /tmp; \
+    install -m 0755 /tmp/rclone /usr/local/bin/rclone; \
+    rm -f /tmp/rclone.zip /tmp/rclone
+
 # MongoDB Database Tools (mongodump, mongorestore), Apache-2.0.
 # https://www.mongodb.com/try/download/database-tools
 RUN set -eu; \
@@ -112,13 +129,13 @@ RUN chmod 0755 /usr/local/lib/backup/*.sh \
     && ln -s /usr/local/lib/backup/restore-drill.sh /usr/local/bin/backup-restore-drill \
     && ln -s /usr/local/lib/backup/server-maintenance.sh /usr/local/bin/backup-server-maintenance
 
-# Same uid as the app's `node` user (1000), so the read-only uploads and mail-spool mounts are
-# readable whatever mode the app wrote them with. restic's cache lives in /cache and a local-disk
-# repository in /repo; both are volumes, and an empty volume takes the ownership set here.
+# Same uid as the app's `node` user (1000), so the read-only mail-spool mount and the media mirror are
+# readable whatever mode the app wrote them with. restic's cache lives in /cache, a local-disk
+# repository in /repo and the media bucket's mirror in /media-mirror; all three are volumes, and an empty volume takes the ownership set here.
 # Ubuntu 26.04 ships a `ubuntu` user at uid 1000 (removed so the id is free) and a system `backup` user (hence the name).
 RUN userdel --remove ubuntu \
     && useradd --uid 1000 --create-home --shell /usr/sbin/nologin backupjob \
-    && mkdir -p /cache /repo && chown backupjob:backupjob /cache /repo
+    && mkdir -p /cache /repo /media-mirror && chown backupjob:backupjob /cache /repo /media-mirror
 USER backupjob
 
 ENV RESTIC_CACHE_DIR=/cache

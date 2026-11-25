@@ -1,6 +1,7 @@
-# `setup`: indexes and the access bootstrap, once per release, before the app rolls out
-# (compose's `setup` service). Mongo only: it needs no Redis, no volume and no upload secret
-# beyond the keys the config loader insists on.
+# `setup`: indexes, the access bootstrap and the media bucket's website and fixture images, once per
+# release, before the app rolls out (compose's `setup` service). Mongo and the `media` bucket: it needs no
+# Redis, no volume and no upload secret beyond the keys the config loader insists on. The bucket may not
+# answer yet on a fresh apply; the Job retries until it does.
 #
 # A Job's pod template is immutable: to run it again (a new image), delete it first and apply again.
 # k8s/rig.sh never needs to: `up` always starts a fresh cluster.
@@ -30,7 +31,7 @@ spec:
                   args:
                       - sh
                       - -c
-                      - node --import tsx scripts/db/sync-indexes.ts && node --import tsx scripts/db/bootstrap-access.ts
+                      - node --import tsx scripts/db/sync-indexes.ts && node --import tsx scripts/db/bootstrap-access.ts && node --import tsx scripts/db/sync-media.ts
                   envFrom:
                       - configMapRef:
                             name: app-env

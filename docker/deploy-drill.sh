@@ -130,7 +130,7 @@ mkdir -p -m 0700 "$DIR/secrets"
 for name in mongo_root_password mongo_app_password mongo_backup_password restic_password \
     redis_password limits_password rabbitmq_password token_access token_refresh totp_encryption_key \
     pii_encryption_key webhook_secret_encryption_key pseudonym_key metrics_token device_cookie_secret \
-    smtp_password zammad_postgres_password zammad_postgres_superuser_password; do
+    smtp_password zammad_postgres_password zammad_postgres_superuser_password media_secret_key media_rpc_secret; do
     openssl rand -hex 32 >"$DIR/secrets/$name"
     chmod 0644 "$DIR/secrets/$name"
 done
@@ -142,8 +142,10 @@ for name in payment_webhook_secret oauth_google_client_secret oauth_github_clien
     alert_pushover_user_key alert_pushover_token backup_heartbeat_token zammad_api_token; do
     : >"$DIR/secrets/$name"
 done
+# Garage reads its key from the environment only, so the client's .env carries the same value as the secret file.
 cat >"$DIR/.env" <<E
 COMPOSE_PROFILES=bundled
+MEDIA_SECRET_KEY=$(cat "$DIR/secrets/media_secret_key")
 NODE_PORT=$PORT
 NODE_URL=https://api.example.com
 NODE_FRONTEND_URL=https://shop.example.com

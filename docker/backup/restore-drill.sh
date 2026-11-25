@@ -4,7 +4,8 @@
 #   2. count every collection in the restored copy, compare with the counts saved at backup time
 #   3. when Zammad was backed up: restore its dump into a THROWAWAY Postgres (`pg_restore`), count tickets
 #      and users, compare with the counts saved at backup time
-#   4. restore the latest files snapshot and verify every byte
+#   4. restore the latest files snapshot and verify every byte; when it holds the media mirror, load it
+#      into a THROWAWAY bucket and compare the two
 #   5. `restic check --read-data-subset` on the repository
 #   6. print the elapsed time: that is how long the shop is down on a bad day
 # Exit 0 only when every step passed. Never touches a live database.
@@ -134,6 +135,23 @@ restore_files() {
         || { tail -n 20 "$WORK/files.log" >&2; fail "restoring the files failed"; }
 }
 
+# Step 4b: the media mirror of the restored files, loaded into a throwaway Garage and compared with it. A
+# restic restore proves the bytes came back; this proves they load into a bucket again (`rclone sync`)
+# and arrive whole (`rclone check`: size and checksum of every object, both ways). The throwaway bucket
+# and its key are constants of the throwaway server (`restore-drill-media`), not of the live one.
+# https://rclone.org/commands/rclone_check/
+restore_media() {
+    [ -n "${DRILL_MEDIA_ENDPOINT:-}" ] || return 0
+    local mirror="${RESTORE_DIR}${MEDIA_MIRROR_DIR}"
+    [ -d "$mirror" ] || { log "no media mirror in the files snapshot, skipping"; return 0; }
+    log "loading the restored media mirror into $DRILL_MEDIA_ENDPOINT"
+    (umask 077; printf '%s' "${DRILL_MEDIA_SECRET_KEY:-}" >"$WORK/media-key")
+    s3_rclone "$DRILL_MEDIA_ENDPOINT" "${DRILL_MEDIA_ACCESS_KEY_ID:-}" "$WORK/media-key" \
+        sync "$mirror" ":s3:$MEDIA_BUCKET" || fail "could not load the media mirror into the throwaway bucket"
+    s3_rclone "$DRILL_MEDIA_ENDPOINT" "${DRILL_MEDIA_ACCESS_KEY_ID:-}" "$WORK/media-key" \
+        check "$mirror" ":s3:$MEDIA_BUCKET" || fail "the throwaway bucket differs from the restored media mirror"
+}
+
 # The whole drill.
 drill() {
     [ -n "$RESTIC_REPOSITORY" ] || fail "BACKUP_REPOSITORY is empty: nothing to restore"
@@ -158,7 +176,10 @@ drill() {
     else
         log "no Zammad snapshot (the helpdesk profile was never backed up), skipping"
     fi
-    if [ "${DRILL_RESTORE_FILES:-true}" = true ]; then restore_files; fi
+    if [ "${DRILL_RESTORE_FILES:-true}" = true ]; then
+        restore_files
+        restore_media
+    fi
     log "checking a ${DRILL_CHECK_SUBSET:-10%} slice of the repository"
     restic_run check --read-data-subset="${DRILL_CHECK_SUBSET:-10%}" || fail "restic check failed"
 }

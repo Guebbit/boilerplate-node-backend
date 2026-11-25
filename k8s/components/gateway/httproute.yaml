@@ -1,5 +1,11 @@
-# Everything goes to the `app` Service. The Service's endpoints are the Ready pods only, which is
-# what the controller reads: a pod whose `/readyz` answers 503 is dropped from the route.
+# `/images/*` goes to the media bucket's web endpoint; everything else to the `app` Service. Each Service's
+# endpoints are the Ready pods only, which is what the controller reads: a pod whose `/readyz` answers
+# 503 is dropped from the route.
+#
+# The bucket is picked by the Host header (`<bucket>.web.garage`, k8s/base/garage.toml), so the images
+# rule rewrites it. CORP and nosniff are what `app/static-assets.ts` sets on a local image and Garage
+# does not: the frontend loads images from another origin.
+# https://gateway-api.sigs.k8s.io/api-types/httproute/#filters-optional
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -8,6 +14,24 @@ spec:
     parentRefs:
         - name: app
     rules:
+        - matches:
+              - path:
+                    type: PathPrefix
+                    value: /images/
+          filters:
+              - type: URLRewrite
+                urlRewrite:
+                    hostname: media.web.garage
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                    set:
+                        - name: Cross-Origin-Resource-Policy
+                          value: cross-origin
+                        - name: X-Content-Type-Options
+                          value: nosniff
+          backendRefs:
+              - name: media
+                port: 3902
         - backendRefs:
               - name: app
                 port: 3000

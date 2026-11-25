@@ -27,12 +27,12 @@ Nothing below says a PaaS works. It says what the app needs and where a PaaS sto
 
 ## What the platform leaves to you
 
-| App needs                   | A PaaS usually offers                          | Gap                                                |
-| --------------------------- | ---------------------------------------------- | -------------------------------------------------- |
-| Compose-defined services    | One image per service                          | Each service (app, worker, cron) is set up by hand |
-| MongoDB 9                   | No managed MongoDB among the platforms checked | Run your own container, or use an external MongoDB |
-| Persistent disk for uploads | Sometimes a volume add-on                      | Without one, images vanish on every deploy         |
-| The `scripts/ops/` jobs     | The platform's own scheduler, if any           | Wire each job in by hand                           |
+| App needs                  | A PaaS usually offers                          | Gap                                                  |
+| -------------------------- | ---------------------------------------------- | ---------------------------------------------------- |
+| Compose-defined services   | One image per service                          | Each service (app, worker, cron) is set up by hand   |
+| MongoDB 9                  | No managed MongoDB among the platforms checked | Run your own container, or use an external MongoDB   |
+| Persistent disk for images | Sometimes a volume add-on                      | Without one, use a hosted bucket (`NODE_MEDIA_S3_*`) |
+| The `scripts/ops/` jobs    | The platform's own scheduler, if any           | Wire each job in by hand                             |
 
 The platforms checked are in the [capability matrix](../hosting.md#_3-·-the-capability-matrix).
 

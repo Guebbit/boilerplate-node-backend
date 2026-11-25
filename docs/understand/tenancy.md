@@ -92,7 +92,7 @@ flowchart TB
         App --> Cache[("cache — Redis, optional")]
         App --> Limits[("limits — Redis, optional")]
         App --> Queue["queue — RabbitMQ, optional"]
-        App --> Uploads[("uploads volume")]
+        App --> Media[("media — Garage, the image bucket")]
     end
 
     classDef oneshot fill:#fef3c7,stroke:#d97706,color:#111827;

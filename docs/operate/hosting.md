@@ -100,7 +100,7 @@ nothing else here.
 
 **Container PaaS** (Render above; Railway, Fly.io, Heroku, DigitalOcean App Platform and Koyeb read
 the same way) runs a built image directly — the compose file itself doesn't apply. A platform
-without a persistent disk has nowhere to keep uploads (there is no S3 image store), and its managed
+without a persistent disk can only run on a hosted S3 bucket (`NODE_MEDIA_S3_*`, no bundled `media`), and its managed
 Postgres/Redis-shaped add-ons stand in for the bundled services. **None of the PaaS options checked
 manage MongoDB itself** — only Postgres/MySQL/Redis-family engines — so Mongo there means "run your
 own container," the opposite of what "managed" means for every other engine on the same platform.

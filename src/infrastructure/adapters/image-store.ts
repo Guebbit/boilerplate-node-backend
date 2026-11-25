@@ -318,7 +318,7 @@ export interface S3MediaSettings {
  * plus a hash of the re-encoded bytes (`contentStem`), so a url only ever names one set of bytes
  * and may be cached for a year without revalidation.
  */
-const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 /** The bucket key prefix of the thumbnails, `images/thumbs/<version>/`. */
 const THUMBNAIL_KEY_PREFIX = `${IMAGES_SEGMENT}/thumbs/${THUMBNAIL_VERSION}/`;
@@ -329,7 +329,7 @@ const THUMBNAIL_KEY_PREFIX = `${IMAGES_SEGMENT}/thumbs/${THUMBNAIL_VERSION}/`;
  *
  * @param error - whatever the call rejected with
  */
-const isMissingObject = (error: unknown): boolean =>
+export const isMissingObject = (error: unknown): boolean =>
     error instanceof S3ServiceException && error.$metadata.httpStatusCode === 404;
 
 /**
@@ -502,7 +502,7 @@ export const createS3ImageStore = (
 };
 
 /**
- * Builds the S3 store a deployment configured.
+ * The S3 client a deployment's settings describe.
  *
  * `forcePathStyle`: the bucket is named in the URL path (`<endpoint>/<bucket>/<key>`), because a
  * self-hosted server has no wildcard DNS for `<bucket>.<endpoint>`.
@@ -511,44 +511,42 @@ export const createS3ImageStore = (
  * refuse; asking for it only when an operation demands it works on all of them.
  * https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/s3/
  *
+ * @param settings - endpoint and credentials
+ */
+export const createS3Client = (settings: S3MediaSettings): S3Client =>
+    new S3Client({
+        endpoint: settings.endpoint,
+        region: settings.region,
+        forcePathStyle: true,
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+        responseChecksumValidation: 'WHEN_REQUIRED',
+        credentials: {
+            accessKeyId: settings.accessKeyId,
+            secretAccessKey: settings.secretAccessKey
+        }
+    });
+
+/**
+ * Builds the S3 store a deployment configured.
+ *
  * @param settings - endpoint, bucket and credentials
  * @param quarantine - the store holding unvalidated uploads
  */
 export const s3ImageStore = (
     settings: S3MediaSettings,
     quarantine: Pick<ImageStore, 'quarantine' | 'readQuarantined' | 'removeQuarantined'>
-): ImageStore =>
-    createS3ImageStore(
-        new S3Client({
-            endpoint: settings.endpoint,
-            region: settings.region,
-            forcePathStyle: true,
-            requestChecksumCalculation: 'WHEN_REQUIRED',
-            responseChecksumValidation: 'WHEN_REQUIRED',
-            credentials: {
-                accessKeyId: settings.accessKeyId,
-                secretAccessKey: settings.secretAccessKey
-            }
-        }),
-        settings.bucket,
-        quarantine
-    );
+): ImageStore => createS3ImageStore(createS3Client(settings), settings.bucket, quarantine);
 
 /**
- * The S3 store, built on first use: a `local` deployment never needs the settings, and reading them
- * at import time would make the import order of the config store matter.
- */
-let s3Store: ImageStore | undefined;
-
-/**
- * Which backend `NODE_MEDIA_DRIVER` selects.
+ * The bucket settings of the configured deployment.
  *
+ * @returns `undefined` when `NODE_MEDIA_DRIVER` keeps images local
  * @throws {Error} When the driver is `s3` and a setting is missing — boot already refuses that
  *   outside `NODE_ENV=test`, so this only narrows the types.
  */
-const activeStore = (): ImageStore => {
+export const mediaSettings = (): S3MediaSettings | undefined => {
     const config = imageConfig();
-    if (config.NODE_MEDIA_DRIVER !== 's3') return filesystemImageStore;
+    if (config.NODE_MEDIA_DRIVER !== 's3') return undefined;
 
     const {
         NODE_MEDIA_S3_ENDPOINT: endpoint,
@@ -560,16 +558,31 @@ const activeStore = (): ImageStore => {
             'NODE_MEDIA_DRIVER=s3 needs NODE_MEDIA_S3_ENDPOINT, NODE_MEDIA_S3_ACCESS_KEY_ID and NODE_MEDIA_S3_SECRET_ACCESS_KEY.'
         );
 
-    s3Store ??= s3ImageStore(
-        {
-            endpoint,
-            bucket: config.NODE_MEDIA_S3_BUCKET,
-            region: config.NODE_MEDIA_S3_REGION,
-            accessKeyId,
-            secretAccessKey
-        },
-        filesystemImageStore
-    );
+    return {
+        endpoint,
+        bucket: config.NODE_MEDIA_S3_BUCKET,
+        region: config.NODE_MEDIA_S3_REGION,
+        accessKeyId,
+        secretAccessKey
+    };
+};
+
+/**
+ * The S3 store, built on first use: a `local` deployment never needs the settings, and reading them
+ * at import time would make the import order of the config store matter.
+ */
+let s3Store: ImageStore | undefined;
+
+/**
+ * Which backend `NODE_MEDIA_DRIVER` selects.
+ *
+ * @throws {Error} See {@link mediaSettings}.
+ */
+const activeStore = (): ImageStore => {
+    const settings = mediaSettings();
+    if (!settings) return filesystemImageStore;
+
+    s3Store ??= s3ImageStore(settings, filesystemImageStore);
     return s3Store;
 };
 
