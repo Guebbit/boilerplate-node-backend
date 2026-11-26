@@ -74,7 +74,7 @@ export const startInProcessMongod = (databasePath: string | undefined): Promise<
      * so the heartbeat drops below 500. The spread keeps the library's 500 as it is.
      * https://github.com/typegoose/mongodb-memory-server/blob/master/packages/mongodb-memory-server-core/src/MongoMemoryReplSet.ts
      */
-    return Promise.race([
+    const create = () =>
         MongoMemoryReplSet.create({
             replSet: {
                 count: 1,
@@ -82,6 +82,17 @@ export const startInProcessMongod = (databasePath: string | undefined): Promise<
                 configSettings: { heartbeatIntervalMillis: 250 }
             },
             instanceOpts: databasePath ? [{ dbPath: databasePath }] : undefined
+        });
+
+    /**
+     * The library picks a free port with listen(0), closes it, then starts mongod on it. Another
+     * process can take that port in between, and the replica set does not retry it. A second call
+     * picks a fresh port. One retry, inside the race, so the timeout covers both attempts.
+     */
+    return Promise.race([
+        create().catch((error: unknown) => {
+            if (error instanceof Error && error.message.includes('already in use')) return create();
+            throw error;
         }),
         timeout
     ])
