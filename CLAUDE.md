@@ -24,6 +24,8 @@ npm run complete            # the full gate; complete:fix lets eslint and pretti
 npm run complete:light:fix  # the same without the suites that need mongod and docs:build
 ```
 
+The full gate (`npm run complete`) runs only on the user's yes, each time.
+
 ## Changing a contract
 
 Contracts are edited at the leaves and generated everywhere else. The order is not optional:
@@ -171,10 +173,27 @@ See `docs/reference/tests.md`; fakes live outside `src/`: `docs/build/test-doubl
   choice, made when extra certainty is wanted after the fix pass is done.
 - **Mutation score is the one test-quality number; coverage is not measured.** See
   `docs/build/coverage-and-confidence.md`.
+- No pinned counts, constant re-asserts or removed-route 404 tests in new tests. A job or ops script
+  that emits events gets a test through its real entry point.
 
 ## Comments
 
 @docs/build/code-comments.md
+
+## Docs kept by hand
+
+No generator and no check keep these lists; that is the user's choice. A change that adds, changes or
+removes a mail, a notice code, a to-do kind, an event (or moves it between the outbox and in-process),
+a webhook, or a "who is told" flow updates BY HAND, in the SAME change, wherever the thing is listed:
+
+- the module page's mails section and `docs/understand/email-and-rendering.md#mails-we-send`;
+- the notifications code tables;
+- `docs/modules/tasks.md` and `docs/modules/shop-tasks.md`;
+- `docs/understand/outbox.md`;
+- `docs/modules/webhooks.md`;
+- the "Who is told" overview.
+
+The lane reviewer enforces it.
 
 ## What this repository will not do
 
@@ -201,6 +220,7 @@ likelier one and build it.
 - **Exception:** an explicit "be autonomous" / "don't ask" / "just do it". Then run the whole task
   end to end, and put the assumptions, the trade-offs and what *would* have been a question into
   the summary at the end instead.
+  - Crew roles: not this line. Their autonomy is the `crew-override:` lines and the bands.
 - **"card it"** / **"card these"**, or a design choice the rules above don't settle: run the
   `crew:decide` skill. Don't answer from memory.
   - A card opens with a 3-5 line summary a non-specialist can answer from.
@@ -210,6 +230,8 @@ likelier one and build it.
   - 90 or more after the skeptic is decided alone; below that it goes to the user.
   - If the crew plugin is missing: one read-only research agent per question, one skeptic agent per
     card, decide alone at 90 or more, otherwise ask the user.
+
+crew-override: must-ask — a card at ≥ 90 % after the skeptic is decided alone, whatever its class; push, full gate, mutation and visual runs still need the user's word — the user, 2026-11-25: the crew is autonomous in a controlled way.
 
 ## Commits
 

@@ -186,8 +186,8 @@ isolated from one another. Worth measuring before changing, not assuming.
   itself.
 - A lane merges on `npm run complete:light:fix`: whole-tree fixers, the strict checks, then
   `complete:light:gates`. Commit whatever its fixers changed before merging.
-- The full `npm run complete:fix` (no live e2e, no mutation) runs every 20 commits or merges on
-  main. CI on push is authoritative.
+- The full `npm run complete:fix` (no live e2e, no mutation) runs only on the user's yes, each time.
+  CI on push is authoritative.
 
 ## Quality tools
 
