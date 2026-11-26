@@ -1,23 +1,28 @@
 #!/usr/bin/env tsx
 /**
  * @module
- * The rig's drill: a rolling restart of `app` under steady traffic, then a live stream across pods.
+ * The rig's drill: a rolling restart of `app` under steady traffic, a drain `retry:` on
+ * observability's stream, then a frame crossing pods on notifications' stream.
  * Run by `k8s/rig.sh drill` against the kind cluster `rig.sh up` made; exits 1 when a check fails.
  *
  * Checks:  no request fails during the restart; every old pod exits 0 inside its grace period with
  *          no forced-exit log line; each old pod leaves the Service's ready endpoints well before
- *          it stops; a stream held on an old pod gets the drain `retry:`; a stream held on a new
- *          pod receives a frame caused by a write on another pod; a pod with no allow rule cannot
+ *          it stops; a stream held on an old pod gets the drain `retry:` (observability's stream,
+ *          opened by an account the drill grants the operator role in Mongo); a stream held on a
+ *          new pod receives a frame caused by a write on another pod (notifications' stream,
+ *          skipped when the app has no notifications); a pod with no allow rule cannot
  *          open a connection to app, mongo or cache, while the worker, worker-heavy and cron
  *          labels still reach mongo and cache (NetworkPolicy, k8s/base/networkpolicy.yaml).
- * Reuses:  the replicas suite's client and stream reader (`tests/replicas/support`).
+ * Reuses:  the replicas suite's client, stream reader and `grant-role.ts` (`tests/replicas/support`).
  *
  * @see docs/build/kubernetes-testing.md
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { retryUntil } from '@tests/eventually';
 import { call, jsonHeaders, signUpAndLogIn } from '../tests/replicas/support/client';
-import { openNotificationStream } from '../tests/replicas/support/event-stream';
+import { openEventStream, type HeldStream } from '../tests/replicas/support/event-stream';
+import { runSupportProcess } from '../tests/replicas/support/run-process';
+import { bootableEnvironment } from '@tests/spawned-app';
 import { probeFrom } from './probe';
 
 /** Where the rig lives, from `rig.sh`. */
@@ -62,6 +67,8 @@ interface Check {
     name: string;
     /** Whether it held. */
     ok: boolean;
+    /** True when the check could not run on this app: printed as `SKIP`, never as a pass. */
+    skipped?: boolean;
     /** The numbers behind the verdict. */
     detail: string;
 }
@@ -153,17 +160,21 @@ const readyEndpoints = (): Promise<Set<string>> =>
     ]).then((out) => new Set(out.split('\n').filter((name) => name !== '')));
 
 /**
- * Forwards a random local port to a pod's HTTP port, so a request reaches THAT pod and no other.
+ * Forwards a random local port to a pod's port, so a request reaches THAT pod and no other.
  *
  * @param pod - the pod name
+ * @param remotePort - the port in the pod: 3000 for the app, 27017 for mongo
  * @returns the base URL and the child to kill
  */
-const portForward = (pod: string): Promise<{ base: string; child: ChildProcess }> =>
+const portForward = (
+    pod: string,
+    remotePort: number
+): Promise<{ base: string; child: ChildProcess }> =>
     new Promise((resolve, reject) => {
         const child = kubectlStream(
-            ['port-forward', '--address', '127.0.0.1', `pod/${pod}`, ':3000'],
+            ['port-forward', '--address', '127.0.0.1', `pod/${pod}`, `:${String(remotePort)}`],
             (line) => {
-                // kubectl prints "Forwarding from 127.0.0.1:<port> -> 3000" once it is listening.
+                // kubectl prints "Forwarding from 127.0.0.1:<port> -> <remote port>" once it is listening.
                 const port = /127\.0\.0\.1:(\d+) ->/.exec(line)?.[1];
                 if (port) resolve({ base: `http://127.0.0.1:${port}`, child });
             }
@@ -326,11 +337,7 @@ const checkOldPods = (records: Map<string, PodRecord>): Check[] => {
  * @param bearer - the access token
  * @param stream - the held stream
  */
-const writeUntilHeard = (
-    viaBase: string,
-    bearer: string,
-    stream: Awaited<ReturnType<typeof openNotificationStream>>
-): Promise<void> =>
+const writeUntilHeard = (viaBase: string, bearer: string, stream: HeldStream): Promise<void> =>
     retryUntil(
         () =>
             call(viaBase, '/notifications/read-all', {
@@ -386,8 +393,8 @@ const checkNetworkPolicy = async (): Promise<Check[]> => {
 
 /** Prints the verdicts and returns the exit code. */
 const report = (checks: Check[]): number => {
-    for (const { name, ok, detail } of checks)
-        say(`${ok ? 'PASS' : 'FAIL'}  ${name}\n      ${detail}`);
+    for (const { name, ok, skipped, detail } of checks)
+        say(`${skipped ? 'SKIP' : ok ? 'PASS' : 'FAIL'}  ${name}\n      ${detail}`);
     return checks.every(({ ok }) => ok) ? 0 : 1;
 };
 
@@ -399,6 +406,23 @@ const drill = async (): Promise<Check[]> => {
         say(`signing ${name} up and in through the edge ${EDGE}`);
         const { bearer, cookie } = await signUpAndLogIn(EDGE, name);
 
+        // The drain stream is observability's, read by an operator; sign-up only makes a customer, so
+        // the account is granted the role in Mongo, as an operator's seed would (grant-role.ts).
+        const me = await call(EDGE, '/account', { headers: jsonHeaders(bearer) });
+        // Narrowing: the account contract answers its own `id`.
+        const { id } = me.body as { id: string };
+        const mongo = await portForward('mongo-0', 27_017);
+        await runSupportProcess(
+            bootableEnvironment({
+                // Only a valid value for the boot check: grant-role never listens.
+                port: 3000,
+                // `api` is the database name of k8s/base/app.env; one member, so a direct connection.
+                dbUri: `mongodb://127.0.0.1:${new URL(mongo.base).port}/api?directConnection=true`
+            }),
+            'tests/replicas/support/grant-role.ts',
+            [id, 'operator', 'platform']
+        ).finally(() => mongo.child.kill());
+
         const oldPods = await readyPods();
         say(`old pods: ${oldPods.join(', ')}`);
         const records = new Map<string, PodRecord>();
@@ -409,9 +433,9 @@ const drill = async (): Promise<Check[]> => {
         });
 
         // A stream held on ONE old pod through the restart (port-forward names the pod).
-        const held = await portForward(oldPods[0]);
+        const held = await portForward(oldPods[0], 3000);
         cleanups.push(() => held.child.kill());
-        const heldStream = await openNotificationStream(held.base, cookie);
+        const heldStream = await openEventStream(held.base, '/observability/events', cookie);
         cleanups.push(() => heldStream.close());
 
         const traffic = startTraffic(EDGE);
@@ -472,28 +496,44 @@ const drill = async (): Promise<Check[]> => {
 
         // The client's reconnect: a stream on one NEW pod, a write through ANOTHER new pod.
         const [reader, writer] = await readyPods();
-        const readerForward = await portForward(reader);
-        const writerForward = await portForward(writer);
+        const readerForward = await portForward(reader, 3000);
+        const writerForward = await portForward(writer, 3000);
         cleanups.push(
             () => readerForward.child.kill(),
             () => writerForward.child.kill()
         );
-        const reconnected = await openNotificationStream(readerForward.base, cookie);
-        cleanups.push(() => reconnected.close());
-        await writeUntilHeard(writerForward.base, bearer, reconnected).then(
-            () =>
-                checks.push({
-                    name: `a frame caused on ${writer} reaches the stream held on ${reader}`,
-                    ok: true,
-                    detail: 'notifications.read received'
-                }),
-            (error: unknown) =>
-                checks.push({
-                    name: `a frame caused on ${writer} reaches the stream held on ${reader}`,
-                    ok: false,
-                    detail: String(error)
-                })
-        );
+        const fanOutName = `a frame caused on ${writer} reaches the stream held on ${reader}`;
+        // Does this app have notifications? A route it lacks answers 404; the probe reads the status and hangs up.
+        const probe = new AbortController();
+        const probed = await fetch(`${readerForward.base}/notifications/stream`, {
+            headers: { cookie },
+            signal: probe.signal
+        }).finally(() => probe.abort());
+        if (probed.status === 404)
+            checks.push({
+                name: fanOutName,
+                ok: true,
+                skipped: true,
+                detail: 'this app has no notifications: /notifications/stream answers 404'
+            });
+        else {
+            const reconnected = await openEventStream(
+                readerForward.base,
+                '/notifications/stream',
+                cookie
+            );
+            cleanups.push(() => reconnected.close());
+            await writeUntilHeard(writerForward.base, bearer, reconnected).then(
+                () =>
+                    checks.push({
+                        name: fanOutName,
+                        ok: true,
+                        detail: 'notifications.read received'
+                    }),
+                (error: unknown) =>
+                    checks.push({ name: fanOutName, ok: false, detail: String(error) })
+            );
+        }
         checks.push(...(await checkNetworkPolicy()));
         return checks;
     } finally {

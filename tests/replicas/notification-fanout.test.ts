@@ -19,7 +19,7 @@ import { startRedis, type TestRedis } from './support/redis';
 import { call, jsonHeaders, signUpAndLogIn } from './support/client';
 import { runSupportProcess } from './support/run-process';
 import { BOOT_TIMEOUT_MS, withReplicas } from './support/copies';
-import { openNotificationStream, type HeldStream } from './support/event-stream';
+import { openEventStream, type HeldStream } from './support/event-stream';
 
 /** Copies behind the proxy. */
 const COPIES = 2;
@@ -93,7 +93,11 @@ describe('live notifications across processes', () => {
         withReplicas({ count: COPIES, env: { NODE_REDIS_URL: redis.url } }, (replicas) => {
             const proxy = `http://127.0.0.1:${String(replicas.proxy.port)}`;
             return signUpAndLogIn(proxy, 'fanout-reader').then(async ({ bearer, cookie }) => {
-                const stream = await openNotificationStream(replicas.direct(0), cookie);
+                const stream = await openEventStream(
+                    replicas.direct(0),
+                    '/notifications/stream',
+                    cookie
+                );
                 try {
                     // The write goes through the OTHER copy, whose own streams are none.
                     await readAllUntilHeard(replicas.direct(1), bearer, stream);
@@ -113,7 +117,11 @@ describe('live notifications across processes', () => {
                 });
                 // Narrowing: the account contract answers its own `id`.
                 const { id } = me.body as { id: string };
-                const stream = await openNotificationStream(replicas.direct(0), cookie);
+                const stream = await openEventStream(
+                    replicas.direct(0),
+                    '/notifications/stream',
+                    cookie
+                );
                 try {
                     // The subscriber must be live before the writer runs: the writer's one frame is not retried.
                     await readAllUntilHeard(replicas.direct(1), bearer, stream);

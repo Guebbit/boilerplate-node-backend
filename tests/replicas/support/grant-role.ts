@@ -3,8 +3,9 @@
  * A plain process that gives one account a staff role, with its authenticator app marked armed
  * (a staff role is withheld without one), and exits: what an operator's seed is, to the
  * copies. The sign-up route only ever makes a customer, so a case that needs a role the shop does
- * not hand out reaches the stores directly. Run as `node --import tsx <this file> <userId> <role>`
- * with the copies' environment.
+ * not hand out reaches the stores directly. Run as
+ * `node --import tsx <this file> <userId> <role> [platform]` with the copies' environment; the
+ * optional `platform` makes it a tenant-less operator-side role instead of a shop one.
  *
  * @see docs/build/replicas-testing.md#the-multi-copy-suite
  */
@@ -17,15 +18,19 @@ import { seedMembership } from '@modules/access/tests/factories';
 import { userRepository } from '@modules/users/tests/factories';
 import { runScript } from '../../../scripts/run-script';
 
-/** The account and the role, from the command line. */
-const [userId, role] = process.argv.slice(2);
+/** The account, the role and the optional `platform` scope, from the command line. */
+const [userId, role, platform] = process.argv.slice(2);
 
 // eslint-disable-next-line @typescript-eslint/no-floating-promises -- runScript never rejects (failure is reported via process.exitCode)
 void runScript(
     undefined,
     () =>
         startJob()
-            .then(() => seedMembership(userId, DEPLOYMENT_TENANT_ID, 'tenant', role))
+            .then(() =>
+                platform === 'platform'
+                    ? seedMembership(userId, null, 'platform', role)
+                    : seedMembership(userId, DEPLOYMENT_TENANT_ID, 'tenant', role)
+            )
             .then(() =>
                 userRepository.updateMany(
                     { _id: userId },
