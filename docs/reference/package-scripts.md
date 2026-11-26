@@ -160,13 +160,14 @@ the order book by driving the real checkout, payment and shipping endpoints, so 
 the same database would give the shop a second history. It skips a database that already holds
 anything and says so; `scenario:apply:reset` is how you rebuild on purpose.
 
-| Script                 | Job                                                                                                                       | Read more                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `db:sync`              | add the indexes the schemas declare (never drops by surprise); `-- --check` plans, `-- --prune` also drops the undeclared | [Data](data.md)                                            |
-| `scenario:apply`       | build the demo dataset (skipped if anything is present; refused outside `development`/`test`)                             | [Demo profile](../build/demo-profile.md)                   |
-| `scenario:apply:reset` | empty the database and the rate-limit counters, then build it                                                             | [Demo profile](../build/demo-profile.md)                   |
-| `db:bootstrap`         | the index sync with `--prune` (`db:sync` loads the development doubles) followed by `scenario:apply`                      | runs on container boot                                     |
-| `deploy:setup`         | `db:sync` followed by the `access:bootstrap` tool — a deployment's first run                                              | [Deployment hardening](../operate/deployment-hardening.md) |
+| Script                 | Job                                                                                                                       | Read more                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `db:sync`              | add the indexes the schemas declare (never drops by surprise); `-- --check` plans, `-- --prune` also drops the undeclared | [Data](data.md)                                                     |
+| `scenario:apply`       | build the demo dataset (skipped if anything is present; refused outside `development`/`test`)                             | [Demo profile](../build/demo-profile.md)                            |
+| `scenario:apply:reset` | empty the database and the rate-limit counters, then build it                                                             | [Demo profile](../build/demo-profile.md)                            |
+| `db:sync-media`        | turn the media bucket's website on and upload the committed fixture images it lacks; does nothing on the `local` driver   | [Image processing](../understand/image-processing.md#configuration) |
+| `db:bootstrap`         | the index sync with `--prune` (`db:sync` loads the development doubles), then `db:sync-media`, then `scenario:apply`      | runs on container boot                                              |
+| `deploy:setup`         | `db:sync` followed by the `access:bootstrap` tool — a deployment's first run                                              | [Deployment hardening](../operate/deployment-hardening.md)          |
 
 `scenario:apply` calls the `db:cache:clear` tool's logic itself after building. Run the
 script by hand after editing the database another way (`mongosh`, a GUI) — those writes never
