@@ -557,6 +557,108 @@ rules:
           script list is a finding. Card data never reaches this backend (`cardLast4` only, see
           `sensitive-data-plaintext-storage`), so the backend half is the provider wiring.
 
+    - id: accessibility-statement-published
+      title: No published information on how the shop meets the accessibility requirements
+      category: accessibility
+      responsibility: frontend
+      severity: medium
+      rule: >
+          A provider of e-commerce services to consumers publishes information assessing how the
+          service meets the accessibility requirements: a description of how the applicable
+          requirements are met, in the general terms and conditions or an equivalent document, in
+          written and oral form. An accessibility statement page, linked from the footer, is the
+          usual equivalent.
+      applies_when: >
+          A shop selling to consumers in the EU at a distance, since 2025-06-28 (Art. 2(2)(f)),
+          unless the operator is a microenterprise (Art. 4(5)) or relies on the fundamental
+          alteration or disproportionate burden exception with a recorded assessment (Art. 14).
+          The boilerplate ships a checklist, not a statement: the terms page has an accessibility
+          section (intro, the Annex V points the operator must cover, the exemption line) with the
+          operator's own answers still to write. Judge that the section exists, is reachable from
+          the footer's terms link, and does not claim conformance the deployment has not shown.
+      evidence:
+          backend: []
+          frontend:
+              - src/app/views/TermsPage.vue (`data-test=terms-accessibility`, `static-pages.terms.accessibility.*` in src/locales/{en,it}.json)
+              - src/app/layouts/LayoutDefault.vue (the footer's `legalLinks` loop: the terms link must be among them)
+      references:
+          - Directive (EU) 2019/882 Art. 13(2) and Annex V point 1 (verified, https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32019L0882)
+          - Directive (EU) 2019/882 Annex I Section IV (e-commerce services) and Art. 14 (verified, same URL)
+          - ETSI EN 301 549 V4.1.1 (2026-09), Accessibility requirements for ICT products and services (cover page read, https://www.etsi.org/deliver/etsi_en/301500_301599/301549/04.01.01_60/en_301549v040101p.pdf). Whether the Official Journal cites it for Directive 2019/882 is not confirmed.
+      notes: >
+          Annex V asks for the information, not for a page of a given name: "in the general terms
+          and conditions, or equivalent document". A section of the terms, as here, or a statement page is the
+          equivalent most shops write. The wording is the operator's to take to a lawyer; the frontend's own accessibility test stack (its Accessibility Testing page) is evidence for what the statement may claim,
+          never a statement itself.
+
+    - id: price-reduction-prior-price
+      title: A price reduction does not show the prior price, or the price shown leaves out tax or delivery
+      category: consumer-protection
+      responsibility: both
+      severity: high
+      rule: >
+          Any announcement of a price reduction indicates the prior price: the lowest price the
+          trader applied during a period not shorter than 30 days before the reduction. Before the
+          order, the buyer is shown the total price inclusive of taxes and all delivery charges (or
+          that further charges may be payable when they cannot be calculated in advance), directly
+          before the order is placed.
+      applies_when: >
+          Only once the shop can reduce a price (a sale price, a coupon, a "was/now" display).
+          NOT-APPLICABLE today: the cart has no discounts (`src/modules/cart/openapi.yaml`,
+          `itemsTotal`: "There are no discounts to net out"), so the prior-price half has no trigger. The total-price half applies now:
+          the cart's `summary.totalPrice` and shipping cost, shown before the checkout button.
+          Re-check this row when a discount feature lands. Judge the total half on the shown text: the
+          figure is gross, so a total that does not say "incl. VAT" is a VIOLATION only where the
+          shop's country needs the words; say which you read.
+      evidence:
+          backend:
+              - src/modules/cart/openapi.yaml (`itemsTotal` is gross, VAT included; `summary.shippingCost`, `summary.totalPrice`, `expectedTotal`)
+              - src/modules/products/openapi.yaml (any reduced-price or compare-at field, none today)
+          frontend:
+              - src/modules/cart/components/SignedInCart.vue (the items, shipping and total lines, and whether the text says the total includes VAT)
+              - src/modules/products/components/ProductCard.vue (the price display: a struck-through old price, once one exists)
+      references:
+          - Directive 98/6/EC Art. 6a(1) and (2), inserted by Directive (EU) 2019/2161 Art. 2(1) (verified, https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32019L2161)
+          - Directive 2011/83/EU Art. 6(1)(e) and Art. 8(2) (verified at https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32011L0083; the page says the act has since been amended, so read the consolidated text before quoting wording)
+      notes: >
+          The prior-price half needs a price history the backend would have to keep (the lowest
+          price of the last 30 days), so the day a discount lands, the backend half is a data
+          question before it is a display one. Art. 6a(3) to (5) are Member State options (fast
+          deteriorating goods, goods on sale for under 30 days, progressive reductions): record
+          which the operator's country chose. Pairs with `order-button-label`, which covers the
+          Art. 8(2) button wording.
+
+    - id: consent-deceptive-design
+      title: The consent choice is designed to push one answer
+      category: e-privacy
+      responsibility: frontend
+      severity: high
+      rule: >
+          A consent prompt gives accepting and refusing equal prominence and the same number of
+          steps; no box is pre-ticked; the wording does not shame the refusal (confirmshaming); and
+          a choice already made is not asked again and again. Withdrawing consent is as easy as
+          giving it.
+      applies_when: >
+          Any prompt that asks for consent: the analytics banner (`AppAnalyticsConsentBanner.vue`),
+          the sign-up terms box, a marketing opt-in once one exists. The analytics prompt exists
+          today; judge it, the profile's consent controls and the sign-up flow.
+      evidence:
+          backend: []
+          frontend:
+              - src/app/components/AppAnalyticsConsentBanner.vue (the two choices, their weight and order)
+              - src/modules/account/components/TermsAcceptanceCheckbox.vue and src/modules/account/views/Signup.vue (the terms box starts unticked)
+              - src/modules/account/views/Profile.vue (the consent controls, and how a choice is withdrawn: one that only takes effect on save is slower than the one click that gave it)
+      references:
+          - EDPB Guidelines 03/2022 on deceptive design patterns in social media platform interfaces, Version 2.0, adopted 2023-02-14: the patterns Deceptive Snugness, Emotional Steering and Hidden in plain sight, and consent under GDPR Art. 4(11) and 7 (read at https://www.edpb.europa.eu/system/files/documents/2023-02/edpb_03-2022_guidelines_on_deceptive_design_patterns_in_social_media_platform_interfaces_v2_en_0.pdf; the executive summary and category list were read, the per-pattern text was not)
+          - Regulation (EU) 2022/2065 (DSA) Art. 25(1) and 25(3)(a): no design that deceives or manipulates, and no more prominence for one choice (verified, https://eur-lex.europa.eu/eli/reg/2022/2065/oj)
+      notes: >
+          The EDPB guidelines are written for social media platforms and are applied here by analogy:
+          they describe how the DPAs read GDPR Art. 5(1)(a), 7 and 25 for any interface. DSA Art. 25
+          binds providers of online platforms, which this shop is not; cite it as the legislator's
+          direction, not as a duty on the shop. Art. 25(2) leaves practices covered by GDPR to GDPR.
+          Pairs with `tracking-pixel-before-consent` (nothing loads before the answer) and
+          `signup-mandatory-consent-checkbox`.
+
 suggested_rules:
     - id: policy-material-change-reconsent
       title: No notice to existing accounts when the Terms or privacy notice change materially
