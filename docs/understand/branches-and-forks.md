@@ -65,8 +65,8 @@ conclusion the other way round and merged its two editions into one codebase:
 | `core`      | `core-<sha>` and the moving tag `core`.           |
 | `demo-shop` | `demo-shop-<sha>` and the moving tag `demo-shop`. |
 
-Today `publish-image` still fires on `main` only (`.github/workflows/ci.yml`). Re-keying it to `core`
-and `demo-shop` lands with the fork work.
+`publish-image` (`.github/workflows/ci.yml`) fires on a push to `core` or `demo-shop` and never on
+`main`. It needs `vars.IMAGE_REGISTRY`; with it unset the job is skipped.
 
 ## Read next
 

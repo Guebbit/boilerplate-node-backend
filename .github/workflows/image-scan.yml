@@ -328,8 +328,7 @@ jobs:
     # scans the registry digest the tier's moving tag points at, with no build, so what a deploy pulls is
     # what is scanned. `main` publishes nothing (the empty tier), so it has no cell. No registry set: no
     # cells. A registry set and the tag missing, or a login or network error, turns the cell RED: a
-    # re-scan that silently found nothing would look like a clean image. Not on a push. The tier tags
-    # arrive with the fork tiers' publish step: until then, with a registry set, these cells are red.
+    # re-scan that silently found nothing would look like a clean image. Not on a push.
     # docs/operate/deployment-hardening.md#supply-chain-provenance-sbom-and-signing
     published:
         if: github.event_name != 'push' && vars.IMAGE_REGISTRY != ''

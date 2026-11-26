@@ -163,8 +163,8 @@ That digest is scanned too, in the `published` cell of the Monday run: one cell 
 (`core`, `demo-shop`), resolving `<IMAGE_REGISTRY>/boilerplate-api:<tier>` to its digest and running
 Grype on it, so a CVE disclosed after the push is found without a new push. It is skipped only when
 `IMAGE_REGISTRY` is unset. With a registry set, a missing tag or a login failure turns the cell red,
-never a silent skip. The empty `main` tier publishes nothing and has no cell. The cells go live with
-the fork tiers' publish step that pushes the tier tags; until then, with a registry set, they are red.
+never a silent skip. The empty `main` tier publishes nothing and has no cell. The tags the cells read are
+pushed by `publish-image` on a push to `core` or `demo-shop`, so a cell is red until that tier's first push.
 
 The third-party job gates per image. A finding there is closed by bumping an upstream digest, not by
 a change to a Dockerfile of ours, so an image whose fixed version upstream has not shipped yet is

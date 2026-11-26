@@ -33,7 +33,7 @@ still pulls that week's security fixes.
 
 ```mermaid
 flowchart LR
-    CI["CI green on main"] -->|"vars.IMAGE_REGISTRY set"| Push["push image by sha"]
+    CI["CI green on core or demo-shop"] -->|"vars.IMAGE_REGISTRY set"| Push["push image as branch-sha<br/>and the moving branch tag"]
     Push --> Deploy
     Local["no registry: build on host,<br/>tag boilerplate-api-&lt;client&gt;:&lt;sha&gt;"] --> Deploy
     Deploy["docker/deploy.sh &lt;client&gt; [image]"] --> Setup["setup: add-only db:sync"]
@@ -81,8 +81,8 @@ only when you run compose yourself.
 
 ## With a registry
 
-`publish-image` in `.github/workflows/ci.yml` builds the `runtime` stage of `docker/Dockerfile` once per merge to
-`main` and pushes it, so a deploy runs the exact bytes CI proved. It is **off** until a registry
+`publish-image` in `.github/workflows/ci.yml` builds the `runtime` stage of `docker/Dockerfile` once per push to
+`core` or `demo-shop` (the empty `main` publishes nothing) and pushes it, so a deploy runs the exact bytes CI proved. It is **off** until a registry
 exists: with `IMAGE_REGISTRY` unset the job is skipped, and a run shows it as skipped.
 
 | Input (repository settings)    | Meaning                                                            |
@@ -94,7 +94,7 @@ exists: with `IMAGE_REGISTRY` unset the job is skipped, and a run shows it as sk
 
 ```mermaid
 flowchart LR
-    Push["push to main"] --> Gate["ci + boot green"]
+    Push["push to core or demo-shop"] --> Gate["ci + boot green"]
     Gate -->|"IMAGE_REGISTRY set"| Build["build + push<br/>SBOM"]
     Gate -->|"IMAGE_REGISTRY unset"| Skip["job skipped"]
     Build --> Sign["signed provenance<br/>+ report-only scan"]
@@ -102,7 +102,7 @@ flowchart LR
     Digest --> Deploy["docker/deploy.sh client ref@digest"]
 ```
 
-The tag is the commit sha; the job summary prints the **digest**, which is what `deploy.sh` takes. A
+The tags are `<branch>-<sha>` and the moving `<branch>` (`core`, `demo-shop`); the job summary prints the **digest**, which is what `deploy.sh` takes. A
 tag can be moved, a digest cannot. The job is not part of the `ci` aggregate: a registry outage
 never turns the merge gate red.
 

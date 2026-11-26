@@ -28,7 +28,8 @@ name: CI
 #                     `deploy-drill` — a bad deploy is refused and the previous image comes back
 #                     `zammad` — a real Zammad boots from the `helpdesk` services of the production compose file,
 #                     a token creates and reads a ticket, and the helpdesk drill passes on Docker
-#                     `publish-image` — pushes the proven image to a registry; skipped until `vars.IMAGE_REGISTRY` is set
+#                     `publish-image` — on `core` and `demo-shop` only, pushes the proven image to a registry as
+#                     `<branch>-<sha>` and the moving `<branch>`; skipped until `vars.IMAGE_REGISTRY` is set
 #   - pair            frontend-e2e — the paired frontend's Cypress suite against this backend
 #   - supply chain    audit
 #   - adoption        scaffold-measure — the module templates still pass on a scratch copy
@@ -1159,7 +1160,8 @@ jobs:
               run: npm run helpdesk:drill
 
     publish-image:
-        # Builds the production image ONCE per merge and pushes it, so `docker/deploy.sh` can pull the
+        # Builds the production image ONCE per push to a published tier (`core`, `demo-shop`; the empty
+        # `main` publishes nothing) and pushes it, so `docker/deploy.sh` can pull the
         # exact bytes CI proved by digest instead of rebuilding on the host. Switched OFF until a
         # registry exists: with `vars.IMAGE_REGISTRY` unset the job is skipped, not failed, and a run
         # shows it as skipped. Any OCI registry works; none is named here on purpose.
@@ -1170,12 +1172,15 @@ jobs:
         #   vars.INSTALL_CHROMIUM       `true` to bake Chromium in (invoice PDFs); default false
         # Needs `ci` (the whole merge gate) and `boot` (the production image starts). Runbook:
         # docs/operate/deploy-and-rollback.md#with-a-registry
+        # Tags: `<branch>-<sha>` (immutable in practice) and the moving `<branch>`, which the Monday re-scan
+        # in image-scan.yml reads. docs/build/fork-tiers.md
         # Not in the `ci` job's `needs:`: a registry outage must never turn the merge gate red.
         # After the push: a signed provenance attestation on the digest, and a REPORT-ONLY scan of it
-        # (alert, never gate: this repo publishes on every merge and has no release to hold back).
+        # (alert, never gate: this repo publishes on every push to a tier and has no release to hold back).
         # docs/operate/deployment-hardening.md#supply-chain-provenance-sbom-and-signing
         if: >-
-            github.event_name == 'push' && github.ref == 'refs/heads/main'
+            github.event_name == 'push'
+            && contains(fromJSON('["refs/heads/core","refs/heads/demo-shop"]'), github.ref)
             && vars.IMAGE_REGISTRY != ''
             && needs.ci.result == 'success' && needs.boot.result == 'success'
         needs:
@@ -1223,7 +1228,9 @@ jobs:
                   sbom: true
                   build-args: |
                       INSTALL_CHROMIUM=${{ vars.INSTALL_CHROMIUM || 'false' }}
-                  tags: ${{ vars.IMAGE_REGISTRY }}/boilerplate-api:${{ github.sha }}
+                  tags: |
+                      ${{ vars.IMAGE_REGISTRY }}/boilerplate-api:${{ github.ref_name }}-${{ github.sha }}
+                      ${{ vars.IMAGE_REGISTRY }}/boilerplate-api:${{ github.ref_name }}
 
             # Signed SLSA build provenance on the digest (never a tag), pushed next to the image in the
             # registry (`push-to-registry`) so any OCI registry carries it. `create-storage-record: false`:

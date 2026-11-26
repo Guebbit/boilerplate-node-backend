@@ -18,6 +18,8 @@ This page is only what CI does on each of them.
 | Push (`ci`, `codeql`, `image-scan`)   | The branch pushed: `main`, `core` or `demo-shop`.                                                          |
 | Pull request                          | Its own head. `resolve-frontend` pairs it with the frontend branch named like the PR's **base**.           |
 | `audit`, `codeql`, `image-scan` cron  | All three tiers: one matrix job each, `ref:` set to the tier.                                              |
+| `publish-image` (`ci`)                | Push to `core` or `demo-shop` only, never `main`: `<branch>-<sha>` and the moving `<branch>` tag.          |
+| `dependency-drill` cron               | `demo-shop`: the drill needs the full tree.                                                                |
 | `fuzz`, `order-random`, `k8s-rig`     | A matrix over `core` and `demo-shop`; the empty `main` has nothing to run.                                 |
 | `mutation` sweep, `zammad-advisories` | `demo-shop` only: the full tree, and the one tier that carries the Zammad module and its pin.              |
 | `pending-updates` cron                | The default branch (`main`) only: the pins it reads are the same in every tier.                            |
