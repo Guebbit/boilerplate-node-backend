@@ -64,27 +64,28 @@ The shipped defaults on both sides already match; the table is for when you move
 This repo owns **`3000–3099`**, plus the well-known ports of the infrastructure images it runs.
 The paired frontend owns **`8080–8099`**.
 
-| Service                      | Host port         | Env var                                           |
-| ---------------------------- | ----------------- | ------------------------------------------------- |
-| API                          | `3000`            | `NODE_PORT`                                       |
-| Grafana                      | `3001`            | `GRAFANA_PORT`                                    |
-| webhook-tester (https proxy) | `3070`            | `WEBHOOK_TESTER_PORT`                             |
-| Gatus (heartbeat status UI)  | `3071`            | `GATUS_PORT`                                      |
-| Kubernetes rig (kind edge)   | `3072`            | `K8S_RIG_PORT`                                    |
-| ntfy (local push server)     | `3073`            | `NTFY_PORT`                                       |
-| Mailpit (SMTP / inbox UI)    | `1025` / `8025`   | `MAILPIT_SMTP_PORT` / `MAILPIT_UI_PORT`           |
-| Umami dashboard / tracker    | `3080`            | `UMAMI_PORT`                                      |
-| Zammad (helpdesk profile)    | `3060`            | `ZAMMAD_PORT`                                     |
-| Docs (VitePress + Nginx)     | `3090`            | `DOCS_PORT`                                       |
-| Loki                         | `3100`            | `LOKI_PORT`                                       |
-| OTel Collector (HTTP / gRPC) | `4318` / `4317`   | `OTEL_OTLP_HTTP_PORT` / `OTEL_OTLP_GRPC_PORT`     |
-| RabbitMQ (AMQP / management) | `5672` / `15672`  | `RABBITMQ_AMQP_PORT` / `RABBITMQ_MANAGEMENT_PORT` |
-| Redis                        | `6379`            | `NODE_REDIS_PORT`                                 |
-| Prometheus                   | `9090`            | `PROMETHEUS_PORT`                                 |
-| Alertmanager                 | `9093`            | `ALERTMANAGER_PORT`                               |
-| Alloy (Faro receiver / UI)   | `12347` / `12345` | `ALLOY_FARO_PORT` / `ALLOY_UI_PORT`               |
-| MongoDB                      | `27017`           | `NODE_MONGODB_PORT`                               |
-| Redis (rate-limit counters)  | `6380`            | `NODE_LIMITS_REDIS_PORT`                          |
+| Service                       | Host port         | Env var                                           |
+| ----------------------------- | ----------------- | ------------------------------------------------- |
+| API                           | `3000`            | `NODE_PORT`                                       |
+| Grafana                       | `3001`            | `GRAFANA_PORT`                                    |
+| webhook-tester (https proxy)  | `3070`            | `WEBHOOK_TESTER_PORT`                             |
+| Gatus (heartbeat status UI)   | `3071`            | `GATUS_PORT`                                      |
+| Kubernetes rig (kind edge)    | `3072`            | `K8S_RIG_PORT`                                    |
+| ntfy (local push server)      | `3073`            | `NTFY_PORT`                                       |
+| Media bucket web (production) | `3074`            | `MEDIA_WEB_PORT`                                  |
+| Mailpit (SMTP / inbox UI)     | `1025` / `8025`   | `MAILPIT_SMTP_PORT` / `MAILPIT_UI_PORT`           |
+| Umami dashboard / tracker     | `3080`            | `UMAMI_PORT`                                      |
+| Zammad (helpdesk profile)     | `3060`            | `ZAMMAD_PORT`                                     |
+| Docs (VitePress + Nginx)      | `3090`            | `DOCS_PORT`                                       |
+| Loki                          | `3100`            | `LOKI_PORT`                                       |
+| OTel Collector (HTTP / gRPC)  | `4318` / `4317`   | `OTEL_OTLP_HTTP_PORT` / `OTEL_OTLP_GRPC_PORT`     |
+| RabbitMQ (AMQP / management)  | `5672` / `15672`  | `RABBITMQ_AMQP_PORT` / `RABBITMQ_MANAGEMENT_PORT` |
+| Redis                         | `6379`            | `NODE_REDIS_PORT`                                 |
+| Prometheus                    | `9090`            | `PROMETHEUS_PORT`                                 |
+| Alertmanager                  | `9093`            | `ALERTMANAGER_PORT`                               |
+| Alloy (Faro receiver / UI)    | `12347` / `12345` | `ALLOY_FARO_PORT` / `ALLOY_UI_PORT`               |
+| MongoDB                       | `27017`           | `NODE_MONGODB_PORT`                               |
+| Redis (rate-limit counters)   | `6380`            | `NODE_LIMITS_REDIS_PORT`                          |
 
 The [backup server](../operate/backup-server.md) publishes `8000` (`BACKUP_SERVER_PORT`) too, but on the **second
 machine**, not beside a stack, so it needs no slot in this map.
@@ -256,7 +257,7 @@ Umami, the Alloy UI, the docs) bind `127.0.0.1` in `compose.override.yaml`, hard
 have no login at all and Grafana is an anonymous Admin.
 
 ```bash
-podman ps                      # confirm the mapping is 0.0.0.0:3000->3000/tcp
+podman ps                      # confirm the mapping is 0.0.0.0:3000->8080/tcp (the dev `edge`)
 ip -4 addr | grep inet          # find the host's LAN address
 ```
 

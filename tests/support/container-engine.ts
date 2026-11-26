@@ -34,6 +34,8 @@ export interface ContainerSpec {
     labels?: Readonly<Record<string, string>>;
     /** Bind mounts, each in the engine's `-v` form (`/host/file:/container/file:ro`). */
     mounts?: readonly string[];
+    /** The command and arguments that replace the image's own, after the image name. */
+    args?: readonly string[];
 }
 
 /** A running container: where its published ports landed, and the way to remove it. */
@@ -168,7 +170,8 @@ export const startContainer = (spec: ContainerSpec): Promise<RunningContainer> =
                             ...publish,
                             ...mounts,
                             ...env,
-                            spec.image
+                            spec.image,
+                            ...(spec.args ?? [])
                         ],
                         // Typed rather than narrowed: node hands back `Error | null`.
                         (error: Error | null) => {

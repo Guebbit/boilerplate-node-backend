@@ -27,6 +27,11 @@ services:
     limits:
         image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
 
+    # The media bucket: Garage, a single-node S3-compatible store. Both stacks run it, each overlay sets its
+    # command, secrets and ports.
+    media:
+        image: docker.io/dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5
+
     # RabbitMQ. Its image differs on purpose (development adds the management UI), so each overlay sets it.
     queue: {}
 

@@ -38,7 +38,9 @@ port, gone afterwards) and never touches the live database. Then, in order:
    `restore-drill-helpdesk-db` (Postgres 17 on a tmpfs, no published port), with `pg_restore`, counts
    the tickets and users and compares them with the counts saved at backup time, the same
    `max(5, 1%)` allowance. No dump, no step.
-4. Restores the latest `files` snapshot and verifies every byte (`restic restore --verify`).
+4. Restores the latest `files` snapshot and verifies every byte (`restic restore --verify`). When it holds the
+   media mirror, loads it into a third throwaway, `restore-drill-media` (a Garage on a tmpfs, no published port),
+   with `rclone sync` and compares the two with `rclone check`: every object, both ways, by size and checksum.
 5. `restic check --read-data-subset=10%` on the repository.
 6. Prints how long it took: **that is how long the shop is down on a bad day**, plus your own reaction time.
 
@@ -51,7 +53,7 @@ ok       `api.users` 4100
 ```
 
 Exit code 0 only when every step passed. Knobs: `DRILL_CHECK_SUBSET` (default `10%`) and
-`DRILL_RESTORE_FILES` (default `true`; the files land in a 1 GB tmpfs, raise it for large uploads).
+`DRILL_RESTORE_FILES` (default `true`; the files land in a 1 GB tmpfs, raise it for a large image bucket).
 Point `BACKUP_REPOSITORY` at the second machine's `rest:` URL to drill the off-site copy.
 
 **Run it quarterly**, and after any change to the backup settings. With more than a handful of clients,

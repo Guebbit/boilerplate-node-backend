@@ -40,8 +40,8 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
 
 1. **Stop every process that touches the database, by name.** `docker compose stop app worker worker-heavy cron backup`.
    Leave the rest of the stack running (the database, the broker, Redis, monitoring). They stay stopped until step 5.
-2. **Restore the database**, then the files (`restic restore <files snapshot> --target <dir>`, then copy
-   into the `uploads` volume and `storage/mail-spool`).
+2. **Restore the database**, then the files: the images back into the bucket and `storage/mail-spool` (see
+   [step 2 below](#uploaded-images-and-the-mail-spool)).
 3. **Put the newest erasure ledger back.** The restored copy only knows erasures from before the snapshot.
     - **The live database still answers:** copy its `erasureledgers` collection over the restored one
       (`mongodump --collection erasureledgers`, then `mongorestore --nsInclude="<db>.erasureledgers" --drop`).
@@ -62,7 +62,7 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
     it for you). `docker compose` stands for your engine's compose: `podman compose` where the engine is
     podman (the repo's `npm run compose` picks it).
 
-    Run it in `cron`: it mounts `uploads`, so an erased account's avatar is deleted again too, and the
+    Run it in `cron`: it reaches the media bucket, so an erased account's avatar is deleted again too, and the
     production image has no npm. `--no-deps` because step 1 stopped `app`, `worker`, `worker-heavy` and `cron`, and
     `run` would otherwise start their dependencies. Step 1 is the guard: nothing checks that they are stopped, and
     the purge job (which has no HTTP port to probe) must not run beside it. It erases again each account the
@@ -210,16 +210,34 @@ could not be re-applied, and why.
 
 ### 2 · Uploaded images and the mail spool {#uploaded-images-and-the-mail-spool}
 
-The dump covers the database only. Two named volumes hold durable state of their own: `uploads`
+The dump covers the database only. Two places hold durable state of their own: the media bucket
 (uploaded images) and the `mail-spool/` directory of `storage` (queued outbound mail a restart must
-not lose). A restore that skips them brings back rows pointing at files that no longer exist, so the
-backup container mounts both read-only and backs them up as plain files.
+not lose). A restore that skips them brings back rows pointing at files that no longer exist. The
+backup container mounts `storage` read-only, and mirrors the bucket with `rclone sync` into its own
+`backup-media` volume before each files snapshot; restic backs both up as plain files. The mirror is
+incremental, so a run copies only what changed. The bucket is only read, never written.
 
 **`storage/documents/` is deliberately left out.** It holds rendered invoice and credit-note PDFs, a
 regenerable copy of the frozen rows: losing it costs a re-render, never data.
 
-**Moving to a new host:** restore the files snapshot onto the new host's volumes before the new
-stack's first boot (`restic restore latest --tag files --target <dir>`, then copy into the volumes).
+**Putting the images back.** Copying files into `media-data` does nothing: that volume is Garage's own data
+directory, not a folder of images. Restore the mirror and load it into the bucket through S3, with the app's key,
+from the `backup` image (the bucket, `media`, must be running):
+
+```bash
+docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
+    run --rm --no-deps --entrypoint bash backup -c '
+  source /usr/local/lib/backup/common.sh
+  restic restore latest --tag files --target / --include /media-mirror
+  s3_rclone "$MEDIA_ENDPOINT" "$MEDIA_ACCESS_KEY_ID" "$MEDIA_SECRET_KEY_FILE" sync /media-mirror ":s3:$MEDIA_BUCKET"'
+```
+
+The same `rclone sync` is what the [restore drill](./backups-restore-drill.md) does into a throwaway bucket. On a new
+host the bucket starts empty and `setup` (the next deploy) switches its website back on.
+
+**Moving to a new host:** bring the stack up, put the images back as above, and restore `storage/mail-spool` from the
+same snapshot (`restic restore latest --tag files --target <dir>`, then copy it into the `storage` volume) before the new
+stack serves traffic.
 Skipping this looks fine until a customer clicks a broken image or the reaper finds no mail queued
 that a customer swears was sent.
 

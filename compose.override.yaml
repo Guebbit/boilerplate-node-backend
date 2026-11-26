@@ -11,6 +11,17 @@
 x-logging: &container-logging
     driver: ${CONTAINER_LOG_DRIVER:-json-file}
 
+# Where the media bucket is and the key to it, for every service that reads or writes an image: the
+# app and the three that digest, thumbnail and sweep them. Fixed development values, like the
+# well-known Mongo and RabbitMQ logins in this file; they only open the throwaway `media` below.
+# The bucket and key are created by `media` itself on its first start (`--default-bucket`).
+x-media-env: &media-env
+    NODE_MEDIA_DRIVER: 's3'
+    NODE_MEDIA_S3_ENDPOINT: 'http://media:3900'
+    NODE_MEDIA_S3_BUCKET: 'media'
+    NODE_MEDIA_S3_ACCESS_KEY_ID: 'GK0123456789abcdef01234567'
+    NODE_MEDIA_S3_SECRET_ACCESS_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+
 # Top level block where each service (container) is defined
 services:
     # Single service (container). Name used as network hostname
@@ -29,12 +40,8 @@ services:
         # surfaced in the frontend only as "CORS". Production keeps its own policy.
         restart: 'on-failure:5'
 
-        # Port mapping HOST_IP:HOST_PORT:CONTAINER_PORT. Loopback by default: `db:bootstrap` seeds
-        # well-known credentials (`root@root.it` / `Demo-Admin1!` unless every `NODE_SEED_*_PASSWORD`
-        # is set) on every boot, and NODE_ENV is pinned to `development` below — the one seeder gate
-        # this doesn't refuse. `NODE_HOST=0.0.0.0` (or a LAN IP) reaches it from another device.
-        ports:
-            - '${NODE_HOST:-127.0.0.1}:${NODE_PORT:-3000}:${NODE_PORT:-3000}'
+        # No published port: the `edge` service below takes the API's port and forwards here, so a
+        # browser reaches `/api` and `/images/*` on one address, as it does behind a production proxy.
 
         # Enviroment variables that get injected into the container at runtime
         # If the .env variable change: a rebuild is necessary to apply the change.
@@ -43,6 +50,10 @@ services:
             # "database" service, or NODE_DB_URI when set. Do not redeclare it here — an entry in
             # this block shadows `.env` and makes an external URI impossible to set without editing compose.
             NODE_ENV: 'development' # Node environment (production or development)
+            <<: *media-env
+            # One proxy hop (the `edge`): the caller's address is the X-Forwarded-For entry it adds.
+            # Without this every request shares the edge's address and one rate-limit bucket.
+            NODE_TRUST_PROXY_HOPS: '1'
             NODE_REDIS_URL: 'redis://cache:6379'
             # The `limits` instance: rate-limit counters and single-use claims, never evicted.
             NODE_RATE_LIMIT_REDIS_URL: 'redis://limits:6379'
@@ -134,6 +145,9 @@ services:
         depends_on:
             database:
                 condition: service_healthy
+            # `db:bootstrap` carries the fixture images into the bucket before the server starts.
+            media:
+                condition: service_healthy
             cache:
                 condition: service_started
             limits:
@@ -193,6 +207,7 @@ services:
             replicas: 1
         environment:
             NODE_ENV: 'development'
+            <<: *media-env
             NODE_REDIS_URL: 'redis://cache:6379'
             # The `limits` instance: rate-limit counters and single-use claims, never evicted.
             NODE_RATE_LIMIT_REDIS_URL: 'redis://limits:6379'
@@ -252,6 +267,7 @@ services:
         restart: 'on-failure:5'
         environment:
             NODE_ENV: 'development'
+            <<: *media-env
             NODE_REDIS_URL: 'redis://cache:6379'
             NODE_RATE_LIMIT_REDIS_URL: 'redis://limits:6379'
             NODE_RABBITMQ_URL: 'amqp://guest:guest@queue:5672'
@@ -297,6 +313,7 @@ services:
         restart: 'on-failure:5'
         environment:
             NODE_ENV: 'development'
+            <<: *media-env
             NODE_REDIS_URL: 'redis://cache:6379'
             NODE_RATE_LIMIT_REDIS_URL: 'redis://limits:6379'
             NODE_RABBITMQ_URL: 'amqp://guest:guest@queue:5672'
@@ -332,6 +349,58 @@ services:
                 condition: service_started
 
     # Another container
+    # The media bucket: Garage, a single-node S3-compatible store, holding every promoted image.
+    # `--single-node --default-bucket` lays the cluster out and makes the `media` bucket and the
+    # one key (`GARAGE_DEFAULT_*`) on first start, so there is no init container. Its web endpoint
+    # (3902) is what `edge` serves `/images/*` from; the S3 API (3900) is what the app writes to.
+    # Nothing is published: the app and `edge` reach it by name, and the host never does.
+    # https://garagehq.deuxfleurs.fr/documentation/quick-start/
+    media:
+        logging: *container-logging
+        restart: unless-stopped
+        command: ['/garage', 'server', '--single-node', '--default-bucket']
+        environment:
+            # Development values: the throwaway store holds only what a seed and a test upload put there.
+            GARAGE_RPC_SECRET: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+            GARAGE_DEFAULT_BUCKET: 'media'
+            GARAGE_DEFAULT_ACCESS_KEY: 'GK0123456789abcdef01234567'
+            GARAGE_DEFAULT_SECRET_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+        volumes:
+            - ./docker/garage.toml:/etc/garage.toml:ro,Z
+            - media_volume:/var/lib/garage
+        # The image has no shell and no curl; `garage status` asks the running node over its own RPC.
+        healthcheck:
+            test: ['CMD', '/garage', 'status']
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 5s
+
+    # The development edge: Caddy on the API's published port. `/images/*` goes to `media`'s web
+    # endpoint, everything else to `app` (`docker/proxy/edge.dev.Caddyfile`). The frontend's
+    # `VITE_API_URL` is unchanged: `imageUrl` stays relative and resolves against this address.
+    # https://caddyserver.com/docs/caddyfile/directives/reverse_proxy
+    edge:
+        logging: *container-logging
+        image: docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+        restart: unless-stopped
+        depends_on:
+            - app
+            - media
+        command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+        environment:
+            # Where `app` listens inside the network; the Caddyfile reads it.
+            NODE_PORT: '${NODE_PORT:-3000}'
+        volumes:
+            # Read-only. `Z` relabels for SELinux, as the `app` bind mount does.
+            - ./docker/proxy/edge.dev.Caddyfile:/etc/caddy/Caddyfile:ro,Z
+        # HOST_IP:HOST_PORT:CONTAINER_PORT. Loopback by default: `db:bootstrap` seeds well-known
+        # credentials (`root@root.it` / `Demo-Admin1!` unless every `NODE_SEED_*_PASSWORD` is set) on
+        # every boot, and NODE_ENV is pinned to `development` — the one seeder gate this doesn't
+        # refuse. `NODE_HOST=0.0.0.0` (or a LAN IP) reaches it from another device.
+        ports:
+            - '${NODE_HOST:-127.0.0.1}:${NODE_PORT:-3000}:8080'
+
     database:
         logging: *container-logging
         # Same
@@ -835,6 +904,7 @@ services:
 # Volumes that will be used by the containers (and will persist unless removed manually)
 volumes:
     boilerplate_mongodb_volume:
+    media_volume:
     tempo_volume:
     rabbitmq_volume:
     prometheus_volume:

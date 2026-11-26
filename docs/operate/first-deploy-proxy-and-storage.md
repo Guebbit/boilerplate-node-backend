@@ -14,15 +14,15 @@ What differs from dev, how to put TLS in front, where uploads live, and the firs
 
 ## What's different from dev
 
-| Dev (`compose.override.yaml`)                       | Production (`compose.production.yaml`)                                                                                                   |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Source bind-mounted, `tsx` watches for changes      | Source baked into the image at build time                                                                                                |
-| API port published to `${NODE_HOST:-127.0.0.1}`     | API port published to `127.0.0.1` only                                                                                                   |
-| Full observability stack included                   | Only with the `monitoring` profile — see [Monitoring and alerts](./first-deploy-monitoring.md#monitoring-and-alerts)                     |
-| One app process, hot reloaded (`dev:docker`)        | The image runs `src/main.ts`: one process per container, always; scale with orchestrator replicas                                        |
-| Runs as whatever user starts compose                | Runs as the non-root `node` user inside the image, `read_only` root filesystem, all Linux capabilities dropped                           |
-| Mongo is a single-member replica set with no auth   | Mongo is a single-node replica set (`rs0`), a scoped `readWrite` app user behind a root account, both Redis instances require a password |
-| Uploads/storage/quarantine are host paths or absent | `uploads`, `storage` and `quarantine` are named volumes — `storage` also holds the outbound mail spool, so back it up                    |
+| Dev (`compose.override.yaml`)                           | Production (`compose.production.yaml`)                                                                                                   |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Source bind-mounted, `tsx` watches for changes          | Source baked into the image at build time                                                                                                |
+| API port published to `${NODE_HOST:-127.0.0.1}`         | API port published to `127.0.0.1` only                                                                                                   |
+| Full observability stack included                       | Only with the `monitoring` profile — see [Monitoring and alerts](./first-deploy-monitoring.md#monitoring-and-alerts)                     |
+| One app process, hot reloaded (`dev:docker`)            | The image runs `src/main.ts`: one process per container, always; scale with orchestrator replicas                                        |
+| Runs as whatever user starts compose                    | Runs as the non-root `node` user inside the image, `read_only` root filesystem, all Linux capabilities dropped                           |
+| Mongo is a single-member replica set with no auth       | Mongo is a single-node replica set (`rs0`), a scoped `readWrite` app user behind a root account, both Redis instances require a password |
+| Images in a throwaway `media` bucket, behind the `edge` | Images in the `media` bucket (`media-data` volume); `storage` and `quarantine` are named volumes — `storage` also holds the mail spool   |
 
 There is no in-container process fork, on purpose: scale with an orchestrator's replicas instead, so
 one thing decides how many processes are live, not two layers of process management fighting a
@@ -120,12 +120,32 @@ server {
 `docker/helpdesk-drill.sh` runs this same overwrite and the 403 rule in front of a real Zammad and checks
 both ([the drill](zammad.md#the-drill)).
 
-### 2 · Uploaded images do not outlive the container {#uploaded-images-do-not-outlive-the-container}
+### 2 · Uploaded images live in the media bucket {#uploaded-images-live-in-the-media-bucket}
 
-`imageStore` (`src/infrastructure/adapters/image-store.ts`) writes uploads to disk. The compose
-file mounts a named volume (`uploads:/app/public/images`) as the stopgap — without it, a redeploy
-loses every uploaded image. The volume still pins the deployment to one host, and two replicas do
-not share what they store. Where uploads live, and why: [Uploads and the host volume](./deployment-hardening.md#object-storage-for-uploads).
+`imageStore` (`src/infrastructure/adapters/image-store.ts`) keeps promoted images in the `media` bucket
+([Garage](./garage.md), the `bundled` profile), so a redeploy loses nothing and every replica sees the
+same files. Two things are the operator's:
+
+- **The key.** Garage reads its secret key from the environment only, so the client's `.env` carries
+  `MEDIA_SECRET_KEY` with the same content as `secrets/media_secret_key` (and `secrets/media_rpc_secret` is
+  any random string). [Secrets](./first-deploy.md#secrets) has the loop that creates both.
+- **The route.** Your proxy sends `/images/*` to the bucket's web port, see below.
+
+Where uploads live, and why: [Uploads and the media bucket](./deployment-hardening.md#object-storage-for-uploads).
+
+#### Serve images from the bucket {#serve-images-from-the-bucket}
+
+`imageUrl` is a relative `/images/<name>`, so the browser asks the API's own address. The bucket's web
+endpoint is published on `127.0.0.1:3074` (`MEDIA_WEB_PORT`); the proxy sends `/images/*` there, with the
+`Host` set to `media.web.garage` (the bucket is picked by it), and adds `Cross-Origin-Resource-Policy:
+cross-origin` and `X-Content-Type-Options: nosniff`, which Garage does not send. Only `GET` and `HEAD`
+go through. Both snippets are checked by `docker/observability/validate-configs.sh`:
+
+- nginx: `docker/proxy/media.nginx.conf`, included inside the `server { }` that proxies to the app;
+- Caddy: `docker/proxy/media.Caddyfile`, `import`ed inside the site block.
+
+Garage sends the `Content-Type` and `Cache-Control` the app stored, so the proxy adds nothing else. The
+development stack does the same with the `edge` Caddy (`docker/proxy/edge.dev.Caddyfile`).
 
 ### 3 · Backups {#backups}
 

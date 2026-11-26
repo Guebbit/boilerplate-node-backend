@@ -38,8 +38,18 @@ fi
 # repository never prune each other.
 BACKUP_HOST="${BACKUP_HOST:-${COMPOSE_PROJECT_NAME:-stack}}"
 
-# Where the app's durable files are mounted, read-only.
-UPLOADS_DIR="${BACKUP_UPLOADS_DIR:-/data/uploads}"
+# The media bucket (the promoted images). Empty endpoint = no bucket in this stack, nothing mirrored.
+# It is mirrored into a folder of its own volume, and that folder is what restic backs up: the
+# mirror is incremental, so a run copies only what changed, and the snapshot's path never moves.
+# Not the cache volume: restic never backs up its own cache directory.
+MEDIA_ENDPOINT="${BACKUP_MEDIA_ENDPOINT:-}"
+MEDIA_BUCKET="${BACKUP_MEDIA_BUCKET:-media}"
+MEDIA_REGION="${BACKUP_MEDIA_REGION:-garage}"
+MEDIA_ACCESS_KEY_ID="${BACKUP_MEDIA_ACCESS_KEY_ID:-}"
+MEDIA_SECRET_KEY_FILE="${BACKUP_MEDIA_SECRET_KEY_FILE:-/run/secrets/media_secret_key}"
+MEDIA_MIRROR_DIR="${BACKUP_MEDIA_MIRROR_DIR:-/media-mirror}"
+
+# Where the app's other durable files are mounted, read-only.
 MAIL_SPOOL_DIR="${BACKUP_MAIL_SPOOL_DIR:-/data/storage/mail-spool}"
 
 # Wait for a busy repository's lock instead of failing: a prune on the other side holds it briefly.
@@ -163,6 +173,22 @@ run_job() {
         heartbeat fail "$name failed (exit $code)"
     fi
     return "$code"
+}
+
+# Runs rclone against an S3-compatible server: `$1` endpoint, `$2` access key id, `$3` the file holding
+# the secret key, the rest goes to rclone verbatim (`s3_rclone ... sync :s3:media /dir`).
+# The remote is the on-the-fly `:s3:` form with its options in `RCLONE_S3_*`, so no config file holds
+# the secret and `ps` never shows it. `provider=Other` is any S3-compatible server, Garage included.
+# https://rclone.org/s3/#s3-provider  https://rclone.org/docs/#environment-variables
+s3_rclone() {
+    local endpoint="$1" key_id="$2" secret_file="$3"
+    shift 3
+    secret_from_file "$secret_file" "$secret_file" || return 1
+    (
+        export RCLONE_S3_PROVIDER=Other RCLONE_S3_ENDPOINT="$endpoint" RCLONE_S3_REGION="$MEDIA_REGION" \
+            RCLONE_S3_ACCESS_KEY_ID="$key_id" RCLONE_S3_SECRET_ACCESS_KEY="$SECRET_FROM_FILE" RCLONE_S3_ENV_AUTH=false
+        rclone "$@"
+    )
 }
 
 # Writes the mongodump/mongorestore config file holding the password, 0600, in a private temp

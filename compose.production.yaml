@@ -59,7 +59,7 @@ x-logging: &logging
 #   read_only        the image's own filesystem cannot be modified, so a write primitive gained
 #                    through a dependency has nowhere to drop a payload. Every path the app
 #                    legitimately writes is mounted per service below — the tmpfs at `/tmp` is
-#                    `noexec`; the named volumes (`uploads`, `storage`, `quarantine`) are not, since
+#                    `noexec`; the named volumes (`storage`, `quarantine`) are not, since
 #                    Docker mounts a named volume `exec` by default and this repo stays
 #                    provider-neutral rather than reaching for a driver-specific opt.
 #   cap_drop         these are node processes serving HTTP or running a scheduler: they bind
@@ -150,7 +150,8 @@ x-monitoring-hardening: &monitoring-hardening
 #                   and nowhere else. `cron` runs the app image with the app's keys, so it is not used.
 #   least privilege the database login is MongoDB's `backup` role (`docker/mongo-init.js`): it can
 #                   read what a dump needs and can neither write nor delete.
-#   read-only       the uploads and `storage` volumes are mounted `:ro`; there is no Docker socket.
+#   read-only       the `storage` volume is mounted `:ro`, and the media bucket is only read (rclone `sync`
+#                   from it, never to it); there is no Docker socket.
 #   the drill       `profiles: [restore-drill]`: `docker compose --profile restore-drill run --rm restore-drill`
 #                   restores the latest snapshot into a throwaway Mongo and compares the counts.
 #
@@ -174,6 +175,12 @@ x-backup-env: &backup-env
     # Zammad dumps are never kept longer than the erasure ledger: after a restore the ledger is how
     # erased accounts are re-applied (docs/operate/zammad.md#restore).
     BACKUP_HELPDESK_MAX_DAYS: '${NODE_ERASURE_LEDGER_RETENTION_DAYS:-220}'
+    # The media bucket the backup mirrors into restic (docker/backup/common.sh); the same key the app uses,
+    # whose secret is the `media_secret_key` file. Empty endpoint = no bucket in this stack.
+    BACKUP_MEDIA_ENDPOINT: '${NODE_MEDIA_S3_ENDPOINT:-http://media:3900}'
+    BACKUP_MEDIA_ACCESS_KEY_ID: '${MEDIA_ACCESS_KEY_ID:-GK6d6564696100000000000000}'
+    BACKUP_MEDIA_BUCKET: '${NODE_MEDIA_S3_BUCKET:-media}'
+    BACKUP_MEDIA_REGION: '${NODE_MEDIA_S3_REGION:-garage}'
 
 x-app-env: &app-env
     NODE_ENV: 'production'
@@ -199,6 +206,11 @@ x-app-env: &app-env
     NODE_RABBITMQ_URL: '${NODE_RABBITMQ_URL:-amqp://${RABBITMQ_USER:-guest}@queue:5672}'
     # Every service that runs this image dials Mongo, so every one gets this password.
     NODE_DB_PASSWORD_FILE: '/run/secrets/mongo_app_password'
+    # Images live in the `media` bucket, not on a volume: every replica and every worker reads and writes
+    # the same store. The key id is not a secret; its secret is the `media_secret_key` file (below).
+    NODE_MEDIA_DRIVER: 's3'
+    NODE_MEDIA_S3_ENDPOINT: '${NODE_MEDIA_S3_ENDPOINT:-http://media:3900}'
+    NODE_MEDIA_S3_ACCESS_KEY_ID: '${MEDIA_ACCESS_KEY_ID:-GK6d6564696100000000000000}'
 
 # The app's own keys and integration secrets, as `_FILE` variables — merged into `app`, `cron` and
 # `setup`, which all hold the same set of secret files (see the header). Each file is named in
@@ -220,6 +232,7 @@ x-app-key-env: &app-key-env
     NODE_ANTIBOT_TURNSTILE_SECRET_FILE: '/run/secrets/antibot_turnstile_secret'
     NODE_POSTHOG_PERSONAL_API_KEY_FILE: '/run/secrets/posthog_personal_api_key'
     NODE_ZAMMAD_API_TOKEN_FILE: '/run/secrets/zammad_api_token'
+    NODE_MEDIA_S3_SECRET_ACCESS_KEY_FILE: '/run/secrets/media_secret_key'
 
 # The queue, cache and limits clients: `app` and `cron` reach both Redis instances and RabbitMQ,
 # `setup` (indexes and the shop row, Mongo only) does not, and so is given no password.
@@ -250,6 +263,7 @@ x-service-secrets: &service-secrets
     - antibot_turnstile_secret
     - posthog_personal_api_key
     - zammad_api_token
+    - media_secret_key
 
 # ── HELPDESK, OFF BY DEFAULT ────────────────────────────────────────────────────────────────────
 # `profiles: [helpdesk]` starts a self-hosted Zammad next to the API: COMPOSE_PROFILES=bundled,helpdesk
@@ -400,12 +414,6 @@ services:
             - /tmp:mode=1777,size=256m,noexec,nosuid
 
         volumes:
-            # Uploaded images. WITHOUT this the container's own filesystem holds them and a
-            # redeploy loses every one. A named volume is the stopgap; it still pins the deployment
-            # to one host, and two replicas do not share it. The durable answer is an
-            # S3-compatible `ImageStore` backend — see `infrastructure/adapters/image-store.ts`.
-            - uploads:/app/public/images
-
             # `x-hardening`'s `read_only` makes `/app` immutable, so every path the app writes
             # needs a mount of its own. These two are NOT tmpfs, and the reason differs for each.
             #
@@ -498,13 +506,12 @@ services:
 
         volumes:
             - ./docker/crontab:/app/crontab:ro
-            # `reap:quarantine`, `reap:mail-spool` and `reap:orphaned-images` sweep directories
-            # `app` writes, and an account erasure run from here deletes the avatar file. So cron
-            # mounts the same three volumes. Without them the jobs walk an empty read-only path,
-            # report nothing to do every night, and an erased person's picture stays served.
+            # `reap:quarantine` and `reap:mail-spool` sweep directories `app` writes. So cron mounts the
+            # same two volumes. Without them the jobs walk an empty read-only path and report nothing to
+            # do every night. The images are in the bucket (`reap:orphaned-images` and an account
+            # erasure reach it by `NODE_MEDIA_S3_*`), not on a volume.
             - storage:/app/tmp/storage
             - quarantine:/app/tmp/quarantine
-            - uploads:/app/public/images
             # Same reasoning as `app`'s own mount — `scripts/ops/reap-*`/`sweep:*` connect to
             # Mongo too.
             - mongo-ca-dir:/ca-dir:ro
@@ -556,8 +563,8 @@ services:
     # with no coordination, so `docker compose up --scale worker=2` is the whole scaling story.
     # See docs/understand/rabbitmq.md#where-the-code-lives and docs/understand/scaling.md.
     #
-    # Same hardening, secrets and three volumes as `cron`, for a reason of its own: a mail job reads
-    # the spool and attachments from `storage`, an image job reads `quarantine` and writes `uploads`.
+    # Same hardening, secrets and two volumes as `cron`, for a reason of its own: a mail job reads
+    # the spool and attachments from `storage`, an image job reads `quarantine` and writes the bucket.
     # Without the volumes every such job fails and retries to the dead-letter queue.
     #
     # No port is published. The process listens on `NODE_WORKER_PORT` (its own, so it never meets
@@ -587,7 +594,6 @@ services:
         volumes:
             - storage:/app/tmp/storage
             - quarantine:/app/tmp/quarantine
-            - uploads:/app/public/images
             - mongo-ca-dir:/ca-dir:ro
         # Liveness, like `app`'s: the process answers, never a dependency.
         healthcheck:
@@ -652,7 +658,6 @@ services:
         volumes:
             - storage:/app/tmp/storage
             - quarantine:/app/tmp/quarantine
-            - uploads:/app/public/images
             - mongo-ca-dir:/ca-dir:ro
         # Liveness, like `app`'s: the process answers, never a dependency.
         healthcheck:
@@ -684,7 +689,8 @@ services:
                 condition: service_completed_successfully
 
     # Runs once, then exits: `db:sync` reconciles the index set, `access:bootstrap` upserts the one
-    # shop and the preset roles. `app`/`cron` both wait on this finishing successfully before they
+    # shop and the preset roles, `db:sync-media` switches the media bucket's website on and carries the
+    # fixture images into it. `app`/`cron` both wait on this finishing successfully before they
     # start — the Compose-native form of an orchestrator's initContainer/one-off Job, a shape that
     # carries over unchanged to a Kubernetes deployment of the same image.
     #
@@ -717,11 +723,12 @@ services:
             - antibot_turnstile_secret
             - posthog_personal_api_key
             - zammad_api_token
+            - media_secret_key
         environment:
             <<: [*app-env, *app-key-env]
             # See `cron`'s own comment: a dedicated var sidesteps podman-compose 1.6's suffix bug.
             NODE_SERVICE_NAME: '${NODE_SETUP_SERVICE_NAME:-api-setup}'
-        # Writes to Mongo and nothing else, so it needs no volume beyond the CA cert below — but
+        # Writes to Mongo and the media bucket, so it needs no volume beyond the CA cert below — but
         # there is no reason for a one-shot bootstrap to hold capabilities either.
         <<: *hardening
 
@@ -733,7 +740,7 @@ services:
             [
                 'sh',
                 '-c',
-                'node --import tsx scripts/db/sync-indexes.ts && node --import tsx scripts/db/bootstrap-access.ts'
+                'node --import tsx scripts/db/sync-indexes.ts && node --import tsx scripts/db/bootstrap-access.ts && node --import tsx scripts/db/sync-media.ts'
             ]
         # A one-shot job: its exit code is the signal, which `depends_on: service_completed_successfully`
         # already reads. It declares no healthcheck, and the image carries none.
@@ -744,6 +751,52 @@ services:
             mongo-rs-init:
                 condition: service_completed_successfully
                 required: false
+            media:
+                condition: service_healthy
+                required: false
+
+    # The media bucket: Garage (AGPL-3.0, docs/operate/garage.md), a single-node S3-compatible store,
+    # holding every promoted image. Started with `bundled`, like `database`; a deployment on a managed
+    # bucket leaves the profile off, sets `NODE_MEDIA_S3_*` and drops this service.
+    # `--single-node --default-bucket` lays the cluster out and creates the `media` bucket and its one
+    # key on first start; `setup` then switches the bucket's website on and carries the fixture images in.
+    #
+    # The two ports: the S3 API (3900) is reached by the app, the workers and `backup` over the compose
+    # network only; the web endpoint (3902) is what the operator's proxy serves `/images/*` from, so it
+    # is published on loopback and nowhere else (docker/proxy/media.nginx.conf, media.Caddyfile).
+    #
+    # Read-only root; the data directory is the one volume. `GARAGE_RPC_SECRET_FILE` is a secret file;
+    # the key's secret is not: Garage reads `GARAGE_DEFAULT_SECRET_KEY` from the environment only, so it
+    # comes from the client's `.env` as `MEDIA_SECRET_KEY` and must equal the `media_secret_key` file.
+    # https://garagehq.deuxfleurs.fr/documentation/reference-manual/configuration/
+    media:
+        logging: *logging
+        networks: [default]
+        restart: unless-stopped
+        profiles: [bundled]
+        <<: *hardening
+        command: ['/garage', 'server', '--single-node', '--default-bucket']
+        secrets:
+            - media_rpc_secret
+        environment:
+            GARAGE_RPC_SECRET_FILE: '/run/secrets/media_rpc_secret'
+            # The secret files are mode 0644 here, as every other service reads them.
+            GARAGE_ALLOW_WORLD_READABLE_SECRETS: 'true'
+            GARAGE_DEFAULT_BUCKET: 'media'
+            GARAGE_DEFAULT_ACCESS_KEY: '${MEDIA_ACCESS_KEY_ID:-GK6d6564696100000000000000}'
+            GARAGE_DEFAULT_SECRET_KEY: '${MEDIA_SECRET_KEY:?set MEDIA_SECRET_KEY in the client .env to the content of secrets/media_secret_key}'
+        volumes:
+            - ./docker/garage.toml:/etc/garage.toml:ro
+            - media-data:/var/lib/garage
+        ports:
+            - '127.0.0.1:${MEDIA_WEB_PORT:-3074}:3902'
+        # The image has no shell and no curl; `garage status` asks the running node over its own RPC.
+        healthcheck:
+            test: ['CMD', '/garage', 'status']
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 5s
 
     database:
         logging: *logging
@@ -1049,9 +1102,11 @@ services:
             - backup_heartbeat_token
             # Read only to dump Zammad's database; it never starts a dump while the profile is off.
             - zammad_postgres_password
+            # To read the media bucket.
+            - media_secret_key
         volumes:
             # Read-only: a compromised backup container can read the files, never change them.
-            - uploads:/data/uploads:ro
+            # The images are not here: `backup.sh` mirrors the media bucket into the cache volume first.
             # The whole volume is mounted; only `mail-spool/` is backed up (the PDFs are regenerable).
             - storage:/data/storage:ro
             # Zammad's attachments when it stores them on disk. Empty without the helpdesk profile.
@@ -1059,6 +1114,9 @@ services:
             - mongo-ca-dir:/ca-dir:ro
             # restic's cache: makes `forget`/`check` fast. Losing it costs time, never data.
             - backup-cache:/cache
+            # The media bucket, mirrored here by `rclone sync` before each files snapshot. Writable, and a volume of
+            # its own: restic never backs up its own cache directory. Losing it costs a full download, never data.
+            - backup-media:/media-mirror
             # A repository on a local disk: `BACKUP_REPOSITORY=/repo`. Unused for a remote one.
             # Bind a host path here in an override file to put the repository on another disk.
             - backup-repo:/repo
@@ -1093,6 +1151,37 @@ services:
             timeout: 5s
             retries: 20
 
+    # The restore drill's throwaway bucket: a Garage on a tmpfs with its own throwaway key, no published
+    # port, gone when the drill ends. The restored media mirror is loaded into it and compared
+    # (`restore_media` in docker/backup/restore-drill.sh). It shares nothing with the live `media`.
+    # The image is `media`'s (compose.yaml); this service cannot move to the base file, where
+    # development would start it.
+    restore-drill-media:
+        logging: *logging
+        networks: [default]
+        image: docker.io/dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5
+        profiles: [restore-drill]
+        <<: *hardening
+        command: ['/garage', 'server', '--single-node', '--default-bucket']
+        # The live cluster's RPC secret is only a cluster-internal handshake key; this node is a cluster of its own.
+        secrets:
+            - media_rpc_secret
+        environment:
+            GARAGE_RPC_SECRET_FILE: '/run/secrets/media_rpc_secret'
+            GARAGE_ALLOW_WORLD_READABLE_SECRETS: 'true'
+            GARAGE_DEFAULT_BUCKET: 'media'
+            GARAGE_DEFAULT_ACCESS_KEY: 'GK64726c6c000000000000000a'
+            GARAGE_DEFAULT_SECRET_KEY: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'
+        volumes:
+            - ./docker/garage.toml:/etc/garage.toml:ro
+        tmpfs:
+            - /var/lib/garage:size=2g
+        healthcheck:
+            test: ['CMD', '/garage', 'status']
+            interval: 5s
+            timeout: 5s
+            retries: 20
+
     # The drill itself: restore the latest snapshot into `restore-drill-db`, compare the counts,
     # restore the files, check a slice of the repository, print how long it took.
     #   docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" \
@@ -1113,13 +1202,20 @@ services:
             DRILL_MONGO_HOST: restore-drill-db
             DRILL_HELPDESK_HOST: restore-drill-helpdesk-db
             DRILL_CHECK_SUBSET: '${DRILL_CHECK_SUBSET:-10%}'
+            # The drill loads the images into its own throwaway bucket, which has the bucket and region of
+            # Garage's defaults whatever the live one is called (`NODE_MEDIA_S3_*` may name a hosted bucket).
+            BACKUP_MEDIA_BUCKET: 'media'
+            BACKUP_MEDIA_REGION: 'garage'
             DRILL_RESTORE_FILES: '${DRILL_RESTORE_FILES:-true}'
+            DRILL_MEDIA_ENDPOINT: 'http://restore-drill-media:3900'
+            DRILL_MEDIA_ACCESS_KEY_ID: 'GK64726c6c000000000000000a'
+            DRILL_MEDIA_SECRET_KEY: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'
         secrets:
             - restic_password
             - restic_repository_env
         tmpfs:
             - /tmp:mode=1777,size=256m,noexec,nosuid
-            # Where the files snapshot is restored to verify it; sized for the uploads, raise it.
+            # Where the files snapshot is restored to verify it; sized for the media mirror, raise it.
             - /restore:mode=1777,size=1g,noexec,nosuid
         volumes:
             - backup-cache:/cache
@@ -1128,6 +1224,8 @@ services:
             restore-drill-db:
                 condition: service_healthy
             restore-drill-helpdesk-db:
+                condition: service_healthy
+            restore-drill-media:
                 condition: service_healthy
         healthcheck:
             disable: true
@@ -1522,6 +1620,10 @@ secrets:
         file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/backup_heartbeat_token
     zammad_api_token:
         file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/zammad_api_token
+    media_rpc_secret:
+        file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/media_rpc_secret
+    media_secret_key:
+        file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/media_secret_key
     zammad_postgres_password:
         file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/zammad_postgres_password
     zammad_postgres_superuser_password:
@@ -1542,7 +1644,9 @@ volumes:
     # The backup profile's: restic's cache, and a repository on a local disk.
     backup-cache:
     backup-repo:
-    uploads:
+    backup-media:
+    # The media bucket's data and metadata: the images, once promoted.
+    media-data:
     # Both exist because `app` runs with a read-only root — see `app`'s own `volumes:` for why
     # neither may be a tmpfs.
     storage:

@@ -85,7 +85,7 @@ flowchart LR
         redis["redis_password"]
         limits_file["limits_password"]
         rabbit["rabbitmq_password"]
-        keys["token_access, token_refresh,<br/>totp / pii / webhook keys,<br/>pseudonym_key, metrics_token,<br/>device_cookie_secret"]
+        keys["token_access, token_refresh,<br/>totp / pii / webhook keys,<br/>pseudonym_key, metrics_token,<br/>device_cookie_secret, media_secret_key"]
         integrations["integration secrets:<br/>payment_webhook_secret, oauth_*,<br/>antibot_*, posthog_personal_api_key"]
         smtp["smtp_password"]
         alerts["alert_webhook_url, alert_heartbeat_token,<br/>alert_ntfy_*, alert_telegram_bot_token,<br/>alert_pushover_*"]
@@ -129,6 +129,7 @@ for name in mongo_root_password mongo_app_password mongo_backup_password restic_
             redis_password limits_password rabbitmq_password \
             token_access token_refresh totp_encryption_key pii_encryption_key \
             webhook_secret_encryption_key pseudonym_key metrics_token device_cookie_secret \
+            media_secret_key media_rpc_secret \
             zammad_postgres_password zammad_postgres_superuser_password; do
   openssl rand -hex 32 > "clients/acme/secrets/$name"
   chmod 0644 "clients/acme/secrets/$name"
@@ -150,6 +151,10 @@ done
   stack needs the file even with the `backup` profile off. `restic_password` encrypts the repository: keep
   a copy off the host. The `backup` profile also mounts `restic_repository_env` (the repository's own
   login as `NAME=value` lines; create it empty with `: > clients/acme/secrets/restic_repository_env`).
+- **Media:** `media_secret_key` is the secret key of the image bucket's one key: the app, the workers and the
+  backup read it as a file. Garage reads its own copy from the environment only, so put the same content in the
+  client's `.env` as `MEDIA_SECRET_KEY=` (`.env-example`); a missing value stops compose before anything starts.
+  `media_rpc_secret` is Garage's cluster-internal handshake key, any random string ([Garage](garage.md)).
 - **Helpdesk:** `zammad_postgres_password` is the login of the role Zammad connects to its own database as, and
   `zammad_postgres_superuser_password` the bootstrap superuser's (the `helpdesk` profile, [Zammad](zammad.md));
   compose needs both files whether or not the profile runs, and generated values are right either way. `zammad_api_token` is the integration user's token the API sends to Zammad; leave it empty
@@ -250,7 +255,7 @@ systemctl --user enable --now podman-restart.service # at boot, start every cont
 ```
 
 Check it once on staging: reboot the VM, then `ps` from [Check it worked](#check-it-worked). Uploaded
-images survive too: they are on a named volume. Docker needs none of this; its daemon restarts them.
+images survive too: they are in the `media` bucket, on a named volume. Docker needs none of this; its daemon restarts them.
 
 ## The first admin
 
@@ -274,7 +279,7 @@ The API listens on loopback; TLS goes in front: [Proxy, uploads and backups](./f
 
 ## Uploaded images do not outlive the container
 
-Mount a volume or lose uploads on redeploy: [Proxy, uploads and backups](./first-deploy-proxy-and-storage.md#uploaded-images-do-not-outlive-the-container).
+Mount a volume or lose uploads on redeploy: [Proxy, uploads and backups](./first-deploy-proxy-and-storage.md#uploaded-images-live-in-the-media-bucket).
 
 ## Backups
 

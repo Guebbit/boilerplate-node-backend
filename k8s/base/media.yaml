@@ -1,0 +1,117 @@
+# The media bucket: Garage, a single-node S3-compatible store holding every promoted image. The app,
+# the workers and the cron pods write to it on the S3 port (3900); the Gateway reads `/images/*` from
+# its web port (3902), so images no longer sit on the `data` claim and any number of replicas share them.
+# Compose's `media` service is the same thing (compose.production.yaml).
+#
+# `--single-node --default-bucket` lays the cluster out and creates the `media` bucket and its one key
+# on first start, so there is no init Job here; `setup` then switches the bucket's website on and
+# carries the fixture images in (`scripts/db/sync-media.ts`).
+# https://garagehq.deuxfleurs.fr/documentation/reference-manual/configuration/
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+    name: media
+    labels:
+        app.kubernetes.io/name: media
+spec:
+    serviceName: media
+    replicas: 1
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: media
+    template:
+        metadata:
+            labels:
+                app.kubernetes.io/name: media
+        spec:
+            automountServiceAccountToken: false
+            # The image is a single static binary with no user of its own; 1000 matches the app's `node`
+            # uid, and `fsGroup` makes the claim writable by it.
+            securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                runAsGroup: 1000
+                fsGroup: 1000
+                seccompProfile:
+                    type: RuntimeDefault
+            containers:
+                - name: garage
+                  image: docker.io/dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5
+                  args: [/garage, server, --single-node, --default-bucket]
+                  env:
+                      - name: GARAGE_DEFAULT_BUCKET
+                        value: media
+                      # The key id is not a secret; app.env names the same one.
+                      - name: GARAGE_DEFAULT_ACCESS_KEY
+                        value: GK6d6564696100000000000000
+                      # Garage takes these two as values only (no `_FILE` form), so they come from the
+                      # Secret by reference: the manifest names the key, never the value.
+                      - name: GARAGE_DEFAULT_SECRET_KEY
+                        valueFrom:
+                            secretKeyRef:
+                                name: app-secrets
+                                key: media_secret_key
+                      # The cluster-internal handshake key: only this pod needs it, so it has a Secret of its own.
+                      - name: GARAGE_RPC_SECRET
+                        valueFrom:
+                            secretKeyRef:
+                                name: media-secrets
+                                key: rpc_secret
+                  securityContext:
+                      readOnlyRootFilesystem: true
+                      allowPrivilegeEscalation: false
+                      capabilities:
+                          drop: [ALL]
+                  ports:
+                      - name: s3
+                        containerPort: 3900
+                      - name: web
+                        containerPort: 3902
+                  resources:
+                      requests:
+                          cpu: 50m
+                          memory: 128Mi
+                      limits:
+                          memory: 512Mi
+                  # The image has no shell and no curl: `garage status` asks the node over its own RPC.
+                  readinessProbe:
+                      exec:
+                          command: [/garage, status]
+                      periodSeconds: 5
+                      timeoutSeconds: 5
+                  volumeMounts:
+                      - name: config
+                        mountPath: /etc/garage.toml
+                        subPath: garage.toml
+                        readOnly: true
+                      - name: data
+                        mountPath: /var/lib/garage
+            volumes:
+                - name: config
+                  configMap:
+                      name: garage-config
+    volumeClaimTemplates:
+        - metadata:
+              name: data
+          spec:
+              accessModes: [ReadWriteOnce]
+              resources:
+                  requests:
+                      storage: 2Gi
+---
+# The S3 API (what the app writes to) and the web endpoint (what the Gateway serves `/images/*` from).
+apiVersion: v1
+kind: Service
+metadata:
+    name: media
+spec:
+    type: ClusterIP
+    selector:
+        app.kubernetes.io/name: media
+    ports:
+        - name: s3
+          port: 3900
+          targetPort: s3
+        - name: web
+          port: 3902
+          targetPort: web

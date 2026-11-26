@@ -323,6 +323,25 @@ flowchart LR
 The antibot run keeps `scenario:apply:reset` as its reset: its backend boots with a login budget of 6,
 which the build inside the process could not run under.
 
+### The s3 rig
+
+The live run keeps images on the local driver: the backend runs on the host, with no bucket and no edge. The
+compose stack's image path (Garage, then the edge on the API's port) has its own proof, and
+`docker/e2e-media-rig.sh` runs the frontend's image specs against that same path:
+
+```sh
+bash docker/e2e-media-rig.sh     # the five image specs; E2E_SPEC=<glob> picks others
+```
+
+It starts Garage, carries the fixture images in (`db:sync-media`), puts `docker/proxy/edge.dev.Caddyfile` on
+`127.0.0.1:3000` and the backend (`e2e:live`, `NODE_MEDIA_DRIVER=s3`, plus the two workers) on `3001`. The
+frontend's reset goes through the edge too. Before the specs it checks that a seed image comes through the
+edge byte for byte and from the bucket, and that the host's LAN address refuses the edge.
+
+Use it when a change touches the image store, the edge, the bucket or an image URL. It takes the live
+stack's ports, so run it alone. Its containers are `boilerplate-e2e-*`, labelled `crew=boilerplate`, and
+removed on exit.
+
 ## What it deliberately is not
 
 - **Not the full stack.** Cache and queue run `disabled`, so invalidation behaviour and the queue-backed email/PDF paths are not exercised. That is the live profile's job — the frontend's `test:e2e:live` against `compose:restart`, which its CI requires on every PR. [The live entry](#the-live-entry) is how it resets.
