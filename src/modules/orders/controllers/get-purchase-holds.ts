@@ -6,15 +6,17 @@
  */
 
 import { z } from 'zod';
+import { ListPurchaseHoldsQueryParams } from '@api/schemas.zod';
 import { optionalBooleanSchema, pageSchema, pageSizeSchema } from '@infrastructure/http/schemas';
 import { createSearchController } from '@infrastructure/surfaces/create-search-controller';
 import { orderService } from '../services';
 
 /**
- * The list's query: page and page size, and the two `true`-only filters. There is no "not held"
- * list, so `false` is a 422. Absent stays absent: `normalizePagination` owns the defaults.
+ * The list's query, extending the generated strict schema so an unknown key is a 422: page and
+ * page size, and the two `true`-only filters. There is no "not held" list, so `false` is a 422.
+ * Absent stays absent: `normalizePagination` owns the defaults.
  */
-const purchaseHoldsQuerySchema = z.object({
+const purchaseHoldsQuerySchema = ListPurchaseHoldsQueryParams.extend({
     page: pageSchema,
     pageSize: pageSizeSchema,
     held: optionalBooleanSchema.pipe(z.literal(true).optional()),

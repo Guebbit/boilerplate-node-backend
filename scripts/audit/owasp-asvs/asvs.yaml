@@ -1959,7 +1959,11 @@ rules:
       section: 'Secure Coding and Architecture Documentation'
       applies_when: null
       rule: 'Verify that application documentation defines risk based remediation time frames for 3rd party component versions with vulnerabilities and for updating libraries in general, to minimize the risk from these components.'
-      evidence: [docs/understand/defences/supply-chain.md#keeping-this-true]
+      evidence:
+          [
+              docs/build/dependency-vetting.md#remediation-time-frames,
+              docs/operate/deploy-and-rollback.md#remediation-windows
+          ]
     - id: asvs-15-1-2
       req: 15.1.2
       level: 2
@@ -1982,8 +1986,8 @@ rules:
       rule: 'Verify that the application only contains components which have not breached the documented update and remediation time frames.'
       evidence:
           [
-              docs/understand/defences/supply-chain.md#the-package-itself,
-              docs/understand/defences/supply-chain.md#the-build-and-the-image
+              docs/build/dependency-vetting.md#remediation-time-frames,
+              docs/understand/defences/supply-chain.md#keeping-this-true
           ]
     - id: asvs-15-2-2
       req: 15.2.2

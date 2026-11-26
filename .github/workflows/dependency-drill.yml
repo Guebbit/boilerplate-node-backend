@@ -1,6 +1,6 @@
 name: Dependency drill
 
-# Stops the database, the cache and the broker one at a time on the real production compose file and
+# Stops the database, the cache, the broker and the rate-limit Redis one at a time on the real production compose file and
 # checks what the app does: `/readyz`, a read and a write inside the 5 s limit, a mail queued meanwhile
 # held and then delivered. The same script runs on a laptop: `npm run dependency:drill`.
 # docs/operate/dependency-drill.md

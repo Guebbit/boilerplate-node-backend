@@ -196,6 +196,26 @@ the first two on 2026-11-25.
 A pin is the version plus the sha256, bumped together after reading the release's notes. Neither CI binary is a
 Dependabot-watched action, so both are in the weekly `pending-updates` issue (next section).
 
+## Remediation time frames {#remediation-time-frames}
+
+How long a known-vulnerable dependency of this repository may stay in the lockfile. The clock starts when a
+fix is **installable**, not when the advisory is published: a fix younger than `min-release-age` in `.npmrc`
+(7 days) is not installable yet, so a critical or high fix may be installed with
+`npm install <pkg> --min-release-age=0`. Nothing else overrides that setting.
+
+| Severity       | Fixed within                            | How                                                                         |
+| -------------- | --------------------------------------- | --------------------------------------------------------------------------- |
+| critical, high | 7 days of the fix being installable     | `--min-release-age=0` allowed for this one case                             |
+| moderate       | 30 days                                 | the normal install                                                          |
+| low            | 90 days                                 | the normal install                                                          |
+| no fix exists  | a written exception with an expiry date | like Grype's `known-until`: the entry names the advisory, why, and the date |
+
+- Severity is the advisory's own (`npm audit`, GitHub). GitHub's "moderate" is the "medium" of the
+  [deployer's windows](../operate/deploy-and-rollback.md#remediation-windows).
+- General updates, with no advisory, ride the weekly `pending-updates` issue ([below](#pending-updates)).
+  There is no quarterly review and no KEV feed.
+- A component past its window is a finding: it is fixed or it gets the written exception.
+
 ## Pending updates
 
 Dependabot moves a package or an image tag. It does not see a version written in an `ARG`, an `env:` entry

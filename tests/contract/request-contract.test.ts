@@ -257,15 +257,6 @@ describe('invalid query parameters (contract-derived)', () => {
         }
     );
 
-    /**
-     * Routes that answer a stray query parameter with a success until their card is decided:
-     * the `F-252-<n>` id each. Each is pinned at 200 instead of 422, and keeps its control.
-     */
-    const ACCEPTS_STRAY_QUERY: Record<string, string> = {
-        // F-252-1: the list answers 200 to `bogus=1` although it parses its own query schema.
-        'GET /purchase-holds': 'F-252-1'
-    };
-
     /** Every operation the deployed modules declare: a `demo:remove` checkout lacks some reads. */
     const OPERATION_KEYS = new Set(
         listOperations().map((operation) => `${operation.method.toUpperCase()} ${operation.path}`)
@@ -280,19 +271,11 @@ describe('invalid query parameters (contract-derived)', () => {
     describe.each(Object.keys(QUERY_FIXTURES).filter((key) => OPERATION_KEYS.has(key)))(
         '%s',
         (key) => {
-            // An excluded route is pinned at 200, so fixing it fails this test and forces its entry out.
-            if (key in ACCEPTS_STRAY_QUERY)
-                it(`still answers a stray parameter with 200 until ${ACCEPTS_STRAY_QUERY[key]} is decided`, async () => {
-                    const response = await QUERY_FIXTURES[key]!.request('bogus=1');
+            it('refuses an undeclared query parameter with 422', async () => {
+                const response = await QUERY_FIXTURES[key]!.request('bogus=1');
 
-                    expect(response.status).toBe(200);
-                });
-            else
-                it('refuses an undeclared query parameter with 422', async () => {
-                    const response = await QUERY_FIXTURES[key]!.request('bogus=1');
-
-                    expect(response.status).toBe(422);
-                });
+                expect(response.status).toBe(422);
+            });
 
             it('does not refuse the same request without it', async () => {
                 const response = await QUERY_FIXTURES[key]!.request('');
@@ -343,6 +326,7 @@ const STRICT_2XX = new Set([
         'cancelOrderById',
         'correctOrderBillingAddress',
         'createOrder',
+        'placePurchaseHold',
         'replaceOrderById',
         'searchOrders',
         'updateOrderById'

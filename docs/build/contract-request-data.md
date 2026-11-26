@@ -157,6 +157,7 @@ A templated path needs rows for `{id}` to name, or a handler never gets past its
 - **No path, every row.** A sweep that must not prove less than the whole surface calls `seedWorld(owner)`: both fuzz files do, because a fuzzed body draws its ids from the world and a list read should answer something, not an empty page. The sweeps that scope by path are the request-contract walk, the soft-delete restore walk, `malformed-ids` and `method-not-allowed`.
 - **The parameter's name beats the URL's prefix.** `{productId}` under `/orders/` is a product, so `buildUrl` asks for an exact `parameters` match before it tries a prefix.
 - **Each module ships its own.** `src/modules/<module>/tests/spec-world.ts`, found from disk: the module owns the row it seeds, and a removed module takes its seeder along.
+- **A 404 or 409 is covered elsewhere.** An operation that answers 404 or 409 in the sweep (a lookup with no row to find, a state that needs setting up) is covered by its module's 2xx tests; the sweep proves only the schema check for it.
 
 ## Real findings, left as findings
 

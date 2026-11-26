@@ -262,9 +262,6 @@ client for.
 None outstanding between `openapi.yaml` and the declarations: `tests/contract/request-sources.test.ts`
 keeps them in step.
 
-One route breaks the unknown-query rule: `GET /purchase-holds` answers 200 to a stray parameter
-(F-252-1, pinned in `tests/contract/request-contract.test.ts`).
-
 What remains is a granularity, not a discrepancy. The comparison is per controller against the union
 of its routes, so a source declared on one route it serves excuses that source on all of them. The
 delete controller is shared by the `{id}` and `/hard` forms, so the `hardDelete`
