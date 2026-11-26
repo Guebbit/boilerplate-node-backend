@@ -5,12 +5,14 @@
  *
  * Checks:      the cited page is tracked, and a `#anchor` is a heading of that page.
  * Does not:    judge wording, coverage or how many citations exist.
- * Skips:       a URL, a `../`-relative path and a peer repo's `<dir>/docs/…` (the lookbehind).
+ * Skips:       a URL, a `../`-relative path, a peer repo's `<dir>/docs/…` (the lookbehind) and a page
+ *              the `ALLOWED` list of `repo-references.ts` names (one a tier branch does not carry).
  */
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { slugify } from '@mdit-vue/shared';
+import { allowed } from './repo-references';
 
 /**
  * A page's heading slugs, VitePress's own way: its `slugify` (`@mdit-vue/shared`) over the
@@ -122,7 +124,8 @@ export const deadCodeCitations = (root: string, files: string[]): string[] => {
             const anchor = cited.replace(/[.:!?]+$/, '');
             const known =
                 pages.has(page) && (!anchor || slugsOf(page).has(decodeURIComponent(anchor)));
-            if (!known) dead.push(`${file}: ${anchor ? `${page}#${anchor}` : page}`);
+            if (!known && !allowed(page))
+                dead.push(`${file}: ${anchor ? `${page}#${anchor}` : page}`);
         }
     }
 

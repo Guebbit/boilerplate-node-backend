@@ -57,6 +57,15 @@ describe('deadCodeCitations', () => {
         ]);
     });
 
+    it('accepts a page the ALLOWED list names, though the tree does not carry it', async () => {
+        const files = await track({
+            'docs/modules/start.md': '# start\n',
+            'CLAUDE.md': 'See docs/.vitepress/cache/deps.md for the list.\n'
+        });
+
+        expect(deadCodeCitations(root, files)).toEqual([]);
+    });
+
     it('reports a page that is not tracked, in contract YAML too', async () => {
         const files = await track({
             'docs/modules/orders.md': '# orders\n',
