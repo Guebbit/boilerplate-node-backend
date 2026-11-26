@@ -1,4 +1,3 @@
-// requires-module: tasks
 /**
  * @module
  * A rolling restart behind a load balancer: every copy stopped and started in turn while traffic
@@ -15,6 +14,7 @@ import http from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { retryUntil } from '@tests/eventually';
 import { call, jsonHeaders, signUpAndLogIn } from './support/client';
+import { runSupportProcess } from './support/run-process';
 import { BOOT_TIMEOUT_MS, withReplicas, type Copy, type Replicas } from './support/copies';
 
 /** Copies behind the proxy. */
@@ -38,12 +38,8 @@ const LOADERS = 4;
 /** Pause between one loader's requests. */
 const LOADER_PAUSE_MS = 20;
 
-/** A contact-form body the contract accepts: the write the slow request carries. */
-const CONTACT = JSON.stringify({
-    email: 'visitor@example.com',
-    subject: 'Hello',
-    message: 'A question'
-});
+/** An example body the contract accepts: the write the slow request carries. */
+const EXAMPLE = JSON.stringify({ title: 'Slow', body: 'Sent in two halves during a restart' });
 
 /** What the steady traffic saw, and the handle to stop it. */
 interface Traffic {
@@ -101,10 +97,10 @@ const startSlowPost = (port: number, bearer: string) => {
     const request = http.request({
         host: '127.0.0.1',
         port,
-        path: '/tasks',
+        path: '/examples',
         method: 'POST',
         agent: false,
-        headers: { ...jsonHeaders(bearer), 'content-length': Buffer.byteLength(CONTACT) }
+        headers: { ...jsonHeaders(bearer), 'content-length': Buffer.byteLength(EXAMPLE) }
     });
     const status = new Promise<number>((resolve, reject) => {
         request.on('response', (response) => {
@@ -113,12 +109,12 @@ const startSlowPost = (port: number, bearer: string) => {
         });
         request.on('error', reject);
     });
-    const half = Math.floor(CONTACT.length / 2);
-    request.write(CONTACT.slice(0, half));
+    const half = Math.floor(EXAMPLE.length / 2);
+    request.write(EXAMPLE.slice(0, half));
     return {
         status,
         finish: () => {
-            request.end(CONTACT.slice(half));
+            request.end(EXAMPLE.slice(half));
         }
     };
 };
@@ -175,6 +171,15 @@ describe('a rolling restart', () => {
             (replicas) => {
                 const base = `http://127.0.0.1:${String(replicas.proxy.port)}`;
                 return signUpAndLogIn(base, 'rolling-user').then(async ({ bearer }) => {
+                    // Examples are staff-authored: sign-up makes a customer, so the account is promoted in the stores.
+                    const me = await call(base, '/account', { headers: jsonHeaders(bearer) });
+                    // Narrowing: the account contract answers its own `id`.
+                    const { id } = me.body as { id: string };
+                    await runSupportProcess(
+                        replicas.environment,
+                        'tests/replicas/support/grant-role.ts',
+                        [id, 'support']
+                    );
                     const traffic = startTraffic(base);
                     const slowStatuses: number[] = [];
                     // One copy after another: never two out at once.
@@ -191,7 +196,7 @@ describe('a rolling restart', () => {
                     expect(traffic.errors).toEqual([]);
                     expect(traffic.statuses.filter((status) => status !== 200)).toEqual([]);
                     // The slow request on each stopping copy ended with its 2xx, not a cut socket.
-                    expect(slowStatuses).toEqual(replicas.copies.map(() => 202));
+                    expect(slowStatuses).toEqual(replicas.copies.map(() => 201));
                     // The controls: the load really ran, and every copy, restarted ones included, served it.
                     expect(traffic.statuses.length).toBeGreaterThan(100);
                     expect(replicas.proxy.servedBy().size).toBe(COPIES);
