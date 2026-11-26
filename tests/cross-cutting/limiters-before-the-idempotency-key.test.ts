@@ -113,10 +113,13 @@ const keyParity = everyMountedRoute().map(({ method, path: routePath, guards }) 
 });
 
 describe('the Idempotency-Key header and the middleware agree', () => {
-    it('sees operations declaring each header, and routes mounting a key', () => {
-        // A vacuous pass would read as green: each side of the pairing must have members.
+    it('sees the optional header declared and mounted, and the required one declared where mounted', () => {
+        // A vacuous pass would read as green: the optional pairing must have members.
         expect(keyParity.some((row) => row.optionalRef)).toBe(true);
-        expect(keyParity.some((row) => row.requiredRef)).toBe(true);
+        // The required header is declared exactly where a non-optional key is mounted (none on core).
+        expect(keyParity.some((row) => row.requiredRef)).toBe(
+            keyParity.some((row) => row.anyMounted && !row.optionalMounted)
+        );
         expect(keyParity.some((row) => row.optionalMounted)).toBe(true);
     });
 
