@@ -16,6 +16,21 @@ backup-server
 # IDE
 .idea
 
+# Other sessions' git worktrees: whole checkouts with their own node_modules (gigabytes), created and
+# removed while a build runs, so `COPY . .` fails on one that vanished mid-copy.
+.claude/worktrees
+
+# Local working files nothing in the image reads: plans and handoffs, a code-map tool's output, and the
+# untracked notes at the repo root. The same lines as `.gitignore`.
+.work
+.codeboarding
+2BRAIN.html
+/*.md
+!/README.md
+!/CLAUDE.md
+!/SECURITY.md
+!/INSTALL.md
+
 # 2brain's generated wiki (see CLAUDE.md): committed so a teammate without 2brain installed can
 # still read it, but nothing at runtime or in the image build reads it.
 .2brain
@@ -43,6 +58,8 @@ contract.generated.bruno.yml
 # to the build daemon first.
 /openapi.yaml
 /api.generated/
+/asyncapi.yaml
+/asyncapi.public.yaml
 
 # Logs
 *.log
