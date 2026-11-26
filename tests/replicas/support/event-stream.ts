@@ -1,4 +1,3 @@
-// requires-module: notifications
 /**
  * @module
  * A held Server-Sent Events stream for the multi-copy cases: opened on one copy, read as text, and
@@ -19,17 +18,22 @@ export interface HeldStream {
 }
 
 /**
- * Opens `/notifications/stream` on `base` with the session `cookie` and keeps reading it.
+ * Opens the stream at `path` on `base` with the session `cookie` and keeps reading it.
  *
  * @param base - base URL of ONE copy: a stream is held by the copy that accepted it
+ * @param path - the stream's route, e.g. `/observability/events`
  * @param cookie - the `Cookie` header of a logged-in session
  * @throws {Error} when the copy does not answer 200
  */
-export const openNotificationStream = (base: string, cookie: string): Promise<HeldStream> => {
+export const openEventStream = (
+    base: string,
+    path: string,
+    cookie: string
+): Promise<HeldStream> => {
     const abort = new AbortController();
     let text = '';
 
-    return fetch(`${base}/notifications/stream`, {
+    return fetch(`${base}${path}`, {
         headers: { cookie },
         signal: abort.signal
     }).then((response) => {
