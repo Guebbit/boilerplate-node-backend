@@ -35,12 +35,15 @@ const testRoots = (repoRoot: string): string[] => {
     ].filter((root) => existsSync(root));
 };
 
-/** Every `.ts` file under a directory. */
+/**
+ * Every `.ts` file under a directory except a generated registry: step three of `demo-remove.ts`
+ * rebuilds those from what is left, so their imports are no reason to delete them or what imports them.
+ */
 const walkTypeScript = (directory: string): string[] =>
     readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
         const full = path.join(directory, entry.name);
         if (entry.isDirectory()) return walkTypeScript(full);
-        return entry.name.endsWith('.ts') ? [full] : [];
+        return entry.name.endsWith('.ts') && !entry.name.endsWith('.generated.ts') ? [full] : [];
     });
 
 /**

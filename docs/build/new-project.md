@@ -85,11 +85,9 @@ npm run ts-check        # see exactly what is left
 `demo:remove` is a real edit of your working tree — run it on a
 branch, or after committing whatever you had in progress. It touches:
 
-- **Every `group: shop` module folder and the `group: example` one**, deleted outright — routes,
-  model, tests, everything. `example` goes too because it is mounted in production: any staff role can
-  create notes, upload a cover and publish (which sends mail and webhooks). Copy it first if you
-  want its shape for your own domain; it is also the module [the template page](../understand/modules.md#the-module-template)
-  describes.
+- **Every `group: shop` module folder**, deleted outright — routes, model, tests, everything.
+  `example` stays unless `--modules example` names it; copy it for the shape of your own domain
+  ([the template page](../understand/modules.md#the-module-template) describes it).
 - **The handful of central files a module folder cannot own by itself**: the module registry
   (`src/modules.ts`). Everything else that names a module is read from disk or from the
   registry — the contract's module paths, the client collections' probes, the test suite's router
@@ -107,6 +105,7 @@ branch, or after committing whatever you had in progress. It touches:
 - **Every test that imports a removed module** — or says `// requires-module: <name>`, or
   `// requires-any-module` when none is left — along with any
   test helper or test that imported one of those. The report lists each file it deleted.
+  Generated registries are rebuilt, never deleted.
 - **The demo catalogue's own scenario data** (`scenarios/products.ts`, `scenarios/wishlist.ts`, the
   flows that drive and backdate a shop's order history) — deleted, since none of it means anything
   without a shop.

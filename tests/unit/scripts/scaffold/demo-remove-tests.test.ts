@@ -113,6 +113,14 @@ describe('removeResidueTests', () => {
         ]);
     });
 
+    it("keeps a generated registry naming a removed module's double, and what imports it", () => {
+        write('scenarios/support/doubles/modules.generated.ts', "import './cart/register';\n");
+        write('scenarios/support/doubles/register.ts', "import './modules.generated';\n");
+        write('tests/support/setup.ts', "import '@scenarios/support/doubles/register';\n");
+
+        expect(removeResidueTests(root, ['cart'])).toEqual([]);
+    });
+
     it('also sweeps the seed harness and the operator scripts a removed module drove', () => {
         write('scenarios/accounts.ts', "import { a } from '@modules/cart';\n");
         write('scenarios/other.ts', "import { b } from './accounts';\n");
