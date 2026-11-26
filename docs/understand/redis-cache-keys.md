@@ -123,7 +123,7 @@ opt-in was forgotten. An error answer is `no-store` too, whatever the route set 
   only — the wire always says `no-store`, since a shared cache holding a POST response could
   answer a later POST from it, including a real write on some other route.
 - A GET whose module owns the answer and stores it itself (the availability reads, see
-  [inventory](../modules/inventory.md#the-availability-reads)) mounts `publicNoCache`: `public,
+  inventory) mounts `publicNoCache`: `public,
 no-cache` and `Vary: Authorization`, and no Redis entry from this middleware. Its `x-cache` is
   `revalidate`.
 - A cacheable GET gets `max-age`/`stale-*` (a shared cache in front of this server is what absorbs
@@ -196,7 +196,7 @@ leaves a cached `en` dictionary alone.
 `availability:<id>` is a plain value in the same Redis, with no tag and a 60 second life, written
 and deleted by `inventory` through `getCacheValues`, `setCacheValue` and `deleteCacheValues` in the
 adapter, not by `setCache`. It is not cleared by `invalidateCache(['products'])`: a stock move or a
-`product.terms_changed` clears it ([why](../modules/inventory.md#the-availability-reads)).
+`product.terms_changed` clears it (why).
 
 ## Read next
 

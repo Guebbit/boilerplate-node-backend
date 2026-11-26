@@ -47,14 +47,7 @@ roles:
           What is for sale, at what price, and what happens to an order after it arrives. Reads
           stock but does not move it; that is the warehouse's job and its audit trail.
       sets:
-          - ProductDisplay
-          - ProductManagement
-          - OrderDisplay
-          - OrderCreation
-          - OrderEditing
-          - OrderRemoval
           # The order list as a spreadsheet, for reconciliation and the accountant.
-          - OrderExport
           - LocaleDisplay
           - LocaleManagement
           # A product write stacks `update:Product` AND a translations rule, so a manager
@@ -63,17 +56,9 @@ roles:
           - TranslationManagement
           # The manager cancels paid orders, which refunds them, so it reads the money; refunding
           # itself stays `create:Refund`.
-          - PaymentDisplay
           # The sales numbers are the manager's job; they can already see every payment.
-          - StatsDisplay
-          - InventoryDisplay
           # A manager may start fulfillment on a paid order — POST /orders/{id}/process.
-          - DeliveryStart
           # The returns queue: read it, decide a request, and record goods arriving.
-          - ReturnDisplay
-          - ReturnManagement
-          - ReturnReceiving
-          - TaskDisplay
           - WebhookDisplay
           - WebhookManagement
           - ExampleAuthoring
@@ -87,19 +72,11 @@ roles:
       sets:
           # The wide read, drafts included: the stock form's product picker must list a product
           # that is not published yet. Read only — price and delete stay the manager's.
-          - ProductDisplay
           # The fix this plan exists for: packing an order that is never the warehouse operator's
           # own needs the WIDE read, not the narrow one `read:Order` would give.
-          - OrderDisplay
-          - InventoryDisplay
-          - InventoryManagement
-          - DeliveryManagement
           # The warehouse's own door for starting work on a paid order.
-          - DeliveryStart
           # The warehouse holds the parcel: it reads the queue and says the goods arrived. Deciding
           # whether a return was owed is the manager's and the support desk's, not theirs.
-          - ReturnDisplay
-          - ReturnReceiving
           - ExampleAuthoring
 
     - name: support
@@ -111,20 +88,13 @@ roles:
           and the moderator's, and it expects a freshly proved session. Touches customers' accounts
           only, and never a credential.
       sets:
-          - TaskDisplay
-          - TaskManagement
           - UserDisplay
           # The review list and the badge the desk had through `read:User`; placing and lifting a
           # hold stays the moderator's.
-          - PurchaseHoldDisplay
           - UserEditing
           # The fix this plan exists for: helping a customer with an order or a payment that is
           # never the support agent's own needs the WIDE read, not the narrow one.
-          - OrderDisplay
-          - PaymentDisplay
           # Helping a customer with a return: read the queue and answer a request.
-          - ReturnDisplay
-          - ReturnManagement
           - ExampleAuthoring
 
     - name: editor
@@ -140,8 +110,6 @@ roles:
       sets:
           # Every product and locale action, including the wide read — an editor works on drafts,
           # and the narrow `read:Product` is restricted to active rows.
-          - ProductDisplay
-          - ProductManagement
           - LocaleDisplay
           - LocaleManagement
           - TranslationDisplay
@@ -160,20 +128,11 @@ roles:
           - UserCreation
           - UserEditing
           - UserBanning
-          - PurchaseHoldDisplay
-          - PurchaseHoldManagement
           # Erasing an account. Held explicitly rather than through a wildcard, so that this role
           # gaining it was a decision somebody made rather than a rule it absorbed. The route still
           # demands a freshly proved session — `delete:User` carries `stepUp: critical`.
           - UserErasure
           # The wide read on both — a moderator's whole purpose is rows that are never their own.
-          - OrderDisplay
-          - OrderEditing
-          - PaymentDisplay
-          - PaymentRecording
-          - PaymentRefunding
-          - ReturnDisplay
-          - ReturnManagement
           - ExampleAuthoring
           # Other people's examples are readable, never editable: the demo's read-only persona.
           - ExampleDisplay
@@ -188,28 +147,6 @@ roles:
           `tests/cross-cutting/authorization-keys.test.ts` (`isUnrestrictedRole`) refuses any other
           declared tenant rule this list omits, so adding a set here can never again be optional.
       sets: &admin_sets
-          - ProductDisplay
-          - ProductManagement
-          - OrderDisplay
-          - OrderCreation
-          - OrderEditing
-          - OrderRemoval
-          - OrderOverride
-          - OrderExport
-          - PaymentDisplay
-          - PaymentRecording
-          - PaymentRefunding
-          - StatsDisplay
-          - InventoryDisplay
-          - InventoryManagement
-          - InventorySweep
-          - DeliveryManagement
-          - DeliveryStart
-          - ReturnDisplay
-          - ReturnManagement
-          - ReturnReceiving
-          - TaskDisplay
-          - TaskManagement
           - LocaleDisplay
           - LocaleManagement
           - TranslationDisplay
@@ -218,8 +155,6 @@ roles:
           - UserCreation
           - UserEditing
           - UserBanning
-          - PurchaseHoldDisplay
-          - PurchaseHoldManagement
           - UserErasure
           - AuditDisplay
           - WebhookDisplay
@@ -282,7 +217,6 @@ audience:
         description: >-
             Nobody is signed in. Holds only what the storefront needs to render.
         sets:
-            - ProductStorefront
             - LocaleStorefront
 
     # A session whose address is not proven yet. Everything `customer` is, minus the ability to
@@ -293,10 +227,7 @@ audience:
             What `customer` is minus the ability to spend. The account becomes `customer` the moment
             `verifiedAt` is set, with nothing to grant or promote.
         sets:
-            - ProductStorefront
             - LocaleStorefront
-            - OrderOwn
-            - PaymentOwn
 
     # A session whose address is proven.
     customer:
@@ -307,8 +238,4 @@ audience:
             no rule; what is listed is what they may read of the SHOP and the set that lets them
             spend a basket.
         sets:
-            - ProductStorefront
             - LocaleStorefront
-            - OrderOwn
-            - PaymentOwn
-            - CartCheckout

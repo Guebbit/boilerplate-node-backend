@@ -9,7 +9,7 @@ Language discovery and the API's own message dictionary.
 
 ::: tip At a glance
 **Owns** — which languages this deployment speaks, and the runtime overrides layered over the bundled copy.
-**Depends on** — nothing. No sibling imports it: [`sitemap`](./sitemap.md) reads the served-language list in `@infrastructure/i18n`, which this module's writes refresh.
+**Depends on** — nothing. No sibling imports it: `sitemap` reads the served-language list in `@infrastructure/i18n`, which this module's writes refresh.
 **Breaks if you change** — the `app` field. It decides which of two dictionaries a row patches.
 :::
 
@@ -242,7 +242,7 @@ content is written before it goes live), every field name is one the registry de
 applies it, stamping each row whose own text is new or changed with the digest of the entity's text
 as the record holds it (a row re-sent unchanged keeps its stored digest), read
 inside the same transaction after the owner wrote its own document (see
-[`products`](./products.md#writing-translated-content)).
+`products`).
 
 The registry's `sourceOf` is how `locales` reads that text without importing the owning module's
 model; `markEdited` moves the owner's version. Neither writes the entity's text.
@@ -256,7 +256,7 @@ deleted; the default language is never one of them), PATCH merges — the same r
 `/locales/{locale}/apps/{app}/entries` already uses for its own bulk import (body
 `{ entries: { <key>: text } }`; under PATCH a `null` deletes its key, and a `null` for a key that is not stored does
 nothing; an empty PATCH map changes nothing and answers 200). A product also has its own write
-surface, [`POST /products` / `PUT`/`PATCH /products/{id}`](./products.md#writing-translated-content),
+surface, `POST /products` / `PUT`/`PATCH /products/{id}`,
 which writes the SAME rows but alongside the default-language text, price, stock flags and the
 image, in one request.
 
@@ -318,7 +318,7 @@ to"). There is no swap script. The product's title sort and search use the defau
 ## Read next
 
 - [Internationalisation](../understand/i18n.md) — the mechanism both tiers, and the translations collection, run on
-- [`products`](./products.md) — a translatable entity, and its own write surface
+- `products` — a translatable entity, and its own write surface
 - [Modules overview](./start.md) — the whole context map
 - [The Flow Runner](../build/flow-runner.md) — the seeded languages and which square of the grid each covers
 - [Request Input](../understand/request-input.md) — how a locale is negotiated

@@ -9,7 +9,7 @@ Free text on timelines, returns and holds, and the purchase hold.
 
 ## Free text on the order timeline
 
-An order's [timeline](../modules/orders.md#the-timeline) holds one free-text field, `text`: the
+An order's timeline holds one free-text field, `text`: the
 reason a staff member gave for an override. Everything else on a row is an id, a code or a number.
 
 | Rule                             | Why                                                                                                       |
@@ -94,7 +94,7 @@ fulfillment order records no staff id, so none is exported.
 
 A hold is a protective pause on one account's checkout after repeated cancellations, or by hand. It
 is one row per account in `orders`' `purchaseholds`, storing a reason, an end date, an optional note staff wrote for the buyer, who set it and when. The
-mechanics are in [the purchase hold](../modules/orders.md#the-purchase-hold). An automatic hold lasts
+mechanics are in the purchase hold. An automatic hold lasts
 at most 7 days, so a machine's decision stays temporary, and it also flags the account for a person
 to look at (`flaggedAt`, a timestamp and nothing else).
 
@@ -125,7 +125,7 @@ flowchart LR
 | Balancing | The effect is that a new order is refused for at most seven days. It ends by itself, never blocks paying an order already placed, cancelling, a withdrawal, a return or the account's data rights, and is explained.                                                                      |
 
 **Art. 22 is a separate scope question.** Whether the automatic pause is a decision "with similarly
-significant effect" is open (see [orders](../modules/orders.md#the-purchase-hold)). If it is, no
+significant effect" is open (see orders). If it is, no
 exception fits (a refusal is not necessary to enter a contract, and a flag for review is a less
 intrusive way), so the way out is a human in the loop before the pause, not a safeguard after it.
 That is a product choice the operator owns, and the demo ships the automatic pause with the Art. 22(3)

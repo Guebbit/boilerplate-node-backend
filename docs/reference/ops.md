@@ -90,35 +90,17 @@ its own supercronic, so the backup secrets stay out of the `cron` container. See
 
 <!-- jobs:start -->
 
-| Job                                    | Schedule (UTC) | Leased | What it does                                                                                                                                                                                                                   |
-| -------------------------------------- | -------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm run job reap:quarantine`          | 02:00 nightly  | No     | Deletes quarantined upload files past their retention window.                                                                                                                                                                  |
-| `npm run job reap:orphaned-images`     | 02:03 nightly  | No     | Deletes a stored image or thumbnail no document names, once it is over an hour old.                                                                                                                                            |
-| `npm run job reap:mail-spool`          | 02:30 nightly  | No     | Deletes a spooled email attachment older than its retention window — a mail job died mid-flight.                                                                                                                               |
-| `npm run job sweep:outbox`             | every minute   | No     | Publishes every due outbox event — the backstop for the writer's own after-commit nudge.                                                                                                                                       |
-| `npm run job reap:inactive-accounts`   | 02:05 nightly  | Yes    | Minimises an account inactive past NODE_INACTIVE_MINIMISE_DAYS; with deletion turned on, warns, then soft-, then hard-deletes one inactive past NODE_INACTIVE_ACCOUNT_DAYS.                                                    |
-| `npm run job reap:previous-emails`     | 02:07 nightly  | Yes    | Forgets the previous email of an account whose undo link has lapsed (sessions and one-time tokens delete themselves at their own expiry date).                                                                                 |
-| `npm run job reap:account-exports`     | 02:09 nightly  | No     | Deletes built data exports (file and row) past NODE_ACCOUNT_EXPORT_TTL_DAYS; the account can ask again.                                                                                                                        |
-| `npm run job reap:scheduled-deletions` | `13 * * * *`   | Yes    | Erases, cascade included, every account whose owner asked to delete it and whose grace (NODE_ACCOUNT_DELETION_GRACE_DAYS) has run out, then mails the goodbye.                                                                 |
-| `npm run job reap:delivery`            | 02:11 nightly  | No     | Unsets a fulfillment order's hold note and a shipment's loss note once they have not changed for their retention window.                                                                                                       |
-| `npm run job sweep:preorders`          | 02:20 nightly  | Yes    | Tells the buyer of a preorder whose expected date is a day away or gone, with the goods still not here, that it will miss the date, once. It asks nothing and cancels nothing.                                                 |
-| `npm run job sweep:reservations`       | every 5 min    | Yes    | Drains every stale checkout hold (batches of 200) and cancels the order behind each.                                                                                                                                           |
-| `npm run job reap:invoice-pdfs`        | 02:08 nightly  | No     | Deletes stored invoice and credit-note PDFs past their retention window; the next download renders again.                                                                                                                      |
-| `npm run job reap:invoices`            | 02:14 nightly  | No     | Blanks an invoice's or credit note's buyer block once its tax retention has ended; the numbered document stays and its cached PDF is deleted.                                                                                  |
-| `npm run job reap:orders`              | 02:10 nightly  | No     | Anonymizes an order's remaining PII once its retention window has passed, and unsets a timeline row's staff text once its own window has.                                                                                      |
-| `npm run job reap:purchase-holds`      | 02:12 nightly  | Yes    | Reduces every expired purchase hold to the date that restarts the count of cancellations, dropping its note and who set it.                                                                                                    |
-| `npm run job reap:payments`            | 02:15 nightly  | No     | Deletes abandoned (never-settled) payment attempts past their retention window.                                                                                                                                                |
-| `npm run job sweep:payment-effects`    | every 5 min    | Yes    | Retries refunds the provider has not answered, and settles unsettled payments whose webhook never arrived.                                                                                                                     |
-| `npm run job reap:returns`             | 02:12 nightly  | No     | Unsets a return's free text (`note`, `declineMessage`) once the return has not changed for its retention window.                                                                                                               |
-| `npm run job sweep:staff-digest`       | 06:30 nightly  | Yes    | Rewrites the staff summary rows (transfers due, unshipped, undecided returns, open holds, missing tracking codes, undelivered parcels, stale refunds, low stock) and mails each person the overdue ones that appeared or grew. |
-| `npm run job sweep:staff-weekly`       | `30 6 * * 1`   | Yes    | Rewrites the late-preorder summary row for the staff who edit orders, and mails it when it appeared or grew.                                                                                                                   |
-| `npm run job sweep:stock-alerts`       | every 5 min    | Yes    | Answers waiting back-in-stock requests for a product that is no longer out of stock, asking inventory's availability read 100 products at a time.                                                                              |
-| `npm run job sweep:tasks-overdue`      | 06:40 nightly  | Yes    | Tells the staff who work a task's kind, once, that an open task is three days from its due date and once more that it passed it; a task closed before the sweep is skipped, and one already told is never told again.          |
-| `npm run job sweep:webhook-retries`    | every minute   | No     | Re-enqueues a webhook delivery whose `nextAttemptAt` has come — the delayed-retry story's other half.                                                                                                                          |
-| `npm run job sweep:zammad-contacts`    | every minute   | Yes    | Hands every contact message that is due to Zammad as a ticket, retrying by the outbox's backoff; after the last retry the message becomes a to-do and a link-only mail instead.                                                |
-| `npm run job sweep:zammad-profiles`    | every 5 min    | Yes    | Overwrites the Zammad customer of each account whose profile changed with the account's current address; a change that Zammad refuses for good is logged and dropped.                                                          |
-| `npm run job sweep:zammad-erasures`    | every minute   | Yes    | Files and follows the Zammad deletion task of every erased account's customer until Zammad reports it completed; a task that failed or stays unfinished raises the alert.                                                      |
-| `npm run job reap:zammad-retention`    | 02:25 nightly  | Yes    | Files a Zammad deletion task for every ticket whose last customer contact is past the retention window, for every customer left with no tickets, and for suspected-spam tickets after 30 days.                                 |
+| Job                                    | Schedule (UTC) | Leased | What it does                                                                                                                                                                |
+| -------------------------------------- | -------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run job reap:quarantine`          | 02:00 nightly  | No     | Deletes quarantined upload files past their retention window.                                                                                                               |
+| `npm run job reap:orphaned-images`     | 02:03 nightly  | No     | Deletes a stored image or thumbnail no document names, once it is over an hour old.                                                                                         |
+| `npm run job reap:mail-spool`          | 02:30 nightly  | No     | Deletes a spooled email attachment older than its retention window — a mail job died mid-flight.                                                                            |
+| `npm run job sweep:outbox`             | every minute   | No     | Publishes every due outbox event — the backstop for the writer's own after-commit nudge.                                                                                    |
+| `npm run job reap:inactive-accounts`   | 02:05 nightly  | Yes    | Minimises an account inactive past NODE_INACTIVE_MINIMISE_DAYS; with deletion turned on, warns, then soft-, then hard-deletes one inactive past NODE_INACTIVE_ACCOUNT_DAYS. |
+| `npm run job reap:previous-emails`     | 02:07 nightly  | Yes    | Forgets the previous email of an account whose undo link has lapsed (sessions and one-time tokens delete themselves at their own expiry date).                              |
+| `npm run job reap:account-exports`     | 02:09 nightly  | No     | Deletes built data exports (file and row) past NODE_ACCOUNT_EXPORT_TTL_DAYS; the account can ask again.                                                                     |
+| `npm run job reap:scheduled-deletions` | `13 * * * *`   | Yes    | Erases, cascade included, every account whose owner asked to delete it and whose grace (NODE_ACCOUNT_DELETION_GRACE_DAYS) has run out, then mails the goodbye.              |
+| `npm run job sweep:webhook-retries`    | every minute   | No     | Re-enqueues a webhook delivery whose `nextAttemptAt` has come — the delayed-retry story's other half.                                                                       |
 
 <!-- jobs:end -->
 
@@ -127,8 +109,8 @@ once. `sweep:webhook-retries`, `sweep:outbox`, `sweep:payment-effects` and `swee
 run on a different schedule entirely, every 5 minutes or faster, because the
 sweep interval IS the retry/expiry granularity for what each covers — see
 [webhooks](../modules/webhooks.md#the-delivery-path),
-[payments](../modules/payments.md#one-settlement-transaction),
-[inventory](../modules/inventory-reservations.md) and [orders](../modules/orders.md).
+payments,
+inventory and orders.
 `tests/cross-cutting/scheduled-jobs.test.ts` holds the declarations to their rules (a unique name, a
 five-field schedule, a `reap:`/`sweep:` prefix) and `npm run check` holds the generated files
 to the declarations, so a job that exists in one place and not the other cannot reach `main`.
@@ -161,7 +143,7 @@ jobs are excluded from that alert, each covered by its own faster-firing one ins
 (30 min) — 48 hours at that cadence would page two days after a stuck payment, a reservation
 nobody is expiring or a refund nobody is retrying. A sweep that succeeds while one hold keeps failing is
 `ReservationExpiryFailing`'s (a gauge the app reads from Mongo, since the sweep runs in the unscraped `cron` container), see
-[reservations](../modules/inventory-reservations.md#when-a-hold-keeps-failing-to-expire). `ScheduledJobNeverSucceeded` covers every job that
+reservations. `ScheduledJobNeverSucceeded` covers every job that
 has a run series but no success series: one that has only ever failed. No Pushgateway needed: the value
 lives in Mongo, and the long-running app exports it at scrape time.
 See `docs/understand/observability-layer.md`.
@@ -200,8 +182,8 @@ table above, and each script's header says what it matches and why it is safe to
 one removes or unsets, and why (`orders` and a settled `payments` row are invoices and are never
 reaped; the inactive-account step and its two dials; the free text on returns and holds), is
 [Data Retention](../understand/data-retention.md). The sweeps that heal other state belong to their
-module: reservations in [Reservations](../modules/inventory-reservations.md), the provider-facing
-refund retry and the lost-webhook reconcile in [payments](../modules/payments.md#one-settlement-transaction),
+module: reservations in Reservations, the provider-facing
+refund retry and the lost-webhook reconcile in payments,
 a cancel's refund in [the outbox](../understand/outbox.md#limits-on-purpose).
 
 Log lines are Loki's retention, not Mongo's: `docker/observability/loki.config.yaml` sets

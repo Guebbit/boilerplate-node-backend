@@ -48,7 +48,7 @@ A request is approved or declined. Close is for a return whose goods have arrive
 :::
 
 **Whose job.** Whoever receives returns: the [warehouse](./warehouse.md) or the manager.
-→ [Returns](../modules/returns.md#closing-a-return-by-hand)
+→ Returns
 
 ## A return whose refund came up short {#refund-short}
 
@@ -71,7 +71,7 @@ its own because the part that could be sent did settle, close the to-do yourself
 A cancelled remainder has no return to close by hand (it is born closed): close its to-do yourself.
 
 **Whose job.** Whoever receives returns: the [warehouse](./warehouse.md) or the manager.
-→ [Shop to-dos](../modules/shop-tasks-todos.md)
+→ Shop to-dos
 
 ## The buyer never sent it back {#buyer-never-sent-it}
 
@@ -104,7 +104,7 @@ original date as "requested at" (the same fix as
 :::
 
 **Whose job.** The [manager](./manager.md), the moderator or support: whoever may update a return.
-→ [Returns](../modules/returns.md#canceling-a-return)
+→ Returns
 
 ## The return parcel was lost {#return-parcel-lost}
 
@@ -142,7 +142,7 @@ amount from the buyer separately.
 :::
 
 **Whose job.** Whoever receives returns: the [warehouse](./warehouse.md) or the manager.
-→ [Returns](../modules/returns.md#what-the-customer-gets-back)
+→ Returns
 
 ## A faulty item: repair, replace, refund or reduce {#faulty-item}
 
@@ -166,7 +166,7 @@ when theirs is impossible or disproportionate. A defect that appeared within two
 reported later is a legal claim, not goodwill. Return postage for a defect is on the shop.
 
 **Whose job.** Whoever receives returns: the [warehouse](./warehouse.md) or the manager.
-→ [Returns](../modules/returns.md#the-remedy-ladder)
+→ Returns
 
 ## Still stuck
 

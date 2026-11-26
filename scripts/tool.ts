@@ -22,13 +22,9 @@ const TOOLS: ReadonlyMap<string, string> = new Map([
     ['reencrypt', 'scripts/ops/reencrypt.ts'],
     ['config:check', 'scripts/ops/check-config.ts'],
     ['access:bootstrap', 'scripts/db/bootstrap-access.ts'],
-    ['zammad:setup', 'scripts/ops/zammad-setup.ts'],
-    ['zammad:replay-erasures', 'scripts/ops/zammad-replay-erasures.ts'],
     ['ops:reapply-erasures', 'scripts/ops/reapply-erasures.ts'],
     ['refresh:breached-passwords', 'scripts/security/refresh-breached-passwords.ts'],
-    ['security:zammad-advisories', 'scripts/security/zammad-advisories.ts'],
     ['db:cache:clear', 'scripts/db/cache-clear.ts'],
-    ['scenario:images', 'scenarios/tools/generate-seed-images.ts'],
     ['scenario:tls', 'scenarios/tools/generate-webhook-sink-tls.ts']
 ]);
 

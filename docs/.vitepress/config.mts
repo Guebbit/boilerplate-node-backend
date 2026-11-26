@@ -623,7 +623,6 @@ export default defineConfig({
                         { text: 'Deployment hardening', link: '/operate/deployment-hardening' },
                         { text: 'Health checks', link: '/operate/health-checks' },
                         { text: 'Dependency drill', link: '/operate/dependency-drill' },
-                        { text: 'Zammad (helpdesk)', link: '/operate/zammad' },
                         { text: 'Garage (image bucket)', link: '/operate/garage' }
                     ]
                 },

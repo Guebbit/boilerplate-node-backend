@@ -12,8 +12,6 @@
  * not match the one shape this store writes is never joined onto a path at all. Plaintext on disk,
  * on purpose and in writing: at-rest protection is the host's, like the Mongo data files
  * (`docs/understand/data-protection.md`).
- *
- * @see docs/modules/invoicing.md#downloading-a-document
  */
 
 import path from 'node:path';

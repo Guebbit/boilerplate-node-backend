@@ -59,25 +59,7 @@ every delivery goes through `infrastructure/adapters/ssrf-guard.ts` first — se
 
 <!-- module-graph:webhooks:start -->
 
-_Solid arrows are imports. Dotted arrows are domain events — the return path an import
-graph cannot see._
-
-```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 60}}}%%
-flowchart LR
-    webhooks["webhooks<br/><i>this module</i>"]
-    notifications["notifications"]
-
-    notifications --> webhooks
-    webhooks -. "webhook.subscription_auto_disabled" .-> notifications
-
-    classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
-    classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
-    classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
-    classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
-    class notifications supporting;
-    class webhooks centre;
-```
+_Nothing reaches `webhooks` and it reaches nothing — no imports either way, no events either way. Deleting it takes one folder and this page, and no other page changes._
 
 <!-- module-graph:webhooks:end -->
 
@@ -109,7 +91,7 @@ their event name constants to listen for it. Each of them declares its own `publ
 mapped to a projection of that event's payload — and `webhooks/module.ts`'s `onRegistered` hook
 collects every registered module's declarations (`kernel/registry.ts`'s `resolvePublicEvents`) and
 subscribes to each one generically on the kernel's domain-event bus, the same shape
-[`delivery`](./delivery.md) uses for `order.status_changed`. This module imports no sibling, and
+`delivery` uses for `order.status_changed`. This module imports no sibling, and
 nothing calls back into any publishing module's business logic.
 
 **The public event catalogue is a contract, not an accident.** Each module that fires a webhook

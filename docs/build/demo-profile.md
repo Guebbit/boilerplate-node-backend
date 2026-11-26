@@ -330,7 +330,7 @@ compose stack's image path (Garage, then the edge on the API's port) has its own
 `docker/e2e-media-rig.sh` runs the frontend's image specs against that same path:
 
 ```sh
-bash docker/e2e-media-rig.sh     # the five image specs; E2E_SPEC=<glob> picks others
+bash docker/e2e-media-rig.sh     # the two image specs; E2E_SPEC=<glob> picks others
 ```
 
 It starts Garage, carries the fixture images in (`db:sync-media`), puts `docker/proxy/edge.dev.Caddyfile` on

@@ -1,6 +1,0 @@
-{
-    "addresses": {
-        "not-found": "The requested address was not found",
-        "book-full": "Your address book is full. Remove an address before adding another."
-    }
-}

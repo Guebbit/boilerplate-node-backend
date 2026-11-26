@@ -59,7 +59,7 @@ believe they were paid back and nobody is left to notice.
 **Whose job.** Whoever holds the refund permission: the [moderator](./moderator.md) or the admin.
 A card payment is different: the shop refunds the card itself, and has no hand step, unless you
 already paid the buyer yourself (next section).
-→ [Payments](../modules/payments.md)
+→ Payments
 
 ## Paid the buyer back already {#paid-outside}
 
@@ -125,7 +125,7 @@ believe they were paid back and nobody is left to notice.
 :::
 
 **Whose job.** Whoever holds the refund permission: the [moderator](./moderator.md) or the admin.
-→ [Payments](../modules/payments.md#when-a-card-refund-cannot-go-back)
+→ Payments
 
 ## A refund the bank sent back {#refund-bounced}
 
@@ -153,7 +153,7 @@ refund returned after you paid them, never before.
 :::
 
 **Whose job.** Whoever holds the refund permission: the [moderator](./moderator.md) or the admin.
-→ [Payments](../modules/payments.md#when-the-bank-sends-a-refund-back)
+→ Payments
 
 ## A card dispute {#card-dispute}
 
@@ -222,7 +222,7 @@ If the parcel has not left yet, use the usual **hold** on the shipment ("high ri
 A lost chargeback with no goods returned is a non-payment, not a credit note; ask your accountant
 how your country books it (in Italy: DPR 633/72 art. 26 allows a credit-note adjustment only inside
 insolvency).
-→ [Payments](../modules/payments.md#disputes)
+→ Payments
 
 ## The buyer does not answer {#buyer-silent}
 
@@ -243,7 +243,7 @@ EU law lets you change the way the money goes back only when the buyer expressly
 :::
 
 **Whose job.** The [moderator](./moderator.md) or the admin.
-→ [Payments](../modules/payments.md#telling-the-buyer)
+→ Payments
 
 ## Refunded in the dashboard as well {#refund-covered-elsewhere}
 
@@ -281,7 +281,7 @@ the books lie. If it was paid twice, the buyer holds the extra money: ask them f
 :::
 
 **Whose job.** Whoever holds the refund permission: the [moderator](./moderator.md) or the admin.
-→ [Payments](../modules/payments.md#cancelling-a-refund)
+→ Payments
 
 ## Two refunds by mistake {#two-refunds}
 
@@ -301,7 +301,7 @@ There is no such thing as a refund backwards. Cancel the open one, or ask the bu
 :::
 
 **Whose job.** The [moderator](./moderator.md) or the admin.
-→ [Payments](../modules/payments.md#cancelling-a-refund)
+→ Payments
 
 ## A canceled order with no refund {#no-refund-opened}
 
@@ -315,7 +315,7 @@ revives the dead event instead, the refund opens by itself. Either way, the shop
 still left to refund, so doing both never pays the buyer twice.
 
 **Whose job.** The [moderator](./moderator.md) or the admin; the dead event itself is a technician's.
-→ [Payments](../modules/payments.md#when-a-card-refund-cannot-go-back)
+→ Payments
 
 ## Still stuck
 

@@ -17,7 +17,6 @@
                 "<rootDir>/tests/replicas/",
                 "<rootDir>/tests/broker/",
                 "<rootDir>/tests/storage/",
-                "<rootDir>/src/modules/[^/]+/tests/real-zammad/",
                 "<rootDir>/tmp/",
                 "<rootDir>/.claude/worktrees/"
             ]

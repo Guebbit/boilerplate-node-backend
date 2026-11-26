@@ -201,8 +201,7 @@ read `CONTAINER_LOGS_PATH` from `.env`, which is what gives Alloy a host log pat
 | `compose:rebuild`  | `down -v` (deletes the volumes, Mongo data included), rebuild every image with `--no-cache`, and start the stack                                                                                                                   | [Docker & Podman](../build/docker-and-podman.md)                   |
 | `dependency:drill` | stop the database, the cache, the broker and the rate-limit Redis one at a time on the real production compose and check `/readyz`, a read, a write and a held mail, then the recovery (needs Docker or Podman; CI runs it weekly) | [The dependency drill](../operate/dependency-drill.md)             |
 | `deploy:drill`     | deploy a good image, a broken one (refused, the first comes back) and a second good one, then `--rollback`, on the real production compose (needs Docker or Podman)                                                                | [Deploy and rollback](../operate/deploy-and-rollback.md#the-drill) |
-| `backup:drill`     | build the backup image, back up a real replica-set Mongo and a Zammad Postgres, restore them, and prove the second machine refuses a delete (needs Docker; CI runs it)                                                             | [Backups](../operate/backups.md#the-restore-drill)                 |
-| `helpdesk:drill`   | boot the `helpdesk` profile (Zammad) on a throwaway client and check the client address behind the documented proxy, the 403 on `Authorization`, the one loopback port (Linux; needs Docker or Podman)                             | [Zammad](../operate/zammad.md#the-drill)                           |
+| `backup:drill`     | build the backup image, back up a real replica-set Mongo, restore it, and prove the second machine refuses a delete (needs Docker; CI runs it)                                                                                     | [Backups](../operate/backups.md#the-restore-drill)                 |
 | `compose`          | the bare compose invocation the others share; call it directly for one-off subcommands                                                                                                                                             | [Docker & Podman](../build/docker-and-podman.md)                   |
 
 ```bash
@@ -244,12 +243,8 @@ non-zero with the same list. A tool the checkout or image does not ship (`script
 | `config:check`               | judge the environment and exit; `cron` runs it before its scheduler                        | [Health checks](../operate/health-checks.md)                   |
 | `access:bootstrap`           | upsert the shop row; no accounts, no demo data                                             | [Deployment hardening](../operate/deployment-hardening.md)     |
 | `db:cache:clear`             | drop every cached response under the app's prefix                                          | [Redis cache](../understand/redis-cache.md)                    |
-| `zammad:setup`               | create the ticket fields, set the retention setting, confirm the integration role          | [Zammad](../modules/zammad.md#setup)                           |
-| `zammad:replay-erasures`     | delete again, in Zammad, the customers erased since a dump                                 | [Zammad](../operate/zammad.md#restore)                         |
 | `ops:reapply-erasures`       | erase again the accounts the erasure ledger names, on a restored database                  | [Data retention](../understand/data-retention.md)              |
 | `refresh:breached-passwords` | rebuild the committed breached-password list the signup/password check reads               | [Breached passwords](../understand/defences/authentication.md) |
-| `security:zammad-advisories` | compare Zammad's published advisories with the image `compose.production.yaml` pins        | [Zammad](../operate/zammad.md#security-releases)               |
-| `scenario:images`            | regenerate the seed thumbnails                                                             | [Demo profile](../build/demo-profile.md)                       |
 | `scenario:tls`               | regenerate the webhook sink's TLS material (the development doubles trust it)              | [Demo profile](../build/demo-profile.md)                       |
 
 ## Related pages

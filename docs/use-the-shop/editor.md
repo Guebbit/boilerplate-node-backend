@@ -60,7 +60,7 @@ A product's copy can be reached two ways, and they are genuinely different doors
 
 The second is generic: the same screen would translate a category description or a
 page were one added. A product is simply the only thing the shop registers as translatable
-today. See [products](../modules/products.md#writing-translated-content) for the split.
+today. See products for the split.
 
 ## What this role cannot reach, and why each one is a different reason
 
@@ -118,14 +118,14 @@ permissions and gets exactly that.
 
 ## The words we used
 
-| Word                                              | In plain terms                                                                                                            |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **Product, language and translation permissions** | What each one grants to this role is in [the role table](./start.md#what-that-actually-grants).                           |
-| **Switched off**                                  | Not deleted, just not currently for sale — an editor sees these, a visitor does not. → [products](../modules/products.md) |
-| **Soft delete**                                   | Hidden from customers, kept in the records, restorable.                                                                   |
-| **Locale**                                        | One language the shop can speak. → [locales](../modules/locales.md)                                                       |
-| **Entry**                                         | One phrase, in one language, in the shop's own dictionary — not a product's words.                                        |
-| **Translation**                                   | One entity's words, in one language — a product's title and description.                                                  |
+| Word                                              | In plain terms                                                                                  |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Product, language and translation permissions** | What each one grants to this role is in [the role table](./start.md#what-that-actually-grants). |
+| **Switched off**                                  | Not deleted, just not currently for sale — an editor sees these, a visitor does not. → products |
+| **Soft delete**                                   | Hidden from customers, kept in the records, restorable.                                         |
+| **Locale**                                        | One language the shop can speak. → [locales](../modules/locales.md)                             |
+| **Entry**                                         | One phrase, in one language, in the shop's own dictionary — not a product's words.              |
+| **Translation**                                   | One entity's words, in one language — a product's title and description.                        |
 
 ## Read next
 

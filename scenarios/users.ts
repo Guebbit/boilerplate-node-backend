@@ -25,7 +25,6 @@ import { Types } from 'mongoose';
 import { generateBackupCodeSalt, hashBackupCodes } from '@modules/account/two-factor/backup-codes';
 import { encryptTotpSecret } from '@modules/account/two-factor/totp';
 import type { UserOverrides } from '@modules/users/factories';
-import userImages from './users-images.generated.json';
 import { makeUser } from '@modules/users/factories';
 import { termsVersion } from '@modules/account/consent-record';
 import { insertIfAbsent, type SeedOutcome } from '@scenarios/seed';
@@ -124,9 +123,7 @@ const userOf = (name: PersonaName) => {
             ? { analyticsConsent: true, analyticsConsentAt: new Date() }
             : {}),
         ...(state.authenticator ? armedAuthenticator(id) : {}),
-        ...(state.twoFactor ? emailTwoFactor() : {}),
-        // Armed accounts are the people who run the shop; they wear the owner's photo.
-        ...(state.authenticator ? userImages.root : userImages.customer)
+        ...(state.twoFactor ? emailTwoFactor() : {})
     });
 };
 
@@ -205,8 +202,7 @@ const customerUsers = CUSTOMER_NAMES.map(([key, username], index) =>
          * alone left the "granted" path exercised by exactly one account.
          */
         analyticsConsent: index % 2 === 0,
-        analyticsConsentAt: new Date(),
-        ...(index % 2 === 0 ? userImages.root : userImages.customer)
+        analyticsConsentAt: new Date()
     })
 );
 

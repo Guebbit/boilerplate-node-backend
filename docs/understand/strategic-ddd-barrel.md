@@ -63,10 +63,8 @@ way a handle does. What it never publishes, no matter how convenient:
     **A step exactly one other module must call** is not published in the barrel either. The owner
     gives that module a **friend file**, `src/modules/<owner>/friends/<friend>.ts`, and the
     boundaries policy lets only the module named in the file's name import it (the template
-    `friends/<the importer's module>.ts` in `eslint.config.ts`). Three exist:
-    `users/friends/account.ts` (`accountUserService`, everything `account` calls),
-    `users/friends/orders.ts` (`withClearedAccount`, the opening of every staff act on an account)
-    and `orders/friends/payments.ts` (`markPaid`). A friend file opens with why that module is the friend, and the step it carries is
+    `friends/<the importer's module>.ts` in `eslint.config.ts`). One exists:
+    `users/friends/account.ts` (`accountUserService`, everything `account` calls). A friend file opens with why that module is the friend, and the step it carries is
     tagged `@internal` so the barrel can never re-export it. A friend uses only its friend object:
     a second policy refuses `account` the public `userService`, so a new `account`-only function can
     only be added to `accountUserService`, and making something public is a deliberate step for

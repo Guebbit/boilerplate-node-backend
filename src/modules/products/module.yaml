@@ -1,5 +1,0 @@
-summary: 'The catalogue, its search surface and its cache.'
-subdomain: core
-group: shop
-dependsOn:
-    - shop # the currency every price is quoted in

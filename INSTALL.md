@@ -13,7 +13,7 @@ If you pair it with the Vue frontend, that repository has its own `INSTALL.md`.
 ## Required to boot
 
 - [ ] Secrets: [Secrets](docs/operate/first-deploy.md#secrets), [First run](docs/operate/configuration.md#first-run-npm-run-setup)
-- [ ] The shop's legal identity: [Shop identity](docs/modules/orders.md#shop-identity), [Invoicing](docs/modules/invoicing.md#configuration)
+- [ ] The operator's legal identity: [Operator identity](docs/modules/site.md)
 - [ ] Session mode: [Choosing the session mode](docs/modules/account-sessions.md#choosing-the-session-mode)
 - [ ] A domain and TLS: [Reverse proxy](docs/operate/first-deploy.md#putting-a-reverse-proxy-in-front)
 - [ ] The first admin: [The first admin](docs/operate/first-deploy.md#the-first-admin)
@@ -21,7 +21,6 @@ If you pair it with the Vue frontend, that repository has its own `INSTALL.md`.
 ## Features, each off until you act
 
 - [ ] Mail over SMTP: [SMTP configuration](docs/understand/email-and-rendering.md#smtp-configuration), [hosted provider](docs/understand/email-and-rendering.md#using-a-hosted-provider), [SPF, DKIM, DMARC](docs/operate/deployment-hardening.md#email-authentication-spf-dkim-dmarc)
-- [ ] Payments: no real provider ships, write an adapter: [Adding a real adapter](docs/modules/payments-provider-port.md#adding-a-real-adapter-stripe-as-the-example)
 - [ ] Social login: register an app per provider, then sign in once with each by hand: [Registering the provider apps](docs/modules/account-oauth.md#registering-the-apps)
 - [ ] Human challenge: [Choosing a provider](docs/modules/antibot.md#choosing-a-provider)
 - [ ] Breached-password lookups: [Guessing the credential](docs/understand/defences/authentication.md#guessing-the-credential)

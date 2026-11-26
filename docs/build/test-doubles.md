@@ -111,6 +111,6 @@ have: the registries are empty until a development process fills them.
 
 ## Read next
 
-- [Payments provider port](../modules/payments-provider-port.md)
+- Payments provider port
 - [Email & rendering](../understand/email-and-rendering.md#which-transport-and-who-decides)
 - [Demo profile](./demo-profile.md)

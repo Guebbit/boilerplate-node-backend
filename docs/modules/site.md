@@ -19,29 +19,7 @@ Terms, Legal notice and Privacy page, and the seller block frozen on every invoi
 
 <!-- module-graph:site:start -->
 
-_Solid arrows are imports. Dotted arrows are domain events — the return path an import
-graph cannot see._
-
-```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 60}}}%%
-flowchart LR
-    site["site<br/><i>this module</i>"]
-    invoicing["invoicing"]
-    orders["orders"]
-    shop["shop"]
-
-    invoicing --> site
-    orders --> site
-    shop --> site
-
-    classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
-    classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
-    classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
-    classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
-    class orders core;
-    class invoicing,shop supporting;
-    class site centre;
-```
+_Nothing reaches `site` and it reaches nothing — no imports either way, no events either way. Deleting it takes one folder and this page, and no other page changes._
 
 <!-- module-graph:site:end -->
 
@@ -72,6 +50,6 @@ set and no operator line anywhere. That is a skeleton, not a legal or working si
 ## Read next
 
 - [Modules overview](./start.md) — the whole context map
-- [shop](./shop.md) — requires the phone on top of this identity
-- [invoicing](./invoicing.md) — freezes the seller block on every document
-- [orders](./orders.md) — prints the identity on the withdrawal notice
+- shop — requires the phone on top of this identity
+- invoicing — freezes the seller block on every document
+- orders — prints the identity on the withdrawal notice

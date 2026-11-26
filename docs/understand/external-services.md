@@ -51,13 +51,13 @@ Five concerns resolve a named provider at runtime. Each registry re-checks confi
 call, so a provider is active when its variables are set in the environment the process started
 with (or a test override), and the registry holds no copy of its own to go stale.
 
-| Concern               | Registry                                         | Ships with                                                    | What a vendor adds                                                                                                                                                         |
-| --------------------- | ------------------------------------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Payments**          | `src/modules/payments/providers/`                | nothing — `fake` is a [test double](../build/test-doubles.md) | Actually taking money. Also a fraud engine you cannot build (see below)                                                                                                    |
-| **Social login**      | `src/modules/account/oauth/providers/`           | `google`, `github`                                            | More identity providers; any OIDC-shaped one fits the same port                                                                                                            |
-| **Human challenge**   | `src/infrastructure/adapters/antibot-providers/` | `none`, `altcha`, `turnstile`                                 | Managed bot scoring. **`altcha` is self-hosted** — no vendor needed                                                                                                        |
-| **Product analytics** | `src/infrastructure/observability/analytics/`    | `none`, `umami`, `posthog`                                    | Hosted retention, funnels, session replay — see [Analytics](./analytics.md)                                                                                                |
-| **E-invoicing**       | `src/modules/invoicing/providers/`               | `pdf`                                                         | Rendering the buyer's PDF. Transmitting to a tax authority is a separate one-time step at issue, not built — see [Invoicing](../modules/invoicing.md#the-e-invoicing-port) |
+| Concern               | Registry                                         | Ships with                                                    | What a vendor adds                                                                                                         |
+| --------------------- | ------------------------------------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Payments**          | `src/modules/payments/providers/`                | nothing — `fake` is a [test double](../build/test-doubles.md) | Actually taking money. Also a fraud engine you cannot build (see below)                                                    |
+| **Social login**      | `src/modules/account/oauth/providers/`           | `google`, `github`                                            | More identity providers; any OIDC-shaped one fits the same port                                                            |
+| **Human challenge**   | `src/infrastructure/adapters/antibot-providers/` | `none`, `altcha`, `turnstile`                                 | Managed bot scoring. **`altcha` is self-hosted** — no vendor needed                                                        |
+| **Product analytics** | `src/infrastructure/observability/analytics/`    | `none`, `umami`, `posthog`                                    | Hosted retention, funnels, session replay — see [Analytics](./analytics.md)                                                |
+| **E-invoicing**       | `src/modules/invoicing/providers/`               | `pdf`                                                         | Rendering the buyer's PDF. Transmitting to a tax authority is a separate one-time step at issue, not built — see Invoicing |
 
 **The human-challenge row is the one worth studying**, because it is the shape the others should
 grow towards: three providers, one of them a real defence that phones nobody
@@ -139,7 +139,7 @@ A provider that cannot be configured must behave as if the route did not exist �
 clear refusal), never silently wrong. That rule is why an unset payment provider is a hard failure
 rather than a checkout that quietly succeeds.
 
-For the payment port, [Writing a payment adapter](../modules/payments.md#writing-a-payment-adapter) lists
+For the payment port, Writing a payment adapter lists
 what a card adapter must map, defend and not assume.
 
 ## See also

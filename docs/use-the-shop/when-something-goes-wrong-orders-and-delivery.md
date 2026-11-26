@@ -50,7 +50,7 @@ flowchart LR
 ```
 
 **Whose job.** The [moderator](./moderator.md) or the admin: both record payments and refunds.
-→ [Payments](../modules/payments.md#offline-payments)
+→ Payments
 
 ## A card charged in the provider's dashboard {#dashboard-charge}
 
@@ -75,7 +75,7 @@ in the shop is still unpaid, or was already canceled when its 15 minutes ran out
    would issue a credit note for money the shop never paid out.
 
 **Whose job.** The [moderator](./moderator.md) or the admin: both record payments and refunds.
-→ [Payments](../modules/payments.md#offline-payments)
+→ Payments
 
 ## Fewer on the shelf than promised {#fewer-on-shelf}
 
@@ -126,7 +126,7 @@ recorded, the clock has not started and the buyer's return window is still close
 
 **Whose job.** The warehouse records; the [support desk](./support.md#where-is-my-order) is who
 hears about it first, from a buyer asking where the parcel is.
-→ [Delivery](../modules/delivery.md#delivering)
+→ Delivery
 
 ## A parcel lost or damaged {#lost-parcel}
 
@@ -161,7 +161,7 @@ presumed sold unless the loss is documented (DPR 441/1997), so keep that record.
 :::
 
 **Whose job.** The warehouse reports and ships again; the manager decides on a refund.
-→ [Delivery](../modules/delivery.md#lost-in-transit)
+→ Delivery
 
 ## Lost, and none left {#lost-none-left}
 
@@ -179,7 +179,7 @@ product's restock date or, when it has none, thirty days. The buyer is told both
    other promises, and they are not limited by the product's backorder limit.
 
 **Whose job.** The warehouse ships; the manager handles a refund.
-→ [Inventory](../modules/inventory-reservations.md#owed-after-a-loss)
+→ Inventory
 
 ## The lost parcel arrived {#lost-parcel-arrived}
 
@@ -196,7 +196,7 @@ units come back to you, [record them as received](./warehouse.md#the-two-things-
 note.
 
 **Whose job.** The warehouse records the arrival; the manager decides about the second parcel.
-→ [Delivery](../modules/delivery.md#the-lost-parcel-turns-up)
+→ Delivery
 
 ## It came back to us {#parcel-came-back}
 

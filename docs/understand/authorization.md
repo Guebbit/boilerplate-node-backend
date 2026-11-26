@@ -149,14 +149,14 @@ evaluator answers it (`own` where a condition pins the rule to the caller's own 
 freshly proved session is demanded, and whether an API key can be minted with it).
 `npm run regenerate` rewrites them; `npm run check` fails the build on drift.
 
-| Module                                             | Module                                               | Module                                                              |
-| -------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------- |
-| [products](../modules/products.md#who-can-do-what) | [cart](../modules/cart.md#who-can-do-what)           | [orders](../modules/orders.md#who-can-do-what)                      |
-| [payments](../modules/payments.md#who-can-do-what) | [inventory](../modules/inventory.md#who-can-do-what) | [delivery](../modules/delivery.md#who-can-do-what)                  |
-| [returns](../modules/returns.md#who-can-do-what)   | [tasks](../modules/tasks.md#who-can-do-what)         | [locales](../modules/locales.md#who-can-do-what) (and translations) |
-| [users](../modules/users.md#who-can-do-what)       | [access](../modules/access.md#who-can-do-what)       | [audit-logs](../modules/audit-logs.md#who-can-do-what)              |
-| [webhooks](../modules/webhooks.md#who-can-do-what) | [api-keys](../modules/api-keys.md#who-can-do-what)   | [observability](../modules/observability.md#who-can-do-what)        |
-| [stats](../modules/stats.md#who-can-do-what)       | [the role matrix](../use-the-shop/start.md)          |                                                                     |
+| Module                                             | Module                                             | Module                                                              |
+| -------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
+| products                                           | cart                                               | orders                                                              |
+| payments                                           | inventory                                          | delivery                                                            |
+| returns                                            | tasks                                              | [locales](../modules/locales.md#who-can-do-what) (and translations) |
+| [users](../modules/users.md#who-can-do-what)       | [access](../modules/access.md#who-can-do-what)     | [audit-logs](../modules/audit-logs.md#who-can-do-what)              |
+| [webhooks](../modules/webhooks.md#who-can-do-what) | [api-keys](../modules/api-keys.md#who-can-do-what) | [observability](../modules/observability.md#who-can-do-what)        |
+| stats                                              | [the role matrix](../use-the-shop/start.md)        |                                                                     |
 
 ## Where it lives
 

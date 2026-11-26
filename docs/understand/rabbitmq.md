@@ -96,7 +96,7 @@ Callers include `account/services/mail.ts` (reset, verification, restore links),
 `GET /orders/:id/invoice` and `/credit-notes/:creditNoteId` render synchronously, on the request thread —
 `src/modules/invoicing/services/render.ts` — and stream the bytes back. There is no queue, no
 worker and no stored status: the frozen `Invoice`/`CreditNote` row is the system of record, and
-each request just renders it again — see [invoicing](../modules/invoicing.md).
+each request just renders it again — see invoicing.
 
 ## Job lifecycle
 

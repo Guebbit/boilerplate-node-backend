@@ -1,5 +1,0 @@
-summary: 'The shop itself: its time zone, where goods come back to, what it ships to, and the one currency it trades in.'
-subdomain: supporting
-group: shop
-dependsOn:
-    - site # operatorIdentity: the legal address a return falls back to, and the VAT country

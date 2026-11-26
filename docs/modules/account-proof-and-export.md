@@ -195,7 +195,7 @@ flowchart LR
 ```
 
 A failed build announces `account.export_failed` in the same write that marks the row, and a ready one
-`account.export_ready`; [tasks](./tasks.md#system-tasks) opens a task for the first (the person is
+`account.export_ready`; tasks opens a task for the first (the person is
 still owed the file within a month, GDPR Art. 12(3)) and closes it on the next ready export.
 
 Why the export lives in `account` and not in a `privacy` module: GDPR export, erasure and

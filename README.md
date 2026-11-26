@@ -16,6 +16,22 @@ every upload. [Image processing](docs/understand/image-processing.md) has the wh
 
 ---
 
+## This branch: core
+
+`core` holds the base modules and no shop: `access`, `account`, `antibot`, `api-keys`, `audit-logs`,
+`locales`, `observability`, `site`, `users` and `webhooks`, plus the `example` module to copy. There
+are no products, cart, orders, payments or help desk, and nothing in the seed depends on them.
+
+It is for people who want the kernel and the accounts, access and observability work already
+done, and will add their own domain on top.
+
+Two other branches hold more or less:
+
+- `demo-shop`: every module, the shop included, seeded with products, users and orders.
+- `main`: meant as an empty skeleton: the kernel and the `example` module.
+
+---
+
 ## Start here
 
 This stack is **container-first**: the shipped `.env` uses compose service hostnames.
@@ -27,12 +43,10 @@ npm run compose:up         # podman by default, CONTAINER_ENGINE=docker for Dock
 ```
 
 That is the whole setup. The `app` container runs `npm run db:bootstrap` before starting, so the
-database is indexed and seeded on first boot — you get demo products, users and orders rather
-than empty lists.
+database is indexed and seeded on first boot — you get demo users rather than empty lists.
 
 ```bash
 curl http://localhost:3000/            # health probe, with trace headers
-curl http://localhost:3000/products    # the seeded demo data
 ```
 
 Tempo, Loki, Prometheus, Grafana, Alloy and Umami are opt-in — the things that make this stack

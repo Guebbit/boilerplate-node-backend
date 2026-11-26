@@ -3,7 +3,7 @@
 # it on :3001 with `NODE_MEDIA_DRIVER=s3`, then the frontend's image specs by file. The compose stack proves
 # this path on its own; this is the way to prove it against the frontend's Cypress journeys.
 #
-#   bash docker/e2e-media-rig.sh                       # the five image specs
+#   bash docker/e2e-media-rig.sh                       # the two image specs
 #   E2E_SPEC=<cypress spec glob> bash docker/e2e-media-rig.sh
 #
 # Run it alone: it takes the live stack's ports (27017, 6379, 5672, 15672, 1025, 8025, 3000, 3001, 3900,
@@ -25,8 +25,8 @@ LOGS="${E2E_MEDIA_RIG_LOGS:-$(mktemp -d)}"
 GARAGE=boilerplate-e2e-media
 EDGE=boilerplate-e2e-edge
 BACKING="boilerplate-e2e-media-mongo boilerplate-e2e-media-redis boilerplate-e2e-media-rabbitmq boilerplate-e2e-media-mailpit"
-# The five specs that read an image through the edge: a product upload, a user's picture, the catalogue.
-SPECS="${E2E_SPEC:-src/modules/products/tests/e2e/uploads.cy.ts,tests/e2e/specs/uploads.cy.ts,tests/e2e/specs/journeys/vi1-browse-the-catalogue.cy.ts,tests/e2e/specs/journeys/cu12-buy-again-catalogue-changed.cy.ts,tests/e2e/specs/journeys/ac14-my-details-and-my-picture.cy.ts}"
+# The two specs that read an image through the edge: an upload and a user's picture.
+SPECS="${E2E_SPEC:-tests/e2e/specs/uploads.cy.ts,tests/e2e/specs/journeys/ac14-my-details-and-my-picture.cy.ts}"
 PIDS=()
 
 # The image a compose file pins for `$2`, a path below the registry host (`dxflrs/garage`).
@@ -93,7 +93,7 @@ export NODE_FRONTEND_URL=http://localhost:8085 NODE_CORS_ORIGIN=http://localhost
 export NODE_RABBITMQ_URL=amqp://guest:guest@127.0.0.1:5672 E2E_RABBITMQ_MANAGEMENT_URL=http://guest:guest@127.0.0.1:15672
 export NODE_RATE_LIMIT_REDIS_URL=redis://127.0.0.1:6379 NODE_RATE_LIMIT_MAX=100000 NODE_AUTH_RATE_LIMIT_MAX=1000 NODE_AUTH_RATE_LIMIT_ADDRESS_MAX=1000
 export NODE_MAIL_TRANSPORT=smtp NODE_SMTP_HOST=127.0.0.1 NODE_SMTP_PORT=1025 NODE_SMTP_USER=x NODE_SMTP_PASS=x NODE_SMTP_SENDER='Shop <noreply@example.test>'
-export NODE_WEBHOOK_DEMO_SINK_URL=https://127.0.0.1:3070 NODE_PAYMENT_WEBHOOK_SECRET=ci-not-a-secret-payment-webhook
+export NODE_WEBHOOK_DEMO_SINK_URL=https://127.0.0.1:3070
 
 echo "== the fixture images into the bucket"
 # The seed's `/images/seed/*` files live in `public/`; with the s3 driver the bucket serves them.
@@ -133,5 +133,5 @@ echo "== the frontend's image specs"
 cd "$FRONTEND"
 # The reset goes through the edge too, as the CI recipe does (`.github/workflows/e2e-live.yml`).
 export LIVE_RESET_COMMAND="curl -fsS -X POST -H 'content-type: application/json' -d '{\"scenario\":\"{scenario}\"}' http://127.0.0.1:3000/__test/restore && curl -fsS --create-dirs -o {describeTo} http://127.0.0.1:3000/__test/scenario"
-export MAILPIT_URL=http://localhost:8025 E2E_PAYMENT_WEBHOOK_SECRET=ci-not-a-secret-payment-webhook E2E_SPEC="$SPECS"
+export MAILPIT_URL=http://localhost:8025 E2E_SPEC="$SPECS"
 npm run test:e2e:live

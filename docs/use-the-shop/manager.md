@@ -91,7 +91,7 @@ order is past its claim window ([why](../understand/data-retention-orders.md#wal
 The money did not arrive in time and the order was canceled? Make a new one: a canceled order is
 never brought back.
 
-→ [Orders](../modules/orders.md) · [Payments](../modules/payments.md) · [A card charged in the provider's dashboard](./when-something-goes-wrong-orders-and-delivery.md#dashboard-charge)
+→ Orders · Payments · [A card charged in the provider's dashboard](./when-something-goes-wrong-orders-and-delivery.md#dashboard-charge)
 
 ## Correcting a mistake
 
@@ -171,7 +171,7 @@ The demo has one of each, which is why the shop shows 137 products but the manag
 | Rabbit Starter Bundle — Hutch, Feeder & Water Bottle | **switched off** | not deleted, just not for sale right now — flip it back |
 
 "Switched off" is for a seasonal item or one you are still writing the description for.
-→ [Products](../modules/products.md)
+→ Products
 
 ::: tip Selling an off-sale item by hand
 An order you raise for a customer may include a product that is hidden or switched
@@ -213,7 +213,7 @@ waiting. So the routine is a person's:
 The board lists the earliest expected date first. When stock arrives it goes to the earliest **payment** first, automatically, so the **Paid** column is the order stock is handed out in.
 
 Before you move a release or restock date, the product form shows how many orders would get an
-email. → [Delivery](../modules/delivery.md#what-staff-do-about-a-late-order)
+email. → Delivery
 
 ## Prices and delivery
 
@@ -226,7 +226,7 @@ Product prices are set per product. Delivery prices are fixed rules, not setting
 | Pick it up | €0    | —                           |
 
 The customer's basket is priced by those same rules, so what they are quoted at checkout and what
-they are charged cannot disagree. → [Delivery](../modules/delivery.md)
+they are charged cannot disagree. → Delivery
 
 ::: tip Why the invoice splits shipping across rates
 Delivery has no VAT rate of its own — it is taxed as part of what it delivers. A basket with a
@@ -289,7 +289,7 @@ The mail names the order and the step (the audit entry behind it is for an admin
 restore the reservation, cancel and refund, or record a correction if the parcel is already gone. Until the webhook
 for the phone is set up, **only the email** reaches anyone, so someone must read that mailbox.
 
-→ [the detail](../modules/inventory-reservations.md#orphaned-hold)
+→ the detail
 
 ## Everything is written down
 
@@ -301,14 +301,14 @@ Nobody can turn this off from inside the application, which is the point.
 
 ## The words we used
 
-| Word             | In plain terms                                                                                             |
-| ---------------- | ---------------------------------------------------------------------------------------------------------- |
-| **Soft delete**  | Hidden from customers, kept in the records, restorable. → [Products](../modules/products.md)               |
-| **Switched off** | Not deleted, just not currently for sale.                                                                  |
-| **Refund**       | Money returned. Happens automatically when a paid order is cancelled. → [Payments](../modules/payments.md) |
-| **Audit log**    | The 180-day record of who did what, for admins. → [Audit logs](../modules/audit-logs.md)                   |
-| **Webhook**      | A message the shop sends to another system when something happens. → [Webhooks](../modules/webhooks.md)    |
-| **Secret**       | The one-time-shown key that proves a webhook message came from this shop.                                  |
+| Word             | In plain terms                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| **Soft delete**  | Hidden from customers, kept in the records, restorable. → Products                                      |
+| **Switched off** | Not deleted, just not currently for sale.                                                               |
+| **Refund**       | Money returned. Happens automatically when a paid order is cancelled. → Payments                        |
+| **Audit log**    | The 180-day record of who did what, for admins. → [Audit logs](../modules/audit-logs.md)                |
+| **Webhook**      | A message the shop sends to another system when something happens. → [Webhooks](../modules/webhooks.md) |
+| **Secret**       | The one-time-shown key that proves a webhook message came from this shop.                               |
 
 ## Read next
 

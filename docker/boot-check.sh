@@ -57,15 +57,12 @@ run_args=(
     -e NODE_PSEUDONYM_KEY_FILE=/run/secrets/pseudonym
     -e NODE_METRICS_TOKEN_FILE=/run/secrets/metrics
     -e NODE_LEGAL_COUNTRY=IT
-    -e NODE_SHOP_TIMEZONE=Europe/Rome
     -e NODE_LEGAL_NAME="Boot Check S.r.l."
     -e NODE_LEGAL_STREET="Via Roma 1"
     -e NODE_LEGAL_CITY=Bologna
     -e NODE_LEGAL_ZIP=40121
     -e NODE_SUPPORT_EMAIL=support@example.com
     -e NODE_LEGAL_PHONE="+39 051 555 0100"
-    -e NODE_VAT_RATE_DEFAULT=0.22
-    -e NODE_VAT_RATE_REDUCED=0.10
 )
 
 # No `--read-only` here, unlike the production compose: that flag alone would make the write check

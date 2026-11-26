@@ -39,19 +39,11 @@ const NOT_SEEDED = {
     roles: 'the account’s own memberships, made with the account',
     profile: 'the account document: the one row each account has, never a second',
     signInMethods: 'read off the account document, like the profile',
-    orderTimeline: 'hangs on an order: B’s order ids are searched for in the whole export',
-    purchaseHold: 'hangs on an order: B’s order ids are searched for in the whole export',
-    invoicing: 'hangs on an order: B’s order ids are searched for in the whole export',
-    shipments: 'hangs on an order: B’s order ids are searched for in the whole export',
-    staffNotifications: 'staff work notices: a customer holds none',
-    tasks: 'staff to-dos, owned by staff',
-    systemTasks: 'staff to-dos, owned by staff',
     apiKeys: 'staff keys, out of scope of the customer sweeps',
     webhookOwnership: 'staff subscriptions, out of scope of the customer sweeps',
     auditLog: 'the trail of staff acts, kept for the audit window',
     consultations: 'staff reads of the account, kept for the audit window',
-    translationAttribution: 'staff translation work, owned by staff',
-    zammad: 'the helpdesk link of staff accounts'
+    translationAttribution: 'staff translation work, owned by staff'
 } as const satisfies Record<string, string>;
 
 /** Every `personalData` section the enabled modules export. */

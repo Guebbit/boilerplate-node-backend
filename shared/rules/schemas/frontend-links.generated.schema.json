@@ -33,18 +33,6 @@
           "type": "string",
           "minLength": 1
         },
-        "order": {
-          "type": "string",
-          "minLength": 1
-        },
-        "product": {
-          "type": "string",
-          "minLength": 1
-        },
-        "contact": {
-          "type": "string",
-          "minLength": 1
-        },
         "privacy": {
           "type": "string",
           "minLength": 1
@@ -62,9 +50,6 @@
         "emailChange",
         "emailUndo",
         "export",
-        "order",
-        "product",
-        "contact",
         "privacy",
         "terms"
       ],
@@ -72,105 +57,7 @@
     },
     "staffPages": {
       "type": "object",
-      "properties": {
-        "user": {
-          "type": "string",
-          "minLength": 1
-        },
-        "webhookSubscription": {
-          "type": "string",
-          "minLength": 1
-        },
-        "task": {
-          "type": "string",
-          "minLength": 1
-        },
-        "return": {
-          "type": "string",
-          "minLength": 1
-        },
-        "order": {
-          "type": "string",
-          "minLength": 1
-        },
-        "inventory": {
-          "type": "string",
-          "minLength": 1
-        },
-        "salesPayments": {
-          "type": "string",
-          "minLength": 1
-        },
-        "heldAccounts": {
-          "type": "string",
-          "minLength": 1
-        },
-        "transfersDue": {
-          "type": "string",
-          "minLength": 1
-        },
-        "preordersLate": {
-          "type": "string",
-          "minLength": 1
-        },
-        "deliveryHoldsOpen": {
-          "type": "string",
-          "minLength": 1
-        },
-        "returnsAwaitingGoods": {
-          "type": "string",
-          "minLength": 1
-        },
-        "returnsProofGoodsLate": {
-          "type": "string",
-          "minLength": 1
-        },
-        "returnsUndecided": {
-          "type": "string",
-          "minLength": 1
-        },
-        "lowStock": {
-          "type": "string",
-          "minLength": 1
-        },
-        "unshipped": {
-          "type": "string",
-          "minLength": 1
-        },
-        "awaitingTracking": {
-          "type": "string",
-          "minLength": 1
-        },
-        "undelivered": {
-          "type": "string",
-          "minLength": 1
-        },
-        "staleRefunds": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "required": [
-        "user",
-        "webhookSubscription",
-        "task",
-        "return",
-        "order",
-        "inventory",
-        "salesPayments",
-        "heldAccounts",
-        "transfersDue",
-        "preordersLate",
-        "deliveryHoldsOpen",
-        "returnsAwaitingGoods",
-        "returnsProofGoodsLate",
-        "returnsUndecided",
-        "lowStock",
-        "unshipped",
-        "awaitingTracking",
-        "undelivered",
-        "staleRefunds"
-      ],
+      "properties": {},
       "additionalProperties": false
     },
     "staticPages": {

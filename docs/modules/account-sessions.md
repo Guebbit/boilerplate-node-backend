@@ -163,7 +163,7 @@ walls may import it, so it needs no barrel of its own.
 
 `account`'s own barrel publishes nothing this page's flows produce either — `session/` stays
 entirely internal. The address book, and what checkout reads from it, belongs to
-[`addresses`](./addresses.md).
+`addresses`.
 
 ## The two shared tails
 

@@ -52,51 +52,51 @@ has lapsed. There is no endpoint for it: a manual run is `npm run job reap:previ
 
 ## Products
 
-> The domain behind these routes: [`products`](../modules/products.md) · routes and middleware: `src/modules/products/routes.ts`
+> The domain behind these routes: `products` · routes and middleware: `src/modules/products/routes.ts`
 
 Standard CRUD for the product catalogue. Read endpoints are public and Redis-cached. Write endpoints need `create:Product`, `update:Product` or `delete:Product` respectively, and invalidate the cache on change.
 
-Stock is not on the product. A shopper reads it from `GET /products/{id}/availability` (`availability`, `availabilityDate`, `quantityAvailable`), or for many products at once from `GET /products/availability?id=…`, staff read the counters from the stock board in [`inventory`](../modules/inventory.md), and no product body accepts a counter: an absolute stock write on a form overwrites whatever sold while it was open, so a product's stock, an opening count included, is `POST /inventory/levels/{productId}/receive` or `POST /inventory/levels/{productId}/adjust`, both signed and both audited.
+Stock is not on the product. A shopper reads it from `GET /products/{id}/availability` (`availability`, `availabilityDate`, `quantityAvailable`), or for many products at once from `GET /products/availability?id=…`, staff read the counters from the stock board in `inventory`, and no product body accepts a counter: an absolute stock write on a form overwrites whatever sold while it was open, so a product's stock, an opening count included, is `POST /inventory/levels/{productId}/receive` or `POST /inventory/levels/{productId}/adjust`, both signed and both audited.
 
 ## Cart
 
-> The domain behind these routes: [`cart`](../modules/cart.md) · routes and middleware: `src/modules/cart/routes.ts`
+> The domain behind these routes: `cart` · routes and middleware: `src/modules/cart/routes.ts`
 
 Per-user, server-side cart. Items are scoped to the authenticated user. A line is written through the cart's `/items` collection and every write answers 200 with the whole cart: `POST /cart/items` is "add to cart" (a new product gets a line, one already there grows), `PATCH /cart/items/{productId}` sets a quantity of a line the cart holds (404 otherwise), `DELETE /cart/items/{productId}` removes one and `DELETE /cart/items` empties the cart. `POST /cart/checkout` converts the cart into an order, clears the cart, records the `cartCheckoutTotal` metric and emits a `checkout_completed` analytics event.
 
 ## Wishlist
 
-> The domain behind these routes: [`wishlist`](../modules/wishlist.md) · routes and middleware: `src/modules/wishlist/routes.ts`
+> The domain behind these routes: `wishlist` · routes and middleware: `src/modules/wishlist/routes.ts`
 
 Per-user saved products — ids only, joined client-side like the cart's lines. `POST /wishlist/items {productId}` saves one (idempotent: saving what is saved is the same 200) and `DELETE /wishlist/items/:productId` removes it. `POST /wishlist/items/:productId/move-to-cart` is the exit: the saved line becomes a cart line (quantity 1, incremented if already present) and leaves the wishlist.
 
 ## Orders
 
-> The domain behind these routes: [`orders`](../modules/orders.md) · routes and middleware: `src/modules/orders/routes.ts`
+> The domain behind these routes: `orders` · routes and middleware: `src/modules/orders/routes.ts`
 
-Orders are normally created via checkout but can also be created manually (a correction, not a sales channel — see [orders](../modules/orders.md#creating-an-order)). Each order has a PDF invoice available for download. Reads are scoped to the caller's own orders unless they hold a wider `read` / `display:Order` permission, in which case the same route answers for the whole shop — one route, narrowed by the rules rather than branched on a role.
+Orders are normally created via checkout but can also be created manually (a correction, not a sales channel — see orders). Each order has a PDF invoice available for download. Reads are scoped to the caller's own orders unless they hold a wider `read` / `display:Order` permission, in which case the same route answers for the whole shop — one route, narrowed by the rules rather than branched on a role.
 
-`orders` is the only writer of a `status` — `payments` and `delivery` each report a move through it rather than writing the field themselves. `POST /orders/{id}/override-status` and the `forced`/`reason` fields on delivery's own doors are the one exception: an `override:Order` holder correcting a status the ordinary rules refuse, always with a reason, always recorded (see [orders](../modules/orders.md#the-admin-override)).
+`orders` is the only writer of a `status` — `payments` and `delivery` each report a move through it rather than writing the field themselves. `POST /orders/{id}/override-status` and the `forced`/`reason` fields on delivery's own doors are the one exception: an `override:Order` holder correcting a status the ordinary rules refuse, always with a reason, always recorded (see orders).
 
 ## Payments
 
-> The domain behind these routes: [`payments`](../modules/payments.md) · routes and middleware: `src/modules/payments/routes.ts`
+> The domain behind these routes: `payments` · routes and middleware: `src/modules/payments/routes.ts`
 
 An order's money, behind a provider port (`NODE_PAYMENT_PROVIDER`, no default: unset means no card payments, and the development doubles register the `fake` [test double](../build/test-doubles.md) — magic test cards, no outside calls). The intent freezes the order's total; the confirm charges and moves the order `pending → paid` atomically; cancelling a paid order refunds automatically, from the `refund` carried by the `order.canceled` event `webhooks` also fans out on. The fake provider declines exactly the method reference `pm_card_declined` and accepts any other, bar two that stay in flight (`pm_card_authentication_required`, `pm_card_processing`).
 
 ## Delivery
 
-> The domain behind these routes: [`delivery`](../modules/delivery.md) · routes and middleware: `src/modules/delivery/routes.ts`
+> The domain behind these routes: `delivery` · routes and middleware: `src/modules/delivery/routes.ts`
 
-Shipping rates as pure domain rules (flat rates, free-above thresholds), priced authoritatively at checkout via `POST /cart/checkout`'s `shippingMethodId`. There is no courier simulation: `POST /delivery/fulfillment-orders/{id}/shipments` and `POST /delivery/shipments/{id}/deliver` are staff recording a real handover and a real arrival, one shipment at a time, each door then reporting the move to `orders` in the same transaction — never the other way around. An order ships in as many shipments as it takes, and `GET /orders/{id}/fulfillment-orders` and `GET /orders/{id}/shipments` answer its two lists, each item with its own `actions`. A tracked method's shipment may leave without a `trackingCode`: add it later with `PATCH /delivery/shipments/{id}`, at any time. What has not shipped is held (`…/hold`, `…/release`) or cancelled through [`returns`](../modules/returns.md#cancelling-what-has-not-shipped).
+Shipping rates as pure domain rules (flat rates, free-above thresholds), priced authoritatively at checkout via `POST /cart/checkout`'s `shippingMethodId`. There is no courier simulation: `POST /delivery/fulfillment-orders/{id}/shipments` and `POST /delivery/shipments/{id}/deliver` are staff recording a real handover and a real arrival, one shipment at a time, each door then reporting the move to `orders` in the same transaction — never the other way around. An order ships in as many shipments as it takes, and `GET /orders/{id}/fulfillment-orders` and `GET /orders/{id}/shipments` answer its two lists, each item with its own `actions`. A tracked method's shipment may leave without a `trackingCode`: add it later with `PATCH /delivery/shipments/{id}`, at any time. What has not shipped is held (`…/hold`, `…/release`) or cancelled through `returns`.
 
 ## Inventory
 
-> The domain behind these routes: [`inventory`](../modules/inventory.md) · routes and middleware: `src/modules/inventory/routes.ts`
+> The domain behind these routes: `inventory` · routes and middleware: `src/modules/inventory/routes.ts`
 
 The only writer of stock in the application. A product's stock level carries three counters — `onHand` (units that exist), `reserved` (units an open order has claimed) and `backordered` (units promised that do not exist yet) — and what a customer may buy is the difference, published as the derived `available`. All three live in this module's own `stocklevels` collection, the only place they exist: the product record holds no stock.
 
-Each transition is a conditional write paired with the ledger row that explains it, so the ledger cannot have gaps (a payment's commit moves nothing and writes no row). Every transition, who calls it, which counters it moves and which ledger `reason` it writes is one table: [Reservations](../modules/inventory-reservations.md); the stocktake `adjust` and the returned-goods `restock` are in [Inventory](../modules/inventory.md).
+Each transition is a conditional write paired with the ledger row that explains it, so the ledger cannot have gaps (a payment's commit moves nothing and writes no row). Every transition, who calls it, which counters it moves and which ledger `reason` it writes is one table: Reservations; the stocktake `adjust` and the returned-goods `restock` are in Inventory.
 
 A checkout is **all-or-nothing** — the shop never silently ships fewer units than were ordered, because an order is what the customer agreed to buy. What it does do is say exactly what blocked it: a refusal carries `errors[0].details.lines`, one entry per short line with `productId`, `title`, `requested` and `quantityAvailable` (how many can be bought now, 0 for sold out or off sale), so a basket is fixed in one pass rather than one refusal per line. A staff order's refusal carries the same four fields. That holds on both refusal paths — the pre-flight, and the conditional reserve that decides a race, where the reported figure is read back at the moment the write refused.
 
@@ -126,31 +126,31 @@ responses are cached for an hour — the copy changes only on deploy.
 
 ## Tasks
 
-> The domain behind these routes: [`tasks`](../modules/tasks.md) · routes and middleware: `src/modules/tasks/routes.ts`
+> The domain behind these routes: `tasks` · routes and middleware: `src/modules/tasks/routes.ts`
 
 Contact form submissions from anonymous or authenticated users. Admins can list all submissions and update their status (e.g. mark as resolved). Submitting a contact form also triggers a confirmation email via the mail worker.
 
 ## Addresses
 
-> The domain behind these routes: [`addresses`](../modules/addresses.md) · routes and middleware: `src/modules/addresses/routes.ts`
+> The domain behind these routes: `addresses` · routes and middleware: `src/modules/addresses/routes.ts`
 
 The caller's own address book, mounted under `/account/addresses`. Every response is `no-store`. `PUT /account/addresses/{addressId}/default` makes one entry the book's default — an action of its own, because the pointer belongs to the book, not to one address.
 
 ## Invoicing
 
-> The domain behind these routes: [`invoicing`](../modules/invoicing.md) · routes and middleware: `src/modules/invoicing/routes.ts`
+> The domain behind these routes: `invoicing` · routes and middleware: `src/modules/invoicing/routes.ts`
 
 `GET /orders/{id}/invoice` and `GET /orders/{id}/credit-notes[/{creditNoteId}]`: the frozen PDF documents of an order, mounted under `/orders` but tagged `Invoicing`. The PDF routes are rate-limited because every render launches Chromium.
 
 ## Returns
 
-> The domain behind these routes: [`returns`](../modules/returns.md) · routes and middleware: `src/modules/returns/routes.ts`
+> The domain behind these routes: `returns` · routes and middleware: `src/modules/returns/routes.ts`
 
 A customer asks to send goods back (`POST /returns`, idempotent by key); staff holding `update:Return` approve or decline, then mark the goods received. Received goods go back on sale and the refund runs through `payments`.
 
 ## Notifications
 
-> The domain behind these routes: [`notifications`](../modules/notifications.md) · routes and middleware: `src/modules/notifications/routes.ts`
+> The domain behind these routes: `notifications` · routes and middleware: `src/modules/notifications/routes.ts`
 
 The caller's inbox: list, `read-all`, `DELETE /notifications` (empty it, or one `?audience=own|staff` group in one call), delete one, and a per-user SSE stream at `GET /notifications/stream`. A frame reaches only the connections of the user it is about.
 
@@ -180,37 +180,37 @@ One read, `GET /audit`, behind `read:AuditLog` — the queryable trail, kept for
 
 ## Analytics
 
-> The domain behind these routes: [`analytics`](../modules/analytics.md) · routes and middleware: `src/modules/analytics/routes.ts`
+> The domain behind these routes: `analytics` · routes and middleware: `src/modules/analytics/routes.ts`
 
 `POST /analytics/events` takes one browsing event (`product_viewed`, `products_searched`) from a page whose visitor accepted analytics, and answers `204` whether or not it was recorded.
 
 ## Shop
 
-> The domain behind these routes: [`shop`](../modules/shop.md) · routes and middleware: `src/modules/shop/routes.ts`
+> The domain behind these routes: `shop` · routes and middleware: `src/modules/shop/routes.ts`
 
 `GET /shop` is public: the shop's currency, ship-to countries, return address and time zone. The operator's identity and the Terms version are on `GET /config`.
 
 ## Sitemap
 
-> The domain behind these routes: [`sitemap`](../modules/sitemap.md) · routes and middleware: `src/modules/sitemap/routes.ts`
+> The domain behind these routes: `sitemap` · routes and middleware: `src/modules/sitemap/routes.ts`
 
 Public sitemap files for search engines: `GET /sitemap/index.xml`, `GET /sitemap/pages.xml` and one `GET /sitemap/products-{page}.xml` per page of public products.
 
 ## Stats
 
-> The domain behind these routes: [`stats`](../modules/stats.md) · routes and middleware: `src/modules/stats/routes.ts`
+> The domain behind these routes: `stats` · routes and middleware: `src/modules/stats/routes.ts`
 
 Staff-only sales numbers (`read:Stats`), never cached: `GET /stats/sales`, `/products`, `/products/{productId}`, `/categories`, `/payments`, `/operations`, `/customers`, `/pipeline` and `/limits` (the two ceilings a period may not pass).
 
 ## Shop work
 
-> The domain behind this route: [`shop-tasks`](../modules/shop-tasks.md#the-nav-badge-summary) · routes and middleware: `src/modules/shop-tasks/routes.ts`
+> The domain behind this route: `shop-tasks` · routes and middleware: `src/modules/shop-tasks/routes.ts`
 
 `GET /shop-tasks/summary`: the open-work count behind each staff navigation badge, one key per screen the caller may open. A session, never cached.
 
 ## Stock alerts
 
-> The domain behind these routes: [`stock-alerts`](../modules/stock-alerts.md) · routes and middleware: `src/modules/stock-alerts/routes.ts`
+> The domain behind these routes: `stock-alerts` · routes and middleware: `src/modules/stock-alerts/routes.ts`
 
 A signed-in caller asks to be told once when a product they cannot order can be again: `GET /stock-alerts` lists their requests, `POST /stock-alerts {productId}` makes one, `DELETE /stock-alerts/{productId}` cancels it.
 
@@ -218,7 +218,7 @@ A signed-in caller asks to be told once when a product they cannot order can be 
 
 Realtime is server → client only, via Server-Sent Events on `GET /observability/events` (and the per-user `GET /notifications/stream`) — ordinary Express routes, so all the usual middleware applies. Event names and payload shapes come from `asyncapi.yaml`; see [Observability Endpoints](./observability.md).
 
-There is no WebSocket endpoint. SSE covers the push case without upgrade handling and works unchanged with several copies, since each stream is served entirely by the copy that accepted it. The notifications stream has a Redis pub/sub backplane, so a frame written in another process still reaches it ([how](../modules/notifications.md#more-than-one-process)); the observability stream does not. Adding bidirectional messaging means adding `ws` plus an `'upgrade'` listener on the HTTP server in `src/app.ts`, since a connection is pinned to one copy.
+There is no WebSocket endpoint. SSE covers the push case without upgrade handling and works unchanged with several copies, since each stream is served entirely by the copy that accepted it. The notifications stream has a Redis pub/sub backplane, so a frame written in another process still reaches it (how); the observability stream does not. Adding bidirectional messaging means adding `ws` plus an `'upgrade'` listener on the HTTP server in `src/app.ts`, since a connection is pinned to one copy.
 
 ## Read next
 

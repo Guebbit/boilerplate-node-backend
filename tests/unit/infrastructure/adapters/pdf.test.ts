@@ -413,7 +413,7 @@ describe('the render bounds', () => {
 
     it('refuses a render once every slot is busy and the queue is full, starting nothing', async () => {
         holdLaunches();
-        // Two renders take the two slots, then 10 wait behind them (docs/modules/invoicing.md: 10 waiting).
+        // Two renders take the two slots, then 10 wait behind them.
         const queued = Array.from({ length: 2 + 10 }, () => renderHtmlToPdf('<p>x</p>'));
         await nextTick();
         launch.mockClear();

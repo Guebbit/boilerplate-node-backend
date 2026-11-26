@@ -54,7 +54,7 @@ Decided, or partly built, but not the whole story yet:
   paid order does not yet hand the buyer a download (an access-controlled file, delivered once the
   payment settles).
 - **A consent step for digital content.** Returns, partial refunds, the EU withdrawal button and
-  the per-product exclusions are built (see [returns](../modules/returns.md)); what is left is the
+  the per-product exclusions are built (see returns); what is left is the
   checkout acknowledgement that ends the withdrawal right once a download starts.
 - **Discounts and coupons**, once returns and the invoice lifecycle are settled — a discount has to
   net out of the same VAT breakdown both of those already touch.

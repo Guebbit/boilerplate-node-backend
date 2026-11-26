@@ -1,9 +1,0 @@
-{
-    "products": {
-        "not-found": "Il prodotto richiesto non è stato trovato.",
-        "field-price-extra-decimals": "Il prezzo può avere al massimo {{places}} decimali in {{currency}}",
-        "field-release-date-too-far": "La data di uscita può essere al massimo tra un anno",
-        "field-restock-date-too-far": "La data di rifornimento può essere al massimo tra un anno",
-        "not-deleted": "Questo prodotto non è eliminato."
-    }
-}

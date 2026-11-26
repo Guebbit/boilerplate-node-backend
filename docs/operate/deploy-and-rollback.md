@@ -167,12 +167,12 @@ happened. Needs Docker or Podman; set `DEPLOY_DRILL_PORT` if 3996 is taken.
 The project and its containers are named `boilerplate-deploy-drill-<pid>` and every container carries
 `crew=boilerplate`, so a leftover is traced to its owner. The throwaway client (its secrets are read from
 `compose.production.yaml`, so a new secret needs no edit) and the labels come from `docker/drill-lib.sh`, shared
-with [the dependency drill](./dependency-drill.md) and [the helpdesk drill](./zammad.md#the-drill). The labels reach the stack through
+with [the dependency drill](./dependency-drill.md). The labels reach the stack through
 `DEPLOY_COMPOSE_OVERLAY`, a hook of `docker/deploy.sh` that adds one compose file; it is for drills and unset on a server.
 
 ## Remediation windows {#remediation-windows}
 
-How fast a deployment applies a security fix to what it runs (the image, the OS, the helpdesk). These are
+How fast a deployment applies a security fix to what it runs (the image, the OS). These are
 defaults: each deployment sets its own and writes them down. What this repository allows its own
 dependencies is in [the dependency page](../build/dependency-vetting.md#remediation-time-frames).
 
@@ -184,7 +184,6 @@ dependencies is in [the dependency page](../build/dependency-vetting.md#remediat
 
 - Severity names and what "moderate" means: [dependency vetting](../build/dependency-vetting.md#remediation-time-frames).
 - The clock starts when the fixed release exists. A rollout is [a deploy](#what-a-deploy-does).
-- Zammad keeps its own, stricter 30 days: it patches only its current line ([Zammad](./zammad.md#security-releases)).
 
 ## Read next
 

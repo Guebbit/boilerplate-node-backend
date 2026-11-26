@@ -64,7 +64,7 @@ flowchart LR
 
 ## 1. Bounded context — the folder
 
-One module is one context. `rm -rf src/modules/wishlist` plus its import, its `enabledModules` entry
+One module is one context. `rm -rf src/modules/example` plus its import, its `enabledModules` entry
 and its `ModuleName` member in `src/modules.ts` deletes the domain, and anything that breaks is real
 coupling worth seeing ([Removing a module](../build/module-lifecycle.md#removing-a-module) walks it).
 
@@ -102,8 +102,7 @@ its own `module.yaml#dependsOn` — a plain array of names, one per module folde
 of reach each edge is, and why it exists, stays in prose: a `# why` comment beside each edge in
 `module.yaml`, the `module.ts` docblock for what crosses and what is deliberately not in the import
 graph, and the kind label itself on the module pages
-([`cart-checkout.md`](../modules/cart-checkout.md#what-crosses-each-edge), `account.md`, `users.md`,
-`wishlist.md`).
+(`account.md`, `users.md`).
 
 A typed `dependsOn: { module, as, because }[]` manifest field is deliberately not used: nothing
 would read it at runtime and nothing would enforce it, and it would duplicate the relationship KIND
@@ -123,16 +122,6 @@ first. Mongo has no foreign keys. This repo's seeding order is a small `after` g
 (`scenarios/waves.ts`, run from `scenarios/shop.scenario.ts`; today only `products` waits, for
 `locales`), separate from `dependsOn` — which is why the same field is documentation here and
 load-bearing there.
-
-### Reading the map
-
-`cart` reaches the most modules ([the map](../modules/start.md#the-map) draws them), and that is not a
-smell to refactor away — a checkout is the one place where price, stock, address, shipping and the
-resulting order all have to agree at once. [`cart-checkout.md`](../modules/cart-checkout.md#what-crosses-each-edge)
-says _how_ it depends on each — a `conformist` read of `products`, a `customer-supplier` call into
-`orders`, and so on. The `cart → delivery` edge is the cheapest relationship to name and the one to
-copy: `cart` calls pure functions over plain data (`findShippingMethod`, `priceShipping`) and never
-learns that a shipment record exists.
 
 ## 3. Ubiquitous language — per context, not per app
 

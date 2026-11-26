@@ -112,6 +112,6 @@ Redis `SET NX` widens the claim across workers when it is reachable.
 
 - [Modules overview](./start.md) — the whole context map
 - [account](./account.md) — mounts the gate on `/signup` and `/reset`
-- [tasks](./tasks.md) — mounts the gate on `/contact`
+- tasks — mounts the gate on `/contact`
 - [Security](../understand/security.md) — the rate-limit budgets this rung sits behind
 - [Web attack defences](../understand/defences/automation-and-abuse.md#the-ladder) — the whole ladder, and what each rung buys

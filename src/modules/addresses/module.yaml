@@ -1,4 +1,0 @@
-summary: "The address book, its own module so the cart's checkout can reach it without importing account."
-subdomain: supporting
-group: shop
-dependsOn: []

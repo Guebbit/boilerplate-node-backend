@@ -225,7 +225,7 @@ follows is three parts:
 - **Related pages** — the siblings and the horizontal pages a reader will want next
 
 The code comes from `example`, which has no page by design (its file headers carry the explanation).
-Copy the page of a module shaped like yours instead — [`tasks`'s](../modules/tasks.md) is a good model — and
+Copy the page of a module shaped like yours instead — `tasks`'s is a good model — and
 replace it. Do not
 restate what the code already says — the routes are in `src/modules/<name>/routes.ts` and
 `openapi.yaml`, the fields are in `model.ts`, and a page repeating either goes stale the first time

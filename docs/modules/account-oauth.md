@@ -22,7 +22,7 @@ registered, and a mismatch fails the exchange, not the redirect.
 
 ## The port, and why several may be live at once
 
-Same seam as [`payments`](./payments-provider-port.md)' provider port, with one deliberate
+Same seam as `payments`' provider port, with one deliberate
 difference: a deployment can offer Google **and** GitHub together, so there is no single
 `NODE_*_PROVIDER` switch to pick a winner.
 
@@ -206,4 +206,4 @@ they were told about.
 - [Two-factor authentication](./account-two-factor.md) — the second factor this path also owes
 - [`users`](./users.md) — `oauthAccounts` and the unique index behind it
 - [Web attack defences](../understand/defences/authentication.md#federated-login) — the same subsystem as attack rows
-- [`payments` provider port](./payments-provider-port.md) — the port this one is shaped after
+- `payments` provider port — the port this one is shaped after

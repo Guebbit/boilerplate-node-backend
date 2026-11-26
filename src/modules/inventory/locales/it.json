@@ -1,7 +1,0 @@
-{
-    "inventory": {
-        "product-not-found": "Prodotto non trovato",
-        "adjust-zero": "Una rettifica deve cambiare qualcosa — usa un numero positivo o negativo",
-        "below-reserved": "La rettifica lascerebbe meno unità di quante siano già impegnate da ordini aperti. Annulla qualche ordine, oppure rettifica di meno."
-    }
-}

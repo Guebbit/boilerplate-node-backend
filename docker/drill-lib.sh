@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The part every production-compose drill shares: a throwaway client with generated secrets, a
 # `crew: boilerplate` label on every container it starts, and a way to find a service's container.
-# Sourced, never run: `docker/deploy-drill.sh`, `docker/dependency-drill.sh` and `docker/helpdesk-drill.sh` start with
+# Sourced, never run: `docker/deploy-drill.sh` and `docker/dependency-drill.sh` start with
 #   . docker/drill-lib.sh
 # after they have `cd`'d to the repo root and set `ENGINE`.
 # Docs: docs/operate/deploy-and-rollback.md#the-drill
@@ -10,7 +10,6 @@
 # the app boots without it. Every other secret the compose file names gets a random value, so a secret
 # added to compose.production.yaml is generated here with no edit.
 DRILL_EMPTY_SECRETS="restic_repository_env
-payment_webhook_secret
 oauth_google_client_secret
 oauth_github_client_secret
 antibot_altcha_secret
@@ -23,8 +22,7 @@ alert_ntfy_token
 alert_telegram_bot_token
 alert_pushover_user_key
 alert_pushover_token
-backup_heartbeat_token
-zammad_api_token"
+backup_heartbeat_token"
 
 # Creates `clients/$1` with a secret file per `secrets:` entry of compose.production.yaml and an `.env`.
 # $2 = the published API port, $3 / $4 = the SMTP host and port the app mails through,
@@ -50,15 +48,12 @@ NODE_SMTP_PORT=$smtp_port
 NODE_SMTP_USER=drill@example.com
 NODE_SMTP_SENDER="Drill <drill@example.com>"
 NODE_LEGAL_COUNTRY=IT
-NODE_SHOP_TIMEZONE=Europe/Rome
 NODE_LEGAL_NAME=Deploy Drill S.r.l.
 NODE_LEGAL_STREET=Via Roma 1
 NODE_LEGAL_CITY=Bologna
 NODE_LEGAL_ZIP=40121
 NODE_SUPPORT_EMAIL=support@example.com
 NODE_LEGAL_PHONE=+39 051 555 0100
-NODE_VAT_RATE_DEFAULT=0.22
-NODE_VAT_RATE_REDUCED=0.10
 E
 }
 

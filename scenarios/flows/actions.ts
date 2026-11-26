@@ -101,8 +101,6 @@ const ensureAddress = (caller: Caller): Promise<void> =>
  * @param lines - what they are buying
  * @param options - the checkout body's own optional fields
  * @returns the new order's id
- *
- * @see docs/modules/cart-checkout.md#the-sequence
  */
 export const checkout = async (
     caller: Caller,

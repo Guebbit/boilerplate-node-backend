@@ -77,18 +77,11 @@ export const RUNTIME_GROUPS: DependencyGroup[] = [
     {
         name: 'Email, rendering, media',
         purpose:
-            'transactional email, templates, PDF rendering, CSV export with formula escaping, ' +
-            'image processing, and the S3 client the image store uses when `NODE_MEDIA_DRIVER=s3`',
+            'transactional email, templates, PDF rendering, image processing, ' +
+            'and the S3 client the image store uses when `NODE_MEDIA_DRIVER=s3`',
         readMore:
-            '[Email & PDF Rendering](../understand/email-and-rendering.md), [orders](../modules/orders.md#libraries), [Image processing](../understand/image-processing.md#configuration)',
-        match: [
-            'nodemailer',
-            'ejs',
-            'puppeteer-core',
-            'sharp',
-            'csv-stringify',
-            '@aws-sdk/client-s3'
-        ]
+            '[Email & PDF Rendering](../understand/email-and-rendering.md), [Image processing](../understand/image-processing.md#configuration)',
+        match: ['nodemailer', 'ejs', 'puppeteer-core', 'sharp', '@aws-sdk/client-s3']
     },
     {
         name: 'Observability',
@@ -231,11 +224,9 @@ export const DEV_GROUPS: DependencyGroup[] = [
     },
     {
         name: 'Maintenance',
-        purpose:
-            'cross-platform env vars in npm scripts; `semver` compares Zammad advisory ranges ' +
-            'with the pinned image in `scripts/security/zammad-advisories.ts`',
-        readMore: '[Zammad](../operate/zammad.md#security-releases)',
-        match: ['cross-env', 'semver']
+        purpose: 'cross-platform env vars in npm scripts',
+        readMore: '[Package scripts](./package-scripts.md)',
+        match: ['cross-env']
     }
 ];
 

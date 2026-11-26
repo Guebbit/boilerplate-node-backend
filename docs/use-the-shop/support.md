@@ -145,7 +145,7 @@ The provider's backups age out on its contract schedule.
 
 **Every month:** delete every mail older than 24 months in every folder (a mail rule can do it).
 
-→ [Tasks](../modules/tasks.md) · [data retention](../understand/data-retention.md#the-support-mailbox)
+→ Tasks · [data retention](../understand/data-retention.md#the-support-mailbox)
 
 ## "I can't get in"
 
@@ -189,7 +189,7 @@ The buyer cannot log in, or would rather ask. Open the order, then **Open return
 the reason, and — if they asked a few days ago — the day they asked. The return is born
 **approved** (you are the answer), and the buyer gets one email with the address to send the goods
 to. No fresh login: nothing is paid until the goods arrive.
-→ [Returns](../modules/returns.md#staff-open-a-return-for-the-buyer)
+→ Returns
 
 **A buyer complains by phone or email, but wants nothing back yet.** That is a complaint, not a bank
 dispute: no money moved. Note it on the order (the staff note), then use the tool the outcome needs:
@@ -208,7 +208,7 @@ The shop asks you to confirm your password first: it is a legal record, and befo
 cancels the order and sends the money back (that needs the refund and order keys, which the
 [moderator](./moderator.md) holds). A withdrawal sent after the window really closed is refused:
 that one is not yours to waive.
-→ [Returns](../modules/returns.md#staff-open-a-return-for-the-buyer)
+→ Returns
 
 ## A goodwill return after the deadline {#goodwill-after-deadline}
 
@@ -225,7 +225,7 @@ give more than two years; the same door covers it.
 Pick the reason from the list: the period ended, not returnable, no defect found, or other. The
 buyer reads one sentence in their own language. Write to the buyer only when you pick **Other**; the
 shop then needs your message, because "other" alone tells them nothing.
-→ [Returns](../modules/returns.md#declining-a-request)
+→ Returns
 
 ## Declined by mistake? {#declined-by-mistake}
 
@@ -234,7 +234,7 @@ for the same lines** from the order ([a buyer phones in a return](#phones-in-a-r
 decline holds no units, so nothing is blocked. Set the day they asked to the day of the first
 request, and put the declined return's number in the note (the buyer reads the note). The buyer
 will have two emails: the decline, then the approval.
-→ [Returns](../modules/returns.md#staff-open-a-return-for-the-buyer)
+→ Returns
 
 ## "Where is my order?"
 
@@ -246,7 +246,7 @@ Paste it into the Orders list's order number box: the list finds that one order.
 
 If they want to cancel, they can — and a paid order refunds itself when they do. Nobody has to
 process it.
-→ [The customer](./shopper.md) · [Orders](../modules/orders.md)
+→ [The customer](./shopper.md) · Orders
 
 ## "My order is late"
 
@@ -256,7 +256,7 @@ refund** any time before it ships. Nothing is asked of them and the shop never c
 silence means they keep waiting. Staff look at the **Late** list weekly
 ([the weekly routine](./manager.md#late-orders)). A customer who writes in about it is told the same,
 and if they want out, a staff member cancels and refunds with the ordinary cancel.
-→ [Delivery](../modules/delivery.md#what-staff-do-about-a-late-order)
+→ Delivery
 
 ## Leaving a note on an order {#order-notes}
 
@@ -272,7 +272,7 @@ staff-only.
 - **It goes by itself.** The text is removed after three years, and sooner if the customer's data is
   erased.
 
-→ [Orders](../modules/orders.md#staff-notes)
+→ Orders
 
 ## "My checkout is paused"
 
@@ -287,7 +287,7 @@ on with the customer's address and what they told you; the moderator checks the 
 **Held accounts**, which you can read too, as "Needs review") and lifts the pause or keeps it. Tell the customer a person will look at it, and that
 it ends by itself within seven days at the latest. They may also object to it (GDPR Art. 21): say so in
 the same task.
-→ [Orders](../modules/orders.md#the-purchase-hold)
+→ Orders
 
 ## Languages
 
@@ -303,7 +303,7 @@ completeness, so a half-translated shop can be seen behaving.
 Editing replaces existing wording. A brand-new label still needs a developer — the application
 decides _what text exists_, the editor decides _what it says_. A product's own title and
 description are translated too, but through a different door — see
-[Products](../modules/products.md#writing-translated-content).
+Products.
 :::
 
 A shopper who says "the shop is in English, I picked Spanish" is looking at a language that is switched
@@ -378,7 +378,7 @@ Worth knowing before promising anything to a customer:
 
 | Word             | In plain terms                                                                                        |
 | ---------------- | ----------------------------------------------------------------------------------------------------- |
-| **Triage**       | Deciding what a new message is and who deals with it. → [Tasks](../modules/tasks.md)                  |
+| **Triage**       | Deciding what a new message is and who deals with it. → Tasks                                         |
 | **Verified**     | Confirmed their email. Until then an account can shop but not check out.                              |
 | **Session**      | One signed-in device. → [Account](../modules/account.md)                                              |
 | **Audit log**    | The 180-day record of staff actions, read by the admin only. → [Audit logs](../modules/audit-logs.md) |

@@ -8,7 +8,7 @@ audience: [developer]
 Who is making this request: signup, login, sessions, two-factor, OAuth and the account lifecycle.
 
 ::: tip At a glance
-**Owns** — every way into an account: signup, login, [OAuth](./account-oauth.md), [two-factor auth](./account-two-factor.md), refresh, re-auth, password reset, session listing and revocation, logout-everywhere, [scheduled deletion](#scheduled-deletion), and the [data export](#data-export). Four collections of its own: `sessions`, `verificationtokens`, `accountexports` and `erasureledgers` (the [erasure ledger](../understand/data-retention.md#backups-and-erasure): who was erased and when, so a backup restore can erase them again); the address book is [`addresses`](./addresses.md).
+**Owns** — every way into an account: signup, login, [OAuth](./account-oauth.md), [two-factor auth](./account-two-factor.md), refresh, re-auth, password reset, session listing and revocation, logout-everywhere, [scheduled deletion](#scheduled-deletion), and the [data export](#data-export). Four collections of its own: `sessions`, `verificationtokens`, `accountexports` and `erasureledgers` (the [erasure ledger](../understand/data-retention.md#backups-and-erasure): who was erased and when, so a backup restore can erase them again); the address book is `addresses`.
 **Depends on** — [`users`](./users.md), whose record it authenticates. The repo's only `shared-kernel` edge.
 **Breaks if you change** — the token lifetimes or the cookie flags. Every guard in the app resolves through this module.
 :::
@@ -26,15 +26,9 @@ flowchart LR
     account["account<br/><i>this module</i>"]
     access["access"]
     api_keys["api-keys"]
-    orders["orders"]
-    tasks["tasks"]
     users["users"]
-    zammad["zammad"]
 
     api_keys --> account
-    orders --> account
-    tasks --> account
-    zammad --> account
     account --> access
     account --> users
     users -. "user.deactivated" .-> account
@@ -42,15 +36,12 @@ flowchart LR
     users -. "user.setup_requested" .-> account
     account -. "account.authenticator_removed" .-> api_keys
     account -. "account.sessions_revoked" .-> api_keys
-    account -. "account.export_failed" .-> tasks
-    account -. "account.export_ready" .-> tasks
 
     classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
-    class orders core;
-    class access,api_keys,tasks,users,zammad generic;
+    class access,api_keys,users generic;
     class account centre;
 ```
 
@@ -68,14 +59,14 @@ It owns three collections. `sessions` holds who is signed in and `verificationto
 one-time links and challenges in flight ([Sessions](./account-sessions.md#where-sessions-live));
 `accountexports` is a row per account that asked for its data ([below](#data-export)). The User
 record belongs to [`users`](./users.md) and is reached through that module's barrel; the address
-book lives in its own module, [`addresses`](./addresses.md) — see that page for why.
+book lives in its own module, `addresses` — see that page for why.
 
 An account nobody has used in a long time — no login, no API-key use — is a live account with
 less and less live purpose. `npm run job reap:inactive-accounts` (`docker/crontab`, nightly) handles it
 in two independent steps:
 
 - **Minimise**, on by default (`NODE_INACTIVE_MINIMISE_DAYS`, 1095): runs the `personalData.minimise`
-  hooks — [`addresses`](./addresses.md) deletes the book, [`orders`](./orders.md) starts each order's
+  hooks — `addresses` deletes the book, `orders` starts each order's
   PII clock. The login stays. Stamped `inactivityMinimisedAt`; an account that comes back and goes
   quiet again is minimised again.
 - **Delete**, disabled by default (`NODE_INACTIVE_ACCOUNT_DAYS=0`): warns, then soft-, then
@@ -192,7 +183,7 @@ the write is re-checked.
 
 The account answer is the one place a client learns about the person it is signed in as, and
 some of what it needs is another module's: today the purchase hold a buyer is under, from
-[`orders`](./orders.md#the-purchase-hold). A module declares `accountView(userId)` on its manifest
+`orders`. A module declares `accountView(userId)` on its manifest
 (`kernel/registry.ts`, beside `publicConfig`) and returns only the members its own
 `openapi.root.yaml` adds to `AccountView`; `account` collects every enabled module's answer in
 `onRegistered` (`session/account-view.ts`) and merges it into `GET /account`, the email-change
@@ -203,7 +194,7 @@ neither answers nor declares the members. It costs one read per module per answe
 
 `NODE_TERMS_VERSION` and `termsVersion()` belong here, with the consent record signup writes: the
 version is stored beside the date the Terms were accepted. `GET /config` prints it as `termsVersion`.
-[`orders`](./orders.md#creating-an-order) also reads `termsVersion()`: an order placed at checkout
+`orders` also reads `termsVersion()`: an order placed at checkout
 freezes the version in force at placement.
 
 ## Why it stays one module {#one-module}
@@ -221,7 +212,7 @@ Identity is one generic subdomain. Keycloak, Auth0 and better-auth all keep it a
 - [Sessions](./account-sessions.md) — the token mechanics, in detail
 - [Two-factor authentication](./account-two-factor.md) — the registry, and the enrollment state machine
 - [OAuth](./account-oauth.md) — the provider port and the three outcomes of a callback
-- [`addresses`](./addresses.md) — shares the `/account` URL prefix and the frontend screen
+- `addresses` — shares the `/account` URL prefix and the frontend screen
 - [`users`](./users.md) — the collection this module shares
 - [Security](../understand/security.md) — hashing, cookies, the headers around them, and this module's own rate-limit budgets
 - [Request Flow](../understand/request-flow.md) — where the guard sits in a request

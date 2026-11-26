@@ -45,7 +45,7 @@ One rule, two senders. The reason is what each kind of event needs to be true.
 
 The lists are not copied here, so they cannot go stale: the BE events are each module's
 `analytics.ts`, and the browsing events the relay accepts are the `AnalyticsEventRequest` enum in
-[the contract](../modules/analytics.md). The relayed names are still declared in
+the contract. The relayed names are still declared in
 `products/analytics.ts`, so `tests/cross-cutting/analytics-events.test.ts` owns the namespace.
 
 The browser sends nothing before the visitor accepts analytics, and queues nothing from before

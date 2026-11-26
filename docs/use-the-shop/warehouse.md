@@ -51,7 +51,7 @@ and nobody can say when it went wrong. Recording the _reason_ instead of the _re
 number can always be rebuilt from its history.
 :::
 
-→ [Inventory](../modules/inventory.md)
+→ Inventory
 
 ## Three numbers, not one
 
@@ -89,7 +89,7 @@ When the manager passes it on: open the order, then look at the shelf. If the go
 technician to restore the reservation. If they are not, the order is cancelled and the customer refunded. If the
 parcel already left, record a **correction** so the count is true again. Then ask who changed the data.
 
-→ [the detail](../modules/inventory-reservations.md#orphaned-hold)
+→ the detail
 
 ## Clearing expired holds
 
@@ -122,7 +122,7 @@ flowchart LR
     class C,D,E,F done;
 ```
 
-→ [the detail](../modules/inventory-reservations.md)
+→ the detail
 
 ## The running-low list
 
@@ -185,7 +185,7 @@ one thing "in progress" changes is that the customer can no longer cancel the or
 
 **There is no courier simulation.** Recording the arrival is a real action on a real
 parcel, the same way recording the handover is — not a button standing in for a delivery company's
-own report. → [Delivery](../modules/delivery.md)
+own report. → Delivery
 
 ::: tip A parcel that will not arrive
 If the carrier loses a parcel, or it is damaged on the way, press **Report lost / damaged** on the
@@ -218,18 +218,18 @@ arrives. Receive the return with a restock count of 0 on every line (see
 [The return parcel was lost](./when-something-goes-wrong-returns.md#return-parcel-lost)).
 :::
 
-→ [Returns](../modules/returns.md#what-the-customer-gets-back)
+→ Returns
 
 ## The words we used
 
-| Word           | In plain terms                                                                                 |
-| -------------- | ---------------------------------------------------------------------------------------------- |
-| **On hand**    | Physically present on the shelf.                                                               |
-| **Reserved**   | On the shelf, but promised to an order not yet shipped. → [Inventory](../modules/inventory.md) |
-| **Available**  | On hand minus reserved. What can still be sold.                                                |
-| **The sweep**  | The job that releases holds nobody paid for. Must be triggered.                                |
-| **Adjustment** | A recorded correction after counting the shelf.                                                |
-| **Receipt**    | A recorded delivery from a supplier.                                                           |
+| Word           | In plain terms                                                      |
+| -------------- | ------------------------------------------------------------------- |
+| **On hand**    | Physically present on the shelf.                                    |
+| **Reserved**   | On the shelf, but promised to an order not yet shipped. → Inventory |
+| **Available**  | On hand minus reserved. What can still be sold.                     |
+| **The sweep**  | The job that releases holds nobody paid for. Must be triggered.     |
+| **Adjustment** | A recorded correction after counting the shelf.                     |
+| **Receipt**    | A recorded delivery from a supplier.                                |
 
 ## Read next
 

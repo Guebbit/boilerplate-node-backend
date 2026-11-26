@@ -30,26 +30,18 @@ flowchart LR
     account["account"]
     api_keys["api-keys"]
     audit_logs["audit-logs"]
-    notifications["notifications"]
-    orders["orders"]
-    tasks["tasks"]
     users["users"]
 
     account --> access
     api_keys --> access
     audit_logs --> access
-    notifications --> access
-    orders --> access
-    tasks --> access
     users --> access
 
     classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
-    class orders core;
-    class notifications supporting;
-    class account,api_keys,audit_logs,tasks,users generic;
+    class account,api_keys,audit_logs,users generic;
     class access centre;
 ```
 
@@ -86,7 +78,7 @@ asking.
 What makes it a module rather than kernel code anyway: it is an identity-and-access domain with
 real collections and real write invariants, consumed by several sibling modules — several unrelated
 modules sharing one domain is reason enough for its own module, the same reasoning
-[`addresses`](./addresses.md) is split out of `account` for. A routeless module is not a special
+`addresses` is split out of `account` for. A routeless module is not a special
 case here: `mounts` is optional on the manifest (see
 [Module lifecycle](../build/module-lifecycle.md)), and `access` is this repo's one module that
 omits both.

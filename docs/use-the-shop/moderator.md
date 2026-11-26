@@ -78,7 +78,7 @@ toast says what happened. To pause an account that is not in the list yet, pick 
 again, and you write a new note.
 
 A **paid** cancellation is never a reason to pause on its own. Place a hold only for abuse, and write
-the note as if the buyer reads it, because they do. → [Orders](../modules/orders.md#the-purchase-hold)
+the note as if the buyer reads it, because they do. → Orders
 
 ## Recording a transfer, and why a paid order refuses it
 
@@ -101,7 +101,7 @@ flowchart LR
 
 An order already paid refuses a second recording, the same rule that refuses a second card
 intent: the orders area alone decides whether an order still awaits payment, and every door that could
-open a new one asks it before doing anything else. → [Payments](../modules/payments.md)
+open a new one asks it before doing anything else. → Payments
 
 ## What a moderator protects
 
@@ -124,7 +124,7 @@ stock permissions — a moderator reads an order, never moves stock.
 | Word               | In plain terms                                                                                     |
 | ------------------ | -------------------------------------------------------------------------------------------------- |
 | **Ban**            | Deactivating an account, recorded under its own name in the history.                               |
-| **Refund**         | Money returned on a payment already taken. → [Payments](../modules/payments.md)                    |
+| **Refund**         | Money returned on a payment already taken. → Payments                                              |
 | **Action history** | Who did what, when, to which row; only an admin reads it. → [Audit logs](../modules/audit-logs.md) |
 
 ## Read next

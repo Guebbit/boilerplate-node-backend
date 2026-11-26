@@ -27,7 +27,7 @@ event's own `from` — nothing is derived from a neighbouring column.
 What a status **is**, apart from its edges, is a second table: `ORDER_STATUS_TRAITS` in
 `domain/status-traits.ts` (stock committed, before dispatch, withdrawable, fulfilment value). It is
 total over `OrderStatus`, so a new contract status is a compile error there, not a silent default.
-See [the status traits](../modules/orders.md#status-traits).
+See the status traits.
 
 ```mermaid
 %%{init: {'stateDiagram': {'nodeSpacing': 40}}}%%
@@ -63,7 +63,7 @@ Three absences are load-bearing:
 An admin override (below) can still force any of these moves forward with a reason — the diagram
 above is the forward path, the one no override is involved in. Two system-only backward moves
 (`reopen` for a lost parcel, `reship` for a replacement) and the lost-parcel cancel are in
-[orders](../modules/orders.md#who-writes-the-status).
+orders.
 
 ### Who writes the status
 
@@ -79,7 +79,7 @@ recording a parcel's handover. `system` means "this application did not decide i
 it" — the recording is what makes the move happen, not a person editing a field.
 
 The full move/actor/door table lives on
-[Who writes the status](../modules/orders.md#who-writes-the-status) — one home for it, since a
+Who writes the status — one home for it, since a
 second copy here is exactly the kind of duplicate that drifted before. What that table does not
 say: WHAT records the fact before `orders` ever hears about it — the payment processor confirming
 a charge, a warehouse operator scanning a parcel, an operator's own typed reason for an override.
@@ -112,7 +112,7 @@ that summary whether it ships, delivers, completes in one act or cancels as lost
 puts a `shipped` or `delivered` order back to `processing`. Both take the act's own session, so the move
 commits with the shipment; the six `mark*` steps beneath them are not on the barrel. A second door, `overrideStatus`, moves the status alone and
 announces it, so `delivery` keeps its records in step — see
-[Who writes the status](../modules/orders.md#who-writes-the-status) for both.
+Who writes the status for both.
 
 ### The actor is part of the table, not beside it
 

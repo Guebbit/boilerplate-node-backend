@@ -17,67 +17,29 @@
 import type { AppModule } from '@kernel/registry';
 import access from './modules/access/module';
 import account from './modules/account/module';
-import addresses from './modules/addresses/module';
-import analytics from './modules/analytics/module';
 import antibot from './modules/antibot/module';
 import apiKeys from './modules/api-keys/module';
 import auditLogs from './modules/audit-logs/module';
-import cart from './modules/cart/module';
-import delivery from './modules/delivery/module';
 import example from './modules/example/module';
-import inventory from './modules/inventory/module';
-import invoicing from './modules/invoicing/module';
 import locales from './modules/locales/module';
-import notifications from './modules/notifications/module';
 import observability from './modules/observability/module';
-import orders from './modules/orders/module';
-import payments from './modules/payments/module';
-import products from './modules/products/module';
-import returns from './modules/returns/module';
-import shop from './modules/shop/module';
-import shopTasks from './modules/shop-tasks/module';
 import site from './modules/site/module';
-import sitemap from './modules/sitemap/module';
-import stats from './modules/stats/module';
-import stockAlerts from './modules/stock-alerts/module';
-import tasks from './modules/tasks/module';
 import users from './modules/users/module';
 import webhooks from './modules/webhooks/module';
-import wishlist from './modules/wishlist/module';
-import zammad from './modules/zammad/module';
 
 /** Every module this build serves, in the one list the app tier, docs and scripts all walk. */
 export const enabledModules: AppModule[] = [
     access,
     account,
-    addresses,
-    analytics,
     antibot,
     apiKeys,
     auditLogs,
-    cart,
-    delivery,
     example,
-    inventory,
-    invoicing,
     locales,
-    notifications,
     observability,
-    orders,
-    payments,
-    products,
-    returns,
-    shop,
-    shopTasks,
     site,
-    sitemap,
-    stats,
-    stockAlerts,
-    tasks,
     users,
-    webhooks,
-    wishlist,
-    zammad
+    webhooks
 ];
 
 /**
@@ -115,31 +77,12 @@ export const enabledModuleDirectories = (kind: 'locales' | 'templates'): string[
 export type ModuleName =
     | 'access'
     | 'account'
-    | 'addresses'
-    | 'analytics'
     | 'antibot'
     | 'api-keys'
     | 'audit-logs'
-    | 'cart'
-    | 'delivery'
     | 'example'
-    | 'inventory'
-    | 'invoicing'
     | 'locales'
-    | 'notifications'
     | 'observability'
-    | 'orders'
-    | 'payments'
-    | 'products'
-    | 'returns'
-    | 'shop'
-    | 'shop-tasks'
     | 'site'
-    | 'sitemap'
-    | 'stats'
-    | 'stock-alerts'
-    | 'tasks'
     | 'users'
-    | 'webhooks'
-    | 'wishlist'
-    | 'zammad';
+    | 'webhooks';

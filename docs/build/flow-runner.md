@@ -102,7 +102,7 @@ person-sized default would throttle is raised to a scripted allowance
 spending a real deployment's Redis-backed allowance). It also carries `DEMO_BANK_TRANSFER` — a
 fictional `NODE_BANK_TRANSFER_BENEFICIARY`/`_IBAN` pair, since the `shop` scenario's
 `order.awaitingTransfer` guarantee needs bank transfer offered at all
-(see [Bank transfer](../modules/payments.md#bank-transfer) for the feature itself). Both
+(see Bank transfer for the feature itself). Both
 `run-server.ts` and `apply.ts` apply these only where nothing is already set, so a deployment
 naming its own values keeps them.
 
@@ -126,8 +126,7 @@ its entries can be in — not five demo rows so much as five points on a small g
 | `draft`        | `fr`                        | Being translated, not yet published.                                                                                                                      |
 | `empty`        | `ja`                        | Registered and not yet translated at all.                                                                                                                 |
 
-`locales` finishes seeding before the rest of `shopModules` runs concurrently — see
-[Strategic DDD](../understand/strategic-ddd.md#reading-the-map) — because `products.seed()` writes its
+`locales` finishes seeding before the rest of `shopModules` runs concurrently, because `products.seed()` writes its
 rows' `translations` through a path that requires every locale in that write (`it`) to already exist
 as a registered row first.
 
@@ -192,5 +191,5 @@ row:
 
 - [Demo profile](./demo-profile.md) — the control surface this feeds, and the named accounts
 - [Data](../reference/data.md#the-demo-records) — the file-by-file reference
-- [`payments-provider-port`](../modules/payments-provider-port.md) — the fake PSP the magic methods above belong to
+- `payments-provider-port` — the fake PSP the magic methods above belong to
 - [`locales`](../modules/locales.md) — the module the coverage grid above exercises

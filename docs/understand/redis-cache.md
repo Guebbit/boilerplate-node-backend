@@ -114,7 +114,7 @@ The product details (`GET /products/{id}`, the list and search) are the one hot,
 that staff edit: Redis keeps them for the hour, any staff edit clears the whole `products` tag, and
 the browser is sent `public, no-cache` so it re-checks and gets a `304` instead of holding a copy no
 clear can reach. They carry no stock, so a stock move leaves them alone. Stock is
-[`inventory`'s availability read](../modules/inventory.md#the-availability-reads), with its own
+`inventory`'s availability read, with its own
 per-product entry that is deleted on every change and expires after 60 seconds. The rule that
 decides which fields may ride in which kind of answer is in
 [API standards](./api-standards.md#what-a-cached-answer-may-carry).
@@ -263,7 +263,7 @@ Full detail: [Redis and the workers](./redis-cache-workers.md).
 One use of Redis here is not a cache: pub/sub, in `src/infrastructure/adapters/pubsub.ts`. Its only
 user today is the notifications stream, because a held SSE connection belongs to one process and
 the write it must report can happen in another
-([how it works](../modules/notifications.md#more-than-one-process)).
+(how it works).
 
 - **The cache instance, not the limits one.** Pub/sub stores no keys, so `allkeys-lru` never evicts a
   message; the limits instance exists to hold counters nothing else may share its memory with.

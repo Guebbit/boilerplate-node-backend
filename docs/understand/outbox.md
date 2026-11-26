@@ -165,11 +165,6 @@ it and sends. The full list of mails, with the trigger of each, is
 **Sent inline, after the commit (the exceptions).** These have no event to hang off, or answer a
 request the caller is waiting on, so the service sends them itself:
 
-- `payments.transfer-instructions` and `payments.transfer-expired` (`payments/services/notify.ts`)
-- `orders.purchase-hold-placed` (`orders/services/purchase-hold-records.ts`)
-- `tasks.erasure-notice` (`tasks/services/personal-data.ts`)
-- `stock-alerts.back-in-stock` (`stock-alerts/service.ts`)
-- the tracking-code notice of `delivery.shipment-shipped` (`mailTrackingChanged` in `delivery/services/notify.ts`)
 - the account links, see below
 
 Why: a listener covers every path that announces the fact (a request, a sweep, a recovery job), and
@@ -187,7 +182,7 @@ a crash between the commit and the send no longer loses the mail. The rules that
 - **Not every mail is a customer's.** Account links (reset, verification, deletion) answer a
   request the user is waiting on and are sent by the request.
 - **Staff are told by a listener too.** `notifications` turns `task.*` events into notices and the
-  main-mailbox mail (`NODE_SUPPORT_EMAIL`), see [notifications](../modules/notifications.md).
+  main-mailbox mail (`NODE_SUPPORT_EMAIL`), see notifications.
 
 ## Poison events
 
@@ -203,10 +198,10 @@ Reviving a dead row re-runs every listener of its event. `payments` skips an `or
 already handled; a mail may repeat.
 A redelivered `order.billing_corrected` issues nothing twice: `invoicing` keys the credit note on the
 event id (`correctionKey`, a partial unique index), since a repeat would burn two numbers of a gap-free
-series: see [`invoicing`](../modules/invoicing.md#correcting-the-buyer).
+series: see `invoicing`.
 Reviving a dead invoice event (`order.status_changed` to `paid`) also issues the credit notes of the
 refunds that settled meanwhile and found no invoice: see
-[`invoicing`](../modules/invoicing.md#issuing-a-document). Reviving a dead `paid` event also makes the
+`invoicing`. Reviving a dead `paid` event also makes the
 fulfillment orders, including for an order an override already moved to `processing`.
 There is deliberately no admin API: dead events are a defect to fix, not a queue to manage.
 
@@ -272,7 +267,7 @@ dispute still open (or a refund settled meanwhile) changes which refunds qualify
   words is closed and the new one opens; one with the same words is only touched. A redelivery of
   either event is then a no-op, so it cannot close the to-do the other opened.
 
-See [Disputes](../modules/payments-disputes-and-adapters.md#disputes).
+See Disputes.
 
 ## Read next
 

@@ -1,8 +1,0 @@
-summary: 'A per-user inbox: messages that stay until the owner deletes them, fed by domain events and pushed live over SSE.'
-subdomain: supporting
-group: shop
-dependsOn:
-    - access # who holds the permission sets a work notice is for
-    - tasks # subscribes to its events, and asks it to mail the main mailbox
-    - users # which of those members can act today, and where to mail them
-    - webhooks # subscribes to its event, a subscription auto-disabled

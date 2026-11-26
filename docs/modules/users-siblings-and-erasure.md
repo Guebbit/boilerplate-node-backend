@@ -24,9 +24,7 @@ A sibling reaches `users` through two objects, and the second is for one module 
 below, credentials, sign-up, the OAuth link, the reaper's reads); they trust that `account` checked.
 `getById`, `findAuthenticatableById` and `toAccount` are the same functions under both names.
 `account` cannot import `userService`, so a new `account`-only function can only go in its own
-object; publishing one is a deliberate step for another module. The same pattern gives `orders` the
-one step it may call (`friends/orders.ts`: `withClearedAccount`, the account-exists and staff-role
-protection every staff act opens with). See
+object; publishing one is a deliberate step for another module. See
 [Published language](../understand/strategic-ddd.md#_5-published-language-—-the-barrel).
 
 Two writes skip the ban check and the staff protection the admin routes enforce: the raw `update`
@@ -59,7 +57,7 @@ and is left out; so is a banned or deleted one.
 
 ## Purchase hold {#purchase-hold}
 
-Moved: the pause on a buyer's checkout is the shop's, so [`orders`](./orders-withdrawal-and-hold.md#the-purchase-hold)
+Moved: the pause on a buyer's checkout is the shop's, so `orders`
 owns its record, its two staff doors, the nightly reap, the buyer's mail and the review flag.
 
 ## Soft delete vs. erasure {#soft-delete-vs-erasure}
@@ -81,7 +79,7 @@ transaction as the row, so a failed erasure takes no role from an account that s
 
 Every erase hook receives the **subject** (`userId`, `email`, `emailVerified`, built once by
 `personalDataSubjectOf` from the stored account), not just the id: a module that also matches rows
-by address, as [`tasks`](./tasks.md) does, needs the address and whether it was proven. An
+by address, as `tasks` does, needs the address and whether it was proven. An
 **erasure's** subject also carries `pendingEmail` and `previousEmail` when the account has them; an export's
 never does, because nobody proved the pending address. The cascade still writes exactly one `user.erased`
 outbox row per erasure, inside the same transaction.
@@ -96,7 +94,7 @@ job's spooled attachment file is removed by an `AfterErase` step, once the trans
 
 A module's erase hook may hand back work to run once the transaction has committed (`AfterErase`):
 anything that is not a database write, so a rollback could not undo it. `orders` uses it to cancel
-the account's never-paid orders, see [When the account is erased](./orders.md#when-the-account-is-erased).
+the account's never-paid orders, see When the account is erased.
 A failing step is logged and never turns a committed erasure into an error.
 
 A third kind of soft delete is the **owner's own**: `DELETE /account` stamps `deletedAt` (the request

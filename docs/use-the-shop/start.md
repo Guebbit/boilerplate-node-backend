@@ -132,18 +132,18 @@ in [Authorization](../understand/authorization.md#protecting-people).
 The roles above after the evaluator has had them, the `customer` audience folded into every
 signed-in row. This is what a route guard and a listing actually answer.
 
-| Role         | products    | cart | orders             | payments  | inventory | delivery | returns   | tasks | locales     | core | users   | access | audit-logs | webhooks | api-keys | observability | example          | stats |
-| ------------ | ----------- | ---- | ------------------ | --------- | --------- | -------- | --------- | ----- | ----------- | ---- | ------- | ------ | ---------- | -------- | -------- | ------------- | ---------------- | ----- |
-| `guest`      | r           | —    | —                  | —         | —         | —        | —         | —     | r           | —    | —       | —      | —          | —        | —        | —             | —                | —     |
-| `unverified` | r           | —    | r                  | r         | —         | —        | —         | —     | r           | —    | —       | —      | —          | —        | —        | —             | —                | —     |
-| `customer`   | r           | X    | r                  | r         | —         | —        | —         | —     | r           | —    | —       | —      | —          | —        | —        | —             | —                | —     |
-| `manager`    | RDISPLAYCUD | X    | RDISPLAYCUDEXPORT  | RDISPLAY  | R         | START    | RURECEIVE | R     | RDISPLAYCUD | RU   | —       | —      | —          | RCUD     | —        | —             | rCud             | R     |
-| `warehouse`  | RDISPLAY    | X    | RDISPLAY           | r         | RCU       | USTART   | RRECEIVE  | —     | r           | —    | —       | —      | —          | —        | —        | —             | rCud             | —     |
-| `support`    | r           | X    | RDISPLAY           | RDISPLAY  | —         | —        | RU        | RUD   | r           | —    | RU      | —      | —          | —        | —        | —             | rCud             | —     |
-| `editor`     | RDISPLAYCUD | X    | r                  | r         | —         | —        | —         | —     | RDISPLAYCUD | RU   | —       | —      | —          | —        | —        | —             | rCud             | —     |
-| `moderator`  | r           | X    | RDISPLAYU          | RDISPLAYC | —         | —        | RU        | —     | r           | —    | RCUBAND | —      | —          | —        | —        | —             | RCudDISPLAY      | —     |
-| `admin`      | RDISPLAYCUD | X    | RDISPLAYCUDOEXPORT | RDISPLAYC | RCUS      | USTART   | RURECEIVE | RUD   | RDISPLAYCUD | RU   | RCUBAND | ASSIGN | R          | RCUD     | RCD      | —             | RCUDDISPLAYADMIN | R     |
-| `operator`   | —           | —    | —                  | —         | —         | —        | —         | —     | —           | —    | —       | —      | —          | —        | —        | R             | —                | —     |
+| Role         | locales     | core | users   | access | audit-logs | webhooks | api-keys | observability | example          |
+| ------------ | ----------- | ---- | ------- | ------ | ---------- | -------- | -------- | ------------- | ---------------- |
+| `guest`      | r           | —    | —       | —      | —          | —        | —        | —             | —                |
+| `unverified` | r           | —    | —       | —      | —          | —        | —        | —             | —                |
+| `customer`   | r           | —    | —       | —      | —          | —        | —        | —             | —                |
+| `manager`    | RDISPLAYCUD | RU   | —       | —      | —          | RCUD     | —        | —             | rCud             |
+| `warehouse`  | r           | —    | —       | —      | —          | —        | —        | —             | rCud             |
+| `support`    | r           | —    | RU      | —      | —          | —        | —        | —             | rCud             |
+| `editor`     | RDISPLAYCUD | RU   | —       | —      | —          | —        | —        | —             | rCud             |
+| `moderator`  | r           | —    | RCUBAND | —      | —          | —        | —        | —             | RCudDISPLAY      |
+| `admin`      | RDISPLAYCUD | RU   | RCUBAND | ASSIGN | R          | RCUD     | RCD      | —             | RCUDDISPLAYADMIN |
+| `operator`   | —           | —    | —       | —      | —          | —        | —        | R             | —                |
 
 UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `x` checkout · `s` sweep · `o` override · — nothing
 
