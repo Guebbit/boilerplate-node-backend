@@ -8,6 +8,7 @@
  * against the physical TypeScript program.
  */
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { REPO_ROOT } from '@tests/paths';
@@ -16,10 +17,10 @@ import { REPO_ROOT } from '@tests/paths';
 const ESLINT_BIN = path.join(REPO_ROOT, 'node_modules', '.bin', 'eslint');
 
 /** The probe files: a controller (covered) and a service-layer file that must stay allowed. */
-const CONTROLLER_PROBE = 'src/modules/users/controllers/__side-effect-probe.ts';
+const CONTROLLER_PROBE = `src/modules/users/controllers/__side-effect-probe-${randomUUID()}.ts`;
 
 /** Path of the probe service file. */
-const SERVICE_PROBE = 'src/modules/users/__side-effect-probe.ts';
+const SERVICE_PROBE = `src/modules/users/__side-effect-probe-${randomUUID()}.ts`;
 
 /** The probe file's source: imports the four calls, then uses them so nothing is unused. */
 const PROBE_SOURCE = `import { enqueueEmail } from '@infrastructure/adapters/mailer';

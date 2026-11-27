@@ -9,6 +9,7 @@
  * one: `parserOptions.project` resolves against the physical TypeScript program.
  */
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { REPO_ROOT } from '@tests/paths';
@@ -17,7 +18,10 @@ import { REPO_ROOT } from '@tests/paths';
 const ESLINT_BIN = path.join(REPO_ROOT, 'node_modules', '.bin', 'eslint');
 
 /** Path of the probe file the case writes. */
-const PROBE_PATH = path.join(REPO_ROOT, 'src/modules/users/__factories-import-probe.ts');
+const PROBE_PATH = path.join(
+    REPO_ROOT,
+    `src/modules/users/__factories-import-probe-${randomUUID()}.ts`
+);
 
 /** The probe file path, relative to the repo root, as eslint reports it. */
 const PROBE_RELATIVE = path.relative(REPO_ROOT, PROBE_PATH);
