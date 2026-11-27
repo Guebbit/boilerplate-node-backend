@@ -229,11 +229,9 @@ stays out of the notify job, so its green cannot close a sweep that never ran.
 `public/` is served by the static handler, which is also why `.gitignore` excludes uploads from it
 — anything a user uploads lands in a tracked directory.
 
-| Pattern                        | What it is                                                                                                                                                                                                             | Read next         |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `public/favicon/*`             | The favicon set and its manifests — every size and format a browser or mobile launcher asks for.                                                                                                                       | —                 |
-| `public/images/seed/*.jpg`     | The demo product images, named by content hash and referenced from the seed fixtures. Committed on purpose, unlike the rest of the images directory, because they are repository content rather than someone's upload. | [Data](./data.md) |
-| `public/images/seed/README.md` | What those hashed filenames are and where they came from.                                                                                                                                                              | [Data](./data.md) |
+| Pattern            | What it is                                                                                       | Read next |
+| ------------------ | ------------------------------------------------------------------------------------------------ | --------- |
+| `public/favicon/*` | The favicon set and its manifests — every size and format a browser or mobile launcher asks for. | —         |
 
 ## The docs site itself
 

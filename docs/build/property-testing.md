@@ -45,7 +45,6 @@ Pure, total, and rich in invariants:
 
 | Target                                        | Invariants worth stating                                                                                                              |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/modules/orders/domain/totals.ts`         | order-independent, non-negative, zero for empty, additive over concatenation, never `NaN`                                             |
 | `src/infrastructure/persistence/serialize.ts` | `_id` → `id` always, `__v` always gone, omitted keys always gone, never mutates its input, idempotent                                 |
 | `src/infrastructure/persistence/search.ts`    | `escapeRegex` never produces an uncompilable pattern, always matches its own input literally, strips every metacharacter of its power |
 
@@ -85,17 +84,12 @@ That second one is worth internalising: a property that fails on your own assert
 
 ## File map
 
-| Path                                                                          | Contents                                                                        |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `src/modules/orders/tests/unit/totals.property.test.ts`                       | Arithmetic invariants, totality against hostile line items                      |
-| `tests/cross-cutting/serialize.property.test.ts`                              | Serializer guarantees over arbitrary document shapes                            |
-| `tests/cross-cutting/search.property.test.ts`                                 | `escapeRegex` as a denial-of-service control; pagination totality               |
-| `tests/cross-cutting/search-regex.test.ts`                                    | The example-based half — timing, named metacharacters, negatives                |
-| `tests/unit/domain-primitives/money.property.test.ts`                         | `Money` never yields `NaN`, `Infinity` or a fraction of a minor unit            |
-| `src/modules/delivery/tests/unit/rates.property.test.ts`                      | the free-shipping boundary, for every items total                               |
-| `src/modules/delivery/tests/unit/money-reconciliation.property.test.ts`       | `orderTotal` composed with `priceShipping`, as every caller uses them           |
-| `src/modules/inventory/tests/integration/ledger.property.test.ts`             | replaying a ledger reproduces the counters (real Mongo)                         |
-| `src/modules/inventory/tests/integration/multi-line-reserve.property.test.ts` | `reserved` equals the open holds, `available == onHand - reserved` (real Mongo) |
+| Path                                                  | Contents                                                             |
+| ----------------------------------------------------- | -------------------------------------------------------------------- |
+| `tests/cross-cutting/serialize.property.test.ts`      | Serializer guarantees over arbitrary document shapes                 |
+| `tests/cross-cutting/search.property.test.ts`         | `escapeRegex` as a denial-of-service control; pagination totality    |
+| `tests/cross-cutting/search-regex.test.ts`            | The example-based half — timing, named metacharacters, negatives     |
+| `tests/unit/domain-primitives/money.property.test.ts` | `Money` never yields `NaN`, `Infinity` or a fraction of a minor unit |
 
 The same technique and the same two rules apply in the paired frontend, over `boilerplate-vue-frontend/src/infrastructure/utils/formatters.ts` and `boilerplate-vue-frontend/src/infrastructure/utils/uploads.ts`.
 

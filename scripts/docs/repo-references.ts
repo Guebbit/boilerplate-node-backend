@@ -19,6 +19,123 @@ import { REPO_ROOT as ROOT } from '../modules-on-disk';
 
 export { gitEnvironment } from '../git-base';
 
+/** Why the shop-tier rows below are exempt. */
+const SHOP_TIER = 'shop tier: present on demo-shop and main only';
+
+/**
+ * The modules the `core` tier does not carry. The docs and comments still name their files,
+ * spelled in full (`src/modules/cart/`), from `modules/` or from the module's own name
+ * (`cart/store.ts`).
+ */
+const SHOP_MODULES = [
+    'addresses',
+    'analytics',
+    'cart',
+    'delivery',
+    'inventory',
+    'invoicing',
+    'notifications',
+    'orders',
+    'payments',
+    'products',
+    'returns',
+    'shop',
+    'shop-tasks',
+    'sitemap',
+    'stats',
+    'stock-alerts',
+    'tasks',
+    'wishlist',
+    'zammad'
+] as const;
+
+/**
+ * Files of those modules, their tests and the scenarios the strip deletes, which the docs and
+ * comments name by a bare name or by a path outside a module folder.
+ */
+const SHOP_FILES = [
+    'analytics/openapi.yaml',
+    'access-query.test.ts',
+    'backdate.ts',
+    'cancel-mail.ts',
+    'cancel.ts',
+    'checkout-money-reconciliation.test.ts',
+    'checkout.test.ts',
+    'checkout.ts',
+    'cleanup.ts',
+    'conditional-writes.test.ts',
+    'domain/credit-shares.ts',
+    'domain/rates.ts',
+    'domain/status-traits.ts',
+    'domain/transitions.ts',
+    'etag-on-every-answer.test.ts',
+    'flows/shop-history.ts',
+    'get-order-invoice.ts',
+    'get-orders.ts',
+    'get-order.ts',
+    'get-stats.ts',
+    'issue-invoice.ts',
+    'items.ts',
+    'mailer-templates-shop.test.ts',
+    'offline.ts',
+    'openapi.audit-logs.yaml',
+    'override.ts',
+    'ownership-shop.contract.test.ts',
+    'payment-races.test.ts',
+    'place.ts',
+    'refund-webhook.test.ts',
+    'render.ts',
+    'reorder.ts',
+    'respond.ts',
+    'scenarios/demo-restore.test.ts',
+    'scenarios/flows/backdate.ts',
+    'scenarios/flows/shop-history.ts',
+    'scenarios/product-ids.ts',
+    'scenarios/products.ts',
+    'scenarios/shop.scenario.ts',
+    'scenarios/support/doubles/payments/fake.ts',
+    'scenarios/wishlist.ts',
+    'send-pdf.ts',
+    'services/credit-breakdown.ts',
+    'services/override.ts',
+    'services/status.ts',
+    'settlement.ts',
+    'shop.contract.test.ts',
+    'shop-history.ts',
+    'shop.test.ts',
+    'src/modules/locales/tests/integration/translations.test.ts',
+    'src/modules/users/tests/integration/minimise-addresses.test.ts',
+    'src/modules/users/tests/integration/minimise-orders.test.ts',
+    'staff-reads-shop.test.ts',
+    'status.ts',
+    'step-up-auth-routes-shop.test.ts',
+    'tests/contract/etag-on-every-answer.test.ts',
+    'tests/contract/write-methods-shop.test.ts',
+    'tests/cross-cutting/step-up-auth-routes-shop.test.ts',
+    'tests/cross-cutting/webhook-event-producers.test.ts',
+    'tests/integration/concurrency/cart-races.test.ts',
+    'tests/integration/concurrency/payment-races.test.ts',
+    'tests/integration/conditional-writes.test.ts',
+    'tests/integration/draft-language-never-leaks.test.ts',
+    'tests/integration/draft-language-preview.test.ts',
+    'tests/integration/erasure-shop.test.ts',
+    'tests/integration/idempotency-caller-scope-shop.test.ts',
+    'tests/integration/locale-shop.test.ts',
+    'tests/integration/ops-webhook-retry-job-shop.test.ts',
+    'tests/integration/scenarios/shop.test.ts',
+    'tests/integration/staff-reads-shop.test.ts',
+    'tests/integration/stale-bearer-public-routes-shop.test.ts',
+    'tests/integration/translation-cache-invalidation.test.ts',
+    'tests/replicas/support/write-notification.ts',
+    'tests/support/checkout-as.ts',
+    'tests/unit/infrastructure/adapters/mailer-templates-shop.test.ts',
+    'tests/unit/kernel/access-query.test.ts',
+    'tests/unit/scenarios/rate-limits-shop.test.ts',
+    'totals.ts',
+    'translations.contract.test.ts',
+    'view.ts'
+] as const;
+
 /**
  * Paths that legitimately do not exist in a clean checkout, each with the reason it is exempt.
  * Prefix match. An entry here is an argument, not a mute button — a path with no reason to be
@@ -71,7 +188,17 @@ export const ALLOWED: { prefix: string; reason: string }[] = [
     { prefix: '.env', reason: 'a deployment writes it; only .env-example is tracked' },
     { prefix: 'docs/.vitepress/dist/', reason: 'the built site, written by docs:build' },
     { prefix: 'docs/.vitepress/cache/', reason: "vitepress's own scratch space" },
-    { prefix: 'dist/', reason: 'the build output, written by build' }
+    { prefix: 'dist/', reason: 'the build output, written by build' },
+    { prefix: 'public/images/seed/', reason: SHOP_TIER },
+    ...SHOP_MODULES.flatMap((name) =>
+        // No bare `analytics/`: the kept `observability/analytics/` infra folder has that name.
+        [
+            `src/modules/${name}/`,
+            `modules/${name}/`,
+            ...(name === 'analytics' ? [] : [`${name}/`])
+        ].map((prefix) => ({ prefix, reason: SHOP_TIER }))
+    ),
+    ...SHOP_FILES.map((prefix) => ({ prefix, reason: SHOP_TIER }))
 ];
 
 /**
