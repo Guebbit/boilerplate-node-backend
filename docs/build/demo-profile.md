@@ -285,7 +285,7 @@ So the strip only deletes. `DEFAULT_SCENARIO` is derived: `shop` while a `shop` 
 registered, then `furnished`, then `blank`, because a default that names a scenario that no longer
 exists would be a lie. `furnished` is `shop`'s seed without its history: the access model and every
 present module's fixtures, so the fallback default always seeds every present module's fixtures
-(the `example` rows and the webhook subscription included). `shop` seeds through it and then drives
+(the `notes` rows and the webhook subscription included). `shop` seeds through it and then drives
 its own history. A scenario that backdates what it wrote does so inside its own `drive`, so the
 registry knows nothing about orders.
 

@@ -218,7 +218,7 @@ moves (`orders/services/status.ts`, `delivery`) and the admin override all read 
 the whole point of a domain folder: the rule exists once and the callers ask it.
 
 That table is built with `domain-primitives/lifecycle.ts`'s `defineLifecycle`, the same helper
-`example/domain/lifecycle.ts` uses: the module writes the events as an `as const` object and gets
+`notes/domain/lifecycle.ts` uses: the module writes the events as an `as const` object and gets
 `allows`, `fromOf`, `toOf`, `eventsFrom`, `reachableFrom` and `canTransition` back, with the
 construction-time checks (known statuses, no self-move) done once. The module keeps its own guards
 in code (`orders`' `canOverrideTo`, the digital-only rule).

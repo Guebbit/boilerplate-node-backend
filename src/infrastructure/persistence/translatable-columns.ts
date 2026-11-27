@@ -2,7 +2,7 @@
  * @module
  * What the `locales` translation port asks of an owning module, once, over its model: does the
  * entity exist, what is its own default-language text, and stamp it as edited. `products` and
- * `example` both hand `locales` exactly these; each builds them from its own model instead of
+ * `notes` both hand `locales` exactly these; each builds them from its own model instead of
  * writing them out.
  *
  * Same shape as `reencryptOf(model)` in `../security/reencrypt.ts`: a function of the model.

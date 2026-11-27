@@ -1,7 +1,7 @@
 /**
  * @module
  * `getEntityTranslations` / `updateEntityTranslations` — the translator's door, driven against a
- * real database, on the `example` entity.
+ * real database, on the `note` entity.
  *
  * The core twin of `src/modules/locales/tests/integration/translations.test.ts`, which holds the
  * shop's product (a second translatable field, so the merge-patch field-by-field rules live there).
@@ -12,7 +12,7 @@
 
 import { Types } from 'mongoose';
 import { setupTestDb } from '@tests/setup-test-db';
-import { createExample, readExample, saveExample } from '@modules/example/tests/factories';
+import { createNote, readNote, saveNote } from '@modules/notes/tests/factories';
 import {
     deriveSourceDigest,
     localeRepository,
@@ -40,7 +40,7 @@ afterAll(() => {
     localeService.setTranslatables({});
 });
 
-/** `en` is the default language in every environment this suite runs in — see `.env-example`. */
+/** `en` is the default language in every environment this suite runs in — see `.env-note`. */
 const FALLBACK = 'en';
 
 /**
@@ -49,7 +49,7 @@ const FALLBACK = 'en';
  */
 const leftoverDefaultRow = (id: string, fields: Record<string, string>) =>
     translationRepository.upsertEntityLocale(
-        'example',
+        'note',
         id,
         FALLBACK,
         fields,
@@ -58,9 +58,9 @@ const leftoverDefaultRow = (id: string, fields: Record<string, string>) =>
         undefined
     );
 
-/** An example owned by nobody in particular: the translation door reads only its text. */
+/** A note owned by nobody in particular: the translation door reads only its text. */
 const createEntity = (overrides: { title?: string } = {}) =>
-    createExample({ userId: new Types.ObjectId().toHexString(), ...overrides });
+    createNote({ userId: new Types.ObjectId().toHexString(), ...overrides });
 
 /** The default language is registered and active in every case, as in a real deployment. */
 beforeEach(async () => {
@@ -78,7 +78,7 @@ describe('getEntityTranslations', () => {
     it('answers the entity’s own text as the source, and an empty list for an entity with no rows', async () => {
         const entity = await createEntity({ title: 'Cozy Bed' });
 
-        const result = await localeService.getEntityTranslations('example', String(entity._id));
+        const result = await localeService.getEntityTranslations('note', String(entity._id));
 
         expect(result.success).toBe(true);
         expect(result.data?.translations).toEqual([]);
@@ -90,7 +90,7 @@ describe('getEntityTranslations', () => {
 
     it('answers 404 for an entity that does not exist', async () => {
         const result = await localeService.getEntityTranslations(
-            'example',
+            'note',
             String(new Types.ObjectId())
         );
 
@@ -104,12 +104,12 @@ describe('getEntityTranslations', () => {
         await givenLocale('de');
         await leftoverDefaultRow(id, { title: 'Stale default' });
         // Written in neither alphabetical nor reverse order, so only a real sort puts them right.
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } },
             de: { fields: { title: 'Hundekorb' } }
         });
 
-        const result = await localeService.getEntityTranslations('example', id);
+        const result = await localeService.getEntityTranslations('note', id);
 
         expect(result.data?.translations.map((row) => row.locale)).toEqual(['de', 'it']);
     });
@@ -118,19 +118,19 @@ describe('getEntityTranslations', () => {
         const entity = await createEntity({ title: 'Cozy Bed' });
         const id = String(entity._id);
         await givenLocale('it');
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } }
         });
 
-        const fresh = await localeService.getEntityTranslations('example', id);
+        const fresh = await localeService.getEntityTranslations('note', id);
         expect(fresh.data?.translations.map((row) => row.outdated)).toEqual([false]);
 
-        const stored = await readExample(id);
-        if (!stored) throw new Error('the example was just created');
+        const stored = await readNote(id);
+        if (!stored) throw new Error('the note was just created');
         stored.title = 'Cozy Bed, revised';
-        await saveExample(stored);
+        await saveNote(stored);
 
-        const stale = await localeService.getEntityTranslations('example', id);
+        const stale = await localeService.getEntityTranslations('note', id);
         expect(stale.data?.translations.map((row) => row.outdated)).toEqual([true]);
         expect(stale.data?.source.digest).toBe(deriveSourceDigest({ title: 'Cozy Bed, revised' }));
     });
@@ -149,7 +149,7 @@ describe('updateEntityTranslations', () => {
     it('refuses a locale that does not exist', async () => {
         const entity = await createEntity();
 
-        const result = await localeService.updateEntityTranslations('example', String(entity._id), {
+        const result = await localeService.updateEntityTranslations('note', String(entity._id), {
             xx: { fields: { title: 'Cozy Bed' } }
         });
 
@@ -160,12 +160,12 @@ describe('updateEntityTranslations', () => {
         const missingId = new Types.ObjectId().toString();
         await givenLocale('it');
 
-        const result = await localeService.updateEntityTranslations('example', missingId, {
+        const result = await localeService.updateEntityTranslations('note', missingId, {
             it: { fields: { title: 'Cuccia' } }
         });
 
         expect(result.status).toBe(404);
-        const rows = await translationRepository.findEntityTranslations('example', missingId);
+        const rows = await translationRepository.findEntityTranslations('note', missingId);
         expect(rows).toEqual([]);
     });
 
@@ -179,12 +179,12 @@ describe('updateEntityTranslations', () => {
         await givenLocale('it');
 
         await expect(
-            localeService.updateEntityTranslations('example', malformedId, {
+            localeService.updateEntityTranslations('note', malformedId, {
                 it: { fields: { title: 'Cuccia' } }
             })
         ).rejects.toThrow();
 
-        const rows = await translationRepository.findEntityTranslations('example', malformedId);
+        const rows = await translationRepository.findEntityTranslations('note', malformedId);
         expect(rows).toEqual([]);
     });
 
@@ -193,23 +193,23 @@ describe('updateEntityTranslations', () => {
         const id = String(entity._id);
         await givenLocale('it');
         const real = resolveTranslatables(enabledModules);
-        const realExample = real.example;
-        if (!realExample) throw new Error('the example translatable target is not registered');
+        const realNote = real.note;
+        if (!realNote) throw new Error('the note translatable target is not registered');
         localeService.setTranslatables({
             ...real,
-            example: {
-                ...realExample,
+            note: {
+                ...realNote,
                 markEdited: () => Promise.reject(new Error('tag bump failed'))
             }
         });
 
         await expect(
-            localeService.updateEntityTranslations('example', id, {
+            localeService.updateEntityTranslations('note', id, {
                 it: { fields: { title: 'Cuccia' } }
             })
         ).rejects.toThrow('tag bump failed');
 
-        expect(await translationRepository.findEntityTranslations('example', id)).toEqual([]);
+        expect(await translationRepository.findEntityTranslations('note', id)).toEqual([]);
         localeService.setTranslatables(real);
     });
 
@@ -217,7 +217,7 @@ describe('updateEntityTranslations', () => {
         const entity = await createEntity();
         await givenLocale('it', { active: false });
 
-        const result = await localeService.updateEntityTranslations('example', String(entity._id), {
+        const result = await localeService.updateEntityTranslations('note', String(entity._id), {
             it: { fields: { title: 'Cuccia' } }
         });
 
@@ -225,17 +225,17 @@ describe('updateEntityTranslations', () => {
         expect(result.data?.translations.map((row) => row.locale)).toEqual(['it']);
     });
 
-    it('does not serve a draft locale’s text, nor find an example through it', async () => {
+    it('does not serve a draft locale’s text, nor find a note through it', async () => {
         const entity = await createEntity();
         const id = String(entity._id);
         await givenLocale('it', { active: false });
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } }
         });
 
-        const resolved = await translationRepository.resolveEntityFields('example', [id], ['it']);
+        const resolved = await translationRepository.resolveEntityFields('note', [id], ['it']);
         const found = await translationRepository.findEntityIdsByFieldMatch(
-            'example',
+            'note',
             ['title'],
             'Cuccia',
             ['it']
@@ -246,29 +246,29 @@ describe('updateEntityTranslations', () => {
     });
 
     // A staff preview names the one draft tag it may read; without the tag the draft is dropped.
-    it('serves a draft’s text, and finds an example through it, only for the tag a preview names', async () => {
+    it('serves a draft’s text, and finds a note through it, only for the tag a preview names', async () => {
         const entity = await createEntity();
         const id = String(entity._id);
         await givenLocale('it', { active: false });
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } }
         });
 
         const previewed = await translationRepository.resolveEntityFields(
-            'example',
+            'note',
             [id],
             ['it'],
             'it'
         );
         const found = await translationRepository.findEntityIdsByFieldMatch(
-            'example',
+            'note',
             ['title'],
             'Cuccia',
             ['it'],
             'it'
         );
         const otherDraft = await translationRepository.resolveEntityFields(
-            'example',
+            'note',
             [id],
             ['it'],
             'de'
@@ -283,7 +283,7 @@ describe('updateEntityTranslations', () => {
         const entity = await createEntity();
         const id = String(entity._id);
         await givenLocale('it', { active: false });
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } }
         });
         /**
@@ -293,7 +293,7 @@ describe('updateEntityTranslations', () => {
         await localeModel.deleteOne({ tag: 'it' }).exec();
 
         const resolved = await translationRepository.resolveEntityFields(
-            'example',
+            'note',
             [id],
             ['it'],
             'it'
@@ -306,7 +306,7 @@ describe('updateEntityTranslations', () => {
         const entity = await createEntity();
         const id = String(entity._id);
         await givenLocale('it', { active: false });
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } }
         });
         const draft = await localeRepository.findByTag('it');
@@ -314,7 +314,7 @@ describe('updateEntityTranslations', () => {
         draft.active = true;
         await localeRepository.save(draft);
 
-        const resolved = await translationRepository.resolveEntityFields('example', [id], ['it']);
+        const resolved = await translationRepository.resolveEntityFields('note', [id], ['it']);
 
         expect(resolved.get(id)).toEqual({ title: 'Cuccia' });
     });
@@ -326,7 +326,7 @@ describe('updateEntityTranslations', () => {
         await givenLocale('fr', { active: false });
         // `xx` has no `locales` row at all: what a write racing a language delete leaves behind.
         await translationRepository.upsertEntityLocale(
-            'example',
+            'note',
             id,
             'xx',
             { title: 'Orfano' },
@@ -334,15 +334,15 @@ describe('updateEntityTranslations', () => {
             undefined,
             undefined
         );
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } },
             fr: { fields: { title: 'Brouillon' } }
         });
         const chain = ['xx', 'fr', 'it'];
 
-        const resolved = await translationRepository.resolveEntityFields('example', [id], chain);
+        const resolved = await translationRepository.resolveEntityFields('note', [id], chain);
         const found = await translationRepository.findEntityIdsByFieldMatch(
-            'example',
+            'note',
             ['title'],
             'Orfano',
             chain
@@ -357,15 +357,15 @@ describe('updateEntityTranslations', () => {
         const id = String(entity._id);
         await givenLocale('it');
         await leftoverDefaultRow(id, { title: 'Shadow' });
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } }
         });
         // The default's own tag is in the chain, as `localeCandidatesFor` always puts it last.
         const chain = ['it', FALLBACK];
 
-        const resolved = await translationRepository.resolveEntityFields('example', [id], chain);
+        const resolved = await translationRepository.resolveEntityFields('note', [id], chain);
         const shadowed = await translationRepository.findEntityIdsByFieldMatch(
-            'example',
+            'note',
             ['title'],
             'Shadow',
             chain
@@ -380,11 +380,7 @@ describe('updateEntityTranslations', () => {
         const id = String(entity._id);
         await leftoverDefaultRow(id, { title: 'Shadow' });
 
-        const resolved = await translationRepository.resolveEntityFields(
-            'example',
-            [id],
-            [FALLBACK]
-        );
+        const resolved = await translationRepository.resolveEntityFields('note', [id], [FALLBACK]);
 
         expect(resolved.size).toBe(0);
     });
@@ -394,13 +390,13 @@ describe('updateEntityTranslations', () => {
         const id = String(entity._id);
         await givenLocale('it');
         await givenLocale('fr', { active: false });
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } },
             fr: { fields: { title: 'Brouillon' } }
         });
 
-        const all = await translationRepository.findEntityTranslations('example', id);
-        const served = await translationRepository.findServedEntityTranslations('example', id);
+        const all = await translationRepository.findEntityTranslations('note', id);
+        const served = await translationRepository.findServedEntityTranslations('note', id);
 
         expect(all.map((row) => row.locale)).toEqual(['fr', 'it']);
         expect(served.map((row) => row.locale)).toEqual(['it']);
@@ -416,21 +412,21 @@ describe('updateEntityTranslations', () => {
             const id = String(entity._id);
             await givenLocale('it');
 
-            const result = await localeService.updateEntityTranslations('example', id, {
+            const result = await localeService.updateEntityTranslations('note', id, {
                 it: { fields: { title: 'Cuccia' } },
                 [FALLBACK]: slot
             });
 
             expect(result.status).toBe(422);
             expect(result.errors?.[0]?.details).toEqual({ field: FALLBACK });
-            expect(await translationRepository.findEntityTranslations('example', id)).toEqual([]);
+            expect(await translationRepository.findEntityTranslations('note', id)).toEqual([]);
         }
     );
 
     it('refuses a field the registry does not declare for this entityType', async () => {
         const entity = await createEntity();
 
-        const result = await localeService.updateEntityTranslations('example', String(entity._id), {
+        const result = await localeService.updateEntityTranslations('note', String(entity._id), {
             it: { fields: { title: 'Cuccia', price: '24.90' } }
         });
 
@@ -440,7 +436,7 @@ describe('updateEntityTranslations', () => {
     it('refuses an empty fields object rather than treating it as a delete', async () => {
         const entity = await createEntity();
 
-        const result = await localeService.updateEntityTranslations('example', String(entity._id), {
+        const result = await localeService.updateEntityTranslations('note', String(entity._id), {
             it: { fields: {} }
         });
 
@@ -452,12 +448,10 @@ describe('updateEntityTranslations', () => {
         const id = String(entity._id);
         await leftoverDefaultRow(id, { title: 'Stale' });
 
-        const result = await localeService.updateEntityTranslations('example', id, { EN: null });
+        const result = await localeService.updateEntityTranslations('note', id, { EN: null });
 
         expect(result.status).toBe(422);
-        expect(
-            await translationRepository.findEntityLocale('example', id, FALLBACK)
-        ).not.toBeNull();
+        expect(await translationRepository.findEntityLocale('note', id, FALLBACK)).not.toBeNull();
     });
 
     it('writes a locale named in another casing under its canonical tag', async () => {
@@ -465,7 +459,7 @@ describe('updateEntityTranslations', () => {
         const id = String(entity._id);
         await givenLocale('pt-BR');
 
-        const result = await localeService.updateEntityTranslations('example', id, {
+        const result = await localeService.updateEntityTranslations('note', id, {
             'PT-br': { fields: { title: 'Caminha' } }
         });
 
@@ -477,11 +471,11 @@ describe('updateEntityTranslations', () => {
         const entity = await createEntity();
         const id = String(entity._id);
         await givenLocale('it');
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } }
         });
 
-        const result = await localeService.updateEntityTranslations('example', id, { it: null });
+        const result = await localeService.updateEntityTranslations('note', id, { it: null });
 
         expect(result.success).toBe(true);
         expect(result.data?.translations.map((row) => row.locale)).toEqual([]);
@@ -492,16 +486,16 @@ describe('updateEntityTranslations', () => {
         const id = String(entity._id);
         await givenLocale('it');
         await givenLocale('de');
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             de: { fields: { title: 'Hundekorb' } },
             it: { fields: { title: 'Cuccia' } }
         });
 
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             de: { fields: { title: 'Hundekorb, neu' } }
         });
 
-        const result = await localeService.getEntityTranslations('example', id);
+        const result = await localeService.getEntityTranslations('note', id);
         const it = result.data?.translations.find((row) => row.locale === 'it');
         expect(it?.fields.title).toBe('Cuccia');
     });
@@ -511,13 +505,13 @@ describe('updateEntityTranslations', () => {
         const id = String(entity._id);
         await givenLocale('it');
 
-        const result = await localeService.updateEntityTranslations('example', id, {
+        const result = await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } },
             xx: { fields: { title: 'Cozy Bed' } } // unregistered locale — the whole batch must fail
         });
 
         expect(result.status).toBe(422);
-        const rows = await translationRepository.findEntityTranslations('example', id);
+        const rows = await translationRepository.findEntityTranslations('note', id);
         expect(rows).toEqual([]);
     });
 
@@ -526,11 +520,11 @@ describe('updateEntityTranslations', () => {
         const id = String(entity._id);
         await givenLocale('it');
 
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Titolo' } }
         });
 
-        const stored = await readExample(id);
+        const stored = await readNote(id);
         expect(stored?.title).toBe('Untouched');
     });
 
@@ -540,12 +534,12 @@ describe('updateEntityTranslations', () => {
         await givenLocale('it');
         await givenLocale('de');
 
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } },
             de: { fields: { title: 'Hundekorb' } }
         });
 
-        const rows = await translationRepository.findEntityTranslations('example', id);
+        const rows = await translationRepository.findEntityTranslations('note', id);
         const expected = deriveSourceDigest({ title: 'Cozy Bed' });
         expect(rows.map((row) => row.sourceDigest)).toEqual([expected, expected]);
     });
@@ -554,17 +548,17 @@ describe('updateEntityTranslations', () => {
         const entity = await createEntity({ title: 'Cozy Bed' });
         const id = String(entity._id);
         await givenLocale('it');
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } }
         });
-        const [before] = await translationRepository.findEntityTranslations('example', id);
+        const [before] = await translationRepository.findEntityTranslations('note', id);
 
-        const stored = await readExample(id);
-        if (!stored) throw new Error('the example was just created');
+        const stored = await readNote(id);
+        if (!stored) throw new Error('the note was just created');
         stored.title = 'Bed, revised';
-        await saveExample(stored);
+        await saveNote(stored);
 
-        const [after] = await translationRepository.findEntityTranslations('example', id);
+        const [after] = await translationRepository.findEntityTranslations('note', id);
         expect(after.sourceDigest).toBe(before.sourceDigest);
         expect(after.sourceDigest).not.toBe(deriveSourceDigest({ title: 'Bed, revised' }));
     });
@@ -573,26 +567,26 @@ describe('updateEntityTranslations', () => {
         const entity = await createEntity({ title: 'Cozy Bed' });
         const id = String(entity._id);
         await givenLocale('it');
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } }
         });
-        const stored = await readExample(id);
-        if (!stored) throw new Error('the example was just created');
+        const stored = await readNote(id);
+        if (!stored) throw new Error('the note was just created');
         stored.title = 'Bed, revised';
-        await saveExample(stored);
+        await saveNote(stored);
 
         // The same Italian text, sent again beside the edit of the source: not a review of it.
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } }
         });
-        const resent = await localeService.getEntityTranslations('example', id);
+        const resent = await localeService.getEntityTranslations('note', id);
         expect(resent.data?.translations.map((row) => row.outdated)).toEqual([true]);
 
         // Changing the row's own text is.
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia nuova' } }
         });
-        const changed = await localeService.getEntityTranslations('example', id);
+        const changed = await localeService.getEntityTranslations('note', id);
         expect(changed.data?.translations.map((row) => row.outdated)).toEqual([false]);
     });
 
@@ -601,21 +595,21 @@ describe('updateEntityTranslations', () => {
         const id = String(entity._id);
         await givenLocale('it');
 
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia' } }
         });
 
-        const [row] = await translationRepository.findEntityTranslations('example', id);
+        const [row] = await translationRepository.findEntityTranslations('note', id);
         expect(row.origin).toBe('human');
     });
 });
 
-/** An example with an Italian row. */
+/** A note with an Italian row. */
 const seededEntity = async () => {
     const entity = await createEntity({ title: 'Cozy Bed' });
     const id = String(entity._id);
     await givenLocale('it');
-    await localeService.updateEntityTranslations('example', id, {
+    await localeService.updateEntityTranslations('note', id, {
         it: { fields: { title: 'Cuccia' } }
     });
     return id;
@@ -625,36 +619,36 @@ describe('updateEntityTranslations, field by field (RFC 7396)', () => {
     it('replaces the field named, in the row it belongs to', async () => {
         const id = await seededEntity();
 
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia XL' } }
         });
 
-        const row = await translationRepository.findEntityLocale('example', id, 'it');
+        const row = await translationRepository.findEntityLocale('note', id, 'it');
         expect(row?.fields).toEqual({ title: 'Cuccia XL' });
     });
 
-    it('refuses a value the example itself would refuse, naming the locale and field', async () => {
+    it('refuses a value the note itself would refuse, naming the locale and field', async () => {
         const id = await seededEntity();
 
-        const result = await localeService.updateEntityTranslations('example', id, {
+        const result = await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: '   ' } }
         });
 
         expect(result.status).toBe(422);
         expect(result.errors?.[0]?.details).toEqual({ field: 'it.title' });
-        const row = await translationRepository.findEntityLocale('example', id, 'it');
+        const row = await translationRepository.findEntityLocale('note', id, 'it');
         expect(row?.fields).toMatchObject({ title: 'Cuccia' });
     });
 
     it('refuses a cleared title — a title is never cleared with null', async () => {
         const id = await seededEntity();
 
-        const result = await localeService.updateEntityTranslations('example', id, {
+        const result = await localeService.updateEntityTranslations('note', id, {
             it: { fields: { title: null } }
         });
 
         expect(result.status).toBe(422);
-        const row = await translationRepository.findEntityLocale('example', id, 'it');
+        const row = await translationRepository.findEntityLocale('note', id, 'it');
         expect(row?.fields).toEqual({ title: 'Cuccia' });
     });
 });
@@ -664,40 +658,40 @@ describe('replaceEntityTranslations', () => {
         const missingId = new Types.ObjectId().toString();
         await givenLocale('it');
 
-        const result = await localeService.replaceEntityTranslations('example', missingId, {
+        const result = await localeService.replaceEntityTranslations('note', missingId, {
             it: { fields: { title: 'Cuccia' } }
         });
 
         expect(result.status).toBe(404);
-        const rows = await translationRepository.findEntityTranslations('example', missingId);
+        const rows = await translationRepository.findEntityTranslations('note', missingId);
         expect(rows).toEqual([]);
     });
 
     it('clears a declared field a sent locale leaves out — a PUT states the locale whole', async () => {
         const id = await seededEntity();
 
-        const result = await localeService.replaceEntityTranslations('example', id, {
+        const result = await localeService.replaceEntityTranslations('note', id, {
             it: { fields: { title: 'Cuccia XL' } }
         });
 
         expect(result.success).toBe(true);
-        const row = await translationRepository.findEntityLocale('example', id, 'it');
+        const row = await translationRepository.findEntityLocale('note', id, 'it');
         expect(row?.fields).toEqual({ title: 'Cuccia XL' });
     });
 
     it('deletes a stored locale the body leaves out, and an empty body deletes them all', async () => {
         const id = await seededEntity();
         await givenLocale('de');
-        await localeService.updateEntityTranslations('example', id, {
+        await localeService.updateEntityTranslations('note', id, {
             de: { fields: { title: 'Hundekorb' } }
         });
 
-        const kept = await localeService.replaceEntityTranslations('example', id, {
+        const kept = await localeService.replaceEntityTranslations('note', id, {
             de: { fields: { title: 'Hundekorb' } }
         });
         expect(kept.data?.translations.map((row) => row.locale)).toEqual(['de']);
 
-        const none = await localeService.replaceEntityTranslations('example', id, {});
+        const none = await localeService.replaceEntityTranslations('note', id, {});
         expect(none.data?.translations).toEqual([]);
     });
 
@@ -707,25 +701,21 @@ describe('replaceEntityTranslations', () => {
         await givenLocale('it');
         await leftoverDefaultRow(id, { title: 'Stale' });
 
-        const result = await localeService.replaceEntityTranslations('example', id, {
+        const result = await localeService.replaceEntityTranslations('note', id, {
             IT: { fields: { title: 'Cuccia' } }
         });
 
         expect(result.success).toBe(true);
         expect(result.data?.translations.map((row) => row.locale)).toEqual(['it']);
-        expect(
-            await translationRepository.findEntityLocale('example', id, FALLBACK)
-        ).not.toBeNull();
+        expect(await translationRepository.findEntityLocale('note', id, FALLBACK)).not.toBeNull();
     });
 
     it('refuses the default language in the body', async () => {
         const entity = await createEntity();
 
-        const result = await localeService.replaceEntityTranslations(
-            'example',
-            String(entity._id),
-            { [FALLBACK]: { fields: { title: 'Cozy Bed' } } }
-        );
+        const result = await localeService.replaceEntityTranslations('note', String(entity._id), {
+            [FALLBACK]: { fields: { title: 'Cozy Bed' } }
+        });
 
         expect(result.status).toBe(422);
         expect(result.errors?.[0]?.details).toEqual({ field: FALLBACK });
@@ -735,11 +725,9 @@ describe('replaceEntityTranslations', () => {
         const entity = await createEntity();
         await givenLocale('it');
 
-        const result = await localeService.replaceEntityTranslations(
-            'example',
-            String(entity._id),
-            { it: { fields: {} } }
-        );
+        const result = await localeService.replaceEntityTranslations('note', String(entity._id), {
+            it: { fields: {} }
+        });
 
         expect(result.status).toBe(422);
     });

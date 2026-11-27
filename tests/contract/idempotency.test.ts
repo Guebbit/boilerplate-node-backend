@@ -1,8 +1,8 @@
-// requires-module: example
+// requires-module: notes
 /**
  * @module
  * Real-database behaviour of the `Idempotency-Key` middleware, driven through
- * `POST /examples` — an opted-in route of the module that stays when the shop is stripped.
+ * `POST /notes` — an opted-in route of the module that stays when the shop is stripped.
  * `tests/unit/infrastructure/http/middlewares/idempotency.test.ts` covers the pure fingerprinting
  * logic; this is the three-way branch on a real collision.
  */
@@ -26,11 +26,11 @@ beforeEach(async () => {
 
 /** The route under test as the signed-in editor, with a key unless `key` is left out. */
 const create = (body: object, key?: string) => {
-    const request = api().post('/examples').set('Authorization', bearer);
+    const request = api().post('/notes').set('Authorization', bearer);
     return (key === undefined ? request : request.set('Idempotency-Key', key)).send(body);
 };
 
-describe('Idempotency-Key — POST /examples', () => {
+describe('Idempotency-Key — POST /notes', () => {
     it('replays the first response verbatim for a repeat of the same key and body', async () => {
         const first = await create(PAYLOAD, 'replay-key-1');
 
@@ -42,7 +42,7 @@ describe('Idempotency-Key — POST /examples', () => {
         expect(second.headers['idempotent-replayed']).toBe('true');
         expect(second.body).toEqual(first.body);
 
-        // One ledger row, and — the point of the whole feature — one example, not two.
+        // One ledger row, and — the point of the whole feature — one note, not two.
         expect(await idempotencyRecordModel.countDocuments({})).toBe(1);
     });
 

@@ -109,7 +109,7 @@ const QUERY_FIXTURES: Partial<Record<string, QueryFixture>> = {
     },
     'GET /observability/audit': { request: adminQuery('/observability/audit') },
     'GET /tasks': { request: adminQuery('/tasks') },
-    'GET /examples': { request: adminQuery('/examples') },
+    'GET /notes': { request: adminQuery('/notes') },
     'GET /orders': { request: adminQuery('/orders') },
     'GET /purchase-holds': { request: adminQuery('/purchase-holds') },
     'GET /users': { request: adminQuery('/users') },
@@ -313,14 +313,9 @@ const STRICT_2XX = new Set([
     ...idsOwnedBy('analytics', ['createAnalyticsEvent']),
     ...idsOwnedBy('api-keys', ['createApiKey']),
     ...idsOwnedBy('cart', ['addCartItem', 'mergeCart']),
-    ...idsOwnedBy('example', [
-        'createExample',
-        'replaceExampleById',
-        'searchExamples',
-        'updateExampleById'
-    ]),
     ...idsOwnedBy('inventory', ['adjustStock', 'receiveStock', 'updateInventoryLevel']),
     ...idsOwnedBy('locales', ['replaceEntityTranslations', 'updateEntityTranslations']),
+    ...idsOwnedBy('notes', ['createNote', 'replaceNoteById', 'searchNotes', 'updateNoteById']),
     ...idsOwnedBy('orders', [
         'addOrderNote',
         'cancelOrderById',

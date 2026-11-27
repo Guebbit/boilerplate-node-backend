@@ -1,8 +1,8 @@
-// requires-module: example
+// requires-module: notes
 /**
  * @module
  * A public event (`x-read-rule: public`) is the one a caller with no account rule may subscribe
- * to. The `example` module declares the only one, so these cases go with it: the read-rule cases
+ * to. The `note` module declares the only one, so these cases go with it: the read-rule cases
  * in `event-read-rule.test.ts` and `catalog.test.ts` run on the account events alone.
  */
 
@@ -15,7 +15,7 @@ import { webhookSubscriptionRepository } from '../../repository';
 setupTestDb();
 
 beforeAll(() => {
-    registerWebhookCatalog(['users', 'example']);
+    registerWebhookCatalog(['users', 'notes']);
 });
 
 afterAll(() => {
@@ -34,12 +34,12 @@ describe('a public event', () => {
             listWebhookEventCatalog(callerAs('manager')).map((e) => [e.name, e.actions.subscribe])
         );
 
-        expect(flags).toMatchObject({ 'example.published': true, 'user.updated': false });
+        expect(flags).toMatchObject({ 'note.published': true, 'user.updated': false });
     });
 
     it('lets a manager subscribe to it', async () => {
         const result = await create(
-            { url: 'https://hooks.example.com/a', eventTypes: ['example.published'] },
+            { url: 'https://hooks.example.com/a', eventTypes: ['note.published'] },
             asManager
         );
 
@@ -56,7 +56,7 @@ describe('a public event', () => {
 
         const result = await update(
             String(subscription._id),
-            { eventTypes: ['example.published'], url: 'https://evil.example.com/hook' },
+            { eventTypes: ['note.published'], url: 'https://evil.example.com/hook' },
             asManager
         );
 

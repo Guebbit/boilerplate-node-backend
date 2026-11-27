@@ -60,7 +60,7 @@ internally. That file's header is the full argument. See also
 
 The `webhooks` section is the one section that is not complete on its own. Its file keeps the server
 and the headers schema every event shares; each event is declared by the module that fires it, in
-`src/modules/<module>/asyncapi.webhooks.yaml` (`delivery`, `orders`, `payments`, `returns`, `users`, `example`).
+`src/modules/<module>/asyncapi.webhooks.yaml` (`delivery`, `orders`, `payments`, `returns`, `users`, `notes`).
 `scripts/contracts/asyncapi-webhook-events.ts` lists the event names, and `asyncapi-section-fragments.ts` finds those files on disk and
 `withSectionFragments` folds them into the section before it joins the bundle: one call, in
 `asyncapi-bundles.ts`. The same collision refusal applies, so two modules claiming one event name
@@ -86,7 +86,7 @@ flowchart LR
     P["payments/asyncapi.webhooks.yaml"] --> S
     R["returns/asyncapi.webhooks.yaml"] --> S
     U["users/asyncapi.webhooks.yaml"] --> S
-    E["example/asyncapi.webhooks.yaml"] --> S
+    E["notes/asyncapi.webhooks.yaml"] --> S
     S --> B["asyncapi.yaml +<br/>asyncapi.public.yaml"]
 ```
 
@@ -240,7 +240,7 @@ Each probe is a question a contract cannot ask. A few examples:
 | `cart`     | checkout with an empty cart · adding a product that does not exist · a quantity the schema forbids                                                                                          |
 | `orders`   | the owner asking for their own soft-deleted order                                                                                                                                           |
 | `wishlist` | saving a product the storefront will not show · moving or unsaving one that was never saved · an id no ObjectId can be built from                                                           |
-| `example`  | reading a published example that does not exist · editing one with a malformed id                                                                                                           |
+| `notes`    | reading a published note that does not exist · editing one with a malformed id                                                                                                              |
 
 A probe refers to seed records as `{{seedSoftDeletedProductId}}` rather than pasting an id — the
 tokens are filled in `scripts/contracts/client-collections-bundle.ts` from the seed ids (the soft-deleted product is _named_ once, in `scenarios/product-ids.ts`), so

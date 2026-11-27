@@ -1,0 +1,40 @@
+# The domain events the note module emits — merged into the `domain-events` section
+# (`shared/contracts/asyncapi.domain-events.yaml`), backend-only. A fragment, not a document.
+channels:
+    domain.note.published:
+        address: note.published
+        description: A note moved to `published`, for the first time or after being archived.
+        x-transport: outbox
+        messages:
+            NotePublishedDomainEvent:
+                $ref: '#/components/messages/NotePublishedDomainEvent'
+operations:
+    domainNotePublished:
+        action: send
+        channel:
+            $ref: '#/channels/domain.note.published'
+        summary: A note moved to `published`, for the first time or after being archived.
+        messages:
+            - $ref: '#/channels/domain.note.published/messages/NotePublishedDomainEvent'
+components:
+    messages:
+        NotePublishedDomainEvent:
+            name: NotePublishedDomainEvent
+            title: Note published
+            payload:
+                $ref: '#/components/schemas/NotePublishedDomainEventPayload'
+    schemas:
+        NotePublishedDomainEventPayload:
+            type: object
+            required:
+                - noteId
+                - userId
+                - title
+            properties:
+                noteId:
+                    type: string
+                userId:
+                    type: string
+                title:
+                    type: string
+            additionalProperties: false

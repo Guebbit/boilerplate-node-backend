@@ -4,7 +4,7 @@
  *
  * Deletes every `group: shop` module folder (its scheduled jobs go with it,
  * and `regenerate` rewrites the crontab), the seed images, and the demo
- * catalogue's own scenario data — or only the modules `--modules a,b,c` names (`example` goes only
+ * catalogue's own scenario data — or only the modules `--modules a,b,c` names (`notes` goes only
  * when listed; the catalogue only when `products` is) — then edits `src/modules.ts` and regenerates the scenario
  * registries (`npm run regenerate`), the only central files that would otherwise stop the
  * repo compiling. What this promises and does not is on the page below.

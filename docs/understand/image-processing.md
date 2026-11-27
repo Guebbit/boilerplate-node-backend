@@ -95,7 +95,7 @@ and a wrong type answers 415 with the contract's list in `details.accepted`.
 | Module writeback registration                    | `src/kernel/registry.ts` → `ImageTarget`, `resolveImageTargets`                                   |
 | `products` writeback                             | `src/modules/products/repository.ts` → `writebackImage`                                           |
 | `users`/`account` writeback                      | `src/modules/users/repository.ts` → `writebackImage`                                              |
-| `example` writeback (the copyable template)      | `src/modules/example/repository.ts` → `writebackImage`                                            |
+| `notes` writeback (the copyable template)        | `src/modules/notes/repository.ts` → `writebackImage`                                              |
 | Quarantine reaper                                | `reap:quarantine`                                                                                 |
 
 ## How it's used
@@ -238,7 +238,7 @@ A refused write must not leave its image behind, and no controller should have t
 The upload middleware installs a close hook: when the response ends 4xx/5xx and no write has
 claimed the upload (`claimUpload`, `@infrastructure/http/uploads`), the hook deletes it. A write
 that succeeds claims it. `writeWithUploadedImage` claims for the update controllers; the three
-controllers that read the upload by hand (create product, create user, replace an example cover)
+controllers that read the upload by hand (create product, create user, replace a note cover)
 claim themselves. The hour of grace in the reaper covers an upload promoted but not yet saved.
 
 ## Operational notes

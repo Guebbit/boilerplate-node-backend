@@ -33,19 +33,19 @@ const validKeysDocument = {
     scopes: { tenant: 'Content belonging to one shop.', platform: 'Shared operational data.' },
     rules: [
         {
-            module: 'example',
-            subject: 'Example',
+            module: 'notes',
+            subject: 'Note',
             action: 'read',
             scope: 'tenant',
-            description: 'Read published examples.'
+            description: 'Read published notes.'
         }
     ],
     sets: [
         {
-            name: 'ExampleDisplay',
-            module: 'example',
+            name: 'NoteDisplay',
+            module: 'notes',
             description: 'What the storefront shows.',
-            rules: ['read:Example']
+            rules: ['read:Note']
         }
     ]
 };
@@ -111,7 +111,7 @@ describe('keysDocumentSchema', () => {
 const validAudience = Object.fromEntries(
     AUDIENCE_NAMES.map((name) => [
         name,
-        { title: `The ${name}`, description: 'd', sets: ['ExampleDisplay'] }
+        { title: `The ${name}`, description: 'd', sets: ['NoteDisplay'] }
     ])
 );
 
@@ -307,11 +307,11 @@ describe('audience roles', () => {
         expect(PRESET_ROLES.some((role) => isAudienceName(role.name))).toBe(false);
     });
 
-    it('leaves authoring examples to staff, never to a shopper', () => {
+    it('leaves authoring notes to staff, never to a shopper', () => {
         for (const name of ['unverified', 'customer'] as const) {
-            expect(callerAs(name).permissions).not.toContain('create:Example');
+            expect(callerAs(name).permissions).not.toContain('create:Note');
         }
-        expect(callerAs('editor').permissions).toContain('create:Example');
+        expect(callerAs('editor').permissions).toContain('create:Note');
     });
 
     /**

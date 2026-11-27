@@ -4,10 +4,10 @@
  * FE files, BE files and DB records must agree on the language a request is answered in. These
  * drive the real routes with a language that exists only as database rows (Spanish: no deployed
  * dictionary file) and with a deployed one (Italian) that an admin switches off, and check every
- * place that follows the pick: the example text, the search, the `Content-Language` label, the
+ * place that follows the pick: the note text, the search, the `Content-Language` label, the
  * API's own wording, the language a signup saves, and what happens the moment a switch is flipped.
  *
- * Cross-module by nature (locales, example, account), so it lives at the top level. The shop's own
+ * Cross-module by nature (locales, note, account), so it lives at the top level. The shop's own
  * entity (a product, found by the word it has in the language) is in
  * `src/modules/products/tests/integration/language-search.test.ts`.
  */
@@ -16,8 +16,8 @@ import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs } from '@tests/http';
 import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
-import { createExample } from '@modules/example/tests/factories';
-import { ExampleStatus } from '@types';
+import { createNote } from '@modules/notes/tests/factories';
+import { NoteStatus } from '@types';
 import { userModel } from '@modules/users/model';
 import { translationRepository } from '@modules/locales/repository';
 import { givenLocale } from '@modules/locales/tests/factories';
@@ -43,30 +43,30 @@ afterAll(() => {
     registerLocaleOverrideProvider(undefined);
 });
 
-/** The English wording of the 404 for an unknown example, which Spanish has no file for. */
-const ENGLISH_NOT_FOUND = translator('en')('example.not-found');
+/** The English wording of the 404 for an unknown note, which Spanish has no file for. */
+const ENGLISH_NOT_FOUND = translator('en')('notes.not-found');
 
-/** A published example, which anyone may read, owned by a fresh account. */
-const publishedExample = (title: string) =>
+/** A published note, which anyone may read, owned by a fresh account. */
+const publishedNote = (title: string) =>
     createUser().then((owner) =>
-        createExample({
+        createNote({
             userId: String(owner._id),
             title,
-            status: ExampleStatus.published,
+            status: NoteStatus.published,
             publishedAt: new Date()
         })
     );
 
 /**
- * Registers Spanish as rows only, with one example titled in it, and lets the served list learn
+ * Registers Spanish as rows only, with one note titled in it, and lets the served list learn
  * about it the way the refresh timer would.
  */
-const givenSpanishExample = async (title: string, spanishTitle: string) => {
+const givenSpanishNote = async (title: string, spanishTitle: string) => {
     await givenLocale('es');
-    const example = await publishedExample(title);
+    const note = await publishedNote(title);
     await translationRepository.upsertEntityLocale(
-        'example',
-        String(example._id),
+        'note',
+        String(note._id),
         'es',
         { title: spanishTitle },
         'human',
@@ -74,23 +74,23 @@ const givenSpanishExample = async (title: string, spanishTitle: string) => {
         'digest'
     );
     await refreshLocaleOverrides();
-    return String(example._id);
+    return String(note._id);
 };
 
 describe('a language that exists only as database rows', () => {
-    it('serves example text in it once it is switched on', async () => {
-        const id = await givenSpanishExample('Lamp', 'Lámpara');
+    it('serves note text in it once it is switched on', async () => {
+        const id = await givenSpanishNote('Lamp', 'Lámpara');
 
-        const response = await api().get(`/examples/${id}`).set('Accept-Language', 'es');
+        const response = await api().get(`/notes/${id}`).set('Accept-Language', 'es');
 
         expect(response.status).toBe(200);
         expect(response.body.title).toBe('Lámpara');
     });
 
     it('labels the answer with the language it is written for', async () => {
-        const id = await givenSpanishExample('Lamp', 'Lámpara');
+        const id = await givenSpanishNote('Lamp', 'Lámpara');
 
-        const response = await api().get(`/examples/${id}`).set('Accept-Language', 'es');
+        const response = await api().get(`/notes/${id}`).set('Accept-Language', 'es');
 
         expect(response.headers['content-language']).toBe('es');
     });
@@ -100,10 +100,10 @@ describe('a language that exists only as database rows', () => {
      * one key at a time, and nothing throws or logs a rejected language on the way.
      */
     it("words the API's own messages in the default language", async () => {
-        await givenSpanishExample('Lamp', 'Lámpara');
+        await givenSpanishNote('Lamp', 'Lámpara');
 
         const response = await api()
-            .get('/examples/000000000000000000000000')
+            .get('/notes/000000000000000000000000')
             .set('Accept-Language', 'es');
 
         expect(response.status).toBeGreaterThanOrEqual(400);
@@ -112,7 +112,7 @@ describe('a language that exists only as database rows', () => {
     });
 
     it('is the language a signup saves for the new account', async () => {
-        await givenSpanishExample('Lamp', 'Lámpara');
+        await givenSpanishNote('Lamp', 'Lámpara');
 
         const response = await api().post('/account/signup').set('Accept-Language', 'es').send({
             email: 'nueva@example.com',
@@ -127,12 +127,12 @@ describe('a language that exists only as database rows', () => {
         expect(saved?.locale).toBe('es');
     });
 
-    it('does not mix with the default language on the same example', async () => {
-        const id = await givenSpanishExample('Lamp', 'Lámpara');
+    it('does not mix with the default language on the same note', async () => {
+        const id = await givenSpanishNote('Lamp', 'Lámpara');
 
-        const english = await api().get(`/examples/${id}`).set('Accept-Language', 'en');
-        const spanish = await api().get(`/examples/${id}`).set('Accept-Language', 'es');
-        const again = await api().get(`/examples/${id}`).set('Accept-Language', 'en');
+        const english = await api().get(`/notes/${id}`).set('Accept-Language', 'en');
+        const spanish = await api().get(`/notes/${id}`).set('Accept-Language', 'es');
+        const again = await api().get(`/notes/${id}`).set('Accept-Language', 'en');
 
         expect(english.body.title).toBe('Lamp');
         expect(spanish.body.title).toBe('Lámpara');
@@ -140,11 +140,11 @@ describe('a language that exists only as database rows', () => {
     });
 
     it('stops being picked the moment an admin switches it off', async () => {
-        const id = await givenSpanishExample('Lamp', 'Lámpara');
+        const id = await givenSpanishNote('Lamp', 'Lámpara');
         const { bearer } = await authenticateAs('admin');
 
         const off = await api().post('/locales/es/deactivate').set('Authorization', bearer);
-        const response = await api().get(`/examples/${id}`).set('Accept-Language', 'es');
+        const response = await api().get(`/notes/${id}`).set('Accept-Language', 'es');
 
         expect(off.status).toBe(200);
         expect(response.headers['content-language']).toBe('en');
@@ -152,12 +152,12 @@ describe('a language that exists only as database rows', () => {
     });
 
     it('is picked again the moment an admin switches it back on', async () => {
-        const id = await givenSpanishExample('Lamp', 'Lámpara');
+        const id = await givenSpanishNote('Lamp', 'Lámpara');
         const { bearer } = await authenticateAs('admin');
         await api().post('/locales/es/deactivate').set('Authorization', bearer);
 
         await api().post('/locales/es/activate').set('Authorization', bearer);
-        const response = await api().get(`/examples/${id}`).set('Accept-Language', 'es');
+        const response = await api().get(`/notes/${id}`).set('Accept-Language', 'es');
 
         expect(response.headers['content-language']).toBe('es');
         expect(response.body.title).toBe('Lámpara');
@@ -165,14 +165,14 @@ describe('a language that exists only as database rows', () => {
 
     it('is picked as soon as an admin registers it switched on, without a wait for the timer', async () => {
         const { bearer } = await authenticateAs('admin');
-        const example = await publishedExample('Lamp');
+        const note = await publishedNote('Lamp');
 
         const created = await api()
             .post('/locales')
             .set('Authorization', bearer)
             .send({ tag: 'es', name: 'Spanish', nativeName: 'Español' });
         const response = await api()
-            .get(`/examples/${String(example._id)}`)
+            .get(`/notes/${String(note._id)}`)
             .set('Accept-Language', 'es');
 
         expect(created.status).toBe(201);
@@ -183,10 +183,10 @@ describe('a language that exists only as database rows', () => {
 describe('a language with a deployed file that an admin switches off', () => {
     it('is never picked again, and a request for it gets the default language', async () => {
         await givenLocale('it');
-        const example = await publishedExample('Dog Bed');
+        const note = await publishedNote('Dog Bed');
         await translationRepository.upsertEntityLocale(
-            'example',
-            String(example._id),
+            'note',
+            String(note._id),
             'it',
             { title: 'Cuccia' },
             'human',
@@ -196,11 +196,11 @@ describe('a language with a deployed file that an admin switches off', () => {
         const { bearer } = await authenticateAs('admin');
 
         const before = await api()
-            .get(`/examples/${String(example._id)}`)
+            .get(`/notes/${String(note._id)}`)
             .set('Accept-Language', 'it');
         await api().post('/locales/it/deactivate').set('Authorization', bearer);
         const after = await api()
-            .get(`/examples/${String(example._id)}`)
+            .get(`/notes/${String(note._id)}`)
             .set('Accept-Language', 'it');
 
         expect(before.body.title).toBe('Cuccia');
@@ -221,16 +221,16 @@ describe('a language with a deployed file that an admin switches off', () => {
 
 describe('an admin and a language that is switched off', () => {
     it('is answered in it when it comes first, and in the live pick when it does not', async () => {
-        const id = await givenSpanishExample('Lamp', 'Lámpara');
+        const id = await givenSpanishNote('Lamp', 'Lámpara');
         const { bearer } = await authenticateAs('admin');
         await api().post('/locales/es/deactivate').set('Authorization', bearer);
 
         const first = await api()
-            .get(`/examples/${id}`)
+            .get(`/notes/${id}`)
             .set('Authorization', bearer)
             .set('Accept-Language', 'es');
         const behind = await api()
-            .get(`/examples/${id}`)
+            .get(`/notes/${id}`)
             .set('Authorization', bearer)
             .set('Accept-Language', 'en, es;q=0.5');
 

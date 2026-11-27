@@ -51,8 +51,8 @@ flowchart TD
     antibot
     api_keys["api-keys"]
     audit_logs["audit-logs"]
-    example
     locales
+    notes
     observability
     site
     users
@@ -64,7 +64,7 @@ flowchart TD
     api_keys --> account
     api_keys --> users
     audit_logs --> access
-    example --> users
+    notes --> users
     observability --> audit_logs
     users --> access
 
@@ -72,18 +72,18 @@ flowchart TD
     classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef isolated fill:#f4f4f5,stroke:#a1a1aa,color:#52525b,stroke-dasharray:4 3;
-    class access,account,api_keys,audit_logs,example,observability,users generic;
+    class access,account,api_keys,audit_logs,notes,observability,users generic;
     class antibot,locales,site,webhooks isolated;
 ```
 
 |                 | Reaches                | Reached by                           |
 | --------------- | ---------------------- | ------------------------------------ |
 | `access`        | —                      | account, api-keys, audit-logs, users |
-| `users`         | access                 | account, api-keys, example           |
+| `users`         | access                 | account, api-keys, notes             |
 | `account`       | access, users          | api-keys                             |
 | `api-keys`      | access, account, users | —                                    |
 | `audit-logs`    | access                 | observability                        |
-| `example`       | users                  | —                                    |
+| `notes`         | users                  | —                                    |
 | `observability` | audit-logs             | —                                    |
 | `antibot`       | —                      | —                                    |
 | `locales`       | —                      | —                                    |
@@ -148,16 +148,11 @@ Ships with every deployment, whatever the project becomes.
 - [`api-keys`](./api-keys.md) — Long-lived programmatic credentials, scoped to the same permission model a session uses.
 - [`audit-logs`](./audit-logs.md) — Owns the audit trail; the read endpoint is its own, the platform operator's view lives in observability.
 - [`locales`](./locales.md) — Language discovery and the API's own message dictionary.
+- [`notes`](./notes.md) — The module to copy when starting a new domain: a small note with a draft, published, archived life. Delete it once you have your own.
 - [`observability`](./observability.md) — Health, metrics, the platform operator's audit read and the SSE stream.
 - [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes and invoices and order mails print.
 - [`users`](./users.md) — Admin-side user management; the self-service half is account. Deeper: [Sibling doors and erasure](./users-siblings-and-erasure.md).
 - [`webhooks`](./webhooks.md) — Outbound event delivery to a subscriber's own URL. Deeper: [Webhook delivery, switches and updates](./webhooks-delivery.md).
-
-### Example
-
-The module to copy when you start a new domain. Nothing depends on it, and it is deleted once you have your own.
-
-- [`example`](../understand/modules.md#the-module-template) — The example to copy when starting a new domain: a small note with a draft, published, archived life. Delete it once you have your own.
 
 <!-- module-list:end -->
 

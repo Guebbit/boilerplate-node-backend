@@ -55,7 +55,7 @@ roles:
           - TranslationManagement
           - WebhookDisplay
           - WebhookManagement
-          - ExampleAuthoring
+          - NoteAuthoring
 
     - name: warehouse
       scope: tenant
@@ -64,7 +64,7 @@ roles:
           Stock, and getting parcels out of the door. Records movements and advances consignments;
           may not change what a thing costs or delete it from the catalogue.
       sets:
-          - ExampleAuthoring
+          - NoteAuthoring
 
     - name: support
       scope: tenant
@@ -77,7 +77,7 @@ roles:
       sets:
           - UserDisplay
           - UserEditing
-          - ExampleAuthoring
+          - NoteAuthoring
 
     - name: editor
       scope: tenant
@@ -94,7 +94,7 @@ roles:
           - LocaleManagement
           - TranslationDisplay
           - TranslationManagement
-          - ExampleAuthoring
+          - NoteAuthoring
 
     - name: moderator
       scope: tenant
@@ -112,9 +112,9 @@ roles:
           # gaining it was a decision somebody made rather than a rule it absorbed. The route still
           # demands a freshly proved session — `delete:User` carries `stepUp: critical`.
           - UserErasure
-          - ExampleAuthoring
-          # Other people's examples are readable, never editable: the demo's read-only persona.
-          - ExampleDisplay
+          - NoteAuthoring
+          # Other people's notes are readable, never editable: the demo's read-only persona.
+          - NoteDisplay
 
     - name: admin
       scope: tenant
@@ -141,8 +141,8 @@ roles:
           - ApiKeyDisplay
           - ApiKeyManagement
           - RoleManagement
-          - ExampleAuthoring
-          - ExampleManagement
+          - NoteAuthoring
+          - NoteManagement
 
     # The principal background/scheduled work runs as — a reservation
     # sweep, a reaper — never `admin` itself, so an audit row can say "a sweep did this" and never

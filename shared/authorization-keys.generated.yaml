@@ -343,52 +343,52 @@ rules:
       scope: platform
       description: Read health, metrics overview and the operational audit.
 
-    # -- examples ------------------------------------------------------------------------------
+    # -- notes ------------------------------------------------------------------------------
     # The plain actions are the caller's own rows (the condition rides into the query). `display`
     # and `admin` are the staff doors: every row, whoever owns it. An admin holds both; delete this
     # file with the module and its rules and sets leave with it.
     - action: read
-      subject: Example
-      module: example
+      subject: Note
+      module: notes
       scope: tenant
       credential: false
-      description: Read the caller's own examples, drafts included.
+      description: Read the caller's own notes, drafts included.
       conditions:
           userId: $caller.id
     - action: create
-      subject: Example
-      module: example
+      subject: Note
+      module: notes
       scope: tenant
       credential: false
-      description: Write a new example of one's own.
+      description: Write a new note of one's own.
     - action: update
-      subject: Example
-      module: example
+      subject: Note
+      module: notes
       scope: tenant
       credential: false
-      description: Edit the caller's own examples, and move them through draft, published and archived.
+      description: Edit the caller's own notes, and move them through draft, published and archived.
       conditions:
           userId: $caller.id
     - action: delete
-      subject: Example
-      module: example
+      subject: Note
+      module: notes
       scope: tenant
       credential: false
-      description: Remove the caller's own examples.
+      description: Remove the caller's own notes.
       conditions:
           userId: $caller.id
     - action: display
-      subject: Example
-      module: example
+      subject: Note
+      module: notes
       scope: tenant
       credential: false
-      description: Read every example, whoever owns it.
+      description: Read every note, whoever owns it.
     - action: admin
-      subject: Example
-      module: example
+      subject: Note
+      module: notes
       scope: tenant
       credential: false
-      description: Edit or remove any example, whoever owns it.
+      description: Edit or remove any note, whoever owns it.
 
 # The permission sets. A set is the unit a role lists, so a role never names a rule directly.
 # Each module declares its own beside its rules, and a new module's sets are listed in
@@ -492,25 +492,25 @@ sets:
       rules:
           - read:ObservabilitySnapshot
 
-    - name: ExampleAuthoring
-      module: example
-      description: Read, write, edit and remove one's own examples. Staff-only, since a shopper authors no storefront content.
+    - name: NoteAuthoring
+      module: notes
+      description: Read, write, edit and remove one's own notes. Staff-only, since a shopper authors no storefront content.
       rules:
-          - read:Example
-          - create:Example
-          - update:Example
-          - delete:Example
-    - name: ExampleDisplay
-      module: example
-      description: Read every example, whoever owns it, and edit only one's own.
+          - read:Note
+          - create:Note
+          - update:Note
+          - delete:Note
+    - name: NoteDisplay
+      module: notes
+      description: Read every note, whoever owns it, and edit only one's own.
       rules:
-          - display:Example
-    - name: ExampleManagement
-      module: example
-      description: Read, edit and remove every example, whoever owns it.
+          - display:Note
+    - name: NoteManagement
+      module: notes
+      description: Read, edit and remove every note, whoever owns it.
       rules:
-          - display:Example
-          - admin:Example
+          - display:Note
+          - admin:Note
 
 # WHY THERE IS NO WILDCARD OF ANY KIND
 #

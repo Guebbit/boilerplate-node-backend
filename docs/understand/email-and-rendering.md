@@ -48,7 +48,7 @@ One row per template (`src/modules/<name>/templates/*.ejs`, collected by `regist
 | `account.export-failed`          | [account](../modules/account.md)            | a data export did not finish                                                     | the account owner        |
 | `api-keys.minted`                | [api-keys](../modules/api-keys.md)          | a credential is created                                                          | the minter               |
 | `api-keys.revoked`               | [api-keys](../modules/api-keys.md)          | credentials are revoked wholesale                                                | the account owner        |
-| `example.published`              | example                                     | an example record is published (the template to copy)                            | the record's owner       |
+| `note.published`                 | notes                                       | a note is published (the template to copy)                                       | the record's owner       |
 
 Kept by hand: a change that adds, removes or re-times a mail updates this table in the same change.
 

@@ -117,7 +117,7 @@ When the window is too narrow to hit over HTTP, force it instead. The cancel-vs-
 
 | Path                                                       | Contents                                                                                      |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `src/modules/example/tests/integration/service.test.ts`    | The template's transition race: two publishes of one draft - one 200, one 409, one outbox row |
+| `src/modules/notes/tests/integration/service.test.ts`      | The template's transition race: two publishes of one draft - one 200, one 409, one outbox row |
 | `src/modules/account/tests/integration/auth-races.test.ts` | Signup, login, session revocation, one-time reset tokens, and the limiter proof               |
 | `tests/support/race.ts`                                    | `raceN`, status helpers, and the shared "no 5xx, no 429, nobody hung up" assertion            |
 | `tests/support/setup-environment.ts`                       | Where the rate-limit budgets are raised, and why they are raised rather than disabled         |

@@ -321,11 +321,6 @@ than one, from a generic helper that takes the target as a runtime parameter.
 | `api-keys`       | `ADMIN_API_KEY_MINTED`                      | `admin.api_key.minted`                      | `api_key`              |
 | `api-keys`       | `ADMIN_API_KEY_REVOKED`                     | `admin.api_key.revoked`                     | `api_key`              |
 | `api-keys`       | `SYSTEM_API_KEYS_REVOKED_ON_COMPROMISE`     | `system.api_keys.revoked_on_compromise`     | `user`                 |
-| `example`        | `EXAMPLE_COVER_CHANGED`                     | `example.cover_changed`                     | `example`              |
-| `example`        | `EXAMPLE_CREATED`                           | `example.created`                           | `example`              |
-| `example`        | `EXAMPLE_DELETED`                           | `example.deleted`                           | `example`              |
-| `example`        | `EXAMPLE_STATUS_CHANGED`                    | `example.status_changed`                    | `example`              |
-| `example`        | `EXAMPLE_UPDATED`                           | `example.updated`                           | `example`              |
 | `infrastructure` | `SECURITY_API_KEY_REVOKED`                  | `security.api_key.revoked`                  | —                      |
 | `infrastructure` | `SECURITY_FORBIDDEN`                        | `security.forbidden`                        | —                      |
 | `infrastructure` | `SECURITY_RATE_LIMIT_HIT`                   | `security.rate_limit_hit`                   | —                      |
@@ -343,6 +338,11 @@ than one, from a generic helper that takes the target as a runtime parameter.
 | `locales`        | `ADMIN_LOCALE_ENTRY_UPDATED`                | `admin.locale_entry.updated`                | `locale_entry`         |
 | `locales`        | `ADMIN_LOCALE_UPDATED`                      | `admin.locale.updated`                      | `locale`               |
 | `locales`        | `ADMIN_TRANSLATION_UPDATED`                 | `admin.translation.updated`                 | —                      |
+| `notes`          | `NOTE_COVER_CHANGED`                        | `note.cover_changed`                        | `note`                 |
+| `notes`          | `NOTE_CREATED`                              | `note.created`                              | `note`                 |
+| `notes`          | `NOTE_DELETED`                              | `note.deleted`                              | `note`                 |
+| `notes`          | `NOTE_STATUS_CHANGED`                       | `note.status_changed`                       | `note`                 |
+| `notes`          | `NOTE_UPDATED`                              | `note.updated`                              | `note`                 |
 | `observability`  | `SECURITY_METRICS_TOKEN_INVALID`            | `security.metrics_token.invalid`            | —                      |
 | `users`          | `ADMIN_USER_BANNED`                         | `admin.user.banned`                         | `user`                 |
 | `users`          | `ADMIN_USER_CREATED`                        | `admin.user.created`                        | `user`                 |

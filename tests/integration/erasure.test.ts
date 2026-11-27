@@ -13,7 +13,7 @@ import { collectionsNaming, KEPT_BY_LAW } from '@tests/erasure-sweep';
 import accessModule from '@modules/access/module';
 import accountModule from '@modules/account/module';
 import apiKeysModule from '@modules/api-keys/module';
-import exampleModule from '@modules/example/module';
+import noteModule from '@modules/notes/module';
 import localesModule from '@modules/locales/module';
 import usersModule from '@modules/users/module';
 import webhooksModule from '@modules/webhooks/module';
@@ -21,7 +21,7 @@ import { TranslationOrigin } from '@types';
 import { createUser, userRepository } from '@modules/users/tests/factories';
 import { accountService } from '@modules/account/services';
 import { plantSession, plantToken } from '@modules/account/tests/factories';
-import { createExample } from '@modules/example/tests/factories';
+import { createNote } from '@modules/notes/tests/factories';
 import { webhookSubscriptionRepository } from '@modules/webhooks/repository';
 import { mintRingSecret } from '@modules/webhooks/secrets';
 import { mint } from '@modules/api-keys/services/api-keys';
@@ -37,7 +37,7 @@ beforeEach(() => {
         usersModule,
         webhooksModule,
         localesModule,
-        exampleModule,
+        noteModule,
         accessModule,
         apiKeysModule
     ]);
@@ -51,7 +51,7 @@ describe('a scheduled self-deletion that has run', () => {
         const user = await createUser({ email, verifiedAt: new Date() }, 'support');
         await plantSession(user.id, 'a-session');
         await plantToken(user.id, 'password', 'a-reset-link');
-        const example = await createExample({ userId: user.id });
+        const note = await createNote({ userId: user.id });
         await mint(
             {
                 name: 'ci',
@@ -78,8 +78,8 @@ describe('a scheduled self-deletion that has run', () => {
             secrets: [mintRingSecret().entry]
         });
         await translationRepository.upsertEntityLocale(
-            'example',
-            String(example._id),
+            'note',
+            String(note._id),
             'en',
             { title: 'Sample' },
             TranslationOrigin.human,
@@ -93,7 +93,7 @@ describe('a scheduled self-deletion that has run', () => {
         expect(await collectionsNaming([user.id.toLowerCase(), email])).toEqual(
             expect.arrayContaining([
                 'apikeys',
-                'examples',
+                'notes',
                 'memberships',
                 'sessions',
                 'translations',

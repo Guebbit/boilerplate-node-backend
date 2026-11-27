@@ -38,8 +38,8 @@ const LOADERS = 4;
 /** Pause between one loader's requests. */
 const LOADER_PAUSE_MS = 20;
 
-/** An example body the contract accepts: the write the slow request carries. */
-const EXAMPLE = JSON.stringify({ title: 'Slow', body: 'Sent in two halves during a restart' });
+/** A note body the contract accepts: the write the slow request carries. */
+const NOTE = JSON.stringify({ title: 'Slow', body: 'Sent in two halves during a restart' });
 
 /** What the steady traffic saw, and the handle to stop it. */
 interface Traffic {
@@ -97,10 +97,10 @@ const startSlowPost = (port: number, bearer: string) => {
     const request = http.request({
         host: '127.0.0.1',
         port,
-        path: '/examples',
+        path: '/notes',
         method: 'POST',
         agent: false,
-        headers: { ...jsonHeaders(bearer), 'content-length': Buffer.byteLength(EXAMPLE) }
+        headers: { ...jsonHeaders(bearer), 'content-length': Buffer.byteLength(NOTE) }
     });
     const status = new Promise<number>((resolve, reject) => {
         request.on('response', (response) => {
@@ -109,12 +109,12 @@ const startSlowPost = (port: number, bearer: string) => {
         });
         request.on('error', reject);
     });
-    const half = Math.floor(EXAMPLE.length / 2);
-    request.write(EXAMPLE.slice(0, half));
+    const half = Math.floor(NOTE.length / 2);
+    request.write(NOTE.slice(0, half));
     return {
         status,
         finish: () => {
-            request.end(EXAMPLE.slice(half));
+            request.end(NOTE.slice(half));
         }
     };
 };
@@ -171,7 +171,7 @@ describe('a rolling restart', () => {
             (replicas) => {
                 const base = `http://127.0.0.1:${String(replicas.proxy.port)}`;
                 return signUpAndLogIn(base, 'rolling-user').then(async ({ bearer }) => {
-                    // Examples are staff-authored: sign-up makes a customer, so the account is promoted in the stores.
+                    // Notes are staff-authored: sign-up makes a customer, so the account is promoted in the stores.
                     const me = await call(base, '/account', { headers: jsonHeaders(bearer) });
                     // Narrowing: the account contract answers its own `id`.
                     const { id } = me.body as { id: string };

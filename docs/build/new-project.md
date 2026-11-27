@@ -86,7 +86,7 @@ npm run ts-check        # see exactly what is left
 branch, or after committing whatever you had in progress. It touches:
 
 - **Every `group: shop` module folder**, deleted outright — routes, model, tests, everything.
-  `example` stays unless `--modules example` names it; copy it for the shape of your own domain
+  `notes` stays unless `--modules notes` names it; copy it for the shape of your own domain
   ([the template page](../understand/modules.md#the-module-template) describes it).
 - **The handful of central files a module folder cannot own by itself**: the module registry
   (`src/modules.ts`). Everything else that names a module is read from disk or from the
@@ -122,13 +122,13 @@ Once `demo:remove` leaves you with a green `npm run complete`,
 the remaining `core` modules are what every deployment of this boilerplate keeps, whatever it
 becomes next.
 
-**The module to copy is `example`.** It is written for exactly that: it has its own group, so the
+**The module to copy is `notes`.** It is written for exactly that: it has its own group, so the
 strip leaves it, it depends only on `users`, and it carries every common capability, each in its own
 files. It is only an example, so delete it once you have your own domain. Do not start from a shop
 module: the strip deletes it, and its dependencies with it.
 
 **Or let the scaffolder start it for you.** `npm run scaffold:module -- <name>` writes a working
-`example`-shaped module, its docs page and its registry line, then regenerates —
+`notes`-shaped module, its docs page and its registry line, then regenerates —
 [Module scaffolder](./module-scaffolder.md) says what it writes and what it leaves to you.
 `docs/understand/modules.md#the-module-template` is the shape a new module follows; `docs/build/module-lifecycle.md#adding-a-module` walks through adding one from
 nothing, the same way this page walks through removing one.

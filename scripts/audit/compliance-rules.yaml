@@ -110,7 +110,7 @@ rules:
           backend:
               - src/modules/tasks/**
               - src/modules/products/** (review/UGC fields)
-              - src/modules/example/** (public published page; authoring is staff-only today, re-check if a customer audience gains `create:Example` in `shared/rules/authorization-roles.yaml`)
+              - src/modules/notes/** (public published page; authoring is staff-only today, re-check if a customer audience gains `create:Note` in `shared/rules/authorization-roles.yaml`)
               - any content-moderation or takedown route
           frontend:
               - a /dmca or /copyright page

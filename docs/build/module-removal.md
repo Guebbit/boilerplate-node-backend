@@ -144,7 +144,7 @@ through `isDeployed(<module>)` from `@tests/paths`, and a canary floor is `≥ 1
 (see below).
 
 A rule that holds for every module but is easiest to prove on a shop sample has two homes, so the
-strip never takes the rule with the sample: the generic file proves it on a core entity (`example`,
+strip never takes the rule with the sample: the generic file proves it on a core entity (`notes`,
 `users`, a language, the caller's own account), and the shop's rows live in a `*-shop` sibling or in
 the shop module's own `tests/`. Examples: `conditional-writes.test.ts` / `conditional-writes-core.test.ts`,
 `etag-on-every-answer.test.ts` / `etag-on-every-answer-core.test.ts` (their shared doors and census are

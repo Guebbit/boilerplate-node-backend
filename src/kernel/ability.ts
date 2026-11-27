@@ -216,7 +216,7 @@ export const heldRules = (caller: Caller): ReadonlySet<PermissionRuleId> =>
  * never restates the rule in code.
  *
  * @param caller - the caller, in the subject's scope
- * @param subjectName - the CASL subject, e.g. `Example`
+ * @param subjectName - the CASL subject, e.g. `Note`
  * @param actions - the actions to answer, e.g. `['update', 'delete']`
  * @returns a function from a row to one boolean per action; every answer is `false` for a caller
  *   with no matching rule

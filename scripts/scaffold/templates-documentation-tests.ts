@@ -50,7 +50,7 @@ Do not restate the routes or the fields; they live in \`src/modules/${names.keba
 
 ## The pipeline
 
-Scaffolded from the core of the \`example\` module ([the module template](../understand/modules.md#the-module-template)): every route sits behind one gate and one
+Scaffolded from the core of the \`notes\` module ([the module template](../understand/modules.md#the-module-template)): every route sits behind one gate and one
 permission rule.
 
 \`\`\`mermaid

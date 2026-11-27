@@ -24,7 +24,7 @@ import {
  * event it carries should still be one the app can actually emit.
  */
 import { accountAnalyticsEvents } from '@modules/account/analytics';
-import { exampleAnalyticsEvents } from '@modules/example/analytics';
+import { notesAnalyticsEvents } from '@modules/notes/analytics';
 import { callerAs, strangerCaller } from '../../../support/callers';
 import { setEnvironment } from '@tests/environment';
 
@@ -183,7 +183,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
+            event: notesAnalyticsEvents.NOTE_PUBLISHED
         });
 
         expect(sentRequest().url).toBe('http://umami:3000/api/send');
@@ -199,7 +199,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
+            event: notesAnalyticsEvents.NOTE_PUBLISHED
         });
 
         const [, init] = (fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
@@ -217,7 +217,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
+            event: notesAnalyticsEvents.NOTE_PUBLISHED
         });
 
         expect(sentRequest().url).toBe('http://umami:3000/api/send');
@@ -234,7 +234,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
+            event: notesAnalyticsEvents.NOTE_PUBLISHED
         });
 
         expect(sentRequest().url).toBe('https://analytics.example.com/api/send');
@@ -358,7 +358,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED,
+            event: notesAnalyticsEvents.NOTE_PUBLISHED,
             hostname: 'localhost:3000'
         });
 
@@ -370,7 +370,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED,
+            event: notesAnalyticsEvents.NOTE_PUBLISHED,
             hostname: '[::1]:3000'
         });
         expect(sentRequest().body.payload.hostname).toBe('[::1]');
@@ -379,7 +379,7 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED,
+            event: notesAnalyticsEvents.NOTE_PUBLISHED,
             hostname: '[::1]'
         });
         expect(sentRequest().body.payload.hostname).toBe('[::1]');
@@ -392,12 +392,12 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
+            event: notesAnalyticsEvents.NOTE_PUBLISHED
         });
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
+            event: notesAnalyticsEvents.NOTE_PUBLISHED
         });
 
         expect(fetch).not.toHaveBeenCalled();
@@ -411,12 +411,12 @@ describe('the umami provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
+            event: notesAnalyticsEvents.NOTE_PUBLISHED
         });
 
         return settle().then(() => {
             expect(mockLoggerWarn).toHaveBeenCalledWith(
-                expect.objectContaining({ status: 400, event: 'example_published' })
+                expect.objectContaining({ status: 400, event: 'note_published' })
             );
         });
     });
@@ -429,7 +429,7 @@ describe('the umami provider', () => {
             emitAnalyticsEvent({
                 analyticsConsent: true,
                 distinctId: 'u1',
-                event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
+                event: notesAnalyticsEvents.NOTE_PUBLISHED
             })
         ).not.toThrow();
 
@@ -457,7 +457,7 @@ describe('the posthog provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
+            event: notesAnalyticsEvents.NOTE_PUBLISHED
         });
 
         expect(mockedPostHog).toHaveBeenCalledTimes(1);
@@ -501,7 +501,7 @@ describe('the posthog provider', () => {
         emitAnalyticsEvent({
             analyticsConsent: true,
             distinctId: 'u1',
-            event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED
+            event: notesAnalyticsEvents.NOTE_PUBLISHED
         });
         const untraced = mockCapture.mock.calls[0][0] as { properties: Record<string, unknown> };
         expect('trace_id' in untraced.properties).toBe(false);
@@ -741,7 +741,7 @@ describe('buildAnalyticsBase', () => {
 describe('emitAnalyticsEvent — consent gate', () => {
     const baseEvent: AnalyticsEvent = {
         distinctId: 'user-42',
-        event: exampleAnalyticsEvents.EXAMPLE_PUBLISHED,
+        event: notesAnalyticsEvents.NOTE_PUBLISHED,
         clientIp: '203.0.113.9'
     };
 
@@ -751,7 +751,7 @@ describe('emitAnalyticsEvent — consent gate', () => {
 
         emitAnalyticsEvent({ ...baseEvent, analyticsConsent: false });
 
-        expect(sentRequest().body.payload.name).toBe('example_published');
+        expect(sentRequest().body.payload.name).toBe('note_published');
     });
 
     it('captures in full when consent is granted', () => {
@@ -761,7 +761,7 @@ describe('emitAnalyticsEvent — consent gate', () => {
         emitAnalyticsEvent({ ...baseEvent, analyticsConsent: true });
 
         expect(sentRequest().headers['X-Forwarded-For']).toBe('203.0.113.9');
-        expect(sentRequest().body.payload.name).toBe('example_published');
+        expect(sentRequest().body.payload.name).toBe('note_published');
     });
 
     it('drops the event outright when consent is denied', () => {

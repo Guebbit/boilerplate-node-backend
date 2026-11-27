@@ -89,14 +89,13 @@ is a folder named for it. That is the rule, and it is what decides where a new f
 list above has no row for it. `openapi.yaml` and `probes.ts` are the contract slice this module
 owns; [Contract Ownership & Fragmentation](contract-fragmentation.md) is what reads them.
 
-::: tip The module to copy is `example`
-Start from `src/modules/example` ([the module template](../understand/modules.md#the-module-template)), not from
-a shop module. It is `group: example` (`npm run demo:remove` leaves it; `--modules example` deletes it once you
+::: tip The module to copy is `notes`
+Start from `src/modules/notes` ([the module template](../understand/modules.md#the-module-template)), not from
+a shop module. It is `group: core` (`npm run demo:remove` leaves it; `--modules notes` deletes it once you
 have your own), and it depends only on `users`. It carries a public route above a gate, guarded writes with an own-rows rule and a staff one, a
 status lifecycle, a rate-limit budget, locales, a mail template, a personal-data section with an
 export and an erasure, an audit vocabulary and a contract slice, and it shows each optional
-capability in its own files. It has no page of its own on purpose, so there is nothing to keep in
-step with the code. A copy of a shop module starts life with a dependency on the shop that the
+capability in its own files, and [its page](../modules/notes.md) says what it does. A copy of a shop module starts life with a dependency on the shop that the
 core may not have.
 :::
 
@@ -190,7 +189,7 @@ copied to the paired frontend. `asyncapi.internal.yaml` is a queue crossing a br
 cannot open, and never leaves this bundle. A domain can own either, both, or neither.
 
 A module that fires a public webhook adds `asyncapi.webhooks.yaml` (a fragment of the `webhooks`
-section, merged only while `webhooks` exists) and a `publicEvents` entry on its manifest; `example`
+section, merged only while `webhooks` exists) and a `publicEvents` entry on its manifest; `notes`
 is the one to copy.
 
 A listed order entry with no fragment on disk is ignored, and a fragment on disk with no entry is
@@ -224,9 +223,7 @@ follows is three parts:
 - **The story** — why the domain exists, the decisions that are not obvious from the code, the traps
 - **Related pages** — the siblings and the horizontal pages a reader will want next
 
-The code comes from `example`, which has no page by design (its file headers carry the explanation).
-Copy the page of a module shaped like yours instead — `tasks`'s is a good model — and
-replace it. Do not
+The code comes from `notes`. For the page, copy [`notes`'s](../modules/notes.md) and replace it. Do not
 restate what the code already says — the routes are in `src/modules/<name>/routes.ts` and
 `openapi.yaml`, the fields are in `model.ts`, and a page repeating either goes stale the first time
 someone edits the source and not the prose. A module page owns the DECISION; the mechanism belongs

@@ -28,8 +28,7 @@ export interface DeclaredTag {
  */
 export const TAG_FAMILY_OF_GROUP: Readonly<Record<string, string>> = {
     core: 'Core',
-    shop: 'Shop',
-    example: 'Example'
+    shop: 'Shop'
 };
 
 /** One export section a module declares for `POST /account/export`. */

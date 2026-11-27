@@ -134,7 +134,7 @@ its flags are `false` for everyone.
 ### Previewing a draft
 
 A caller holding `display:Locale` whose FIRST `Accept-Language` choice is a draft is answered in it
-by `GET /products`, `POST /products/search`, `GET /products/{id}` and the example reads. The
+by `GET /products`, `POST /products/search`, `GET /products/{id}` and the note reads. The
 sign-in is the preview token: no new parameter, no new header.
 
 |               |                                                                                                                                       |

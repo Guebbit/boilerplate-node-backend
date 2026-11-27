@@ -1,10 +1,10 @@
-// requires-module: example
+// requires-module: notes
 /**
  * @module
  * An `Idempotency-Key` is scoped to its caller: the same key sent by someone else is a fresh run,
  * never a replay of the first caller's stored answer.
  *
- * Driven through `POST /examples` with signed-in callers. Supertest sends every request from one IP,
+ * Driven through `POST /notes` with signed-in callers. Supertest sends every request from one IP,
  * so two anonymous callers could not be told apart; an account id is the caller that can. The
  * anonymous half is `tests/integration/idempotency-caller-scope-shop.test.ts`.
  *
@@ -12,7 +12,7 @@
  */
 import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAsRole } from '@tests/http';
-import { exampleRepository } from '@modules/example/repository';
+import { noteRepository } from '@modules/notes/repository';
 import { idempotencyRecordModel } from '@infrastructure/http/middlewares/idempotency-model';
 
 setupTestDb();
@@ -29,12 +29,12 @@ describe('Idempotency-Key — scoped per caller', () => {
         const bob = await authenticateAsRole('manager');
 
         const first = await api()
-            .post('/examples')
+            .post('/notes')
             .set('Authorization', alice.bearer)
             .set('Idempotency-Key', KEY)
             .send(PAYLOAD);
         const second = await api()
-            .post('/examples')
+            .post('/notes')
             .set('Authorization', bob.bearer)
             .set('Idempotency-Key', KEY)
             .send(PAYLOAD);
@@ -42,7 +42,7 @@ describe('Idempotency-Key — scoped per caller', () => {
         expect(first.status).toBe(201);
         expect(second.status).toBe(201);
         expect(second.headers['idempotent-replayed']).toBeUndefined();
-        expect(await exampleRepository.count({})).toBe(2);
+        expect(await noteRepository.count({})).toBe(2);
         expect(await idempotencyRecordModel.countDocuments({ key: KEY })).toBe(2);
     });
 });

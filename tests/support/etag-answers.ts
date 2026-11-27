@@ -32,12 +32,12 @@ export interface Door {
     run: () => Promise<Answered>;
 }
 
-/** An admin edit of a user (`username`), of a product (`tags`), of an order or example. */
+/** An admin edit of a user (`username`), of a product (`tags`), of an order or note. */
 export const EDITS = {
     user: { username: 'afterwards' },
     product: { tags: ['afterwards'] },
     order: { email: 'afterwards@example.com' },
-    example: { title: 'Afterwards' },
+    note: { title: 'Afterwards' },
     subscription: { description: 'afterwards' },
     language: { nativeName: 'Afterwards' },
     account: { username: 'afterwards' }

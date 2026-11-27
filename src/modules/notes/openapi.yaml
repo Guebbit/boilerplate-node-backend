@@ -1,0 +1,547 @@
+openapi: 3.1.0
+info:
+    title: notes — module contract
+    version: '0.1.0'
+
+# The tags this module's operations file themselves under, with what each is for.
+tags:
+    - name: Notes
+      x-family: Core
+      description: The note module - the small, complete domain to copy when starting a new one. Safe to delete.
+
+x-error-codes:
+    NOTE_NOT_PUBLISHABLE: { status: 409, description: 'Only a draft can be published, or another request moved the note first. `errors[].details` is `{ status }`, the status it holds now; `Note.actions.publish` says whether the door is open.' }
+    NOTE_NOT_ARCHIVABLE: { status: 409, description: 'Only a draft or a published note can be archived, or another request moved it first. `errors[].details` is `{ status }`; `Note.actions.archive` says whether the door is open.' }
+    NOTE_NOT_UNARCHIVABLE: { status: 409, description: 'Only an archived note can go back to draft, or another request moved it first. `errors[].details` is `{ status }`; `Note.actions.unarchive` says whether the door is open.' }
+
+# This module's section of the account data export (`POST /account/export`): the bundler
+# adds it to `AccountExportResponse`. Removing the module removes the section.
+x-personal-data:
+    # Every note this account owns, drafts and archived included. Empty, never absent.
+    notes:
+        schema:
+            type: array
+            items:
+                $ref: '#/components/schemas/ExportNote'
+
+paths:
+    /notes:
+        # Bundler: adds `ETag` and `Content-Location` to the 2xx answers: they name the resource this answers.
+        x-versioned: [post]
+        get:
+            x-cache: private-no-cache
+            tags: [Notes]
+            summary: List notes
+            description: Returns the caller's own notes, newest first by default. A caller holding `display:Note` sees everyone's.
+            operationId: listNotes
+            security:
+                - bearerAuth: ['read:Note']
+            # Query only; the DTO form of the same filters is `POST /notes/search`.
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageParam'
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageSizeParam'
+                - name: sort
+                  in: query
+                  required: false
+                  # JSON:API grammar: `?sort=-createdAt,title` — comma-separated, `-` for descending.
+                  style: form
+                  explode: false
+                  schema:
+                      $ref: '#/components/schemas/NoteSort'
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/TextParam'
+                - name: status
+                  in: query
+                  required: false
+                  schema:
+                      $ref: '#/components/schemas/NoteStatus'
+            responses:
+                '200':
+                    description: Note list
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotesResponse'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+        post:
+            tags: [Notes]
+            summary: Create a note
+            description: Creates a draft note owned by the caller. Sending `Idempotency-Key` makes a retry safe, since the same key replays the first answer.
+            operationId: createNote
+            x-error-codes:
+                '409': [IDEMPOTENCY_IN_FLIGHT]
+                '422': [IDEMPOTENCY_KEY_MISMATCH]
+            security:
+                - bearerAuth: ['create:Note']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdempotencyKeyHeader'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateNoteRequest'
+            responses:
+                '201':
+                    description: Created note
+                    headers:
+                        Location: { $ref: '../../../shared/contracts/openapi.root.yaml#/components/headers/Location' }
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Note'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                # `Idempotency-Key` names a request still in flight.
+                '409': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Conflict' }
+                # Also a key reused with a different body.
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+                # `createNoteLimiter` sits in front of this route — see routes.ts.
+                '429': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/TooManyRequests' }
+
+    /notes/search:
+        post:
+            tags: [Notes]
+            summary: Search notes (DTO-friendly)
+            description: Searches and filters notes via a JSON request body. Functionally equivalent to `GET /notes` with query parameters.
+            operationId: searchNotes
+            x-alias-of: listNotes
+            security:
+                - bearerAuth: ['read:Note']
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SearchNotesRequest'
+            responses:
+                '200':
+                    description: Note search results
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotesResponse'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+
+    /notes/{id}:
+        # Bundler: adds the `If-Match` parameter and 412 to the writes listed, and `ETag` to the 200s.
+        x-versioned: [get, put, patch, delete]
+        get:
+            x-cache: private-no-cache
+            tags: [Notes]
+            summary: Read a note
+            description: >-
+                Returns one note, scoped by the caller as `GET /products/{id}` is. A `published`
+                note is open to anyone, signed in or not. The owner also reads their own drafts
+                and archived ones, and a caller holding `display:Note` reads any. Everything else
+                answers `404`, never `403`, so an id reveals nothing about who owns it or whether a
+                draft exists. The answer varies by caller and language, so it is never shared-cached.
+            operationId: getNoteById
+            security:
+                - {}
+                - bearerAuth: []
+                - cookieAuth: []
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
+            responses:
+                '200':
+                    description: The note
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Note'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+        put:
+            tags: [Notes]
+            summary: Replace a note
+            description: Replaces the note's writable fields (RFC 9110 §9.3.4). `title` and `body` are required, since a PUT names the whole representation. The status moves through `POST /notes/{id}/publish|archive|unarchive`.
+            operationId: replaceNoteById
+            security:
+                - bearerAuth: ['update:Note']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ReplaceNoteRequest'
+            responses:
+                '200':
+                    description: Replaced note
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Note'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+        patch:
+            tags: [Notes]
+            summary: Update a note
+            description: Merges a change into the note (RFC 7396, an omitted field is left unchanged).
+            operationId: updateNoteById
+            security:
+                - bearerAuth: ['update:Note']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateNoteRequest'
+                    application/merge-patch+json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateNoteRequest'
+            responses:
+                '200':
+                    description: Updated note
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Note'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+        delete:
+            tags: [Notes]
+            summary: Delete a note
+            description: Permanently removes the note identified by `{id}`, and its cover image with it.
+            operationId: deleteNoteById
+            security:
+                - bearerAuth: ['delete:Note']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
+            responses:
+                '204': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NoContent' }
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+
+    # One door per lifecycle event, not a PATCH field and not one generic door: a move into
+    # `published` writes an outbox event and mails the owner, and `update` does not decide
+    # (docs/understand/tactical-ddd.md). No `If-Match`: the write is conditional on the status read, so
+    # of two racing moves exactly one lands.
+    /notes/{id}/publish:
+        # Bundler: adds `ETag` and `Content-Location` to the 2xx answers: they name the resource this answers.
+        x-versioned: [post]
+        post:
+            tags: [Notes]
+            summary: Publish a note
+            description: >-
+                Moves a draft to `published`. Stamps `publishedAt` the first time, announces
+                `note.published` and mails the owner. Whether the door is open is the caller's
+                `Note.actions.publish`. Another person's note answers `404`, as every write here
+                does. Answers `409` `NOTE_NOT_PUBLISHABLE` from any other status.
+            operationId: publishNote
+            x-error-codes:
+                '409': [NOTE_NOT_PUBLISHABLE]
+            security:
+                - bearerAuth: ['update:Note']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
+            responses:
+                '200':
+                    description: The note, published
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Note'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+                '409': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Conflict' }
+
+    /notes/{id}/archive:
+        # Bundler: adds `ETag` and `Content-Location` to the 2xx answers: they name the resource this answers.
+        x-versioned: [post]
+        post:
+            tags: [Notes]
+            summary: Archive a note
+            description: >-
+                Moves a draft or a published note to `archived`. Whether the door is open is the
+                caller's `Note.actions.archive`. Another person's note answers `404`. Answers
+                `409` `NOTE_NOT_ARCHIVABLE` from any other status.
+            operationId: archiveNote
+            x-error-codes:
+                '409': [NOTE_NOT_ARCHIVABLE]
+            security:
+                - bearerAuth: ['update:Note']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
+            responses:
+                '200':
+                    description: The note, archived
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Note'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+                '409': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Conflict' }
+
+    /notes/{id}/unarchive:
+        # Bundler: adds `ETag` and `Content-Location` to the 2xx answers: they name the resource this answers.
+        x-versioned: [post]
+        post:
+            tags: [Notes]
+            summary: Return an archived note to draft
+            description: >-
+                Moves an archived note back to `draft`; publishing it again keeps the original
+                `publishedAt`. Whether the door is open is the caller's `Note.actions.unarchive`.
+                Another person's note answers `404`. Answers `409` `NOTE_NOT_UNARCHIVABLE` from
+                any other status.
+            operationId: unarchiveNote
+            x-error-codes:
+                '409': [NOTE_NOT_UNARCHIVABLE]
+            security:
+                - bearerAuth: ['update:Note']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
+            responses:
+                '200':
+                    description: The note, back in draft
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Note'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+                '409': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Conflict' }
+
+    # Its own route rather than a field on create and update: an upload travels as multipart, and
+    # keeping it apart leaves the JSON writes above plain. Delete `controllers/put-note-cover.ts`,
+    # `cover.ts` and this path to drop the capability.
+    /notes/{id}/cover:
+        put:
+            tags: [Notes]
+            summary: Set a note's cover image
+            description: Replaces the cover image of the note identified by `{id}`. The image is digested in the background; until it is, `imageUrl` is a placeholder.
+            operationId: replaceNoteCover
+            security:
+                - bearerAuth: ['update:Note']
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/IdPathParam'
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            $ref: '#/components/schemas/ReplaceNoteCoverRequestMultipart'
+            responses:
+                '200':
+                    description: The note, with its new cover
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Note'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+                # `uploadLimiter` sits in front of this route — see routes.ts.
+                '429': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/TooManyRequests' }
+
+components:
+    schemas:
+        # The ONE sort grammar, shared with every list (docs/reference/sorting.md). `-` sorts
+        # descending; earlier entries rank first; ties end on the id.
+        NoteSort:
+            type: array
+            minItems: 1
+            maxItems: 3
+            items:
+                type: string
+                enum: [createdAt, -createdAt, title, -title, status, -status]
+
+        # draft -> published -> archived, and archived -> draft to bring one back. Nothing else:
+        # a published note is withdrawn by archiving it, never by turning it back into a draft.
+        NoteStatus:
+            type: string
+            enum: [draft, published, archived]
+
+        Note:
+            type: object
+            additionalProperties: false
+            required: [id, title, body, status, userId, ownerName, createdAt, actions]
+            properties:
+                id:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
+                title:
+                    type: string
+                    description: The title in the request's language, falling back to the stored default-language one. Other languages are written through `/locales/translations/note/{id}`; the default language is this title itself.
+                body:
+                    type: string
+                status:
+                    $ref: '#/components/schemas/NoteStatus'
+                userId:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
+                # Read from `users` when the note is presented, never stored here.
+                ownerName:
+                    type: string
+                    description: The owner's display name.
+                imageUrl:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/ImageUrl'
+                thumbnailUrl:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/ThumbnailUrl'
+                publishedAt:
+                    type: string
+                    format: date-time
+                    description: Stamped the first time the note is published, never moved again.
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
+                # Always present. A stranger on the public read gets every flag false and no moves.
+                actions:
+                    $ref: '#/components/schemas/NoteActions'
+
+        # A note as the account's data export carries it: `actions` is per caller, so it
+        # never leaves in an export.
+        ExportNote:
+            type: object
+            additionalProperties: false
+            required: [id, title, body, status, userId, ownerName, createdAt]
+            properties:
+                id:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
+                title:
+                    type: string
+                body:
+                    type: string
+                status:
+                    $ref: '#/components/schemas/NoteStatus'
+                userId:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
+                ownerName:
+                    type: string
+                imageUrl:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/ImageUrl'
+                thumbnailUrl:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/ThumbnailUrl'
+                publishedAt:
+                    type: string
+                    format: date-time
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
+
+        NoteActions:
+            type: object
+            additionalProperties: false
+            required: [publish, archive, unarchive, update, delete]
+            description: >-
+                What the requesting caller may do to this note, decided by the server. A client
+                renders its controls from this instead of re-implementing the lifecycle or the
+                ownership rule: both depend on who asks, and a second copy in a separately deployed
+                client is how the two come to disagree.
+            properties:
+                publish:
+                    type: boolean
+                    description: Whether `POST /notes/{id}/publish` would be accepted for this caller, from the status the note holds now.
+                archive:
+                    type: boolean
+                    description: Whether `POST /notes/{id}/archive` would be accepted for this caller, from the status the note holds now.
+                unarchive:
+                    type: boolean
+                    description: Whether `POST /notes/{id}/unarchive` would be accepted for this caller, from the status the note holds now.
+                update:
+                    type: boolean
+                    description: Whether `PATCH`/`PUT /notes/{id}` and `PUT /notes/{id}/cover` would be accepted for this caller.
+                delete:
+                    type: boolean
+                    description: Whether `DELETE /notes/{id}` would be accepted for this caller.
+
+        CreateNoteRequest:
+            type: object
+            additionalProperties: false
+            required: [title, body]
+            properties:
+                title:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                # The hard ceiling. A deployment may set a lower one with `NODE_NOTE_BODY_MAX_LENGTH`.
+                body:
+                    type: string
+                    minLength: 1
+                    maxLength: 20000
+
+        SearchNotesRequest:
+            type: object
+            additionalProperties: false
+            properties:
+                page:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Page'
+                pageSize:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/PageSize'
+                sort:
+                    $ref: '#/components/schemas/NoteSort'
+                text:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Text'
+                status:
+                    $ref: '#/components/schemas/NoteStatus'
+
+        # PUT /notes/{id} — the body IS the new representation, so every writable field is required.
+        ReplaceNoteRequest:
+            type: object
+            additionalProperties: false
+            required: [title, body]
+            properties:
+                title:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                body:
+                    type: string
+                    minLength: 1
+                    maxLength: 20000
+
+        # PATCH /notes/{id} — RFC 7396: every field optional, omitted means unchanged.
+        UpdateNoteRequest:
+            type: object
+            additionalProperties: false
+            properties:
+                title:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                body:
+                    type: string
+                    minLength: 1
+                    maxLength: 20000
+
+        ReplaceNoteCoverRequestMultipart:
+            type: object
+            additionalProperties: false
+            required: [imageUpload]
+            properties:
+                imageUpload:
+                    type: string
+                    format: binary
+
+        NotesResponse:
+            type: object
+            additionalProperties: false
+            required: [items, meta]
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Note'
+                meta:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/PaginationMeta'

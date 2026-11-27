@@ -28,11 +28,11 @@ flowchart LR
 
 | Branch      | Holds                                                                                                                   |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `main`      | The framework only: kernel, infrastructure, app, and the `example` module. No feature module, login included.           |
+| `main`      | The framework only: kernel, infrastructure, app, and the `notes` module. No feature module, login included.             |
 | `core`      | `main` plus ten modules: site, access, account, users, api-keys, antibot, locales, webhooks, audit-logs, observability. |
 | `demo-shop` | `core` plus everything else: the shop, tasks, notifications, analytics, the Zammad help desk. Today's tree.             |
 
-`example` stays in every tier: it is the mold a module is copied from.
+`notes` stays in every tier: it is the mold a module is copied from.
 
 ## Where a fix lands
 

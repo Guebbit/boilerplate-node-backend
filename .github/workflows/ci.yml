@@ -1316,7 +1316,7 @@ jobs:
 
     scaffold-measure:
         # Scaffolds two modules in a scratch copy and runs ts-check, the lint, the modules' own
-        # tests and the cross-cutting suite on them, so the templates cannot drift from `example`
+        # tests and the cross-cutting suite on them, so the templates cannot drift from `notes`
         # unseen. Report-only, and not in the `ci` gate's `needs:` until it has had one green run
         # on GitHub.
         runs-on: ubuntu-latest

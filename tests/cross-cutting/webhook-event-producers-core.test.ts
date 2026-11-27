@@ -2,7 +2,7 @@
  * @module
  * Both directions of one rule on the core's webhook events — the twin of
  * `tests/cross-cutting/webhook-event-producers.test.ts`, which holds the shop's (orders, payments,
- * returns). Every event the registered core modules (`users`, `example`) declare in their
+ * returns). Every event the registered core modules (`users`, `note`) declare in their
  * `asyncapi.webhooks.yaml` has a real producer, and nothing the `webhooks` subscriber fans out
  * names an event the catalogue does not declare.
  *
@@ -19,8 +19,8 @@ import { registerModules } from '@kernel/registry';
 import { callerAs } from '@tests/callers';
 import { USER_ERASED, USER_PROFILE_CHANGED } from '@modules/users';
 import usersModule from '@modules/users/module';
-import exampleModule from '@modules/example/module';
-import { EXAMPLE_PUBLISHED } from '@modules/example';
+import noteModule from '@modules/notes/module';
+import { NOTE_PUBLISHED } from '@modules/notes';
 import {
     webhookSubscriptionRepository,
     webhookDeliveryRepository
@@ -35,7 +35,7 @@ setupTestDb();
 const SOME_ID = '507f1f77bcf86cd799439011';
 
 /** The modules this test registers, whose fragments name the events that must fire. */
-const REGISTERED_OWNERS = ['example', 'users'] as const;
+const REGISTERED_OWNERS = ['notes', 'users'] as const;
 
 /** Every event those modules' `asyncapi.webhooks.yaml` fragments declare. */
 const declaredCatalog = (): string[] => declaredWebhookEvents(REGISTERED_OWNERS);
@@ -55,7 +55,7 @@ const createCatchAllSubscription = () => {
 describe('every core public webhook event has exactly one producer, and no producer names an undeclared one', () => {
     beforeEach(() => {
         // The owners too, not just `webhooksModule`: their `publicEvents` are what its hook subscribes to.
-        registerModules([exampleModule, usersModule, webhooksModule]);
+        registerModules([noteModule, usersModule, webhooksModule]);
     });
     afterEach(() => {
         resetDomainEvents();
@@ -66,10 +66,10 @@ describe('every core public webhook event has exactly one producer, and no produ
 
         await emitDomainEvent(USER_ERASED, { userId: SOME_ID });
         await emitDomainEvent(USER_PROFILE_CHANGED, { userId: SOME_ID, changed: ['email'] });
-        await emitDomainEvent(EXAMPLE_PUBLISHED, {
-            exampleId: 'e'.repeat(24),
+        await emitDomainEvent(NOTE_PUBLISHED, {
+            noteId: 'e'.repeat(24),
             userId: 'u'.repeat(24),
-            title: 'An example'
+            title: 'A note'
         });
 
         const deliveries = await webhookDeliveryRepository.findAll({}, { limit: 100 });

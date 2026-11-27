@@ -6,7 +6,7 @@ import { setupTestDb } from '@tests/setup-test-db';
 import { givenLocale } from '@modules/locales/tests/factories';
 import { createUser } from '@modules/users/tests/factories';
 import { eventually } from '@tests/eventually';
-import { createExample } from '@modules/example/tests/factories';
+import { createNote } from '@modules/notes/tests/factories';
 import { decodablePng, publicDirectory } from '@tests/images';
 
 /**
@@ -14,7 +14,7 @@ import { decodablePng, publicDirectory } from '@tests/images';
  *
  * The upload middleware deletes an upload whose response closed 4xx/5xx and which no write
  * claimed (`claimUpload`); a write that succeeds claims it and the file stays. Driven through the
- * three controllers that claim by hand — create user, replace an example's cover; the product doors are in
+ * three controllers that claim by hand — create user, replace a note's cover; the product doors are in
  * `src/modules/products/tests/integration/upload-claim.test.ts`
  * — asserting on the disk, since that is where an orphan would show.
  */
@@ -88,13 +88,13 @@ describe('POST /users', () => {
     });
 });
 
-describe('PUT /examples/:id/cover', () => {
+describe('PUT /notes/:id/cover', () => {
     it('keeps the upload of a cover that was stored', async () => {
         const { user, bearer } = await authenticateAsRole('editor');
-        const mine = await createExample({ userId: user.id });
+        const mine = await createNote({ userId: user.id });
 
         const response = await api()
-            .put(`/examples/${String(mine._id)}/cover`)
+            .put(`/notes/${String(mine._id)}/cover`)
             .set('Authorization', bearer)
             .attach('imageUpload', PNG_BYTES, IMAGE);
         await settled(() => false);
@@ -103,13 +103,13 @@ describe('PUT /examples/:id/cover', () => {
         expect(uploadedFiles()).toHaveLength(1);
     });
 
-    it('deletes the upload for an example that is not the caller’s', async () => {
+    it('deletes the upload for a note that is not the caller’s', async () => {
         const { bearer } = await authenticateAsRole('editor');
         const other = await createUser({ email: 'other@example.com' });
-        const theirs = await createExample({ userId: other.id });
+        const theirs = await createNote({ userId: other.id });
 
         const response = await api()
-            .put(`/examples/${String(theirs._id)}/cover`)
+            .put(`/notes/${String(theirs._id)}/cover`)
             .set('Authorization', bearer)
             .attach('imageUpload', PNG_BYTES, IMAGE);
         await settled(() => uploadedFiles().length === 0);

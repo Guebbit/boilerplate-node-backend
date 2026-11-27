@@ -14,7 +14,7 @@ export interface ScaffoldOptions {
     /** Explicit record type name, when the naive singular of `name` is wrong. */
     entity?: string;
     /** `core` survives `demo:remove`; `shop` is the demo shop's own. */
-    group: Exclude<ModuleDescriptor['group'], 'example'>;
+    group: ModuleDescriptor['group'];
     /** One sentence for the docs index. */
     summary: string;
     /** Emit an `audit.ts` and record actions (default), or skip it. */

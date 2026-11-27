@@ -312,15 +312,6 @@ const applyTarget = ({ file, start, end, body }: Target): Promise<number> =>
         driftSubject: 'the module graph'
     });
 
-/**
- * Whether a module has its own page under `docs/modules/`. The one `group: example` module has
- * none: it exists to be copied, and the page below is where it is explained, so a neighbourhood
- * block has nowhere to go.
- *
- * @see docs/understand/modules.md#the-module-template
- */
-const hasModulePage = (name: string): boolean => DESCRIPTORS[name].group !== 'example';
-
 /** Every block this script owns: the index map, then one neighbourhood per module page. */
 const targets = (): Target[] => {
     const edges = readEdges();
@@ -336,7 +327,6 @@ const targets = (): Target[] => {
         },
         ...Object.keys(SUBDOMAIN)
             .toSorted()
-            .filter((name) => hasModulePage(name))
             .map((name) => ({
                 file: path.join(ROOT, 'docs', 'modules', `${name}.md`),
                 start: `<!-- module-graph:${name}:start -->`,

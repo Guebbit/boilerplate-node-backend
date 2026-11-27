@@ -192,16 +192,12 @@ const MODULE_END = '<!-- permissions:end -->';
 
 /**
  * The docs page of a module's rules. `core`'s translation rules are documented with the locales
- * that carry them; `example` has no page by design (it exists to be copied).
+ * that carry them.
  *
  * @param module - the `module` a rule declares
- * @returns the page's name under `docs/modules/`, or `undefined` when the module has none
+ * @returns the page's name under `docs/modules/`
  */
-const pageOf = (module: string): string | undefined => {
-    if (module === 'example') return undefined;
-
-    return module === 'core' ? 'locales' : module;
-};
+const pageOf = (module: string): string => (module === 'core' ? 'locales' : module);
 
 /** The modules whose rules a page documents, keyed by that page. */
 const modulesByPage = (): Map<string, string[]> => {
@@ -209,7 +205,7 @@ const modulesByPage = (): Map<string, string[]> => {
 
     for (const module of modules) {
         const page = pageOf(module);
-        if (page !== undefined) pages.set(page, [...(pages.get(page) ?? []), module]);
+        pages.set(page, [...(pages.get(page) ?? []), module]);
     }
 
     return pages;

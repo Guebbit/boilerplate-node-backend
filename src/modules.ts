@@ -20,8 +20,8 @@ import account from './modules/account/module';
 import antibot from './modules/antibot/module';
 import apiKeys from './modules/api-keys/module';
 import auditLogs from './modules/audit-logs/module';
-import example from './modules/example/module';
 import locales from './modules/locales/module';
+import notes from './modules/notes/module';
 import observability from './modules/observability/module';
 import site from './modules/site/module';
 import users from './modules/users/module';
@@ -34,8 +34,8 @@ export const enabledModules: AppModule[] = [
     antibot,
     apiKeys,
     auditLogs,
-    example,
     locales,
+    notes,
     observability,
     site,
     users,
@@ -80,8 +80,8 @@ export type ModuleName =
     | 'antibot'
     | 'api-keys'
     | 'audit-logs'
-    | 'example'
     | 'locales'
+    | 'notes'
     | 'observability'
     | 'site'
     | 'users'

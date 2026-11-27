@@ -1,0 +1,20 @@
+# The note module's audit and analytics names.
+#
+# Not read at boot. `npm run regenerate` writes `rules.generated.ts` from it, because the strings
+# type the app-wide `AuditActionMap` / `AnalyticsEventMap` unions and a loaded list would widen to
+# `string`. The constant's key is derived from `value`: uppercase, `.` to `_`.
+audit:
+    - value: note.created
+      description: A note was created.
+    - value: note.updated
+      description: A note's fields were edited.
+    - value: note.status_changed
+      description: A note moved between statuses.
+    - value: note.deleted
+      description: A note was deleted.
+    - value: note.cover_changed
+      description: A note's cover image was set or removed.
+
+analytics:
+    - value: note_published
+      description: A note was published.
