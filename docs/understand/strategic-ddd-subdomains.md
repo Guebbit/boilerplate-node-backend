@@ -65,16 +65,15 @@ subdomain: products, orders and cart are the core subdomain here and sit under "
 
 Subdomain distillation (§4) asks "how much modelling effort does this deserve". A second, separate
 question asks "does this module ship with every deployment, or is it the demo shop's own worked
-example" — `module.yaml#group`, `core | shop | example`.
+example" — `module.yaml#group`, `core | shop`.
 
 The two axes are independent: `access` is `generic` (§4) AND `core` (this section);
 `payments` is `supporting` AND `shop`. Neither implies the other.
 
-| Group     | Meaning                                                                                                   |
-| --------- | --------------------------------------------------------------------------------------------------------- |
-| `core`    | ships with every deployment, whatever the next project turns this boilerplate into                        |
-| `shop`    | the demo e-commerce domain's own worked example — deletable on its own                                    |
-| `example` | the one module that exists only to be copied; see [the module template](./modules.md#the-module-template) |
+| Group  | Meaning                                                                            |
+| ------ | ---------------------------------------------------------------------------------- |
+| `core` | ships with every deployment, whatever the next project turns this boilerplate into |
+| `shop` | the demo e-commerce domain's own worked example — deletable on its own             |
 
 Unlike `subdomain`, this line is **enforced, not aspirational**:
 `.dependency-cruiser.cjs`'s `core-cannot-reach-shop` rule fails closed on a `core`
@@ -82,11 +81,10 @@ module importing a `shop` one, the same way `module-coupling-<name>` fails close
 undeclared sibling import. `webhooks` is labelled `core`: delivery, retries and signing are
 generic, and each module declares its own public events on its manifest (`publicEvents`,
 `kernel/registry.ts`'s `resolvePublicEvents`), so `webhooks` subscribes to whatever is registered
-instead of importing `orders`/`payments` event constants directly. The `example` group has two
-rules of its own: `nothing-reaches-example` (no other module may reach it, so deleting it breaks
-nothing) and `example-cannot-reach-shop` (it uses the core and nothing of the demo shop, so
-either can be deleted without the other). `demo:remove` deletes the `shop` group; `notes` stays unless
-`--modules notes` names it, so a deployment copies it first and then removes it.
+instead of importing `orders`/`payments` event constants directly. `notes` is `core` too: a real
+feature, and the module to copy ([the module template](./modules.md#the-module-template)). It has no
+rules of its own. `demo:remove` deletes the `shop` group; `notes` stays unless `--modules notes`
+names it, so a deployment copies it first and then removes it.
 
 ## Read next
 

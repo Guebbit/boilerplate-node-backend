@@ -1,6 +1,6 @@
 summary: 'The module to copy when starting a new domain: a small note with a draft, published, archived life. Delete it once you have your own.'
 subdomain: generic
-group: example
+group: core
 dependsOn:
     - users # the owner's display name, and the address a publish mail goes to
 rateLimits:

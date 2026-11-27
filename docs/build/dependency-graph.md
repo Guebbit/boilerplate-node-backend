@@ -39,9 +39,8 @@ rather than the edge:
 }
 ```
 
-Six rules use it: `infrastructure` against the domains above it, `src-cannot-reach-scenarios`,
-`unit-layer-stays-database-free`, `core-cannot-reach-shop`, `nothing-reaches-example` and
-`example-cannot-reach-shop`.
+Four rules use it: `infrastructure` against the domains above it, `src-cannot-reach-scenarios`,
+`unit-layer-stays-database-free` and `core-cannot-reach-shop`.
 
 ### Domain purity — an allow-list, not a deny-list
 

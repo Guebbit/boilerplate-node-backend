@@ -138,9 +138,8 @@ at all, and the templates interpolate rather than translate.
 ## The module template
 
 `src/modules/notes` is this template in code: the module to copy when you start a new domain, and
-to delete once you have your own. It is only an example, which is why it has no page under
-`docs/modules/`: a page would restate files that are better read. It has its own group
-(`module.yaml#group: example`), so `npm run demo:remove` leaves it standing unless `--modules notes` names it, nothing may import it, and it
+to delete once you have your own. It is also a real `core` module with [its own page](../modules/notes.md), so
+`npm run demo:remove` leaves it standing unless `--modules notes` names it.
 
 ### Standards the template carries
 
@@ -167,7 +166,7 @@ Full detail: [Libraries a module owns](./modules-template.md).
 
 Full detail: [The manifest](./modules-template.md).
 
-`module.yaml` has two labels. `group` (`core`, `shop` or `example`) is the tier, and tooling reads it.
+`module.yaml` has two labels. `group` (`core` or `shop`) is the tier, and tooling reads it.
 `tags` is an optional list of short lowercase words, for people only: nothing reads it and nothing
 enforces it beyond "a tag is a string". No module sets any yet.
 

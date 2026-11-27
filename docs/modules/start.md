@@ -255,6 +255,7 @@ Ships with every deployment, whatever the project becomes.
 - [`api-keys`](./api-keys.md) — Long-lived programmatic credentials, scoped to the same permission model a session uses.
 - [`audit-logs`](./audit-logs.md) — Owns the audit trail; the read endpoint is its own, the platform operator's view lives in observability.
 - [`locales`](./locales.md) — Language discovery and the API's own message dictionary.
+- [`notes`](./notes.md) — The module to copy when starting a new domain: a small note with a draft, published, archived life. Delete it once you have your own.
 - [`observability`](./observability.md) — Health, metrics, the platform operator's audit read and the SSE stream.
 - [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes and invoices and order mails print.
 - [`users`](./users.md) — Admin-side user management; the self-service half is account. Deeper: [Sibling doors and erasure](./users-siblings-and-erasure.md).
@@ -283,12 +284,6 @@ The pet-supply e-commerce domain this boilerplate demos itself with, and the sta
 - [`tasks`](./tasks.md) — Situations someone must take and close: contact messages and system-opened tasks, routed to the staff who hold the matching permission set. Deeper: [Task kinds, jurisdiction and lifecycle](./tasks-lifecycle.md), [Task notices and the staff badge](./tasks-notices.md).
 - [`wishlist`](./wishlist.md) — Saved products, one list per user. The smallest shop domain.
 - [`zammad`](./zammad.md) — An optional help desk: hands contact-form messages to a self-hosted Zammad, and keeps its copy of a customer inside the shop's erasure, export and profile rules.
-
-### Example
-
-The module to copy when you start a new domain. Nothing depends on it, and it is deleted once you have your own.
-
-- [`notes`](../understand/modules.md#the-module-template) — The module to copy when starting a new domain: a small note with a draft, published, archived life. Delete it once you have your own.
 
 <!-- module-list:end -->
 

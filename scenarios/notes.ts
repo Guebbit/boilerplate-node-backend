@@ -1,7 +1,7 @@
 /**
  * @module
  * The `notes` module's slice of the demo dataset: a few notes in each status, so its screens
- * open on something. `demo:remove` deletes it with the module (`group: example`).
+ * open on something. `demo:remove --modules notes` deletes it with the module.
  *
  * @see docs/build/demo-profile.md#how-a-scenario-is-built
  */

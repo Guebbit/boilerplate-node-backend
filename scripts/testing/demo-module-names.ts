@@ -10,7 +10,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { readAllModuleDescriptors } from '../docs/module-descriptor';
 
-/** The `module.yaml` group `demo:remove` deletes by default: `shop`. `core` and `example` stay. */
+/** The `module.yaml` group `demo:remove` deletes by default: `shop`. `core` stays. */
 const REMOVABLE_GROUPS: ReadonlySet<string> = new Set(['shop']);
 
 /**
