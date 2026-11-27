@@ -83,7 +83,7 @@ derived, so changing the knob never moves a date already promised (the AIP-164 `
 | API keys                    | suspended, back on restore, erased at the purge                                                                                                                                                   |
 | cart, wishlist              | kept intact, restored or erased with the account                                                                                                                                                  |
 | orders in flight            | untouched; transactional mails continue (Art. 6(1)(b)); the purge cancels the never-paid ones and detaches the paid ones ([when they are scrubbed](./data-retention.md#orders-after-the-account)) |
-| optional mails              | none (stock alerts, the example notice)                                                                                                                                                           |
+| optional mails              | none (stock alerts, the note notice)                                                                                                                                                              |
 | password reset              | still works; it does not restore by itself                                                                                                                                                        |
 | signup with the same email  | refused until the purge                                                                                                                                                                           |
 

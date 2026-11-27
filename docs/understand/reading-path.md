@@ -33,11 +33,11 @@ sentence and a link, carry on with what you were doing.
 flowchart TD
     A["1 · src/app.ts<br/><i>the boot sequence</i>"] --> B["2 · src/modules.ts<br/><i>what is enabled</i>"]
     B --> C["3 · src/kernel/registry.ts<br/><i>what a module IS</i>"]
-    C --> D["4 · modules/example/module.ts<br/><i>one module, declared</i>"]
-    D --> E["5 · modules/example/routes.ts<br/><i>the URL surface</i>"]
-    E --> F["6 · controllers/post-example.ts<br/><i>one request, end to end</i>"]
-    F --> G["7 · example/services/crud.ts<br/><i>the domain decision</i>"]
-    G --> H["8 · example/repository.ts<br/><i>the database</i>"]
+    C --> D["4 · modules/notes/module.ts<br/><i>one module, declared</i>"]
+    D --> E["5 · modules/notes/routes.ts<br/><i>the URL surface</i>"]
+    E --> F["6 · controllers/post-note.ts<br/><i>one request, end to end</i>"]
+    F --> G["7 · notes/services/crud.ts<br/><i>the domain decision</i>"]
+    G --> H["8 · notes/repository.ts<br/><i>the database</i>"]
     H --> I["9 · infrastructure/http/response.ts<br/><i>what every answer looks like</i>"]
 
     classDef boot fill:#fef3c7,stroke:#d97706,color:#111827;
@@ -77,9 +77,9 @@ it declares.
 `app/routes.ts`, `locales` by i18next, `subscribe` by `registerModules`, `scenario` by
 `scenarios/check.ts`'s guarantee comparison. A field nothing reads is a comment with extra syntax.
 
-### 4 · `src/modules/example/module.ts` — one module, declared
+### 4 · `src/modules/notes/module.ts` — one module, declared
 
-**`example` is the module to copy** — when you add a domain, start from this one. It has its own
+**`notes` is the module to copy** — when you add a domain, start from this one. It has its own
 group (`npm run demo:remove` deletes it too — copy it first) and depends only on `users`, so it shows the shape without
 the complications. Start the tour here rather than in a shop module for the same reason. It has no
 docs page on purpose: the header of each of its files says its role in any module, and
@@ -89,15 +89,15 @@ docs page on purpose: the header of each of its files says its role in any modul
 docblock explains what it reaches for. That is the whole difference between a leaf domain and a
 connected one.
 
-### 5 · `src/modules/example/routes.ts` — the URL surface
+### 5 · `src/modules/notes/routes.ts` — the URL surface
 
 **Take away:** two things that are easy to miss. The gate is **positional**: the one open read
-(`GET /examples/:id`, a published example is anyone's) sits above `router.use(getAuth, …)` and everything below it is signed-in,
+(`GET /notes/:id`, a published note is anyone's) sits above `router.use(getAuth, …)` and everything below it is signed-in,
 purely by where it was typed. And static segments (`/search`) are declared **before** `/:id` or
 Express matches them as ids. Several routes also point at the same controller on purpose — `GET
-/examples` and `POST /examples/search` are one handler.
+/notes` and `POST /notes/search` are one handler.
 
-### 6 · `src/modules/example/controllers/post-example.ts` — one request, end to end
+### 6 · `src/modules/notes/controllers/post-note.ts` — one request, end to end
 
 The most important single file on this list. Every controller in every module has this shape:
 
@@ -112,14 +112,14 @@ service.doTheThing(...)                     ← the actual work
 **Take away:** once you have read one controller, you have read nearly all of them. The variation between them
 is the schema and the service call.
 
-### 7 · `src/modules/example/services/crud.ts` — the domain decision
+### 7 · `src/modules/notes/services/crud.ts` — the domain decision
 
-Where "a published example cannot go back to a draft, and publishing it tells its owner" lives (the
+Where "a published note cannot go back to a draft, and publishing it tells its owner" lives (the
 rule itself is pure, in `domain/lifecycle.ts`). Services take decisions; they do not touch Express
 (no `request`, no `response`) and do not write Mongo queries. Who may see which row is not decided
 by hand either: `accessibleFilterFor` compiles the caller's keys into the query.
 
-### 8 · `src/modules/example/repository.ts` — the database
+### 8 · `src/modules/notes/repository.ts` — the database
 
 Built on `createRepository`. Note the `searchable` spec: filters are declared as **data** — filter
 key → Mongo path — so `$regex`, `$elemMatch` and `ObjectId` never leak up into a service.
@@ -157,7 +157,7 @@ all of it is easier to read once you have one.
 | `src/infrastructure/adapters/*` (cache, queue, storage, mailer, pdf) | You need that specific capability. Each is self-contained.                                                                   |
 | `src/infrastructure/observability/*`                                 | You are debugging a trace or adding a metric.                                                                                |
 | `src/modules/*/openapi.yaml`                                         | The contract, one module at a time. Authored — see [Contract Ownership & Fragmentation](../build/contract-fragmentation.md). |
-| `src/modules/account/*`                                              | It is the biggest and least typical module (JWT, cookies, sessions, tokens, 2FA, OAuth). Read `example` first.               |
+| `src/modules/account/*`                                              | It is the biggest and least typical module (JWT, cookies, sessions, tokens, 2FA, OAuth). Read `notes` first.                 |
 | `src/main.ts`                                                        | You are changing process management. See [Scaling & Shutdown](./scaling.md).                                                 |
 | `eslint.config.ts`, `stryker.json`, `jest.config.js`                 | You are changing the gate itself.                                                                                            |
 

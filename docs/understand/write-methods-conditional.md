@@ -62,9 +62,9 @@ sequenceDiagram
     S-->>C: 200 (not 412)
 ```
 
-- **Who:** creates (products, users, examples, orders, cart checkout, webhook subscriptions,
+- **Who:** creates (products, users, notes, orders, cart checkout, webhook subscriptions,
   languages), restores (products, users, orders) and actions (user activation, role;
-  order cancel, override, process; example publish, archive, unarchive; subscription enable,
+  order cancel, override, process; note publish, archive, unarchive; subscription enable,
   disable and secret rotation; language activate, deactivate; the caller's own email-change
   request, which answers what `GET /account` does).
 - **How:** the controller calls `answerAsResource(response, row, uri)`: `setEtag` plus
@@ -86,7 +86,7 @@ sequenceDiagram
 | user                            | `GET /users/{id}`                                                           | `PUT`, `PATCH`, `DELETE /users/{id}`, `DELETE /users/{id}/hard`                                          |
 | order                           | `GET /orders/{id}`                                                          | `PUT`, `PATCH`, `DELETE /orders/{id}`, `DELETE /orders/{id}/hard`                                        |
 | the caller's account            | `GET /account`                                                              | `PUT`, `PATCH /account`                                                                                  |
-| example                         | `GET /examples/{id}`                                                        | `PUT`, `PATCH`, `DELETE /examples/{id}`                                                                  |
+| notes                           | `GET /notes/{id}`                                                           | `PUT`, `PATCH`, `DELETE /notes/{id}`                                                                     |
 | webhook subscription            | `GET /webhooks/subscriptions/{id}`                                          | `PUT`, `PATCH`, `DELETE /webhooks/subscriptions/{id}`                                                    |
 | language                        | `GET /locales/{locale}`; `POST /locales` answers its tag                    | `PUT`, `PATCH /locales/{locale}` (not the `DELETE`: removing a language is unconditional)                |
 | a language's dictionary entries | `GET /locales/{locale}/entries`, `GET /locales/{locale}/apps/{app}/entries` | the two imports, `PUT`, `PATCH /locales/{locale}/apps/{app}/entries` (the single-entry writes take none) |
@@ -131,7 +131,7 @@ that is safe, where a per-app counter could not describe the all-apps list at al
   tag came from a GET with a query, the import has none. The client strips the query when it files
   a tag, and sends the all-apps list's tag explicitly on an import.
 
-The translations of an entity are fenced on the OWNER's counter (the product's or the example's
+The translations of an entity are fenced on the OWNER's counter (the product's or the note's
 `editRevision`), not on one of their own: a translation save already moves it, and a product read
 shows the translations. So a translation save and a product edit refuse each other's stale tag, on
 purpose; a non-edit write (a stock move, a delivery's health stamp) refuses neither. The read
@@ -235,12 +235,12 @@ Three rules keep it honest. Break any one and a lost update gets through:
   `repository.deleteOne` meet it. A module's service never sees a header.
 - **The body is validated first.** A 422 for a body the schema refuses wins over a 412.
 - **The whole tag validates reads; the edit part validates writes.** A versioned item read
-  (`products`, `users`, `orders`, `examples`) answers `If-None-Match` with `304` when the whole tag
+  (`products`, `users`, `orders`, `notes`) answers `If-None-Match` with `304` when the whole tag
   matches, on a Redis miss and a hit alike. The digest moves with price, language and the caller's `actions`, so a
   `304` is never stale; the edit part is the only thing a write checks.
 - **The cached reads are a separate case.** Two families answer `If-None-Match` with `304` on no
   change, through Express's own ETag check: the `privateNoCache` reads (`orders`, `users`,
-  `tasks`, `payments`, `returns`, `stats`, `example`: a private copy the browser revalidates) and every
+  `tasks`, `payments`, `returns`, `stats`, `notes`: a private copy the browser revalidates) and every
   `setCache` read (`locales`, `products` `/facets` and `/:id`: the shared copy, revalidated once
   `max-age` runs out or at once under `browserRevalidate`). Each such `GET` carries
   `x-cache` in its fragment, and the bundler declares the answer (the shared `NotModified`: no

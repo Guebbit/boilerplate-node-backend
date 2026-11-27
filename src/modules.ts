@@ -24,10 +24,10 @@ import apiKeys from './modules/api-keys/module';
 import auditLogs from './modules/audit-logs/module';
 import cart from './modules/cart/module';
 import delivery from './modules/delivery/module';
-import example from './modules/example/module';
 import inventory from './modules/inventory/module';
 import invoicing from './modules/invoicing/module';
 import locales from './modules/locales/module';
+import notes from './modules/notes/module';
 import notifications from './modules/notifications/module';
 import observability from './modules/observability/module';
 import orders from './modules/orders/module';
@@ -57,10 +57,10 @@ export const enabledModules: AppModule[] = [
     auditLogs,
     cart,
     delivery,
-    example,
     inventory,
     invoicing,
     locales,
+    notes,
     notifications,
     observability,
     orders,
@@ -122,10 +122,10 @@ export type ModuleName =
     | 'audit-logs'
     | 'cart'
     | 'delivery'
-    | 'example'
     | 'inventory'
     | 'invoicing'
     | 'locales'
+    | 'notes'
     | 'notifications'
     | 'observability'
     | 'orders'

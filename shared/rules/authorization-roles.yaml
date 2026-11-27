@@ -76,7 +76,7 @@ roles:
           - TaskDisplay
           - WebhookDisplay
           - WebhookManagement
-          - ExampleAuthoring
+          - NoteAuthoring
 
     - name: warehouse
       scope: tenant
@@ -100,7 +100,7 @@ roles:
           # whether a return was owed is the manager's and the support desk's, not theirs.
           - ReturnDisplay
           - ReturnReceiving
-          - ExampleAuthoring
+          - NoteAuthoring
 
     - name: support
       scope: tenant
@@ -125,7 +125,7 @@ roles:
           # Helping a customer with a return: read the queue and answer a request.
           - ReturnDisplay
           - ReturnManagement
-          - ExampleAuthoring
+          - NoteAuthoring
 
     - name: editor
       scope: tenant
@@ -146,7 +146,7 @@ roles:
           - LocaleManagement
           - TranslationDisplay
           - TranslationManagement
-          - ExampleAuthoring
+          - NoteAuthoring
 
     - name: moderator
       scope: tenant
@@ -174,9 +174,9 @@ roles:
           - PaymentRefunding
           - ReturnDisplay
           - ReturnManagement
-          - ExampleAuthoring
-          # Other people's examples are readable, never editable: the demo's read-only persona.
-          - ExampleDisplay
+          - NoteAuthoring
+          # Other people's notes are readable, never editable: the demo's read-only persona.
+          - NoteDisplay
 
     - name: admin
       scope: tenant
@@ -227,8 +227,8 @@ roles:
           - ApiKeyDisplay
           - ApiKeyManagement
           - RoleManagement
-          - ExampleAuthoring
-          - ExampleManagement
+          - NoteAuthoring
+          - NoteManagement
 
     # The principal background/scheduled work runs as — a reservation
     # sweep, a reaper — never `admin` itself, so an audit row can say "a sweep did this" and never

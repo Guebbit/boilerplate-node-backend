@@ -38,9 +38,9 @@ describe('registerWebhookCatalog', () => {
     });
 
     it('skips a registered module that owns no fragment', () => {
-        registerWebhookCatalog(['webhooks', 'example']);
+        registerWebhookCatalog(['webhooks', 'notes']);
 
-        expect(listedNames()).toEqual(declaredWebhookEvents(['example']));
+        expect(listedNames()).toEqual(declaredWebhookEvents(['notes']));
     });
 
     it('carries each channel description through', () => {
@@ -76,7 +76,7 @@ describe('unknownEventTypes', () => {
     });
 
     it('refuses an event of a module that is not registered', () => {
-        expect(unknownEventTypes(['example.published'])).toEqual(['example.published']);
+        expect(unknownEventTypes(['note.published'])).toEqual(['note.published']);
     });
 });
 

@@ -14,8 +14,8 @@ import { readAllModuleDescriptors } from '../docs/module-descriptor';
 const REMOVABLE_GROUPS: ReadonlySet<string> = new Set(['shop']);
 
 /**
- * Every module folder under `src/modules/<repoRoot>` labelled `group: shop`. The example module
- * is the template to copy: the default strip leaves it, and `--modules example` takes it.
+ * Every module folder under `src/modules/<repoRoot>` labelled `group: shop`. The notes module
+ * is the template to copy: the default strip leaves it, and `--modules notes` takes it.
  * @param repoRoot - the checkout root to read `src/modules/` from (a scratch copy, or the real one)
  *
  * @see docs/understand/strategic-ddd.md#4a-core-and-shop
@@ -29,7 +29,7 @@ export const readDemoModuleNames = (repoRoot: string): string[] => {
 
 /**
  * The modules a strip takes: the `--modules` list when the command line has one, else every `shop`
- * module. A named list is taken as written, so `example` goes only when it is on the list.
+ * module. A named list is taken as written, so `notes` goes only when it is on the list.
  *
  * @param repoRoot - the checkout root to read `src/modules/` from
  * @param argv - the script's own arguments (`process.argv.slice(2)`)

@@ -116,7 +116,7 @@ client reads `actions`, and each verb endpoint's description names the statuses 
 in one line, which the endpoint's 409 test pins.
 
 So the server sends the answer. `Order.actions` and `PaymentActions` are computed per REQUEST, not
-stored. `example` is the minimal worked case: `Example.actions` is flags `{ publish, archive, unarchive, update, delete }` (one door per lifecycle event, like `User.actions`),
+stored. `notes` is the minimal worked case: `Note.actions` is flags `{ publish, archive, unarchive, update, delete }` (one door per lifecycle event, like `User.actions`),
 the events from the domain's table and the two keys asked of the kernel per row (`permitsOnRows`), so
 the own-rows condition in `authorization.yaml` stays its only encoding. `User.actions` is the
 account-side case: one flag per endpoint (`restore`, `activate`, `deactivate`…), assembled in
@@ -130,7 +130,7 @@ flowchart LR
     L --> C["services/actions.ts<br/>the caller half: keys, buyer"]
     C --> A["actions: { cancel, pay, delete, hardDelete, restore, … }"]
     REQ2["GET /orders/{id}/payments"] --> PA["actions: { pay, refund }"]
-    REQ3["GET /examples/{id}, a scaffolded module's GET /x/{id}"] --> E["domain/ rule + services/actions.ts"]
+    REQ3["GET /notes/{id}, a scaffolded module's GET /x/{id}"] --> E["domain/ rule + services/actions.ts"]
     E --> EA["actions: { publish, archive, unarchive, update, delete }<br/><i>scaffolded: { update, delete }</i>"]
     A --> UI["client renders controls"]
     PA --> UI

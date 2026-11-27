@@ -65,7 +65,7 @@ src/modules/<module>/asyncapi.yaml             a module's public events (observa
                                                exactly as it carries one openapi.yaml
 src/modules/<module>/asyncapi.internal.yaml    a module's own queue (webhooks, account)
 src/modules/<module>/asyncapi.webhooks.yaml    a module's own webhook events, merged into the
-                                               `webhooks` section (delivery, orders, payments, returns, example)
+                                               `webhooks` section (delivery, orders, payments, returns, notes)
 src/modules/<module>/asyncapi.domain-events.yaml  the domain events a module emits, merged into the
                                                `domain-events` section (backend-only)
 shared/contracts/asyncapi.domain-events.yaml   that section's own document: the kernel's `outbox.event_dead`

@@ -132,7 +132,7 @@ in [Authorization](../understand/authorization.md#protecting-people).
 The roles above after the evaluator has had them, the `customer` audience folded into every
 signed-in row. This is what a route guard and a listing actually answer.
 
-| Role         | products    | cart | orders             | payments  | inventory | delivery | returns   | tasks | locales     | core | users   | access | audit-logs | webhooks | api-keys | observability | example          | stats |
+| Role         | products    | cart | orders             | payments  | inventory | delivery | returns   | tasks | locales     | core | users   | access | audit-logs | webhooks | api-keys | observability | notes            | stats |
 | ------------ | ----------- | ---- | ------------------ | --------- | --------- | -------- | --------- | ----- | ----------- | ---- | ------- | ------ | ---------- | -------- | -------- | ------------- | ---------------- | ----- |
 | `guest`      | r           | —    | —                  | —         | —         | —        | —         | —     | r           | —    | —       | —      | —          | —        | —        | —             | —                | —     |
 | `unverified` | r           | —    | r                  | r         | —         | —        | —         | —     | r           | —    | —       | —      | —          | —        | —        | —             | —                | —     |

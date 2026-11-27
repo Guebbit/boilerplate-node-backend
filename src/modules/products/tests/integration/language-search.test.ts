@@ -1,7 +1,7 @@
 /**
  * @module
  * The product list finds a product by the word it has in the language the request picks — the
- * shop's own entity for a rule `tests/integration/language-negotiation.test.ts` proves on the example.
+ * shop's own entity for a rule `tests/integration/language-negotiation.test.ts` proves on the note.
  */
 
 import '@tests/contract';

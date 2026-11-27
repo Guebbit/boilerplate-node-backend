@@ -115,7 +115,7 @@ describe('a 201 names the new resource in Location', () => {
         const response = await api()
             .post('/webhooks/subscriptions')
             .set('Authorization', bearer)
-            .send({ url: 'https://example.test/inbox', eventTypes: ['example.published'] });
+            .send({ url: 'https://example.test/inbox', eventTypes: ['note.published'] });
 
         expect(response.status).toBe(201);
         expect(response.headers.location).toBe(

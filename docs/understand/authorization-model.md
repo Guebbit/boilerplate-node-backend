@@ -79,7 +79,7 @@ own-rows rule is the **action**, and that is why the vocabulary has two staff ac
 | Plain action (the caller's own rows, or the public ones) | Staff action (every row) | Implies            |
 | -------------------------------------------------------- | ------------------------ | ------------------ |
 | `read:Order`, `read:Payment`, `read:Product`             | `display`                | `read`             |
-| `update:Example`, `delete:Example`                       | `admin`                  | `update`, `delete` |
+| `update:Note`, `delete:Note`                             | `admin`                  | `update`, `delete` |
 
 Every signed-in account holds `read:Order`, so a guard that accepted it for the staff list would
 let every customer in. The staff door asks `display:Order`, which no customer holds. A holder of

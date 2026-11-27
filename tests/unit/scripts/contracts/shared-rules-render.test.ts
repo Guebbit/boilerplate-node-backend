@@ -17,7 +17,7 @@ const spec: GenerateSpec = {
 describe('deriveKey', () => {
     it('uppercases and turns dots into underscores', () => {
         expect(deriveKey('security.api_key.revoked')).toBe('SECURITY_API_KEY_REVOKED');
-        expect(deriveKey('example_published')).toBe('EXAMPLE_PUBLISHED');
+        expect(deriveKey('note_published')).toBe('NOTE_PUBLISHED');
     });
 });
 

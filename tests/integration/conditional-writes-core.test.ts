@@ -84,7 +84,7 @@ const RESOURCES: Resource[] = [
             const created = await api()
                 .post('/webhooks/subscriptions')
                 .set('Authorization', bearer)
-                .send({ url: 'https://example.test/inbox', eventTypes: ['example.published'] })
+                .send({ url: 'https://example.test/inbox', eventTypes: ['note.published'] })
                 .expect(201);
             const id = String(created.body.id);
             const path = `/webhooks/subscriptions/${id}`;

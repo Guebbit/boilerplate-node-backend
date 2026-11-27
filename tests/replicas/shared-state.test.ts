@@ -23,8 +23,8 @@ const COPIES = 3;
 /** Copies boot one after another, each within its own deadline; the margin covers a Redis pull. */
 jest.setTimeout(COPIES * BOOT_TIMEOUT_MS + 120_000);
 
-/** An example body the contract accepts: the write two copies race on. */
-const EXAMPLE = { title: 'Raced', body: 'Sent to two copies with one Idempotency-Key' };
+/** A note body the contract accepts: the write two copies race on. */
+const NOTE = { title: 'Raced', body: 'Sent to two copies with one Idempotency-Key' };
 
 /**
  * Counters live under a prefix unique per run: a shared Redis remembers, and a second run inside
@@ -118,7 +118,7 @@ describe('state shared by every copy', () => {
         withReplicas({ count: COPIES }, (replicas) => {
             const proxy = `http://127.0.0.1:${String(replicas.proxy.port)}`;
             return signUpAndLogIn(proxy, 'idempotent-user').then(async ({ bearer }) => {
-                // Examples are staff-authored: sign-up makes a customer, so the account is promoted in the stores.
+                // Notes are staff-authored: sign-up makes a customer, so the account is promoted in the stores.
                 const me = await call(proxy, '/account', { headers: jsonHeaders(bearer) });
                 // Narrowing: the account contract answers its own `id`.
                 const { id } = me.body as { id: string };
@@ -128,13 +128,13 @@ describe('state shared by every copy', () => {
                     [id, 'support']
                 );
                 const send = (index: number) =>
-                    call(replicas.direct(index), '/examples', {
+                    call(replicas.direct(index), '/notes', {
                         method: 'POST',
                         headers: {
                             ...jsonHeaders(bearer),
                             'idempotency-key': 'same-key-on-two-copies'
                         },
-                        body: JSON.stringify(EXAMPLE)
+                        body: JSON.stringify(NOTE)
                     });
                 const [first, second] = await Promise.all([send(0), send(1)]);
 
@@ -146,8 +146,8 @@ describe('state shared by every copy', () => {
                 const other = executed[0] === first ? second : first;
                 expect(other.replayed || other.status === 409).toBe(true);
 
-                // The side effect: one example, not two.
-                const list = await call(replicas.direct(2), '/examples', {
+                // The side effect: one note, not two.
+                const list = await call(replicas.direct(2), '/notes', {
                     headers: jsonHeaders(bearer)
                 });
                 // Narrowing: the contract's list answer carries `items`.

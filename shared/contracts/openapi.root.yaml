@@ -26,7 +26,7 @@ info:
         so it carries both.
         One exception, for staff: a caller allowed to read draft languages (`display:Locale`) whose
         FIRST `Accept-Language` choice is a switched-off language is answered in it by the product
-        reads (`GET /products`, `POST /products/search`, `GET /products/{id}`) and the example
+        reads (`GET /products`, `POST /products/search`, `GET /products/{id}`) and the note
         read: draft text where it exists, the live chain field by field where it does not. That
         answer says `Content-Language: <draft tag>` and `Cache-Control: private, no-store`, and the
         server never stores it. Anyone else asking for a draft gets the normal pick.

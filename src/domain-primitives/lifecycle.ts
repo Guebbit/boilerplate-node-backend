@@ -57,7 +57,7 @@ export interface Lifecycle<
 /**
  * Build a lifecycle from its event table, refusing a table that cannot be right.
  *
- * @param statuses - every real status, e.g. `Object.values(ExampleStatus)`
+ * @param statuses - every real status, e.g. `Object.values(NoteStatus)`
  * @param table - the initial status and the events
  * @returns the lifecycle's questions
  * @throws {Error} when a status is unknown, an event has no `from`, or an event lands inside its own `from`

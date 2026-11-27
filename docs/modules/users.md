@@ -28,7 +28,7 @@ flowchart LR
     account["account"]
     api_keys["api-keys"]
     cart["cart"]
-    example["example"]
+    notes["notes"]
     notifications["notifications"]
     orders["orders"]
     stock_alerts["stock-alerts"]
@@ -38,7 +38,7 @@ flowchart LR
     account --> users
     api_keys --> users
     cart --> users
-    example --> users
+    notes --> users
     notifications --> users
     orders --> users
     stock_alerts --> users
@@ -56,7 +56,7 @@ flowchart LR
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
     class cart,orders core;
     class notifications,stock_alerts supporting;
-    class access,account,api_keys,example,tasks,zammad generic;
+    class access,account,api_keys,notes,tasks,zammad generic;
     class users centre;
 ```
 

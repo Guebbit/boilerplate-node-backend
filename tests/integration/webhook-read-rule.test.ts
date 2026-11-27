@@ -59,7 +59,7 @@ describe('a key holding only the webhook rules', () => {
             catalogue.items.map((event) => [event.name, event.actions.subscribe])
         );
         expect(flags['user.updated']).toBe(false);
-        // A public event (`example.published`) carries no read rule: a per-event rule, not a blanket one.
-        expect(flags['example.published']).toBe(true);
+        // A public event (`note.published`) carries no read rule: a per-event rule, not a blanket one.
+        expect(flags['note.published']).toBe(true);
     });
 });

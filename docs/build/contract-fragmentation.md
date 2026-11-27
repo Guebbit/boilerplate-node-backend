@@ -158,7 +158,7 @@ is listed under in the API docs comes from `x-family` on the module's own `tags:
 bundler generates `x-tagGroups` from it (`Core`, `Catalogue`, `Buying`, `After the sale`, `Running
 the shop`, `Example`). The module that declares a tag first decides its family, so a borrowed tag
 lands in one group only; a tag with no `x-family` falls back to its module's `group` in
-`module.yaml` (`core` is `Core`, `shop` is `Shop`, `example` is `Example`).
+`module.yaml` (`core` is `Core`, `shop` is `Shop`, `notes` is `Example`).
 
 **Where a split is not clean**, whoever does the work will hit it first:
 

@@ -62,7 +62,7 @@ describe('requireId', () => {
         const { response, sent } = makeResponse();
 
         const id = requireId(makeRequest({ params: { id: OBJECT_ID } }), response, {
-            notFound: 'example.not-found'
+            notFound: 'notes.not-found'
         });
 
         expect(id).toBe(OBJECT_ID);
@@ -73,12 +73,12 @@ describe('requireId', () => {
         const { response, sent } = makeResponse();
 
         const id = requireId(makeRequest({ params: { id: 'abc' } }), response, {
-            notFound: 'example.not-found'
+            notFound: 'notes.not-found'
         });
 
         expect(id).toBeUndefined();
         expect(sent.status).toBe(404);
-        expect(errorsOf(sent)).toEqual([{ code: 'NOT_FOUND', message: t('example.not-found') }]);
+        expect(errorsOf(sent)).toEqual([{ code: 'NOT_FOUND', message: t('notes.not-found') }]);
     });
 
     it('answers the bare 404 envelope when the module has no copy of its own', () => {
@@ -105,9 +105,9 @@ describe('requireId', () => {
     it('reads the param it is told to, not `id`', () => {
         const { response } = makeResponse();
 
-        const id = requireId(makeRequest({ params: { exampleId: OBJECT_ID } }), response, {
-            notFound: 'example.not-found',
-            name: 'exampleId'
+        const id = requireId(makeRequest({ params: { noteId: OBJECT_ID } }), response, {
+            notFound: 'notes.not-found',
+            name: 'noteId'
         });
 
         expect(id).toBe(OBJECT_ID);
@@ -117,7 +117,7 @@ describe('requireId', () => {
         const { response, sent } = makeResponse();
 
         const id = requireId(makeRequest({ body: { key: 'abc' } }), response, {
-            notFound: 'example.not-found',
+            notFound: 'notes.not-found',
             name: 'key',
             surface: 'write'
         });
@@ -173,7 +173,7 @@ describe('requireId', () => {
         const id = requireId(
             makeRequest({ params: { id: OBJECT_ID }, body: { id: 'abc' } }),
             response,
-            { notFound: 'example.not-found', surface: 'write' }
+            { notFound: 'notes.not-found', surface: 'write' }
         );
 
         expect(id).toBe(OBJECT_ID);

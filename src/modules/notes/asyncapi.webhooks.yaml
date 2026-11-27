@@ -1,0 +1,70 @@
+# The note module's webhook events: `note.published`.
+#
+# A FRAGMENT, not a document: it refs `#/servers/subscriberEndpoint` and
+# `#/components/schemas/WebhookHeaders`, which `webhooks/asyncapi.yaml` declares. The bundler
+# merges it into the `webhooks` section only while that module exists
+# (`scripts/contracts/asyncapi-section-fragments.ts`), and `GET /webhooks/events` lists it only while
+# this module is registered. Delete the module and its events leave the contract with it.
+# Each event is the Standard Webhooks envelope `{ type, timestamp, data }`; the module's
+# `publicEvents` (`module.ts`) is what actually fires it.
+channels:
+    note.published:
+        address: note.published
+        x-read-rule: public
+        description: A note was published. The `note` module's one webhook, there to be copied.
+        servers:
+            - $ref: '#/servers/subscriberEndpoint'
+        messages:
+            NotePublishedEvent:
+                $ref: '#/components/messages/NotePublishedEvent'
+operations:
+    webhookNotePublished:
+        action: send
+        channel:
+            $ref: '#/channels/note.published'
+        summary: A note was published.
+        description: >-
+            One-to-one with the `note.published` domain event — see `note/services/crud.ts`. Fired
+            each time a note moves to `published`, including after being archived and brought back.
+        messages:
+            - $ref: '#/channels/note.published/messages/NotePublishedEvent'
+components:
+    messages:
+        NotePublishedEvent:
+            name: NotePublishedEvent
+            title: Note published
+            headers:
+                $ref: '#/components/schemas/WebhookHeaders'
+            payload:
+                $ref: '#/components/schemas/NotePublishedEnvelope'
+    schemas:
+        NotePublishedPayload:
+            type: object
+            required:
+                - noteId
+                - title
+            properties:
+                noteId:
+                    $ref: '#/components/schemas/Id'
+                title:
+                    type: string
+                    description: The fallback-language title.
+            additionalProperties: false
+        NotePublishedEnvelope:
+            type: object
+            required:
+                - type
+                - timestamp
+                - data
+            properties:
+                type:
+                    title: NotePublishedEventType
+                    type: string
+                    enum:
+                        - note.published
+                timestamp:
+                    type: string
+                    format: date-time
+                data:
+                    $ref: '#/components/schemas/NotePublishedPayload'
+            additionalProperties: false

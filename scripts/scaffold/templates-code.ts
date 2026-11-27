@@ -1,9 +1,9 @@
 /**
  * @module
  * The runtime files of a scaffolded module, as plain template literals. The shape is the
- * `example` module's core, cut to an admin collection: a name and optional notes, keyed
+ * `notes` module's core, cut to an admin collection: a name and optional notes, keyed
  * list / create / replace / patch / delete behind one gate. Each file opens with the header
- * `example` gives its twin: its role in ANY module, then what it does here. Prettier reformats the
+ * `notes` gives its twin: its role in ANY module, then what it does here. Prettier reformats the
  * output, so the templates are written for readability, not for final layout.
  *
  * Generated comments avoid backticks: they would need escaping inside these template literals.

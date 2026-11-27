@@ -1,0 +1,68 @@
+rules:
+    # -- notes ------------------------------------------------------------------------------
+    # The plain actions are the caller's own rows (the condition rides into the query). `display`
+    # and `admin` are the staff doors: every row, whoever owns it. An admin holds both; delete this
+    # file with the module and its rules and sets leave with it.
+    - action: read
+      subject: Note
+      module: notes
+      scope: tenant
+      credential: false
+      description: Read the caller's own notes, drafts included.
+      conditions:
+          userId: $caller.id
+    - action: create
+      subject: Note
+      module: notes
+      scope: tenant
+      credential: false
+      description: Write a new note of one's own.
+    - action: update
+      subject: Note
+      module: notes
+      scope: tenant
+      credential: false
+      description: Edit the caller's own notes, and move them through draft, published and archived.
+      conditions:
+          userId: $caller.id
+    - action: delete
+      subject: Note
+      module: notes
+      scope: tenant
+      credential: false
+      description: Remove the caller's own notes.
+      conditions:
+          userId: $caller.id
+    - action: display
+      subject: Note
+      module: notes
+      scope: tenant
+      credential: false
+      description: Read every note, whoever owns it.
+    - action: admin
+      subject: Note
+      module: notes
+      scope: tenant
+      credential: false
+      description: Edit or remove any note, whoever owns it.
+
+sets:
+    - name: NoteAuthoring
+      module: notes
+      description: Read, write, edit and remove one's own notes. Staff-only, since a shopper authors no storefront content.
+      rules:
+          - read:Note
+          - create:Note
+          - update:Note
+          - delete:Note
+    - name: NoteDisplay
+      module: notes
+      description: Read every note, whoever owns it, and edit only one's own.
+      rules:
+          - display:Note
+    - name: NoteManagement
+      module: notes
+      description: Read, edit and remove every note, whoever owns it.
+      rules:
+          - display:Note
+          - admin:Note

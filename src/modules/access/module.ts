@@ -6,7 +6,7 @@
  * why that still makes this a module rather than kernel code.
  *
  * Owns:   the tenant and membership collections, outright.
- * Shares: nothing over HTTP. `account`, `api-keys`, `example`, `orders`, `payments`, `returns`
+ * Shares: nothing over HTTP. `account`, `api-keys`, `notes`, `orders`, `payments`, `returns`
  *         and `users` consume it, all through this barrel.
  *
  * @see docs/understand/authorization.md#where-it-lives

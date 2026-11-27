@@ -122,11 +122,11 @@ describe('a search accepts the same filters in both spellings', () => {
      */
     it('found every search pair', () => {
         /**
-         * Owning module and route prefix, which share a name for every pair bar `example`: its
-         * collection path is the plural `/examples`, like `/products`.
+         * Owning module and route prefix. They share a name today, and stay a pair so a module whose
+         * collection path differs from its name has a place to say so.
          */
         const owners: [module: string, prefix: string][] = [
-            ['example', 'examples'],
+            ['notes', 'notes'],
             ['orders', 'orders'],
             ['payments', 'payments'],
             ['products', 'products'],

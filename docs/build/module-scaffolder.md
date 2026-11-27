@@ -5,10 +5,10 @@ audience: [developer]
 
 # Module scaffolder
 
-`npm run scaffold:module -- <name>` writes a working module from the core of the `example` module
+`npm run scaffold:module -- <name>` writes a working module from the core of the `notes` module
 ([the module template](../understand/modules.md#the-module-template)), so a new domain starts from
 something that compiles, lints and passes the gate instead of from a copy-and-rename. A scaffolded
-module is a real module, so it gets its own page; the `example` module it was cut from has none.
+module is a real module, so it gets its own page; the `notes` module it was cut from has none.
 
 ## Before you start
 
@@ -39,13 +39,13 @@ npm run scaffold:module -- audits-lite --no-audit
 
 ## What it generates
 
-The template is the core of `example`, cut to an admin collection: a required `name` and optional
+The template is the core of `notes`, cut to an admin collection: a required `name` and optional
 `notes`, listed, read by id, created, replaced (PUT), merged (PATCH) and deleted behind one gate and
 four permission rules. Every record carries `actions` (`update`, `delete`), decided per caller in
 `services/actions.ts` from the kernel's answer and shaped by a pure rule in `domain/`, so the
 frontend never re-derives a permission; a lifecycle added later gains one flag per event there. It is deliberately not a shop module, so it depends on nothing. Every file opens
-with the header `example` gives its twin: the file's role in any module, then what it does here,
-then the docs to read. The optional capabilities `example` shows (events, mail, a webhook, a cover
+with the header `notes` gives its twin: the file's role in any module, then what it does here,
+then the docs to read. The optional capabilities `notes` shows (events, mail, a webhook, a cover
 image, translations) are left out, and
 [the capability table](../understand/modules.md#optional-capabilities-and-the-files-that-carry-them)
 says which files to add for each.
@@ -120,5 +120,5 @@ template variants compile. It is report-only and not part of the commit gate.
 ## Read next
 
 - [Adding & removing a module](module-lifecycle.md) — the procedure this automates
-- [The module template](../understand/modules.md#the-module-template) — the `example` module the template was cut from
+- [The module template](../understand/modules.md#the-module-template) — the `notes` module the template was cut from
 - [Contract ownership & fragmentation](contract-fragmentation.md) — what reads the generated `openapi.yaml`

@@ -38,8 +38,8 @@ describe('GET /account abilities', () => {
         const ability = abilityFrom(response.body, 'tenant');
         const { tenantId } = response.body.abilities;
 
-        expect(ability.can('read', subject('Example', { userId: user.id, tenantId }))).toBe(true);
-        expect(ability.can('read', subject('Example', { userId: 'somebody-else', tenantId }))).toBe(
+        expect(ability.can('read', subject('Note', { userId: user.id, tenantId }))).toBe(true);
+        expect(ability.can('read', subject('Note', { userId: 'somebody-else', tenantId }))).toBe(
             false
         );
     });
@@ -52,7 +52,7 @@ describe('GET /account abilities', () => {
 
         // The same key that lets the route guard through: one rule set, asked twice.
         expect(
-            abilityFrom(response.body, 'tenant').can('delete', subject('Example', { tenantId }))
+            abilityFrom(response.body, 'tenant').can('delete', subject('Note', { tenantId }))
         ).toBe(true);
     });
 

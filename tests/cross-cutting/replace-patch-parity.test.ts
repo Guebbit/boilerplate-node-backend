@@ -82,7 +82,7 @@ describe('Replace/Update schema parity', () => {
         const known: Record<string, string> = {
             Account: 'account',
             Address: 'addresses',
-            Example: 'example',
+            Note: 'notes',
             Locale: 'locales',
             EntityTranslations: 'locales',
             LocaleEntries: 'locales',

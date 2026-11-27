@@ -331,11 +331,6 @@ than one, from a generic helper that takes the target as a runtime parameter.
 | `delivery`       | `ADMIN_ORDER_SHIPPED`                        | `admin.order.shipped`                        | `order`                |
 | `delivery`       | `ADMIN_SHIPMENT_LOST`                        | `admin.shipment.lost`                        | `order`                |
 | `delivery`       | `ADMIN_SHIPMENT_TRACKING_EDITED`             | `admin.shipment.tracking_edited`             | `order`                |
-| `example`        | `EXAMPLE_COVER_CHANGED`                      | `example.cover_changed`                      | `example`              |
-| `example`        | `EXAMPLE_CREATED`                            | `example.created`                            | `example`              |
-| `example`        | `EXAMPLE_DELETED`                            | `example.deleted`                            | `example`              |
-| `example`        | `EXAMPLE_STATUS_CHANGED`                     | `example.status_changed`                     | `example`              |
-| `example`        | `EXAMPLE_UPDATED`                            | `example.updated`                            | `example`              |
 | `infrastructure` | `SECURITY_API_KEY_REVOKED`                   | `security.api_key.revoked`                   | —                      |
 | `infrastructure` | `SECURITY_FORBIDDEN`                         | `security.forbidden`                         | —                      |
 | `infrastructure` | `SECURITY_RATE_LIMIT_HIT`                    | `security.rate_limit_hit`                    | —                      |
@@ -360,6 +355,11 @@ than one, from a generic helper that takes the target as a runtime parameter.
 | `locales`        | `ADMIN_LOCALE_ENTRY_UPDATED`                 | `admin.locale_entry.updated`                 | `locale_entry`         |
 | `locales`        | `ADMIN_LOCALE_UPDATED`                       | `admin.locale.updated`                       | `locale`               |
 | `locales`        | `ADMIN_TRANSLATION_UPDATED`                  | `admin.translation.updated`                  | —                      |
+| `notes`          | `NOTE_COVER_CHANGED`                         | `note.cover_changed`                         | `note`                 |
+| `notes`          | `NOTE_CREATED`                               | `note.created`                               | `note`                 |
+| `notes`          | `NOTE_DELETED`                               | `note.deleted`                               | `note`                 |
+| `notes`          | `NOTE_STATUS_CHANGED`                        | `note.status_changed`                        | `note`                 |
+| `notes`          | `NOTE_UPDATED`                               | `note.updated`                               | `note`                 |
 | `observability`  | `SECURITY_METRICS_TOKEN_INVALID`             | `security.metrics_token.invalid`             | —                      |
 | `orders`         | `ADMIN_ORDER_ADDRESS_CORRECTED`              | `admin.order.address_corrected`              | `order`                |
 | `orders`         | `ADMIN_ORDER_BILLING_CORRECTED`              | `admin.order.billing_corrected`              | `order`                |

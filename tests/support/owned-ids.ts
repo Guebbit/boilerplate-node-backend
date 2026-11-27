@@ -17,7 +17,7 @@
  * A list has no id to swap, so it is held to the other half of the claim: read as one customer
  * with another's rows in the same collection, the answer holds none of them. The MongoDB
  * equivalent of Postgres row-level security, checked from outside. Rows of staff and API keys are
- * out of scope: a module copied from `example` inherits a staff-only rule no sweep covers.
+ * out of scope: a module copied from `notes` inherits a staff-only rule no sweep covers.
  *
  * No module imports: `demo:remove` strips the shop, and this file must survive it. `module` says
  * whose route it is, so a stripped checkout drops the entry instead of failing the check.

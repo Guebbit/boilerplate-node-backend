@@ -45,7 +45,7 @@ MongoDB has no row-level security (a Postgres feature, where the database refuse
 | Writes with no id (`POST /notifications/read-all`, `DELETE /account/sessions`) | `OWNED_WRITE`: A acts, B's rows read back as they were                                                                                                                                 |
 | The personal-data export                                                       | `tests/cross-cutting/personal-data-export-isolation.test.ts`, for every module's section                                                                                               |
 
-Out of scope: rows owned by staff (a module copied from `example` inherits a staff-only own-rows rule no sweep covers) and API keys. A leak the sweep finds is a finding, not a fix in the sweep.
+Out of scope: rows owned by staff (a module copied from `notes` inherits a staff-only own-rows rule no sweep covers) and API keys. A leak the sweep finds is a finding, not a fix in the sweep.
 
 ## Function-level: may you call this at all
 

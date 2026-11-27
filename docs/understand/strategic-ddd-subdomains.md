@@ -17,7 +17,7 @@ differs, and use the simplest thing that works everywhere else.
   the build-vs-buy call, not a ban: how much logic a module has picks the pattern, the label only
   predicts it (Khononov, _Learning Domain-Driven Design_, ch. 10).
 - The **cheap** two this repo already uses, `Money` and a transition table, go wherever the rule lives:
-  `tasks` and `example` (`generic`) and `payments`, `delivery` and `returns` (`supporting`) all carry tables.
+  `tasks` and `notes` (`generic`) and `payments`, `delivery` and `returns` (`supporting`) all carry tables.
   No `core` module has an aggregate today.
 
 | Subdomain    | Meaning                                                         | Here, for example                                   |
@@ -85,8 +85,8 @@ generic, and each module declares its own public events on its manifest (`public
 instead of importing `orders`/`payments` event constants directly. The `example` group has two
 rules of its own: `nothing-reaches-example` (no other module may reach it, so deleting it breaks
 nothing) and `example-cannot-reach-shop` (it uses the core and nothing of the demo shop, so
-either can be deleted without the other). `demo:remove` deletes the `shop` group; `example` stays unless
-`--modules example` names it, so a deployment copies it first and then removes it.
+either can be deleted without the other). `demo:remove` deletes the `shop` group; `notes` stays unless
+`--modules notes` names it, so a deployment copies it first and then removes it.
 
 ## Read next
 

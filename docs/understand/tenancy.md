@@ -201,7 +201,7 @@ Until then, the answer to "should this be pooled multi-tenant?" is **no, on purp
 
 **Pooled multi-tenancy** — one process, one database, every row tagged `tenantId`, a CASL filter on
 every read. It is real work: only a few modules compile a scoped read filter today
-(`products`, `orders`, `payments`, `locales`, `example`) — every other one would need one added — and only
+(`products`, `orders`, `payments`, `locales`, `notes`) — every other one would need one added — and only
 a few Mongoose models carry an organisation column.
 
 **A concrete example of what "declined, not merely undone" means:** the webhooks fan-out matches

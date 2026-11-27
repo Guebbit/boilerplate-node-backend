@@ -135,10 +135,10 @@ process.env.NODE_CHECKOUT_RATE_LIMIT_MAX ??= '1000';
 process.env.NODE_RETURNS_RATE_LIMIT_MAX ??= '1000';
 
 /**
- * `createExampleLimiter` needs the same treatment: keyed on the ACCOUNT, and a contract suite
- * creates many examples as the one seeded customer.
+ * `createNoteLimiter` needs the same treatment: keyed on the ACCOUNT, and a contract suite
+ * creates many notes as the one seeded customer.
  */
-process.env.NODE_EXAMPLE_RATE_LIMIT_MAX ??= '1000';
+process.env.NODE_NOTE_RATE_LIMIT_MAX ??= '1000';
 
 /**
  * `mergeLimiter` needs the same treatment: keyed on the ACCOUNT, and a contract suite merges many

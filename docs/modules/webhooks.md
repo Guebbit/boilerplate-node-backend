@@ -9,7 +9,7 @@ Outbound event delivery to a subscriber's own URL.
 
 ::: tip At a glance
 **Owns** — subscriptions, the delivery log, signing, retries and auto-disable for outbound webhook delivery.
-**Depends on** — nothing. The modules that publish events (`delivery`, `orders`, `payments`, `returns`, `example`) declare them; this module never imports them, and no reach back the other way.
+**Depends on** — nothing. The modules that publish events (`delivery`, `orders`, `payments`, `returns`, `notes`) declare them; this module never imports them, and no reach back the other way.
 **Breaks if you change** — an event name in any module's `asyncapi.webhooks.yaml`, or the queue payload shape in `asyncapi.internal.yaml`.
 :::
 
@@ -103,7 +103,7 @@ evaluator — [Authorization](../understand/authorization.md) explains the model
 
 ## The story
 
-The publishing modules (`delivery`, `orders`, `payments`, `returns`, `example`) can tell this module
+The publishing modules (`delivery`, `orders`, `payments`, `returns`, `notes`) can tell this module
 that something happened; this module cannot ask them anything back, and it does not even import
 their event name constants to listen for it. Each of them declares its own `publicEvents` on its `module.ts` manifest — a domain event name
 mapped to a projection of that event's payload — and `webhooks/module.ts`'s `onRegistered` hook
@@ -114,7 +114,7 @@ nothing calls back into any publishing module's business logic.
 
 **The public event catalogue is a contract, not an accident.** Each module that fires a webhook
 declares its own events in `src/modules/<module>/asyncapi.webhooks.yaml` (`delivery`, `orders`,
-`payments`, `returns`, `users`, and `example`, the one to copy). This module's `asyncapi.yaml` keeps only what every
+`payments`, `returns`, `users`, and `notes`, the one to copy). This module's `asyncapi.yaml` keeps only what every
 event shares: the `subscriberEndpoint` server, the `WebhookHeaders` schema and the `Id` scalar
 every fragment's resource ids `$ref` (a copy of the OpenAPI `Id`, since no AsyncAPI document can
 `$ref` an OpenAPI file). A closed code in a payload (a return reason, a refund failure reason, a

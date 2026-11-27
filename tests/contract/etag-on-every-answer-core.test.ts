@@ -2,7 +2,7 @@
  * @module
  * A create, a restore or an action answers the resource's REAL tag and names it in
  * `Content-Location` (RFC 9110 §8.8.3, §15.3.2, §6.4.2 rule 7), so the next edit needs no read —
- * proved on the core resources: users, examples, webhook subscriptions, languages and the
+ * proved on the core resources: users, notes, webhook subscriptions, languages and the
  * caller's own account.
  *
  * The twin of `tests/contract/etag-on-every-answer.test.ts`, which holds the shop's doors
@@ -86,26 +86,26 @@ const CORE_DOORS: Door[] = [
     userAfter('POST /users/{id}/activate', 'deactivate', '/activate'),
     userAfter('POST /users/{id}/restore', 'delete', '/restore'),
     {
-        name: 'POST /examples (a create)',
+        name: 'POST /notes (a create)',
         run: async () => {
             const { bearer } = await authenticateAs('admin');
-            const answer = await post('/examples', bearer, { title: 'First', body: 'Hello' });
+            const answer = await post('/notes', bearer, { title: 'First', body: 'Hello' });
             return {
                 answer,
                 resource: answer.headers['content-location'],
                 bearer,
-                edit: EDITS.example
+                edit: EDITS.note
             };
         }
     },
     {
-        name: 'POST /examples/{id}/publish',
+        name: 'POST /notes/{id}/publish',
         run: async () => {
             const { bearer } = await authenticateAs('admin');
-            const created = await post('/examples', bearer, { title: 'First', body: 'Hello' });
+            const created = await post('/notes', bearer, { title: 'First', body: 'Hello' });
             const resource = created.headers['content-location'];
             const answer = await post(`${resource}/publish`, bearer);
-            return { answer, resource, bearer, edit: EDITS.example };
+            return { answer, resource, bearer, edit: EDITS.note };
         }
     },
     {
@@ -114,7 +114,7 @@ const CORE_DOORS: Door[] = [
             const { bearer } = await authenticateAsRole('manager');
             const answer = await post('/webhooks/subscriptions', bearer, {
                 url: 'https://example.test/inbox',
-                eventTypes: ['example.published']
+                eventTypes: ['note.published']
             });
             return {
                 answer,
@@ -130,7 +130,7 @@ const CORE_DOORS: Door[] = [
             const { bearer } = await authenticateAsRole('manager');
             const created = await post('/webhooks/subscriptions', bearer, {
                 url: 'https://example.test/inbox',
-                eventTypes: ['example.published']
+                eventTypes: ['note.published']
             });
             const resource = created.headers['content-location'];
             const answer = await post(`${resource}/secrets`, bearer);
@@ -155,7 +155,7 @@ const CORE_DOORS: Door[] = [
             const { bearer } = await authenticateAsRole('manager');
             const created = await post('/webhooks/subscriptions', bearer, {
                 url: 'https://example.test/inbox',
-                eventTypes: ['example.published']
+                eventTypes: ['note.published']
             });
             const resource = created.headers['content-location'];
             const answer = await post(`${resource}/disable`, bearer);
@@ -168,7 +168,7 @@ const CORE_DOORS: Door[] = [
             const { bearer } = await authenticateAsRole('manager');
             const created = await post('/webhooks/subscriptions', bearer, {
                 url: 'https://example.test/inbox',
-                eventTypes: ['example.published']
+                eventTypes: ['note.published']
             });
             const resource = created.headers['content-location'];
             await post(`${resource}/disable`, bearer).expect(200);
@@ -177,14 +177,14 @@ const CORE_DOORS: Door[] = [
         }
     },
     {
-        name: 'POST /examples/{id}/archive',
+        name: 'POST /notes/{id}/archive',
         run: async () => {
             const { bearer } = await authenticateAs('admin');
-            const created = await post('/examples', bearer, { title: 'First', body: 'Hello' });
+            const created = await post('/notes', bearer, { title: 'First', body: 'Hello' });
             const resource = created.headers['content-location'];
             await post(`${resource}/publish`, bearer).expect(200);
             const answer = await post(`${resource}/archive`, bearer);
-            return { answer, resource, bearer, edit: EDITS.example };
+            return { answer, resource, bearer, edit: EDITS.note };
         }
     },
     {
@@ -198,15 +198,15 @@ const CORE_DOORS: Door[] = [
         }
     },
     {
-        name: 'POST /examples/{id}/unarchive',
+        name: 'POST /notes/{id}/unarchive',
         run: async () => {
             const { bearer } = await authenticateAs('admin');
-            const created = await post('/examples', bearer, { title: 'First', body: 'Hello' });
+            const created = await post('/notes', bearer, { title: 'First', body: 'Hello' });
             const resource = created.headers['content-location'];
             await post(`${resource}/publish`, bearer).expect(200);
             await post(`${resource}/archive`, bearer).expect(200);
             const answer = await post(`${resource}/unarchive`, bearer);
-            return { answer, resource, bearer, edit: EDITS.example };
+            return { answer, resource, bearer, edit: EDITS.note };
         }
     },
     {
@@ -235,9 +235,9 @@ const CORE_DOOR_OPERATIONS: Record<string, string> = {
     'POST /users/{id}/deactivate': 'deactivateUserById',
     'POST /users/{id}/activate': 'activateUserById',
     'POST /users/{id}/restore': 'restoreUserById',
-    'POST /examples (a create)': 'createExample',
-    'POST /examples/{id}/publish': 'publishExample',
-    'POST /examples/{id}/archive': 'archiveExample',
+    'POST /notes (a create)': 'createNote',
+    'POST /notes/{id}/publish': 'publishNote',
+    'POST /notes/{id}/archive': 'archiveNote',
     'POST /webhooks/subscriptions (a create)': 'createWebhookSubscription',
     'POST /webhooks/subscriptions/{id}/secrets (a rotation)': 'createWebhookSubscriptionSecret',
     'POST /webhooks/subscriptions/{id}/enable': 'enableWebhookSubscription',
@@ -246,7 +246,7 @@ const CORE_DOOR_OPERATIONS: Record<string, string> = {
     'POST /locales/{locale}/activate': 'activateLocale',
     'POST /locales (a create)': 'createLocale',
     'POST /users/{id}/revoke-role': 'revokeUserRole',
-    'POST /examples/{id}/unarchive': 'unarchiveExample',
+    'POST /notes/{id}/unarchive': 'unarchiveNote',
     'POST /account/email-change': 'requestEmailChange'
 };
 
@@ -357,7 +357,7 @@ describe('an idempotent replay of a create keeps its tag and its Content-Locatio
         const { bearer } = await authenticateAs('admin');
         const send = () =>
             api()
-                .post('/examples')
+                .post('/notes')
                 .set('Authorization', bearer)
                 .set('Idempotency-Key', 'tagged-create-1')
                 .send({ title: 'First', body: 'Hello' });

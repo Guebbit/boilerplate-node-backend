@@ -1,5 +1,5 @@
 /**
- * The shop's half of the rule; the core's (users, example) is `tests/cross-cutting/webhook-event-producers-core.test.ts`.
+ * The shop's half of the rule; the core's (users, notes) is `tests/cross-cutting/webhook-event-producers-core.test.ts`.
  *
  * Both directions of one rule, proved by actually triggering every event rather than reading
  * source text for it: every event the registered modules declare in their `asyncapi.webhooks.yaml` (and therefore

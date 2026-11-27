@@ -30,7 +30,7 @@ const declaredReads = (module: string): Record<string, string | undefined> =>
         )
     );
 
-/** Modules that ship a contract: one without (the `example` template) has nothing to declare. */
+/** Modules that ship a contract: one without (the `notes` template) has nothing to declare. */
 const contracted = enabledModules.filter(({ name }) =>
     existsSync(`${MODULES_ROOT}/${name}/openapi.yaml`)
 );

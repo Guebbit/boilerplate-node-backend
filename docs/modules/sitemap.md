@@ -88,7 +88,7 @@ submits"). The line is written by the frontend only when indexing is switched on
 - A product page is `NODE_FRONTEND_URL/<language>/<NODE_FRONTEND_LINK_PRODUCT>`, the same
   template pattern as the mail links. The static page list is code, not configuration: a page
   exists with the frontend's router, not per deployment.
-- The `example` module's pages are not listed: it is a demo module.
+- The `notes` module's pages are not listed: it is a demo module.
 
 ## Configuration
 

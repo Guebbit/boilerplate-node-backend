@@ -192,13 +192,13 @@ const MODULE_END = '<!-- permissions:end -->';
 
 /**
  * The docs page of a module's rules. `core`'s translation rules are documented with the locales
- * that carry them; `example` has no page by design (it exists to be copied).
+ * that carry them; `notes` has no page by design (it exists to be copied).
  *
  * @param module - the `module` a rule declares
  * @returns the page's name under `docs/modules/`, or `undefined` when the module has none
  */
 const pageOf = (module: string): string | undefined => {
-    if (module === 'example') return undefined;
+    if (module === 'notes') return undefined;
 
     return module === 'core' ? 'locales' : module;
 };
