@@ -9,6 +9,7 @@
  * `audit.ts` in a throwaway module folder: the block matches `src/modules/*\/audit.ts` by name.
  */
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { REPO_ROOT } from '@tests/paths';
@@ -16,23 +17,21 @@ import { REPO_ROOT } from '@tests/paths';
 /** The eslint binary the probe is run with. */
 const ESLINT_BIN = path.join(REPO_ROOT, 'node_modules', '.bin', 'eslint');
 
-/** Folder the probe module is written to, removed after each case. */
-const PROBE_DIR = path.join(REPO_ROOT, 'src/modules/__audit-names-probe');
-
-/** Folder the probe module is written to, removed after each case. */
-const PROBE_RELATIVE = path.relative(REPO_ROOT, path.join(PROBE_DIR, 'audit.ts'));
+/** Folder the current case writes its probe module to: unique per case, removed after it. */
+let probeDir = '';
 
 /** Lints `source` as a module's `audit.ts` and returns the `no-restricted-syntax` messages. */
 const lintAuditFile = (source: string): Promise<string[]> => {
-    // A killed earlier run never reached its `afterEach`; its leftover would break a commit.
-    rmSync(PROBE_DIR, { recursive: true, force: true });
-    mkdirSync(PROBE_DIR, { recursive: true });
-    writeFileSync(path.join(PROBE_DIR, 'audit.ts'), source);
+    probeDir = path.join(REPO_ROOT, `src/modules/__audit-names-probe-${randomUUID()}`);
+    mkdirSync(probeDir, { recursive: true });
+    writeFileSync(path.join(probeDir, 'audit.ts'), source);
+    // The probe file path, relative to the repo root, as eslint reports it.
+    const probeRelative = path.relative(REPO_ROOT, path.join(probeDir, 'audit.ts'));
 
     return new Promise((resolve, reject) => {
         execFile(
             ESLINT_BIN,
-            ['--format', 'json', '--no-warn-ignored', PROBE_RELATIVE],
+            ['--format', 'json', '--no-warn-ignored', probeRelative],
             { cwd: REPO_ROOT, encoding: 'utf8' },
             // A finding exits non-zero, which is the case under test.
             (_error, stdout) => {
@@ -57,7 +56,7 @@ const lintAuditFile = (source: string): Promise<string[]> => {
 };
 
 describe('audit.ts action names', () => {
-    afterEach(() => rmSync(PROBE_DIR, { recursive: true, force: true }));
+    afterEach(() => rmSync(probeDir, { recursive: true, force: true }));
 
     it('accepts dotted lower snake_case names of 2 to 4 segments', async () => {
         const messages = await lintAuditFile(

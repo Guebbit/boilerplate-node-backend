@@ -6,6 +6,7 @@
  * file the tsconfig includes, so each case writes a probe file under this folder.
  */
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { REPO_ROOT } from '@tests/paths';
@@ -13,11 +14,8 @@ import { REPO_ROOT } from '@tests/paths';
 /** The eslint binary the probe is run with. */
 const ESLINT_BIN = path.join(REPO_ROOT, 'node_modules', '.bin', 'eslint');
 
-/** Folder the probe file is written to, removed after each case. */
-const PROBE_DIR = path.join(REPO_ROOT, 'tests/unit/scripts/eslint/__docblock-probe');
-
-/** The probe file, relative to the repo root as eslint wants it. */
-const PROBE_FILE = path.relative(REPO_ROOT, path.join(PROBE_DIR, 'probe.ts'));
+/** Folder the current case writes its probe to: unique per case, so parallel runs never share it. */
+let probeDir = '';
 
 /**
  * Lints `source` and returns the lines `jsdoc/require-jsdoc` flags.
@@ -25,15 +23,16 @@ const PROBE_FILE = path.relative(REPO_ROOT, path.join(PROBE_DIR, 'probe.ts'));
  * @param source - the probe file's text
  */
 const undocumentedLines = (source: string): Promise<number[]> => {
-    // A killed earlier run never reached its cleanup.
-    rmSync(PROBE_DIR, { recursive: true, force: true });
-    mkdirSync(PROBE_DIR, { recursive: true });
-    writeFileSync(path.join(PROBE_DIR, 'probe.ts'), source);
+    probeDir = path.join(REPO_ROOT, `tests/unit/scripts/eslint/__docblock-probe-${randomUUID()}`);
+    mkdirSync(probeDir, { recursive: true });
+    writeFileSync(path.join(probeDir, 'probe.ts'), source);
+    // The probe file, relative to the repo root as eslint wants it.
+    const probeFile = path.relative(REPO_ROOT, path.join(probeDir, 'probe.ts'));
 
     return new Promise((resolve, reject) => {
         execFile(
             ESLINT_BIN,
-            ['--format', 'json', '--no-warn-ignored', PROBE_FILE],
+            ['--format', 'json', '--no-warn-ignored', probeFile],
             { cwd: REPO_ROOT, encoding: 'utf8' },
             // A finding exits non-zero, which is the case under test.
             (_error, stdout) => {
@@ -58,7 +57,7 @@ const undocumentedLines = (source: string): Promise<number[]> => {
 };
 
 describe('jsdoc/require-jsdoc contexts', () => {
-    afterEach(() => rmSync(PROBE_DIR, { recursive: true, force: true }));
+    afterEach(() => rmSync(probeDir, { recursive: true, force: true }));
 
     it('flags the members of an `export default class`', async () => {
         const lines = await undocumentedLines(

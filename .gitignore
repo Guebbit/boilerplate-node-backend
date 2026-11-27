@@ -36,10 +36,15 @@ public/images/*
 # durability guarantee there.
 tmp
 
-# Written and removed around one assertion in self-barrel-import.test.ts; ignored so a crash
-# mid-test never leaves it tracked.
-src/modules/*/__self-barrel-probe.ts
-src/modules/*/__factories-import-probe.ts
+# The rule tests under tests/unit/scripts/eslint/ write one probe per test (a unique name, so
+# parallel runs never share a path), matched by the globs below; ignored so a crash mid-test
+# never leaves one tracked.
+src/modules/*/__self-barrel-probe-*.ts
+src/modules/*/__factories-import-probe-*.ts
+src/modules/*/controllers/__side-effect-probe-*.ts
+src/modules/*/__side-effect-probe-*.ts
+src/modules/__audit-names-probe-*/
+tests/unit/scripts/eslint/__docblock-probe-*/
 
 # Claude Code's local state: session settings, and the worktrees it creates under
 # `.claude/worktrees/` — which `jest.config.js` already excludes from every test run. None of it
