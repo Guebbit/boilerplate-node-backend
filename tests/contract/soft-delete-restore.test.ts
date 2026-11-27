@@ -53,8 +53,8 @@ const notDeletedCode = (operation: Operation): string => {
     return codes[0];
 };
 
-/** How many records the plain caller could read live, so the read check cannot drop out silently. */
-let plainReads = 0;
+/** The plain caller's live-read status of every restore's record, so the read check cannot drop out silently. */
+const plainStatuses: number[] = [];
 
 describe('a soft delete is hidden, repeatable, restorable and ends at the hard delete', () => {
     it('finds at least one restore operation in the spec', () => {
@@ -96,8 +96,9 @@ describe('a soft delete is hidden, repeatable, restorable and ends at the hard d
             const restoreIt = () => asAdmin(restore, `${recordUrl}/restore`);
 
             // 1. A plain caller reads the live row; a record they cannot read at all is skipped.
-            const readable = (await plainReadStatus()) === 200;
-            if (readable) plainReads += 1;
+            const plainStatus = await plainReadStatus();
+            plainStatuses.push(plainStatus);
+            const readable = plainStatus === 200;
 
             // 2. The soft delete: hidden by default, shown under `include` and `only`.
             await prepareForDelete(recordPath, world);
@@ -129,7 +130,13 @@ describe('a soft delete is hidden, repeatable, restorable and ends at the hard d
         }
     );
 
-    it('ran the plain-read check on at least one record', () => {
-        expect(plainReads).toBeGreaterThan(0);
+    it('ran the plain-read check on every record, and a customer read one where the spec says so', () => {
+        // A restorable record may be staff-only (403): core has no customer-readable one.
+        expect(plainStatuses.length).toBe(RESTORES.length);
+        expect(plainStatuses.every((status) => status === 200 || status === 403)).toBe(true);
+        const somePublic = RESTORES.some(
+            (restore) => !operationOn('get', restore.path.replace(/\/restore$/, '')).requiresAuth
+        );
+        expect(!somePublic || plainStatuses.includes(200)).toBe(true);
     });
 });

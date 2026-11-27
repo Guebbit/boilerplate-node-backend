@@ -46,7 +46,7 @@ describe('Mongo goes away while the app runs', () => {
         server = undefined;
         const startedAt = Date.now();
 
-        const response = await api().get('/products');
+        const response = await api().get('/locales/en/messages');
 
         expect(response.status).toBe(503);
         expect(response.headers['retry-after']).toBeDefined();
