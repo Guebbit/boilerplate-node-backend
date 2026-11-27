@@ -47,18 +47,12 @@ roles:
           What is for sale, at what price, and what happens to an order after it arrives. Reads
           stock but does not move it; that is the warehouse's job and its audit trail.
       sets:
-          # The order list as a spreadsheet, for reconciliation and the accountant.
           - LocaleDisplay
           - LocaleManagement
           # A product write stacks `update:Product` AND a translations rule, so a manager
           # editing a listing needs this by name.
           - TranslationDisplay
           - TranslationManagement
-          # The manager cancels paid orders, which refunds them, so it reads the money; refunding
-          # itself stays `create:Refund`.
-          # The sales numbers are the manager's job; they can already see every payment.
-          # A manager may start fulfillment on a paid order — POST /orders/{id}/process.
-          # The returns queue: read it, decide a request, and record goods arriving.
           - WebhookDisplay
           - WebhookManagement
           - ExampleAuthoring
@@ -70,13 +64,6 @@ roles:
           Stock, and getting parcels out of the door. Records movements and advances consignments;
           may not change what a thing costs or delete it from the catalogue.
       sets:
-          # The wide read, drafts included: the stock form's product picker must list a product
-          # that is not published yet. Read only — price and delete stay the manager's.
-          # The fix this plan exists for: packing an order that is never the warehouse operator's
-          # own needs the WIDE read, not the narrow one `read:Order` would give.
-          # The warehouse's own door for starting work on a paid order.
-          # The warehouse holds the parcel: it reads the queue and says the goods arrived. Deciding
-          # whether a return was owed is the manager's and the support desk's, not theirs.
           - ExampleAuthoring
 
     - name: support
@@ -89,12 +76,7 @@ roles:
           only, and never a credential.
       sets:
           - UserDisplay
-          # The review list and the badge the desk had through `read:User`; placing and lifting a
-          # hold stays the moderator's.
           - UserEditing
-          # The fix this plan exists for: helping a customer with an order or a payment that is
-          # never the support agent's own needs the WIDE read, not the narrow one.
-          # Helping a customer with a return: read the queue and answer a request.
           - ExampleAuthoring
 
     - name: editor
@@ -108,8 +90,6 @@ roles:
           different subject entirely: stock (that is `inventory`), a delivery rule, an order, or an
           account.
       sets:
-          # Every product and locale action, including the wide read — an editor works on drafts,
-          # and the narrow `read:Product` is restricted to active rows.
           - LocaleDisplay
           - LocaleManagement
           - TranslationDisplay
@@ -132,7 +112,6 @@ roles:
           # gaining it was a decision somebody made rather than a rule it absorbed. The route still
           # demands a freshly proved session — `delete:User` carries `stepUp: critical`.
           - UserErasure
-          # The wide read on both — a moderator's whole purpose is rows that are never their own.
           - ExampleAuthoring
           # Other people's examples are readable, never editable: the demo's read-only persona.
           - ExampleDisplay
