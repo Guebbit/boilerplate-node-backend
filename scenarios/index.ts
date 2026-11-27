@@ -68,18 +68,13 @@ export const isScenarioName = (name: string): name is ScenarioName =>
     Object.hasOwn(SCENARIOS, name);
 
 /**
- * `preferred` when {@link SCENARIOS} carries it, else `blank`.
- * @param preferred - the scenario a deployment with a catalogue is demonstrated with
- */
-const scenarioOr = (preferred: string): ScenarioName =>
-    isScenarioName(preferred) ? preferred : 'blank';
-
-/**
  * The scenario every caller falls back to when none was named: `shop` while the repo carries one
- * (a demo of an ecommerce boilerplate with no catalogue in it demonstrates nothing), else `blank`.
- * Derived, so deleting the shop scenario needs no edit here.
+ * (a demo of an ecommerce boilerplate with no catalogue in it demonstrates nothing), else
+ * `furnished` (every present module's fixtures, no history), else `blank`. The fallback default
+ * therefore always seeds every present module's fixtures. Derived, so deleting a scenario file
+ * needs no edit here.
  */
-export const DEFAULT_SCENARIO: ScenarioName = scenarioOr('shop');
+export const DEFAULT_SCENARIO: ScenarioName = ['shop', 'furnished'].find(isScenarioName) ?? 'blank';
 
 /**
  * Seed a scenario into the CURRENTLY EMPTY database and, where it has one, live its history:

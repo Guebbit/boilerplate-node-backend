@@ -1,32 +1,16 @@
 /**
  * @module
- * The `shop` scenario: the access model and every `shopModules` fixture as its starting rows, then
- * the order book `flows/shop-history.ts` lives through. Discovered by `npm run regenerate`
+ * The `shop` scenario: the `furnished` starting rows (the access model and every `shopModules`
+ * fixture), then the order book `flows/shop-history.ts` lives through. Discovered by `npm run regenerate`
  * (`scenarios/scenarios.generated.ts`), so the strip deletes this file rather than editing the
  * registry that lists it.
  *
  * @see docs/build/demo-profile.md#how-a-scenario-is-built
  */
 
-import type { SeedOutcome } from '@scenarios/seed';
-import { seedAccessModel } from './access-model';
+import { scenario as furnished } from './furnished.scenario';
 import { SEED_PRODUCT_IDS } from './product-ids';
 import { driveShopHistory } from './flows/shop-history';
-import { asWaveEntries, shopModules } from './shop-modules';
-import { runInWaves } from './waves';
-
-/**
- * The `shop` scenario's STARTING rows: the access model, then every `shopModules` entry, in the
- * fewest sequential waves its `after` graph allows (`./waves`). Nothing can resolve a caller until
- * there is a shop to be a member of, which is why the access model runs before any of it.
- *
- * A shop seeded and never driven has an empty catalogue shelf — no product carries stock and
- * each takes delivery from the flow run.
- */
-const seedShop = (): Promise<SeedOutcome[]> =>
-    seedAccessModel()
-        .then(() => runInWaves(asWaveEntries(shopModules)))
-        .then((outcomes) => outcomes.flat());
 
 /**
  * The `shop` scenario's PINNED subjects: one row id per guarantee a module declares in its own
@@ -55,7 +39,7 @@ const SHOP_SUBJECTS: Readonly<Record<string, string>> = {
 
 /** The scenario `scenarios/index.ts` registers under the name `shop`. */
 export const scenario = {
-    seed: seedShop,
+    seed: furnished.seed,
     drive: driveShopHistory,
     subjects: SHOP_SUBJECTS
 };

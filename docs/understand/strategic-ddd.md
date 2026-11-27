@@ -120,7 +120,7 @@ The twin makes the opposite call, and correctly: `boilerplate-php-laravel-backen
 `dependsOn` edges because `ModuleRegistry::inDependencyOrder()` sorts the seeders with them —
 an `orders` row has foreign keys to a product and a user, so the graph decides who is written
 first. Mongo has no foreign keys. This repo's seeding order is a small `after` graph of its own
-(`scenarios/waves.ts`, run from `scenarios/shop.scenario.ts`; today only `products` waits, for
+(`scenarios/waves.ts`, run from `scenarios/furnished.scenario.ts`; today only `products` waits, for
 `locales`), separate from `dependsOn` — which is why the same field is documentation here and
 load-bearing there.
 

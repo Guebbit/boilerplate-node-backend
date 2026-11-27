@@ -32,7 +32,7 @@ const wishlistFixtures = [
     })
 ];
 
-/** Seed this collection. Collected into `shopModules` (`./shop-modules`); run by `seedShop`. */
+/** Seed this collection. Collected into `shopModules` (`./shop-modules`); run by the furnished seed (also behind `shop`). */
 const seedWishlistsCollection = (): Promise<SeedOutcome[]> =>
     Promise.all(
         wishlistFixtures.map((wishlist) => insertIfAbsentForOwner(wishlistRepository, wishlist))

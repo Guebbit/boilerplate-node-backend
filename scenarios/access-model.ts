@@ -14,7 +14,7 @@ import { SEED_IDS } from './accounts';
 
 /**
  * The whole access model, seeded: one shop, the presets, and the seed accounts placed in it.
- * Called by both `seedShop` and `seedBlank` — the two scenarios agree on who these accounts are.
+ * Called by both the furnished seed and `seedBlank` — the two scenarios agree on who these accounts are.
  *
  * Each account's memberships are `personas.yaml`'s. `admin` is the shop's owner AND the
  * installation's operator — two memberships, because they are two jobs; every other account

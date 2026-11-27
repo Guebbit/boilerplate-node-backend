@@ -474,7 +474,7 @@ const writeSeedTranslations = (productId: string): Promise<void> => {
 };
 
 /**
- * Seed this collection. Collected into `shopModules` (`./shop-modules`); run by `seedShop`.
+ * Seed this collection. Collected into `shopModules` (`./shop-modules`); run by the furnished seed (also behind `shop`).
  *
  * Writes:   twice per row: {@link insertIfAbsent} for the product document (its `title`/`description`
  *           are the default language), then {@link writeSeedTranslations} for its `translations`
