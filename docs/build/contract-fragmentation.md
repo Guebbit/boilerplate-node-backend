@@ -154,11 +154,11 @@ repeats them, because a table of them goes stale the day a module lands. `access
 with no HTTP surface: its `openapi.yaml` is components only (`paths: {}`).
 
 Tags are free: an operation may carry several, and a tag need not belong to one module. What a tag
-is listed under in the API docs comes from `x-family` on the module's own `tags:` entry: the
-bundler generates `x-tagGroups` from it (`Core`, `Catalogue`, `Buying`, `After the sale`, `Running
-the shop`, `Example`). The module that declares a tag first decides its family, so a borrowed tag
-lands in one group only; a tag with no `x-family` falls back to its module's `group` in
-`module.yaml` (`core` is `Core`, `shop` is `Shop`, `notes` is `Example`).
+is listed under in the API docs comes from `x-family` on the module's own `tags:` entry: the bundler
+generates `x-tagGroups` from it (`Core`, `Catalogue`, `Buying`, `After the sale`, `Running the
+shop`). The module that declares a tag first decides its family, so a borrowed tag lands in one
+group only; a tag with no `x-family` falls back to its module's `group` in `module.yaml` (`core` is
+`Core`, `shop` is `Shop`).
 
 **Where a split is not clean**, whoever does the work will hit it first:
 
