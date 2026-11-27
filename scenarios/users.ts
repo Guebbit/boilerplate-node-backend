@@ -213,7 +213,7 @@ const userFixtures = [...namedUsers, ...customerUsers];
  * Seed this collection. The filler customers hold no role at all — a customer is computed from
  * `verifiedAt`, never granted — so only the documents are written, through `insertIfAbsent`'s
  * own upsert: re-running this against an already-seeded database changes nothing.
- * Collected into `shopModules` (`./shop-modules`); run by `seedShop`.
+ * Collected into `shopModules` (`./shop-modules`); run by the furnished seed (also behind `shop`).
  */
 const seedUsersCollection = (): Promise<SeedOutcome[]> =>
     Promise.all(userFixtures.map((user) => insertIfAbsent(userRepository, user)));

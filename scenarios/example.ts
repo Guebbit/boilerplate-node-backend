@@ -66,7 +66,7 @@ const exampleFixtures: PinnedExample[] = [
     }
 ];
 
-/** Seed this collection. Collected into `shopModules` (`./shop-modules`); run by `seedShop`. */
+/** Seed this collection. Collected into `shopModules` (`./shop-modules`); run by the furnished seed (also behind `shop`). */
 const seedExampleCollection = (): Promise<SeedOutcome[]> =>
     Promise.all(exampleFixtures.map((fixture) => insertIfAbsent(exampleRepository, fixture)));
 

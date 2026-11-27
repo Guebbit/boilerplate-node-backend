@@ -50,7 +50,7 @@ const WEBHOOK_DEMO_SECRET = 'whsec_ZGVtby13ZWJob29rLXNlY3JldC1kby1ub3QtdXNlLWluL
 
 /**
  * Seed the scenario's webhook subscription. Collected into `shopModules` (`./shop-modules`); run by
- * `seedShop`.
+ * the furnished seed (also behind `shop`).
  *
  * Seeds nothing when `NODE_WEBHOOK_DEMO_SINK_URL` is unset, the default.
  */

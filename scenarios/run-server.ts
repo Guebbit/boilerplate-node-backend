@@ -2,9 +2,10 @@
 /**
  * The demo profile: the real API, self-contained and disposable — `npm run demo`.
  *
- * Boots the actual application against an in-memory MongoDB, seeds it from the `shop` scenario
- * (`@scenarios/index`'s registry), and serves on `NODE_PORT`. No Docker, no Redis, no broker —
- * cache and queue run `disabled`, which is a supported deployment shape.
+ * Boots the actual application against an in-memory MongoDB, seeds it from the default scenario
+ * (`DEFAULT_SCENARIO` in `@scenarios/index`: `shop`, else `furnished`, else `blank`), and serves
+ * on `NODE_PORT`. No Docker, no Redis, no broker — cache and queue run `disabled`, which is a
+ * supported deployment shape.
  *
  * This is what the paired frontend's dev server and e2e suite run against instead of a hand-written
  * mock. Hands `createApp` an extension (`./support/demo`) that additionally mounts the control
