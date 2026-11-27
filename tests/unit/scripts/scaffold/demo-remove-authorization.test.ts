@@ -94,6 +94,35 @@ describe('the shared authorization files after a module is removed', () => {
         expect(roles).toContain('- UserDisplay');
     });
 
+    it('drops the comment above a removed set, and keeps the comment above a kept one and a section comment', () => {
+        write(
+            'shared/rules/authorization-roles.yaml',
+            [
+                'roles:',
+                '    - name: admin',
+                '      sets:',
+                '          # about the order display',
+                '          # and its second line',
+                '          - OrderDisplay',
+                '          # about the user display',
+                '          - UserDisplay',
+                '',
+                '          # a section note, apart from the set below it',
+                '',
+                '          - OrderOwn',
+                ''
+            ].join('\n')
+        );
+
+        stripRoleGrants(root, readRemovedAuthorization(root, ['orders']));
+
+        const roles = read('shared/rules/authorization-roles.yaml');
+        expect(roles).not.toContain('order display');
+        expect(roles).not.toContain('second line');
+        expect(roles).toContain('# about the user display\n          - UserDisplay');
+        expect(roles).toContain('# a section note, apart from the set below it');
+    });
+
     it('drops cases about the removed subject and cases whose caller held only removed rules', () => {
         stripConformanceCases(root, readRemovedAuthorization(root, ['orders']));
 
