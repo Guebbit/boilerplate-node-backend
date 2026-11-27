@@ -3,19 +3,20 @@
 The engine is **podman** (rootless); `docker` here is its shim. `CONTAINER_ENGINE` defaults to
 `podman`. A hung `docker run` means the podman service is wedged, not that the image is missing.
 
-The only standing containers are the project's own compose stack (`boilerplate-node-backend_*`).
-Anything else a session or a test starts is temporary:
+The only standing containers are the project's own compose stack, named after its checkout folder
+(`<folder>_*`). Anything else a session or a test starts is temporary. `<crew>` below is this project's
+crew id, the `crew:` line of `.work/crew.md` (`boilerplate` in the boilerplate itself):
 
 - Reuse an existing stack or script first (the compose file, the live e2e stack) instead of a new ad-hoc container.
-- When one is really needed, name it `boilerplate-<purpose>-*` and label it `crew=boilerplate`, so its owner is obvious.
+- When one is really needed, name it `<crew>-<purpose>-*` and label it `crew=<crew>`, so its owner is obvious.
 - Remove it when the job ends, on failure too: `--rm`, or a `trap` that removes the containers, their anonymous
   volumes (`rm -v`), the network and any image built for the job.
-- Before finishing, check `podman ps -a --filter label=crew=boilerplate` shows nothing you started.
+- Before finishing, check `podman ps -a --filter label=crew=<crew>` shows nothing you started.
 
 **NEVER PRUNE.** No `podman` or `docker` `system prune`, `volume prune`, `image prune`, `container prune`,
 `network prune` or `builder prune`, and no removal by "unused", `--all` or a wide filter. This machine hosts
 unrelated projects, and a prune deletes their data with no undo. Remove only the items you created, by name or by
-the `crew=boilerplate` label. Anything else needs the user's yes for that exact item.
+the `crew=<crew>` label. Anything else needs the user's yes for that exact item.
 
 ## The gate
 
