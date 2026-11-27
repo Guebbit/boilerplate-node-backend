@@ -123,8 +123,8 @@ invalidate the claim — and some of them are **supposed** to break:
   The seed harness (`scenarios/`) and the operator scripts (`scripts/ops`, `scripts/db`) are swept
   the same way, so a strip of `access` or `account` leaves nothing that cannot run.
 - **The shared authorization files lose the module's keys.** `shared/rules/authorization-roles.yaml` drops
-  the grants, and `shared/cases/authorization.cases.yaml` drops every case about a subject only that
-  module declared.
+  the grants and the comment above each, and `shared/cases/authorization.cases.yaml` drops every
+  case about a subject only that module declared.
 - **The alert rules on the module's own metrics go**, with their `promtool` cases
   (`docker/observability/prometheus.alert-rules*.yaml`). A metric is the module's when only its
   folder registers it.

@@ -61,14 +61,22 @@ export const readRemovedAuthorization = (
 const NAME_LINE = /^\s*-\s+([\w.:-]+)\s*$/;
 
 /**
- * Drop each removed set's list item from `shared/rules/authorization-roles.yaml`; a role left with no
- * set at all keeps an explicit empty list so the file still parses.
+ * Drop each removed set's list item, and the comment lines directly above it, from
+ * `shared/rules/authorization-roles.yaml`; a role left with no set at all keeps an explicit empty
+ * list so the file still parses.
  */
 export const stripRoleGrants = (repoRoot: string, removed: RemovedAuthorization): RemovalNote => {
     const file = path.join(repoRoot, 'shared', 'rules', 'authorization-roles.yaml');
-    const lines = readFileSync(file, 'utf8')
-        .split('\n')
-        .filter((line) => !removed.sets.has(NAME_LINE.exec(line)?.[1] ?? ''));
+    const lines: string[] = [];
+    for (const line of readFileSync(file, 'utf8').split('\n')) {
+        if (!removed.sets.has(NAME_LINE.exec(line)?.[1] ?? '')) {
+            lines.push(line);
+            continue;
+        }
+        // The note above a set is about that set: it goes too.
+        // A blank line ends it, so a section comment stays.
+        while (/^\s*#/.test(lines.at(-1) ?? '')) lines.pop();
+    }
 
     const out = lines.map((line, index) => {
         const emptied = /^\s*sets:(?: &\w+)?\s*$/.exec(line);
