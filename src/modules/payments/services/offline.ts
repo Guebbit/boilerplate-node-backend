@@ -25,6 +25,7 @@ import { paymentsAuditActions } from '../audit';
 import { paymentsAnalyticsEvents } from '../analytics';
 import type { PaymentDocument } from '../model';
 import { PaymentInFlightError } from '../providers';
+import { isLateTransfer } from '../domain';
 import { cancelOpenIntent } from './intent';
 import { settlePayment, settlementResponse } from './settlement';
 import { notPayable, orderNotFound } from './errors';
@@ -69,10 +70,7 @@ export const recordOfflinePayment = async (
      * (`canceled`, reference kept), the money is real, and the order can no longer take it. It is
      * recorded onto that payment and owed straight back, instead of refused and left unrecorded.
      */
-    const lateTransfer =
-        existing?.status === 'canceled' &&
-        existing.transferReference !== undefined &&
-        !isPayable(order.status);
+    const lateTransfer = existing ? isLateTransfer(existing, isPayable(order.status)) : false;
     /**
      * Asked of the order lifecycle rather than compared against a literal here, so this
      * module cannot drift from the owner of the rule.

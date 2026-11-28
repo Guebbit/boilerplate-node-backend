@@ -187,7 +187,8 @@ describe('POST /payments', () => {
             refund: false,
             settleRefundByHand: [],
             cancelRefund: [],
-            syncRefunds: false
+            syncRefunds: false,
+            recordLateTransfer: false
         });
     });
 
@@ -272,7 +273,8 @@ describe('POST /payments/{id}/confirm', () => {
             refund: false,
             settleRefundByHand: [],
             cancelRefund: [],
-            syncRefunds: false
+            syncRefunds: false,
+            recordLateTransfer: false
         });
     });
 
@@ -821,7 +823,8 @@ describe('POST /payments/{id}/refunds — the operator', () => {
             refund: false,
             settleRefundByHand: [],
             cancelRefund: [],
-            syncRefunds: true
+            syncRefunds: true,
+            recordLateTransfer: false
         });
     });
 
@@ -1412,7 +1415,8 @@ describe('POST /orders/{id}/payments', () => {
             refund: true,
             settleRefundByHand: [],
             cancelRefund: [],
-            syncRefunds: false
+            syncRefunds: false,
+            recordLateTransfer: false
         });
     });
 

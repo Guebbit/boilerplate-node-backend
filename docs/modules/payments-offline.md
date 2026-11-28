@@ -35,7 +35,8 @@ writes the row directly and calls `settlePayment`.
 The amount is always the order's own total; a partial or over-payment is out of scope, handled by
 hand and off-system. Recording is refused with `PAYMENT_ORDER_NOT_PAYABLE` once the order is no
 longer `pending` (including a second attempt at the same order), except a late transfer on a
-canceled order, which is recorded and owed back, and with `PAYMENT_IN_FLIGHT` while
+canceled order, which is recorded and owed back (offered on the payment as
+`actions.recordLateTransfer`, not on the order's `recordPayment`), and with `PAYMENT_IN_FLIGHT` while
 a card charge on the same order is still `requires_action` or `processing` — the provider could
 still land that charge on its own, and recording money too would risk charging twice. A card
 attempt that never got that far (`requires_confirmation`, `declined`) is simply overwritten: the row
@@ -166,6 +167,8 @@ flowchart LR
   that payment. The order cannot be paid any more, so the settlement owes the money straight back:
   the payment reads `succeeded`, its refund record stays open (a hand-paid refund is returned by
   the operator, off-system, and marked done), and the order stays cancelled with no stock touched.
+  The order's `actions.recordPayment` stays false here, because `orders` cannot see its payment:
+  the button is the payment's `actions.recordLateTransfer`.
 - **A malformed and an unmatched reference answer the same empty list.** The filter reads the code
   in its canonical form first (spacing and case tolerated), and a code that is not a valid RF
   reference never reaches the database. Distinguishing the two would tell a guesser which half of

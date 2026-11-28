@@ -90,7 +90,9 @@ const withoutCancelOnceShipped = <T extends { cancel: boolean }>(
 
 /**
  * The operator's "record a payment by hand" button: offered while the order can still reach
- * `paid` and the caller holds the key the offline route asks for.
+ * `paid` and the caller holds the key the offline route asks for. A late transfer on a canceled
+ * order is not here: `orders` cannot see the payment, so that door's flag is
+ * `PaymentActions.recordLateTransfer`.
  *
  * @param status - the order's current status
  * @param authContext - the caller, or `undefined` for no request behind this read

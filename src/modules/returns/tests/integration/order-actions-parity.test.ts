@@ -14,6 +14,9 @@
  * keeps its button (the order's lines are frozen) and a second withdrawal answers 409
  * `RETURN_NOTHING_TO_CANCEL`.
  *
+ * Known edge, not swept: the canceled order with a late transfer is the payment's flag, proven in
+ * `payments/tests/integration/transfer.test.ts`.
+ *
  * @see docs/modules/returns.md#the-withdrawal-button
  */
 import { setupTestDb } from '@tests/setup-test-db';

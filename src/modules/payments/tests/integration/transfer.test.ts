@@ -291,6 +291,55 @@ describe('a transfer that lands after its order was canceled', () => {
         expect(await orderStatusOf(String(order._id))).toBe('canceled');
     });
 
+    it('offers the late transfer to an operator on the payment, and the door accepts it', async () => {
+        const user = await createUser();
+        const { order } = await transferOrder({ user });
+        const id = String(order._id);
+        await lapse(id);
+
+        const offered = (caller: ReturnType<typeof asAdmin>) =>
+            paymentService
+                .listForOrder(id, caller)
+                .then((listed) => asSuccess(listed).data.items[0].actions.recordLateTransfer);
+        // `transferOrder` hands back the `pending` document: read the canceled order again.
+        const canceled = await orderService.getById(id);
+        if (!canceled) throw new Error('the canceled order vanished');
+        const orderActions = await orderService.withActions(canceled, asAdmin());
+
+        expect(await offered(asAdmin())).toBe(true);
+        // The split: the order cannot see its payment, so its own flag stays false.
+        expect(orderActions.actions.recordPayment).toBe(false);
+        expect(await offered(asCustomer(user.id))).toBe(false);
+
+        const recorded = await paymentService.recordOfflinePayment(
+            id,
+            { method: 'bank_transfer', reference: 'late statement line' },
+            callerContextAs('admin')
+        );
+
+        expect(recorded.success).toBe(true);
+        expect(await offered(asAdmin())).toBe(false);
+    });
+
+    it('is not offered when the canceled order was paid for by card', async () => {
+        const user = await createUser();
+        const order = await createOrder(user, [toOrderItem(await createProduct(), 1)]);
+        const id = String(order._id);
+        await paymentService.createIntent(id, asCustomer(user.id));
+        await orderService.cancelOnRequestById(id, asCustomer(user.id), {}, testCallerContext);
+        await settleOutboxNudges();
+
+        const listed = await paymentService.listForOrder(id, asAdmin());
+        const recorded = await paymentService.recordOfflinePayment(
+            id,
+            { method: 'bank_transfer' },
+            callerContextAs('admin')
+        );
+
+        expect(asSuccess(listed).data.items[0].actions.recordLateTransfer).toBe(false);
+        expect(asReject(recorded).status).toBe(409);
+    });
+
     it('is refused when the order was canceled but no transfer payment was ever opened for it', async () => {
         const user = await createUser();
         const order = await createOrder(user, [toOrderItem(await createProduct(), 1)], {

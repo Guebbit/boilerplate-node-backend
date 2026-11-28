@@ -96,6 +96,20 @@ export const isOpenTransfer = (payment: {
     payment.status === 'requires_action' &&
     payment.transferReference !== undefined;
 
+/**
+ * Whether money arriving now is a late transfer: the cancel closed the order's transfer payment
+ * (`canceled`, reference kept) and the order can no longer be paid. The money is recorded onto
+ * that payment and owed straight back. The domain may not import `orders`, so the caller passes
+ * `orders`' own `isPayable` answer.
+ * @param payment - anything carrying the payment's `status` and `transferReference`
+ * @param orderPayable - `isPayable(order.status)`, asked of `@modules/orders`
+ */
+export const isLateTransfer = (
+    payment: { status: PaymentStatus; transferReference?: string },
+    orderPayable: boolean
+): boolean =>
+    payment.status === 'canceled' && payment.transferReference !== undefined && !orderPayable;
+
 /** The only status money can come back from: it has to have arrived first. */
 export const REFUNDABLE_PAYMENT_STATUS: PaymentStatus = 'succeeded';
 

@@ -18,6 +18,7 @@ export {
     MANUAL_PROVIDER,
     isHandRecorded,
     isOpenTransfer,
+    isLateTransfer,
     OPEN_REFUND_STATUSES,
     isOpenRefund,
     mayBeCanceled,

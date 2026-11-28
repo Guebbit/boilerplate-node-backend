@@ -176,7 +176,8 @@ describe('listPayments rows carry the actions of the caller', () => {
             refund: true,
             settleRefundByHand: [],
             cancelRefund: [],
-            syncRefunds: true
+            syncRefunds: true,
+            recordLateTransfer: false
         });
         expect(actionsOf(declined)).toEqual({
             pay: false,
@@ -184,7 +185,8 @@ describe('listPayments rows carry the actions of the caller', () => {
             refund: false,
             settleRefundByHand: [],
             cancelRefund: [],
-            syncRefunds: false
+            syncRefunds: false,
+            recordLateTransfer: false
         });
         expect(actionsOf(returned)).toEqual({
             pay: false,
@@ -192,7 +194,8 @@ describe('listPayments rows carry the actions of the caller', () => {
             refund: false,
             settleRefundByHand: [],
             cancelRefund: [],
-            syncRefunds: true
+            syncRefunds: true,
+            recordLateTransfer: false
         });
         // Only the pending record of a hand-paid payment is the operator's to mark returned.
         const storedPayment = await paymentModel.findById(idOf(byHand));
@@ -203,7 +206,8 @@ describe('listPayments rows carry the actions of the caller', () => {
             refund: true,
             settleRefundByHand: [String(stored._id)],
             cancelRefund: [String(stored._id)],
-            syncRefunds: false
+            syncRefunds: false,
+            recordLateTransfer: false
         });
     });
 });

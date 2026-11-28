@@ -2764,6 +2764,8 @@ components:
                         caller: an operator recording money that arrived another way. True while
                         the order is still awaiting payment and the caller holds the key that records
                         one. A buyer's own step is `pay`; a buyer who is staff may also record.
+                        False on a canceled order even when a late bank transfer may still be recorded
+                        on it. That case is the payment's flag, `PaymentActions.recordLateTransfer`.
                 process:
                     type: boolean
                     description: >-

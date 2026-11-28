@@ -24,6 +24,7 @@ import {
     REFUNDABLE_PAYMENT_STATUS,
     hasOpenChargeback,
     isHandRecorded,
+    isLateTransfer,
     isOpenTransfer,
     mayBeSettledByHand,
     mayBeCanceled
@@ -247,8 +248,8 @@ const cancelableRefunds = (payment: PaymentDocument, authContext?: AuthContext):
 /**
  * What this caller may do to a payment, as the contract's `PaymentActions`.
  *
- * @param order - its order, for `pay`; absent where the payment cannot be payable (a `succeeded`
- *   one, a list row)
+ * @param order - its order, for `pay` and `recordLateTransfer`; absent where the payment cannot be
+ *   payable (a `succeeded` one, a list row)
  * @param authContext - the caller
  * @returns the serialized payment carrying its `actions`
  */
@@ -272,7 +273,16 @@ export const withActions = (
             !hasOpenChargeback(payment),
         settleRefundByHand: settleableByHand(payment, authContext),
         cancelRefund: cancelableRefunds(payment, authContext),
-        syncRefunds: maySyncRefunds(payment, authContext)
+        syncRefunds: maySyncRefunds(payment, authContext),
+        /**
+         * The by-hand recording of a late transfer: the same `isLateTransfer` the door asks, and the
+         * door's key. False on a list row, where no order is read (like `pay`).
+         */
+        recordLateTransfer:
+            order !== undefined &&
+            isLateTransfer(payment, isPayable(order.status)) &&
+            authContext !== undefined &&
+            holds(callerForSubject(authContext, 'Payment'), 'create', 'Payment')
     }
 });
 

@@ -597,7 +597,10 @@ paths:
                 A transfer that arrives after its order was canceled is recorded too, onto the
                 payment the cancel closed: the money is real, the order cannot be paid any more, so
                 it answers 200 with the payment `succeeded` and a refund record left open (a hand-paid
-                refund is returned by the operator, off-system, and then marked done).
+                refund is returned by the operator, off-system, and then marked done). A client
+                offers this from the payment's `actions.recordLateTransfer`
+                (`GET /orders/{id}/payments`). The order's `actions.recordPayment` covers only a
+                `pending` order.
 
                 Requires a session that has re-proved itself within the last few minutes — a
                 valid-but-stale token answers 401 with `errors[].code` `REAUTH_REQUIRED`, and the
@@ -1496,7 +1499,7 @@ components:
         PaymentActions:
             type: object
             additionalProperties: false
-            required: [pay, sync, refund, settleRefundByHand, cancelRefund, syncRefunds]
+            required: [pay, sync, refund, settleRefundByHand, cancelRefund, syncRefunds, recordLateTransfer]
             description: >-
                 What the requesting caller may do to this payment. Money is this module's to answer
                 for; the order's own moves are on `Order.actions`, and a client that needs both
@@ -1563,6 +1566,14 @@ components:
                         holds `create:Refund`, the payment is `succeeded` and went through a
                         provider that can be asked. It re-reads the provider's refunds, which is
                         how a refund made in the provider's dashboard that the app missed gets recorded.
+                recordLateTransfer:
+                    type: boolean
+                    description: >-
+                        Whether `POST /orders/{id}/payments` would record a late transfer on this payment: the
+                        order was canceled with this bank-transfer payment closed, the order can no longer be
+                        paid, and the caller holds `create:Payment`. The money is recorded and owed straight
+                        back. `Order.actions.recordPayment` is false here, because the order cannot see its
+                        payment. False on a list row (`GET /payments`), where no order is read.
 
         PaymentWebhookEvent:
             type: object
