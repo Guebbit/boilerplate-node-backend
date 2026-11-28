@@ -12,7 +12,7 @@ import { cookieHeader, setCookie } from '@tests/cookies';
 import { createUser, PLAIN_PASSWORD, userRepository } from '@modules/users/tests/factories';
 import { accountUserService } from '@modules/users/friends/account';
 import { registerOAuthProvider } from '../../oauth/providers';
-import { fakeOAuthProvider } from '@scenarios/support/doubles/oauth-fake';
+import { fakeOAuthProvider } from '@scenarios/support/doubles/account/oauth-fake';
 import { DELETION_RESTORE_TOKEN_TYPE } from '../../token-types';
 import { plantToken, sessionRowsOf } from '../factories';
 import { withoutInstance } from '@tests/problem';

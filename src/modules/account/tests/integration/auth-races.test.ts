@@ -33,7 +33,7 @@ import { RACE_SIZE, countStatus, expectNoServerErrors, raceN } from '@tests/race
 import { withReloadedRateLimits } from '@tests/rate-limit-harness';
 import { cookieHeader, setCookie } from '@tests/cookies';
 import { registerOAuthProvider } from '../../oauth/providers';
-import { fakeOAuthProvider } from '@scenarios/support/doubles/oauth-fake';
+import { fakeOAuthProvider } from '@scenarios/support/doubles/account/oauth-fake';
 import { plantToken, sessionHashesOf, sessionRowsOf, tokenTypesOf } from '../factories';
 
 setupTestDb();

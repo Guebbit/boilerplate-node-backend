@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
     DOUBLES_REGISTRY,
     FIXTURE_REGISTRY,
+    DEVELOPMENT_DOUBLES_REGISTRY,
     LEVERS_REGISTRY,
     SCENARIO_REGISTRY,
     renderScenarioRegistries,
@@ -87,6 +88,23 @@ describe('scenario registries', () => {
         expect(text).toContain('= [paymentsDouble];');
     });
 
+    it('puts a folder that exports `registerDevelopmentDouble` in the development list only', async () => {
+        write(
+            'scenarios/support/doubles/account/development.ts',
+            'export const registerDevelopmentDouble = () => {};\n'
+        );
+
+        const development = await rendered(DEVELOPMENT_DOUBLES_REGISTRY);
+        const doubles = await rendered(DOUBLES_REGISTRY);
+
+        expect(development).toContain(
+            "import { registerDevelopmentDouble as accountDouble } from './account/development';"
+        );
+        expect(development).toContain('= [accountDouble];');
+        expect(development).not.toContain('payments');
+        expect(doubles).not.toContain('account');
+    });
+
     it('mounts the `installLever` of each doubles folder that has a levers file', async () => {
         const text = await rendered(LEVERS_REGISTRY);
 
@@ -137,6 +155,7 @@ describe('scenario registries', () => {
             FIXTURE_REGISTRY,
             SCENARIO_REGISTRY,
             DOUBLES_REGISTRY,
+            DEVELOPMENT_DOUBLES_REGISTRY,
             LEVERS_REGISTRY
         ]);
 
@@ -144,6 +163,7 @@ describe('scenario registries', () => {
             FIXTURE_REGISTRY,
             SCENARIO_REGISTRY,
             DOUBLES_REGISTRY,
+            DEVELOPMENT_DOUBLES_REGISTRY,
             LEVERS_REGISTRY
         ]);
 
