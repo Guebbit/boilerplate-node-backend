@@ -101,7 +101,6 @@ flowchart TD
     invoicing --> payments
     invoicing --> shop
     invoicing --> site
-    notes --> users
     notifications --> access
     notifications --> tasks
     notifications --> users
@@ -160,8 +159,8 @@ flowchart TD
     classDef isolated fill:#f4f4f5,stroke:#a1a1aa,color:#52525b,stroke-dasharray:4 3;
     class cart,orders,products core;
     class addresses,delivery,inventory,invoicing,notifications,payments,returns,shop,shop_tasks,stats,stock_alerts,wishlist supporting;
-    class access,account,api_keys,audit_logs,notes,observability,site,sitemap,tasks,users,webhooks,zammad generic;
-    class analytics,antibot,locales isolated;
+    class access,account,api_keys,audit_logs,observability,site,sitemap,tasks,users,webhooks,zammad generic;
+    class analytics,antibot,locales,notes isolated;
 ```
 
 |                 | Reaches                                                                                                            | Reached by                                                                                   |
@@ -170,8 +169,8 @@ flowchart TD
 | `shop-tasks`    | cart, delivery, inventory, notifications, orders, payments, products, returns, shop, stock-alerts, tasks, wishlist | —                                                                                            |
 | `shop`          | site                                                                                                               | cart, delivery, inventory, invoicing, orders, payments, products, returns, shop-tasks, stats |
 | `cart`          | addresses, delivery, inventory, orders, payments, products, shop, users                                            | shop-tasks, wishlist                                                                         |
-| `users`         | access                                                                                                             | account, api-keys, cart, notes, notifications, orders, stock-alerts, tasks, zammad           |
 | `products`      | shop                                                                                                               | cart, delivery, inventory, orders, shop-tasks, sitemap, stock-alerts, wishlist               |
+| `users`         | access                                                                                                             | account, api-keys, cart, notifications, orders, stock-alerts, tasks, zammad                  |
 | `inventory`     | products, shop                                                                                                     | cart, delivery, orders, returns, shop-tasks, stock-alerts                                    |
 | `access`        | —                                                                                                                  | account, api-keys, audit-logs, notifications, orders, tasks, users                           |
 | `delivery`      | inventory, orders, products, shop                                                                                  | cart, returns, shop-tasks                                                                    |
@@ -189,13 +188,13 @@ flowchart TD
 | `zammad`        | account, tasks, users                                                                                              | —                                                                                            |
 | `audit-logs`    | access                                                                                                             | observability                                                                                |
 | `addresses`     | —                                                                                                                  | cart                                                                                         |
-| `notes`         | users                                                                                                              | —                                                                                            |
 | `observability` | audit-logs                                                                                                         | —                                                                                            |
 | `sitemap`       | products                                                                                                           | —                                                                                            |
 | `webhooks`      | —                                                                                                                  | notifications                                                                                |
 | `analytics`     | —                                                                                                                  | —                                                                                            |
 | `antibot`       | —                                                                                                                  | —                                                                                            |
 | `locales`       | —                                                                                                                  | —                                                                                            |
+| `notes`         | —                                                                                                                  | —                                                                                            |
 
 <!-- module-graph:end -->
 
@@ -255,7 +254,7 @@ Ships with every deployment, whatever the project becomes.
 - [`api-keys`](./api-keys.md) — Long-lived programmatic credentials, scoped to the same permission model a session uses.
 - [`audit-logs`](./audit-logs.md) — Owns the audit trail; the read endpoint is its own, the platform operator's view lives in observability.
 - [`locales`](./locales.md) — Language discovery and the API's own message dictionary.
-- [`notes`](./notes.md) — The module to copy when starting a new domain: a small note with a draft, published, archived life. Delete it once you have your own.
+- [`notes`](./notes.md) — The module to copy when starting a new domain, and the anchor of the core tests: a small note with a draft, published, archived life. It SHOULD stay standalone (no dependency either way) and SHOULD NOT change shape lightly.
 - [`observability`](./observability.md) — Health, metrics, the platform operator's audit read and the SSE stream.
 - [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes and invoices and order mails print.
 - [`users`](./users.md) — Admin-side user management; the self-service half is account. Deeper: [Sibling doors and erasure](./users-siblings-and-erasure.md).

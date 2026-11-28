@@ -2,13 +2,16 @@
  * @module
  * In any module: the manifest below is everything this module asks the application to do for it.
  * Each optional capability is one entry here plus its own files, and each can be deleted alone.
- * Here: a small note with an owner and a draft, published, archived life. Its only job is to be
- * copied when you start a new domain, and deleted once you have your own. It depends on `users`
- * (through its barrel) for the owner's name, and nothing depends on it.
+ * Here: a small note with an owner and a draft, published, archived life. It is the module to
+ * copy when you start a new domain, and the anchor of the core tests.
+ *
+ * It SHOULD stay standalone: it depends on no module, and no module depends on it. Its shape
+ * SHOULD NOT change lightly, because the copies and the tests rest on it. Nothing enforces this;
+ * it is a strong alert, not a rule.
  *
  * Capability       Files                                      Manifest entry
  * ---------------  -----------------------------------------  ---------------------------
- * events + mail    ./events.ts, ./services/notify.ts, ./emails.ts, ./templates  subscribe
+ * events           ./events.ts                                  (emitted by ./services/transition.ts)
  * rate limits      ./rate-limits.ts                             rateLimits
  * webhook          ./events.ts, the webhooks catalogue          publicEvents
  * translations     (the repository's `translatable`)            translatables
@@ -28,11 +31,10 @@
 
 import path from 'node:path';
 import type { AppModule, PublicEventTarget } from '@kernel/registry';
-import { onDomainEvent, type DomainEventMap } from '@kernel/events';
+import type { DomainEventMap } from '@kernel/events';
 import { notesConfig } from './config';
 import { NOTE_IMAGE_COLLECTION } from './services/cover';
 import { NOTE_PUBLISHED } from './events';
-import { mailOwnerOfPublished } from './services/notify';
 import { collectPersonalData, eraseForUser } from './services/personal-data';
 import { notesRateLimits } from './rate-limits';
 import { noteTranslationFieldRules } from './model';
@@ -59,10 +61,6 @@ export default {
     config: [notesConfig.slice],
     rateLimits: notesRateLimits,
     publicEvents,
-    // Attached once at boot, after every module is known, not at import time.
-    subscribe: () => {
-        onDomainEvent(NOTE_PUBLISHED, mailOwnerOfPublished);
-    },
     // Where the image pipeline writes a finished digest back, keyed by the job's `collection`.
     imageTargets: { [NOTE_IMAGE_COLLECTION]: { writeback: noteRepository.writebackImage } },
     // `title` is the default-language column; other languages live in `locales`' own rows.
@@ -82,6 +80,5 @@ export default {
             erase: ({ userId }, session) => eraseForUser(userId, session)
         }
     ],
-    locales: path.join(__dirname, 'locales'),
-    templates: path.join(__dirname, 'templates')
+    locales: path.join(__dirname, 'locales')
 } satisfies AppModule;

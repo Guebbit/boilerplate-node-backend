@@ -122,9 +122,9 @@ Once `demo:remove` leaves you with a green `npm run complete`,
 the remaining `core` modules are what every deployment of this boilerplate keeps, whatever it
 becomes next.
 
-**The module to copy is `notes`.** It is written for exactly that: it has its own group, so the
-strip leaves it, it depends only on `users`, and it carries every common capability, each in its own
-files. It is only an example, so delete it once you have your own domain. Do not start from a shop
+**The module to copy is `notes`.** It is written for exactly that: it is in group `core`, so the
+strip leaves it, it depends on no module and sends no mail, and it carries the common capabilities, each in its own
+files. It is also the anchor of the core tests, so it SHOULD stay standalone and keep its shape. Do not start from a shop
 module: the strip deletes it, and its dependencies with it.
 
 **Or let the scaffolder start it for you.** `npm run scaffold:module -- <name>` writes a working

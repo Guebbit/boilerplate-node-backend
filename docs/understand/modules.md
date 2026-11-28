@@ -137,8 +137,9 @@ at all, and the templates interpolate rather than translate.
 
 ## The module template
 
-`src/modules/notes` is this template in code: the module to copy when you start a new domain, and
-to delete once you have your own. It is also a real `core` module with [its own page](../modules/notes.md), so
+`src/modules/notes` is this template in code: the module to copy when you start a new domain, and the
+anchor of the core tests, so it SHOULD stay standalone (no module depends on it, it depends on none)
+and its shape SHOULD NOT change lightly. It is also a real `core` module with [its own page](../modules/notes.md), so
 `npm run demo:remove` leaves it standing unless `--modules notes` names it.
 
 ### Standards the template carries

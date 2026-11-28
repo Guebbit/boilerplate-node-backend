@@ -14,18 +14,12 @@ import { revisionPlugin } from '@infrastructure/persistence/revision-plugin';
 import { applySerialization } from '@infrastructure/persistence/serialize';
 
 /**
- * What the contract's `Note` is minus what only the presenter can fill (`ownerName`, read from
- * `users`) — the shape every repository read answers with.
- */
-export type NoteRow = Omit<Note, 'ownerName'>;
-
-/**
  * Mongoose document type for notes. Overrides the generated type's `id` and its string dates
  * (Mongoose holds native ones; the JSON response turns them back into ISO strings), and carries
  * the owner as the ObjectId the collection stores.
  */
 export interface NoteDocument
-    extends Omit<NoteRow, 'id' | 'userId' | 'publishedAt' | 'createdAt' | 'updatedAt'>, Document {
+    extends Omit<Note, 'id' | 'userId' | 'publishedAt' | 'createdAt' | 'updatedAt'>, Document {
     userId: Types.ObjectId;
     publishedAt?: Date;
     createdAt?: Date;

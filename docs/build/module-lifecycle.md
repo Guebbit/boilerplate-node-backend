@@ -91,9 +91,8 @@ owns; [Contract Ownership & Fragmentation](contract-fragmentation.md) is what re
 
 ::: tip The module to copy is `notes`
 Start from `src/modules/notes` ([the module template](../understand/modules.md#the-module-template)), not from
-a shop module. It is `group: core` (`npm run demo:remove` leaves it; `--modules notes` deletes it once you
-have your own), and it depends only on `users`. It carries a public route above a gate, guarded writes with an own-rows rule and a staff one, a
-status lifecycle, a rate-limit budget, locales, a mail template, a personal-data section with an
+a shop module. It is `group: core` (`npm run demo:remove` leaves it; `--modules notes` deletes it), and it depends on no module and sends no mail. It is also the anchor of the core tests, so it SHOULD stay standalone and keep its shape. It carries a public route above a gate, guarded writes with an own-rows rule and a staff one, a
+status lifecycle, a rate-limit budget, locales, a personal-data section with an
 export and an erasure, an audit vocabulary and a contract slice, and it shows each optional
 capability in its own files, and [its page](../modules/notes.md) says what it does. A copy of a shop module starts life with a dependency on the shop that the
 core may not have.

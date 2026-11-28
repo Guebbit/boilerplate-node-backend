@@ -5,13 +5,13 @@
  * announced exactly once, and the body ceiling comes from the environment.
  */
 
+import { Types } from 'mongoose';
 import { setupTestDb } from '@tests/setup-test-db';
 import { withEnvironmentOverrides } from '@tests/environment';
 import { observePort } from '@tests/ports';
 import { asReject, asSuccess } from '@tests/response';
 import { callerContextAs, testCallerContext } from '@tests/callers';
 import { MISSING_ID } from '@tests/ids';
-import { createUser } from '@modules/users/tests/factories';
 import { markDomainEventsWired, onDomainEvent, resetDomainEvents } from '@kernel/events';
 import { outboxEventModel, settleOutboxNudges } from '@kernel/outbox';
 import { NoteStatus } from '@types';
@@ -43,24 +43,24 @@ afterEach(() => {
     jest.clearAllMocks();
 });
 
-/** A signed-in customer with a real account row, so the owner's name can be read back. */
-const aCustomer = async (username = 'ada') => {
-    const user = await createUser({ username, email: `${username}@example.com` });
+/** A person who owns notes: only an id, since the module reads nobody else's data. */
+const aPerson = () => ({ id: new Types.ObjectId().toHexString() });
+
+/** A signed-in customer. */
+const aCustomer = () => {
+    const user = aPerson();
     return { user, context: callerContextAs('editor', user.id) };
 };
 
 /** An administrator, who holds every `notes.*` key. */
-const anAdmin = async () => {
-    const user = await createUser({ username: 'root', email: 'root@example.com' });
+const anAdmin = () => {
+    const user = aPerson();
     return { user, context: callerContextAs('admin', user.id) };
 };
 
-/** A second administrator, holding the role in the database as the rank rule reads it. */
-const anotherAdmin = () => createUser({ username: 'peer', email: 'peer@example.com' }, 'admin');
-
 describe('create', () => {
-    it('writes a trimmed draft owned by the caller, and names the owner', async () => {
-        const { user, context } = await aCustomer();
+    it('writes a trimmed draft owned by the caller', async () => {
+        const { user, context } = aCustomer();
 
         const created = asSuccess(
             await noteService.create({ title: '  A title ', body: ' A body ' }, context)
@@ -71,8 +71,7 @@ describe('create', () => {
             title: 'A title',
             body: 'A body',
             status: NoteStatus.draft,
-            userId: user.id,
-            ownerName: 'ada'
+            userId: user.id
         });
         expect(created.data.publishedAt).toBeUndefined();
     });
@@ -87,7 +86,7 @@ describe('create', () => {
     });
 
     it('refuses a body over the deployment’s ceiling, and writes nothing', async () => {
-        const { context } = await aCustomer();
+        const { context } = aCustomer();
 
         await withEnvironmentOverrides({ NODE_NOTE_BODY_MAX_LENGTH: '5' }, async () => {
             const refused = asReject(
@@ -100,7 +99,7 @@ describe('create', () => {
     });
 
     it('accepts a body exactly at the ceiling', async () => {
-        const { context } = await aCustomer();
+        const { context } = aCustomer();
 
         await withEnvironmentOverrides({ NODE_NOTE_BODY_MAX_LENGTH: '5' }, async () => {
             asSuccess(await noteService.create({ title: 'T', body: '12345' }, context));
@@ -108,7 +107,7 @@ describe('create', () => {
     });
 
     it('audits the creation against the new note', async () => {
-        const { context } = await aCustomer();
+        const { context } = aCustomer();
         const auditSpy = observePort(auditPort.emitAuditEvent);
 
         const created = asSuccess(await noteService.create({ title: 'T', body: 'B' }, context));
@@ -124,7 +123,7 @@ describe('create', () => {
 
 describe('who may read what', () => {
     it('lets an owner read their own draft', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const mine = await createNote({ userId: user.id });
 
         expect(await noteService.getById(String(mine._id), context)).toMatchObject({
@@ -133,25 +132,25 @@ describe('who may read what', () => {
     });
 
     it('answers null, never a refusal, for someone else’s note', async () => {
-        const { user } = await aCustomer('ada');
-        const { context: other } = await aCustomer('grace');
+        const { user } = aCustomer();
+        const { context: other } = aCustomer();
         const mine = await createNote({ userId: user.id });
 
         expect(await noteService.getById(String(mine._id), other)).toBeNull();
     });
 
     it('lets a caller holding display:Note read anyone’s', async () => {
-        const { user } = await aCustomer();
-        const { context: admin } = await anAdmin();
-        const theirs = await createNote({ userId: user.id });
+        const { user } = aCustomer();
+        const { context: admin } = anAdmin();
+        const theirs = await createNote({ userId: user.id, title: 'Theirs' });
 
         expect(await noteService.getById(String(theirs._id), admin)).toMatchObject({
-            ownerName: 'ada'
+            title: 'Theirs'
         });
     });
 
     it('answers null for an id nothing holds', async () => {
-        const { context } = await aCustomer();
+        const { context } = aCustomer();
 
         expect(await noteService.getById(MISSING_ID, context)).toBeNull();
     });
@@ -159,8 +158,8 @@ describe('who may read what', () => {
 
 describe('getById on a published note', () => {
     it('reads it for anyone, a stranger and an anonymous caller included', async () => {
-        const { user } = await aCustomer();
-        const { context: stranger } = await aCustomer('grace');
+        const { user } = aCustomer();
+        const { context: stranger } = aCustomer();
         const published = await createNote({ userId: user.id, status: NoteStatus.published });
 
         expect(await noteService.getById(String(published._id), stranger)).toMatchObject({
@@ -174,7 +173,7 @@ describe('getById on a published note', () => {
     it.each([NoteStatus.draft, NoteStatus.archived])(
         'answers null for a stranger asking about a %s one, the same as a missing id',
         async (status) => {
-            const { user } = await aCustomer();
+            const { user } = aCustomer();
             const hidden = await createNote({ userId: user.id, status });
 
             expect(await noteService.getById(String(hidden._id), testCallerContext)).toBeNull();
@@ -185,8 +184,8 @@ describe('getById on a published note', () => {
 
 describe('search', () => {
     it('lists only the caller’s own notes', async () => {
-        const { user, context } = await aCustomer('ada');
-        const { user: other } = await aCustomer('grace');
+        const { user, context } = aCustomer();
+        const { user: other } = aCustomer();
         await createNote({ userId: user.id, title: 'Mine' });
         await createNote({ userId: other.id, title: 'Theirs' });
 
@@ -196,23 +195,23 @@ describe('search', () => {
         expect(meta.totalItems).toBe(1);
     });
 
-    it('lists everyone’s for a caller holding display:Note, each with its own owner name', async () => {
-        const { user } = await aCustomer('ada');
-        const { user: other } = await aCustomer('grace');
-        const { context: admin } = await anAdmin();
+    it('lists everyone’s for a caller holding display:Note', async () => {
+        const { user } = aCustomer();
+        const { user: other } = aCustomer();
+        const { context: admin } = anAdmin();
         await createNote({ userId: user.id, title: 'One' });
         await createNote({ userId: other.id, title: 'Two' });
 
         const { items } = await noteService.search({ sort: ['title'] }, admin);
 
-        expect(items.map((item) => [item.title, item.ownerName])).toEqual([
-            ['One', 'ada'],
-            ['Two', 'grace']
+        expect(items.map((item) => [item.title, item.userId])).toEqual([
+            ['One', user.id],
+            ['Two', other.id]
         ]);
     });
 
     it('narrows by status', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         await createNote({ userId: user.id, title: 'Draft one' });
         await createNote({ userId: user.id, title: 'Out', status: NoteStatus.published });
 
@@ -222,7 +221,7 @@ describe('search', () => {
     });
 
     it('finds by text in the title or the body', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         await createNote({ userId: user.id, title: 'Puppies', body: 'x' });
         await createNote({ userId: user.id, title: 'Kittens', body: 'about puppies too' });
         await createNote({ userId: user.id, title: 'Birds', body: 'y' });
@@ -233,7 +232,7 @@ describe('search', () => {
     });
 
     it('lists nothing for a caller who holds no notes key at all', async () => {
-        const { user } = await aCustomer();
+        const { user } = aCustomer();
         await createNote({ userId: user.id });
 
         const { items } = await noteService.search({}, testCallerContext);
@@ -245,7 +244,7 @@ describe('search', () => {
 describe('updateById', () => {
     it('audits which text fields moved, by name only', async () => {
         const auditSpy = observePort(auditPort.emitAuditEvent);
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const mine = await createNote({ userId: user.id, title: 'Old', body: 'Same' });
 
         await noteService.updateById(String(mine._id), { title: ' New ', body: 'Same' }, context);
@@ -257,7 +256,7 @@ describe('updateById', () => {
     });
 
     it('edits the caller’s own note and trims what it writes', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const mine = await createNote({ userId: user.id });
 
         const saved = asSuccess(
@@ -276,8 +275,8 @@ describe('updateById', () => {
     });
 
     it('answers 404 for someone else’s note, and leaves it untouched', async () => {
-        const { user } = await aCustomer('ada');
-        const { context: other } = await aCustomer('grace');
+        const { user } = aCustomer();
+        const { context: other } = aCustomer();
         const theirs = await createNote({ userId: user.id, title: 'Theirs' });
 
         const refused = asReject(
@@ -289,8 +288,8 @@ describe('updateById', () => {
     });
 
     it('lets admin:Note edit anyone’s', async () => {
-        const { user } = await aCustomer();
-        const { context: admin } = await anAdmin();
+        const { user } = aCustomer();
+        const { context: admin } = anAdmin();
         const theirs = await createNote({ userId: user.id });
 
         asSuccess(
@@ -300,20 +299,8 @@ describe('updateById', () => {
         expect(await fieldOf(String(theirs._id), 'title')).toBe('Edited by staff');
     });
 
-    it('lets an administrator edit a fellow administrator’s note: nothing ranks, the key is the rule', async () => {
-        const peer = await anotherAdmin();
-        const { context: admin } = await anAdmin();
-        const theirs = await createNote({ userId: peer.id, title: 'Theirs' });
-
-        asSuccess(
-            await noteService.updateById(String(theirs._id), { title: 'Edited by a peer' }, admin)
-        );
-
-        expect(await fieldOf(String(theirs._id), 'title')).toBe('Edited by a peer');
-    });
-
     it('answers 404 for an id nothing holds', async () => {
-        const { context } = await aCustomer();
+        const { context } = aCustomer();
 
         expect(
             asReject(await noteService.updateById(MISSING_ID, { title: 'x' }, context)).status
@@ -321,7 +308,7 @@ describe('updateById', () => {
     });
 
     it('refuses a body over the ceiling', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const mine = await createNote({ userId: user.id });
 
         await withEnvironmentOverrides({ NODE_NOTE_BODY_MAX_LENGTH: '3' }, async () => {
@@ -333,7 +320,7 @@ describe('updateById', () => {
     });
 
     it('edits the fields and leaves the status alone, announcing nothing', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const seen = collectPublished();
         const mine = await createNote({ userId: user.id });
 
@@ -345,7 +332,7 @@ describe('updateById', () => {
     });
 
     it('audits the edit', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const mine = await createNote({ userId: user.id });
         const auditSpy = observePort(auditPort.emitAuditEvent);
 
@@ -379,7 +366,7 @@ const NO_ACTIONS = {
 
 describe('publishing, through the publish door', () => {
     it('stamps publishedAt and announces the publish once, with the owner and the title', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const seen = collectPublished();
         const mine = await createNote({ userId: user.id, title: 'Out soon' });
 
@@ -391,7 +378,7 @@ describe('publishing, through the publish door', () => {
     });
 
     it('writes exactly one outbox row for one publish, keyed by the note', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const mine = await createNote({ userId: user.id });
 
         await noteService.publishById(String(mine._id), context);
@@ -403,7 +390,7 @@ describe('publishing, through the publish door', () => {
     });
 
     it('announces once, and refuses the loser, when two requests publish the same draft', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const seen = collectPublished();
         const mine = await createNote({ userId: user.id, title: 'Race' });
         const publish = () => noteService.publishById(String(mine._id), context);
@@ -418,7 +405,7 @@ describe('publishing, through the publish door', () => {
     });
 
     it('records the publish as an analytics event', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const analyticsSpy = observePort(analyticsPort.emitAnalyticsEvent);
         const mine = await createNote({ userId: user.id });
 
@@ -430,7 +417,7 @@ describe('publishing, through the publish door', () => {
     });
 
     it('announces nothing when a published note is saved again', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const seen = collectPublished();
         const published = await createNote({
             userId: user.id,
@@ -445,7 +432,7 @@ describe('publishing, through the publish door', () => {
     });
 
     it('announces again after an archive and a restore, but keeps the original publishedAt', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const seen = collectPublished();
         const mine = await createNote({ userId: user.id });
         const id = String(mine._id);
@@ -463,7 +450,7 @@ describe('publishing, through the publish door', () => {
 
 describe('the lifecycle doors', () => {
     it('refuses an event the lifecycle does not have with 409, a per-verb code and no write', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const archived = await createNote({ userId: user.id, status: NoteStatus.archived });
 
         const refused = asReject(await noteService.publishById(String(archived._id), context));
@@ -483,7 +470,7 @@ describe('the lifecycle doors', () => {
     ] as const)(
         'refuses %s from %s, where it already is: that is not a move',
         async (door, status, code) => {
-            const { user, context } = await aCustomer();
+            const { user, context } = aCustomer();
             const mine = await createNote({ userId: user.id, status });
 
             const refused = asReject(await noteService[door](String(mine._id), context));
@@ -494,8 +481,8 @@ describe('the lifecycle doors', () => {
     );
 
     it('answers 404, not 409, for someone else’s note, so an id reveals nothing', async () => {
-        const { context } = await aCustomer();
-        const stranger = await createUser({ username: 'bob', email: 'bob@example.com' });
+        const { context } = aCustomer();
+        const stranger = aPerson();
         const theirs = await createNote({ userId: stranger.id });
 
         expect(asReject(await noteService.publishById(String(theirs._id), context)).status).toBe(
@@ -505,8 +492,8 @@ describe('the lifecycle doors', () => {
     });
 
     it('lets an administrator move anyone’s note', async () => {
-        const { context: admin } = await anAdmin();
-        const owner = await createUser({ username: 'bob', email: 'bob@example.com' });
+        const { context: admin } = anAdmin();
+        const owner = aPerson();
         const theirs = await createNote({ userId: owner.id });
 
         const moved = asSuccess(await noteService.archiveById(String(theirs._id), admin));
@@ -515,7 +502,7 @@ describe('the lifecycle doors', () => {
     });
 
     it('audits the move with where it came from and went to', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const mine = await createNote({ userId: user.id });
         const auditSpy = observePort(auditPort.emitAuditEvent);
 
@@ -534,7 +521,7 @@ describe('the lifecycle doors', () => {
     });
 
     it('answers with the actions this caller has on the moved note', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const mine = await createNote({ userId: user.id });
 
         const moved = asSuccess(await noteService.publishById(String(mine._id), context));
@@ -551,8 +538,8 @@ describe('the lifecycle doors', () => {
 
 describe('actions on rows', () => {
     it('gives a display-only caller no moves and no edits on someone else’s note', async () => {
-        const moderator = await createUser({ username: 'mod', email: 'mod@example.com' });
-        const owner = await createUser({ username: 'bob', email: 'bob@example.com' });
+        const moderator = aPerson();
+        const owner = aPerson();
         const theirs = await createNote({ userId: owner.id });
 
         const read = await noteService.getById(
@@ -564,7 +551,7 @@ describe('actions on rows', () => {
     });
 
     it("gives the author the moves from the current status, and a stranger's read all false", async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const mine = await createNote({
             userId: user.id,
             status: NoteStatus.published,
@@ -572,7 +559,7 @@ describe('actions on rows', () => {
         });
 
         const own = await noteService.getById(String(mine._id), context);
-        const { context: stranger } = await aCustomer('grace');
+        const { context: stranger } = aCustomer();
         const strangerRead = await noteService.getById(String(mine._id), stranger);
 
         expect(own?.actions).toEqual({
@@ -586,7 +573,7 @@ describe('actions on rows', () => {
     });
 
     it('puts the actions on every row of a search', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         await createNote({ userId: user.id });
 
         const page = await noteService.search({}, context);
@@ -603,7 +590,7 @@ describe('actions on rows', () => {
 
 describe('removeById', () => {
     it('deletes the caller’s own note', async () => {
-        const { user, context } = await aCustomer();
+        const { user, context } = aCustomer();
         const mine = await createNote({ userId: user.id });
 
         asSuccess(await noteService.removeById(String(mine._id), context));
@@ -612,27 +599,17 @@ describe('removeById', () => {
     });
 
     it('answers 404 for someone else’s, and keeps it', async () => {
-        const { user } = await aCustomer('ada');
-        const { context: other } = await aCustomer('grace');
+        const { user } = aCustomer();
+        const { context: other } = aCustomer();
         const theirs = await createNote({ userId: user.id });
 
         expect(asReject(await noteService.removeById(String(theirs._id), other)).status).toBe(404);
         expect(await noteRepository.findById(String(theirs._id))).not.toBeNull();
     });
 
-    it('lets an administrator delete a fellow administrator’s note', async () => {
-        const peer = await anotherAdmin();
-        const { context: admin } = await anAdmin();
-        const theirs = await createNote({ userId: peer.id });
-
-        asSuccess(await noteService.removeById(String(theirs._id), admin));
-
-        expect(await noteRepository.findById(String(theirs._id))).toBeNull();
-    });
-
     it('lets admin:Note remove anyone’s, and audits it', async () => {
-        const { user } = await aCustomer();
-        const { context: admin } = await anAdmin();
+        const { user } = aCustomer();
+        const { context: admin } = anAdmin();
         const theirs = await createNote({ userId: user.id });
         const auditSpy = observePort(auditPort.emitAuditEvent);
 

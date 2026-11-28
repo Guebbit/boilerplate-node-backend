@@ -7,7 +7,7 @@ info:
 tags:
     - name: Notes
       x-family: Core
-      description: The note module - the small, complete domain to copy when starting a new one. Safe to delete.
+      description: The note module - the small, complete domain to copy when starting a new one, and the anchor of the core tests. It stays standalone, so it depends on no module and no module depends on it.
 
 x-error-codes:
     NOTE_NOT_PUBLISHABLE: { status: 409, description: 'Only a draft can be published, or another request moved the note first. `errors[].details` is `{ status }`, the status it holds now; `Note.actions.publish` says whether the door is open.' }
@@ -226,7 +226,7 @@ paths:
                 '404': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/NotFound' }
 
     # One door per lifecycle event, not a PATCH field and not one generic door: a move into
-    # `published` writes an outbox event and mails the owner, and `update` does not decide
+    # `published` writes an outbox event, and `update` does not decide
     # (docs/understand/tactical-ddd.md). No `If-Match`: the write is conditional on the status read, so
     # of two racing moves exactly one lands.
     /notes/{id}/publish:
@@ -237,7 +237,7 @@ paths:
             summary: Publish a note
             description: >-
                 Moves a draft to `published`. Stamps `publishedAt` the first time, announces
-                `note.published` and mails the owner. Whether the door is open is the caller's
+                `note.published`. Whether the door is open is the caller's
                 `Note.actions.publish`. Another person's note answers `404`, as every write here
                 does. Answers `409` `NOTE_NOT_PUBLISHABLE` from any other status.
             operationId: publishNote
@@ -372,7 +372,7 @@ components:
         Note:
             type: object
             additionalProperties: false
-            required: [id, title, body, status, userId, ownerName, createdAt, actions]
+            required: [id, title, body, status, userId, createdAt, actions]
             properties:
                 id:
                     $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
@@ -385,10 +385,6 @@ components:
                     $ref: '#/components/schemas/NoteStatus'
                 userId:
                     $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
-                # Read from `users` when the note is presented, never stored here.
-                ownerName:
-                    type: string
-                    description: The owner's display name.
                 imageUrl:
                     $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/ImageUrl'
                 thumbnailUrl:
@@ -412,7 +408,7 @@ components:
         ExportNote:
             type: object
             additionalProperties: false
-            required: [id, title, body, status, userId, ownerName, createdAt]
+            required: [id, title, body, status, userId, createdAt]
             properties:
                 id:
                     $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
@@ -424,8 +420,6 @@ components:
                     $ref: '#/components/schemas/NoteStatus'
                 userId:
                     $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
-                ownerName:
-                    type: string
                 imageUrl:
                     $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/ImageUrl'
                 thumbnailUrl:

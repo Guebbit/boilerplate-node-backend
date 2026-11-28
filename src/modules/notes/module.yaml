@@ -1,8 +1,7 @@
-summary: 'The module to copy when starting a new domain: a small note with a draft, published, archived life. Delete it once you have your own.'
+summary: 'The module to copy when starting a new domain, and the anchor of the core tests: a small note with a draft, published, archived life. It SHOULD stay standalone (no dependency either way) and SHOULD NOT change shape lightly.'
 subdomain: generic
 group: core
-dependsOn:
-    - users # the owner's display name, and the address a publish mail goes to
+dependsOn: []
 rateLimits:
     noteCreate:
         name: Note creation

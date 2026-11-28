@@ -32,7 +32,7 @@ import { canApply, isPublished, shouldStampPublishedAt, statusAfter } from '../d
 import type { NoteEvent } from '../domain';
 import type { NoteDocument } from '../model';
 import { noteRepository } from '../repository';
-import { presentForCaller } from './owner';
+import { presentForCaller } from './present';
 
 /** Every answer a door gives: the moved note, or the refusal. */
 type TransitionResult = ResponseSuccess<Note> | ResponseReject;
@@ -154,9 +154,7 @@ const applyEvent = (
                     targetId: id,
                     metadata: { event, from, to }
                 });
-                return presentForCaller(saved, context).then((shaped) =>
-                    generateSuccess(shaped, 200)
-                );
+                return generateSuccess(presentForCaller(saved, context), 200);
             });
         });
 

@@ -1,8 +1,7 @@
 /**
  * @module
- * The note module's optional capabilities, each proved on its own: the publish mail (through
- * the real `subscribe` wiring), the cover image, the data export and erasure, and the two
- * writes the `locales` port makes on this collection.
+ * The note module's optional capabilities, each proved on its own: the cover image, the data
+ * export and erasure, and the two writes the `locales` port makes on this collection.
  */
 
 import { Types } from 'mongoose';
@@ -11,28 +10,15 @@ import { observePort } from '@tests/ports';
 import { asReject, asSuccess } from '@tests/response';
 import { callerContextAs } from '@tests/callers';
 import { MISSING_ID } from '@tests/ids';
-import { createUser } from '@modules/users/tests/factories';
-import { emitDomainEvent, resetDomainEvents } from '@kernel/events';
 import { withTransaction } from '@infrastructure/runtime/database';
-import { enqueueEmail } from '@infrastructure/adapters/mailer';
 import { logger } from '@infrastructure/adapters/logger';
 import { NoteStatus } from '@types';
 import * as auditPort from '@infrastructure/observability/audit';
 import { notesAuditActions } from '../../audit';
-import { NOTE_PUBLISHED } from '../../events';
-import noteModule from '../../module';
 import { noteRepository } from '../../repository';
 import { collectPersonalData, eraseForUser } from '../../services/personal-data';
 import { noteService } from '../../services';
 import { createNote, fieldOf } from '../factories';
-
-jest.mock('@infrastructure/adapters/mailer', () => ({
-    __esModule: true,
-    enqueueEmail: jest.fn().mockResolvedValue(undefined)
-}));
-
-/** Stands in for the mail queue; the cases assert which mail was enqueued. */
-const mockEnqueueEmail = enqueueEmail as jest.MockedFunction<typeof enqueueEmail>;
 
 /* Only the filesystem-touching `remove` is stubbed; `applyImageWriteback` is a pure mutation. */
 jest.mock('@infrastructure/adapters/image-store', () => ({
@@ -52,71 +38,11 @@ jest.mock('@infrastructure/observability/audit', () =>
 setupTestDb();
 
 afterEach(() => {
-    resetDomainEvents();
     jest.clearAllMocks();
 });
 
-/** Wires the module's own listener to the bus, the way `registerModules` does at boot. */
-const subscribe = () => noteModule.subscribe();
-
-describe('the publish mail', () => {
-    it('mails the owner, in their language, when a note is published', async () => {
-        const owner = await createUser({ email: 'ada@example.com', username: 'ada', locale: 'it' });
-        subscribe();
-
-        await emitDomainEvent(NOTE_PUBLISHED, {
-            noteId: MISSING_ID,
-            userId: owner.id,
-            title: 'Ciao'
-        });
-
-        expect(mockEnqueueEmail).toHaveBeenCalledTimes(1);
-        expect(mockEnqueueEmail).toHaveBeenCalledWith(
-            { to: 'ada@example.com', subject: 'La tua nota è pubblicata: Ciao' },
-            'note.published',
-            expect.objectContaining({ greeting: 'Ciao, ada!' })
-        );
-    });
-
-    it.each([
-        ['banned', { active: false }],
-        [
-            'in the grace of its own deletion',
-            {
-                deletedAt: new Date(),
-                deletedBy: 'owner' as const,
-                purgeAt: new Date(Date.now() + 1e9)
-            }
-        ]
-    ])('sends nothing when the owner is %s', async (_state, locked) => {
-        const owner = await createUser({
-            email: 'locked@example.com',
-            username: 'locked',
-            ...locked
-        });
-        subscribe();
-
-        await emitDomainEvent(NOTE_PUBLISHED, {
-            noteId: MISSING_ID,
-            userId: owner.id,
-            title: 'Ciao'
-        });
-
-        expect(mockEnqueueEmail).not.toHaveBeenCalled();
-    });
-
-    it('sends nothing when the owner no longer exists', async () => {
-        subscribe();
-
-        await emitDomainEvent(NOTE_PUBLISHED, {
-            noteId: MISSING_ID,
-            userId: new Types.ObjectId().toString(),
-            title: 'Orphan'
-        });
-
-        expect(mockEnqueueEmail).not.toHaveBeenCalled();
-    });
-});
+/** A person who owns notes: only an id, since the module reads nobody else's data. */
+const someone = () => ({ id: new Types.ObjectId().toHexString(), email: 'someone@example.com' });
 
 /** The three image fields an upload leaves on the request, for a cover called `name`. */
 const image = (name: string) => ({
@@ -127,7 +53,7 @@ const image = (name: string) => ({
 
 describe('setCover', () => {
     it('stores the url and thumbnail, and audits the change', async () => {
-        const owner = await createUser();
+        const owner = someone();
         const mine = await createNote({ userId: owner.id });
         const auditSpy = observePort(auditPort.emitAuditEvent);
 
@@ -153,7 +79,7 @@ describe('setCover', () => {
     });
 
     it('deletes the cover it replaced, once the new one is saved', async () => {
-        const owner = await createUser();
+        const owner = someone();
         const mine = await createNote({ userId: owner.id });
         const context = callerContextAs('editor', owner.id);
         await noteService.setCover(String(mine._id), image('old'), context);
@@ -165,7 +91,7 @@ describe('setCover', () => {
 
     it('saves the cover and logs when the image hand-off fails after the commit', async () => {
         const logged = jest.spyOn(logger, 'error').mockImplementation(() => logger);
-        const owner = await createUser();
+        const owner = someone();
         const mine = await createNote({ userId: owner.id });
 
         // A pending key with nothing quarantined under it: the hand-off cannot read the upload.
@@ -185,8 +111,8 @@ describe('setCover', () => {
     });
 
     it('answers 404 for someone else’s note, and changes nothing', async () => {
-        const owner = await createUser({ email: 'a@example.com' });
-        const stranger = await createUser({ email: 'b@example.com' });
+        const owner = someone();
+        const stranger = someone();
         const theirs = await createNote({ userId: owner.id });
 
         const refused = asReject(
@@ -204,8 +130,8 @@ describe('setCover', () => {
 
 describe('personal data', () => {
     it('exports every note the subject owns, drafts included, and nobody else’s', async () => {
-        const subject = await createUser({ email: 'a@example.com', username: 'ada' });
-        const other = await createUser({ email: 'b@example.com', username: 'grace' });
+        const subject = someone();
+        const other = someone();
         await createNote({ userId: subject.id, title: 'Draft' });
         await createNote({ userId: subject.id, title: 'Out', status: NoteStatus.published });
         await createNote({ userId: other.id, title: 'Not yours' });
@@ -217,11 +143,10 @@ describe('personal data', () => {
         });
 
         expect(exported.map((note) => note.title).toSorted()).toEqual(['Draft', 'Out']);
-        expect(exported.every((note) => note.ownerName === 'ada')).toBe(true);
     });
 
     it('exports an empty list, not nothing, for a subject with no notes', async () => {
-        const subject = await createUser();
+        const subject = someone();
 
         expect(
             await collectPersonalData({
@@ -233,8 +158,8 @@ describe('personal data', () => {
     });
 
     it('erases only the subject’s rows, and defers deleting the cover files until after commit', async () => {
-        const subject = await createUser({ email: 'a@example.com' });
-        const other = await createUser({ email: 'b@example.com' });
+        const subject = someone();
+        const other = someone();
         const withCover = await createNote({ userId: subject.id });
         withCover.imageUrl = '/images/cover.jpg';
         await noteRepository.save(withCover);
@@ -255,7 +180,7 @@ describe('personal data', () => {
 
 describe('the writes `locales` makes on this collection', () => {
     it("reads a note's edit counter, whoever owns it, and nothing for a missing one", async () => {
-        const owner = await createUser();
+        const owner = someone();
         const mine = await createNote({ userId: owner.id });
 
         expect(await noteRepository.translatable.revisionOf(String(mine._id))).toBe(0);
@@ -263,7 +188,7 @@ describe('the writes `locales` makes on this collection', () => {
     });
 
     it("reads a note's own text for the named columns, and nothing for a missing one", async () => {
-        const owner = await createUser();
+        const owner = someone();
         const mine = await createNote({ userId: owner.id, title: 'Before' });
 
         expect(await noteRepository.translatable.sourceOf(String(mine._id), ['title'])).toEqual({
@@ -273,7 +198,7 @@ describe('the writes `locales` makes on this collection', () => {
     });
 
     it('moves updatedAt, the ETag, when only a translation changed', async () => {
-        const owner = await createUser();
+        const owner = someone();
         const mine = await createNote({ userId: owner.id });
         const before = await fieldOf(String(mine._id), 'updatedAt');
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -287,7 +212,7 @@ describe('the writes `locales` makes on this collection', () => {
 
 describe('the image digest writeback', () => {
     it('writes the digested urls only when the pending key still matches, and clears it', async () => {
-        const owner = await createUser();
+        const owner = someone();
         const mine = await createNote({ userId: owner.id });
         mine.pendingImageKey = 'key-1';
         await noteRepository.save(mine);
@@ -300,7 +225,7 @@ describe('the image digest writeback', () => {
     });
 
     it('ignores a stale job whose key was superseded', async () => {
-        const owner = await createUser();
+        const owner = someone();
         const mine = await createNote({ userId: owner.id });
         mine.pendingImageKey = 'key-2';
         await noteRepository.save(mine);
@@ -315,7 +240,7 @@ describe('the image digest writeback', () => {
     });
 
     it('counts a repeat of an already-applied job as held, so the live files are kept', async () => {
-        const owner = await createUser();
+        const owner = someone();
         const mine = await createNote({ userId: owner.id });
         mine.pendingImageKey = 'key-1';
         await noteRepository.save(mine);

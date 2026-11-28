@@ -39,7 +39,7 @@ import { notesConfig } from '../config';
 import { fitsBodyLength, initialNoteStatus } from '../domain';
 import type { NoteDocument } from '../model';
 import { presentNoteRow } from '../presenter';
-import { ownerNamesOf, presentForCaller, presentPublic } from './owner';
+import { presentForCaller, presentPublic } from './present';
 import { actionsForRows } from './actions';
 import { noteRepository } from '../repository';
 
@@ -95,9 +95,8 @@ export const create = (payload: CreateNoteRequest, context: CallerContext): Prom
                 targetType: 'note',
                 targetId: String(created._id)
             });
-            return presentForCaller(created, context);
-        })
-        .then((note) => generateSuccess(note, 201));
+            return generateSuccess(presentForCaller(created, context), 201);
+        });
 };
 
 /**
@@ -160,14 +159,10 @@ export const search = (
         })
         .then(({ items, meta }) => {
             const actionsFor = actionsForRows(context);
-            return ownerNamesOf(items.map((row) => row.userId))
-                .then((names) =>
-                    items.map((row) =>
-                        presentNoteRow(row, names.get(row.userId) ?? '', actionsFor(row))
-                    )
-                )
-                .then((presented) => applyTranslations('note', presented))
-                .then((translated) => ({ items: translated, meta }));
+            return applyTranslations(
+                'note',
+                items.map((row) => presentNoteRow(row, actionsFor(row)))
+            ).then((translated) => ({ items: translated, meta }));
         });
 
 /**
@@ -202,7 +197,7 @@ const applyUpdate = (
             targetId: String(saved._id),
             metadata
         });
-        return presentForCaller(saved, context).then((shaped) => generateSuccess(shaped, 200));
+        return generateSuccess(presentForCaller(saved, context), 200);
     });
 };
 
