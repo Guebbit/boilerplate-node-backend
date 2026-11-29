@@ -47,7 +47,7 @@ beforeAll(() => {
      */
     write(
         'src/modules/feedback/module.yaml',
-        'summary: Contact requests.\nsubdomain: generic\ngroup: core\ndependsOn: []\n'
+        'summary: Contact requests.\nsubdomain: generic\ntags: [tier:core]\ndependsOn: []\n'
     );
     write(
         'src/modules/feedback/openapi.yaml',
@@ -55,7 +55,7 @@ beforeAll(() => {
     );
     write(
         'src/modules/widgets/module.yaml',
-        'summary: Widgets, for the test.\nsubdomain: supporting\ngroup: shop\ndependsOn: []\n'
+        'summary: Widgets, for the test.\nsubdomain: supporting\ntags: [tier:shop]\ndependsOn: []\n'
     );
     write(
         'src/modules/widgets/openapi.yaml',
@@ -100,7 +100,7 @@ describe('a module folder alone is enough', () => {
         expect(modulesDeclaringProbes(modulesRoot())).toEqual(['widgets']);
     });
 
-    it('is listed in the docs index and the sidebar under its group, with its deeper page', () => {
+    it('is listed in the docs index and the sidebar under its tier, with its deeper page', () => {
         const catalogue = readCatalog(modulesRoot(), path.join(scratch, 'docs', 'modules'));
 
         expect(renderModuleList(catalogue)).toContain(

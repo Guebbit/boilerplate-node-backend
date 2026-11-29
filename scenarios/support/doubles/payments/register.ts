@@ -3,7 +3,7 @@
  * The fake PSP's registration: a lazy stand-in in the payments registry, so registering loads
  * nothing and the payments module is read only when something opens an intent.
  *
- * Its own folder, with `./fake`, because `payments` is a `group: shop` module and `demo:remove`
+ * Its own folder, with `./fake`, because `payments` is a `tier:shop` module and `demo:remove`
  * deletes the folder with it — `../modules.generated.ts` is rebuilt from the folders that remain.
  */
 

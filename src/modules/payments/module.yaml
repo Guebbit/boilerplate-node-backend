@@ -1,6 +1,6 @@
 summary: "An order's money, behind a provider port."
 subdomain: supporting
-group: shop
+tags: [tier:shop]
 dependsOn:
     - orders # a payment freezes an order's total; a refunding cancel opens the refund
     - shop # the zone a transfer's pay-by deadline is printed in

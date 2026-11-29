@@ -1,6 +1,6 @@
 summary: "Outbound event delivery to a subscriber's own URL."
 subdomain: generic
-group: core
+tags: [tier:core]
 dependsOn: []
 jobs:
     sweepWebhookRetries:

@@ -13,7 +13,7 @@ countries it ships to, where returned goods go and who pays the postage, and the
 in days. One public read, `GET /shop`. Who runs the site (legal name, address, VAT number) is
 [`site`'s](./site.md#operator-identity), not the shop's.
 **Depends on** — `site`, for the operator's postal address (the VAT country and the return
-fallback) and phone (the shop group reaches the core, never the reverse). Eight modules read it: `orders`, `products`, `cart`, `delivery`,
+fallback) and phone (the shop tier reaches the core, never the reverse). Eight modules read it: `orders`, `products`, `cart`, `delivery`,
 `invoicing`, `payments`, `returns` and `stats`.
 **Breaks if you change** — the `Shop` wire shape, which the paired frontend reads once into its
 shop store: price inputs and the address form's country list draw on it. The legal pages do not:

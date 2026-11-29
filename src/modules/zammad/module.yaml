@@ -1,6 +1,6 @@
 summary: "An optional help desk: hands contact-form messages to a self-hosted Zammad, and keeps its copy of a customer inside the shop's erasure, export and profile rules."
 subdomain: generic
-group: shop
+tags: [tier:shop]
 dependsOn:
     - tasks # the contact seam: the port it installs, and the to-do a failed hand-over falls back to
     - users # the signed-in sender's verified address, and the profile it keeps current

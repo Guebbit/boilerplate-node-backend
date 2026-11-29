@@ -63,7 +63,7 @@ unless the repository variable `SPEC_SIBLING_REPO` names another; a private fron
 
 ```mermaid
 flowchart TD
-    Names["read every module.yaml,\ncollect group: shop"] --> Folders["rm -rf each\nsrc/modules/&lt;shop module&gt;"]
+    Names["read every module.yaml,\ncollect tier:shop"] --> Folders["rm -rf each\nsrc/modules/&lt;shop module&gt;"]
     Folders --> Registry["edit src/modules.ts"]
     Registry --> Ops["regenerate drops the\nreap/sweep entries a shop module\nowns from docker/crontab"]
     Ops --> Shared["edit the shared files: the roles' permission sets and the conformance\ncases' rules, the scenario fixtures"]
@@ -85,7 +85,7 @@ npm run ts-check        # see exactly what is left
 `demo:remove` is a real edit of your working tree — run it on a
 branch, or after committing whatever you had in progress. It touches:
 
-- **Every `group: shop` module folder**, deleted outright — routes, model, tests, everything.
+- **Every `tier:shop` module folder**, deleted outright — routes, model, tests, everything.
   `notes` stays unless `--modules notes` names it; copy it for the shape of your own domain
   ([the template page](../understand/modules.md#the-module-template) describes it).
 - **The handful of central files a module folder cannot own by itself**: the module registry
@@ -122,7 +122,7 @@ Once `demo:remove` leaves you with a green `npm run complete`,
 the remaining `core` modules are what every deployment of this boilerplate keeps, whatever it
 becomes next.
 
-**The module to copy is `notes`.** It is written for exactly that: it is in group `core`, so the
+**The module to copy is `notes`.** It is written for exactly that: it is `tier:core`, so the
 strip leaves it, it depends on no module and sends no mail, and it carries the common capabilities, each in its own
 files. It is also the anchor of the core tests, so it SHOULD stay standalone and keep its shape. Do not start from a shop
 module: the strip deletes it, and its dependencies with it.
@@ -135,14 +135,14 @@ nothing, the same way this page walks through removing one.
 
 ## What "the demo" actually is
 
-Every module under `src/modules/` carries a `group` in its own `module.yaml` —
-`core` or `shop` (`docs/understand/strategic-ddd.md#4a-core-and-shop`). `core` ships
+Every module under `src/modules/` carries a `tier:` tag in its own `module.yaml` —
+`tier:core` or `tier:shop` (`docs/understand/strategic-ddd.md#4a-core-and-shop`). `core` ships
 with every deployment whatever the project becomes; `shop` is the pet-supply e-commerce domain this
 boilerplate demos itself with, and nothing else may depend on it —
 `.dependency-cruiser.cjs`'s `core-cannot-reach-shop` rule fails closed on that, so "is the
 demo actually removable" is an enforced fact, not a claim.
 
-[The module index](../modules/start.md#every-module) lists every module under its group. It is
+[The module index](../modules/start.md#every-module) lists every module under its tier. It is
 generated from each module's own `module.yaml`, so it is never behind.
 
 ## What it does not do
@@ -166,7 +166,7 @@ module in a string or a table rather than an import. `ts-check` and the suites n
 
 ## Read next
 
-- [Core and shop](../understand/strategic-ddd.md#4a-core-and-shop) — the `group` field, and
+- [Core and shop](../understand/strategic-ddd.md#4a-core-and-shop) — the `tier:` tag, and
   why it is enforced rather than aspirational
 - [Module Lifecycle](./module-lifecycle.md) — the manual removal procedure this page's
   command replaces, and the "three piles" a deletion's own breakage sorts into

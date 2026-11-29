@@ -2,7 +2,7 @@
 /**
  * `npm run demo:remove` — the one-command strip.
  *
- * Deletes every `group: shop` module folder (its scheduled jobs go with it,
+ * Deletes every `tier:shop` module folder (its scheduled jobs go with it,
  * and `regenerate` rewrites the crontab), the seed images, and the demo
  * catalogue's own scenario data — or only the modules `--modules a,b,c` names (`notes` goes only
  * when listed; the catalogue only when `products` is) — then edits `src/modules.ts` and regenerates the scenario
@@ -31,13 +31,13 @@ const report = (notes: readonly RemovalNote[]): void => {
 };
 
 /**
- * The module folders to strip: the `--modules a,b,c` list, else every one labelled `group: shop`.
+ * The module folders to strip: the `--modules a,b,c` list, else every one labelled `tier:shop`.
  */
 const demoModuleNames = resolveStripModules(REPO_ROOT, process.argv.slice(2));
 
 /** Announce the strip before touching anything. */
 console.info(
-    `[demo-remove] removing ${demoModuleNames.length} group: shop module(s): ${demoModuleNames.join(', ')}`
+    `[demo-remove] removing ${demoModuleNames.length} tier:shop module(s): ${demoModuleNames.join(', ')}`
 );
 
 /** Step one: delete the module folders and edit the central files that name them. */

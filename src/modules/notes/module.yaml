@@ -1,6 +1,6 @@
 summary: 'The module to copy when starting a new domain, and the anchor of the core tests: a small note with a draft, published, archived life. It SHOULD stay standalone (no dependency either way) and SHOULD NOT change shape lightly.'
 subdomain: generic
-group: core
+tags: [tier:core]
 dependsOn: []
 rateLimits:
     noteCreate:

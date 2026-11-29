@@ -5,7 +5,7 @@
  */
 
 import { isValidEntityName, isValidModuleName } from './names';
-import type { ModuleDescriptor } from '../docs/module-descriptor';
+import type { Tier } from '../docs/module-descriptor';
 
 /** Everything a caller may decide when scaffolding a module. */
 export interface ScaffoldOptions {
@@ -13,8 +13,8 @@ export interface ScaffoldOptions {
     name: string;
     /** Explicit record type name, when the naive singular of `name` is wrong. */
     entity?: string;
-    /** `core` survives `demo:remove`; `shop` is the demo shop's own. */
-    group: ModuleDescriptor['group'];
+    /** `core` survives `demo:remove`; `shop` is the demo shop's own. `tier:empty` is not scaffolded. */
+    tier: Exclude<Tier, 'empty'>;
     /** One sentence for the docs index. */
     summary: string;
     /** Emit an `audit.ts` and record actions (default), or skip it. */
@@ -29,7 +29,7 @@ export const USAGE = [
     '',
     '  <name>            folder name: lower-case letters and hyphens, e.g. field-notes',
     '  --entity <Name>   record type name (default: the naive singular of <name>)',
-    '  --group <group>   core (default) or shop',
+    '  --tier <tier>     core (default) or shop',
     '  --summary <text>  one sentence for the docs index',
     '  --no-audit        emit no audit.ts and no audit action',
     '  --no-regenerate   write the files and stop before `regenerate --no-sync`'
@@ -62,7 +62,7 @@ export const parseArguments = (argv: readonly string[]): ScaffoldOptions | Parse
         const previous = argv[index - 1] as string | undefined;
         return (
             !argument.startsWith('--') &&
-            !['--entity', '--group', '--summary'].includes(previous ?? '')
+            !['--entity', '--tier', '--summary'].includes(previous ?? '')
         );
     });
     const [name, ...extra] = positional;
@@ -82,14 +82,14 @@ export const parseArguments = (argv: readonly string[]): ScaffoldOptions | Parse
     if (entity !== undefined && !isValidEntityName(entity))
         return { error: `"${entity}" is not a PascalCase type name.` };
 
-    const group = flag('--group') ?? 'core';
-    if (group !== 'core' && group !== 'shop')
-        return { error: `--group is "core" or "shop", not "${group}".` };
+    const tier = flag('--tier') ?? 'core';
+    if (tier !== 'core' && tier !== 'shop')
+        return { error: `--tier is "core" or "shop", not "${tier}".` };
 
     return {
         name,
         ...(entity === undefined ? {} : { entity }),
-        group,
+        tier,
         summary: flag('--summary') ?? `TODO: one sentence on what ${name} is for.`,
         audit: !argv.includes('--no-audit'),
         regenerate: !argv.includes('--no-regenerate')

@@ -1,6 +1,6 @@
 /**
  * @module
- * The "central lists" half of the strip: every place a `group: shop` module's NAME is written
+ * The "central lists" half of the strip: every place a `tier:shop` module's NAME is written
  * down outside its own folder, edited generically off that name rather than by a second hand-kept
  * list — `demo-remove.ts`'s registry-editing steps.
  *

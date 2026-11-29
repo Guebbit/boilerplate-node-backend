@@ -17,7 +17,7 @@ export const moduleYaml = (options: ScaffoldOptions): string =>
     [
         `summary: '${options.summary.replaceAll("'", "''")}'`,
         'subdomain: generic',
-        `group: ${options.group}`,
+        `tags: [tier:${options.tier}]`,
         'dependsOn: []',
         ''
     ].join('\n');

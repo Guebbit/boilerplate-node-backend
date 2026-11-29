@@ -1,6 +1,6 @@
 summary: "The shop's side of the helpdesk: opens a to-do for each payment, stock or delivery situation that needs a person, writes the buyer's messages and the staff's work notices, and sends the staff digest."
 subdomain: supporting
-group: shop
+tags: [tier:shop]
 dependsOn:
     - cart # subscribes to its two events
     - delivery # subscribes to its events; the digest counts its parcels; names a fulfillment order's order

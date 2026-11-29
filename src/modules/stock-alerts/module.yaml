@@ -1,6 +1,6 @@
 summary: 'Back-in-stock requests: a signed-in buyer asks to be told once when a product they cannot order can be again.'
 subdomain: supporting
-group: shop
+tags: [tier:shop]
 dependsOn:
     - products # a request names a product; its page and title for the mail
     - inventory # the availability read: refuses notify-me unless out of stock, and the sweep asks it

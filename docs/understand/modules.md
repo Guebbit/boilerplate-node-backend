@@ -167,9 +167,10 @@ Full detail: [Libraries a module owns](./modules-template.md).
 
 Full detail: [The manifest](./modules-template.md).
 
-`module.yaml` has two labels. `group` (`core` or `shop`) is the tier, and tooling reads it.
-`tags` is an optional list of short lowercase words, for people only: nothing reads it and nothing
-enforces it beyond "a tag is a string". No module sets any yet.
+`module.yaml` carries its labels in one field, `tags`. Exactly one is the tier, `tier:core`,
+`tier:shop` or `tier:empty`, and tooling reads it: a module with none, or two, is refused. Any
+other tag is a free-form word for people only: nothing reads it and nothing enforces it beyond
+"a tag is a string". No module sets one yet.
 
 ## The dependency graph
 

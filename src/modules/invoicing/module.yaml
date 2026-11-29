@@ -1,6 +1,6 @@
 summary: 'Frozen invoice and credit-note documents, issued from payment and refund events.'
 subdomain: supporting
-group: shop
+tags: [tier:shop]
 dependsOn:
     - orders # the VAT breakdown, the seller's jurisdiction, and an auth-scoped order read
     - payments # PAYMENT_REFUNDED — the fact a credit note is issued from

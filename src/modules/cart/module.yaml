@@ -1,6 +1,6 @@
 summary: 'One document per user, and checkout, the transaction the whole shop turns on.'
 subdomain: core
-group: shop
+tags: [tier:shop]
 dependsOn:
     - addresses # the checkout's delivery address
     - delivery # shipping price, pure functions

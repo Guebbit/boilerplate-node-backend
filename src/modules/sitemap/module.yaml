@@ -1,5 +1,5 @@
 summary: 'sitemap.xml for search engines: the shop pages and every public product, once per language.'
 subdomain: generic
-group: shop
+tags: [tier:shop]
 dependsOn:
     - products # the public catalogue is what a product page's address is built from

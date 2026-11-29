@@ -1,6 +1,6 @@
 summary: 'Sales numbers, read on demand from the modules that own them.'
 subdomain: supporting
-group: shop
+tags: [tier:shop]
 dependsOn:
     - invoicing # every money figure: invoices and credit notes are the frozen, dated rows
     - orders # counts, units, products, customers and the open pipeline

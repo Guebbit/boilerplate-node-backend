@@ -62,7 +62,7 @@ file when the domain needs it, not because the table has a row for it.
 ```
 src/modules/<name>/
     module.ts                      the manifest — the only file src/modules.ts imports
-    module.yaml                    always — group, summary, subdomain, siblings it may reach; see strategic-ddd.md §2
+    module.yaml                    always — the `tier:` tag, summary, subdomain, siblings it may reach; see strategic-ddd.md §2
     routes.ts                      if it serves HTTP
     controllers/*.ts               ditto
     service.ts                     if it has behaviour
@@ -91,7 +91,7 @@ owns; [Contract Ownership & Fragmentation](contract-fragmentation.md) is what re
 
 ::: tip The module to copy is `notes`
 Start from `src/modules/notes` ([the module template](../understand/modules.md#the-module-template)), not from
-a shop module. It is `group: core` (`npm run demo:remove` leaves it; `--modules notes` deletes it), and it depends on no module and sends no mail. It is also the anchor of the core tests, so it SHOULD stay standalone and keep its shape. It carries a public route above a gate, guarded writes with an own-rows rule and a staff one, a
+a shop module. It is `tier:core` (`npm run demo:remove` leaves it; `--modules notes` deletes it), and it depends on no module and sends no mail. It is also the anchor of the core tests, so it SHOULD stay standalone and keep its shape. It carries a public route above a gate, guarded writes with an own-rows rule and a staff one, a
 status lifecycle, a rate-limit budget, locales, a personal-data section with an
 export and an erasure, an audit vocabulary and a contract slice, and it shows each optional
 capability in its own files, and [its page](../modules/notes.md) says what it does. A copy of a shop module starts life with a dependency on the shop that the
@@ -231,7 +231,7 @@ to a page under [Tools](../understand/tool-map.md) or [Theory](../understand/sta
 
 Then fill in the descriptor the page is listed from — no other registration:
 
-- `summary` and `group` in `module.yaml` put the module in the index and the `/modules/` sidebar,
+- `summary` and the `tier:` tag in `module.yaml` put the module in the index and the `/modules/` sidebar,
   under Core or Demo shop
 
 If the domain carries a file shape no other module has, give it a row in

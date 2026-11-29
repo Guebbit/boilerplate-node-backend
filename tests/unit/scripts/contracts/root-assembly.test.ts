@@ -132,7 +132,7 @@ describe('assembleRoot', () => {
                 paths: ['/widgets'],
                 tags: ['Widgets'],
                 declaredTags: [{ name: 'Widgets', 'x-family': 'Catalogue' }],
-                group: 'shop'
+                tier: 'shop'
             };
 
             expect(groupsOf([widgetsFragment])).toEqual([
@@ -141,13 +141,13 @@ describe('assembleRoot', () => {
             ]);
         });
 
-        it('falls back to the module group when a tag names no family', () => {
+        it('falls back to the module tier when a tag names no family', () => {
             const unnamed: ModuleFragment = {
                 section: 'widgets',
                 paths: ['/widgets'],
                 tags: ['Widgets'],
                 declaredTags: [{ name: 'Widgets' }],
-                group: 'shop'
+                tier: 'shop'
             };
 
             expect(groupsOf([unnamed])).toEqual([
@@ -162,14 +162,14 @@ describe('assembleRoot', () => {
                 paths: ['/widgets'],
                 tags: ['Widgets'],
                 declaredTags: [{ name: 'Widgets', 'x-family': 'Catalogue' }],
-                group: 'shop'
+                tier: 'shop'
             };
             const borrower: ModuleFragment = {
                 section: 'gadgets',
                 paths: ['/gadgets'],
                 tags: ['Widgets'],
                 declaredTags: [],
-                group: 'core'
+                tier: 'core'
             };
 
             expect(groupsOf([borrower, owner])).toEqual([

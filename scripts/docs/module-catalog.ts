@@ -4,8 +4,8 @@
  *
  * Feeds two readers that would otherwise be hand-kept lists of module names — the "Every module" section
  * of `docs/modules/start.md` and the `/modules/` sidebar in `docs/.vitepress/config.mts`. Both
- * group by `module.yaml#group` (core first, then the demo shop), so a new module appears in
- * the right place by declaring its group and a summary, and nothing else.
+ * group by its `tier:` tag in `module.yaml` (core first, then the demo shop), so a new module appears in
+ * the right place by declaring its tier and a summary, and nothing else.
  *
  * Pure apart from {@link readCatalog}, the one disk read, so a test can drive the rest with a
  * virtual module list.
@@ -16,7 +16,12 @@
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { readAllModuleDescriptors, type ModuleDescriptor } from './module-descriptor';
+import {
+    readAllModuleDescriptors,
+    tierOf,
+    type ModuleDescriptor,
+    type Tier
+} from './module-descriptor';
 
 /** A deeper page of one module's own, e.g. `cart-checkout.md` under `cart`. */
 export interface CatalogPage {
@@ -30,8 +35,8 @@ export interface CatalogPage {
 export interface CatalogEntry {
     /** The module's folder name. */
     name: string;
-    /** Its tier: core or shop. */
-    group: ModuleDescriptor['group'];
+    /** Its tier. */
+    tier: Tier;
     /** Its DDD subdomain class. */
     subdomain: ModuleDescriptor['subdomain'];
     /** One line on what it does. */
@@ -40,19 +45,19 @@ export interface CatalogEntry {
     pages: CatalogPage[];
 }
 
-/** The groups in the order the docs present them, with what each heading says. */
-const GROUPS: readonly {
-    group: ModuleDescriptor['group'];
+/** The tiers in the order the docs present them, with what each heading says. */
+const TIER_HEADINGS: readonly {
+    tier: Tier;
     heading: string;
     blurb: string;
 }[] = [
     {
-        group: 'core',
+        tier: 'core',
         heading: 'Core',
         blurb: 'Ships with every deployment, whatever the project becomes.'
     },
     {
-        group: 'shop',
+        tier: 'shop',
         heading: 'Demo shop',
         blurb: 'The pet-supply e-commerce domain this boilerplate demos itself with, and the staff-work, notification and analytics modules that serve it. Nothing in the core may depend on it, and `npm run demo:remove` deletes it.'
     }
@@ -98,7 +103,7 @@ export const readCatalog = (modulesRoot: string, pagesRoot: string): CatalogEntr
 
     return Object.entries(descriptors).map(([name, descriptor]) => ({
         name,
-        group: descriptor.group,
+        tier: tierOf(descriptor),
         subdomain: descriptor.subdomain,
         summary: descriptor.summary,
         pages: stems
@@ -107,14 +112,9 @@ export const readCatalog = (modulesRoot: string, pagesRoot: string): CatalogEntr
     }));
 };
 
-/** The entries of one group, alphabetical. */
-const inGroup = (
-    entries: readonly CatalogEntry[],
-    group: ModuleDescriptor['group']
-): CatalogEntry[] =>
-    entries
-        .filter((entry) => entry.group === group)
-        .toSorted((a, b) => a.name.localeCompare(b.name));
+/** The entries of one tier, alphabetical. */
+const inTier = (entries: readonly CatalogEntry[], tier: Tier): CatalogEntry[] =>
+    entries.filter((entry) => entry.tier === tier).toSorted((a, b) => a.name.localeCompare(b.name));
 
 /** One module as a bullet: link, summary, and its deeper pages. */
 const bullet = (entry: CatalogEntry): string => {
@@ -126,14 +126,14 @@ const bullet = (entry: CatalogEntry): string => {
 };
 
 /**
- * The Markdown for the "Every module" block of `docs/modules/start.md`: one section per group,
+ * The Markdown for the "Every module" block of `docs/modules/start.md`: one section per tier,
  * one bullet per module.
  * @param entries - the whole catalogue
  * @returns Markdown, no surrounding markers
  */
 export const renderModuleList = (entries: readonly CatalogEntry[]): string =>
-    GROUPS.flatMap(({ group, heading, blurb }) => {
-        const members = inGroup(entries, group);
+    TIER_HEADINGS.flatMap(({ tier, heading, blurb }) => {
+        const members = inTier(entries, tier);
         if (members.length === 0) return [];
         return [`### ${heading}`, '', blurb, '', ...members.map((entry) => bullet(entry)), ''];
     })
@@ -161,14 +161,14 @@ export interface SidebarSection {
 }
 
 /**
- * The `/modules/` sidebar: the overview, then one section per group with a module and its deeper
+ * The `/modules/` sidebar: the overview, then one section per tier with a module and its deeper
  * pages per item.
  * @param entries - the whole catalogue
  */
 export const moduleSidebar = (entries: readonly CatalogEntry[]): SidebarSection[] => [
     { text: 'Overview', items: [{ text: 'The whole map', link: '/modules/start' }] },
-    ...GROUPS.flatMap(({ group, heading }) => {
-        const members = inGroup(entries, group);
+    ...TIER_HEADINGS.flatMap(({ tier, heading }) => {
+        const members = inTier(entries, tier);
         if (members.length === 0) return [];
         return [
             {

@@ -1,6 +1,6 @@
 summary: 'What a checkout produces: its status machine, its totals and its invoice link.'
 subdomain: core
-group: shop
+tags: [tier:shop]
 dependsOn:
     - access # isOwnThing: who the caller is, for the `ownOrder` audit flag of a money step
     - account # termsVersion: the Terms version an order freezes
