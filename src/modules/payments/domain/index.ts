@@ -15,6 +15,8 @@ export {
     SUCCESS_SETTLEABLE_PAYMENT_STATUSES,
     REAPABLE_PAYMENT_STATUSES,
     REFUNDABLE_PAYMENT_STATUS,
+    remainingOf,
+    refundRefusalOf,
     MANUAL_PROVIDER,
     isHandRecorded,
     isOpenTransfer,

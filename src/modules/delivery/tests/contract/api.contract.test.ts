@@ -460,6 +460,26 @@ describe('POST /delivery/fulfillment-orders/{id}/fulfill', () => {
         expect(response.status).toBe(409);
         expect(response.body.errors[0].code).toBe('ORDER_NOT_PROCESSING');
     });
+
+    it.each([OrderStatus.canceled, OrderStatus.pending])(
+        'answers a %s digital order DELIVERY_NOT_SHIPPABLE, as shipping does',
+        async (status) => {
+            const { user, bearer } = await authenticateAs('admin');
+            const digital = await createProduct({ requiresShipping: false });
+            const order = await createOrder(user, [toOrderItem(digital, 1)], {
+                status: OrderStatus.paid
+            });
+            const [fulfillmentOrder] = await fulfillmentOrdersOf(String(order._id));
+            await forceOrderStatus(String(order._id), status);
+
+            const response = await api()
+                .post(`/delivery/fulfillment-orders/${String(fulfillmentOrder._id)}/fulfill`)
+                .set('Authorization', bearer);
+
+            expect(response.status).toBe(409);
+            expect(response.body.errors[0].code).toBe('DELIVERY_NOT_SHIPPABLE');
+        }
+    );
 });
 
 describe('POST /delivery/fulfillment-orders/{id}/hold and /release', () => {

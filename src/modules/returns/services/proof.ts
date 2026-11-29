@@ -11,7 +11,6 @@
  * @see docs/modules/returns.md#the-refund-deadline
  */
 
-import { NO_MONEY, toMinorUnits } from '@domain-primitives/money';
 import { t } from '@infrastructure/i18n';
 import {
     fieldError,
@@ -31,7 +30,13 @@ import { ERROR_CODES } from '@api/error-codes';
 import { returnRepository } from '../repository';
 import type { ReturnDocument } from '../model';
 import { returnsAuditActions } from '../audit';
-import { isGuaranteeReason, proofOpensRefund, returnLifecycle, wireLines } from '../domain';
+import {
+    isGuaranteeReason,
+    owesMoney,
+    proofOpensRefund,
+    returnLifecycle,
+    wireLines
+} from '../domain';
 import { notReceivable, quote } from './receive';
 import { refundDueFor } from './refund-due';
 
@@ -136,7 +141,7 @@ const stampProof = (
         );
         // Nothing owed (zero-priced lines) opens no record.
         const opened =
-            quoted && toMinorUnits(quoted.total, returned.currency) > NO_MONEY
+            quoted && owesMoney(quoted.total, returned.currency)
                 ? await paymentService.openReturnRefund(
                       orderId,
                       {

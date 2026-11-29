@@ -17,7 +17,7 @@ import {
 import { recordAudit } from '@infrastructure/observability/audit';
 import type { DomainEventMap } from '@kernel/events';
 import { announceInTransaction, announceWithin, type OutboxAnnouncement } from '@kernel/outbox';
-import { padDecimal, toMinorUnits, subtractMoney, type Money } from '@domain-primitives/money';
+import { padDecimal, toMinorUnits } from '@domain-primitives/money';
 import { orderService, ownOrderFlag } from '@modules/orders';
 import { paymentsAuditActions } from '../audit';
 import { paymentEffectRetryMinutes } from '../config';
@@ -27,24 +27,10 @@ import type { PaymentDocument, RefundRecord, RefundSettlement } from '../model';
 import {
     isFinalFailure,
     isOpenRefund,
-    lostToChargebacks,
     nextRefundAttemptAt,
-    OPEN_REFUND_STATUSES
+    OPEN_REFUND_STATUSES,
+    remainingOf
 } from '../domain';
-
-/**
- * What is still refundable on a payment, in minor units: what was paid minus what has been asked
- * back (pending counts — see `PaymentDocument.amountRefunded`) minus what lost chargebacks took,
- * since the shop cannot return money the bank kept.
- */
-export const remainingOf = (payment: PaymentDocument): Money =>
-    subtractMoney(
-        subtractMoney(
-            toMinorUnits(payment.amount, payment.currency),
-            toMinorUnits(payment.amountRefunded, payment.currency)
-        ),
-        lostToChargebacks(payment, payment.currency)
-    );
 
 /**
  * What a refund's timeline rows carry: its id, the money and the closed reason code. Never the

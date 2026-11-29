@@ -46,6 +46,9 @@ export type { FrozenDeadlines } from './reasons';
 export { checkStatement } from './statement';
 export type { Statement, StatementInput, StatementVerdict } from './statement';
 
+export { afterReceipt, owesMoney } from './receipt';
+export type { ReceiptRefund } from './receipt';
+
 export { resolveRestock } from './restock';
 export type { RestockRequest, RestockVerdict } from './restock';
 

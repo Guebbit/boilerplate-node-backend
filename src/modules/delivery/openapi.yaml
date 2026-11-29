@@ -423,12 +423,13 @@ paths:
                 remaining and nothing undelivered the order moves to `delivered`, its withdrawal
                 clock counted from payment (digital content, Art. 9(2)(c)). Works from `paid` too: it
                 moves the order to `processing` itself, so it also needs `start:Shipment` (403 without it).
+                A canceled or still `pending` order is refused with `DELIVERY_NOT_SHIPPABLE`, as shipping is.
                 Answers like the create it is: 201 with `Location` pointing at the new shipment. Send an
                 `Idempotency-Key`, as for shipping (a 409 is the first request still running, a 422 the key
                 reused with another body).
             operationId: fulfillFulfillmentOrder
             x-error-codes:
-                '409': [DELIVERY_NOT_DIGITAL, IDEMPOTENCY_IN_FLIGHT, ORDER_NOT_PAID, ORDER_NOT_PROCESSING]
+                '409': [DELIVERY_NOT_DIGITAL, DELIVERY_NOT_SHIPPABLE, IDEMPOTENCY_IN_FLIGHT, ORDER_NOT_PAID, ORDER_NOT_PROCESSING]
                 '422': [IDEMPOTENCY_KEY_MISMATCH]
             security:
                 - bearerAuth: ['update:Shipment']

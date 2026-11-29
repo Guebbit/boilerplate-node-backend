@@ -12,7 +12,9 @@ import {
     lostToChargebacks,
     mayBeCanceled,
     mayBeSettledByHand,
-    refundDueBy
+    refundDueBy,
+    refundRefusalOf,
+    remainingOf
 } from '@modules/payments/domain';
 
 /** A 100.00 payment with no refunds, on the given provider. */
@@ -259,5 +261,68 @@ describe('the dispute rules', () => {
             expect(mayBeSettledByHand(mixed, refused)).toBe(false);
             expect(mayBeCanceled(mixed, refused)).toBe(false);
         });
+    });
+});
+
+/** A succeeded 100.00 payment with nothing refunded and no dispute. */
+const refundable = {
+    status: 'succeeded' as const,
+    amount: '100.00',
+    currency: 'EUR',
+    amountRefunded: '0.00'
+};
+
+describe('refundRefusalOf — the one rule behind the refund button and the refund door', () => {
+    it('offers a refund on a settled payment with money left and no open chargeback', () => {
+        expect(refundRefusalOf(refundable)).toBeUndefined();
+        // A refund still open counts against what is left, so a partial one beside it is allowed.
+        expect(refundRefusalOf({ ...refundable, amountRefunded: '99.99' })).toBeUndefined();
+        // An open inquiry takes no money: refunds stay allowed.
+        expect(
+            refundRefusalOf({ ...refundable, disputes: [inquiry(DisputeStatus.needs_response)] })
+        ).toBeUndefined();
+    });
+
+    it('says disputed while a chargeback is open, ahead of every other reason', () => {
+        const disputes = [chargeback(DisputeStatus.under_review)];
+
+        expect(refundRefusalOf({ ...refundable, disputes })).toBe('disputed');
+        expect(refundRefusalOf({ ...refundable, status: 'processing', disputes })).toBe('disputed');
+        expect(refundRefusalOf({ ...refundable, amountRefunded: '100.00', disputes })).toBe(
+            'disputed'
+        );
+    });
+
+    it.each([
+        'requires_confirmation',
+        'requires_action',
+        'processing',
+        'declined',
+        'canceled'
+    ] as const)('says not_settled for a %s payment: the money has not arrived', (status) => {
+        expect(refundRefusalOf({ ...refundable, status })).toBe('not_settled');
+    });
+
+    it('says nothing_left once everything asked back, or kept by a lost chargeback, covers the payment', () => {
+        expect(refundRefusalOf({ ...refundable, amountRefunded: '100.00' })).toBe('nothing_left');
+        // An outside refund can take the total past what was paid.
+        expect(refundRefusalOf({ ...refundable, amountRefunded: '120.00' })).toBe('nothing_left');
+        expect(refundRefusalOf({ ...refundable, disputes: [chargeback(DisputeStatus.lost)] })).toBe(
+            'nothing_left'
+        );
+    });
+});
+
+describe('remainingOf', () => {
+    it('is what was paid, minus what was asked back and what lost chargebacks took', () => {
+        expect(remainingOf(refundable)).toBe(10_000);
+        expect(remainingOf({ ...refundable, amountRefunded: '30.00' })).toBe(7000);
+        expect(
+            remainingOf({
+                ...refundable,
+                amountRefunded: '30.00',
+                disputes: [{ ...chargeback(DisputeStatus.accepted), amount: '20.00' }]
+            })
+        ).toBe(5000);
     });
 });

@@ -22,16 +22,15 @@ import {
     CONFIRMABLE_PAYMENT_STATUSES,
     IN_FLIGHT_PAYMENT_STATUSES,
     REFUNDABLE_PAYMENT_STATUS,
-    hasOpenChargeback,
     isHandRecorded,
     isLateTransfer,
     isOpenTransfer,
     mayBeSettledByHand,
-    mayBeCanceled
+    mayBeCanceled,
+    refundRefusalOf
 } from '../domain';
 import { resolvePaymentProvider } from '../providers';
 import { presentPayment } from '../presenter';
-import { remainingOf } from './refund-settlement';
 import { callerScope, readsAllPayments } from './scope';
 import { paymentNotFound } from './errors';
 
@@ -266,11 +265,7 @@ export const withActions = (
          * Only an operator returns money, and only money that actually arrived and the bank has
          * not taken back: an open chargeback closes the door (`PAYMENT_DISPUTED`).
          */
-        refund:
-            mayRefund(authContext) &&
-            payment.status === REFUNDABLE_PAYMENT_STATUS &&
-            remainingOf(payment) > 0 &&
-            !hasOpenChargeback(payment),
+        refund: mayRefund(authContext) && refundRefusalOf(payment) === undefined,
         settleRefundByHand: settleableByHand(payment, authContext),
         cancelRefund: cancelableRefunds(payment, authContext),
         syncRefunds: maySyncRefunds(payment, authContext),

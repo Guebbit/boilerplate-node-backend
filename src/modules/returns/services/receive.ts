@@ -53,7 +53,9 @@ import { RETURN_RECEIVED } from '../events';
 import {
     returnLifecycle,
     accountsOf,
+    afterReceipt,
     isGuaranteeReason,
+    owesMoney,
     proofOpenedRefund,
     refundAmountFor,
     resolveRestock,
@@ -321,8 +323,7 @@ const claimAndRestock = (
                 proofOfSendingAt: received.proofOfSendingAt
             });
             const opened =
-                !openedOnProof &&
-                toMinorUnits(verdict.breakdown.total, returned.currency) > NO_MONEY
+                !openedOnProof && owesMoney(verdict.breakdown.total, returned.currency)
                     ? await paymentService.openReturnRefund(
                           orderId,
                           {
@@ -384,12 +385,14 @@ const refundAndClose = (
     const finish = (): Promise<ReturnDocument> =>
         closeReturn(String(received._id), context.caller.id).then((closed) => closed ?? received);
 
-    // No record and nothing asked: there is no money to wait for.
-    if (!opened) return owed ? Promise.resolve(received) : finish();
+    if (!opened)
+        return afterReceipt({ owed, refund: 'none' }) === 'close'
+            ? finish()
+            : Promise.resolve(received);
 
     return paymentService
         .sendOpenedRefund(String(received.orderId), opened.refundId, context)
-        .then((state) => (state === 'settled' ? finish() : received));
+        .then((state) => (afterReceipt({ owed, refund: state }) === 'close' ? finish() : received));
 };
 
 /**
@@ -410,9 +413,10 @@ const closeAfterProofRefund = (
     paymentService
         .returnRefundState(String(received.orderId), String(received._id))
         .then((state) =>
-            state === 'open' ||
-            (state === 'none' &&
-                toMinorUnits(received.refundAmount ?? '0', received.currency) > NO_MONEY)
+            afterReceipt({
+                owed: owesMoney(received.refundAmount ?? '0', received.currency),
+                refund: state
+            }) === 'wait'
                 ? received
                 : closeReturn(String(received._id), context.caller.id)
                       /**
@@ -578,7 +582,7 @@ const receiveFor = (
                             : refundAndClose(
                                   received,
                                   opened,
-                                  toMinorUnits(breakdown.total, received.currency) > NO_MONEY,
+                                  owesMoney(breakdown.total, received.currency),
                                   context
                               );
                     })

@@ -69,7 +69,9 @@ import {
     mayBeCanceled,
     mayBeSettledByHand,
     OPEN_REFUND_STATUSES,
+    refundRefusalOf,
     REFUNDABLE_PAYMENT_STATUS,
+    remainingOf,
     type RefundDue
 } from '../domain';
 import {
@@ -78,7 +80,6 @@ import {
     recordRefundFailure,
     refundedPayload,
     refundRow,
-    remainingOf,
     settleRefund,
     settleWithin,
     stampOrder
@@ -961,19 +962,15 @@ const refundFoundPayment = (
 ): Promise<ResponseSuccess<RefundRequested> | ResponseReject> => {
     const invalid = refusalFor(payment, body);
     if (invalid) return Promise.resolve(invalid);
-    // An open chargeback: the bank took the money back already, and refunding too pays it twice.
-    if (hasOpenChargeback(payment))
+    // The `PaymentActions.refund` rule, asked here too so the button and the door cannot drift.
+    const refusal = refundRefusalOf(payment);
+    if (refusal === 'disputed')
         return Promise.resolve(
             generateReject(409, [
                 { code: ERROR_CODES.PAYMENT_DISPUTED, message: t('payments.disputed') }
             ])
         );
-    /**
-     * The `PaymentActions.refund` rule. A refund still open counts against what is left, so only
-     * an exhausted payment is refused; a second partial refund beside an open one is allowed.
-     */
-    if (payment.status !== REFUNDABLE_PAYMENT_STATUS || remainingOf(payment) <= 0)
-        return Promise.resolve(notRefundable());
+    if (refusal !== undefined) return Promise.resolve(notRefundable());
 
     return performRefund(String(payment.orderId), context, {
         amount: body.amount,

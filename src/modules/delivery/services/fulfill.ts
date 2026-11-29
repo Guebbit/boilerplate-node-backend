@@ -26,12 +26,7 @@ import { readWithOrder, refuse, runAct } from './act';
 import { viewShipment } from './actions';
 import { announceDelivered, announceShipped } from './announce';
 import { cutShipment } from './cut';
-import {
-    auditUnearnedStart,
-    isOpenForShipment,
-    mayStartFulfillment,
-    refuseUnearnedStart
-} from './ship-gate';
+import { auditUnearnedStart, gateOrderForShipment, mayStartFulfillment } from './ship-gate';
 import { reportProgress, settleOrder, startFulfillment } from './progress';
 
 /** What a committed fulfillment leaves for the steps that follow it. */
@@ -56,9 +51,7 @@ const fulfillAct = async (
     const actor = context.caller.id;
     const { fulfillmentOrder, order } = await readWithOrder(fulfillmentOrderId, session);
     const orderId = String(fulfillmentOrder.orderId);
-    refuseUnearnedStart(order.status, mayStart);
-    if (!isOpenForShipment(order.status, mayStart))
-        refuse(409, ERROR_CODES.ORDER_NOT_PROCESSING, 'delivery.not-processing');
+    gateOrderForShipment(order.status, mayStart);
     if (fulfillmentOrder.kind !== 'digital')
         refuse(409, ERROR_CODES.DELIVERY_NOT_DIGITAL, 'delivery.not-digital');
     if (!isFulfillable(fulfillmentOrder))

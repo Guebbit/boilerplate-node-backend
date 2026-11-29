@@ -64,6 +64,10 @@ shipment leaves **nothing** remaining anywhere; until then it stays `processing`
 | a digital one                                                                                 | `409 DELIVERY_NOT_PHYSICAL` — fulfil it instead |
 | an order that is neither `processing` nor `paid`                                              | `409 ORDER_NOT_PROCESSING`                      |
 
+The digital act (`POST /delivery/fulfillment-orders/{id}/fulfill`) opens with the same order-state gate
+(`gateOrderForShipment` in `services/ship-gate.ts`, built on `orders`' `paymentSettled`), so a canceled
+or never-paid order answers it `409 DELIVERY_NOT_SHIPPABLE` too, in the same order of refusals.
+
 ### Where a parcel went
 
 The order holds one address: where the units still to send go. Each shipment stores its own copy as

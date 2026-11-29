@@ -20,16 +20,10 @@ import {
 import { recordAudit } from '@infrastructure/observability/audit';
 import { orderService } from '@modules/orders';
 import type { OrderDocument } from '@modules/orders';
-import { OrderStatus } from '@types';
 import type { AuthContext, CallerContext, Shipment } from '@types';
 import { ERROR_CODES } from '@api/error-codes';
 import { checkShipLines, isShippable } from '../domain';
-import {
-    auditUnearnedStart,
-    isOpenForShipment,
-    mayStartFulfillment,
-    refuseUnearnedStart
-} from './ship-gate';
+import { auditUnearnedStart, gateOrderForShipment, mayStartFulfillment } from './ship-gate';
 import type { ProductQuantity } from '../domain';
 import { deliveryAuditActions } from '../audit';
 import type { FulfillmentOrderDocument, ShipmentDocument } from '../model';
@@ -53,21 +47,6 @@ interface Shipped {
     order: OrderDocument;
     remainingUnits: number;
 }
-
-/**
- * Whether the order is in a state a shipment may leave from: `processing`, or `paid` for a caller
- * who may start it. A `canceled` or `pending` order is not shippable at all — a different refusal,
- * because the remedy differs (nothing to do, versus start fulfillment).
- * @param mayStart - whether the caller holds `start:Shipment`
- * @throws {ActRefusal} 409 for a closed or unpaid order, 403 for a `paid` one the caller may not start
- */
-const gateOrder = (status: OrderStatus, mayStart: boolean): void => {
-    if (status === OrderStatus.canceled || status === OrderStatus.pending)
-        refuse(409, ERROR_CODES.DELIVERY_NOT_SHIPPABLE, 'delivery.not-shippable');
-    refuseUnearnedStart(status, mayStart);
-    if (!isOpenForShipment(status, mayStart))
-        refuse(409, ERROR_CODES.ORDER_NOT_PROCESSING, 'delivery.not-processing');
-};
 
 /**
  * The fulfillment order is one a shipment may be cut from, and what it may carry.
@@ -106,7 +85,7 @@ const shipAct = async (
 ): Promise<Shipped> => {
     const { fulfillmentOrder, order } = await readWithOrder(fulfillmentOrderId, session);
     const orderId = String(fulfillmentOrder.orderId);
-    gateOrder(order.status, mayStart);
+    gateOrderForShipment(order.status, mayStart);
     const lines = gateFulfillmentOrder(fulfillmentOrder, input.lines);
 
     const { shipment } = await cutShipment(

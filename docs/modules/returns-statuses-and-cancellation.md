@@ -62,6 +62,9 @@ nothing. A canceled remainder is born closed and only gets the to-do. When the p
 was owed, the refund is sent as usual, the return keeps its full figure and closes when it settles;
 the to-do records the gap. Staff must know whether the earlier money was for this return, so the app does not guess.
 
+Both receipt paths ask one rule for "close now, or wait": `afterReceipt` in `src/modules/returns/domain/receipt.ts`. It takes whether
+money was owed and where the refund record stands (`none`, `open`, `settled`).
+
 `receive:Return` guards it, the key that receives the goods, with the same fresh-session tier. Any
 other status answers 409 `RETURN_NOT_CLOSABLE`: a `requested` return is declined, not closed, and
 an `approved` one whose goods never come is [canceled](#canceling-a-return).

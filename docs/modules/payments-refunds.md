@@ -67,6 +67,9 @@ sequenceDiagram
   all that is still refundable; with an `amount` it returns that part. An `amount` over what is
   left, nothing left included, is a 422 (`PAYMENT_REFUND_EXCEEDS_REMAINING`); with no `amount`,
   nothing left is a 409 (`PAYMENT_NOT_REFUNDABLE`).
+- **One rule for the button and the door.** `refundRefusalOf` (`domain/lifecycle.ts`) names why money cannot
+  be returned now: `disputed` (an open chargeback, 409 `PAYMENT_DISPUTED`), `not_settled` or `nothing_left`
+  (both 409 `PAYMENT_NOT_REFUNDABLE`). `actions.refund` and `POST /payments/{id}/refunds` both ask it.
 - **A refund can pay for a return.** `openReturnRefund` (called by [`returns`](./returns.md) inside its own
   transaction when goods are received) opens a refund with `reason: return` and the return's `returnId`, clamped to what the
   payment has left. The record commits with the return; `sendOpenedRefund` asks the provider after. `payment.refunded` carries the `returnId`, so `returns` closes the return when
