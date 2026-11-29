@@ -6,8 +6,7 @@ name: Mutation wave
 # every later wave runs what the previous one could not finish — split smaller if it ran out of
 # time, retried once if it crashed — and then whatever did not fit before.
 #
-# Every checkout is the commit `mutation.yml`'s preflight resolved (`demo-shop` on a schedule, the sweep's one
-# tier), so all waves measure the same code.
+# Every checkout is the commit `mutation.yml`'s preflight resolved, so all waves measure the same code.
 #
 # Nothing here is shared with `npm run mutation:full`: same `stryker.json`, sized for a 4-vCPU /
 # 16 GB runner instead of a desktop. See docs/build/mutation-testing.md#the-github-sweep.

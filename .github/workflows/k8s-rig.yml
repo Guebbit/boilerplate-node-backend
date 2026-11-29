@@ -10,8 +10,8 @@ name: Kubernetes rig
 #
 # What each file proves, and the local way to run it: docs/build/kubernetes-testing.md#in-ci
 
-# Tiers: the schedule drills `core` and `demo-shop` (the empty `main` ships nothing worth a rolling restart);
-# a pull request or a manual run drills its own branch. docs/build/fork-tiers.md
+# Each tier is its own repository, so the schedule drills the default branch of the repository it runs in.
+# docs/build/fork-tiers.md
 
 on:
     schedule:
@@ -47,26 +47,26 @@ jobs:
     rig:
         runs-on: ubuntu-latest
         timeout-minutes: 45
-        strategy:
-            fail-fast: false
-            matrix:
-                # The scheduled run covers both tiers that carry code; `self` is the branch a manual run is on.
-                tier: ${{ fromJSON(github.event_name == 'schedule' && '["core","demo-shop"]' || '["self"]') }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  # A schedule runs on the default branch (`main`, the empty tier), so it names the tier
-                  # to test; empty is the branch a manual run or a pull request is on.
-                  ref: ${{ matrix.tier != 'self' && matrix.tier || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
+            # The rig deploys the app and drills a rolling restart under sign-in load: it needs `account`.
+            - name: Look for the account module
+              id: module
+              run: |
+                  if test -d src/modules/account; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+
             - name: Setup
+              if: steps.module.outputs.present == 'true'
               uses: ./.github/actions/setup
 
             # Downloaded, checked against the sha above, then installed. A mismatch fails the step
             # before anything is made executable.
             - name: Install kind and kubectl
+              if: steps.module.outputs.present == 'true'
               run: |
                   curl -fsSL -o kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
                   echo "${KIND_SHA256}  kind" | sha256sum --check --strict
@@ -79,6 +79,7 @@ jobs:
             # `run` deletes the cluster however it ends, and prints the pod states and the logs of
             # whatever is not Running when a wait fails.
             - name: Build the image, create the cluster and drill a rolling restart
+              if: steps.module.outputs.present == 'true'
               env:
                   CONTAINER_ENGINE: docker
               run: npm run k8s:rig -- run

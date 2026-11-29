@@ -3,10 +3,8 @@ name: Dependency audit (scheduled)
 # Asks the registry, weekly, about the dependencies we ship — new advisories land between pushes,
 # and `audit` in ci.yml only runs when somebody pushes.
 #
-# One run per tier branch (`main`, `core`, `demo-shop`). A schedule runs on the default branch only
-# and Dependabot's SECURITY alerts read the default branch only, so without a checkout of the others
-# an advisory against a dependency only `core` or `demo-shop` ships would never be seen by anyone.
-# docs/build/fork-tiers.md
+# One run on the default branch: each tier is its own repository, so a schedule here covers exactly
+# what this repository ships. docs/build/fork-tiers.md
 #
 # Two checks, one job:
 #   - `npm audit`             known advisories in production dependencies
@@ -34,18 +32,12 @@ jobs:
     audit:
         runs-on: ubuntu-latest
         timeout-minutes: 10
-        strategy:
-            # A red tier must not hide the other two.
-            fail-fast: false
-            matrix:
-                tier: [main, core, demo-shop]
         permissions:
             contents: read
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ matrix.tier }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup
@@ -63,7 +55,7 @@ jobs:
     audit-notify:
         # One issue, updated in place, instead of a channel nobody watches. Shares `notify-failure`
         # with `mutation.yml`. No npm, no install: only the issue API. The issue body names the failed
-        # jobs, and a matrix job is named `audit (<tier>)`, so it says which tiers.
+        # jobs.
         #
         # `!cancelled()`, not `always()`: a job past its `timeout-minutes` ends `cancelled` while the run
         # does not, and counts as red; a person cancelling the whole run stays quiet. A green run closes

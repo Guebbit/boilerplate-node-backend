@@ -9,9 +9,8 @@ name: Zammad advisories (daily)
 #
 # Exit code 2 means exposed, 1 means the watcher could not decide (network, parse, unreadable range).
 #
-# Tiers: only `demo-shop` carries the Zammad module and its pin. A schedule runs on the default branch
-# (`main`, the empty tier), so this checks `demo-shop` out; a tier without `src/modules/zammad` is skipped
-# cleanly, not failed. docs/build/fork-tiers.md
+# Each tier is its own repository, and only the shop's carries the Zammad module and its pin: a repository
+# without `src/modules/zammad` is skipped cleanly, not failed. docs/build/fork-tiers.md
 #
 # A red run opens (or updates) one tracking issue. The notify job is separate on purpose: it holds
 # `issues: write`, so it never sits next to a job that runs `npm ci` and its install scripts.
@@ -41,10 +40,9 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: demo-shop
                   persist-credentials: false # no step after the checkout needs the token on disk
 
-            # No Zammad module on that branch (a fork that dropped it): nothing pinned, nothing to watch.
+            # No Zammad module in this repository: nothing pinned, nothing to watch.
             - name: Look for the Zammad module
               id: module
               run: |

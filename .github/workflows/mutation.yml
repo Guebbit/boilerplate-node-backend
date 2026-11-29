@@ -3,10 +3,8 @@ name: Mutation
 # Deliberately breaks the source in small ways and checks the suite notices. Measures how good the
 # TESTS are, not how good the code is. Monthly, not a merge gate — except the diff job, which is.
 #
-# Tiers: the sweep measures `demo-shop` only (the full tree: every fix flows main → core → demo-shop, so
-# it holds all of core's code too); the empty `main` has nothing to mutate. The sweep jobs check that
-# branch out by name because a schedule runs on the default branch. The diff job, on a pull request, is
-# unchanged. docs/build/fork-tiers.md
+# Each tier is its own repository, so the sweep measures the default branch of the repository it runs in.
+# docs/build/fork-tiers.md
 #
 # Mutation testing lives in its own workflow, deliberately.
 #
@@ -84,7 +82,6 @@ jobs:
               id: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event_name == 'schedule' && 'demo-shop' || '' }} # see the Tiers note in the header
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Set up the runner
@@ -182,7 +179,7 @@ jobs:
               with:
                   # The branch as it is NOW, not as it was when the sweep started days ago: the
                   # sweep folds into the newest recorded baseline, not a days-old copy.
-                  ref: ${{ github.event_name == 'schedule' && 'demo-shop' || github.ref }}
+                  ref: ${{ github.ref }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup

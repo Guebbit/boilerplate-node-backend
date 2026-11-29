@@ -7,7 +7,7 @@ description: Open, update or close the one tracking issue of a workflow's red st
 #   green  close every open issue with the label, with a comment.
 # A run whose results are all skipped (or none) changes nothing.
 #
-# The label is derived: `ci-red:<workflow file>:<branch>`, so a tier branch has its own streak.
+# The label is derived: `ci-red:<workflow file>:<branch>`, so a branch has its own streak.
 # The body names the workflow, the run link and the jobs that failed or were cancelled (a job that
 # hits its timeout is `cancelled`, not `failure`).
 #

@@ -5,70 +5,93 @@ audience: [developer, architect]
 
 # Branches and forks
 
-The repository ships as three long-lived branches, one per fork tier. This page is the design: which
-tier holds what, where a fix lands, and the one rule that keeps the merges quiet.
+The project ships as three linked repositories, one per fork tier. This page is the design: which tier
+holds what, where a fix lands, and the one rule that keeps the merges quiet.
 
 ::: warning Design, not yet built
-Today there is one tree, `main`. The three branches arrive with the fork work: re-prove
-`demo-shop`, cut `core`, cut the empty tier.
+Today there is one repository and one tree. The three repositories arrive with the split: the empty and core
+repositories are created from the cut trees, and this repository, renamed, becomes the shop.
 :::
 
 "Fork tiers" are not the module tiers. The four module tiers (`app`, `modules`, `kernel`, `infrastructure`) sort code
-inside one tree: [The four tiers](./modules-tiers.md). Fork tiers sort whole branches.
+inside one tree: [The four tiers](./modules-tiers.md). Fork tiers sort whole repositories.
 
 ## The three fork tiers
 
 ```mermaid
 flowchart LR
-    main["main<br/>empty"] -- "merge forward" --> core["core<br/>the platform"] -- "merge forward" --> shop["demo-shop<br/>core + the shop"]
+    empty["boilerplate-node-backend<br/>empty"] -- "merge forward" --> core["boilerplate-node-backend-core<br/>the platform"] -- "merge forward" --> shop["&lt;name&gt;-backend<br/>core + the shop"]
 
     classDef tier fill:#dbeafe,stroke:#2563eb,color:#111827;
-    class main,core,shop tier;
+    class empty,core,shop tier;
 ```
 
-| Branch      | Holds                                                                                                                   |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `main`      | The framework only: kernel, infrastructure, app, and the `notes` module. No feature module, login included.             |
-| `core`      | `main` plus ten modules: site, access, account, users, api-keys, antibot, locales, webhooks, audit-logs, observability. |
-| `demo-shop` | `core` plus everything else: the shop, tasks, notifications, analytics, the Zammad help desk. Today's tree.             |
+| Repository                      | Holds                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `boilerplate-node-backend`      | The framework only: kernel, infrastructure, app, and the `notes` module. No feature module, login included.                     |
+| `boilerplate-node-backend-core` | The empty tier plus ten modules: site, access, account, users, api-keys, antibot, locales, webhooks, audit-logs, observability. |
+| `<name>-backend`                | Core plus everything else: the shop, tasks, notifications, analytics, the Zammad help desk. It keeps today's history.           |
+
+The shop's name, `<name>`, is not chosen yet. The frontend follows the same pattern: `boilerplate-vue-frontend`,
+`boilerplate-vue-frontend-core` and `<name>-frontend`.
+
+Each repository's `main` is its tier, so CI names no tier ([CI across the tier repositories](../build/fork-tiers.md)).
+The empty tier is one fresh commit, core is one commit on top of it, and the shop's history stays in the shop.
+The repositories are linked by that history, so a merge forward is an ordinary merge.
 
 `notes` stays in every tier: it is the mold a module is copied from.
 
 ## Where a fix lands
 
-A fix lands on **the lowest tier that has the code**, then flows forward.
+A fix lands in **the lowest tier that has the code**, then flows forward.
 
-| The code lives in      | Fix it on   | It then reaches              |
-| ---------------------- | ----------- | ---------------------------- |
-| kernel, infrastructure | `main`      | `core`, then `demo-shop`     |
-| a core module          | `core`      | `demo-shop`                  |
-| a shop module          | `demo-shop` | nowhere: it is the last tier |
+| The code lives in      | Fix it in | It then reaches              |
+| ---------------------- | --------- | ---------------------------- |
+| kernel, infrastructure | empty     | core, then the shop          |
+| a core module          | core      | the shop                     |
+| a shop module          | the shop  | nowhere: it is the last tier |
 
-The strip commits that cut `core` and the empty tier merge forward with `-s ours`. Without it, the next
-forward merge would see the deletions as the upstream tier's news and delete the modules again.
+Core is one commit on top of the empty tier, and the shop is joined to core by one `-s ours` merge, so the
+merge base of each pair is the earlier tier's 1.0. A later merge forward therefore never replays the cut.
+
+A deletion in an earlier tier that a later tier still uses is settled once, in the later tier:
+
+1. **The later tier imports it as code:** a change in the later tier first moves its own copy under its own
+   module. The merge then deletes nothing it needs. This is the default.
+2. **The later tier only keeps it** (a doc, an asset, a build line): merge with `--no-commit`, restore the path
+   with `git checkout HEAD -- <path>`, and name it in the merge message.
+3. **The later tier changed the file since the base:** that is a modify/delete conflict. Resolve it to the
+   later tier's copy.
 
 ## No shop words in core modules
 
 Core modules carry no shop words: purchase holds and the own-order audit flag belong to `orders`.
 Shop behaviour lives in a shop module that extends the core one through its contract.
 
-Why: a fix in a mixed module cannot land on the lowest tier. In a simulation made during the decision,
+What keeps this true:
+
+- **Imports** are checked by `tsc` and by the dependency wall, which is keyed on each module's `tier:` tag.
+- **Words** are kept out by review and the DDD audit. Nothing greps for them.
+- **Examples** stay allowed when they are worded as examples.
+
+Why: a fix in a mixed module cannot land in the lowest tier. In a simulation made during the decision,
 6 of 9 fixes placed in mixed core modules conflicted when merged forward. GitLab reached the same
 conclusion the other way round and merged its two editions into one codebase:
 [Why GitLab uses one codebase for Community & Enterprise](https://about.gitlab.com/blog/2019/08/23/a-single-codebase-for-gitlab-community-and-enterprise-edition/).
 
-## Image tags
+## Image names
 
-| Tier        | Publishes                                         |
-| ----------- | ------------------------------------------------- |
-| `main`      | Nothing.                                          |
-| `core`      | `core-<sha>` and the moving tag `core`.           |
-| `demo-shop` | `demo-shop-<sha>` and the moving tag `demo-shop`. |
+| Repository                      | Publishes                                                          |
+| ------------------------------- | ------------------------------------------------------------------ |
+| `boilerplate-node-backend`      | Nothing.                                                           |
+| `boilerplate-node-backend-core` | `boilerplate-node-backend-core:<sha>` and the moving tag `latest`. |
+| `<name>-backend`                | `<name>-backend:<sha>` and the moving tag `latest`.                |
 
-`publish-image` (`.github/workflows/ci.yml`) fires on a push to `core` or `demo-shop` and never on
-`main`. It needs `vars.IMAGE_REGISTRY`; with it unset the job is skipped.
+`publish-image` (`.github/workflows/ci.yml`) takes the image name from the repository, so the three never
+share a name. It fires on a push to `main` where `vars.PUBLISH_IMAGE` is `true`, which the user sets on core
+and the shop only. It also needs `vars.IMAGE_REGISTRY`; with it unset the job is skipped.
 
 ## Read next
 
-- [CI across the tier branches](../build/fork-tiers.md): what CI runs on each branch.
-- [The four tiers](./modules-tiers.md): the module tiers, not the branches.
+- [CI across the tier repositories](../build/fork-tiers.md): what CI runs in each repository.
+- [The four tiers](./modules-tiers.md): the module tiers, not the repositories.

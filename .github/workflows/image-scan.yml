@@ -6,9 +6,11 @@ name: Image scan (SBOM + vulnerabilities)
 # What is scanned:
 #   runtime     the API, cron and worker image: `docker/Dockerfile`, target `runtime`
 #   runtime-chromium  the same stage with `INSTALL_CHROMIUM=true`, which production builds for PDFs
+#               (only where the `invoicing` module is present)
 #   backup      the production `backup` service: `docker/Dockerfile.backup`
 #   docs        the documentation site (nginx): `docker/Dockerfile`, target `docs`
-#   published   the image `publish-image` (ci.yml) last pushed, when a registry is set (Monday run only)
+#   published   the image `publish-image` (ci.yml) last pushed, where `vars.PUBLISH_IMAGE` is `true` and a
+#               registry is set (Monday run only)
 #   third-party every pinned `image: name:tag@sha256:…` in `compose.yaml`, `compose.production.yaml`,
 #               `compose.backup-server.yaml` and `k8s/base` (the `third-party` job: a gate per image on
 #               the Monday run, except the images listed in `.github/grype/third-party-report-only.txt`)
@@ -24,14 +26,14 @@ name: Image scan (SBOM + vulnerabilities)
 # new CVE in a base-image package cannot block an unrelated merge. The scheduled run fails on a
 # FIXED `high`-or-worse finding and opens a tracking issue (`image-scan-notify`). Either way the
 # findings go to the repo's Security tab as SARIF, category `grype-image-<image>`, and the table
-# stays in the job log and the `image-scan-report-<image>-<tier>` artifact.
+# stays in the job log and the `image-scan-report-<image>` artifact.
 #
 # CI scans a rebuild from the same sources, not the bytes the deploy host builds itself (the
 # no-registry path of `docker/deploy.sh` builds `app` and `backup` there): pins and digests make the
 # two match, but only a registry-pushed digest is the very image that runs.
 #
-# Tiers: a push scans the branch it landed on; the Monday schedule (which only runs on the default
-# branch) scans all three tier branches, `main`, `core` and `demo-shop`. docs/build/fork-tiers.md
+# Each tier is its own repository, so a push and the Monday schedule both scan the default branch of the
+# repository they run in. docs/build/fork-tiers.md
 #
 # Deliberately its own workflow rather than a `ci.yml` job: it does not need to run on every PR —
 # the image's dependency surface does not move between a docs typo and the next `npm ci`.
@@ -43,8 +45,6 @@ on:
     push:
         branches:
             - main
-            - core
-            - demo-shop
         paths:
             - 'docker/**'
             - 'compose*.yaml'
@@ -61,39 +61,55 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
+    detect-modules:
+        # The images to build, one cell each. `runtime-chromium` is there only where `invoicing` is, the one
+        # reader of Chromium; a job cannot test the file tree in a matrix, so this one does it and the build
+        # job reads its output. Each image is built and scanned on its own, with its own SARIF category and
+        # artifact. `build` is a literal: which Dockerfile and which stage. docs/build/fork-tiers.md
+        runs-on: ubuntu-latest
+        timeout-minutes: 2
+        permissions:
+            contents: read
+        outputs:
+            matrix: ${{ steps.detect.outputs.matrix }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+                  sparse-checkout: src/modules # only the directory names are read
+
+            - name: Look for the modules
+              id: detect
+              run: |
+                  # `gitdir`: the docs build reads `git log` for each page's "last updated" date.
+                  matrix='[{"image":"runtime","build":"--file docker/Dockerfile --target runtime"}'
+                  matrix="$matrix"',{"image":"backup","build":"--file docker/Dockerfile.backup"}'
+                  matrix="$matrix"',{"image":"docs","build":"--file docker/Dockerfile --target docs --build-context gitdir=.git"}'
+                  # What `compose.production.yaml` builds when INSTALL_CHROMIUM is on: Chromium and its libraries.
+                  if test -d src/modules/invoicing; then
+                    matrix="$matrix"',{"image":"runtime-chromium","build":"--file docker/Dockerfile --target runtime --build-arg INSTALL_CHROMIUM=true"}'
+                  fi
+                  echo "matrix=${matrix}]" >> "$GITHUB_OUTPUT"
+
     build-and-scan:
+        needs: detect-modules
+        name: build-and-scan (${{ matrix.image }})
         runs-on: ubuntu-latest
         timeout-minutes: 20
         strategy:
             fail-fast: false
             matrix:
-                # A push: only the pushed branch. A schedule or a manual run: every tier.
-                tier: ${{ fromJSON(github.event_name == 'push' && format('["{0}"]', github.ref_name) || '["main","core","demo-shop"]') }}
-                # Each image is built and scanned on its own, with its own SARIF category and artifact.
-                image: [runtime, runtime-chromium, backup, docs]
-                include:
-                    - image: runtime
-                      build: --file docker/Dockerfile --target runtime
-                    # What `compose.production.yaml` builds when INSTALL_CHROMIUM is on: Chromium and its libraries.
-                    - image: runtime-chromium
-                      build: --file docker/Dockerfile --target runtime --build-arg INSTALL_CHROMIUM=true
-                    - image: backup
-                      build: --file docker/Dockerfile.backup
-                    # `gitdir`: the docs build reads `git log` for each page's "last updated" date.
-                    - image: docs
-                      build: --file docker/Dockerfile --target docs --build-context gitdir=.git
+                include: ${{ fromJSON(needs.detect-modules.outputs.matrix) }}
         permissions:
             contents: read
             # Required to upload the SARIF; the upload step below writes it, nothing else does.
             security-events: write
         steps:
-            # A push scans exactly the commit pushed; a schedule runs on the default branch, so it
-            # names the tier branch to scan.
+            # A push scans exactly the commit pushed; a schedule runs on the default branch.
             - name: Checkout
-              id: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event_name == 'push' && github.sha || matrix.tier }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             # `matrix.build` is a literal from the matrix above: which Dockerfile, and which stage.
@@ -169,15 +185,12 @@ jobs:
               with:
                   sarif_file: grype-results.sarif
                   category: grype-image-${{ matrix.image }}
-                  # The results belong to the scanned tier branch, not to the one the schedule ran on.
-                  ref: refs/heads/${{ matrix.tier }}
-                  sha: ${{ steps.checkout.outputs.commit }}
 
             - name: Upload the SBOM and vulnerability report
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: image-scan-report-${{ matrix.image }}-${{ matrix.tier }}
+                  name: image-scan-report-${{ matrix.image }}
                   path: |
                       sbom.cdx.json
                       grype-report.txt
@@ -186,8 +199,8 @@ jobs:
                   if-no-files-found: warn
 
     # Every image `compose.yaml`, `compose.production.yaml`, `compose.backup-server.yaml` and `k8s/base` pull
-    # by digest (never `compose.override.yaml`: the dev stack): the list is read from the tier's own files, so a new pin is scanned without touching this workflow. Output: one matrix entry
-    # per tier and image, for the `third-party` job below. Images without a digest (`${APP_IMAGE}`,
+    # by digest (never `compose.override.yaml`: the dev stack): the list is read from this repository's own files, so a new pin is scanned without touching this workflow. Output: one matrix entry
+    # per image, for the `third-party` job below. Images without a digest (`${APP_IMAGE}`,
     # `${BACKUP_IMAGE}`) are our own and are scanned above. Each entry also carries `gate`: false for an
     # image listed in `.github/grype/third-party-report-only.txt`, true for every other.
     third-party-list:
@@ -198,47 +211,37 @@ jobs:
         outputs:
             matrix: ${{ steps.list.outputs.matrix }}
         steps:
-            # Every branch is fetched so the tier files can be read with `git show`, whichever branch
-            # the schedule ran on.
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  fetch-depth: 0
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: List the pinned third-party images
               id: list
-              env:
-                  # A push reads exactly the commit pushed; otherwise each tier branch.
-                  PUSHED: ${{ github.event_name == 'push' && github.sha || '' }}
-                  TIERS: ${{ github.event_name == 'push' && github.ref_name || 'main core demo-shop' }}
               run: |
                   entries=
-                  for tier in $TIERS; do
-                    rev="${PUSHED:-origin/$tier}"
-                    for file in compose.yaml compose.production.yaml compose.backup-server.yaml k8s/base/*.yaml; do
-                      git show "$rev:$file" 2>/dev/null || true
-                    done \
-                      | grep -oE '[a-z0-9./_-]+/[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}' \
-                      | sort -u > images.txt || true
-                    # The tier's own list of images that only report; none when the file is not there yet.
-                    git show "$rev:.github/grype/third-party-report-only.txt" 2>/dev/null > report-only.txt || true
-                    until=$(sed -n 's/^# report-only-until: //p' report-only.txt)
-                    if [ -s report-only.txt ]; then
-                      test -n "$until" || { echo "::error::no report-only-until date in the report-only list of $tier" >&2; exit 1; }
-                      if [ "$(date -u +%F)" \> "$until" ]; then
-                        echo "::error::the report-only list of $tier expired on $until: re-scan, drop what is fixed, or renew the date on purpose" >&2
-                        exit 1
-                      fi
+                  for file in compose.yaml compose.production.yaml compose.backup-server.yaml k8s/base/*.yaml; do
+                    cat "$file" 2>/dev/null || true
+                  done \
+                    | grep -oE '[a-z0-9./_-]+/[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}' \
+                    | sort -u > images.txt || true
+                  # This repository's own list of images that only report; none when the file is not there yet.
+                  cat .github/grype/third-party-report-only.txt 2>/dev/null > report-only.txt || true
+                  until=$(sed -n 's/^# report-only-until: //p' report-only.txt)
+                  if [ -s report-only.txt ]; then
+                    test -n "$until" || { echo "::error::no report-only-until date in the report-only list" >&2; exit 1; }
+                    if [ "$(date -u +%F)" \> "$until" ]; then
+                      echo "::error::the report-only list expired on $until: re-scan, drop what is fixed, or renew the date on purpose" >&2
+                      exit 1
                     fi
-                    sed -n -E 's/^([^# ]+) .*/\1/p' report-only.txt > report-only-repos.txt
-                    while read -r image; do
-                      slug=$(echo "${image%%@*}" | sed -E 's|.*/||; s|:|-|')
-                      gate=true
-                      if grep -qxF "${image%%:*}" report-only-repos.txt; then gate=false; fi
-                      entries="$entries{\"tier\":\"$tier\",\"image\":\"$image\",\"slug\":\"$slug\",\"gate\":$gate},"
-                    done < images.txt
-                  done
+                  fi
+                  sed -n -E 's/^([^# ]+) .*/\1/p' report-only.txt > report-only-repos.txt
+                  while read -r image; do
+                    slug=$(echo "${image%%@*}" | sed -E 's|.*/||; s|:|-|')
+                    gate=true
+                    if grep -qxF "${image%%:*}" report-only-repos.txt; then gate=false; fi
+                    entries="$entries{\"image\":\"$image\",\"slug\":\"$slug\",\"gate\":$gate},"
+                  done < images.txt
                   echo "matrix=[${entries%,}]" >> "$GITHUB_OUTPUT"
 
     # A gate per image: on the Monday run `fail-build` is true for every cell whose `gate` is true, and
@@ -250,6 +253,7 @@ jobs:
     third-party:
         needs: [third-party-list]
         if: needs.third-party-list.outputs.matrix != '[]'
+        name: third-party (${{ matrix.slug }})
         runs-on: ubuntu-latest
         timeout-minutes: 10
         strategy:
@@ -260,12 +264,10 @@ jobs:
             contents: read
             security-events: write
         steps:
-            # Only the tier's SHA is needed for the SARIF ref; nothing is built.
+            # Only the commit is needed for the SARIF ref; nothing is built.
             - name: Checkout
-              id: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event_name == 'push' && github.sha || matrix.tier }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             # `registry:` pulls straight from the registry by digest: no Docker daemon, no build.
@@ -309,14 +311,12 @@ jobs:
               with:
                   sarif_file: grype-results.sarif
                   category: grype-third-party-${{ matrix.slug }}
-                  ref: refs/heads/${{ matrix.tier }}
-                  sha: ${{ steps.checkout.outputs.commit }}
 
             - name: Upload the report
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: image-scan-third-party-${{ matrix.slug }}-${{ matrix.tier }}
+                  name: image-scan-third-party-${{ matrix.slug }}
                   path: |
                       grype-report.txt
                       grype-results.sarif
@@ -324,25 +324,21 @@ jobs:
                   if-no-files-found: warn
 
     # The Monday re-scan of what `publish-image` (ci.yml) last pushed. That job scans each push once,
-    # report only; a base-image CVE disclosed later is only found here. One cell per published tier: it
-    # scans the registry digest the tier's moving tag points at, with no build, so what a deploy pulls is
-    # what is scanned. `main` publishes nothing (the empty tier), so it has no cell. No registry set: no
-    # cells. A registry set and the tag missing, or a login or network error, turns the cell RED: a
+    # report only; a base-image CVE disclosed later is only found here. It scans the registry digest the
+    # moving `latest` tag points at, with no build, so what a deploy pulls is what is scanned. A repository
+    # that does not publish (`vars.PUBLISH_IMAGE` not `true`: the empty tier) skips it, and so does no
+    # registry set. A registry set and the tag missing, or a login or network error, turns the job RED: a
     # re-scan that silently found nothing would look like a clean image. Not on a push.
     # docs/operate/deployment-hardening.md#supply-chain-provenance-sbom-and-signing
     published:
-        if: github.event_name != 'push' && vars.IMAGE_REGISTRY != ''
+        if: github.event_name != 'push' && vars.PUBLISH_IMAGE == 'true' && vars.IMAGE_REGISTRY != ''
         runs-on: ubuntu-latest
         timeout-minutes: 10
-        strategy:
-            fail-fast: false
-            matrix:
-                tier: [core, demo-shop]
         permissions:
             contents: read
         env:
             # The one place that names what is scanned: swap it to follow another tag.
-            IMAGE_REF: ${{ vars.IMAGE_REGISTRY }}/boilerplate-api:${{ matrix.tier }}
+            IMAGE_REF: ${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}:latest
         steps:
             # Same login as `publish-image`.
             # https://github.com/docker/login-action
@@ -356,7 +352,7 @@ jobs:
             # `imagetools inspect` asks the registry for the manifest the tag points at, with no pull.
             # It fails when the tag does not exist, and that fails the cell.
             # https://docs.docker.com/reference/cli/docker/buildx/imagetools/inspect/
-            - name: Resolve the digest behind the tier tag
+            - name: Resolve the digest behind the moving tag
               id: digest
               run: |
                   digest=$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{.Manifest.Digest}}')
@@ -391,13 +387,13 @@ jobs:
         # Only the scheduled run gates, so only it speaks. One issue, updated in place; shares
         # `notify-failure` with `mutation.yml`. Separate from the build job on purpose: this one
         # holds `issues: write`, that one runs a Docker build.
-        needs: [build-and-scan, third-party-list, third-party, published]
+        needs: [detect-modules, build-and-scan, third-party-list, third-party, published]
         if: ${{ !cancelled() && github.event_name == 'schedule' }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
             issues: write
-            actions: read # to list which cells (tier and image) failed
+            actions: read # to list which cells (image) failed
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -405,7 +401,7 @@ jobs:
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             # A matrix job cannot hand its cells to a later job, so the failed ones are read back from
-            # this run's job list. Matrix jobs are named `build-and-scan (<tier>, <image>)`. A cell whose ONLY
+            # this run's job list. Matrix jobs are named `build-and-scan (<image>)`. A cell whose ONLY
             # failed step is the gating scan found a vulnerability; any other failed step (the build, the
             # SBOM, the scan itself erroring, the known-findings expiry) is an error and is listed under
             # its own heading, so a broken build is never read as "a CVE to patch". The cells ride in the
@@ -422,29 +418,25 @@ jobs:
                           run_id: context.runId,
                           per_page: 100
                       });
-                      // The two jobs that gate: `build-and-scan (<tier>, <image>)` and, per pinned third-party image,
-                      // `third-party (<tier>, <image ref>, <slug>, <gate>)`. Each names its scan step differently.
+                      // The two jobs that gate: `build-and-scan (<image>)` and, per pinned third-party image,
+                      // `third-party (<slug>)`. Each names its scan step differently.
                       const gating = { 'build-and-scan': 'Scan the SBOM with Grype', 'third-party': 'Scan ' };
                       const kind = (job) => Object.keys(gating).find((name) => job.name.startsWith(`${name} (`));
                       const failed = data.jobs.filter((job) => kind(job) !== undefined && job.conclusion === 'failure');
-                      const cell = (job) => {
-                          const parts = job.name.slice(kind(job).length + 2, -1).split(', ');
-                          return kind(job) === 'build-and-scan' ? parts.slice(0, 2).join(' / ') : `${parts[0]} / ${parts[2]}`;
-                      };
+                      const cell = (job) => job.name.slice(kind(job).length + 2, -1);
                       const onlyTheScan = (job) =>
                           job.steps.filter((step) => step.conclusion === 'failure').every((step) => step.name.startsWith(gating[kind(job)]) && !step.name.includes('(SARIF)'));
                       const list = (title, jobs) => (jobs.length ? [title, ...jobs.map((job) => `- ${cell(job)}`)].join('\n') : '');
-                      const findings = list('Cells with a fixable high finding (tier / image):', failed.filter(onlyTheScan));
+                      const findings = list('Cells with a fixable high finding (image):', failed.filter(onlyTheScan));
                       // The job that lists the images: when it fails (an expired or undated report-only list), every `third-party` cell is skipped, not failed.
                       const listFailed = data.jobs.some((job) => job.name === 'third-party-list' && job.conclusion === 'failure')
                           ? 'third-party-list: report-only list expired or unreadable'
                           : '';
-                      // The re-scan of the last published image: one `published (<tier>)` cell per tier, not a gating-map entry.
-                      const publishedFailed = data.jobs.filter((job) => job.name.startsWith('published (') && job.conclusion === 'failure');
-                      const published = publishedFailed.length
-                          ? ['Published images that failed to resolve or scan (tier):', ...publishedFailed.map((job) => `- ${job.name.slice('published ('.length, -1)}`)].join('\n')
+                      // The re-scan of the last published image: the one `published` job, not a gating-map entry.
+                      const published = data.jobs.some((job) => job.name === 'published' && job.conclusion === 'failure')
+                          ? 'published: the published image failed to resolve or scan'
                           : '';
-                      const scanErrors = list('Cells that failed to build or scan (tier / image):', failed.filter((job) => !onlyTheScan(job)));
+                      const scanErrors = list('Cells that failed to build or scan (image):', failed.filter((job) => !onlyTheScan(job)));
                       // One issue per red streak, so a broken build and a CVE ride in the same body, each under its own heading.
                       core.setOutput('details', [findings, scanErrors, listFailed, published].filter((part) => part !== '').join('\n\n'));
 
