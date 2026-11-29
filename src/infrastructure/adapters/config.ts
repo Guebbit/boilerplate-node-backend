@@ -32,6 +32,12 @@ export const mailConfig = defineConfig({
         NODE_MAIL_TRANSPORT: text({ default: 'smtp', case: 'lower' }),
         NODE_SMTP_HOST: text(),
         NODE_SMTP_PORT: int({ default: 587, min: 1, max: 65_535 }),
+        /**
+         * Refuse to send, or to log in, until the connection is encrypted (STARTTLS on every port
+         * but 465, which is encrypted from the first byte). Off only for a plain-SMTP sink such as
+         * Mailpit.
+         */
+        NODE_SMTP_REQUIRE_TLS: flag({ default: true }),
         NODE_SMTP_NAME: text(),
         NODE_SMTP_USER: text(),
         NODE_SMTP_PASS: text({ sensitive: true }),

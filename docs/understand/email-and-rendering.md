@@ -139,7 +139,7 @@ All three set `NODE_E2E_RUN=1`, and boot then refuses `smtp` unless `NODE_SMTP_H
 `127.0.0.1`, `::1` or `mailpit`. `log` and `outbox` open no socket and always pass.
 
 For a readable inbox, run Mailpit and point the app at it (`NODE_SMTP_HOST=127.0.0.1`,
-`NODE_SMTP_PORT=1025`, any user and password):
+`NODE_SMTP_PORT=1025`, `NODE_SMTP_REQUIRE_TLS=false`, any user and password):
 
 ```sh
 npm run compose -- --profile integrations up -d mailpit   # inbox at http://localhost:8025
@@ -149,15 +149,16 @@ npm run compose -- --profile integrations up -d mailpit   # inbox at http://loca
 
 ### SMTP configuration
 
-| Env var              | Meaning                                                                                                                                         |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_SMTP_HOST`     | SMTP server hostname.                                                                                                                           |
-| `NODE_SMTP_PORT`     | Defaults to `587` (STARTTLS). `465` enables implicit TLS.                                                                                       |
-| `NODE_SMTP_USER`     | SMTP username.                                                                                                                                  |
-| `NODE_SMTP_PASS`     | SMTP password / app password.                                                                                                                   |
-| `NODE_SMTP_NAME`     | EHLO/HELO name (optional).                                                                                                                      |
-| `NODE_SMTP_SENDER`   | The `From` address (and display name) of every mail; required with the user and password.                                                       |
-| `NODE_SUPPORT_EMAIL` | The one customer-facing address (required): the contact form's mail goes there, and it is the default `Reply-To` of every mail that names none. |
+| Env var                 | Meaning                                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_SMTP_HOST`        | SMTP server hostname.                                                                                                                                   |
+| `NODE_SMTP_PORT`        | Defaults to `587` (STARTTLS). `465` enables implicit TLS.                                                                                               |
+| `NODE_SMTP_REQUIRE_TLS` | Defaults to `true`: on every port but `465`, the send is refused unless the server upgrades to TLS. `false` only for a plain-SMTP sink such as Mailpit. |
+| `NODE_SMTP_USER`        | SMTP username.                                                                                                                                          |
+| `NODE_SMTP_PASS`        | SMTP password / app password.                                                                                                                           |
+| `NODE_SMTP_NAME`        | EHLO/HELO name (optional).                                                                                                                              |
+| `NODE_SMTP_SENDER`      | The `From` address (and display name) of every mail; required with the user and password.                                                               |
+| `NODE_SUPPORT_EMAIL`    | The one customer-facing address (required): the contact form's mail goes there, and it is the default `Reply-To` of every mail that names none.         |
 
 The `From` is usually a `noreply@` address, so the mailer sets `Reply-To: <NODE_SUPPORT_EMAIL>` on any
 mail whose producer gave none (a contact mail gives the visitor's own address): a customer's reply

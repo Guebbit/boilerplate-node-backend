@@ -28,9 +28,10 @@ zammad_api_token"
 
 # Creates `clients/$1` with a secret file per `secrets:` entry of compose.production.yaml and an `.env`.
 # $2 = the published API port, $3 / $4 = the SMTP host and port the app mails through,
-# $5 = the compose profiles (default `bundled`).
+# $5 = the compose profiles (default `bundled`), $6 = NODE_SMTP_REQUIRE_TLS (default `true`;
+# `false` only for a plain-SMTP sink such as mailpit).
 drill_make_client() {
-    local client="$1" port="$2" smtp_host="$3" smtp_port="$4" profiles="${5:-bundled}" name
+    local client="$1" port="$2" smtp_host="$3" smtp_port="$4" profiles="${5:-bundled}" smtp_require_tls="${6:-true}" name
     mkdir -p -m 0700 "clients/$client/secrets"
     # Every `file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/<name>` line: the names compose will look for.
     for name in $(grep -oE 'secrets/[a-z_]+$' compose.production.yaml | cut -d/ -f2 | sort -u); do
@@ -47,6 +48,7 @@ NODE_FRONTEND_URL=https://shop.example.com
 NODE_CORS_ORIGIN=https://shop.example.com
 NODE_SMTP_HOST=$smtp_host
 NODE_SMTP_PORT=$smtp_port
+NODE_SMTP_REQUIRE_TLS=$smtp_require_tls
 NODE_SMTP_USER=drill@example.com
 NODE_SMTP_SENDER="Drill <drill@example.com>"
 NODE_LEGAL_COUNTRY=IT
