@@ -36,8 +36,8 @@ the contract — deals in a `method` string and a handler looked up from it, so 
 | `verify()`      | check a typed code, advancing the replay guard or burning the code    |
 | `send?()`       | deliver a fresh code — present exactly when `delivers` is true        |
 
-::: warning Handlers never touch the database
-A handler mutates the entry it is handed and returns. Persisting is the calling service's job,
+::: warning Handlers persist nothing, but one mark
+A handler mutates the entry it is handed and returns. The one write is TOTP's replay mark (`two-factor/methods/totp.ts:61-62`), conditional, so two requests cannot pass one code. Persisting is the calling service's job,
 which is what lets **one** save cover the factor, the backup codes and the account flag together —
 three writes could half-apply and leave an account whose flag says "armed" and whose methods say
 otherwise.

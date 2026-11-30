@@ -1,5 +1,5 @@
 summary: "Health, metrics, the platform operator's audit read and the SSE stream."
 subdomain: generic
-group: core
+tags: [tier:core]
 dependsOn:
     - audit-logs # GET /observability/audit

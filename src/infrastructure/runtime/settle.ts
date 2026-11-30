@@ -1,7 +1,7 @@
 /**
  * @module
  * Waiting out work already in flight at shutdown, with a ceiling — shared by every adapter that
- * must not exit mid-task (queue handlers, PDF renders).
+ * must not exit mid-task (queue handlers, renders).
  */
 
 /**

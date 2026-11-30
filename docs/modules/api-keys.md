@@ -11,7 +11,7 @@ Long-lived programmatic credentials, scoped to the same permission model a sessi
 **Owns** — machine-to-machine credentials: mint, list, revoke, and the `CredentialResolver` that
 lets an `sk_...` bearer token authenticate a request the way a JWT does.
 **Depends on** — [`users`](./users.md) for the minting user's account, [`access`](./access.md)
-for their current role, and [`account`](./account.md) for the `account.sessions_revoked` event.
+for their current role, and [`account`](./account.md) for the `account.sessions_revoked` and `account.authenticator_removed` events.
 **Breaks if you change** — the `sk_` token prefix (`kernel/authentication.ts`'s dispatch between
 this module's credential path and `account`'s JWT path assumes it), or the mint-time/check-time
 permission-floor pair in `services/api-keys.ts` and `services/resolver.ts`.

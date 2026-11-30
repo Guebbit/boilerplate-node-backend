@@ -519,7 +519,9 @@ describe('loginOrCreateFromOAuth — the provider avatar and name at signup', ()
         expect(stored?.thumbnailUrl).toBe('/images/thumbs/v1/local-avatar.webp');
     });
 
-    it('signs up with no image when the download fails', async () => {
+    it('signs up with no image when the provider’s avatar is down', async () => {
+        jest.mocked(rehostRemoteImage).mockRejectedValueOnce(new Error('avatar host down'));
+
         const resolved = await loginOrCreateFromOAuth(
             'github',
             identity({ imageUrl: 'https://avatars.example.test/u/2' }),

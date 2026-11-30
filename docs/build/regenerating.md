@@ -290,7 +290,7 @@ scenarios/<name>.ts                  the demo records — outside src/, see Demo
 Every one is optional: a module with no HTTP surface contributes no OpenAPI fragment, and that is a
 good sign rather than an omission. Deleting a module is `rm -rf` of the folder, its registration out of
 `src/modules.ts` and its `scenarios/<name>.ts` file — the scenario registry is generated from the
-files on disk (`npm run regenerate`), and a `shopModules` key naming an unmounted module is a
+files on disk (`npm run regenerate`), and a `moduleFixtures` key naming an unmounted module is a
 compile error. A module that
 declared probes is also named in `scripts/contracts/client-collections-bundle.ts`, and that one
 announces itself: the import stops compiling.

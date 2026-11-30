@@ -6,4 +6,4 @@
  * @see docs/understand/domain-layer.md#the-rule-enforced-by-lint
  */
 
-export { isOwnThing, mayChangeAccount } from './protection';
+export { mayChangeAccount } from './protection';

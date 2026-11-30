@@ -3,8 +3,8 @@
  * Rate limiting's shared machinery, plus the three budgets no module owns.
  *
  * Owns:    the global burst brake (`rateLimiter`), the api-key budget (`apiKeyLimiter`,
- *          credential-keyed), and the image-upload budget (`uploadLimiter`, shared by `account`,
- *          `products` and `users`).
+ *          credential-keyed), and the image-upload budget (`uploadLimiter`, shared by every module whose
+ *          routes accept an image upload).
  * Shares:  {@link buildRateLimiter} — every module's own `rate-limits.ts` budget goes through the
  *          same factory as this file's three.
  * Backing: one Redis-or-memory store (`rate-limit-store.ts`) that falls back to counting in memory
@@ -40,7 +40,7 @@ export const DEFAULT_RATE_LIMIT_MAX = infrastructureRateLimitData.global.default
 /**
  * Image uploads allowed per window, per UPLOADER: api key, else account, else address block.
  *
- * Sized well above what one legitimate session needs (bulk product-image edits included) and well
+ * Sized well above what one legitimate session needs (bulk image edits included) and well
  * below the global brake — the cost here is CPU (the `worker.image.digest` pipeline), not a spam
  * email, so `skipSuccessfulRequests` stays off: a well-formed upload is the expensive case, not a
  * rejected one.
@@ -50,7 +50,7 @@ export const DEFAULT_UPLOAD_RATE_LIMIT_MAX = infrastructureRateLimitData.uploads
 /**
  * Requests allowed per window, per api-key CREDENTIAL.
  *
- * Sized like a payment webhook's own budget: well above one legitimate integration's steady
+ * Sized like a webhook's own budget: well above one legitimate integration's steady
  * state, well below the global brake, so it bounds a misbehaving or compromised credential
  * without a partner ever noticing it during normal use.
  */

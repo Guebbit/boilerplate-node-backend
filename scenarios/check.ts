@@ -12,10 +12,10 @@
  */
 
 import { enabledModules, type ModuleName } from '../src/modules';
-import type { shopModules } from './index';
+import type { moduleFixtures } from './index';
 
 /**
- * Compile-time twin of the runtime checks below: every `shopModules` entry names a module this
+ * Compile-time twin of the runtime checks below: every `moduleFixtures` entry names a module this
  * build actually enables. A module seeding rows the app does not mount would write a collection
  * nothing serves, silently, since `scenarios/apply.ts` only ever walks the table it is given.
  *
@@ -25,11 +25,11 @@ import type { shopModules } from './index';
  * names the offending key in the message, the same way an `Object.hasOwn` mismatch would have
  * named it at runtime, just before the build instead of after.
  */
-type ShopModulesAreMounted = keyof typeof shopModules extends ModuleName ? true : never;
+type ModuleFixturesAreMounted = keyof typeof moduleFixtures extends ModuleName ? true : never;
 
-/** Never read: assigning `true` is what makes the compiler evaluate {@link ShopModulesAreMounted}. */
+/** Never read: assigning `true` is what makes the compiler evaluate {@link ModuleFixturesAreMounted}. */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- exists only to force the check above; never read
-const shopModulesAreMounted: ShopModulesAreMounted = true;
+const moduleFixturesAreMounted: ModuleFixturesAreMounted = true;
 
 /**
  * Every mismatch between what `scenarioName`'s modules declare and what `subjects` offers, one

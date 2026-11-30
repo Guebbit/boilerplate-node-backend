@@ -14,6 +14,29 @@ import { modulesWith } from '../modules-on-disk';
 import { jobsBlockSchema } from '../../src/infrastructure/config/shared-rules/jobs';
 import { rateLimitsBlockSchema } from '../../src/infrastructure/config/shared-rules/rate-limits';
 
+/** The tiers a module can belong to, written in `tags` as `tier:<tier>`. */
+export const TIERS = ['empty', 'core', 'shop'] as const;
+
+/** One of {@link TIERS}. */
+export type Tier = (typeof TIERS)[number];
+
+/** What a tier tag starts with; every other tag is free-form. */
+const TIER_PREFIX = 'tier:';
+
+/** Narrows a string to a {@link Tier}. */
+const isTier = (value: string): value is Tier => (TIERS as readonly string[]).includes(value);
+
+/**
+ * The tier a list of tags names, or `undefined` when it names none, a doubled one or an unknown
+ * one: then the core/shop wall cannot say which side the module stands on.
+ * @param tags - a module's `tags`
+ */
+export const tierOfTags = (tags: readonly string[]): Tier | undefined => {
+    const claims = tags.filter((tag) => tag.startsWith(TIER_PREFIX));
+    const tier = claims.length === 1 ? claims[0].slice(TIER_PREFIX.length) : undefined;
+    return tier !== undefined && isTier(tier) ? tier : undefined;
+};
+
 /**
  * Everything a module says about itself outside its code. Every hand-kept table a new module used
  * to be entered in (the docs index, the audit exemptions) reads from here, so
@@ -27,21 +50,19 @@ export const moduleDescriptorSchema = z
         summary: z.string(),
 
         subdomain: z.enum(['core', 'supporting', 'generic']),
-        /**
-         * Whether this module belongs to every deployment (`core`) or is the demo shop's own
-         * worked example (`shop`). `.dependency-cruiser.cjs`'s `core-cannot-reach-shop` rule
-         * reads this, fail-closed: the line is enforced, not aspirational.
-         *
-         * @see docs/understand/strategic-ddd.md#4a-core-and-shop
-         */
-        group: z.enum(['core', 'shop']),
         dependsOn: z.array(z.string()),
         /**
-         * Free-form labels, informational only: nothing reads them and nothing enforces them.
+         * Labels. Exactly one is the module's tier, `tier:empty`, `tier:core` or `tier:shop`
+         * (read it with {@link tierOf}): `.dependency-cruiser.cjs`'s `core-cannot-reach-shop`
+         * enforces the core/shop line from it, fail-closed. The rest are free-form and
+         * informational: nothing reads them.
          *
+         * @see docs/understand/strategic-ddd.md#4a-core-and-shop
          * @see docs/understand/modules.md#the-manifest
          */
-        tags: z.array(z.string()).optional(),
+        tags: z.array(z.string()).refine((tags) => tierOfTags(tags) !== undefined, {
+            message: 'tags must carry exactly one tier tag: tier:empty, tier:core or tier:shop'
+        }),
         /**
          * The module's rate-limit budgets as data. `npm run regenerate` writes
          * `<module>/rate-limits.generated.ts` from it; `rate-limits.ts` adds the key and skip logic.
@@ -57,6 +78,17 @@ export const moduleDescriptorSchema = z
 
 /** A module's own `module.yaml`, once parsed and validated. */
 export type ModuleDescriptor = z.infer<typeof moduleDescriptorSchema>;
+
+/**
+ * A module's tier, from its one `tier:` tag.
+ * @param descriptor - one that passed the schema
+ * @throws when the tags name no single tier, which the schema refuses before this is reached
+ */
+export const tierOf = (descriptor: Pick<ModuleDescriptor, 'tags'>): Tier => {
+    const tier = tierOfTags(descriptor.tags);
+    if (tier === undefined) throw new Error('tags must carry exactly one tier tag');
+    return tier;
+};
 
 /** Reads and validates one module's descriptor off disk — throws if it doesn't match the schema. */
 export const readModuleDescriptor = (descriptorPath: string): ModuleDescriptor =>

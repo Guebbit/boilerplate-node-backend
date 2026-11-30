@@ -322,7 +322,7 @@ export const queueState = (): DependencyStatus => {
  * A broker URL as safe to log: scheme, host, port and vhost, never the userinfo.
  *
  * @param url - the AMQP URL the connection will use
- * @returns e.g. `amqp://rabbitmq:5672/shop`, or a placeholder when the URL does not parse
+ * @returns e.g. `amqp://rabbitmq:5672/app`, or a placeholder when the URL does not parse
  */
 export const redactedBrokerTarget = (url: string): string => {
     /**

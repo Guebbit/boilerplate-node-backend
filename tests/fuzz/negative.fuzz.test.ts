@@ -26,11 +26,6 @@ import { markServerListening } from '@infrastructure/runtime/readiness';
 import { settleInlineExports } from '@modules/account/services/export';
 import { emptyFileSandbox } from '@tests/file-sandbox';
 
-// Same stand-in the valid-value fuzzer uses: no Chromium here, and a missing browser is not the hunt.
-jest.mock('@infrastructure/adapters/pdf', () => ({
-    renderHtmlToPdf: () => Promise.resolve(Buffer.from('pdf'))
-}));
-
 setupTestDb();
 
 // A request that starts an export writes its file after the 202; teardown fails on a leftover file.

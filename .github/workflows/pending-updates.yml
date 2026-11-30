@@ -9,8 +9,8 @@ name: Pending updates (weekly)
 # `scripts/security/pending-updates.sh` does the work with `gh` alone. No `npm ci` in this job: it holds
 # `issues: write`, and install scripts never run next to that permission (the split zammad-advisories.yml makes).
 #
-# Tiers: a schedule runs on the default branch (`main`, the empty tier), whose Dockerfiles and k8s rig
-# carry the same pins as the other two. docs/build/fork-tiers.md
+# Each tier is its own repository, so a schedule reads the pins of the repository it runs in.
+# docs/build/fork-tiers.md
 #
 # Runbook and what each row means: docs/build/dependency-vetting.md#pending-updates
 

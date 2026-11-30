@@ -13,8 +13,9 @@ notice that the docs promise a rule the contract never encodes.
 **Prose ↔ code is the gap**, and it is the one place a language model beats a program rather than
 approximating one. This repo has many files under `docs/` stating rules no schema enforces.
 
-`scripts/audit/` holds the prompts that work in that gap, plus two that judge something else:
-`code-shape` judges design, `test-honesty` judges whether a test can fail at all. They are plain
+`scripts/audit/` holds the prompts that work in that gap, plus three that judge something else:
+`code-shape` judges design, `test-honesty` judges whether a test can fail at all, `silent-failures`
+judges whether a failure reaches anyone. They are plain
 markdown, run by hand against an LLM, and they write reports — never code. The rules every audit
 shares (read-only, where the report goes, what the scope names mean, the tripwire) live in
 [`scripts/audit/RULES.md`](https://github.com/Guebbit/boilerplate-node-backend/blob/main/scripts/audit/RULES.md), which each prompt reads first.
@@ -62,6 +63,7 @@ Two consequences, both non-negotiable:
 | `scripts/audit/staff-control/SKILL.md`       | Which money and outside-world flows fail silently, strand a record, automate a per-case guess, or alert staff who have no instrument?                                                                                                                                                                              | `tmp/reports/audit-<run>/staff-control/`       |
 | `scripts/audit/test-honesty/SKILL.md`        | Which tests stay green when the behaviour they claim to check is broken? See [below](./ai-auditing-test-honesty.md#test-honesty-a-test-is-innocent-once-it-has-failed).                                                                                                                                            | `tmp/reports/audit-<run>/test-honesty/`        |
 | `scripts/audit/code-shape/SKILL.md`          | Which functions, files and options don't earn their place, and which code is dead or copy-pasted? See [below](./ai-auditing-code-shape.md#code-shape-the-tools-count-the-model-judges).                                                                                                                            | `tmp/reports/audit-<run>/code-shape/`          |
+| `scripts/audit/silent-failures/SKILL.md`     | Which errors are swallowed or hidden — an empty catch, a log and go on, a fallback that looks like success, a lost cause, a floating promise, an ignored result? Each shape names the lint rule that could catch it.                                                                                               | `tmp/reports/audit-<run>/silent-failures/`     |
 | `scripts/audit/comments/SKILL.md`            | Which comments are missing, in the wrong form, wrong, bloated or unlinked, judged against [Code comments](./code-comments.md)?                                                                                                                                                                                     | `tmp/reports/audit-<run>/comments/`            |
 | `scripts/audit/ddd-drift/SKILL.md`           | Where has the code drifted from the DDD the docs describe — who drives whose state, who reads a sibling's table, where a rule lives — and which side is wrong? Mirrors `../boilerplate-vue-frontend/scripts/audit/ddd-drift/SKILL.md`; C1 (BE) and F2 (FE) are one rule seen from each side.                       | `tmp/reports/audit-<run>/ddd-drift/`           |
 | `scripts/audit/api-http/SKILL.md`            | Does the API follow the eight HTTP web standards: RFC 9110 meaning, RFC 9111 caching, RFC 9457 errors, RFC 5789 and 7396 PATCH, RFC 6585 statuses, the RateLimit and Idempotency-Key drafts? A whole-contract run splits into four parts, one helper agent each; REPORTED only, never turned into a Spectral rule. | `tmp/reports/audit-<run>/api-http/`            |
@@ -87,7 +89,7 @@ has no equivalent of — and its own
 
 Only `spec-drift`, `spec-gaps`, `suite-bloat` and `test-honesty` exist on both sides, because what
 they ask — does the test agree with the spec, is anything uncovered, is anything redundant, can the
-test fail at all — is about specs and suites rather than about a runtime. `code-shape` and `ddd-drift` exist on both sides as forks (the frontend's reads each SFC's script and keeps its own drift classes). The two `api-*` audits exist only here: the contract they read is this repo's.
+test fail at all — is about specs and suites rather than about a runtime. `code-shape` and `ddd-drift` exist on both sides as forks (the frontend's reads each SFC's script and keeps its own drift classes). `silent-failures` is one file copied to the frontend and the PHP twin, changed only in its examples. The two `api-*` audits exist only here: the contract they read is this repo's.
 
 Nothing keeps even those four in step, and nothing should try. None is in `SHARED_FILES`, whose
 rule is that a shared file must be owned by one side and regenerated. Improve one where you find

@@ -10,12 +10,12 @@
 # `webhooks/module.ts`'s `onRegistered` hook subscribes generically to every domain event a
 # registered module's manifest names a `publicEvents` entry for (`kernel/registry.ts`'s
 # `PublicEventTarget`) and republishes the ones a subscription's filter matches, signed, to
-# the URL it names. `orders`/`payments` own the MAPPING — which domain event, projected how,
+# the URL it names. Each publishing module owns the MAPPING — which domain event, projected how,
 # becomes which public name — on their own `module.ts`; nothing here or in `webhooks` imports the
 # other module's event constants.
 #
 # The CHANNELS are not here. Each event belongs to the module that fires it, in that module's own
-# `asyncapi.webhooks.yaml` (`orders`, `payments`, `returns`, `notes`), and the bundler merges
+# `asyncapi.webhooks.yaml` (`notes` is the one to copy), and the bundler merges
 # those fragments into this section (`scripts/contracts/asyncapi-section-fragments.ts`) while this
 # module exists. What stays here is what every event shares: the `subscriberEndpoint` server and
 # the `WebhookHeaders` schema. A new webhook is one fragment in the owning module; `notes`

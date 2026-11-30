@@ -150,6 +150,7 @@ barrel may not export and a module importing its own barrel. The full rules and 
 - **Avoid `try`/`catch`** unless genuinely necessary — synchronous throws, or multi-step
   transactions with partial rollback.
 - MUST handle errors explicitly — no swallowed promises.
+- The shapes of a swallowed or hidden error, and when a fallback is fine: `scripts/audit/silent-failures/SKILL.md`.
 
 ## Tests
 

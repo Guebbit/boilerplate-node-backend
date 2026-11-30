@@ -21,7 +21,7 @@ import {
 } from '@infrastructure/http/response';
 import { logger } from '@infrastructure/adapters/logger';
 import { rejectDatabaseEnvelope } from '@infrastructure/http/errors';
-import { assertPasswordNotBreached } from '@infrastructure/security/breached-passwords';
+import { assertPasswordNotBreached } from './breached-passwords';
 import { SignupBody } from '@api/schemas.zod';
 import { type UserDocument } from '@modules/users';
 import { accountUserService } from '@modules/users/friends/account';

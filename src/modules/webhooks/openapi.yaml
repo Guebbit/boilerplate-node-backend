@@ -677,9 +677,9 @@ components:
             properties:
                 replay:
                     type: boolean
-                    description: Whether `POST /webhooks/deliveries/{id}/replay` would be accepted — false while the delivery's subscription is disabled or gone, or the caller may not read the delivery's event.
+                    description: 'Whether `POST /webhooks/deliveries/{id}/replay` would be accepted — false while the delivery''s subscription is disabled or gone, or the caller may not read the delivery''s event. True does not promise the replay starts at once: while an attempt is in flight the replay answers 409 `WEBHOOK_DELIVERY_IN_PROGRESS`; retry shortly.'
 
-        # The events the shop can fire: the channel names of every module's `asyncapi.webhooks.yaml`.
+        # The events this install can fire: the channel names of every module's `asyncapi.webhooks.yaml`.
         # Never written here — `x-enum-from` makes the bundler fill it (`scripts/contracts/fill-enum.ts`).
         WebhookEventName:
             type: string

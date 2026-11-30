@@ -13,11 +13,11 @@
  */
 
 import '@tests/contract';
+import { Types } from 'mongoose';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs, authenticateAsRole } from '@tests/http';
 import { emptyFileSandbox } from '@tests/file-sandbox';
 import { MISSING_ID } from '@tests/ids';
-import { createUser } from '@modules/users/tests/factories';
 import { NoteStatus } from '@types';
 import { createNote } from '../factories';
 import { decodablePng } from '@tests/images';
@@ -35,6 +35,9 @@ beforeAll(async () => {
 });
 
 afterEach(emptyFileSandbox);
+
+/** The owner of a note somebody else wrote: only an id, since the module reads nobody else's data. */
+const aStranger = () => ({ id: new Types.ObjectId().toHexString() });
 
 /** The payload every case that just needs *an* note creates one from. */
 const A_NOTE = { title: 'A title', body: 'A body' };
@@ -87,8 +90,7 @@ describe('POST /notes', () => {
         expect(response.body).toMatchObject({
             title: 'First',
             status: 'draft',
-            userId: user.id,
-            ownerName: user.username
+            userId: user.id
         });
         expect(response.headers.location).toBe(`/notes/${String(response.body.id)}`);
     });
@@ -159,7 +161,7 @@ describe('GET /notes and POST /notes/search', () => {
 
     it('never lists someone else’s', async () => {
         const { bearer } = await authenticateAsRole('editor');
-        const other = await createUser({ email: 'other@example.com' });
+        const other = aStranger();
         await createNote({ userId: other.id });
 
         const response = await api().get('/notes').set('Authorization', bearer);
@@ -169,7 +171,7 @@ describe('GET /notes and POST /notes/search', () => {
 
     it('lists everyone’s for an administrator', async () => {
         const { bearer } = await authenticateAs('admin');
-        const other = await createUser({ email: 'other@example.com' });
+        const other = aStranger();
         await createNote({ userId: other.id });
 
         const response = await api().get('/notes').set('Authorization', bearer);
@@ -229,7 +231,7 @@ describe('GET /notes/{id}', () => {
 
     it('answers 404, not 403, for someone else’s note', async () => {
         const { bearer } = await authenticateAsRole('editor');
-        const other = await createUser({ email: 'other@example.com' });
+        const other = aStranger();
         const theirs = await createNote({ userId: other.id });
 
         const response = await api()
@@ -249,12 +251,12 @@ describe('GET /notes/{id}', () => {
         expect(response.body).toMatchObject({
             id: String(published._id),
             status: 'published',
-            ownerName: user.username
+            userId: user.id
         });
     });
 
     it('shows a signed-in stranger a published note, without actions', async () => {
-        const owner = await createUser({ email: 'owner@example.com' });
+        const owner = aStranger();
         const published = await createNote({
             userId: owner.id,
             status: NoteStatus.published
@@ -293,7 +295,7 @@ describe('GET /notes/{id}', () => {
     });
 
     it('lets a caller holding display:Note read anyone’s draft', async () => {
-        const owner = await createUser({ email: 'owner@example.com' });
+        const owner = aStranger();
         const draft = await createNote({ userId: owner.id });
         const { bearer } = await authenticateAsRole('admin');
 
@@ -417,7 +419,7 @@ describe('PUT and PATCH /notes/{id}', () => {
 
     it('answers 404 for someone else’s note, on both verbs', async () => {
         const { bearer } = await authenticateAsRole('editor');
-        const other = await createUser({ email: 'other@example.com' });
+        const other = aStranger();
         const theirs = await createNote({ userId: other.id });
         const url = `/notes/${String(theirs._id)}`;
 
@@ -432,7 +434,7 @@ describe('PUT and PATCH /notes/{id}', () => {
 
     it('lets an administrator edit anyone’s', async () => {
         const { bearer } = await authenticateAs('admin');
-        const other = await createUser({ email: 'other@example.com' });
+        const other = aStranger();
         const theirs = await createNote({ userId: other.id });
 
         const response = await api()
@@ -457,7 +459,7 @@ describe('DELETE /notes/{id}', () => {
 
     it('answers 404 for someone else’s, and keeps it', async () => {
         const { bearer } = await authenticateAsRole('editor');
-        const other = await createUser({ email: 'other@example.com' });
+        const other = aStranger();
         const theirs = await createNote({ userId: other.id });
 
         const response = await api()
@@ -506,7 +508,7 @@ describe('PUT /notes/{id}/cover', () => {
 
     it('answers 404 for someone else’s note, and throws the upload away', async () => {
         const { bearer } = await authenticateAsRole('editor');
-        const other = await createUser({ email: 'other@example.com' });
+        const other = aStranger();
         const theirs = await createNote({ userId: other.id });
 
         const response = await api()
@@ -558,7 +560,7 @@ describe('POST /notes/{id}/publish', () => {
         'answers 404 on %s for someone else’s note and for a malformed id',
         async (door) => {
             const { bearer } = await authenticateAsRole('editor');
-            const other = await createUser({ email: 'other@example.com' });
+            const other = aStranger();
             const theirs = await createNote({ userId: other.id });
 
             expect(
@@ -626,7 +628,7 @@ describe('POST /notes/{id}/archive and /unarchive', () => {
 describe('Note.actions', () => {
     it('gives an administrator the moves and the edits on anyone’s note', async () => {
         const { bearer } = await authenticateAs('admin');
-        const other = await createUser({ email: 'other@example.com' });
+        const other = aStranger();
         const theirs = await createNote({ userId: other.id });
 
         const response = await api()
@@ -644,7 +646,7 @@ describe('Note.actions', () => {
 
     it('gives a moderator nothing on another person’s note: they may read it, not edit it', async () => {
         const { bearer } = await authenticateAsRole('moderator');
-        const other = await createUser({ email: 'other@example.com' });
+        const other = aStranger();
         const theirs = await createNote({ userId: other.id });
 
         const response = await api()

@@ -3,7 +3,7 @@
  * Outbound webhooks: subscriptions, the delivery log, and the admin surface over both. Reacts to
  * every domain event a registered module's manifest names a `publicEvents` entry for
  * (`kernel/registry.ts`'s `PublicEventTarget`) via the domain-event bus — the reverse edge, so this
- * module never imports `orders`/`payments`, nor they it.
+ * module never imports the modules that publish, nor they it.
  * *
  * @see docs/modules/webhooks.md#its-neighbourhood
  * @see docs/modules/webhooks.md#the-delivery-path

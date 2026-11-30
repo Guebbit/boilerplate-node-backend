@@ -144,8 +144,7 @@ membership row survives the user it points at.
 
 A key says what kind of thing; it never said whose. An account that holds a staff role may be
 changed only by a holder of `assign:Role`, or it is a `403 ROLE_MANAGEMENT_REQUIRED`.
-`mayChangeAccount` is the rule as a pure function in `domain/protection.ts`, beside `isOwnThing`
-(who the caller is, which `orders` asks for its `ownOrder` audit flag), and published through the barrel (`users` asks it of a whole page of rows for the
+`mayChangeAccount` is the rule as a pure function in `domain/protection.ts`, published through the barrel (`users` asks it of a whole page of rows for the
 `actions` block); `canChangeAccount` answers it for a user id after a lookup, `roleProtectedRefusal` wraps it into the envelope the
 services return, and `holdsStaffRole` / `staffHoldersAmong` read from the memberships whether an
 account holds a role in either scope. A role has no level and nothing ranks. The rule, its
@@ -165,6 +164,6 @@ file; the database is asked once, for the members of those roles, through the
 
 - [`account`](./account.md) — resolves a bearer token into an `AuthContext` via `rolesOf`
 - [`api-keys`](./api-keys.md) — re-derives a minted key's current role at check time
-- [`users`](./users.md) — writes a membership on create, update and email verification, and runs `eraseMemberships` in a hard delete
+- [`users`](./users.md) — writes a membership on create and on a role change (`services/create.ts`, `services/role.ts`), and runs `eraseMemberships` in a hard delete
 - [Authorization](../understand/authorization.md) — the whole model, kernel half and module half together
 - [Tenancy](../understand/tenancy.md) — why one deployment pins one tenant id

@@ -47,15 +47,19 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 WORKDIR /app
 
-# Chromium for puppeteer (invoice PDFs), `libcurl4` for the baked `mongod`, `git` for the
-# `local/comment-links` lint rule (`git ls-files`). `--no-install-recommends` keeps the layer small.
-# The `.git` itself is not in the build context: CI mounts it read-only when it runs the image.
+# The glob matches only when the browser module is in the tree (the Dockerfile itself keeps the COPY valid).
+COPY docker/Dockerfile src/modules/browser/module.yam[l] /tmp/flags/
+
+# `libcurl4` for the baked `mongod`, `git` for the `local/comment-links` lint rule (`git ls-files`), and Chromium
+# with its font for puppeteer (PDFs) only when the browser module is here. `--no-install-recommends` keeps the
+# layer small. The `.git` itself is not in the build context: CI mounts it read-only when it runs the image.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    chromium \
     ca-certificates \
-    fonts-freefont-ttf \
     libcurl4 \
     git \
+    && if [ -f /tmp/flags/module.yaml ]; then \
+    apt-get install -y --no-install-recommends chromium fonts-freefont-ttf; \
+    fi \
     && rm -rf /var/lib/apt/lists/*
 
 # supercronic, for the compose `cron` service: the same binary as production, from the `supercronic` stage.
@@ -162,10 +166,9 @@ CMD ["nginx", "-g", "daemon off;"]
 # ────────────────────────────────────────────────────────────────────────────────────────────────
 FROM docker.io/library/node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runtime
 
-# Chromium is off by default (~200 MB). Only invoice rendering needs it:
-#   docker build -f docker/Dockerfile --target runtime --build-arg INSTALL_CHROMIUM=true .
-# Without it the invoice download (GET /orders/{id}/invoice) answers with an error: nothing else renders a PDF.
-ARG INSTALL_CHROMIUM=false
+# Chromium (~200 MB) ships only where the browser module does.
+# The glob matches only when the browser module is in the tree (the Dockerfile itself keeps the COPY valid).
+COPY docker/Dockerfile src/modules/browser/module.yam[l] /tmp/flags/
 
 WORKDIR /app
 
@@ -177,7 +180,7 @@ ARG APK_REFRESH=unset
 RUN echo "apk refresh: ${APK_REFRESH}" \
     && apk upgrade --no-cache \
     && apk add --no-cache dumb-init \
-    && if [ "$INSTALL_CHROMIUM" = "true" ]; then \
+    && if [ -f /tmp/flags/module.yaml ]; then \
     apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont; \
     fi
 

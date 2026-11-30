@@ -1,7 +1,7 @@
 /**
  * @module
  * The OAuth provider registry (`oauth/providers/index.ts`) and the `fake` double
- * (`scenarios/support/doubles/oauth-fake.ts`) only the development doubles ever register into it.
+ * (`scenarios/support/doubles/account/oauth-fake.ts`) only the development doubles ever register into it.
  * Google/GitHub each get their own file for the token-exchange parsing; this one is about
  * "which providers show up at all", the same question `payments/tests/unit/providers.test.ts`
  * answers for the single-active-provider registry.
@@ -12,7 +12,7 @@ import {
     resolveOAuthProvider,
     registerOAuthProvider
 } from '@modules/account/oauth/providers';
-import { FAKE_OAUTH_CODE, fakeOAuthProvider } from '@scenarios/support/doubles/oauth-fake';
+import { FAKE_OAUTH_CODE, fakeOAuthProvider } from '@scenarios/support/doubles/account/oauth-fake';
 import { generateCodeVerifier, codeChallengeOf } from '@modules/account/oauth/state';
 import { setEnvironment, withoutEnvironmentInThisFile } from '@tests/environment';
 

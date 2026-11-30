@@ -2,8 +2,8 @@
  * @module
  * One job: a path template plus parameters becomes a link into the paired frontend, with its
  * origin and the caller's locale. Infrastructure builds URLs; it does not know which LINKS exist —
- * `account` and `orders` each own their own kinds, `NODE_FRONTEND_LINK_*` env vars and default
- * templates (`account/config.ts`, `orders/config.ts`) and call this with the template already
+ * `account` and every module that sends a link each own their own kinds, `NODE_FRONTEND_LINK_*` env vars and default
+ * templates (`account/config.ts`) and call this with the template already
  * resolved. See `docs/understand/layers.md` for why a module may depend downward but not sideways, and
  * why infrastructure may not know a module by name.
  */
@@ -33,9 +33,9 @@ const supportedLocale = (locale: string): string =>
 /**
  * A path template with every `{name}` placeholder filled in and URL-encoded: the part of a link
  * that follows the locale. Also what a module stores when it hands another a screen to open
- * (`orders/64b7...`), before any origin or locale is known.
+ * (`notes/64b7...`), before any origin or locale is known.
  *
- * @param template - the path, e.g. `orders/{id}`
+ * @param template - the path, e.g. `notes/{id}`
  * @param parameters - one value per `{name}` placeholder; a name the template lacks is never substituted
  */
 export const fillPath = (template: string, parameters: Record<string, string> = {}): string => {
@@ -52,7 +52,7 @@ export const fillPath = (template: string, parameters: Record<string, string> = 
  * it always comes first, straight from `locale` — since every route on the paired frontend lives
  * under `/:locale`.
  *
- * @param template - the path, e.g. `orders/{id}` or `password-reset/confirm#token={token}` — the
+ * @param template - the path, e.g. `notes/{id}` or `password-reset/confirm#token={token}` — the
  *   caller's own default or its `NODE_FRONTEND_LINK_*` override, already resolved before this runs
  * @param locale - the email's own locale
  * @param parameters - one value per `{name}` placeholder `template` uses; a name `template` does

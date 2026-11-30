@@ -46,7 +46,7 @@ export class ConflictError extends Error {
 
 /**
  * Whether a failure means an infrastructure dependency (Mongo, Redis) was unreachable, a bounded
- * queue (the PDF renders) was full, or a query ran past the server's time limit, rather
+ * queue (a render) was full, or a query ran past the server's time limit, rather
  * than a request the server understood and refused. RFC 9110 §15.6.4: 503 says the SERVER is
  * temporarily broken; every other branch below is about the REQUEST.
  *

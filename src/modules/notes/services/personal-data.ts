@@ -16,7 +16,6 @@ import { toObjectId } from '@infrastructure/persistence/create-repository';
 import { MAX_CONFIGURED_PAGE_SIZE, readAll } from '@infrastructure/persistence/search';
 import type { AfterErase, PersonalDataSubject } from '@kernel/registry';
 import { presentNoteExport } from '../presenter';
-import { ownerNameOf } from './owner';
 import { noteRepository } from '../repository';
 
 /**
@@ -25,23 +24,18 @@ import { noteRepository } from '../repository';
  * @param subject - who the export is about
  */
 export const collectPersonalData = (subject: PersonalDataSubject): Promise<ExportNote[]> =>
-    Promise.all([
-        readAll(
-            (page) =>
-                noteRepository.findAll(
-                    { userId: toObjectId(subject.userId) },
-                    {
-                        sort: { createdAt: -1, _id: 1 },
-                        skip: (page - 1) * MAX_CONFIGURED_PAGE_SIZE,
-                        limit: MAX_CONFIGURED_PAGE_SIZE
-                    }
-                ),
-            MAX_CONFIGURED_PAGE_SIZE
-        ),
-        ownerNameOf(subject.userId)
-    ]).then(([rows, ownerName]) =>
-        noteRepository.normalize(rows).map((row) => presentNoteExport(row, ownerName))
-    );
+    readAll(
+        (page) =>
+            noteRepository.findAll(
+                { userId: toObjectId(subject.userId) },
+                {
+                    sort: { createdAt: -1, _id: 1 },
+                    skip: (page - 1) * MAX_CONFIGURED_PAGE_SIZE,
+                    limit: MAX_CONFIGURED_PAGE_SIZE
+                }
+            ),
+        MAX_CONFIGURED_PAGE_SIZE
+    ).then((rows) => noteRepository.normalize(rows).map((row) => presentNoteExport(row)));
 
 /**
  * Delete everything the user owns, inside the erasure's transaction. The cover images are files,

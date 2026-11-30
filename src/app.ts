@@ -180,6 +180,7 @@ export const createApp = (options: AppOptions = {}): AppInstance => {
 
     const stop = createStop(
         () => activeServer,
+        enabledModules,
         () => {
             activeServer = undefined;
         }

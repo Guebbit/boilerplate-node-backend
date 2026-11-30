@@ -43,9 +43,9 @@ const RAW_BODY_PATHS = enabledModules.flatMap((appModule) =>
 
 /**
  * Whether this url is one of them — matched at a segment boundary, never as a bare prefix, so
- * `/payments/webhook-test` is not mistaken for `/payments/webhook`.
+ * `/inbound-test` is not mistaken for `/inbound`.
  *
- * Compared lowercased on both sides: Express routes regardless of case, so `/Payments/webhook`
+ * Compared lowercased on both sides: Express routes regardless of case, so `/Inbound`
  * reaches the handler and must arrive with its raw body too.
  */
 const isRawBodyPath = (url: string): boolean => {
@@ -64,7 +64,7 @@ const isRawBodyPath = (url: string): boolean => {
  * sees almost nothing. Node's defaults are generous enough to hold a half-sent request for
  * minutes.
  *
- * Both bound RECEIVING only, never the handler: a slow invoice render is unaffected by
+ * Both bound RECEIVING only, never the handler: a slow handler is unaffected by
  * `requestTimeout`, which is what makes tightening it safe.
  *
  * @param server - the listening server returned by `app.listen`
@@ -142,7 +142,7 @@ export const installSecurity = (app: Express): void => {
      * `Vary: Origin` on EVERY response. `cors` adds it only when it reflects an allowed origin, so
      * a refused origin's answer (no CORS headers) could be stored by a shared cache under the same
      * key as the real frontend's, which would then be served the header-less variant and fail
-     * CORS in the browser. `GET /products/facets` is publicly cached, so this is reachable.
+     * CORS in the browser. A public read that is cached makes this reachable (`GET /config`).
      * Express merges it with the one `cors` adds, never doubling it.
      * https://expressjs.com/en/api.html#res.vary
      */
@@ -230,7 +230,7 @@ export const installSecurity = (app: Express): void => {
                 // Which resource a write's answer (and its ETag) is the representation of.
                 'Content-Location',
                 /**
-                 * The server-chosen download name (invoice number, dated export): a browser client
+                 * The server-chosen download name (a document number, a dated export): a browser client
                  * cannot read it unless it is listed here.
                  */
                 'Content-Disposition',

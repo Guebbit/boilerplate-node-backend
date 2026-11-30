@@ -8,7 +8,7 @@
  *
  * Walked by `support/demo.ts` and `scenarios/apply.ts` — neither of which imports a module for any
  * other reason. `./check.ts` holds a compile-time twin of the module registry, refusing a
- * `shopModules` entry whose name `enabledModules` does not also carry — this file cannot check
+ * `moduleFixtures` entry whose name `enabledModules` does not also carry — this file cannot check
  * that itself, since only `apply.ts`/`run-server.ts`/`check.ts` may reach `src/modules.ts`
  * (`eslint.config.ts`'s boundaries).
  *
@@ -22,7 +22,7 @@ import { withLoopbackServer } from './flows/loopback';
 import { withoutHumanChallenge } from './support/no-human-challenge';
 import type { SeedOutcome } from '@scenarios/seed';
 
-export { shopModules } from './shop-modules';
+export { moduleFixtures } from './module-fixtures';
 
 /** One named, whole-database state: the rows it starts from, and the history it then lives. */
 interface Scenario {

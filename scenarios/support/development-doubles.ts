@@ -19,8 +19,7 @@
 // First, for its side effect: `.env` into `process.env`, and the config store told it did.
 import '@infrastructure/config/dotenv';
 import { refreshEnvironment } from '@infrastructure/config/store';
-import { registerOAuthProvider } from '@modules/account/oauth/providers';
-import { fakeOAuthProvider } from './doubles/oauth-fake';
+import { registerModuleDevelopmentDoubles } from './doubles/development.generated';
 import { registerDoubles } from './doubles/register';
 
 /**
@@ -45,7 +44,7 @@ refreshEnvironment();
 registerDoubles();
 
 /**
- * A factory, not a value: the OAuth registry re-asks "is it configured" on every call, and this
- * one always is.
+ * The doubles a development process adds on top of jest's: each module's own `<module>/development.ts`,
+ * collected by `npm run regenerate`. This file imports no module itself.
  */
-registerOAuthProvider('fake', () => fakeOAuthProvider);
+registerModuleDevelopmentDoubles();

@@ -103,6 +103,7 @@ export const createWorker = (): WorkerInstance => {
 
     const stop = createStop(
         () => activeServer,
+        enabledModules,
         () => {
             activeServer = undefined;
         }

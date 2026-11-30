@@ -65,8 +65,9 @@ publish no port outside it. Nothing refuses a plaintext URL: a deployment that c
 sets `rediss://` and `amqps://` itself. Sentry's and GitLab's self-hosted setups make the same
 choice for their own bundled stores.
 
-The SMTP leg is the one that does cross a network, so it is the one that insists on TLS: on port 587
-the transport refuses to continue without STARTTLS (`requireTLS`). A parked (dead-letter) job is
+The SMTP leg is the one that does cross a network, so it is the one that insists on TLS: on every port
+but 465 (encrypted from the first byte) the transport refuses to continue without STARTTLS
+(`requireTLS`, `NODE_SMTP_REQUIRE_TLS`, on by default; off only for a plain-SMTP sink such as Mailpit). A parked (dead-letter) job is
 kept seven days and then dropped by the broker; the TTL is declared in code, so it holds on an
 operator's own broker too.
 

@@ -1,20 +1,20 @@
 /**
  * @module
  * One shared reader for "which module folders does `demo:remove` take" — by default the
- * `group: shop` ones, or the list `--modules a,b,c` names. What
+ * `tier:shop` ones, or the list `--modules a,b,c` names. What
  * `demo-remove.ts` asks, off each module's own `module.yaml` rather than a hand-kept list. A
  * relabelled module changes the script without an edit to it.
  */
 
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { readAllModuleDescriptors } from '../docs/module-descriptor';
+import { readAllModuleDescriptors, tierOf } from '../docs/module-descriptor';
 
-/** The `module.yaml` group `demo:remove` deletes by default: `shop`. `core` stays. */
-const REMOVABLE_GROUPS: ReadonlySet<string> = new Set(['shop']);
+/** The `module.yaml` tier `demo:remove` deletes by default: `shop`. `core` stays. */
+const REMOVABLE_TIERS: ReadonlySet<string> = new Set(['shop']);
 
 /**
- * Every module folder under `src/modules/<repoRoot>` labelled `group: shop`. The notes module
+ * Every module folder under `src/modules/<repoRoot>` tagged `tier:shop`. The notes module
  * is the template to copy: the default strip leaves it, and `--modules notes` takes it.
  * @param repoRoot - the checkout root to read `src/modules/` from (a scratch copy, or the real one)
  *
@@ -23,7 +23,7 @@ const REMOVABLE_GROUPS: ReadonlySet<string> = new Set(['shop']);
 export const readDemoModuleNames = (repoRoot: string): string[] => {
     const modulesRoot = path.join(repoRoot, 'src', 'modules');
     return Object.entries(readAllModuleDescriptors(modulesRoot))
-        .filter(([, descriptor]) => REMOVABLE_GROUPS.has(descriptor.group))
+        .filter(([, descriptor]) => REMOVABLE_TIERS.has(tierOf(descriptor)))
         .map(([name]) => name);
 };
 

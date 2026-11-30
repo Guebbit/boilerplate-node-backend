@@ -60,12 +60,12 @@ lands and nothing points back at it; it is not a claim that the label is enforce
 
 ## 4a. Core and shop — an enforced fact, not a naming convention {#4a-core-and-shop}
 
-The API docs' "Core" family is the platform (every `group: core` module), NOT the DDD core
+The API docs' "Core" family is the platform (every `tier:core` module), NOT the DDD core
 subdomain: products, orders and cart are the core subdomain here and sit under "Catalogue" and "Buying".
 
 Subdomain distillation (§4) asks "how much modelling effort does this deserve". A second, separate
 question asks "does this module ship with every deployment, or is it the demo shop's own worked
-example" — `module.yaml#group`, `core | shop`.
+example" — the `tier:` tag in `module.yaml`, `core | shop`.
 
 The two axes are independent: `access` is `generic` (§4) AND `core` (this section);
 `payments` is `supporting` AND `shop`. Neither implies the other.
@@ -83,7 +83,7 @@ generic, and each module declares its own public events on its manifest (`public
 `kernel/registry.ts`'s `resolvePublicEvents`), so `webhooks` subscribes to whatever is registered
 instead of importing `orders`/`payments` event constants directly. `notes` is `core` too: a real
 feature, and the module to copy ([the module template](./modules.md#the-module-template)). It has no
-rules of its own. `demo:remove` deletes the `shop` group; `notes` stays unless `--modules notes`
+rules of its own. `demo:remove` deletes the `shop` tier; `notes` stays unless `--modules notes`
 names it, so a deployment copies it first and then removes it.
 
 ## Read next

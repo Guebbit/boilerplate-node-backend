@@ -8,7 +8,7 @@ audience: [developer]
 Who is making this request: signup, login, sessions, two-factor, OAuth and the account lifecycle.
 
 ::: tip At a glance
-**Owns** — every way into an account: signup, login, [OAuth](./account-oauth.md), [two-factor auth](./account-two-factor.md), refresh, re-auth, password reset, session listing and revocation, logout-everywhere, [scheduled deletion](#scheduled-deletion), and the [data export](#data-export). Four collections of its own: `sessions`, `verificationtokens`, `accountexports` and `erasureledgers` (the [erasure ledger](../understand/data-retention.md#backups-and-erasure): who was erased and when, so a backup restore can erase them again); the address book is `addresses`.
+**Owns** — every way into an account: signup, login, [OAuth](./account-oauth.md), [two-factor auth](./account-two-factor.md), refresh, re-auth, password reset, session listing and revocation, logout-everywhere, [scheduled deletion](#scheduled-deletion), and the [data export](#data-export). Four collections of its own: `sessions`, `verificationtokens`, `accountexports` and `erasureledgers` (the [erasure ledger](../understand/data-retention.md#backups-and-erasure): who was erased and when, so a backup restore can erase them again); the address book is `addresses`. It also owns the private [export store](#data-export) and the breached-password check on every password-set path.
 **Depends on** — [`users`](./users.md), whose record it authenticates. The repo's only `shared-kernel` edge.
 **Breaks if you change** — the token lifetimes or the cookie flags. Every guard in the app resolves through this module.
 :::
@@ -55,9 +55,9 @@ merely on import — because installing a function touches no connection, and ev
 application depends on it existing before the first request arrives. Registering there rather than
 at import time means importing this file for a type or a test does not install the resolver.
 
-It owns three collections. `sessions` holds who is signed in and `verificationtokens` the
+It owns four collections. `sessions` holds who is signed in and `verificationtokens` the
 one-time links and challenges in flight ([Sessions](./account-sessions.md#where-sessions-live));
-`accountexports` is a row per account that asked for its data ([below](#data-export)). The User
+`accountexports` is a row per account that asked for its data ([below](#data-export)); `erasureledgers` records who was erased and when ([erasure ledger](../understand/data-retention.md#backups-and-erasure)). The User
 record belongs to [`users`](./users.md) and is reached through that module's barrel; the address
 book lives in its own module, `addresses` — see that page for why.
 
@@ -165,7 +165,17 @@ object, per call, for as long as the slowest took. So asking only records a row 
 build; a **link** is mailed when the file is ready, never the data. Google Takeout, GitHub and
 Facebook all do the same.
 
+The built file lives in this module's own store (`services/export-store.ts`, `NODE_ACCOUNT_EXPORT_STORE_PATH`), not in infrastructure: nothing else reads it.
+
 Full detail: [Proving an address, deletion and data export](./account-proof-and-export.md#data-export).
+
+## Breached passwords {#breached-passwords}
+
+Every path that SETS a password (signup, reset or setup link, change) refuses a breached one; login never
+does, since refusing there would only confirm a guess. The check is this module's own
+(`services/breached-passwords/`): a committed list, then optionally the Have I Been Pwned range API, both
+failing open. The list, the switches and the rungs are described in
+[Authentication defences](../understand/defences/authentication.md#guessing-the-credential).
 
 ## Abilities {#abilities}
 
@@ -175,7 +185,7 @@ a refresh answer carries `abilities`, so a client needs no follow-up read. A cli
 the server's rules instead of a copy. An API key reads nothing of this: its own record lists the
 permissions it was minted with. It also carries `grantableRoles`: the tenant roles the
 caller may assign through the user writes. The list comes from `grantableRoles` in the
-[`access`](./access.md) service, which asks the same rule as the `409` those writes answer, so a role
+[`access`](./access.md) service, which asks the same rule as the `403` / `422` those writes answer, so a role
 picker built from it offers exactly what the write accepts. Like the rules, it has no authority:
 the write is re-checked.
 

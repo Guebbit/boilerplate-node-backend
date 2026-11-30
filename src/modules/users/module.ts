@@ -2,7 +2,7 @@
  * @module
  * The user record: admin-facing search, read, write and soft delete. Reads roles through
  * `@modules/access`'s barrel, never writes there directly. Hard-deleting an account runs every
- * module's `personalData.erase` hook (cart, addresses, ...) inside one transaction, keeping
+ * module's `personalData.erase` hook inside one transaction, keeping
  * those modules' arrows to `users` one-way. Authentication lives in
  * `account`, which reaches this module's barrel for the record it authenticates.
  *

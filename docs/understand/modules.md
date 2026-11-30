@@ -137,8 +137,9 @@ at all, and the templates interpolate rather than translate.
 
 ## The module template
 
-`src/modules/notes` is this template in code: the module to copy when you start a new domain, and
-to delete once you have your own. It is also a real `core` module with [its own page](../modules/notes.md), so
+`src/modules/notes` is this template in code: the module to copy when you start a new domain, and the
+anchor of the core tests, so it SHOULD stay standalone (no module depends on it, it depends on none)
+and its shape SHOULD NOT change lightly. It is also a real `core` module with [its own page](../modules/notes.md), so
 `npm run demo:remove` leaves it standing unless `--modules notes` names it.
 
 ### Standards the template carries
@@ -166,9 +167,10 @@ Full detail: [Libraries a module owns](./modules-template.md).
 
 Full detail: [The manifest](./modules-template.md).
 
-`module.yaml` has two labels. `group` (`core` or `shop`) is the tier, and tooling reads it.
-`tags` is an optional list of short lowercase words, for people only: nothing reads it and nothing
-enforces it beyond "a tag is a string". No module sets any yet.
+`module.yaml` carries its labels in one field, `tags`. Exactly one is the tier, `tier:core`,
+`tier:shop` or `tier:empty`, and tooling reads it: a module with none, or two, is refused. Any
+other tag is a free-form word for people only: nothing reads it and nothing enforces it beyond
+"a tag is a string". No module sets one yet.
 
 ## The dependency graph
 
@@ -254,7 +256,7 @@ Some of these rules are relational — what a file may import depends on which m
 | A controller reading the caller on a route that does not guarantee one                | `authenticated-controllers.test.ts`                                                                                                             |
 | Every committed bundle is structurally correct — no dangling path, channel or gap     | `contract-bundles.test.ts`                                                                                                                      |
 | Every mounted route is in the spec, and every spec operation is mounted               | `route-spec-parity.test.ts`                                                                                                                     |
-| No `shopModules` entry names a module `enabledModules` does not mount                 | `ShopModulesAreMounted`, a compile-time check in `scenarios/check.ts` (against `ModuleName`)                                                    |
+| No `moduleFixtures` entry names a module `enabledModules` does not mount              | `ModuleFixturesAreMounted`, a compile-time check in `scenarios/check.ts` (against `ModuleName`)                                                 |
 
 Each of these was verified by deliberately breaking it and watching it fail. A guard nobody has seen
 fire is a comment. Several rows are ESLint rules, dependency-cruiser rules or a `tsc` check, not

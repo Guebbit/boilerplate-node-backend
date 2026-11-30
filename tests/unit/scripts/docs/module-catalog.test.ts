@@ -8,7 +8,7 @@ import {
 
 /** A catalogue entry with the fields a test does not care about filled in. */
 const entry = (over: Partial<CatalogEntry> & Pick<CatalogEntry, 'name'>): CatalogEntry => ({
-    group: 'core',
+    tier: 'core',
     subdomain: 'generic',
     summary: `${over.name} summary.`,
     pages: [],
@@ -17,13 +17,13 @@ const entry = (over: Partial<CatalogEntry> & Pick<CatalogEntry, 'name'>): Catalo
 
 /** A small module catalogue the cases render. */
 const CATALOGUE: CatalogEntry[] = [
-    entry({ name: 'orders', group: 'shop' }),
+    entry({ name: 'orders', tier: 'shop' }),
     entry({ name: 'feedback' }),
     entry({
         name: 'account',
         pages: [{ stem: 'account-sessions', title: 'Sessions' }]
     }),
-    entry({ name: 'cart', group: 'shop' })
+    entry({ name: 'cart', tier: 'shop' })
 ];
 
 describe('renderModuleList', () => {
@@ -42,8 +42,8 @@ describe('renderModuleList', () => {
         );
     });
 
-    it('omits a group with no modules, so a stripped shop leaves no empty heading', () => {
-        expect(renderModuleList(CATALOGUE.filter(({ group }) => group === 'core'))).not.toContain(
+    it('omits a tier with no modules, so a stripped shop leaves no empty heading', () => {
+        expect(renderModuleList(CATALOGUE.filter(({ tier }) => tier === 'core'))).not.toContain(
             'Demo shop'
         );
     });

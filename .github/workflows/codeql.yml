@@ -8,21 +8,16 @@ name: CodeQL
 # DEPENDENCIES against a CVE database, this checks the code WE wrote. Neither sees the other's
 # half.
 #
-# Tiers: a push or a pull request analyses its own branch; the weekly schedule, which only runs on the
-# default branch, analyses all three tier branches (`main`, `core`, `demo-shop`) and files each one's
-# results under its own ref. docs/build/fork-tiers.md
+# Each tier is its own repository, so the default branch is the only one analysed here.
+# docs/build/fork-tiers.md
 
 on:
     push:
         branches:
             - main
-            - core
-            - demo-shop
     pull_request:
         branches:
             - main
-            - core
-            - demo-shop
     schedule:
         # Catch newly-disclosed vulnerability patterns in code that hasn't changed.
         - cron: '0 5 * * 1'
@@ -37,8 +32,6 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                # `self` is the branch or merge commit the event itself is about.
-                tier: ${{ fromJSON(github.event_name == 'schedule' && '["main","core","demo-shop"]' || '["self"]') }}
                 # `actions` reads the workflows and composite actions themselves (script injection through
                 # `${{ }}`, untrusted checkouts, missing permissions); the other reads the code they run.
                 language: [javascript-typescript, actions]
@@ -48,11 +41,8 @@ jobs:
             security-events: write
         steps:
             - name: Checkout
-              id: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  # Empty is the event's own ref.
-                  ref: ${{ matrix.tier != 'self' && matrix.tier || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             # Picks the query pack and sets up the extractor. No build step: JS/TS and workflow files are
@@ -68,20 +58,16 @@ jobs:
               with:
                   # Namespaces the results, so a push and a schedule on one branch are one analysis.
                   category: '/language:${{ matrix.language }}'
-                  # A schedule analyses a tier branch from the default one, so it names where the
-                  # results belong; empty is the event's own ref.
-                  ref: ${{ matrix.tier != 'self' && format('refs/heads/{0}', matrix.tier) || '' }}
-                  sha: ${{ matrix.tier != 'self' && steps.checkout.outputs.commit || '' }}
 
     analyze-notify:
         # An analysis that could not run (not one that found something: findings go to the Security tab).
-        # A push or the weekly schedule speaks, a pull request shows its own red square. One issue per
-        # branch, updated in place, closed by the next green run. Separate from `analyze` on purpose: this
+        # A push or the weekly schedule speaks, a pull request shows its own red square. One issue,
+        # updated in place, closed by the next green run. Separate from `analyze` on purpose: this
         # one holds `issues: write`, that one holds `security-events: write`.
         #
         # `!cancelled()`, not `always()`: a job past its `timeout-minutes` ends `cancelled` while the run
         # does not, and counts as red; a person cancelling the whole run stays quiet. The matrix cells are
-        # named `analyze (<tier>, <language>)`, so the issue body says which tier and language.
+        # named `analyze (<language>)`, so the issue body says which language.
         needs: [analyze]
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         runs-on: ubuntu-latest

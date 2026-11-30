@@ -124,9 +124,8 @@ flowchart LR
   a new `admin.<resource>.viewed` declares its purpose, or it never reaches the export.
 - **Window** is `NODE_AUDIT_RETENTION_DAYS`, and the section says so (`windowDays`). Retention is not
   extended to answer the request: the ruling covers the logs that are held, not how long they are kept.
-- **Limits, stated rather than hidden:** a guest's order has no person to name, so it has no
-  `subjectId`; the orders CSV export (`GET /orders/export`) names no person either; a return's
-  `subjectId` is the order's buyer, resolved at read time and stored only on the audit row.
+- **Limits, stated rather than hidden:** a record with no person to name has no
+  `subjectId`.
 - **Erasure:** no erase hook. Rows that name an erased person expire with the log window. The
   trail is kept for accountability, so the shop can show who accessed data (GDPR Art. 17(3)(e), and
   Art. 5(2)).

@@ -106,30 +106,33 @@ const moduleCouplingRules = MODULE_NAMES.map((name) => {
 });
 
 /**
- * `{ moduleName: 'core' | 'shop' }`, read from each module's own `module.yaml#group` —
- * Fails closed the same way `MODULE_EDGES` does: a module folder with no descriptor, or
- * whose `group` is missing or spelled wrong, throws naming the offending file rather than quietly
- * leaving the line unenforced for it.
+ * `{ moduleName: 'empty' | 'core' | 'shop' }`, read from the one `tier:` tag in each module's own
+ * `module.yaml`. Fails closed the same way `MODULE_EDGES` does: a module folder with no
+ * descriptor, or whose tags carry no tier, two, or one spelled wrong, throws naming the offending
+ * file rather than quietly leaving the line unenforced for it.
  */
-const MODULE_GROUP = Object.fromEntries(
+const MODULE_TIER = Object.fromEntries(
     MODULE_NAMES.map((name) => {
         const descriptorPath = path.join(MODULES_ROOT, name, 'module.yaml');
         if (!fs.existsSync(descriptorPath))
-            throw new Error(`${descriptorPath}: missing — every module needs a group`);
+            throw new Error(`${descriptorPath}: missing — every module needs a tier tag`);
 
-        const group = parseYaml(fs.readFileSync(descriptorPath, 'utf8'))?.group;
-        if (group !== 'core' && group !== 'shop')
-            throw new Error(`${descriptorPath}: "group" must be "core" or "shop"`);
+        const tags = parseYaml(fs.readFileSync(descriptorPath, 'utf8'))?.tags ?? [];
+        const tiers = tags.filter((tag) => String(tag).startsWith('tier:'));
+        if (tiers.length !== 1 || !['tier:empty', 'tier:core', 'tier:shop'].includes(tiers[0]))
+            throw new Error(
+                `${descriptorPath}: "tags" must carry exactly one of tier:empty, tier:core, tier:shop`
+            );
 
-        return [name, group];
+        return [name, tiers[0].slice('tier:'.length)];
     })
 );
 
-/** Every module in each group, read off `MODULE_GROUP` rather than hand-listed, so relabelling a module in its own `module.yaml` is the only edit this rule ever needs. */
-const CORE_MODULES = MODULE_NAMES.filter((name) => MODULE_GROUP[name] === 'core');
+/** Every module in each tier, read off `MODULE_TIER` rather than hand-listed, so relabelling a module in its own `module.yaml` is the only edit this rule ever needs. */
+const CORE_MODULES = MODULE_NAMES.filter((name) => MODULE_TIER[name] === 'core');
 
-/** Modules in the shop group. */
-const SHOP_MODULES = MODULE_NAMES.filter((name) => MODULE_GROUP[name] === 'shop');
+/** Modules in the shop tier. */
+const SHOP_MODULES = MODULE_NAMES.filter((name) => MODULE_TIER[name] === 'shop');
 
 /** Every module that carries a `domain/` folder — read from disk, so a new one needs no edit here. */
 const DOMAIN_MODULES = MODULE_NAMES.filter((name) =>
@@ -247,7 +250,7 @@ module.exports = {
         {
             name: 'core-cannot-reach-shop',
             comment:
-                "A `group: core` module ships with every deployment; a `group: shop` one is the demo shop's own worked example, deletable on its own (see docs/understand/strategic-ddd.md). The arrow only points one way — a SHOP module reaching another shop module, or a core module reaching another core module, is untouched by this rule and is `moduleCouplingRules`' concern instead. Relabel the importing module in its own `module.yaml` if the coupling is actually intentional; don't widen this rule to let it through.",
+                "A `tier:core` module ships with every deployment; a `tier:shop` one is the demo shop's own worked example, deletable on its own (see docs/understand/strategic-ddd.md). The arrow only points one way — a SHOP module reaching another shop module, or a core module reaching another core module, is untouched by this rule and is `moduleCouplingRules`' concern instead. Retag the importing module in its own `module.yaml` if the coupling is actually intentional; don't widen this rule to let it through.",
             severity: 'error',
             from: {
                 path: `^src/modules/(${CORE_MODULES.join('|')})/`,

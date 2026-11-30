@@ -2,7 +2,7 @@
  * @module
  * The domain-event subscriber: reacts to every domain event a registered module's manifest names
  * a {@link PublicEventTarget} for (`kernel/registry.ts`'s `resolvePublicEvents`) — no import from
- * `webhooks` into `orders`/`payments`, the reverse edge is a domain event — matches each projected
+ * `webhooks` into a publishing module, the reverse edge is a domain event — matches each projected
  * public event against every enabled subscription's filter, and fans out: one delivery row plus
  * one queue message per match. `subscribeToWebhookEvents` runs once, from `../module.ts`'s
  * `onRegistered` hook, once every module's `publicEvents` is known.
@@ -129,7 +129,7 @@ const subscribeToTarget = (domainEventName: string, target: PublicEventTarget): 
 
 /**
  * Registers one domain-event listener per {@link PublicEventTarget} every enabled module declared
- * — no import from `webhooks` into `orders`/`payments` to know which events exist, only the
+ * — no import from `webhooks` into a publishing module to know which events exist, only the
  * lookup `../module.ts`'s `onRegistered` hook already resolved.
  *
  * @param publicEvents - every registered module's domain-event → public-event mapping, keyed by

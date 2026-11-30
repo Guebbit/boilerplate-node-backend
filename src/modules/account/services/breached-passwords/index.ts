@@ -20,7 +20,7 @@ import path from 'node:path';
 import { SHARED_RULES_DIRECTORY } from '@infrastructure/config/shared-rules/load';
 import { t } from '@infrastructure/i18n';
 import { logger } from '@infrastructure/adapters/logger';
-import { breachedPasswordsConfig } from '@infrastructure/security/config';
+import { breachedPasswordsConfig } from '../../config';
 import { fieldError, type ResponseErrorItem } from '@infrastructure/http/response';
 import { readCappedText, DEFAULT_BODY_CAP_BYTES } from '@infrastructure/http/read-capped-body';
 

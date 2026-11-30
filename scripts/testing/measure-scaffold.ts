@@ -51,7 +51,7 @@ const CHECKS: readonly Check[] = [
         args: ['tsx', 'scripts/scaffold/scaffold-module.ts', PROBE]
     },
     {
-        label: 'scaffold:module --no-audit --group shop',
+        label: 'scaffold:module --no-audit --tier shop',
         command: 'npx',
         args: [
             'tsx',

@@ -228,7 +228,7 @@ or description — `npm run demo` plus the API is how you see the whole shop.
 Two named scenarios, registered in `scenarios/index.ts`:
 
 - **`shop`** (the default) — the access model, then every module's starting rows
-  (`scenarios/shop-modules.ts`), then a history DRIVEN through the real endpoints: orders, payments,
+  (`scenarios/module-fixtures.ts`), then a history DRIVEN through the real endpoints: orders, payments,
   shipments, refunds. See [Demo profile](../build/demo-profile.md#how-a-scenario-is-built) and
   [The flow runner](../build/flow-runner.md).
 - **`blank`** — the roles, the 13 named accounts and the locales only.

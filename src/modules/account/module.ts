@@ -32,7 +32,7 @@ import { ACCOUNT_ANALYTICS_CONSENT_WITHDRAWN } from './events';
 import { USER_SETUP_REQUESTED, USER_DEACTIVATED, USER_DELETION_CANCELED } from '@modules/users';
 import { accountUserService } from '@modules/users/friends/account';
 import { accountAuthResolver } from './session/resolver';
-import { accountConfig } from './config';
+import { accountConfig, breachedPasswordsConfig, exportStoreConfig } from './config';
 import { sessionConfig } from './session/config';
 import { oauthConfig } from './oauth/config';
 import { requestAccountSetup } from './services/password-reset-request';
@@ -132,7 +132,13 @@ export default {
         }
     ],
     // Token rings, the token windows and the second-factor key: see `./session/config.ts`.
-    config: [accountConfig.slice, sessionConfig.slice, oauthConfig.slice],
+    config: [
+        accountConfig.slice,
+        exportStoreConfig.slice,
+        breachedPasswordsConfig.slice,
+        sessionConfig.slice,
+        oauthConfig.slice
+    ],
     // The TOTP secrets, stored on the `users` document but encrypted under this module's key.
     reencrypt: reencryptTotpSecrets,
     onRegistered,

@@ -63,10 +63,13 @@ refusal names the cause: the loader looks for the file under the working directo
 `dotenv` follows for `.env`. A unit test asserts the loader's path names a real file, because no
 static check can follow it.
 
-The file does three things, in order: reads `.env`, gives `NODE_PAYMENT_PROVIDER`,
-`NODE_MAIL_TRANSPORT` and `NODE_PSEUDONYM_KEY` a development default **when unset**, and registers
-the doubles. Loading it twice (`scenario:apply` in development does) is harmless: a registration
-replaces its own entry, and a default only fills what is unset.
+The file does four things, in order: reads `.env`, gives `NODE_PAYMENT_PROVIDER`,
+`NODE_MAIL_TRANSPORT` and `NODE_PSEUDONYM_KEY` a development default **when unset**, registers
+the doubles jest also gets (`registerDoubles()`), then the ones only a development process gets
+(`registerModuleDevelopmentDoubles()`: the `account` module's `<module>/development.ts` registers the OAuth
+`fake`). The file imports no module itself, and jest's `register.ts` never calls the second list.
+Loading it twice (`scenario:apply` in development does) is harmless: a registration replaces its
+own entry, and a default only fills what is unset.
 
 ## Why the registration is light
 
@@ -102,12 +105,15 @@ have: the registries are empty until a development process fills them.
 
 ## Add a double
 
-1. Put the file in `scenarios/support/doubles/`. A double that belongs to a `group: shop` module
-   goes in a folder named for it (`payments/`), with a `register.ts` exporting one function.
-2. Register it from `scenarios/support/doubles/register.ts`.
+1. Put the file in `scenarios/support/doubles/`. A double that belongs to a module goes in a folder
+   named for it (`payments/`), with a `register.ts` exporting `registerDouble`. A double only a
+   development process may register (not jest) goes in that folder as `<module>/development.ts`, exporting
+   `registerDevelopmentDouble` (`account/`).
+2. `npm run regenerate` collects them: `modules.generated.ts` for `register.ts` (called by
+   `register.ts`), `development.generated.ts` for `<module>/development.ts` (called by `development-doubles.ts`).
 3. Test it under `tests/unit/scenarios/`.
 
-`npm run demo:remove` deletes a removed module's doubles folder and its two lines in `register.ts`.
+`npm run demo:remove` deletes a removed module's doubles folder; the next generation drops its entries.
 
 ## Read next
 

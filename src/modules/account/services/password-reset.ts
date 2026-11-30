@@ -16,7 +16,7 @@ import {
     type ResponseReject
 } from '@infrastructure/http/response';
 import { rejectDatabaseEnvelope } from '@infrastructure/http/errors';
-import { assertPasswordNotBreached } from '@infrastructure/security/breached-passwords';
+import { assertPasswordNotBreached } from './breached-passwords';
 import { type UserDocument } from '@modules/users';
 import type { CallerContext } from '@types';
 import { accountAuditActions } from '../audit';

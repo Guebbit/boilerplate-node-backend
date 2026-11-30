@@ -79,10 +79,10 @@ it declares.
 
 ### 4 · `src/modules/notes/module.ts` — one module, declared
 
-**`notes` is the module to copy** — when you add a domain, start from this one. It has its own
-group (`npm run demo:remove` deletes it too — copy it first) and depends only on `users`, so it shows the shape without
-the complications. Start the tour here rather than in a shop module for the same reason. It has no
-docs page on purpose: the header of each of its files says its role in any module, and
+**`notes` is the module to copy** — when you add a domain, start from this one. It is
+`tier:core` (`npm run demo:remove` leaves it), depends on no module and sends no mail, so it shows the shape without
+the complications. It is also the anchor of the core tests, so it SHOULD stay standalone; it is not "delete it once you have your own".
+Start the tour here rather than in a shop module for the same reason. [Its page](../modules/notes.md) says what it does, the header of each of its files says its role in any module, and
 [the module template](./modules.md#the-module-template) lists what each optional capability costs.
 
 **Take away:** compare it with `src/modules/orders/module.ts`, which declares `subscribe` and whose

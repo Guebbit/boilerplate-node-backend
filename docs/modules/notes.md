@@ -9,7 +9,7 @@ A signed-in user's own notes, each with a draft, published, archived life.
 
 ::: tip At a glance
 **Owns** — the notes, their status, an optional cover image, and the `note.published` event.
-**Depends on** — `users`, for the owner's name and the address a publish mail goes to. Nothing depends on it.
+**Depends on** — nothing, and nothing depends on it: it stays standalone on purpose (see [the module template](#the-module-template)).
 **Breaks if you change** — the `note.published` channel in `asyncapi.domain-events.yaml`: `webhooks` projects it as a public event.
 :::
 
@@ -29,24 +29,7 @@ owner, or by staff who hold the display rule.
 
 <!-- module-graph:notes:start -->
 
-_Solid arrows are imports. Dotted arrows are domain events — the return path an import
-graph cannot see._
-
-```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 60}}}%%
-flowchart LR
-    notes["notes<br/><i>this module</i>"]
-    users["users"]
-
-    notes --> users
-
-    classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
-    classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
-    classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
-    classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
-    class users generic;
-    class notes centre;
-```
+_Nothing reaches `notes` and it reaches nothing — no imports either way, no events either way. Deleting it takes one folder and this page, and no other page changes._
 
 <!-- module-graph:notes:end -->
 
@@ -89,31 +72,26 @@ which of the three lifecycle doors the caller may use on that note right now.
 
 ## The `note.published` event
 
-Publishing a note emits `note.published`. Two things listen, and neither is known to the service that
-emits it:
-
-- `services/notify.ts` mails the owner (see [Mails](#mails)).
-- `webhooks` forwards it to subscribers as a public event, through the module's `publicEvents` entry.
-  The payload there is `{ noteId, title }`.
-
-The event rides the outbox, and a retry re-runs every handler, so the mail can repeat.
+Publishing a note emits `note.published`. `webhooks` forwards it to subscribers as a public event,
+through the module's `publicEvents` entry; the payload there is `{ noteId, title }`. Nothing else in
+the app listens.
 
 ## Mails {#mails}
 
-| Mail             | Sent when                  | To               | Template                       |
-| ---------------- | -------------------------- | ---------------- | ------------------------------ |
-| `note.published` | the owner publishes a note | the note's owner | `templates/note.published.ejs` |
-
-A locked account (banned, or in the grace of its own deletion) and a vanished owner get nothing.
-The wider list is [Mails we send](../understand/email-and-rendering.md#mails-we-send).
+This module sends none. For how a module sends one, see `account`'s mails in
+[Mails we send](../understand/email-and-rendering.md#mails-we-send).
 
 ## The module template {#the-module-template}
 
 `notes` is a real core module, and also the module to copy when you start a new domain: it shows each
-optional capability once (an event with a mail, a rate limit, a webhook, translations, a cover image,
-a typed setting, a demo seed, an action endpoint, an idempotent create). The table at the top of
+optional capability once (an event, a rate limit, a webhook, translations, a cover image, a typed
+setting, a demo seed, an action endpoint, an idempotent create). The table at the top of
 `src/modules/notes/module.ts` maps each one to its files.
 [How to copy it](../understand/modules.md#the-module-template).
+
+It is also the anchor of the core tests, so it SHOULD stay standalone: it depends on no module, and no
+module depends on it. Its shape SHOULD NOT change lightly. Nothing enforces this; the comment at the top
+of `module.ts` is the alert.
 
 ## Read next
 

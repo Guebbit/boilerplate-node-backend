@@ -79,24 +79,21 @@ All three together or none. Until then this runs the code that was tested, at th
 
 ### What the `dev` image does that `runtime` does not
 
-| Line                                | Why                                                                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `chromium`, `fonts-freefont-ttf`    | puppeteer, for invoice PDFs. Debian's name for Alpine's `ttf-freefont`, so rendered PDFs use the same fallback font |
-| `libcurl4`                          | The baked `mongod` links against it and Debian slim does not ship it                                                |
-| `git`                               | `local/comment-links` runs `git ls-files`. The `.git` directory itself is mounted when the gate runs                |
-| `PUPPETEER_EXECUTABLE_PATH`         | puppeteer-core's own fallback is Alpine's binary path, which Debian lacks, so this image must set it                |
-| `COPY . .` before `npm ci`          | `postinstall` bundles and generates from `scripts/`, `shared/` and the module contracts, which must be on disk      |
-| `MONGOMS_DOWNLOAD_DIR` and the bake | The suite needs no network, and the library's machine-wide download lock (no timeout) is never taken                |
+| Line                                | Why                                                                                                            |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `libcurl4`                          | The baked `mongod` links against it and Debian slim does not ship it                                           |
+| `git`                               | `local/comment-links` runs `git ls-files`. The `.git` directory itself is mounted when the gate runs           |
+| `PUPPETEER_EXECUTABLE_PATH`         | puppeteer-core's own fallback is Alpine's binary path, which Debian lacks, so this image must set it           |
+| `COPY . .` before `npm ci`          | `postinstall` bundles and generates from `scripts/`, `shared/` and the module contracts, which must be on disk |
+| `MONGOMS_DOWNLOAD_DIR` and the bake | The suite needs no network, and the library's machine-wide download lock (no timeout) is never taken           |
 
 The compose bind mount overlays the copied source with the live tree, so what lasts from the copy is the populated
 `/app/node_modules` volume. `docker/ensure-deps.sh` keeps that volume in step with the lockfile.
 
 ### `runtime` details worth knowing
 
-- **Chromium is off by default** (about 200 MB). Only invoice rendering needs it. Turn it on with
-  `--build-arg INSTALL_CHROMIUM=true`. Without it, the invoice and credit-note downloads
-  (`GET /orders/{id}/invoice`, `/credit-notes/{creditNoteId}`) answer 500, which is visible. No mail carries an
-  invoice, so nothing else changes. A shop whose buyers download invoices needs Chromium.
+- **Chromium comes with the `browser` module** (about 200 MB). Only its PDF rendering needs it: the Dockerfile
+  installs it when `src/modules/browser` is in the tree, so there is no flag and no hand step in a deploy.
 - **`npm ci --omit=dev --ignore-scripts`** is about 200 MB instead of 1.4 GB, and no transitive dependency runs code
   at build time.
 - **npm, npx, corepack and yarn are deleted in the same layer as the install.** A later `RUN` would leave them in the

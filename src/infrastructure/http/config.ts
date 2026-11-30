@@ -107,7 +107,7 @@ export const sseConfig = defineConfig({
  * data lives on the manifest (`AppModule.rateLimits`) or in `INFRASTRUCTURE_RATE_LIMITS`; this only
  * turns it into the same typed, validated shape everything else is.
  *
- * @param name - the slice's name, e.g. `orders-rate-limits`
+ * @param name - the slice's name, e.g. `notes-rate-limits`
  * @param budgets - the budgets to read
  */
 export const rateLimitBudgetConfig = (name: string, budgets: readonly RateLimitBudget[]) =>

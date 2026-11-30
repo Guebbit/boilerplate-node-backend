@@ -1,5 +1,5 @@
 summary: "Owns the audit trail; the read endpoint is its own, the platform operator's view lives in observability."
 subdomain: generic
-group: core
+tags: [tier:core]
 dependsOn:
     - access # the reasons it writes on a refusal row, which the operator's incident view leaves out

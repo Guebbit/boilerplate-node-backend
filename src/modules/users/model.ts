@@ -404,7 +404,7 @@ export const userSchema = new Schema<UserDocument, UserModel>(
             type: String
         },
         /**
-         * Whether the account is enabled — independent of `deletedAt`, matching `products`:
+         * Whether the account is enabled — independent of `deletedAt`, matching every soft-deletable model:
          * deactivation and soft-delete are separate states that produce the same effect from
          * outside.
          */
@@ -414,7 +414,7 @@ export const userSchema = new Schema<UserDocument, UserModel>(
         },
         /**
          * WHEN the address was confirmed via the verify flow, or `null` until it is.
-         * Enforcement is the membership role (`unverified` holds no `checkout:Cart`, see
+         * Enforcement is the membership role (`unverified` lacks the rules that need a proven address, see
          * `shared/authorization-keys.generated.yaml`) — this is the record of fact, kept separately because
          * the role can be reassigned: the moment an operator grants a staff role to an unproven
          * address, that grant would otherwise be the only evidence the address was never proven.
@@ -738,7 +738,7 @@ export type UserWire = Omit<UserRecord, (typeof WIRE_OMITTED_FIELDS)[number]>;
 export const applyUserTransform = applySerialization(userSchema, {
     /**
      * `password` is a secret; `pendingImageKey` is document-only bookkeeping for the
-     * image digest pipeline, never part of the `User` contract — same reasoning as `products`.
+     * image digest pipeline, never part of the `User` contract — same reasoning as every image-bearing model.
      * `inactivityWarnedAt`, `lastActiveAt`, `lastApiKeyUseAt`, `inactivityMinimisedAt` and `deletedBy` are the reaper's own bookkeeping, same treatment.
      * `twoFactorMethods`/`twoFactorBackupCodes`/`twoFactorBackupCodeSalt` are 2FA credential material —
      * `twoFactorEnabledAt` alone is the `User` contract's business, same asymmetry as

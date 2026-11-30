@@ -21,7 +21,7 @@ module is a real module, so it gets its own page; the `notes` module it was cut 
 
 ```sh
 npm run scaffold:module -- field-notes
-npm run scaffold:module -- categories --entity Category --group shop --summary "Product groupings."
+npm run scaffold:module -- categories --entity Category --tier shop --summary "Product groupings."
 npm run scaffold:module -- audits-lite --no-audit
 ```
 
@@ -29,7 +29,7 @@ npm run scaffold:module -- audits-lite --no-audit
 | ------------------ | ---------------------- | ------------------------------------------------------------------- |
 | `<name>`           | required               | Folder name: lower-case letters and single hyphens. No digits.      |
 | `--entity <Name>`  | naive singular of name | The record's type name. Use it when `-ies`/`-s` gets the noun wrong |
-| `--group <group>`  | `core`                 | `shop` marks the demo shop's own module, which `demo:remove` takes  |
+| `--tier <tier>`    | `core`                 | `shop` marks the demo shop's own module, which `demo:remove` takes  |
 | `--summary <text>` | a TODO sentence        | The line in the docs index and sidebar                              |
 | `--no-audit`       | audits                 | No `audit.ts`, no `rules.yaml`, no audit calls in the service       |
 | `--no-regenerate`  | regenerates            | Write the files and stop before `regenerate --no-sync`              |
@@ -45,7 +45,7 @@ four permission rules. Every record carries `actions` (`update`, `delete`), deci
 `services/actions.ts` from the kernel's answer and shaped by a pure rule in `domain/`, so the
 frontend never re-derives a permission; a lifecycle added later gains one flag per event there. It is deliberately not a shop module, so it depends on nothing. Every file opens
 with the header `notes` gives its twin: the file's role in any module, then what it does here,
-then the docs to read. The optional capabilities `notes` shows (events, mail, a webhook, a cover
+then the docs to read. The optional capabilities `notes` shows (events, a webhook, a cover
 image, translations) are left out, and
 [the capability table](../understand/modules.md#optional-capabilities-and-the-files-that-carry-them)
 says which files to add for each.
@@ -114,7 +114,7 @@ It prints these instead of guessing:
 
 `measure:scaffold` copies the checkout to a scratch directory, scaffolds a module there and runs
 `regenerate`, `ts-check`, `lint`, the module's own tests, the cross-cutting suite and `docs:build`.
-It scaffolds two modules, one with the defaults and one with `--no-audit --group shop`, so both
+It scaffolds two modules, one with the defaults and one with `--no-audit --tier shop`, so both
 template variants compile. It is report-only and not part of the commit gate.
 
 ## Read next

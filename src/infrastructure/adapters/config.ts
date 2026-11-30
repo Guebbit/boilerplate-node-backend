@@ -1,6 +1,6 @@
 /**
  * @module
- * The adapters' configuration: mail, the broker, Redis, images, PDF rendering, templates and the
+ * The adapters' configuration: mail, the broker, Redis, images, templates and the
  * anti-abuse ladder. One slice per adapter, so a bad value names the adapter it belongs to.
  *
  * Selector variables (`NODE_ANTIBOT_PROVIDER`) are plain text here: the set of valid names lives
@@ -32,6 +32,12 @@ export const mailConfig = defineConfig({
         NODE_MAIL_TRANSPORT: text({ default: 'smtp', case: 'lower' }),
         NODE_SMTP_HOST: text(),
         NODE_SMTP_PORT: int({ default: 587, min: 1, max: 65_535 }),
+        /**
+         * Refuse to send, or to log in, until the connection is encrypted (STARTTLS on every port
+         * but 465, which is encrypted from the first byte). Off only for a plain-SMTP sink such as
+         * Mailpit.
+         */
+        NODE_SMTP_REQUIRE_TLS: flag({ default: true }),
         NODE_SMTP_NAME: text(),
         NODE_SMTP_USER: text(),
         NODE_SMTP_PASS: text({ sensitive: true }),
@@ -167,23 +173,6 @@ export const outboundConfig = defineConfig({
         config.NODE_OUTBOUND_ALLOWED_PORTS.filter(
             (port) => !/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65_535
         ).map((port) => `NODE_OUTBOUND_ALLOWED_PORTS has ${port}, which is not a port number`)
-});
-
-/** PDF rendering. */
-export const pdfConfig = defineConfig({
-    name: 'pdf',
-    shape: {
-        PUPPETEER_EXECUTABLE_PATH: text({ default: '/usr/bin/chromium-browser' }),
-        NODE_DOCUMENT_STORE_PATH: text({ default: path.join('tmp', 'storage', 'documents') })
-    }
-});
-
-/** The private store a built personal-data export is kept in until it is downloaded or expires. */
-export const exportStoreConfig = defineConfig({
-    name: 'exportStore',
-    shape: {
-        NODE_ACCOUNT_EXPORT_STORE_PATH: text({ default: path.join('tmp', 'storage', 'exports') })
-    }
 });
 
 /** The shortest HMAC secret an ALTCHA challenge may be signed with, in characters. */

@@ -2,7 +2,7 @@
  * @module
  * The export store: a built personal-data export kept on disk until it is downloaded or expires.
  *
- * Streamed both ways, unlike `document-store.ts`: an export can be large, so a file is written a
+ * Streamed both ways: an export can be large, so a file is written a
  * piece at a time and sent to the client as a stream. Nothing here ever holds the whole file.
  *
  * What it is NOT: a record. The export's row in Mongo says whose it is and whether it is ready;
@@ -19,8 +19,13 @@
 import path from 'node:path';
 import { mkdir, open } from 'node:fs/promises';
 import type { Readable } from 'node:stream';
-import { reapDirectory, unlinkIfPresent, writeFileAtomically, type ReapResult } from './filesystem';
-import { exportStoreConfig } from '@infrastructure/adapters/config';
+import {
+    reapDirectory,
+    unlinkIfPresent,
+    writeFileAtomically,
+    type ReapResult
+} from '@infrastructure/adapters/filesystem';
+import { exportStoreConfig } from '../config';
 
 /** Where built exports live. Mount a volume here in a deployment; the default is dev-only. */
 const exportRoot = (): string => path.resolve(exportStoreConfig().NODE_ACCOUNT_EXPORT_STORE_PATH);

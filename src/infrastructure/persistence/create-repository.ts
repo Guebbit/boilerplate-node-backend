@@ -154,7 +154,7 @@ const toDate = (value: unknown): Date | undefined => {
 /**
  * Compile a filter bag into a Mongo query, per the collection's declared spec.
  *
- * Reached through the bound `buildWhere` on the factory result — the order repository uses it
+ * Reached through the bound `buildWhere` on the factory result — a repository with an aggregation uses it
  * to build an aggregation `$match` from the same rules.
  */
 const buildWhere = (filters: object, spec: SearchSpec): Record<string, unknown> => {
@@ -207,7 +207,7 @@ const buildWhere = (filters: object, spec: SearchSpec): Record<string, unknown> 
 
     /**
      * `toSearchPattern` rather than `escapeRegex`: this is caller text on its way into a pattern,
-     * so it needs the control-character strip too — a NUL here is a 500 from `POST /products/search`.
+     * so it needs the control-character strip too — a NUL here is a 500 from `POST /notes/search`.
      * `undefined` means nothing searchable survived, and an absent filter is the honest answer.
      */
     for (const [key, path] of Object.entries(spec.arrayRegex ?? {})) {
@@ -515,7 +515,7 @@ export function createRepository<TDocument extends Document, TWire>(
      * `async` is load-bearing: `buildWhere` can throw synchronously (`toObjectId` rejects
      * anything but 24 hex chars), and without `async` that throw would escape before the
      * caller's `.then().catch()` is even built — Express then answers with an unauthenticated
-     * 500 instead of a handled rejection (`POST /products/search` with `{"id": ""}`, found by
+     * 500 instead of a handled rejection (`POST /notes/search` with `{"id": ""}`, found by
      * `tests/fuzz/endpoints.fuzz.test.ts`).
      */
     const search = async (

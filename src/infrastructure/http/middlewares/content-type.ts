@@ -61,8 +61,8 @@ export const declaredOperation = (
  * know is left alone.
  *
  * @param operations - the operations that declare a request body, most specific first (the
- *   generator orders them: static segments before parameters, so `/products/search` never reads
- *   as `/products/{id}`)
+ *   generator orders them: static segments before parameters, so `/notes/search` never reads
+ *   as `/notes/{id}`)
  * @returns express middleware answering 415 for an undeclared type
  */
 export const requireDeclaredContentType = (

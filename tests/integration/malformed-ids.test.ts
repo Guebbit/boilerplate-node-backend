@@ -34,14 +34,6 @@ import {
 import { withoutInstance } from '@tests/problem';
 import { isDeployed } from '@tests/paths';
 
-/**
- * No real Chromium here: the invoice route with a real order would render, and a missing browser
- * is not what this suite asks about.
- */
-jest.mock('@infrastructure/adapters/pdf', () => ({
-    renderHtmlToPdf: () => Promise.resolve(Buffer.from('pdf'))
-}));
-
 setupTestDb();
 
 /** Values the contract's `Id` accepts and this backend never issued. */

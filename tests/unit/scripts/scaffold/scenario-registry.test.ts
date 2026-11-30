@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
     DOUBLES_REGISTRY,
     FIXTURE_REGISTRY,
+    DEVELOPMENT_DOUBLES_REGISTRY,
     LEVERS_REGISTRY,
     SCENARIO_REGISTRY,
     renderScenarioRegistries,
@@ -33,8 +34,8 @@ const rendered = (file: string): Promise<string> =>
 
 beforeEach(() => {
     root = mkdtempSync(path.join(os.tmpdir(), 'scenario-registry-'));
-    write('scenarios/products.ts', 'export const shopModule = { seed: () => [] };\n');
-    write('scenarios/api-keys.ts', 'export const shopModule = { seed: () => [] };\n');
+    write('scenarios/products.ts', 'export const moduleFixture = { seed: () => [] };\n');
+    write('scenarios/api-keys.ts', 'export const moduleFixture = { seed: () => [] };\n');
     write('scenarios/accounts.ts', 'export const SEED = 1;\n');
     write('scenarios/shop.scenario.ts', 'export const scenario = { seed: () => [] };\n');
     write(
@@ -53,11 +54,11 @@ afterEach(() => {
 });
 
 describe('scenario registries', () => {
-    it('collects a fixture file by its `shopModule` export and ignores every other file', async () => {
+    it('collects a fixture file by its `moduleFixture` export and ignores every other file', async () => {
         const text = await rendered(FIXTURE_REGISTRY);
 
-        expect(text).toContain("import { shopModule as products } from './products';");
-        expect(text).toContain("import { shopModule as apiKeys } from './api-keys';");
+        expect(text).toContain("import { moduleFixture as products } from './products';");
+        expect(text).toContain("import { moduleFixture as apiKeys } from './api-keys';");
         expect(text).toContain("'api-keys': apiKeys");
         expect(text).not.toContain('accounts');
         expect(text).not.toContain('scenario as products');
@@ -85,6 +86,23 @@ describe('scenario registries', () => {
             "import { registerDouble as paymentsDouble } from './payments/register';"
         );
         expect(text).toContain('= [paymentsDouble];');
+    });
+
+    it('puts a folder that exports `registerDevelopmentDouble` in the development list only', async () => {
+        write(
+            'scenarios/support/doubles/account/development.ts',
+            'export const registerDevelopmentDouble = () => {};\n'
+        );
+
+        const development = await rendered(DEVELOPMENT_DOUBLES_REGISTRY);
+        const doubles = await rendered(DOUBLES_REGISTRY);
+
+        expect(development).toContain(
+            "import { registerDevelopmentDouble as accountDouble } from './account/development';"
+        );
+        expect(development).toContain('= [accountDouble];');
+        expect(development).not.toContain('payments');
+        expect(doubles).not.toContain('account');
     });
 
     it('mounts the `installLever` of each doubles folder that has a levers file', async () => {
@@ -137,6 +155,7 @@ describe('scenario registries', () => {
             FIXTURE_REGISTRY,
             SCENARIO_REGISTRY,
             DOUBLES_REGISTRY,
+            DEVELOPMENT_DOUBLES_REGISTRY,
             LEVERS_REGISTRY
         ]);
 
@@ -144,6 +163,7 @@ describe('scenario registries', () => {
             FIXTURE_REGISTRY,
             SCENARIO_REGISTRY,
             DOUBLES_REGISTRY,
+            DEVELOPMENT_DOUBLES_REGISTRY,
             LEVERS_REGISTRY
         ]);
 

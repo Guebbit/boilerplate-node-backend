@@ -9,7 +9,7 @@
  */
 import { declaredResponseHeaders, readSpec, listOperations } from '@tests/spec-walk';
 import { api } from '@tests/http';
-import { readAllModuleDescriptors } from '../../scripts/docs/module-descriptor';
+import { readAllModuleDescriptors, tierOf } from '../../scripts/docs/module-descriptor';
 import { MODULES_ROOT } from '../../scripts/modules-on-disk';
 
 /** What a write answered, and who may follow it up. */
@@ -115,13 +115,13 @@ const moduleOf = (operation: unknown): string =>
 
 /**
  * The versioned resources and the writes the contract holds to a tag, for the modules of one side
- * of the shop line: `shop` is the `group: shop` modules, `core` is every other one installed.
+ * of the shop line: `shop` is the `tier:shop` modules, `core` is every other one installed.
  */
 export const taggedWrites = (side: 'core' | 'shop') => {
-    const groups = Object.fromEntries(
+    const tiers = Object.fromEntries(
         Object.entries(readAllModuleDescriptors(MODULES_ROOT)).map(([name, descriptor]) => [
             name,
-            descriptor.group
+            tierOf(descriptor)
         ])
     );
     const spec = readSpec();
@@ -143,8 +143,8 @@ export const taggedWrites = (side: 'core' | 'shop') => {
             !['get', 'put', 'delete'].includes(method) &&
             isVersioned(schema) &&
             !(operationId in EXEMPT) &&
-            // `x-module` names the module that owns the operation; its group says which side it is on.
-            (groups[moduleOf(spec.paths[route][method])] === 'shop') === (side === 'shop')
+            // `x-module` names the module that owns the operation; its tier says which side it is on.
+            (tiers[moduleOf(spec.paths[route][method])] === 'shop') === (side === 'shop')
     );
     return { versioned, writes };
 };

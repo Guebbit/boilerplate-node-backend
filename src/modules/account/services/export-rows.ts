@@ -7,7 +7,7 @@
  * @see docs/modules/account.md#data-export
  */
 
-import { removeExport, reapExports } from '@infrastructure/adapters/export-store';
+import { removeExport, reapExports } from './export-store';
 import { exportRetentionMs } from '../config';
 import { accountExportRepository, type AccountExportRow } from '../repository';
 

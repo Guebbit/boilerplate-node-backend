@@ -1,8 +1,8 @@
 summary: 'Who is making this request: signup, login, sessions, two-factor, OAuth and the account lifecycle.'
 subdomain: generic
-group: core
+tags: [tier:core]
 dependsOn:
-    - access # rolesOf/assignRole/assignDefaultRole/promoteVerifiedCustomer
+    - access # rolesOf/assignRole/assignDefaultRole
     - users # the User document — the repo's one shared kernel
 rateLimits:
     # One day, the window of the recipient budget.

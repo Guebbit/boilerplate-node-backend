@@ -35,7 +35,6 @@ import {
     exportFailedEmail,
     exportReadyEmail
 } from '@modules/account/emails';
-import { notePublishedEmail } from '@modules/notes';
 import { apiKeyMintedEmail, apiKeysRevokedEmail } from '@modules/api-keys/emails';
 
 /**
@@ -106,8 +105,7 @@ const contentFor = (locale: string): Record<string, EmailContent> => ({
     'api-keys.minted': apiKeyMintedEmail(locale, 'ci', 'sk_abcd1234', 'October 13, 2026'),
     'api-keys.revoked': apiKeysRevokedEmail(locale, 'logout-all', ['ci (sk_abcd1234)']),
     'account.export-failed': exportFailedEmail(locale, 'Ada'),
-    'account.export-ready': exportReadyEmail(locale, 'Ada', 7),
-    'note.published': notePublishedEmail(locale, 'Ada', 'A title')
+    'account.export-ready': exportReadyEmail(locale, 'Ada', 7)
 });
 
 /**

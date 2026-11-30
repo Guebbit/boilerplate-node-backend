@@ -9,16 +9,16 @@
 import type { SeedOutcome } from '@scenarios/seed';
 import { seedAccessModel } from './access-model';
 import { seedNamedUsersCollection } from './users';
-import { asWaveEntries, baselineShopModules } from './shop-modules';
+import { asWaveEntries, baselineModuleFixtures } from './module-fixtures';
 import { runInWaves } from './waves';
 
 /**
  * Seed `blank`. Read by `scenarios/index.ts`'s `SCENARIOS` registry; never called directly.
  *
  * Roles and the shop membership first — nothing can resolve a caller until a shop exists to be a
- * member of — then the named accounts alongside every `shopModules` entry marked `baseline`
+ * member of — then the named accounts alongside every `moduleFixtures` entry marked `baseline`
  * (`locales`, today), concurrently: neither reads the other's write. Reading the baseline set off
- * `shop-modules.ts` rather than listing it by hand here is what keeps `blank` in step with `shop`
+ * `module-fixtures.ts` rather than listing it by hand here is what keeps `blank` in step with `shop`
  * without either scenario importing the other.
  */
 export const seedBlank = (): Promise<SeedOutcome[]> =>
@@ -26,7 +26,7 @@ export const seedBlank = (): Promise<SeedOutcome[]> =>
         .then(() =>
             Promise.all([
                 seedNamedUsersCollection(),
-                runInWaves(asWaveEntries(baselineShopModules()))
+                runInWaves(asWaveEntries(baselineModuleFixtures()))
             ])
         )
         .then(([users, baseline]) => [...users, ...baseline.flat()]);

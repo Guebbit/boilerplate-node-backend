@@ -75,7 +75,7 @@ A headless browser is the classic SSRF-by-accident: hand it a URL and it will fe
 an `<img src="http://169.254.169.254/…">` inside attacker-controlled HTML does the same job.
 
 Chromium receives HTML through `setContent`, **never a URL**, and every value the invoice template
-prints goes through `<%= %>` — `infrastructure/adapters/pdf.ts`,
+prints goes through `<%= %>` — `src/modules/browser/services/pdf.ts`,
 `src/modules/invoicing/templates/documents/invoicing.document.ejs`.
 
 ## What an SSRF primitive would reach

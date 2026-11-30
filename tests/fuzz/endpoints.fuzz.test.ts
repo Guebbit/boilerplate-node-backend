@@ -45,15 +45,6 @@ import { markServerListening } from '@infrastructure/runtime/readiness';
 import { settleInlineExports } from '@modules/account/services/export';
 import { emptyFileSandbox } from '@tests/file-sandbox';
 
-/**
- * No real Chromium here, and a missing browser is not what this suite hunts: the invoice route
- * with a REAL order renders, and the stub would answer every request 500. Same stand-in the
- * orders contract suite uses.
- */
-jest.mock('@infrastructure/adapters/pdf', () => ({
-    renderHtmlToPdf: () => Promise.resolve(Buffer.from('pdf'))
-}));
-
 setupTestDb();
 
 /**

@@ -9,7 +9,7 @@ describe('parseArguments', () => {
     it('defaults to a core module that audits and regenerates', () => {
         expect(parseArguments(['field-notes'])).toEqual({
             name: 'field-notes',
-            group: 'core',
+            tier: 'core',
             summary: 'TODO: one sentence on what field-notes is for.',
             audit: true,
             regenerate: true
@@ -19,7 +19,7 @@ describe('parseArguments', () => {
     it('reads every flag, values included, without mistaking a value for the name', () => {
         expect(
             parseArguments([
-                '--group',
+                '--tier',
                 'shop',
                 'boxes',
                 '--entity',
@@ -32,7 +32,7 @@ describe('parseArguments', () => {
         ).toEqual({
             name: 'boxes',
             entity: 'Box',
-            group: 'shop',
+            tier: 'shop',
             summary: 'Things in boxes.',
             audit: false,
             regenerate: false
@@ -44,7 +44,7 @@ describe('parseArguments', () => {
         [['a', 'b'], /Unexpected argument "b"/],
         [['Bad_Name'], /not a usable module name/],
         [['notes', '--entity', 'lower'], /not a PascalCase/],
-        [['notes', '--group', 'other'], /"core" or "shop"/]
+        [['notes', '--tier', 'other'], /"core" or "shop"/]
     ])('refuses %j', (argv, message) => {
         const result = parseArguments(argv);
 

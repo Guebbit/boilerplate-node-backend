@@ -28,8 +28,9 @@ name: CI
 #                     `deploy-drill` — a bad deploy is refused and the previous image comes back
 #                     `zammad` — a real Zammad boots from the `helpdesk` services of the production compose file,
 #                     a token creates and reads a ticket, and the helpdesk drill passes on Docker
-#                     `publish-image` — on `core` and `demo-shop` only, pushes the proven image to a registry as
-#                     `<branch>-<sha>` and the moving `<branch>`; skipped until `vars.IMAGE_REGISTRY` is set
+#                     `publish-image` — where `vars.PUBLISH_IMAGE` is `true` (not the empty tier), pushes the
+#                     proven image to a registry as `<sha>` and the moving `latest`; skipped until
+#                     `vars.IMAGE_REGISTRY` is set
 #   - pair            frontend-e2e — the paired frontend's Cypress suite against this backend
 #   - supply chain    audit
 #   - adoption        scaffold-measure — the module templates still pass on a scratch copy
@@ -39,15 +40,13 @@ name: CI
 # the shallow one is in `complete`) and order-random.yml.
 
 on:
-    # Run on every PR and on direct pushes to a tier branch: `main` (the empty tier), `core` and
-    # `demo-shop`. This gives fast feedback for feature branches and protects the tiers.
+    # Run on every PR and on direct pushes to `main`. Each tier is its own repository, so `main` is the
+    # tier. This gives fast feedback for feature branches and protects it.
     # See docs/build/fork-tiers.md
     pull_request:
     push:
         branches:
             - main
-            - core
-            - demo-shop
 
 permissions:
     contents: read
@@ -177,8 +176,8 @@ jobs:
         # `asyncapi.public.yaml` is the frontend's `asyncapi.yaml`), which is why the list is path
         # *pairs* rather than names — a same-path check could not express that one.
         #
-        # The sibling is checked out read-only, at the SAME tier branch as this run (`resolve-frontend`
-        # picks it, falling back to the default branch): the question is whether this change agrees
+        # The sibling is checked out read-only, at its default branch (`resolve-frontend` pins the
+        # commit): the question is whether this change agrees
         # with what the frontend has actually shipped, not with some pinned older copy.
         #
         # A fork in the pair is a genuine failure, but an unreachable sibling is an infrastructure
@@ -371,7 +370,9 @@ jobs:
         # a container engine — so CI is where they run on every push. `complete:manual` is the local equivalent.
         # 45, not 20: the per-case jest budgets (boot 90 s x copies, rolling restart twice that) add
         # up to ~42 min if every case hung, so jest reports each hang by name before the job is cut.
-        needs: images
+        # Skipped where the sign-in flow is absent: every case signs up first.
+        needs: [images, detect-modules]
+        if: needs.detect-modules.outputs.account == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 45
         permissions:
@@ -407,8 +408,9 @@ jobs:
     broker:
         # The queue adapter against a real RabbitMQ — `queue.test.ts` mocks amqplib, so only this
         # shows what the broker does with the arguments. Not in `complete`: it needs a broker.
-        # `complete:manual` is the local equivalent.
-        needs: images
+        # `complete:manual` is the local equivalent. Skipped where the account module is absent.
+        needs: [images, detect-modules]
+        if: needs.detect-modules.outputs.account == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 20
         permissions:
@@ -555,7 +557,7 @@ jobs:
         runs-on: ubuntu-latest
         # Three shards of the one jest run, each a runner of its own: the whole run took 60+ minutes
         # on one (ts-jest type-checks every file, 8-18 s each). A shard that fails names itself.
-        # A cold-cache run is normal (a tier branch saves the cache, a feature branch only restores it), so the budget is generous.
+        # A cold-cache run is normal (`main` saves the cache, a feature branch only restores it), so the budget is generous.
         timeout-minutes: 45
         strategy:
             fail-fast: false
@@ -587,13 +589,12 @@ jobs:
                   mkdir -p tmp/reports
                   npm run test:unit:report -- --shard=${{ matrix.shard }}/3
 
-            # A tier branch saves the transform cache for its own feature branches; a feature branch only
-            # restores it (a cache is readable from the default branch and from its own branch, so
-            # `core` and `demo-shop` cannot read main's). `always()` so a red test run still leaves what
-            # it compiled. A hit on the exact key is not re-saved.
+            # `main` saves the transform cache for the feature branches; a feature branch only restores it
+            # (a cache is readable from the default branch and from its own branch). `always()` so a red
+            # test run still leaves what it compiled. A hit on the exact key is not re-saved.
             # https://github.com/actions/cache/tree/main/save
             - name: Save jest's transform cache
-              if: always() && contains(fromJSON('["refs/heads/main","refs/heads/core","refs/heads/demo-shop"]'), github.ref)
+              if: always() && github.ref == 'refs/heads/main'
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: ${{ runner.temp }}/jest-cache
@@ -623,7 +624,7 @@ jobs:
         # on one runner it passed 45 minutes (ts-jest type-checks every file, 8-18 s each).
         # `JEST_SHARD=i/4` makes `run-suite.ts` run that slice alone instead of looping over all.
         runs-on: ubuntu-latest
-        # A cold-cache run is normal (a tier branch saves the cache, a feature branch only restores it), so the budget is generous.
+        # A cold-cache run is normal (`main` saves the cache, a feature branch only restores it), so the budget is generous.
         timeout-minutes: 40
         strategy:
             fail-fast: false
@@ -648,13 +649,12 @@ jobs:
             - name: Run integration tests
               run: npm run test:integration
 
-            # A tier branch saves the transform cache for its own feature branches; a feature branch only
-            # restores it (a cache is readable from the default branch and from its own branch, so
-            # `core` and `demo-shop` cannot read main's). `always()` so a red test run still leaves what
-            # it compiled. A hit on the exact key is not re-saved.
+            # `main` saves the transform cache for the feature branches; a feature branch only restores it
+            # (a cache is readable from the default branch and from its own branch). `always()` so a red
+            # test run still leaves what it compiled. A hit on the exact key is not re-saved.
             # https://github.com/actions/cache/tree/main/save
             - name: Save jest's transform cache
-              if: always() && contains(fromJSON('["refs/heads/main","refs/heads/core","refs/heads/demo-shop"]'), github.ref)
+              if: always() && github.ref == 'refs/heads/main'
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: ${{ runner.temp }}/jest-cache
@@ -727,9 +727,8 @@ jobs:
         # frontend that moved in between would make slices compute different splits, and a spec would
         # run twice or never — nothing in the runner can tell.
         #
-        # Which branch: the tier this run belongs to (`main`, `core` or `demo-shop`: a PR's base, a
-        # push's own branch), so a tier is always paired with the same tier of the frontend. A
-        # frontend with no such branch (a PHP twin, a feature branch) answers with its default branch.
+        # Which commit: the head of the sibling repository's default branch. Each tier is its own repository
+        # and `vars.SPEC_SIBLING_REPO` names its pair, so the tiers pair by repository, not by branch.
         # docs/build/fork-tiers.md
         runs-on: ubuntu-latest
         timeout-minutes: 2
@@ -738,19 +737,15 @@ jobs:
         outputs:
             sha: ${{ steps.resolve.outputs.sha }}
         steps:
-            - name: Resolve the paired frontend's tier branch
+            - name: Resolve the paired frontend's default branch
               id: resolve
               env:
                   REPOSITORY: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-vue-frontend' }}
                   TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
-                  # A pull request names its base; a push or a schedule runs on the branch itself.
-                  TIER: ${{ github.base_ref || github.ref_name }}
               run: |
                   url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
-                  # `ls-remote <url> <ref>` prints `<sha> <ref>` for a match and nothing for none.
-                  sha=$(git ls-remote "$url" "refs/heads/${TIER}" | cut -f1 || true)
-                  # No such branch over there: `HEAD` is the remote's default branch.
-                  test -n "$sha" || sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
+                  # `ls-remote <url> HEAD` prints `<sha> HEAD`: the remote's default branch.
+                  sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
                   # An unreachable repo leaves the sha empty, which would silently unpin every
                   # slice, so it fails here instead.
                   test -n "$sha" || { echo "::error::could not resolve the sibling's branch"; exit 1; }
@@ -758,13 +753,13 @@ jobs:
 
     frontend-e2e:
         # The paired frontend's own Cypress suite, against THIS change's backend. The frontend runs
-        # the same suite against the backend's tier branch; only this job can say whether a backend PR
+        # the same suite against this backend's default branch; only this job can say whether a backend PR
         # breaks the app people actually use before it merges, rather than the morning after.
         #
         # Demo profile: the frontend's shard runner boots one `npm run demo` of this checkout per
         # slice (in-memory Mongo, cache and queue off) — see the frontend's
         # `scripts/e2e/run-shards.ts`. The frontend is checked out at the commit `resolve-frontend`
-        # pinned, the same tier branch (its default branch when it has none): the version a merge here would meet.
+        # pinned, its default branch: the version a merge here would meet.
         #
         # A matrix, ONE SLICE PER RUNNER: the whole suite on one 4-vCPU runner measured ~178 min of
         # Cypress time against a 75-minute limit, so every run was cancelled. `E2E_SLICE` names the
@@ -773,7 +768,9 @@ jobs:
         # job is jwt only; the frontend's own CI covers both session modes. The slice count (5) is
         # also in `E2E_SLICE` below; change both. The frontend must be pushed first: a runner
         # without `E2E_SLICE` support would run the whole suite in every slice.
-        needs: resolve-frontend
+        # Skipped where the account module is absent: the suite signs in first.
+        needs: [resolve-frontend, detect-modules]
+        if: needs.detect-modules.outputs.account == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 45
         strategy:
@@ -968,8 +965,9 @@ jobs:
               run: bash docker/deploy-drill.sh
 
     detect-modules:
-        # Which optional modules this tier carries. `core` has no zammad and `main` has no modules at
-        # all, and a job that tests a module must be SKIPPED there, not fail on a missing directory.
+        # Which modules this repository carries. A tier is its own repository, so one workflow file serves
+        # all of them: a job that tests a module must be SKIPPED where it is absent, not fail on a missing
+        # directory.
         # A job cannot test the file tree in its own `if:`, so one cheap job does it and the others
         # read its outputs. Add an output here when another job starts to need a module.
         # docs/build/fork-tiers.md
@@ -979,6 +977,8 @@ jobs:
             contents: read
         outputs:
             zammad: ${{ steps.detect.outputs.zammad }}
+            # The sign-in flow: `replicas`, `broker` and `frontend-e2e` start every case by signing up.
+            account: ${{ steps.detect.outputs.account }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -988,7 +988,9 @@ jobs:
             - name: Look for the modules
               id: detect
               run: |
-                  if test -d src/modules/zammad; then echo "zammad=true" >> "$GITHUB_OUTPUT"; else echo "zammad=false" >> "$GITHUB_OUTPUT"; fi
+                  for module in zammad account; do
+                    if test -d "src/modules/$module"; then echo "$module=true" >> "$GITHUB_OUTPUT"; else echo "$module=false" >> "$GITHUB_OUTPUT"; fi
+                  done
 
     zammad:
         # A real Zammad, booted from the `helpdesk` services of compose.production.yaml BY NAME, so the
@@ -1002,7 +1004,7 @@ jobs:
         # The boot time goes to the job summary: if a boot is over ~10 minutes or flaky, this moves to a
         # schedule and to pin-bump PRs (the Zammad runbook, which lives on `demo-shop`).
         # Not in the `ci` job's `needs:` until its first real run on GitHub has passed.
-        # Skipped on a tier that does not carry the module.
+        # Skipped where the module is absent.
         needs: detect-modules
         if: needs.detect-modules.outputs.zammad == 'true'
         runs-on: ubuntu-latest
@@ -1160,8 +1162,8 @@ jobs:
               run: npm run helpdesk:drill
 
     publish-image:
-        # Builds the production image ONCE per push to a published tier (`core`, `demo-shop`; the empty
-        # `main` publishes nothing) and pushes it, so `docker/deploy.sh` can pull the
+        # Builds the production image ONCE per push to `main` of a repository that publishes
+        # (`vars.PUBLISH_IMAGE` is `true`: core and shop; the empty tier publishes nothing) and pushes it, so `docker/deploy.sh` can pull the
         # exact bytes CI proved by digest instead of rebuilding on the host. Switched OFF until a
         # registry exists: with `vars.IMAGE_REGISTRY` unset the job is skipped, not failed, and a run
         # shows it as skipped. Any OCI registry works; none is named here on purpose.
@@ -1169,18 +1171,19 @@ jobs:
         #   vars.IMAGE_REGISTRY         host and namespace, e.g. `registry.example/team`
         #   vars.IMAGE_REGISTRY_USER    the login name
         #   secrets.IMAGE_REGISTRY_TOKEN the login token or password
-        #   vars.INSTALL_CHROMIUM       `true` to bake Chromium in (invoice PDFs); default false
+        #   vars.PUBLISH_IMAGE          `true` on a repository that publishes; unset on the empty tier
         # Needs `ci` (the whole merge gate) and `boot` (the production image starts). Runbook:
         # docs/operate/deploy-and-rollback.md#with-a-registry
-        # Tags: `<branch>-<sha>` (immutable in practice) and the moving `<branch>`, which the Monday re-scan
-        # in image-scan.yml reads. docs/build/fork-tiers.md
+        # Image: `<registry>/<repository name>`; tags `<sha>` (immutable in practice) and the moving `latest`,
+        # which the Monday re-scan in image-scan.yml reads. Chromium is in the image where the `browser` module is: the Dockerfile tests for its folder.
         # Not in the `ci` job's `needs:`: a registry outage must never turn the merge gate red.
         # After the push: a signed provenance attestation on the digest, and a REPORT-ONLY scan of it
-        # (alert, never gate: this repo publishes on every push to a tier and has no release to hold back).
+        # (alert, never gate: this repo publishes on every push to `main` and has no release to hold back).
         # docs/operate/deployment-hardening.md#supply-chain-provenance-sbom-and-signing
         if: >-
             github.event_name == 'push'
-            && contains(fromJSON('["refs/heads/core","refs/heads/demo-shop"]'), github.ref)
+            && github.ref == 'refs/heads/main'
+            && vars.PUBLISH_IMAGE == 'true'
             && vars.IMAGE_REGISTRY != ''
             && needs.ci.result == 'success' && needs.boot.result == 'success'
         needs:
@@ -1214,7 +1217,7 @@ jobs:
 
             # `file` and `target`: the `runtime` stage of the one Dockerfile. `push`: send it. `sbom`: attach the software
             # bill of materials to the image. `provenance: false`: BuildKit's own provenance is unsigned; the signed one
-            # is the attestation step below. `build-args`: Chromium is opt-in.
+            # is the attestation step below.
             # https://github.com/docker/build-push-action
             - name: Build and push
               id: push
@@ -1226,11 +1229,9 @@ jobs:
                   push: true
                   provenance: false
                   sbom: true
-                  build-args: |
-                      INSTALL_CHROMIUM=${{ vars.INSTALL_CHROMIUM || 'false' }}
                   tags: |
-                      ${{ vars.IMAGE_REGISTRY }}/boilerplate-api:${{ github.ref_name }}-${{ github.sha }}
-                      ${{ vars.IMAGE_REGISTRY }}/boilerplate-api:${{ github.ref_name }}
+                      ${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}:${{ github.sha }}
+                      ${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}:latest
 
             # Signed SLSA build provenance on the digest (never a tag), pushed next to the image in the
             # registry (`push-to-registry`) so any OCI registry carries it. `create-storage-record: false`:
@@ -1240,7 +1241,7 @@ jobs:
             - name: Sign the image with build provenance
               uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
               with:
-                  subject-name: ${{ vars.IMAGE_REGISTRY }}/boilerplate-api
+                  subject-name: ${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}
                   subject-digest: ${{ steps.push.outputs.digest }}
                   push-to-registry: true
                   create-storage-record: false
@@ -1253,7 +1254,7 @@ jobs:
             - name: Scan the pushed digest with Grype (report only)
               uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
               with:
-                  image: registry:${{ vars.IMAGE_REGISTRY }}/boilerplate-api@${{ steps.push.outputs.digest }}
+                  image: registry:${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}@${{ steps.push.outputs.digest }}
                   fail-build: false
                   severity-cutoff: high
                   only-fixed: true
@@ -1273,7 +1274,7 @@ jobs:
             # The digest is what `docker/deploy.sh <client> <ref>` takes: a tag can move, a digest cannot.
             - name: Print the digest
               env:
-                  REF: ${{ vars.IMAGE_REGISTRY }}/boilerplate-api@${{ steps.push.outputs.digest }}
+                  REF: ${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}@${{ steps.push.outputs.digest }}
               run: |
                   {
                     echo '### Pushed image'
@@ -1427,6 +1428,7 @@ jobs:
             - hadolint
             - kube-linter
             - resolve-frontend
+            - detect-modules
             - frontend-e2e
             # `boot`, `backup-drill`, `deploy-drill`, `zammad`, `publish-image`, `audit` and (until its first
             # green run) `scaffold-measure` are deliberately excluded — see their own comments above.
@@ -1444,9 +1446,9 @@ jobs:
                       exit 1
                   fi
 
-            # A red push to a tier branch is the one failure no pull request is open to show. Without this
+            # A red push to `main` is the one failure no pull request is open to show. Without this
             # step it was seen by nobody, and a suite stayed red for weeks. Pull requests do not notify:
-            # their own check is the signal. One issue per branch, updated in place, closed by the next green
+            # their own check is the signal. One issue, updated in place, closed by the next green
             # push, like the scheduled workflows. `!cancelled()`: a superseded run (cancel-in-progress) stays quiet.
             - name: Checkout
               if: ${{ !cancelled() && github.event_name == 'push' }}
@@ -1454,7 +1456,7 @@ jobs:
               with:
                   persist-credentials: false # no step after the checkout needs the token on disk
 
-            - name: Open, update or close the tier-is-red issue
+            - name: Open, update or close the main-is-red issue
               if: ${{ !cancelled() && github.event_name == 'push' }}
               uses: ./.github/actions/notify-failure
               with:

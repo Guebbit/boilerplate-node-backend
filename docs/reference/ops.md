@@ -213,7 +213,7 @@ Every scheduled workflow, the `ci` push gate and CodeQL end in a notify job that
 | cancelled by a person, or all skipped         | nothing (the notify job runs on `!cancelled()`)                                                                |
 
 The issue is found by its label, `ci-red:<workflow file>:<branch>` (for example `ci-red:order-random:main`), never by its title, so a streak per
-workflow and per tier branch. The body lists the failed jobs, which is how a matrix names its tier.
+workflow and per branch. The body lists the failed jobs, which is how a matrix names its cell.
 A manual run of a workflow that tests nothing the schedule tests (the `check-only` mutation run)
 stays out of the notify job, so its green cannot close a sweep that never ran.
 

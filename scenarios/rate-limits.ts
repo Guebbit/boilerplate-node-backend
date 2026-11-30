@@ -17,6 +17,11 @@
  * @see docs/understand/security.md#the-rate-limit-budgets
  */
 
+import { loadSharedRules } from '../src/infrastructure/config/shared-rules/load';
+import { rateLimitsSchema } from '../src/infrastructure/config/shared-rules/rate-limits';
+import { readAllModuleDescriptors } from '../scripts/docs/module-descriptor';
+import { MODULES_ROOT } from '../scripts/modules-on-disk';
+
 /**
  * What each budget is raised to.
  *
@@ -42,52 +47,23 @@ const SCRIPTED_MAX = '100000';
 const PRIVATE_COUNTERS = { NODE_RATE_LIMIT_REDIS_URL: '' };
 
 /**
- * Every rate-limit variable a scripted driver trips — every budget in the app
- * (`tests/cross-cutting/rate-limit-budgets.test.ts` asserts this list stays that complete),
- * except `NODE_MFA_CHALLENGE_MAX`: sized to a live challenge's own lifetime, not to request
- * volume, and no scripted driver holds a challenge open long enough to trip it.
+ * Every rate-limit variable a scripted driver trips: every budget the app declares, read from the
+ * data that declares it (`shared/rules/rate-limits.yaml` and each module's `module.yaml`), minus
+ * `NODE_MFA_CHALLENGE_MAX`: sized to a live challenge's own lifetime, not to request volume, and
+ * no scripted driver holds a challenge open long enough to trip it.
+ *
+ * Read from the YAML, not from `enabledModules`: importing the modules builds their limiters, and
+ * a limiter reads its budget once, at import, so the names are needed BEFORE that import.
+ * A module on disk but not enabled is raised too, which does nothing.
  */
-const RAISED_RATE_LIMIT_ENV_VARS = [
-    'NODE_RATE_LIMIT_MAX',
-    'NODE_AUTH_RATE_LIMIT_MAX',
-    'NODE_AUTH_RATE_LIMIT_ADDRESS_MAX',
-    'NODE_AUTH_RATE_LIMIT_BLOCK_MAX',
-    'NODE_AUTH_RATE_LIMIT_DEVICE_MAX',
-    'NODE_AUTH_RATE_LIMIT_SIGNED_IN_MAX',
-    'NODE_SIGNUP_RATE_LIMIT_MAX',
-    'NODE_SIGNUP_RATE_LIMIT_ADDRESS_MAX',
-    'NODE_SIGNUP_RATE_LIMIT_BLOCK_MAX',
-    'NODE_RESET_RATE_LIMIT_MAX',
-    'NODE_RESET_RATE_LIMIT_ADDRESS_MAX',
-    'NODE_RESET_RATE_LIMIT_BLOCK_MAX',
-    'NODE_SUBMISSION_RATE_LIMIT_MAX',
-    'NODE_SUBMISSION_RATE_LIMIT_EMAIL_MAX',
-    'NODE_SUBMISSION_RATE_LIMIT_BLOCK_MAX',
-    'NODE_UPLOAD_RATE_LIMIT_MAX',
-    'NODE_PAYMENT_WEBHOOK_RATE_LIMIT_MAX',
-    /**
-     * `shop-history.ts` runs the `customer` account through a dozen `checkoutAndPay`s in one
-     * process — well past the human-sized 5-per-hour confirm budget — and one declined card on
-     * top of it. Without these four, the flow throws on its own retried-card case every run.
-     */
-    'NODE_PAYMENT_CONFIRM_RATE_LIMIT_MAX',
-    'NODE_PAYMENT_DECLINE_RATE_LIMIT_MAX',
-    'NODE_PAYMENT_DECLINE_BLOCK_RATE_LIMIT_MAX',
-    'NODE_PAYMENT_INTENT_RATE_LIMIT_MAX',
-    'NODE_INVOICING_RATE_LIMIT_MAX',
-    'NODE_ORDER_EXPORT_RATE_LIMIT_MAX',
-    'NODE_ORDER_NOTE_RATE_LIMIT_MAX',
-    'NODE_CHECKOUT_RATE_LIMIT_MAX',
-    'NODE_MAIL_RECIPIENT_RATE_LIMIT_MAX',
-    'NODE_RETURNS_RATE_LIMIT_MAX',
-    'NODE_NOTE_RATE_LIMIT_MAX',
-    'NODE_CART_MERGE_RATE_LIMIT_MAX',
-    'NODE_API_KEY_RATE_LIMIT_MAX',
-    'NODE_PASSWORD_CHECK_RATE_LIMIT_MAX',
-    'NODE_PASSWORD_CHECK_RATE_LIMIT_BLOCK_MAX',
-    'NODE_MFA_SEND_MAX',
-    'NODE_MFA_ACCOUNT_SEND_MAX'
-];
+const RAISED_RATE_LIMIT_ENV_VARS: readonly string[] = [
+    ...Object.values(loadSharedRules('rate-limits', rateLimitsSchema).rateLimits),
+    ...Object.values(readAllModuleDescriptors(MODULES_ROOT)).flatMap((descriptor) =>
+        Object.values(descriptor.rateLimits ?? {})
+    )
+]
+    .map((budget) => budget.environmentVariable)
+    .filter((name) => name !== 'NODE_MFA_CHALLENGE_MAX');
 
 /** Every budget raised to {@link SCRIPTED_MAX}, plus {@link PRIVATE_COUNTERS}. */
 export const SCRIPTED_RATE_LIMITS: Readonly<Record<string, string>> = {

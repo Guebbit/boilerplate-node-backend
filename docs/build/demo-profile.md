@@ -174,7 +174,7 @@ collection (`scenarios/users.ts`), because reaching the state through the API ne
 code the seeder never reads. Each password is `NODE_SEED_<NAME>_PASSWORD`.
 
 Their logins, roles and starting state (`unverified`, `twoFactor`, `pendingEmail`, `banned`,
-`secondShopper`) are entries of `accounts` in `shared/scenarios/personas.yaml`.
+`secondUser`) are entries of `accounts` in `shared/scenarios/personas.yaml`.
 
 The banned persona is separate from `marcus`, whom the shop flow bans through the API so the audit
 trail records it. The persona exists so `blank` carries one too.
@@ -189,8 +189,8 @@ Their logins, roles and starting state (`manager`, `warehouse`, `support`, `oper
 `accounts` in `shared/scenarios/personas.yaml`.
 
 None of them keeps an address book of its own seeding: staff and administrators do not shop, so
-no persona above needs a billing address to check out. The second shopper a two-customer journey
-needs is `secondShopper`, whose book holds one default entry. The orders in the dataset all belong to the
+no persona above needs a billing address to check out. The second customer a two-customer journey
+needs is `secondUser`, whose book holds one default entry. The orders in the dataset all belong to the
 customer base; the operator, the staff and the owner own none.
 
 ## How a scenario is built
@@ -264,19 +264,19 @@ run scenario:apply -- blank` seeds it against a real database exactly like `shop
 Nothing central lists the shop. Each file declares what it is, and `npm run regenerate`
 (a step of `npm run regenerate`, held by `npm run check`) collects them:
 
-| File                                             | Export             | Collected into                                      |
-| ------------------------------------------------ | ------------------ | --------------------------------------------------- |
-| `scenarios/<module>.ts`                          | `shopModule`       | `shopModuleFixtures` in `shop-modules.generated.ts` |
-| `scenarios/<name>.scenario.ts`                   | `scenario`         | `scenarioFixtures` in `scenarios.generated.ts`      |
-| `scenarios/support/doubles/<module>/register.ts` | `registerDouble`   | `registerModuleDoubles` in `modules.generated.ts`   |
-| `scenarios/support/doubles/<module>/levers.ts`   | `installLever`     | `installModuleLevers` in `levers.generated.ts`      |
-| `scenarios/values/<module>.ts`                   | `collectionValues` | scanned by the client-collections bundler           |
+| File                                             | Export             | Collected into                                         |
+| ------------------------------------------------ | ------------------ | ------------------------------------------------------ |
+| `scenarios/<module>.ts`                          | `moduleFixture`    | `moduleFixtureTable` in `module-fixtures.generated.ts` |
+| `scenarios/<name>.scenario.ts`                   | `scenario`         | `scenarioFixtures` in `scenarios.generated.ts`         |
+| `scenarios/support/doubles/<module>/register.ts` | `registerDouble`   | `registerModuleDoubles` in `modules.generated.ts`      |
+| `scenarios/support/doubles/<module>/levers.ts`   | `installLever`     | `installModuleLevers` in `levers.generated.ts`         |
+| `scenarios/values/<module>.ts`                   | `collectionValues` | scanned by the client-collections bundler              |
 
 ```mermaid
 flowchart LR
     Strip["demo:remove<br/>deletes files only"] --> Gone["scenarios/shop.scenario.ts<br/>scenarios/products.ts<br/>scenarios/values/products.ts ..."]
     Gone --> Gen["npm run regenerate"]
-    Gen --> Reg["shop-modules.generated.ts<br/>scenarios.generated.ts<br/>modules.generated.ts<br/>levers.generated.ts"]
+    Gen --> Reg["module-fixtures.generated.ts<br/>scenarios.generated.ts<br/>modules.generated.ts<br/>levers.generated.ts"]
     Reg --> Index["scenarios/index.ts<br/>SCENARIOS = shop? + furnished + blank"]
     Index --> Default["DEFAULT_SCENARIO<br/>shop, else furnished, else blank"]
 ```

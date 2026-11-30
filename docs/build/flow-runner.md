@@ -126,7 +126,7 @@ its entries can be in — not five demo rows so much as five points on a small g
 | `draft`        | `fr`                        | Being translated, not yet published.                                                                                                                      |
 | `empty`        | `ja`                        | Registered and not yet translated at all.                                                                                                                 |
 
-`locales` finishes seeding before the rest of `shopModules` runs concurrently, because `products.seed()` writes its
+`locales` finishes seeding before the rest of `moduleFixtures` runs concurrently, because `products.seed()` writes its
 rows' `translations` through a path that requires every locale in that write (`it`) to already exist
 as a registered row first.
 
@@ -156,7 +156,7 @@ comparison itself, fed a hand-made map.
 
 Where the id on the other side of the promise comes from depends on what kind of row it names:
 
-- A row `shopModules` SEEDS (a product, a locale entry) — its id is a literal, pinned beside its
+- A row `moduleFixtures` SEEDS (a product, a locale entry) — its id is a literal, pinned beside its
   fixtures (`scenarios/product-ids.ts`) and listed in the scenario's `subjects`
   (`scenarios/shop.scenario.ts`).
 - A row the flows PRODUCE (an order, a payment) — its id cannot be a literal, since it is minted

@@ -165,7 +165,7 @@ for (const [staff, plain] of Object.entries(IMPLIED_ACTIONS)) {
  *
  * @param caller - the caller, in the subject's scope
  * @param action - the action asked, e.g. `display`
- * @param subject - the CASL subject asked about, e.g. `Order`
+ * @param subject - the CASL subject asked about, e.g. `Note`
  */
 export const holds = <TSubject extends PermissionSubject>(
     caller: Caller,
@@ -187,7 +187,7 @@ export const holds = <TSubject extends PermissionSubject>(
  * caller (an administrator) holds every set. An unknown set name is held by nobody.
  *
  * @param caller - the caller, in tenant scope
- * @param setName - a set declared in `shared/authorization-keys.generated.yaml`, e.g. `PaymentRefunding`
+ * @param setName - a set declared in `shared/authorization-keys.generated.yaml`, e.g. `NoteDisplay`
  */
 export const holdsSet = (caller: Caller, setName: string): boolean => {
     const set = PERMISSION_SETS.find((candidate) => candidate.name === setName);
@@ -203,8 +203,8 @@ export const holdsSet = (caller: Caller, setName: string): boolean => {
 };
 
 /**
- * The ids of the literal rules a caller holds — what tells a caller holding `read:Order` from one
- * holding `display:Order`, and what the role-matrix docs generator reads.
+ * The ids of the literal rules a caller holds — what tells a caller holding `read:Note` from one
+ * holding `display:Note`, and what the role-matrix docs generator reads.
  */
 export const heldRules = (caller: Caller): ReadonlySet<PermissionRuleId> =>
     new Set(effectiveRules(caller).map((rule) => rule.id));

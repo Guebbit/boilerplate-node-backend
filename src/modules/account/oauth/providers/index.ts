@@ -1,6 +1,6 @@
 /**
  * @module
- * The OAuth provider registry — unlike `payments/providers/index.ts`'s single active provider,
+ * The OAuth provider registry — unlike a module's single active provider,
  * MULTIPLE providers may be enabled at once, so this exposes "which are configured right now"
  * rather than memoising one winner. Each entry is a closure re-checked on every call, not a value
  * computed at import time: a provider becomes configured the moment its env vars are set, with no
@@ -38,7 +38,7 @@ export const enabledProviders = (): string[] =>
 /**
  * Resolve one provider by name, only if it is actually enabled — an unset `NODE_OAUTH_GOOGLE_*`
  * pair makes `google` behave as if the route did not exist, same as an unset
- * `NODE_PAYMENT_PROVIDER` does for payments: loud (404 from the controller), never silently wrong.
+ * `NODE_ANTIBOT_PROVIDER` does for antibot: loud (404 from the controller), never silently wrong.
  */
 export const resolveOAuthProvider = (name: string): OAuthProvider | undefined =>
     registry.resolve(name)?.();

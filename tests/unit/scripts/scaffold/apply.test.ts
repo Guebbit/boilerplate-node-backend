@@ -34,7 +34,7 @@ const COPIED = [
 /** A plain scaffold. */
 const OPTIONS: ScaffoldOptions = {
     name: 'scaffold-probe',
-    group: 'core',
+    tier: 'core',
     summary: 'A note.',
     audit: true,
     regenerate: false

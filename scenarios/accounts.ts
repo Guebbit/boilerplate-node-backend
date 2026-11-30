@@ -41,7 +41,7 @@ export const SEED_PENDING_EMAIL_ID = '65df1a2b3c4d5e6f7a8b9c12';
 export const SEED_BANNED_ID = '65df1a2b3c4d5e6f7a8b9c13';
 
 /** The persona with no special state: a plain customer, the second buyer a two-shoppers journey needs. */
-export const SEED_SECOND_SHOPPER_ID = '65df1a2b3c4d5e6f7a8b9c14';
+export const SEED_SECOND_USER_ID = '65df1a2b3c4d5e6f7a8b9c14';
 
 /**
  * The four staff accounts: three shop roles (manager, warehouse, support) and a platform-only
@@ -91,7 +91,7 @@ export const SEED_IDS: Readonly<Record<PersonaName, string>> = {
     twoFactor: SEED_TWO_FACTOR_ID,
     pendingEmail: SEED_PENDING_EMAIL_ID,
     banned: SEED_BANNED_ID,
-    secondShopper: SEED_SECOND_SHOPPER_ID,
+    secondUser: SEED_SECOND_USER_ID,
     manager: SEED_MANAGER_ID,
     warehouse: SEED_WAREHOUSE_ID,
     support: SEED_SUPPORT_ID,

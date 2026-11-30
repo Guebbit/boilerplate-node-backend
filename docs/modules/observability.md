@@ -93,8 +93,8 @@ health and metrics reads, `realtime` consumes the stream. One backend module, tw
 
 ## The pipeline
 
-Five routes, three authentication styles, two frontend consumers — and one route that is the only
-one reading a collection at all.
+Five routes, three authentication styles, two frontend consumers — and two routes that read a
+collection: `/audit` reads the audit log, and `/health` reads the job leases.
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 28, 'rankSpacing': 60}}}%%
@@ -104,7 +104,8 @@ flowchart LR
     SC["/metrics scrape<br/><i>static credential — a scraper has no session</i>"] --> K
     EV["/events · SSE<br/><i>cookie — EventSource cannot send a header</i>"] --> K
     K --> R["infrastructure/observability<br/><i>the shared Prometheus registry and HTTP counters</i>"]
-    AU["/audit<br/><i>normal guard, incidents only</i>"] --> AL["audit-logs<br/><i>the one collection behind a route here</i>"]
+    AU["/audit<br/><i>normal guard, incidents only</i>"] --> AL["audit-logs<br/><i>the audit log behind /audit</i>"]
+    H --> LE["leases<br/><i>the job half of /health reads each job's last outcome</i>"]
     K --> AD["frontend admin"]
     AU --> AD
     EV --> RT["frontend realtime"]
@@ -117,7 +118,7 @@ flowchart LR
     class H,MO,SC,EV,AU route;
     class K own;
     class R infra;
-    class AL peer;
+    class AL,LE peer;
     class AD,RT ui;
 ```
 

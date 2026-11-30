@@ -2,8 +2,9 @@
  * @module
  * The scenario registries, generated from the file tree instead of listed by hand.
  *
- * Owns:    `scenarios/shop-modules.generated.ts`, `scenarios/scenarios.generated.ts`,
- *          `scenarios/support/doubles/modules.generated.ts` and `scenarios/support/doubles/levers.generated.ts`.
+ * Owns:    `scenarios/module-fixtures.generated.ts`, `scenarios/scenarios.generated.ts`,
+ *          `scenarios/support/doubles/modules.generated.ts`, `scenarios/support/doubles/development.generated.ts`
+ *          and `scenarios/support/doubles/levers.generated.ts`.
  * Reads:   the file names and one `export const` line per file — never its body.
  * Why:     removing a module (or the whole shop) is then only deleting files; the next generation
  *          drops what is gone. No edit has to match text a person may have reworded.
@@ -12,9 +13,10 @@
  *
  * | file                                         | export                    | collected as            |
  * | -------------------------------------------- | ------------------------- | ----------------------- |
- * | `scenarios/<module>.ts`                      | `shopModule`              | `shopModuleFixtures`    |
+ * | `scenarios/<module>.ts`                      | `moduleFixture`              | `moduleFixtureTable`    |
  * | `scenarios/<name>.scenario.ts`               | `scenario`                | `scenarioFixtures`      |
  * | `scenarios/support/doubles/<module>/register.ts` | `registerDouble`      | `registerModuleDoubles` |
+ * | `scenarios/support/doubles/<module>/development.ts` | `registerDevelopmentDouble` | `registerModuleDevelopmentDoubles` |
  * | `scenarios/support/doubles/<module>/levers.ts`   | `installLever`        | `installModuleLevers`   |
  *
  * @see docs/build/demo-profile.md#how-a-scenario-is-built
@@ -33,13 +35,16 @@ export interface GeneratedFile {
 }
 
 /** The registry of per-module shop fixtures, relative to the repo root. */
-export const FIXTURE_REGISTRY = 'scenarios/shop-modules.generated.ts';
+export const FIXTURE_REGISTRY = 'scenarios/module-fixtures.generated.ts';
 
 /** The registry of named scenarios, relative to the repo root. Apart from the fixtures: a scenario reads them. */
 export const SCENARIO_REGISTRY = 'scenarios/scenarios.generated.ts';
 
 /** The registry of per-module test doubles, relative to the repo root. */
 export const DOUBLES_REGISTRY = 'scenarios/support/doubles/modules.generated.ts';
+
+/** The registry of per-module doubles only a development process registers, relative to the repo root. */
+export const DEVELOPMENT_DOUBLES_REGISTRY = 'scenarios/support/doubles/development.generated.ts';
 
 /** The registry of per-module demo levers, relative to the repo root. */
 export const LEVERS_REGISTRY = 'scenarios/support/doubles/levers.generated.ts';
@@ -124,18 +129,18 @@ const renderCollection = (
 });
 
 /**
- * The fixture registry: every module's `shopModule`.
+ * The fixture registry: every module's `moduleFixture`.
  * @param repoRoot - the checkout to read
  */
 const renderFixtureRegistry = (repoRoot: string): string => {
     const scenarios = path.join(repoRoot, 'scenarios');
     const modules = namesIn(scenarios, /^(?!.*\.scenario)([\w-]+)\.ts$/)
-        .filter((name) => declares(path.join(scenarios, `${name}.ts`), 'shopModule'))
-        .map((name) => ({ name, from: `./${name}`, exported: 'shopModule' }));
+        .filter((name) => declares(path.join(scenarios, `${name}.ts`), 'moduleFixture'))
+        .map((name) => ({ name, from: `./${name}`, exported: 'moduleFixture' }));
     const fixtures = renderCollection(
         modules,
-        'shopModuleFixtures',
-        "Each module's `shop` fixtures, by module name — `scenarios/shop-modules.ts` types and reads them."
+        'moduleFixtureTable',
+        "Each module's `shop` fixtures, by module name — `scenarios/module-fixtures.ts` types and reads them."
     );
     return [HEADER, fixtures.imports.join('\n'), '', fixtures.declaration, ''].join('\n');
 };
@@ -198,6 +203,40 @@ const renderDoublesRegistry = (repoRoot: string): string => {
 };
 
 /**
+ * The development doubles registry: one call per module folder that carries a `<module>/development.ts`.
+ * Apart from the doubles registry because jest must not run these.
+ * @param repoRoot - the checkout to read
+ */
+const renderDevelopmentDoublesRegistry = (repoRoot: string): string => {
+    const folders = foldersDeclaring(
+        path.join(repoRoot, 'scenarios', 'support', 'doubles'),
+        'development.ts',
+        'registerDevelopmentDouble'
+    );
+
+    return [
+        HEADER,
+        ...folders.map(
+            (name) =>
+                `import { registerDevelopmentDouble as ${identifier(name)}Double } from './${name}/development';`
+        ),
+        '',
+        '/** The `registerDevelopmentDouble` of each module that has a folder here. */',
+        `const doubles: readonly (() => void)[] = [${folders.map((name) => `${identifier(name)}Double`).join(', ')}];`,
+        '',
+        '/**',
+        ' * Registers the development-only doubles of every module that has a folder here. Called by',
+        ' * `../development-doubles.ts`, never by jest; deleting a module deletes its folder, and the',
+        ' * next generation drops its entry.',
+        ' */',
+        'export const registerModuleDevelopmentDoubles = (): void => {',
+        '    for (const register of doubles) register();',
+        '};',
+        ''
+    ].join('\n');
+};
+
+/**
  * The levers registry: one call per module folder that carries a levers file.
  * @param repoRoot - the checkout to read
  */
@@ -248,6 +287,10 @@ export const renderScenarioRegistries = (
                 { file: FIXTURE_REGISTRY, content: renderFixtureRegistry(repoRoot) },
                 { file: SCENARIO_REGISTRY, content: renderScenarioRegistry(repoRoot) },
                 { file: DOUBLES_REGISTRY, content: renderDoublesRegistry(repoRoot) },
+                {
+                    file: DEVELOPMENT_DOUBLES_REGISTRY,
+                    content: renderDevelopmentDoublesRegistry(repoRoot)
+                },
                 { file: LEVERS_REGISTRY, content: renderLeversRegistry(repoRoot) }
             ].map(({ file, content }) =>
                 format(repoRoot, path.join(repoRoot, file), content).then((formatted) => ({

@@ -8,8 +8,8 @@ name: Order-random (nightly)
 # the step prints (plus RANDOM_DATA_SEED for the fuzz suite) is what reproduces it.
 # See docs/reference/tests.md, "Order-dependence".
 
-# Tiers: the schedule shuffles `core` and `demo-shop` (the empty `main` has no tests to shuffle); a manual
-# run shuffles the branch it is started on. docs/build/fork-tiers.md
+# Each tier is its own repository, so the schedule shuffles the default branch of the repository it runs in.
+# docs/build/fork-tiers.md
 
 on:
     schedule:
@@ -29,20 +29,12 @@ jobs:
         runs-on: ubuntu-latest
         # Three suites one after another, each in memory-bounded shards, so slower than any one CI job.
         timeout-minutes: 60
-        strategy:
-            fail-fast: false
-            matrix:
-                # The scheduled run covers both tiers that carry code; `self` is the branch a manual run is on.
-                tier: ${{ fromJSON(github.event_name == 'schedule' && '["core","demo-shop"]' || '["self"]') }}
         permissions:
             contents: read
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  # A schedule runs on the default branch (`main`, the empty tier), so it names the tier
-                  # to test; empty is the branch a manual run or a pull request is on.
-                  ref: ${{ matrix.tier != 'self' && matrix.tier || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup

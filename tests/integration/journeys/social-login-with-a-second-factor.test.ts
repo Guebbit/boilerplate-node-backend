@@ -12,7 +12,7 @@ import {
     ListOAuthLinks200Response,
     ListSessions200Response
 } from '@api/schemas.zod';
-import { fakeOAuthProvider } from '@scenarios/support/doubles/oauth-fake';
+import { fakeOAuthProvider } from '@scenarios/support/doubles/account/oauth-fake';
 import { registerOAuthProvider } from '@modules/account/oauth/providers';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api, bearerForCookie } from '@tests/http';

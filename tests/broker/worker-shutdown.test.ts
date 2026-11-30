@@ -125,6 +125,8 @@ const bootWorker = async (consumersAfterBoot: number): Promise<Worker> => {
             NODE_MAIL_TRANSPORT: 'smtp',
             NODE_SMTP_HOST: '127.0.0.1',
             NODE_SMTP_PORT: String(smtp.port),
+            // The held SMTP server is plain; the default would refuse to send without STARTTLS.
+            NODE_SMTP_REQUIRE_TLS: 'false',
             NODE_SMTP_USER: 'worker@example.com',
             NODE_SMTP_PASS: 'not-a-secret',
             NODE_SMTP_SENDER: 'Shutdown test <worker@example.com>',

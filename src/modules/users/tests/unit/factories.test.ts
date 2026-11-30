@@ -8,7 +8,6 @@
 import { Types } from 'mongoose';
 import { makeUser, PLAIN_PASSWORD } from '@modules/users/factories';
 import { SignupBody, signupBodyPasswordMin } from '@api/schemas.zod';
-import { isInBundledBreachList } from '@infrastructure/security/breached-passwords';
 import {
     PASSPHRASE_PASSWORD,
     MINIMAL_PASSWORD,
@@ -105,20 +104,6 @@ describe('the password vocabulary', () => {
          * the boundary.
          */
         expect(MINIMAL_PASSWORD).toHaveLength(signupBodyPasswordMin);
-    });
-
-    it.each([
-        ['PLAIN_PASSWORD', PLAIN_PASSWORD],
-        ['REPLACEMENT_PASSWORD', REPLACEMENT_PASSWORD],
-        ['MINIMAL_PASSWORD', MINIMAL_PASSWORD],
-        ['PASSPHRASE_PASSWORD', PASSPHRASE_PASSWORD]
-    ])('keeps %s off the bundled breach list', (_name, password) => {
-        /**
-         * The signup/change/reset paths call `assertPasswordNotBreached` ahead of anything else —
-         * a fixture that collides with the list fails every test that signs up with it, and reads
-         * as an unrelated 422 rather than as this constant needing a new value.
-         */
-        expect(isInBundledBreachList(password)).toBe(false);
     });
 
     it('keeps every constant distinct', () => {

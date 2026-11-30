@@ -94,8 +94,8 @@ runs:
           shell: bash
           run: echo "JEST_CACHE_DIRECTORY=${RUNNER_TEMP}/jest-cache" >> "$GITHUB_ENV"
 
-        # Restore only: the saving step belongs to the job, after its tests, and runs on a tier branch
-        # alone (a feature branch restores its base tier's cache). Saving here, with a run-unique key, wrote several
+        # Restore only: the saving step belongs to the job, after its tests, and runs on `main`
+        # alone (a feature branch restores its cache). Saving here, with a run-unique key, wrote several
         # multi-GB entries per run and evicted the npm cache from the 10 GB limit.
         # Key: lockfile + tsconfigs decide whether a cached transform is still valid.
         # https://github.com/actions/cache/tree/main/restore

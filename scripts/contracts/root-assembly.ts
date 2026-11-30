@@ -27,7 +27,8 @@ import { modulesWith } from '../modules-on-disk';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { readModuleFragment, TAG_FAMILY_OF_GROUP, type DeclaredTag } from './fragments';
+import { tierOfTags } from '../docs/module-descriptor';
+import { readModuleFragment, TAG_FAMILY_OF_TIER, type DeclaredTag } from './fragments';
 
 /** What one module's `openapi.yaml` declares that the root has to know about. */
 export interface ModuleFragment {
@@ -39,8 +40,8 @@ export interface ModuleFragment {
     tags: readonly string[];
     /** The tags the fragment declares itself, with their description: the module's own say on what each is. */
     declaredTags?: readonly DeclaredTag[];
-    /** The module's `group` (`module.yaml`): the family of any of its tags that names none. */
-    group?: string;
+    /** The module's tier (`module.yaml`'s `tier:` tag): the family of any of its tags that names none. */
+    tier?: string;
 }
 
 /** JSON Pointer escaping: `~` then `/`, in that order. */
@@ -105,7 +106,7 @@ const appendMissingTags = (document: Document, fragments: readonly ModuleFragmen
         document.addIn(['tags'], document.createNode(described.get(name) ?? { name }));
 };
 
-/** The family of a tag that neither names one nor belongs to a module with a known group. */
+/** The family of a tag that neither names one nor belongs to a module with a known tier. */
 const FALLBACK_FAMILY = 'Other';
 
 /**
@@ -116,7 +117,7 @@ const FALLBACK_FAMILY = 'Other';
 const familyOfEachTag = (fragments: readonly ModuleFragment[]): Map<string, string> => {
     const families = new Map<string, string>();
     const fallbackOf = (fragment: ModuleFragment): string =>
-        TAG_FAMILY_OF_GROUP[fragment.group ?? ''] ?? FALLBACK_FAMILY;
+        TAG_FAMILY_OF_TIER[fragment.tier ?? ''] ?? FALLBACK_FAMILY;
     for (const fragment of fragments)
         for (const tag of fragment.declaredTags ?? [])
             if (!families.has(tag.name))
@@ -195,14 +196,16 @@ export const assembleRoot = (rootText: string, fragments: readonly ModuleFragmen
     return document.toString({ lineWidth: 0, indent: 4 });
 };
 
-/** The `group:` a module's `module.yaml` declares, when it has one. */
-const groupOf = (modulesRoot: string, section: string): string | undefined => {
+/** The tier a module's `module.yaml` tags name, when it has one. */
+const tierOfModule = (modulesRoot: string, section: string): string | undefined => {
     const file = path.join(modulesRoot, section, 'module.yaml');
     if (!existsSync(file)) return undefined;
     // `yaml`'s loader; the `as` narrows its `any` to the one key read here.
-    const group = (parseYaml(readFileSync(file, 'utf8')) as { group?: unknown } | null)?.group;
+    const tags = (parseYaml(readFileSync(file, 'utf8')) as { tags?: unknown } | null)?.tags;
 
-    return typeof group === 'string' ? group : undefined;
+    return Array.isArray(tags)
+        ? tierOfTags(tags.filter((tag) => typeof tag === 'string'))
+        : undefined;
 };
 
 /**
@@ -229,7 +232,7 @@ export const readModuleFragments = (
             paths: Object.keys(parsed.paths ?? {}),
             tags: [...new Set(operations.flatMap((operation) => operation?.tags ?? []))],
             declaredTags: parsed.tags ?? [],
-            group: groupOf(modulesRoot, section)
+            tier: tierOfModule(modulesRoot, section)
         };
     });
 };

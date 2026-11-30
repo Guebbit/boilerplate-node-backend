@@ -1,5 +1,5 @@
 /**
- * `scenarios/waves.ts` — the generic `after`-graph scheduler `scenarios/shop-modules.ts` seeds
+ * `scenarios/waves.ts` — the generic `after`-graph scheduler `scenarios/module-fixtures.ts` seeds
  * `products` after `locales` through. No database: this is a pure ordering function over
  * hand-made entries, the same reason `check.test.ts` feeds `check.ts` a hand-made subject map.
  */

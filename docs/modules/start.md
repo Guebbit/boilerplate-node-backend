@@ -64,7 +64,6 @@ flowchart TD
     api_keys --> account
     api_keys --> users
     audit_logs --> access
-    notes --> users
     observability --> audit_logs
     users --> access
 
@@ -72,21 +71,21 @@ flowchart TD
     classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef isolated fill:#f4f4f5,stroke:#a1a1aa,color:#52525b,stroke-dasharray:4 3;
-    class access,account,api_keys,audit_logs,notes,observability,users generic;
-    class antibot,locales,site,webhooks isolated;
+    class access,account,api_keys,audit_logs,observability,users generic;
+    class antibot,locales,notes,site,webhooks isolated;
 ```
 
 |                 | Reaches                | Reached by                           |
 | --------------- | ---------------------- | ------------------------------------ |
 | `access`        | —                      | account, api-keys, audit-logs, users |
-| `users`         | access                 | account, api-keys, notes             |
 | `account`       | access, users          | api-keys                             |
 | `api-keys`      | access, account, users | —                                    |
+| `users`         | access                 | account, api-keys                    |
 | `audit-logs`    | access                 | observability                        |
-| `notes`         | users                  | —                                    |
 | `observability` | audit-logs             | —                                    |
 | `antibot`       | —                      | —                                    |
 | `locales`       | —                      | —                                    |
+| `notes`         | —                      | —                                    |
 | `site`          | —                      | —                                    |
 | `webhooks`      | —                      | —                                    |
 
@@ -123,7 +122,7 @@ three: an edge no import backed would be rejected as stale.
 
 ## Every module
 
-Grouped by `group` (declared in each module's own `module.yaml`): the **core** every
+Grouped by tier (the `tier:` tag in each module's own `module.yaml`): the **core** every
 deployment keeps, then the **demo shop** that `npm run demo:remove` deletes. Which of the two a
 module is, is an enforced fact rather than a label —
 [Core and shop](../understand/strategic-ddd.md#4a-core-and-shop). The subdomain each one
@@ -132,7 +131,7 @@ belongs to (core, supporting, generic) is the colouring of the map above, and is
 
 ::: tip Generated, not listed
 The list below is produced by `npm run regenerate` from each module's `module.yaml`
-(`group`, `summary`) and the pages beside this one, the same way the sidebar is. A new module
+(its tier tag, `summary`) and the pages beside this one, the same way the sidebar is. A new module
 appears here by declaring them.
 :::
 
@@ -148,7 +147,7 @@ Ships with every deployment, whatever the project becomes.
 - [`api-keys`](./api-keys.md) — Long-lived programmatic credentials, scoped to the same permission model a session uses.
 - [`audit-logs`](./audit-logs.md) — Owns the audit trail; the read endpoint is its own, the platform operator's view lives in observability.
 - [`locales`](./locales.md) — Language discovery and the API's own message dictionary.
-- [`notes`](./notes.md) — The module to copy when starting a new domain: a small note with a draft, published, archived life. Delete it once you have your own.
+- [`notes`](./notes.md) — The module to copy when starting a new domain, and the anchor of the core tests: a small note with a draft, published, archived life. It SHOULD stay standalone (no dependency either way) and SHOULD NOT change shape lightly.
 - [`observability`](./observability.md) — Health, metrics, the platform operator's audit read and the SSE stream.
 - [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes and invoices and order mails print.
 - [`users`](./users.md) — Admin-side user management; the self-service half is account. Deeper: [Sibling doors and erasure](./users-siblings-and-erasure.md).

@@ -66,12 +66,12 @@ const noteFixtures: PinnedNote[] = [
     }
 ];
 
-/** Seed this collection. Collected into `shopModules` (`./shop-modules`); run by the furnished seed (also behind `shop`). */
+/** Seed this collection. Collected into `moduleFixtures` (`./module-fixtures`); run by the furnished seed (also behind `shop`). */
 const seedNoteCollection = (): Promise<SeedOutcome[]> =>
     Promise.all(noteFixtures.map((fixture) => insertIfAbsent(noteRepository, fixture)));
 
 /**
  * This module's entry in the `shop` fixture table. Picked up by `npm run regenerate`
- * (`scenarios/shop-modules.generated.ts`), so deleting this file deletes the entry.
+ * (`scenarios/module-fixtures.generated.ts`), so deleting this file deletes the entry.
  */
-export const shopModule = { seed: seedNoteCollection };
+export const moduleFixture = { seed: seedNoteCollection };

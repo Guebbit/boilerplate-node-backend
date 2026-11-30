@@ -178,6 +178,10 @@ flowchart LR
     P -- false --> REFUSE["409 PAYMENT_ORDER_NOT_PAYABLE<br/>or actions.pay: false"]
 ```
 
+The offline door's one exception is a late transfer on a canceled order. The order cannot see it, so
+it is `payments/domain`'s `isLateTransfer`, asked by the door and by
+`PaymentActions.recordLateTransfer`. This is the same two-halves rule, and the door keeps its flag.
+
 A settlement arriving twice (a webhook retry) finds the order no longer `pending`, so the
 conditional write matches nothing: no table says "staying put is allowed", and no door treats it
 as a second offer to pay.

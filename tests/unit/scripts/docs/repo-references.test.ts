@@ -70,6 +70,12 @@ describe('trackedTargets', () => {
     it('does not let a `.2brain` mirror page vouch for a source file that is gone', () => {
         expect(resolves(trackedTargets(root).targets, 'src/gone.ts')).toBe(false);
     });
+
+    it('does not resolve a file deleted from the tree but not yet staged', async () => {
+        await rm(path.join(root, 'src/kept.ts'));
+
+        expect(resolves(trackedTargets(root).targets, 'src/kept.ts')).toBe(false);
+    });
 });
 
 describe('allowed', () => {

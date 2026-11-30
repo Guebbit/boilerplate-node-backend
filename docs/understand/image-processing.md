@@ -96,6 +96,7 @@ and a wrong type answers 415 with the contract's list in `details.accepted`.
 | `products` writeback                             | `src/modules/products/repository.ts` → `writebackImage`                                           |
 | `users`/`account` writeback                      | `src/modules/users/repository.ts` → `writebackImage`                                              |
 | `notes` writeback (the copyable template)        | `src/modules/notes/repository.ts` → `writebackImage`                                              |
+| Remote avatar re-host (OAuth signup)             | `src/infrastructure/adapters/remote-image.ts` → `rehostRemoteImage`                               |
 | Quarantine reaper                                | `reap:quarantine`                                                                                 |
 
 ## How it's used
@@ -174,7 +175,8 @@ a record with no image at all, which has no `imageUrl` and is drawn with the fro
 - **A provider avatar is re-hosted once, at OAuth signup** (`adapters/remote-image.ts`): downloaded
   through the SSRF guard (https only, pinned DNS, no redirect, 5 s, size-capped), digested like an
   upload, and stored locally. The provider's url is never kept, so no render sends a viewer's IP to
-  that host. Any failure means the account is created without an image.
+  that host. `rehostRemoteImage` rejects on any failure; the signup (`account/services/oauth.ts`)
+  catches it, logs a warning and creates the account without an image.
 
 ## Configuration
 

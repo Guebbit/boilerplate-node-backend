@@ -7,7 +7,7 @@
  * registries that listed those files are NOT edited: `npm run regenerate` rebuilds them,
  * and `regenerate` runs it.
  *
- * `demo-remove.ts` calls this with every `group: shop` module and then does the shop-only work
+ * `demo-remove.ts` calls this with every `tier:shop` module and then does the shop-only work
  * (the demo catalogue, the scenarios).
  */
 

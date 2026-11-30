@@ -393,7 +393,7 @@ export const startTracing = (): void => {
             new HttpInstrumentation({ requestHook: onIncomingRequest }),
             /**
              * Express: adds child spans per middleware and per route handler, and supplies
-             * the route template (`/products/:id`) that keeps span names low-cardinality.
+             * the route template (`/notes/:id`) that keeps span names low-cardinality.
              */
             new ExpressInstrumentation(),
             // Mongoose: one span per query with collection, operation and (optionally) filter.

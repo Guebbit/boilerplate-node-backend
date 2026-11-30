@@ -138,15 +138,14 @@ registry, not yet against a real one.
 
 | Image                     | Source                                                                                                                                                                               | Scan                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
-| `runtime`                 | `docker/Dockerfile`, target `runtime`                                                                                                                                                | gate                                        |
-| `runtime-chromium`        | `docker/Dockerfile`, target `runtime`, `INSTALL_CHROMIUM=true`: what production builds for PDFs                                                                                      | gate                                        |
+| `runtime`                 | `docker/Dockerfile`, target `runtime` (with Chromium where the `browser` module is present)                                                                                          | gate                                        |
 | `backup`                  | `docker/Dockerfile.backup`                                                                                                                                                           | gate                                        |
 | `docs`                    | `docker/Dockerfile`, target `docs`                                                                                                                                                   | gate                                        |
 | Pinned third-party images | every `image: name:tag@sha256:…` in `compose.yaml`, `compose.production.yaml`, `compose.backup-server.yaml` and `k8s/base` (not `compose.override.yaml`: the dev stack, not shipped) | gate per image; the listed ones report only |
-| Published image           | the digest the `core` and `demo-shop` tier tags point at in `IMAGE_REGISTRY`; no build, the registry digest is pulled and scanned (see below)                                        | gate (Monday only)                          |
+| Published image           | the digest the repository's `latest` tag points at in `IMAGE_REGISTRY`; no build, the registry digest is pulled and scanned (see below)                                              | gate (Monday only)                          |
 | `dev`                     | `docker/Dockerfile`, target `dev`                                                                                                                                                    | not scanned: no production file uses it     |
 
-A red weekly run opens an issue and comments on it every Monday, listing the failed cells (tier and
+A red weekly run opens an issue and comments on it every Monday, listing the failed cells (the
 image); the next green run closes it ([the alarm](../reference/ops.md#the-red-run-alarm)). A cell that
 failed to build or scan is listed under a different heading from one that found a vulnerability, so a
 broken build is not read as a CVE to patch.
@@ -159,12 +158,12 @@ that file passes. The Security tab still shows every finding.
 CI scans a rebuild from the same sources, not the bytes a deploy host builds itself (the no-registry
 path of `docker/deploy.sh`); only a registry-pushed digest is the very image that runs.
 
-That digest is scanned too, in the `published` cell of the Monday run: one cell per tier that publishes
-(`core`, `demo-shop`), resolving `<IMAGE_REGISTRY>/boilerplate-api:<tier>` to its digest and running
-Grype on it, so a CVE disclosed after the push is found without a new push. It is skipped only when
-`IMAGE_REGISTRY` is unset. With a registry set, a missing tag or a login failure turns the cell red,
-never a silent skip. The empty `main` tier publishes nothing and has no cell. The tags the cells read are
-pushed by `publish-image` on a push to `core` or `demo-shop`, so a cell is red until that tier's first push.
+That digest is scanned too, in the `published` job of the Monday run, resolving `<IMAGE_REGISTRY>/<repository name>:latest` to its
+digest and running Grype on it, so a CVE disclosed after the push is found without a new push. It runs only
+where `vars.PUBLISH_IMAGE` is `true` and is skipped when `IMAGE_REGISTRY` is unset. With a registry set, a
+missing tag or a login failure turns the job red, never a silent skip. The empty tier publishes nothing and
+has no such job. The tag it reads is pushed by `publish-image` on a push to `main`, so the job is red until
+the repository's first push.
 
 The third-party job gates per image. A finding there is closed by bumping an upstream digest, not by
 a change to a Dockerfile of ours, so an image whose fixed version upstream has not shipped yet is

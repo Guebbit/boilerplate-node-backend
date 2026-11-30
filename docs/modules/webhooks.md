@@ -9,7 +9,7 @@ Outbound event delivery to a subscriber's own URL.
 
 ::: tip At a glance
 **Owns** — subscriptions, the delivery log, signing, retries and auto-disable for outbound webhook delivery.
-**Depends on** — nothing. The modules that publish events (`delivery`, `orders`, `payments`, `returns`, `notes`) declare them; this module never imports them, and no reach back the other way.
+**Depends on** — nothing. Every module that declares `publicEvents` declares its own (`GET /webhooks/events` lists the events a deployment emits); this module never imports them, and no reach back the other way.
 **Breaks if you change** — an event name in any module's `asyncapi.webhooks.yaml`, or the queue payload shape in `asyncapi.internal.yaml`.
 :::
 
@@ -85,7 +85,7 @@ evaluator — [Authorization](../understand/authorization.md) explains the model
 
 ## The story
 
-The publishing modules (`delivery`, `orders`, `payments`, `returns`, `notes`) can tell this module
+Every module that declares `publicEvents` can tell this module
 that something happened; this module cannot ask them anything back, and it does not even import
 their event name constants to listen for it. Each of them declares its own `publicEvents` on its `module.ts` manifest — a domain event name
 mapped to a projection of that event's payload — and `webhooks/module.ts`'s `onRegistered` hook
@@ -95,8 +95,8 @@ subscribes to each one generically on the kernel's domain-event bus, the same sh
 nothing calls back into any publishing module's business logic.
 
 **The public event catalogue is a contract, not an accident.** Each module that fires a webhook
-declares its own events in `src/modules/<module>/asyncapi.webhooks.yaml` (`delivery`, `orders`,
-`payments`, `returns`, `users`, and `notes`, the one to copy). This module's `asyncapi.yaml` keeps only what every
+declares its own events in `src/modules/<module>/asyncapi.webhooks.yaml` (every module that declares
+`publicEvents`; `notes` is the one to copy; `GET /webhooks/events` lists the events a deployment emits). This module's `asyncapi.yaml` keeps only what every
 event shares: the `subscriberEndpoint` server, the `WebhookHeaders` schema and the `Id` scalar
 every fragment's resource ids `$ref` (a copy of the OpenAPI `Id`, since no AsyncAPI document can
 `$ref` an OpenAPI file). A closed code in a payload (a return reason, a refund failure reason, a
@@ -193,7 +193,7 @@ Full detail: [Webhook delivery, switches and updates](./webhooks-delivery.md#wha
 ## Managing it
 
 Subscriptions, the secret ring and the delivery log all have an admin screen in the paired
-`boilerplate-vue-frontend` — `webhooks` there, its own five routes over this module's thirteen
+`boilerplate-vue-frontend` — `webhooks` there, its own five routes over this module's
 endpoints. "Usable via any HTTP client" is true too (nothing here requires the UI). See that repo's `docs/modules/webhooks.md` for the client side, including why
 `createSecret`'s response never gets cached client-side.
 

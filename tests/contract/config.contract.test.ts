@@ -9,7 +9,7 @@ import { setupTestDb } from '@tests/setup-test-db';
 import { api } from '@tests/http';
 import { setEnvironment } from '@tests/environment';
 import { registerOAuthProvider } from '@modules/account/oauth/providers';
-import { fakeOAuthProvider } from '@scenarios/support/doubles/oauth-fake';
+import { fakeOAuthProvider } from '@scenarios/support/doubles/account/oauth-fake';
 
 setupTestDb();
 

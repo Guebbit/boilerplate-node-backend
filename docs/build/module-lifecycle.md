@@ -62,7 +62,7 @@ file when the domain needs it, not because the table has a row for it.
 ```
 src/modules/<name>/
     module.ts                      the manifest — the only file src/modules.ts imports
-    module.yaml                    always — group, summary, subdomain, siblings it may reach; see strategic-ddd.md §2
+    module.yaml                    always — the `tier:` tag, summary, subdomain, siblings it may reach; see strategic-ddd.md §2
     routes.ts                      if it serves HTTP
     controllers/*.ts               ditto
     service.ts                     if it has behaviour
@@ -91,9 +91,8 @@ owns; [Contract Ownership & Fragmentation](contract-fragmentation.md) is what re
 
 ::: tip The module to copy is `notes`
 Start from `src/modules/notes` ([the module template](../understand/modules.md#the-module-template)), not from
-a shop module. It is `group: core` (`npm run demo:remove` leaves it; `--modules notes` deletes it once you
-have your own), and it depends only on `users`. It carries a public route above a gate, guarded writes with an own-rows rule and a staff one, a
-status lifecycle, a rate-limit budget, locales, a mail template, a personal-data section with an
+a shop module. It is `tier:core` (`npm run demo:remove` leaves it; `--modules notes` deletes it), and it depends on no module and sends no mail. It is also the anchor of the core tests, so it SHOULD stay standalone and keep its shape. It carries a public route above a gate, guarded writes with an own-rows rule and a staff one, a
+status lifecycle, a rate-limit budget, locales, a personal-data section with an
 export and an erasure, an audit vocabulary and a contract slice, and it shows each optional
 capability in its own files, and [its page](../modules/notes.md) says what it does. A copy of a shop module starts life with a dependency on the shop that the
 core may not have.
@@ -163,7 +162,7 @@ export const enabledModules: AppModule[] = [account, auditLogs, cart /* … */, 
 export type ModuleName = 'account' | 'audit-logs' | 'cart' /* … */ | 'tasks';
 ```
 
-The third edit is the `ModuleName` member: a table keyed on `ModuleName` (`scenarios/shop-modules.ts`)
+The third edit is the `ModuleName` member: a table keyed on `ModuleName` (`scenarios/module-fixtures.ts`)
 refuses a name no module carries, so a module left out of the union is a false type error later.
 Keep the array and the union alphabetical. Order only decides route-mounting sequence, which is irrelevant for
 distinct base paths, so alphabetical keeps diffs boring.
@@ -180,7 +179,7 @@ it only chooses where the paths sit; without one the module is appended alphabet
 goes for `MODULE_ASYNC_ORDER` if you wrote a top-level `asyncapi.yaml` (not `asyncapi.internal.yaml`
 — see below). An `analytics.ts` needs no entry anywhere — the name is swept off disk. A
 `scenarios/<name>.ts`, if the domain has demo data, is found by `npm run regenerate`, which
-writes `scenarios/shop-modules.generated.ts` — the rows themselves are produced by seeding the
+writes `scenarios/module-fixtures.generated.ts` — the rows themselves are produced by seeding the
 catalogue and driving the real endpoints at boot, not assembled from a committed list.
 
 Whether the channels reach a browser is a naming choice, not a registry entry: `asyncapi.yaml` IS
@@ -231,7 +230,7 @@ to a page under [Tools](../understand/tool-map.md) or [Theory](../understand/sta
 
 Then fill in the descriptor the page is listed from — no other registration:
 
-- `summary` and `group` in `module.yaml` put the module in the index and the `/modules/` sidebar,
+- `summary` and the `tier:` tag in `module.yaml` put the module in the index and the `/modules/` sidebar,
   under Core or Demo shop
 
 If the domain carries a file shape no other module has, give it a row in

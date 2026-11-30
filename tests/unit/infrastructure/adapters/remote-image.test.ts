@@ -94,14 +94,14 @@ describe('rehostRemoteImage', () => {
         ['a loopback literal', 'https://127.0.0.1/a.png'],
         ['a private literal', 'https://10.0.0.5/a.png'],
         ['not a url at all', 'not a url']
-    ])('refuses %s without rejecting', async (_label, url) => {
+    ])('rejects %s', async (_label, url) => {
         // The real guard, not the stub: these urls are refused before any DNS lookup.
         jest.mocked(resolveSafeOutboundTarget).mockImplementation(
             jest.requireActual<typeof import('@infrastructure/adapters/ssrf-guard')>(
                 '@infrastructure/adapters/ssrf-guard'
             ).resolveSafeOutboundTarget
         );
-        await expect(rehostRemoteImage(url)).resolves.toBeUndefined();
+        await expect(rehostRemoteImage(url)).rejects.toThrow();
     });
 
     it('downloads the picture, digests it and returns the two local urls', async () => {
@@ -127,31 +127,29 @@ describe('rehostRemoteImage', () => {
         expect(imageStore.removeQuarantined).toHaveBeenCalledWith('quarantine-key.img');
     });
 
-    it('answers undefined when the remote does not answer 200', async () => {
+    it('rejects when the remote does not answer 200', async () => {
         serveResponse(302, []);
 
-        await expect(
-            rehostRemoteImage('https://avatars.example.test/u/1')
-        ).resolves.toBeUndefined();
+        await expect(rehostRemoteImage('https://avatars.example.test/u/1')).rejects.toThrow(
+            'Remote image answered 302.'
+        );
         expect(digestQuarantinedImage).not.toHaveBeenCalled();
     });
 
-    it('answers undefined when the body crosses the size cap', async () => {
+    it('rejects when the body crosses the size cap', async () => {
         serveResponse(200, [Buffer.alloc(5 * 1024 * 1024 + 1)]);
 
-        await expect(
-            rehostRemoteImage('https://avatars.example.test/u/1')
-        ).resolves.toBeUndefined();
+        await expect(rehostRemoteImage('https://avatars.example.test/u/1')).rejects.toThrow();
         expect(imageStore.quarantine).not.toHaveBeenCalled();
     });
 
-    it('answers undefined, and removes the quarantined copy, when the digest fails', async () => {
+    it('rejects, and removes the quarantined copy, when the digest fails', async () => {
         serveResponse(200, [Buffer.from('not an image')]);
         jest.mocked(digestQuarantinedImage).mockRejectedValue(new Error('unsupported format'));
 
-        await expect(
-            rehostRemoteImage('https://avatars.example.test/u/1')
-        ).resolves.toBeUndefined();
+        await expect(rehostRemoteImage('https://avatars.example.test/u/1')).rejects.toThrow(
+            'unsupported format'
+        );
         expect(imageStore.removeQuarantined).toHaveBeenCalledWith('quarantine-key.img');
     });
 });

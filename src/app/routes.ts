@@ -42,8 +42,8 @@ export const installRoutes = (app: Express): void => {
     });
 
     /**
-     * 405 + `Allow` for a contract path that a more specific template shadows (`/products/facets`,
-     * `/payments/{id}/refunds/sync`) asked with a method it does not
+     * 405 + `Allow` for a contract path that a more specific template shadows (`/notes/search`,
+     * `/locales/apps`) asked with a method it does not
      * declare. Before the routers: otherwise they reach the templated handler and answer 404, where the
      * contract matches the more specific path first.
      */

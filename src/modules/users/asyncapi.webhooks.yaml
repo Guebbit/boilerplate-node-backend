@@ -49,8 +49,8 @@ operations:
             Fired once per committed change, from an admin edit, the owner's own profile edit, an
             email-change confirmation and its undo. `changed` names the fields that moved and never
             carries a value, so a recipient refetches the account through the API. A request that
-            resends what is stored, an email-change request not yet confirmed, a change of
-            preferences (locale, consent) and the address book fire nothing.
+            resends what is stored, an email-change request not yet confirmed and a change of
+            preferences (locale, consent) fire nothing.
         messages:
             - $ref: '#/channels/user.updated/messages/UserUpdatedEvent'
 components:

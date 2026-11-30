@@ -52,7 +52,7 @@ import type { ApiKeyDocument } from '../model';
  * routes are session-only), and actually HELD by the minter right now.
  *
  * `heldRules` is the literal rules the ability was built from, so a minter holding the own-rows
- * `read:Order` cannot mint a credential for the staff `display:Order` they lack.
+ * `read:Note` cannot mint a credential for the staff `display:Note` they lack.
  */
 const isMintable = (id: string, caller: Caller): boolean => {
     const declared = findRule(id);

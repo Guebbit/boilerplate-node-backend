@@ -70,12 +70,13 @@ const getTransporter = (): Transporter => {
          */
         secure: port === 465,
         /**
-         * On 587, refuse to go on without STARTTLS. nodemailer otherwise upgrades only
-         * when the server advertises it, so an attacker who strips the advertisement
-         * gets the AUTH credentials in cleartext.
+         * On every port but 465 (already encrypted), refuse to go on without STARTTLS unless
+         * `NODE_SMTP_REQUIRE_TLS` is off. nodemailer otherwise upgrades only when the server
+         * advertises it, so an attacker who strips the advertisement gets the AUTH credentials
+         * in cleartext.
          * https://nodemailer.com/smtp/#tls-options
          */
-        requireTLS: port === 587,
+        requireTLS: port !== 465 && smtp.NODE_SMTP_REQUIRE_TLS,
         connectionTimeout: SMTP_TIMEOUT_MS,
         greetingTimeout: SMTP_TIMEOUT_MS,
         socketTimeout: SMTP_TIMEOUT_MS,

@@ -19,6 +19,7 @@ import { start as startDatabase } from '@infrastructure/runtime/database';
 import { shutdownInfra } from '@infrastructure/runtime/server-lifecycle';
 import { settleWithin } from '@infrastructure/runtime/settle';
 import { settleOutboxNudges } from '@kernel/outbox';
+import type { AppModule } from '@kernel/registry';
 import { bootRendering } from './boot-rendering';
 import { registerImageWriteback } from './workers';
 
@@ -62,11 +63,13 @@ export const bootProcess = (serverSelectionTimeoutMs?: number): Promise<void> =>
  * the reverse of startup (`shutdownInfra`). A second call joins the first instead of closing twice.
  *
  * @param currentServer - the listener this process opened, read when the stop runs
+ * @param modules - the enabled modules, whose `settle` hooks the stop waits for
  * @param afterStop - runs when the teardown settles, to forget that listener
  * @returns the `stop` the process hands to its signal handlers
  */
 export const createStop = (
     currentServer: () => Server | undefined,
+    modules: readonly AppModule[],
     afterStop: () => void
 ): (() => Promise<void>) => {
     /** In-flight shutdown, so a second call joins it instead of closing twice. */
@@ -79,8 +82,14 @@ export const createStop = (
          * Relay passes already started finish first: a lost one is only published a minute later
          * by the sweep, but one cut mid-write logs errors at every deploy.
          */
-        shutdownPromise = shutdownInfra(currentServer(), (timeoutMs) =>
-            settleWithin(new Set([settleOutboxNudges()]), timeoutMs)
+        shutdownPromise = shutdownInfra(
+            currentServer(),
+            (timeoutMs) => settleWithin(new Set([settleOutboxNudges()]), timeoutMs),
+            (timeoutMs) =>
+                // Every hook gets the whole share, side by side: each is already bounded by it.
+                Promise.all(
+                    modules.flatMap((appModule) => appModule.settle?.(timeoutMs) ?? [])
+                ).then(() => undefined)
         ).finally(() => {
             afterStop();
             shutdownPromise = undefined;

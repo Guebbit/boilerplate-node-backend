@@ -350,7 +350,7 @@ export const installDemo = (
             });
     });
 
-    // Levers a `group: shop` module owns (e.g. the payments refund failure) mount themselves.
+    // Levers a `tier:shop` module owns (e.g. the payments refund failure) mount themselves.
     installModuleLevers(app);
 
     /**

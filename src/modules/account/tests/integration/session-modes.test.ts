@@ -19,7 +19,7 @@ import { advanceDate, freezeDate } from '@tests/clock';
 import { cookieHeader, cookieValue, setCookie } from '@tests/cookies';
 import { asStub } from '@tests/stub';
 import { codeFor } from '@tests/totp';
-import { fakeOAuthProvider } from '@scenarios/support/doubles/oauth-fake';
+import { fakeOAuthProvider } from '@scenarios/support/doubles/account/oauth-fake';
 import {
     createUser,
     userRepository,

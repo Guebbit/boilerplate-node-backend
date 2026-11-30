@@ -737,7 +737,7 @@
           ],
           "additionalProperties": false
         },
-        "secondShopper": {
+        "secondUser": {
           "type": "object",
           "properties": {
             "email": {
@@ -1202,7 +1202,7 @@
         "twoFactor",
         "pendingEmail",
         "banned",
-        "secondShopper",
+        "secondUser",
         "manager",
         "warehouse",
         "support",

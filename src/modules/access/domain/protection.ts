@@ -1,12 +1,10 @@
 /**
  * @module
- * The pure rules of protecting people: may a caller change an account, and is a thing the
- * caller's own. No I/O; the lookups that feed them live in `services/protection.ts`.
+ * The pure rule of protecting people: may a caller change an account. No I/O; the lookup that
+ * feeds it lives in `services/protection.ts`.
  *
  * @see docs/understand/authorization.md#protecting-people
  */
-
-import type { CallerContext } from '@types';
 
 /**
  * The protection rule itself, as a pure question: may a caller change this account? Yes when the
@@ -22,19 +20,3 @@ export const mayChangeAccount = (
     caller: { holdsAssignRole: boolean },
     account: { holdsStaffRole: boolean }
 ): boolean => !account.holdsStaffRole || caller.holdsAssignRole;
-
-/**
- * Does `ownerId` name the caller themselves? The question behind an "own thing" audit flag — no
- * context, the system actor and a thing nobody owns are never the caller's own.
- *
- * @param context - the caller, or `undefined` for a path with no request behind it
- * @param ownerId - who the thing belongs to
- */
-export const isOwnThing = (
-    context: CallerContext | undefined,
-    ownerId: string | null | undefined
-): boolean =>
-    context !== undefined &&
-    !context.caller.system &&
-    Boolean(ownerId) &&
-    context.caller.id === ownerId;

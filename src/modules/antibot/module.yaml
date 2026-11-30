@@ -1,4 +1,4 @@
 summary: 'The human-challenge port, and the endpoint that tells a frontend which provider is active.'
 subdomain: generic
-group: core
+tags: [tier:core]
 dependsOn: []

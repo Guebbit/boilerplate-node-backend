@@ -6,11 +6,15 @@
  * template into a URL; it does not know these kinds exist, or that `account` does; infrastructure
  * may not know a module by name.
  *
+ * Also here: where a built data export is kept (`NODE_ACCOUNT_EXPORT_STORE_PATH`) and the
+ * breached-password switches (`NODE_PASSWORD_BREACH_*`), each read only by this module.
+ *
  * @see docs/understand/layers.md#layer-stack-inside-one-module
  */
 
+import path from 'node:path';
 import { defineConfig } from '@infrastructure/config/define';
-import { int, text } from '@infrastructure/config/fields';
+import { flag, int, text } from '@infrastructure/config/fields';
 import { frontendLink, FRONTEND_LINK_RULES } from '@infrastructure/http/frontend-link';
 import { DAY_MS, HOUR_MS, oneCalendarMonthLaterUtc } from '@domain-primitives/time';
 
@@ -52,6 +56,24 @@ export const accountConfig = defineConfig({
         // 220 days: the default backup keep (6 monthly snapshots, up to ~7 months back) plus a margin.
         NODE_ERASURE_LEDGER_RETENTION_DAYS: int({ default: 220, min: 1 }),
         NODE_TERMS_VERSION: text({ default: '1' })
+    }
+});
+
+/** The private store a built personal-data export is kept in until it is downloaded or expires. */
+export const exportStoreConfig = defineConfig({
+    name: 'exportStore',
+    shape: {
+        NODE_ACCOUNT_EXPORT_STORE_PATH: text({ default: path.join('tmp', 'storage', 'exports') })
+    }
+});
+
+/** The breached-password ladder: a bundled list, then optionally Have I Been Pwned. */
+export const breachedPasswordsConfig = defineConfig({
+    name: 'breached-passwords',
+    shape: {
+        NODE_PASSWORD_BREACH_LIST: flag({ default: true }),
+        NODE_PASSWORD_BREACH_HIBP: flag({ default: false }),
+        NODE_PASSWORD_BREACH_HIBP_TIMEOUT_MS: int({ default: 1500, min: 1 })
     }
 });
 

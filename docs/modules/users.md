@@ -27,11 +27,9 @@ flowchart LR
     access["access"]
     account["account"]
     api_keys["api-keys"]
-    notes["notes"]
 
     account --> users
     api_keys --> users
-    notes --> users
     users --> access
     users -. "user.deactivated" .-> account
     users -. "user.deletion_canceled" .-> account
@@ -41,7 +39,7 @@ flowchart LR
     classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
-    class access,account,api_keys,notes generic;
+    class access,account,api_keys generic;
     class users centre;
 ```
 

@@ -238,7 +238,7 @@ interface CacheOptions {
      * The cache identity two spellings of ONE question share.
      *
      * Default key starts with `METHOD:path`. Wrong for a search with two spellings, where `GET
-     * /products?text=x` and `POST /products/search {text}` reach the same controller and answer —
+     * /notes?text=x` and `POST /notes/search {text}` reach the same controller and answer —
      * declaring the same `keyAs` on both makes them one entry, so whichever asks first warms
      * the other.
      */
@@ -386,7 +386,7 @@ const getCacheKey = (
     const [path] = request.originalUrl.split('?', 1);
     /**
      * A declared identity replaces BOTH halves of the default prefix, because the two spellings
-     * it unifies differ in both — `GET /products` and `POST /products/search`.
+     * it unifies differ in both — `GET /notes` and `POST /notes/search`.
      */
     const identity = options.keyAs ?? `${request.method}:${path}`;
     /**
@@ -727,7 +727,7 @@ export const setCache = (seconds = 0, options: CacheOptions) => {
  * share one `keyAs` identity (see the note on it above) so that whichever spelling asks first
  * warms the other. One declaration for both routes, so they cannot drift apart into two keys.
  *
- * @param entity - the module's cache tag, and half of its `keyAs` — `'products'` → `products:search`
+ * @param entity - the module's cache tag, and half of its `keyAs` — `'notes'` → `notes:search`
  * @param keyParameters - the module's own schema-derived key parameters
  * @param scopeKey - see {@link CacheOptions.scopeKey} — the module's own guest-equivalence check
  * @param seconds - TTL; defaults to an hour
@@ -749,8 +749,8 @@ export const searchCache = (
     });
 
 /**
- * For a public GET whose answer comes from environment settings only (`/shop`, the payment and
- * delivery method lists): `setCache` for a minute, one entry for everyone, in no language.
+ * For a public GET whose answer comes from environment settings only (a module's settings read): `setCache` for a minute, one entry for
+ * everyone, in no language.
  *
  * Tagless on purpose: the answer changes on a redeploy, never by a request, so nothing clears it
  * and an old copy can outlive a redeploy by about two minutes (the 60 s `max-age` plus the 60 s
@@ -763,13 +763,13 @@ export const environmentCache = setCache(ENVIRONMENT_CACHE_SECONDS, {
 });
 
 /**
- * Clear Redis cache groups after successful write operations — e.g. after writing a product,
- * clear the `products` tag.
+ * Clear Redis cache groups after successful write operations — e.g. after writing a note,
+ * clear the `notes` tag.
  *
  * One call covers every instance: the cached responses and tag sets live in shared Redis, so
  * deleting them here is visible to every other replica immediately.
  *
- * @param tags - the cache tags to clear, e.g. `['products']`, or a function of the write's request
+ * @param tags - the cache tags to clear, e.g. `['notes']`, or a function of the write's request
  *   (`locale:<code>` from the path or the body)
  * @returns an Express middleware to mount after the write it invalidates
  */
@@ -837,7 +837,7 @@ export const noStore = (_request: Request, response: Response, next: NextFunctio
 };
 
 /**
- * For a GET whose answer depends on who is asking (`orders`, `users`, `tasks`).
+ * For a GET whose answer depends on who is asking (`notes`, `users`).
  *
  * Server:  never cached — RFC 9111 §3.5 rules out a shared cache storing an authenticated answer,
  *          and a per-caller key only grows the store for one caller's benefit.
@@ -866,7 +866,7 @@ export const privateNoCache = (request: Request, response: Response, next: NextF
  * Server:  no Redis entry. The module that owns the answer stores and clears it.
  * Browser: `public, no-cache`: it may store the answer and must re-check, a `304` when the ETag
  *          still matches. `public` because the answer is the same for every caller who may see it.
- * Vary:    `Authorization` only. A caller who sees more (staff reading a hidden product) gets
+ * Vary:    `Authorization` only. A caller who sees more (staff reading a hidden record) gets
  *          an answer a guest would not, so a shared cache must tell them apart; there is no
  *          `Accept-Language`, because a successful answer carries no words.
  */

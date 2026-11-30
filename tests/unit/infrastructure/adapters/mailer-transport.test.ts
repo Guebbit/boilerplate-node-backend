@@ -140,6 +140,35 @@ describe('TLS mode follows the port, which is a security decision', () => {
         expect(options.requireTLS).toBe(true);
     });
 
+    it('refuses to send on any non-465 port unless the connection upgrades to TLS', async () => {
+        /** A fork on 2525 (or 25) leaks the same AUTH credentials a stripped 587 does. */
+        const options = await transportOptions({ ...SMTP_ENVIRONMENT, NODE_SMTP_PORT: '2525' });
+
+        expect(options.requireTLS).toBe(true);
+    });
+
+    it('does not demand a second TLS upgrade on 465, which is encrypted from the first byte', async () => {
+        const options = await transportOptions({ ...SMTP_ENVIRONMENT, NODE_SMTP_PORT: '465' });
+
+        expect(options.requireTLS).toBe(false);
+    });
+
+    it('lets a plain-SMTP sink such as Mailpit through when NODE_SMTP_REQUIRE_TLS is off', async () => {
+        const options = await transportOptions({
+            ...SMTP_ENVIRONMENT,
+            NODE_SMTP_PORT: '1025',
+            NODE_SMTP_REQUIRE_TLS: 'false'
+        });
+
+        expect(options.requireTLS).toBe(false);
+    });
+
+    it('requires TLS on 1025 too while the flag is unset: the default is safe', async () => {
+        const options = await transportOptions({ ...SMTP_ENVIRONMENT, NODE_SMTP_PORT: '1025' });
+
+        expect(options.requireTLS).toBe(true);
+    });
+
     it('does not use implicit TLS on any other port', async () => {
         const options = await transportOptions({
             ...SMTP_ENVIRONMENT,

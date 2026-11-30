@@ -196,7 +196,7 @@ export const deleteCacheValues = (keys: readonly string[]): Promise<void> => {
 /**
  * Save one value in Redis and attach it to one or more "tags". Never rejects: a failed write is
  * logged.
- * Tags let us delete groups of cached entries later (example: all "products" cache).
+ * Tags let us delete groups of cached entries later (example: all "notes" cache).
  *
  * @param key - the cache key, namespaced by the caller's own scheme
  * @param value - the bytes to store, already serialized by whoever knows their shape
@@ -408,7 +408,7 @@ export const invalidateCacheTags = (tags: string[]): Promise<ClearCacheResult> =
  * async digest it kicks off are two separate mutations of the same document, and each clears the
  * cache the same way).
  *
- * @param tags - the cache tags to clear, e.g. `['products']`
+ * @param tags - the cache tags to clear, e.g. `['notes']`
  * @returns a promise resolving once the attempt, successful or not, is logged. Never rejects.
  */
 export const invalidateCacheTagsLogged = (tags: string[]): Promise<void> =>

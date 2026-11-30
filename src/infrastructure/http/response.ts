@@ -103,11 +103,11 @@ export const successResponse = <T>(response: Response, data: T, status = 200) =>
  * A create's answer: 201, the resource, and `Location` naming it.
  *
  * RFC 9110 §9.3.3: a POST that creates SHOULD send `Location`, and §15.3.2 reads a 201 without one
- * as "the resource is the target URI", which for `POST /products` would name the collection.
+ * as "the resource is the target URI", which for `POST /notes` would name the collection.
  *
  * @param response - Express response
  * @param data - payload, the created resource
- * @param location - the new resource's path on this API, e.g. `/products/abc`
+ * @param location - the new resource's path on this API, e.g. `/notes/abc`
  */
 export const createdResponse = <T>(response: Response, data: T, location: string) => {
     /**

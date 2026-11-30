@@ -224,7 +224,7 @@ step "a throwaway client, a mailpit sink and the app image"
 for port in "$PORT" "$MAIL_UI_PORT"; do
     if curl -sS -o /dev/null "http://127.0.0.1:$port/" 2>/dev/null; then die "port $port is already in use"; fi
 done
-drill_make_client "$PROJECT" "$PORT" mailpit 1025
+drill_make_client "$PROJECT" "$PORT" mailpit 1025 bundled false
 drill_overlay "$PROJECT" "$TMP/overlay.yaml" "    mailpit:
         image: $MAILPIT_IMAGE
         labels: { crew: boilerplate }

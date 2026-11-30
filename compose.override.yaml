@@ -882,7 +882,8 @@ services:
     # during a live e2e run, so reset links and 2FA codes are readable and nothing leaves the machine.
     #
     # Receives only. Point the app at it with NODE_SMTP_HOST=127.0.0.1 (host) or `mailpit` (the
-    # `app` container) and port 1025; the e2e mail guard allows exactly those hosts.
+    # `app` container) and port 1025, with NODE_SMTP_REQUIRE_TLS=false (it speaks plain SMTP); the
+    # e2e mail guard allows exactly those hosts.
     #
     # Profile-gated, so a plain `up` is unchanged: `--profile integrations` starts it.
     # https://mailpit.axllent.org/docs/configuration/runtime-options/

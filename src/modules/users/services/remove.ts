@@ -31,7 +31,7 @@ import { removeHeldJobs } from './held-jobs';
 
 /**
  * Runs every registered `personalData.erase` hook and then deletes the user document
- * itself, all inside `session`'s transaction — cart cleanup, address-book erasure and the rest
+ * itself, all inside `session`'s transaction — each module's own erasure and the rest
  * either all happen or none do, and a crash mid-cascade leaves no half-erased account.
  *
  * Sequential, not `Promise.all`: a `ClientSession` runs ONE operation at a time, and two erasers

@@ -266,57 +266,66 @@ const signupFromOAuth = (
 ): Promise<UserDocument> =>
     /**
      * Downloaded ONCE, here: the account keeps a local copy, never the provider's url, so no
-     * render ever sends a viewer's IP to the provider's host. Absent on any failure.
+     * render ever sends a viewer's IP to the provider's host. The signup's own rule: a picture
+     * that cannot be fetched is logged and skipped, never a reason to refuse the account.
      */
-    rehostRemoteImage(presentClaim(identity.imageUrl)).then((avatar) =>
-        /**
-         * `verifiedAt` below is the whole of the vouching: the provider vouches for this address,
-         * so the account is a `customer` from its first request. A failure leaves no row behind,
-         * only the re-hosted avatar to discard.
-         */
-        accountUserService
-            .registerFromOAuth({
-                email: identity.email,
-                // No display name from the provider: the address is at least unique, unlike a blank.
-                username: presentClaim(identity.name) ?? identity.email,
-                imageUrl: avatar?.imageUrl,
-                thumbnailUrl: avatar?.thumbnailUrl,
-                /**
-                 * The provider vouches for this identity, same reasoning `userService.create`'s admin
-                 * path already applies to a typed-in address — no password, so no email loop either.
-                 */
-                verifiedAt: new Date(),
-                active: true,
-                locale: getCurrentLocale(),
-                // The sign-in notice beside the provider buttons is the acceptance.
-                ...termsAcceptance(),
-                oauthAccounts: [
-                    { provider, providerId: identity.providerId, connectedAt: new Date() }
-                ]
-                /**
-                 * A concurrent signup for this SAME identity is the race `users_oauth_identity`
-                 * (unique) exists for: the loser's `create` rejects with E11000, which the callback
-                 * controller's catch turns into a generic `?error=provider_error` — the caller simply
-                 * tries again, and the second attempt finds case 1.
-                 */
-            })
-            .catch((error: unknown) => discardAvatar(avatar, error))
-            .then((created) => {
-                recordAudit(context, {
-                    action: accountAuditActions.AUTH_SIGNED_UP,
-                    actorUserId: created.id,
-                    actorRole: 'user',
-                    outcome: 'success',
-                    metadata: { via: provider }
-                });
-                emitAnalyticsEvent({
-                    ...buildAnalyticsBase(context),
-                    distinctId: created.id,
-                    event: accountAnalyticsEvents.USER_SIGNED_UP
-                });
-                return created;
-            })
-    );
+    rehostRemoteImage(presentClaim(identity.imageUrl))
+        .catch((error: unknown) => {
+            logger.warn({
+                message: 'Could not re-host the provider avatar; signing up without a picture.',
+                error
+            });
+            return undefined;
+        })
+        .then((avatar) =>
+            /**
+             * `verifiedAt` below is the whole of the vouching: the provider vouches for this address,
+             * so the account is a `customer` from its first request. A failure leaves no row behind,
+             * only the re-hosted avatar to discard.
+             */
+            accountUserService
+                .registerFromOAuth({
+                    email: identity.email,
+                    // No display name from the provider: the address is at least unique, unlike a blank.
+                    username: presentClaim(identity.name) ?? identity.email,
+                    imageUrl: avatar?.imageUrl,
+                    thumbnailUrl: avatar?.thumbnailUrl,
+                    /**
+                     * The provider vouches for this identity, same reasoning `userService.create`'s admin
+                     * path already applies to a typed-in address — no password, so no email loop either.
+                     */
+                    verifiedAt: new Date(),
+                    active: true,
+                    locale: getCurrentLocale(),
+                    // The sign-in notice beside the provider buttons is the acceptance.
+                    ...termsAcceptance(),
+                    oauthAccounts: [
+                        { provider, providerId: identity.providerId, connectedAt: new Date() }
+                    ]
+                    /**
+                     * A concurrent signup for this SAME identity is the race `users_oauth_identity`
+                     * (unique) exists for: the loser's `create` rejects with E11000, which the callback
+                     * controller's catch turns into a generic `?error=provider_error` — the caller simply
+                     * tries again, and the second attempt finds case 1.
+                     */
+                })
+                .catch((error: unknown) => discardAvatar(avatar, error))
+                .then((created) => {
+                    recordAudit(context, {
+                        action: accountAuditActions.AUTH_SIGNED_UP,
+                        actorUserId: created.id,
+                        actorRole: 'user',
+                        outcome: 'success',
+                        metadata: { via: provider }
+                    });
+                    emitAnalyticsEvent({
+                        ...buildAnalyticsBase(context),
+                        distinctId: created.id,
+                        event: accountAnalyticsEvents.USER_SIGNED_UP
+                    });
+                    return created;
+                })
+        );
 
 /**
  * Which branch {@link loginOrCreateFromOAuth} took — the controller needs this to decide whether

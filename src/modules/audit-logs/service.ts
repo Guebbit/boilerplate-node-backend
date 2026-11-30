@@ -186,8 +186,8 @@ export const setStaffReadPurposes = (purposes: Readonly<Record<string, string>>)
  * data export (GDPR Art. 15; CJEU C-579/21: the dates and purposes, not the employee).
  *
  * The window is `NODE_AUDIT_RETENTION_DAYS` and the export says so: retention is not extended to
- * answer it. Guests have no `subjectId`, and the orders CSV export names no person: both are
- * stated limits, not gaps.
+ * answer it. A record with no person to name has no `subjectId`: a stated limit, not a
+ * gap.
  *
  * @param userId - the person asking about their own data
  */

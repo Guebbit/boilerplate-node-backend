@@ -13,15 +13,15 @@ let root: string;
  * Write one module's descriptor.
  *
  * @param name - the module folder
- * @param group - the descriptor's `group`
+ * @param tier - the descriptor's tier tag
  * @param dependsOn - the modules it names in `dependsOn`
  */
-const moduleOf = (name: string, group: string, dependsOn: string[] = []): void => {
+const moduleOf = (name: string, tier: string, dependsOn: string[] = []): void => {
     const directory = path.join(root, 'src', 'modules', name);
     mkdirSync(directory, { recursive: true });
     writeFileSync(
         path.join(directory, 'module.yaml'),
-        `summary: 'A module.'\nsubdomain: generic\ngroup: ${group}\ndependsOn: [${dependsOn.join(', ')}]\n`
+        `summary: 'A module.'\nsubdomain: generic\ntags: [tier:${tier}]\ndependsOn: [${dependsOn.join(', ')}]\n`
     );
 };
 

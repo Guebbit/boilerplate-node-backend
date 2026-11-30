@@ -1129,7 +1129,7 @@ paths:
         post:
             tags: [Auth]
             summary: Signup
-            description: 'Registers a new user account. Takes no image — a stranger writes nothing to the store before registering; the signed-in caller sets an avatar with `PATCH /account`. Returns the newly created user profile on success, and signs the caller in — the refresh cookie is set here, so a client reaches a usable access token through `POST /account/refresh` rather than by calling `POST /account/login` again. The new account is an `unverified` audience until `POST /account/email-verification/confirm` proves the address — it browses freely and is stopped only at `checkout:Cart`. Signup takes no `transport`: a bearer client signs in with `POST /account/login` afterwards.'
+            description: 'Registers a new user account. Takes no image — a stranger writes nothing to the store before registering; the signed-in caller sets an avatar with `PATCH /account`. Returns the newly created user profile on success, and signs the caller in — the refresh cookie is set here, so a client reaches a usable access token through `POST /account/refresh` rather than by calling `POST /account/login` again. The new account is an `unverified` audience until `POST /account/email-verification/confirm` proves the address — it browses freely and lacks the rules that need a proven address. Signup takes no `transport`: a bearer client signs in with `POST /account/login` afterwards.'
             operationId: signup
             x-error-codes:
                 '403': [ANTIBOT_VERIFICATION_FAILED]
@@ -1254,10 +1254,9 @@ paths:
             description: >-
                 Starts "give me my data" (Art. 15, 20) and answers at once with `202`, the export's status
                 (`AccountExport`) and `Location: /account/export`, the status monitor to poll
-                (RFC 9110 §15.3.3). The file is built in the background from every collection that holds
-                something of the caller's — profile, address book, orders, payments, shipments, cart,
-                wishlist, live sessions (metadata only, never a token value), and their own audit
-                trail — and a LINK to it is mailed to the account's address when it is ready, never
+                (RFC 9110 §15.3.3). The file is built in the background from what every installed module
+                holds about the caller, each module adding its own part (sessions as metadata only,
+                never a token value), and a LINK to it is mailed to the account's address when it is ready, never
                 the data itself. Check on it with `GET /account/export`, fetch it with
                 `GET /account/export/file`.
 

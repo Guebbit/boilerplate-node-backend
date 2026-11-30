@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { getCurrentLocale, t } from '@infrastructure/i18n';
 import { checkEmailPolicy } from '@infrastructure/adapters/antibot';
-import { assertPasswordNotBreached } from '@infrastructure/security/breached-passwords';
+import { assertPasswordNotBreached } from './breached-passwords';
 import {
     generateSuccess,
     generateReject,

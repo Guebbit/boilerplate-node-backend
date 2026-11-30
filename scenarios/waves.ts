@@ -1,6 +1,6 @@
 /**
  * @module
- * Generic dependency-wave ordering for a named set of async steps — how `scenarios/shop-modules.ts`
+ * Generic dependency-wave ordering for a named set of async steps — how `scenarios/module-fixtures.ts`
  * seeds `products` after `locales` without a hand-written "this one goes first" special case that
  * has to be edited every time a dependency appears or its target goes away. A name in `after` that
  * is not itself a key of the set is simply not there to wait for — the property that lets a

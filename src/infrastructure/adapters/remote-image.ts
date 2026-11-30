@@ -2,10 +2,8 @@
  * @module
  * Re-hosting a remote picture: download it once, push it through the same digest pipeline an
  * upload takes, and hand back the two local urls to persist. No third-party url is ever stored,
- * so no viewer's IP is sent to another host on every render.
- *
- * Best-effort by design: any failure resolves to `undefined` — a missing avatar must never fail
- * the signup that asked for it.
+ * so no viewer's IP is sent to another host on every render. A failure rejects: whether a missing
+ * picture matters is the caller's rule.
  *
  * @see docs/understand/image-processing.md#where-the-code-lives
  */
@@ -19,7 +17,6 @@ import {
     type DigestedImageUrls
 } from '@infrastructure/adapters/image.worker';
 import { imageStore } from '@infrastructure/adapters/image-store';
-import { logger } from '@infrastructure/adapters/logger';
 import { pinnedHttpsRequest } from '@infrastructure/adapters/pinned-https';
 import { uploadStagingPath } from '@infrastructure/http/middlewares/upload';
 import { readCappedBytes } from '@infrastructure/http/read-capped-body';
@@ -77,20 +74,11 @@ const digestBytes = (bytes: Buffer): Promise<DigestedImageUrls> => {
  * Download a remote picture and store it locally.
  *
  * @param remoteUrl - the picture's url, or nothing
- * @returns the local image and thumbnail urls, or `undefined` when there was nothing to fetch or
- *   the fetch failed for any reason — the caller carries on without an image
+ * @returns the local image and thumbnail urls, or `undefined` when there was nothing to fetch
  */
 export const rehostRemoteImage = (
     remoteUrl: string | undefined
 ): Promise<DigestedImageUrls | undefined> => {
     if (!remoteUrl) return Promise.resolve(undefined);
-    return download(remoteUrl)
-        .then(digestBytes)
-        .catch((error: unknown) => {
-            logger.warn({
-                message: 'Could not re-host a remote image; continuing without.',
-                error
-            });
-            return undefined;
-        });
+    return download(remoteUrl).then(digestBytes);
 };

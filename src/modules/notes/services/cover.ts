@@ -24,7 +24,7 @@ import { afterCommit } from '@infrastructure/runtime/after-commit';
 import type { ImageChanges } from '@infrastructure/http/uploads';
 import { accessibleFilterFor } from '@kernel/access/query';
 import { notesAuditActions } from '../audit';
-import { presentForCaller } from './owner';
+import { presentForCaller } from './present';
 import type { NoteDocument } from '../model';
 import { noteRepository } from '../repository';
 
@@ -77,9 +77,8 @@ const applyCover = (
                 targetType: 'note',
                 targetId: String(saved._id)
             });
-            return presentForCaller(saved, context);
-        })
-        .then((shaped) => generateSuccess(shaped, 200));
+            return generateSuccess(presentForCaller(saved, context), 200);
+        });
 };
 
 /**

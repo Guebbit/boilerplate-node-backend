@@ -4,7 +4,7 @@
  * straight off its `leases` document — written by `scripts/run-script.ts` for every job, and, for
  * the one also wrapped in `withLease`, by that too. Unlike `dependency-health.ts` this DOES do
  * I/O — one `leases` query — because there is no in-memory copy anywhere in the process of when
- * last night's `reap:orders` finished, or whether it did.
+ * last night's `reap:inactive-accounts` finished, or whether it did.
  *
  * @see docs/reference/ops.md#scheduled-jobs
  */

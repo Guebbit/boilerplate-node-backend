@@ -8,9 +8,9 @@ audience: [developer]
 The human-challenge port, and the endpoint that tells a frontend which provider is active.
 
 ::: tip At a glance
-**Owns** — rung 3 of the anti-automation ladder: the human-challenge port, and the two endpoints
+**Owns** — rung 3 of the anti-automation ladder: the two endpoints
 a frontend uses: `antibot` on `GET /config` (which provider is active) and `GET /antibot/challenge`
-(the work a self-hosted provider issues).
+(the work a self-hosted provider issues). The human-challenge port is infrastructure's, shared with the challenge middleware.
 **Depends on** — nothing, and nothing depends on it. `account` and `tasks` reach
 `infrastructure/adapters/antibot-providers` directly, through `humanChallengeGate` — a
 cross-cutting middleware, not an import of this module.

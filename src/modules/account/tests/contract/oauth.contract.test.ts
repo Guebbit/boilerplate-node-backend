@@ -15,7 +15,7 @@ import { codeFor } from '@tests/totp';
 import { createUser, userRepository } from '@modules/users/tests/factories';
 import { mintSession } from '../factories';
 import { registerOAuthProvider } from '../../oauth/providers';
-import { fakeOAuthProvider } from '@scenarios/support/doubles/oauth-fake';
+import { fakeOAuthProvider } from '@scenarios/support/doubles/account/oauth-fake';
 import { claimedAmr } from './support';
 
 setupTestDb();
