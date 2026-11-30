@@ -6,9 +6,7 @@
  *
  * Both directions, which is the point: a guarantee nobody pinned a row for is a promise the
  * backend cannot keep, and a subject no module declares is a name left behind after the module
- * that wanted it was deleted. Neither has any other guard —
- * `tests/integration/scenarios/shop.test.ts` runs this right after building the scenario, and
- * checks the rows themselves.
+ * that wanted it was deleted. Neither has any other guard.
  */
 
 import { enabledModules, type ModuleName } from '../src/modules';
@@ -65,7 +63,7 @@ export const findUnmetGuarantees = (
 
 /**
  * {@link findUnmetGuarantees}, thrown as one error naming every problem — the shape
- * `tests/integration/scenarios/shop.test.ts` wants: fail the test, don't hand back a list to check.
+ * a test wants: fail the test, don't hand back a list to check.
  *
  * @param scenarioName - which scenario's guarantees to check, e.g. `'shop'`
  * @param subjects - guarantee name → row id, as `buildScenario` resolved it

@@ -6,15 +6,15 @@
  * AFTER every static import has loaded. `@scenarios/index` pulls in the rate-limit middleware,
  * which builds its limiters at import time from the environment as it is THEN. Imported right
  * after dotenv and before anything else, this runs first, so the limiters are built lifted. The
- * mail, broker and bank-transfer overrides live here for the same reason: anything that reads the
+ * mail and broker overrides live here for the same reason: anything that reads the
  * environment while it loads must see them.
  *
  * Exports:  the deployment's limits-Redis URL, saved BEFORE the overrides blank it, so `--reset`
  *           can still clear the counters a reseed leaves behind.
  */
-import { currentEnvironment, installEnvironment } from '@infrastructure/config/store';
+import { installEnvironment } from '@infrastructure/config/store';
 import { limitsRedisUrl } from '@infrastructure/adapters/limits-redis';
-import { DEMO_BANK_TRANSFER, SCRIPTED_RATE_LIMITS } from '@scenarios/rate-limits';
+import { SCRIPTED_RATE_LIMITS } from '@scenarios/rate-limits';
 
 /**
  * The `limits` Redis as the DEPLOYMENT configured it, read before {@link SCRIPTED_RATE_LIMITS}
@@ -43,16 +43,3 @@ installEnvironment({ NODE_MAIL_TRANSPORT: 'log' });
  * the seed's mails through its real SMTP transport, filling a live e2e run's emptied mailbox.
  */
 installEnvironment({ NODE_RABBITMQ_ENABLED: '0' });
-
-/**
- * Applied only where nothing is set, unlike the budgets: a deployment that names its own
- * beneficiary keeps it, and one that names none still gets a shop whose `order.awaitingTransfer`
- * guarantee can hold.
- */
-installEnvironment(
-    Object.fromEntries(
-        Object.entries(DEMO_BANK_TRANSFER).filter(
-            ([key]) => currentEnvironment()[key] === undefined
-        )
-    )
-);

@@ -28,9 +28,9 @@ import '@infrastructure/runtime/mongoose-boot';
 // OTel starts before the app (express, http, the models) loads: it patches them as required.
 import { startTracing } from '@infrastructure/runtime/otel-sdk';
 import { logger } from '@infrastructure/adapters/logger';
-import { currentEnvironment, installEnvironment } from '@infrastructure/config/store';
+import { installEnvironment } from '@infrastructure/config/store';
 import { loadDevelopmentDoubles } from '@app/development-doubles';
-import { DEMO_BANK_TRANSFER, LIVE_RATE_LIMITS } from './rate-limits';
+import { LIVE_RATE_LIMITS } from './rate-limits';
 import { assertLiveEntryAllowed } from './support/live-guards';
 
 /** Start the OpenTelemetry SDK before the app loads (it patches express, http and the models). */
@@ -41,18 +41,9 @@ Promise.resolve()
         assertLiveEntryAllowed();
 
         /**
-         * Before the app is imported: a limiter reads its budget once, at import. The bank-transfer
-         * beneficiary is applied only where nothing is set, so a `.env` naming its own keeps it and
-         * the `shop` scenario's `order.awaitingTransfer` guarantee can hold either way.
+         * Before the app is imported: a limiter reads its budget once, at import.
          */
-        installEnvironment({
-            ...Object.fromEntries(
-                Object.entries(DEMO_BANK_TRANSFER).filter(
-                    ([key]) => currentEnvironment()[key] === undefined
-                )
-            ),
-            ...LIVE_RATE_LIMITS
-        });
+        installEnvironment(LIVE_RATE_LIMITS);
     })
     .then(() => loadDevelopmentDoubles())
     .then(() =>

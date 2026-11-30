@@ -218,12 +218,6 @@ module.exports = {
         '^@kernel/(.*)$': '<rootDir>/src/kernel/$1',
         '^@modules/(.*)$': '<rootDir>/src/modules/$1',
         '^@domain-primitives/(.*)$': '<rootDir>/src/domain-primitives/$1',
-        '^@scenarios/(.*)$': '<rootDir>/scenarios/$1',
-
-        /**
-         * The one third-party module replaced wholesale: `puppeteer-core` v25 is ESM-only and
-         * cannot be parsed here. See the stub for why nothing wanted the real package anyway.
-         */
-        '^puppeteer-core$': '<rootDir>/tests/support/puppeteer-core.stub.ts'
+        '^@scenarios/(.*)$': '<rootDir>/scenarios/$1'
     }
 };

@@ -38,7 +38,7 @@ import { currentEnvironment, installEnvironment } from '@infrastructure/config/s
 import { installDemoClock, registerDemoClock } from './support/demo-clock';
 import { startEphemeralMongo } from './support/ephemeral-mongo';
 import { startInProcessMongod } from './support/ephemeral-mongod';
-import { DEMO_BANK_TRANSFER, SCRIPTED_RATE_LIMITS } from './rate-limits';
+import { SCRIPTED_RATE_LIMITS } from './rate-limits';
 
 /**
  * `.env` read in isolation, once — never `import 'dotenv/config'` here: that would load every key,
@@ -96,30 +96,22 @@ const REQUIRED_DEFAULTS: Record<string, string> = {
     NODE_WEBHOOK_SECRET_ENCRYPTION_KEY:
         'f0affe382aa45708b641b8274977884f2b6e0041de1f7c639cdfcd8ab77a1444',
     /**
-     * Known, so the paired e2e suite can sign a payment-provider delivery (`POST /payments/webhook/fake`)
-     * itself; the frontend's `paymentWebhookSecret` carries the same value.
-     */
-    NODE_PAYMENT_WEBHOOK_SECRET: 'demo-payment-webhook-secret',
-    /**
      * The mailbox a contact request is notified to falls back to the sender; with none, the
      * operator's mail is never queued and the e2e that reads it can only fail.
      */
     NODE_SMTP_SENDER: 'Demo Shop <noreply@example.com>',
     /**
-     * `orders`' and `products`' own boot-time requirements — `assertModuleConfig` gates this
-     * profile too, so it satisfies the gate the ordinary way, with the same values `.env-example`
-     * ships for a plain developer checkout.
+     * `site`'s own boot-time requirements — `assertModuleConfig` gates this profile too, so it
+     * satisfies the gate the ordinary way, with the same values `.env-example` ships for a plain
+     * developer checkout.
      */
     NODE_LEGAL_COUNTRY: 'IT',
-    NODE_SHOP_TIMEZONE: 'Europe/Rome',
     NODE_LEGAL_NAME: 'Guebbit Demo Shop Srl',
     NODE_LEGAL_STREET: 'Via Roma 1',
     NODE_LEGAL_CITY: 'Milano',
     NODE_LEGAL_ZIP: '20100',
     NODE_SUPPORT_EMAIL: 'support@example.com',
     NODE_LEGAL_PHONE: '+39 02 1234567',
-    NODE_VAT_RATE_DEFAULT: '0.22',
-    NODE_VAT_RATE_REDUCED: '0.10',
     /**
      * `.env`'s own value when it sets one — a lane pointed at non-default frontend ports (to
      * avoid clashing with another lane's live e2e) is respected instead of silently overridden.
@@ -127,8 +119,7 @@ const REQUIRED_DEFAULTS: Record<string, string> = {
      * (8085). Without the second, a browser on the preview is refused by CORS while every
      * Node-side call passes.
      */
-    NODE_CORS_ORIGIN: DOTENV.NODE_CORS_ORIGIN ?? 'http://localhost:8080,http://localhost:8085',
-    ...DEMO_BANK_TRANSFER
+    NODE_CORS_ORIGIN: DOTENV.NODE_CORS_ORIGIN ?? 'http://localhost:8080,http://localhost:8085'
 };
 
 /**

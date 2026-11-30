@@ -1,7 +1,6 @@
 /**
  * The live entry's rate-limit exclusions (`scenarios/rate-limits.ts`): the budgets a live spec
  * reads for real. A renamed or removed budget must fail here, not silently start being raised.
- * The contact-form budgets belong to `tasks`, so they are checked in `tests/unit/scenarios/rate-limits-shop.test.ts`.
  */
 
 import { enabledModules } from '../../../src/modules';
@@ -17,7 +16,7 @@ const realBudgetVariables: ReadonlySet<string> = new Set([
 ]);
 
 describe('the live entry rate limits', () => {
-    it.each(LIVE_SPEC_BUDGETS.filter((name) => !name.startsWith('NODE_SUBMISSION_')))(
+    it.each(LIVE_SPEC_BUDGETS)(
         'keeps %s a budget that exists and is one the scripted run raises',
         (name) => {
             expect(realBudgetVariables.has(name)).toBe(true);

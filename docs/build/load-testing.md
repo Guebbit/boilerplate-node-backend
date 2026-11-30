@@ -27,22 +27,20 @@ by default), from the image `grafana/k6:1.8.1`. That tag is pinned to an exact v
 2026-08-12) so a run today and a run in a year use the same tool; move it on purpose.
 
 ```
-${CONTAINER_ENGINE:-podman} run --rm -i --network=host -e BASE_URL="${BASE_URL:-http://localhost:${NODE_PORT:-3000}}" -e TARGET_PATH="$2" -e TOKEN -e VUS -e DURATION -e K6_EMAIL -e K6_PASSWORD -v ./tests/load:/scripts:Z grafana/k6:1.8.1 run /scripts/${1:-hit}.js
+${CONTAINER_ENGINE:-podman} run --rm -i --network=host -e BASE_URL="${BASE_URL:-http://localhost:${NODE_PORT:-3000}}" -e TARGET_PATH="$2" -e TOKEN -e VUS -e DURATION -v ./tests/load:/scripts:Z grafana/k6:1.8.1 run /scripts/${1:-hit}.js
 ```
 
-Two kinds of script live in `tests/load/`:
+Two scripts live in `tests/load/`:
 
-| Command                      | Script        | What it does                                                        |
-| ---------------------------- | ------------- | ------------------------------------------------------------------- |
-| `npm run bench [hit] [path]` | `hit.js`      | one URL at constant virtual users, reports numbers, no verdict      |
-| `npm run bench browse`       | `browse.js`   | ramping read journey with thresholds: passes or fails               |
-| `npm run bench checkout`     | `checkout.js` | the write path: log in, fill a cart, check out (throwaway database) |
+| Command                      | Script      | What it does                                                   |
+| ---------------------------- | ----------- | -------------------------------------------------------------- |
+| `npm run bench [hit] [path]` | `hit.js`    | one URL at constant virtual users, reports numbers, no verdict |
+| `npm run bench browse`       | `browse.js` | ramping read journey with thresholds: passes or fails          |
 
 `BASE_URL` is passed into k6, so `BASE_URL=https://staging.example npm run bench browse` aims it
 elsewhere. Unset, it is `http://localhost:` plus `NODE_PORT` (3000 when that is unset too). The second
 argument becomes `TARGET_PATH`, which only `hit` reads. `TOKEN` and `VUS`/`DURATION` are passed through
-when set, and `VUS`/`DURATION` apply to `hit` only: the other two set their own stages. `checkout`
-also reads `K6_EMAIL` and `K6_PASSWORD`.
+when set, and `VUS`/`DURATION` apply to `hit` only: `browse` sets its own stages.
 
 `--network=host` is what lets the containerized k6 reach the app on the host's own port — the
 opposite of most `docker run` traffic, which stays inside the container's network. `tests/load/` is

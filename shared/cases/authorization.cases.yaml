@@ -32,7 +32,6 @@ cases:
     # The scope invariant, both directions. These two are the reason the file exists.
     # =============================================================================================
 
-
     - name: a shop admin cannot read platform operational data
       caller: { id: usr_1, scope: tenant, tenantId: shop_1, role: admin, audience: customer }
       action: read
@@ -62,34 +61,6 @@ cases:
       subject: ObservabilitySnapshot
       resource: {}
       expect: deny
-
-
-    # =============================================================================================
-    # Tenancy. A caller resolved into one shop can never reach another, whatever they hold.
-    # =============================================================================================
-
-
-
-
-
-
-
-
-
-    # =============================================================================================
-    # Ownership. `read:Order` and `read:Payment` are your own rows, and nothing widens
-    # them by accident — `display:Order` and `display:Payment` are the separate, explicit rules
-    # for everyone's.
-    # =============================================================================================
-
-
-
-
-
-    # `display:Order` and `display:Payment` carry no owner condition, so the support desk and
-    # the warehouse can read an order or a payment that is never their own — without the family's
-    # old `manage` wildcard, which would also have handed them delete.
-
 
     # The notes module's two doors, the smallest worked case of own rows against every row: the
     # plain action narrowed by an owner condition, and the staff action (`admin`) with none.
@@ -121,14 +92,9 @@ cases:
       resource: { tenantId: shop_1, userId: usr_2 }
       expect: deny
 
-
     # =============================================================================================
     # Visibility. A third axis, and a property of the row rather than of the caller.
     # =============================================================================================
-
-
-
-
 
     - name: a guest cannot read an inactive locale
       caller: { id: null, scope: tenant, tenantId: shop_1, permissions: [read:Locale] }
@@ -170,10 +136,6 @@ cases:
       resource: { tenantId: shop_1 }
       expect: deny
 
-
-
-
-
     - name: the support desk may not erase an account
       caller: { id: usr_4, scope: tenant, tenantId: shop_1, permissions: [read:User, update:User] }
       action: delete
@@ -181,28 +143,14 @@ cases:
       resource: { tenantId: shop_1 }
       expect: deny
 
-
-
-
-
-
-
-    # `start:Shipment` is narrower than `update:Order` on purpose: the warehouse can
-    # begin fulfillment without being handed the run of the order record.
-
-
     # =============================================================================================
     # `read` is not a subset of anything else, and there is no rule for an action a subject never
     # declared — not even for a caller holding every OTHER rule that subject has.
     # =============================================================================================
 
-
-
-
     # =============================================================================================
     # Nothing is granted by default, and the audit trail is not writable by anyone.
     # =============================================================================================
-
 
     - name: an audit row cannot be updated, because no rule grants it — not even holding every audit rule
       caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [read:AuditLog] }
@@ -226,14 +174,10 @@ cases:
       expect: deny
 
     # =============================================================================================
-    # The editor. Everything the shop says and shows, in every registered language: the catalogue
-    # record, the dictionary, and the words on a translatable entity — nothing about stock, an
-    # order, or a person. The cases name the `editor` role, so they follow
+    # The editor. The dictionary and the words on a translatable entity, in every registered
+    # language: nothing about a person. The cases name the `editor` role, so they follow
     # `shared/rules/authorization-roles.yaml`.
     # =============================================================================================
-
-
-
 
     - name: an editor may not read an account
       caller:
@@ -249,10 +193,10 @@ cases:
       expect: deny
 
     # =============================================================================================
-    # The dictionary rules ON THEIR OWN — `Locale` and `Translation` without `Product`.
+    # The dictionary rules ON THEIR OWN — `Locale` and `Translation`.
     #
-    # No shipped role holds exactly this set: `translator` was folded into `editor`, which also
-    # carries the product rules. The guarantees below are about the RULES rather than about anybody
+    # No shipped role holds exactly this set: `translator` was folded into `editor`.
+    # The guarantees below are about the RULES rather than about anybody
     # who holds them, so they are what a deployment cutting a words-only role gets back, and they
     # are the reason such a role remains expressible at all.
     # =============================================================================================
@@ -271,8 +215,6 @@ cases:
       resource: { tenantId: shop_1, active: false }
       expect: allow
 
-
-
     - name: read:Translation reads a product's translations
       caller: { id: usr_8, scope: tenant, tenantId: shop_1, permissions: [read:Translation] }
       action: read
@@ -280,9 +222,8 @@ cases:
       resource: { tenantId: shop_1 }
       expect: allow
 
-
     # =============================================================================================
-    # The moderator. Accounts, orders and payments. The cases name the `moderator` role, so they
+    # The moderator. Accounts. The cases name the `moderator` role, so they
     # follow `shared/rules/authorization-roles.yaml`. The action history is the admin's alone.
     # =============================================================================================
 
@@ -299,8 +240,6 @@ cases:
       resource: { tenantId: shop_1 }
       expect: allow
 
-
-
     - name: a moderator may not read the action history
       caller:
           {
@@ -314,12 +253,10 @@ cases:
       resource: { tenantId: shop_1 }
       expect: deny
 
-
     # =============================================================================================
     # `locales` declares two families — `locales.*` and `translations.*` — sharing one module but
     # naming two different subjects. Nothing connects them: holding one grants nothing on the
-    # other's subject. `inventory` is the same shape one level down — one family, two SUBJECTS
-    # (`StockLevel`, `StockMovement`) — and holding the read on one grants nothing on the other.
+    # other's subject.
     # =============================================================================================
 
     - name: update:Translation does not reach the dictionary it writes against
@@ -335,10 +272,6 @@ cases:
       subject: Translation
       resource: { tenantId: shop_1 }
       expect: deny
-
-
-
-
 
     - name: a credential reader may not mint one
       # The escalation this pair guards against: a caller holding only the family's read must not
@@ -356,20 +289,8 @@ cases:
       resource: { tenantId: shop_1 }
       expect: deny
 
-    # =============================================================================================
-    # What a moderator does NOT do to an order, and who shops. Deleting or placing an order is shop
-    # operations (manager and admin), not moderation; and who spends.
-    # =============================================================================================
-
-
-
-
     # Staff are customers too: the audience's rules are unioned with the role's, so what a staff
     # member holds on top is only the staff rules. The caller below is an administrator.
-
-
-
-
 
     - name: only a role manager may assign a role
       caller: { id: usr_2, scope: tenant, tenantId: shop_1, role: moderator }
@@ -391,9 +312,6 @@ cases:
     # staff action, so the rule every signed-in account holds can never open a staff door; a holder
     # of the staff action also passes the plain one, so one query serves both.
     # =============================================================================================
-
-
-
 
     - name: the staff admin of notes removes someone else's note
       caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [admin:Note] }

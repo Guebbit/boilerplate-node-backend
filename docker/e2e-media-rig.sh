@@ -96,7 +96,7 @@ export NODE_MAIL_TRANSPORT=smtp NODE_SMTP_HOST=127.0.0.1 NODE_SMTP_PORT=1025 NOD
 export NODE_WEBHOOK_DEMO_SINK_URL=https://127.0.0.1:3070
 
 echo "== the fixture images into the bucket"
-# The seed's `/images/seed/*` files live in `public/`; with the s3 driver the bucket serves them.
+# The fixture images (`public/images/system/*`) live in `public/`; with the s3 driver the bucket serves them.
 npm run host -- db:sync-media >"$LOGS/sync-media.log" 2>&1 || die "db:sync-media failed (see $LOGS/sync-media.log)"
 
 echo "== the edge (Caddy) on 127.0.0.1:3000"
@@ -116,18 +116,18 @@ done
 wait_for 300 curl -sf http://127.0.0.1:3000/livez || die "the backend did not answer through the edge (see $LOGS)"
 
 echo "== proof: an image through the edge"
-SEED_FILE="$(ls public/images/seed | head -1)"
-curl -sf -o "$LOGS/through-edge" "http://127.0.0.1:3000/images/seed/$SEED_FILE" || die "/images/seed/$SEED_FILE is not 200 through the edge"
-[ "$(sha256sum <"$LOGS/through-edge")" = "$(sha256sum <"public/images/seed/$SEED_FILE")" ] || die "the bytes through the edge differ from the seed file"
+FIXTURE_FILE=pending.png
+curl -sf -o "$LOGS/through-edge" "http://127.0.0.1:3000/images/system/$FIXTURE_FILE" || die "/images/system/$FIXTURE_FILE is not 200 through the edge"
+[ "$(sha256sum <"$LOGS/through-edge")" = "$(sha256sum <"public/images/system/$FIXTURE_FILE")" ] || die "the bytes through the edge differ from the fixture file"
 # The app puts `x-request-id` on every response it makes, and Garage does not: without it the bytes came from
 # the bucket. (The app itself would answer 200 here too, from the copy of the fixture in `public/`.)
-if curl -sI "http://127.0.0.1:3000/images/seed/$SEED_FILE" | grep -qi '^x-request-id:'; then
-    die "the edge answered /images/seed from the app, not from the bucket"
+if curl -sI "http://127.0.0.1:3000/images/system/$FIXTURE_FILE" | grep -qi '^x-request-id:'; then
+    die "the edge answered /images/system from the app, not from the bucket"
 fi
 # The edge is on loopback only: the host's own LAN address must refuse the connection.
 LAN="$(ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | head -1)"
 if [ -n "$LAN" ] && curl -s -o /dev/null --max-time 3 "http://$LAN:3000/livez"; then die "the edge answers on $LAN:3000"; fi
-echo "ok: $SEED_FILE is 200 through the edge, byte-identical, and not from the app"
+echo "ok: $FIXTURE_FILE is 200 through the edge, byte-identical, and not from the app"
 
 echo "== the frontend's image specs"
 cd "$FRONTEND"

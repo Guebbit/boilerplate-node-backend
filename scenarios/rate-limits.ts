@@ -76,9 +76,6 @@ export const SCRIPTED_RATE_LIMITS: Readonly<Record<string, string>> = {
  * value. The rest of {@link SCRIPTED_RATE_LIMITS} is raised, because the shop is now built inside
  * the serving process and its limiters read their budgets once, at import.
  *
- *   NODE_SUBMISSION_RATE_LIMIT_MAX, _EMAIL_MAX, _BLOCK_MAX
- *       vi3-a-guest-writes-to-the-shop: the sixth contact message must be refused by the real budget
- *       (the demo run stubs the 429; a live run has no stub).
  *   NODE_MFA_SEND_MAX, NODE_MFA_ACCOUNT_SEND_MAX
  *       ac16-two-factor-awkward-edges and ac24-someone-is-guessing-my-codes: both sign in to an
  *       emailed challenge over and over and read the real limit of the codes it may send.
@@ -87,9 +84,6 @@ export const SCRIPTED_RATE_LIMITS: Readonly<Record<string, string>> = {
  * A new live spec that asserts a real 429 adds its budget here, with its name.
  */
 export const LIVE_SPEC_BUDGETS: readonly string[] = [
-    'NODE_SUBMISSION_RATE_LIMIT_MAX',
-    'NODE_SUBMISSION_RATE_LIMIT_EMAIL_MAX',
-    'NODE_SUBMISSION_RATE_LIMIT_BLOCK_MAX',
     'NODE_MFA_SEND_MAX',
     'NODE_MFA_ACCOUNT_SEND_MAX'
 ];
@@ -104,16 +98,3 @@ export const LIVE_RATE_LIMITS: Readonly<Record<string, string>> = Object.fromEnt
         SCRIPTED_MAX
     ])
 );
-
-/**
- * Bank transfer at checkout, which `GET /payments/methods` offers only where a deployment names
- * both of the first two — and the `shop` scenario's `order.awaitingTransfer` guarantee needs it offered.
- *
- * Fictional values: nobody can send money to a demo. A deployment that names its own in `.env`
- * keeps them, since both callers apply these only where nothing is set.
- */
-export const DEMO_BANK_TRANSFER: Readonly<Record<string, string>> = {
-    NODE_BANK_TRANSFER_BENEFICIARY: 'Guebbit Demo Shop',
-    NODE_BANK_TRANSFER_IBAN: 'IT60X0542811101000000123456',
-    NODE_BANK_TRANSFER_BIC: 'UNCRITMM'
-};

@@ -82,20 +82,16 @@ export const bootableEnvironment = ({
         'd31c29a41dec73b1cb2a6c16030c377e997176fee0fa4a2101a623f6093a44a7',
     NODE_PII_ENCRYPTION_KEY: 'bdb9857044f9d079163b02211f0c7415a971033780165f3e37667a0a2fe01359',
     /**
-     * The shop's identity and VAT rates are required at boot too
-     * (`shop/config.ts`) — the invoice and the withdrawal notice print them. Same
+     * The site's legal identity is required at boot too (`site/config.ts`). Same
      * values `.env-example` ships, so the child boots the way a fresh checkout does.
      */
     NODE_LEGAL_COUNTRY: 'IT',
-    NODE_SHOP_TIMEZONE: 'Europe/Rome',
     NODE_LEGAL_NAME: 'Guebbit Demo Shop Srl',
     NODE_LEGAL_STREET: 'Via Roma 1',
     NODE_LEGAL_CITY: 'Milano',
     NODE_LEGAL_ZIP: '20100',
     NODE_SUPPORT_EMAIL: 'support@example.com',
     NODE_LEGAL_PHONE: '+39 02 1234567',
-    NODE_VAT_RATE_DEFAULT: '0.22',
-    NODE_VAT_RATE_REDUCED: '0.10',
     /**
      * The access line is `info`: a developer's `.env` set higher would hide it, and
      * the ready line (`Server listening on port`, waited for in `tests/replicas/support/copies.ts`)

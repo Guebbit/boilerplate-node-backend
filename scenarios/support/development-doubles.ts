@@ -5,7 +5,7 @@
  * Production has no fake payment provider, no mail log and no OAuth stand-in — they are not in
  * `src/`, not in the image. A process that wants them loads this file, and it:
  *   1. reads `.env`, so "when unset" below means unset there too;
- *   2. gives the three variables a developer machine would otherwise have to set a default;
+ *   2. gives the two variables a developer machine would otherwise have to set a default;
  *   3. registers the doubles in the registries the application resolves from.
  *
  * Who loads it:
@@ -27,7 +27,6 @@ import { registerDoubles } from './doubles/register';
  * data worth protecting, and a digest still has to be stable between two runs.
  */
 const DEV_DEFAULTS: Readonly<Record<string, string>> = {
-    NODE_PAYMENT_PROVIDER: 'fake',
     NODE_MAIL_TRANSPORT: 'log',
     NODE_PSEUDONYM_KEY: '44df8572d10ff3d8a54e552b215b307c6cc2c286faff33a691299c0a6394ed0e'
 };

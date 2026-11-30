@@ -14,7 +14,6 @@ import { shutdownAnalytics } from '@infrastructure/observability/analytics';
 import { shutdownTracing } from '@infrastructure/runtime/otel-sdk';
 import { stopDatabase } from '@infrastructure/runtime/database';
 import { stopCache } from '@infrastructure/adapters/cache';
-import { stopPubSub } from '@infrastructure/adapters/pubsub';
 import { stopLimitsRedis } from '@infrastructure/adapters/limits-redis';
 import { stopJobDrain } from '@infrastructure/adapters/job-drain';
 import { stopConsuming, stopQueue } from '@infrastructure/adapters/queue';
@@ -193,7 +192,6 @@ export const shutdownInfra = (
         .then(() => stopJobDrain(budgetMs(SHUTDOWN_SHARES.queue)))
         .then(() => stopQueue(budgetMs(SHUTDOWN_SHARES.queue)))
         .then(() => stopCache())
-        .then(() => stopPubSub())
         .then(() => stopLimitsRedis())
         .then(() => stopDatabase())
         .then(() => shutdownAnalytics())

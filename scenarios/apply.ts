@@ -29,7 +29,7 @@
  */
 import '@infrastructure/config/dotenv';
 // Second, before anything that reads the environment as it loads: lifts every budget and pins the
-// mail, broker and bank-transfer settings for this process.
+// mail and broker settings for this process.
 import { deploymentRateLimitRedisUrl } from './support/scripted-environment';
 // Before any model loads: Mongoose defaults are read at schema build.
 import '@infrastructure/runtime/mongoose-boot';

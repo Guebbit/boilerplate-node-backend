@@ -1091,7 +1091,7 @@ export default defineConfig(
                 { type: 'kernel', pattern: 'src/kernel', partialMatch: false },
                 /**
                  * Our own pure code that every tier — `domain/` included — may import: generic
-                 * (Money) or domain-specific (the postal-address PII fields). It reaches npm and
+                 * (Money). It reaches npm and
                  * `@types` and nothing else, so sharing it loosens no wall.
                  * See `docs/understand/layers.md`.
                  */

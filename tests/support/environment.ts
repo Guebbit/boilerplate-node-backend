@@ -44,8 +44,7 @@ export const withEnvironmentOverrides = async <T>(
  *
  * For the case whose subject is a deployment that configured nothing — which the worker's own
  * environment cannot express once `tests/support/setup-environment.ts` has given the whole worker
- * a value, as it does for bank transfer so the `shop` scenario can hold its
- * `order.awaitingTransfer` guarantee.
+ * a value.
  *
  * For a suite whose subject IS the configuration — it drives these variables case by case, so
  * wrapping each one in a body would be noise. Unset as an override rather than deleted from

@@ -1,7 +1,7 @@
 /**
  * One URL, flat load — the quick "how fast is this endpoint" check behind `npm run bench`.
  *
- * `browse.js` and `checkout.js` ramp, walk a journey and assert; this just hammers one URL at a
+ * `browse.js` ramps, walks a journey and asserts; this just hammers one URL at a
  * constant number of virtual users and prints k6's summary (throughput, latency percentiles,
  * failed-request rate). No thresholds: it reports, it does not judge.
  *

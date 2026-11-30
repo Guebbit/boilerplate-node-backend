@@ -54,22 +54,9 @@ process.env.NODE_AUTH_RATE_LIMIT_DEVICE_MAX ??= '10000';
 process.env.NODE_AUTH_RATE_LIMIT_SIGNED_IN_MAX ??= '10000';
 
 /**
- * `submissionLimiter` (`POST /tasks`) needs the same treatment, for a sharper reason
- * than the credential budgets above: it spends its budget on a SUCCESSFUL request, so — unlike
- * `credentialLimiters`, which only a failing suite run trips — every green contract and fuzz run
- * that posts a contact request more than `SUBMISSION_ADDRESS_BUDGET`'s default (5) times from one
- * address would trip it too. Its two Rung-1 siblings (identity, address block — `contactLimiters`)
- * spend on success the same way, so they need the same raise.
- */
-process.env.NODE_SUBMISSION_RATE_LIMIT_MAX ??= '1000';
-process.env.NODE_SUBMISSION_RATE_LIMIT_EMAIL_MAX ??= '1000';
-process.env.NODE_SUBMISSION_RATE_LIMIT_BLOCK_MAX ??= '1000';
-
-/**
  * `signupLimiters` and `resetRequestLimiters` (`POST /account/signup`, `POST /account/password/reset`)
- * spend on success for the same reason `submissionLimiter` does — a Sybil signup and a
- * mail-bombing reset request both get a 2xx — so every one of their six budgets needs the same
- * raise, or a suite that signs up or requests a reset more than a handful of times from one
+ * spend on a SUCCESSFUL request — a Sybil signup and a mail-bombing reset request both get a
+ * 2xx, so a green run trips them — so every one of their six budgets needs the same raise, or a suite that signs up or requests a reset more than a handful of times from one
  * address trips a 429 that has nothing to do with what it's testing.
  */
 process.env.NODE_SIGNUP_RATE_LIMIT_MAX ??= '1000';
@@ -80,41 +67,12 @@ process.env.NODE_RESET_RATE_LIMIT_ADDRESS_MAX ??= '1000';
 process.env.NODE_RESET_RATE_LIMIT_BLOCK_MAX ??= '1000';
 
 /**
- * `uploadLimiter` needs the same treatment, for the same reason `submissionLimiter` does: it
+ * `uploadLimiter` needs the same treatment: it
  * spends its budget on a SUCCESSFUL upload, and any suite calling signup, product-create or
  * account-update with an image more than `DEFAULT_UPLOAD_RATE_LIMIT_MAX` (20) times from one
  * address inside a window would trip it on an otherwise-passing run.
  */
 process.env.NODE_UPLOAD_RATE_LIMIT_MAX ??= '1000';
-
-/**
- * `webhookLimiter` needs the same treatment: the payments contract suite delivers well past
- * `WEBHOOK_BUDGET`'s default (60) from one address inside a window.
- */
-process.env.NODE_PAYMENT_WEBHOOK_RATE_LIMIT_MAX ??= '1000';
-
-/**
- * `paymentConfirmAttemptLimiter`/`paymentConfirmDeclineLimiter` need the same treatment: keyed on
- * the ACCOUNT rather than the address, so a suite that logs into one seeded account and confirms
- * several payments would otherwise trip a 429 the fuzz suite's spec check does not expect — same
- * failure mode `NODE_AUTH_RATE_LIMIT_MAX` exists to prevent above.
- */
-process.env.NODE_PAYMENT_CONFIRM_RATE_LIMIT_MAX ??= '1000';
-process.env.NODE_PAYMENT_DECLINE_RATE_LIMIT_MAX ??= '1000';
-process.env.NODE_PAYMENT_DECLINE_BLOCK_RATE_LIMIT_MAX ??= '1000';
-process.env.NODE_PAYMENT_INTENT_RATE_LIMIT_MAX ??= '1000';
-
-/**
- * `invoicingLimiter` needs the same treatment: keyed on the ACCOUNT, and a contract suite
- * downloads the same seeded order's invoice repeatedly across many cases.
- */
-process.env.NODE_INVOICING_RATE_LIMIT_MAX ??= '1000';
-
-/** `ordersExportLimiter` is keyed on the account too, and the suites export the same seeded shop repeatedly. */
-process.env.NODE_ORDER_EXPORT_RATE_LIMIT_MAX ??= '1000';
-
-/** `ordersNoteLimiter` is keyed on the account. */
-process.env.NODE_ORDER_NOTE_RATE_LIMIT_MAX ??= '1000';
 
 /**
  * The per-mailbox mail budget is keyed on the RECIPIENT, and the suites mail the same few seeded
@@ -123,28 +81,10 @@ process.env.NODE_ORDER_NOTE_RATE_LIMIT_MAX ??= '1000';
 process.env.NODE_MAIL_RECIPIENT_RATE_LIMIT_MAX ??= '1000';
 
 /**
- * `checkoutLimiter` needs the same treatment: keyed on the ACCOUNT, and a contract suite checks
- * out many baskets as the one seeded customer.
- */
-process.env.NODE_CHECKOUT_RATE_LIMIT_MAX ??= '1000';
-
-/**
- * `returnsWriteLimiter` needs the same treatment: keyed on the ACCOUNT, and a contract suite opens
- * many returns from the one seeded customer.
- */
-process.env.NODE_RETURNS_RATE_LIMIT_MAX ??= '1000';
-
-/**
  * `createNoteLimiter` needs the same treatment: keyed on the ACCOUNT, and a contract suite
  * creates many notes as the one seeded customer.
  */
 process.env.NODE_NOTE_RATE_LIMIT_MAX ??= '1000';
-
-/**
- * `mergeLimiter` needs the same treatment: keyed on the ACCOUNT, and a contract suite merges many
- * times as the one seeded customer.
- */
-process.env.NODE_CART_MERGE_RATE_LIMIT_MAX ??= '1000';
 
 /**
  * The shared window every limiter above measures against
@@ -186,31 +126,14 @@ process.env.NODE_API_KEY_RATE_LIMIT_MAX ??= '1000';
 process.env.NODE_PASSWORD_CHECK_RATE_LIMIT_MAX ??= '1000';
 process.env.NODE_PASSWORD_CHECK_RATE_LIMIT_BLOCK_MAX ??= '1000';
 
-/**
- * Bank transfer at checkout, which `GET /payments/methods` offers only where a deployment names
- * both of these. Set here, since a test run loads no `.env`: the `shop` scenario declares
- * an `order.awaitingTransfer` guarantee, so a suite that builds it against an unconfigured
- * environment fails on a missing payment method rather than on anything it is testing.
- */
-process.env.NODE_BANK_TRANSFER_BENEFICIARY ??= 'Guebbit Demo Shop';
-process.env.NODE_BANK_TRANSFER_IBAN ??= 'IT60X0542811101000000123456';
-
-/**
- * The shop's identity and its two VAT rates — required in production, and `products/tax.ts`
- * resolves real tax arithmetic from them, so a suite asserting an actual amount needs a real pair
- * here rather than the code's own `0.22`/`0.1` fallback (which would pass silently even if a
- * test's expectation and the fallback happened to agree by coincidence).
- */
+/** The site's legal identity (`site/config.ts`), required in production. */
 process.env.NODE_LEGAL_COUNTRY ??= 'IT';
-process.env.NODE_SHOP_TIMEZONE ??= 'Europe/Rome';
 process.env.NODE_LEGAL_NAME ??= 'Guebbit Demo Shop Srl';
 process.env.NODE_LEGAL_STREET ??= 'Via Roma 1';
 process.env.NODE_LEGAL_CITY ??= 'Milano';
 process.env.NODE_LEGAL_ZIP ??= '20100';
 process.env.NODE_SUPPORT_EMAIL ??= 'support@example.com';
 process.env.NODE_LEGAL_PHONE ??= '+39 02 1234567';
-process.env.NODE_VAT_RATE_DEFAULT ??= '0.22';
-process.env.NODE_VAT_RATE_REDUCED ??= '0.10';
 
 /**
  * The per-query time limit stays wired in, at a ceiling a contended machine cannot trip: the real
@@ -271,19 +194,6 @@ process.env.NODE_PII_ENCRYPTION_KEY ??= 'test-pii-encryption-key';
  * through `setEnvironment`.
  */
 process.env.NODE_MAIL_TRANSPORT = 'log';
-
-/**
- * The card provider the suite runs against: the `fake` double, which `setup.ts` registers.
- * Production has no default — unset means no card payments, and a test of that unsets it through
- * `setEnvironment`.
- */
-process.env.NODE_PAYMENT_PROVIDER ??= 'fake';
-
-/**
- * Same again for the payment webhook: signing and verifying both refuse an absent secret, which is
- * the right production behaviour and would otherwise fail every webhook suite in CI.
- */
-process.env.NODE_PAYMENT_WEBHOOK_SECRET ??= 'test-payment-webhook-secret';
 
 /**
  * Declares this environment mail-capable, which is what gates the `email` second factor
