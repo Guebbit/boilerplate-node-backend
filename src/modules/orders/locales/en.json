@@ -107,5 +107,19 @@
             "objection": "We apply this pause because we have a legitimate interest in keeping checkout from being abused. You may object to it at any time (GDPR Article 21): say so in your message and give your reason. You may also complain to your data protection authority (Article 77).",
             "privacy-label": "How we handle your data"
         }
+    },
+    "validation": {
+        "attributes": {
+            "fulfillmentStatus": "Fulfillment status",
+            "held": "Purchase hold",
+            "items": "Items",
+            "paidFrom": "Paid from",
+            "paidTo": "Paid to",
+            "paymentStatus": "Payment status",
+            "refund": "Refund",
+            "returnStatus": "Return status",
+            "until": "Hold ends",
+            "vatNumber": "VAT number"
+        }
     }
 }

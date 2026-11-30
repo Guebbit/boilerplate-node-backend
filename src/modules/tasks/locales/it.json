@@ -44,5 +44,12 @@
         "assignee-invalid": "Questa persona non può gestire questo task.",
         "already-assigned": "Questo task è già assegnato a quella persona.",
         "not-assigned": "Nessuno ha in carico questo task, quindi non c'è nulla da restituire."
+    },
+    "validation": {
+        "attributes": {
+            "assignee": "assegnatario",
+            "overdue": "in ritardo",
+            "source": "origine"
+        }
     }
 }

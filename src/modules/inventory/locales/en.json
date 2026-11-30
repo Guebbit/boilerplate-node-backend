@@ -3,5 +3,11 @@
         "product-not-found": "That product was not found",
         "adjust-zero": "An adjustment has to change something — use a positive or negative number",
         "below-reserved": "That correction would leave fewer units than are already promised to open orders. Cancel some orders first, or adjust by less."
+    },
+    "validation": {
+        "attributes": {
+            "backorderLimit": "Backorder limit",
+            "delta": "Change"
+        }
     }
 }

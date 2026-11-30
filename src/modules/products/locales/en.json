@@ -5,5 +5,24 @@
         "field-release-date-too-far": "The release date can be at most one year ahead",
         "field-restock-date-too-far": "The restock date can be at most one year ahead",
         "not-deleted": "This product is not deleted."
+    },
+    "validation": {
+        "attributes": {
+            "allowBackorder": "Allow backorder",
+            "categories": "Categories",
+            "noWithdrawal": "Withdrawal waiver",
+            "price": "Price",
+            "priceMax": "Maximum price",
+            "priceMin": "Minimum price",
+            "purchasable": "Purchasable",
+            "rateType": "Rate type",
+            "requiresShipping": "Requires shipping",
+            "sku": "SKU",
+            "tags": "Tags",
+            "taxClass": "Tax class",
+            "translations": "Translations",
+            "weight": "Weight",
+            "resultCount": "Result count"
+        }
     }
 }

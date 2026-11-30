@@ -9,6 +9,7 @@
  * @see docs/modules/analytics.md#its-neighbourhood
  */
 
+import path from 'node:path';
 import { resolveBrowserEvents, type AppModule } from '@kernel/registry';
 import { router } from './routes';
 import { analyticsService } from './services';
@@ -23,11 +24,12 @@ const onRegistered = (modules: readonly AppModule[]): void => {
     analyticsService.registerBrowserEvents(resolveBrowserEvents(modules));
 };
 
-/** This module's manifest entry: one public route, no persistence, no locales. */
+/** This module's manifest entry: one public route, no persistence, one field label. */
 export default {
     name: 'analytics',
     mounts: [{ basePath: '/analytics', routes: router }],
     onRegistered,
+    locales: path.join(__dirname, 'locales'),
     // Stateless: an event is forwarded to the provider and kept nowhere in this app.
     personalData: 'none'
 } satisfies AppModule;

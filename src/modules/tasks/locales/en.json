@@ -44,5 +44,12 @@
         "assignee-invalid": "That person cannot work this task.",
         "already-assigned": "This task is already assigned to that person.",
         "not-assigned": "Nobody holds this task, so there is nothing to give back."
+    },
+    "validation": {
+        "attributes": {
+            "assignee": "Assignee",
+            "overdue": "Overdue",
+            "source": "Source"
+        }
     }
 }

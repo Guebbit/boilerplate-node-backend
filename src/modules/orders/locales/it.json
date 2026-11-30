@@ -107,5 +107,19 @@
             "objection": "Applichiamo questa sospensione perché abbiamo un legittimo interesse a evitare abusi del checkout. Puoi opporti in qualsiasi momento (art. 21 GDPR): scrivilo nel messaggio e indica il motivo. Puoi anche presentare reclamo alla tua autorità per la protezione dei dati (art. 77).",
             "privacy-label": "Come trattiamo i tuoi dati"
         }
+    },
+    "validation": {
+        "attributes": {
+            "fulfillmentStatus": "stato di evasione",
+            "held": "Blocco acquisti",
+            "items": "articoli",
+            "paidFrom": "pagato dal",
+            "paidTo": "pagato fino al",
+            "paymentStatus": "stato del pagamento",
+            "refund": "rimborso",
+            "returnStatus": "stato del reso",
+            "until": "Fine del blocco",
+            "vatNumber": "partita IVA"
+        }
     }
 }

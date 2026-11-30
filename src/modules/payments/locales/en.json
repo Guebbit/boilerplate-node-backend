@@ -69,5 +69,27 @@
             "consent": "We will not use another method until you agree.",
             "link-label": "View your order"
         }
+    },
+    "validation": {
+        "attributes": {
+            "amountMax": "Maximum amount",
+            "amountMin": "Minimum amount",
+            "dashboardUrl": "Dashboard link",
+            "displayStatus": "Display status",
+            "dispute": "Dispute",
+            "disputeRef": "Dispute reference",
+            "disputed": "Open dispute",
+            "evidenceDueBy": "Evidence due by",
+            "fundsWithdrawn": "Funds withdrawn",
+            "observedAt": "Reported at",
+            "paymentMethodRef": "Payment method reference",
+            "provider": "Provider",
+            "providerRef": "Provider reference",
+            "receivedAt": "Received date",
+            "receivedFrom": "Received from",
+            "receivedTo": "Received to",
+            "refundRef": "Refund reference",
+            "transferReference": "Transfer reference"
+        }
     }
 }

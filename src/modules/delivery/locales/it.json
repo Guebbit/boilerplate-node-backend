@@ -81,5 +81,10 @@
             "owed": "Dobbiamo rifornire una parte; questi articoli sono attesi intorno al {{date}}:",
             "link-label": "Vedi il tuo ordine"
         }
+    },
+    "validation": {
+        "attributes": {
+            "trackingCode": "codice di tracciamento"
+        }
     }
 }

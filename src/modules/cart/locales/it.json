@@ -25,5 +25,14 @@
         "payment-method-not-available": "Il metodo di pagamento scelto non è offerto da questo negozio.",
         "open-order-limit": "Hai già ordini non pagati aperti. Paga o annulla uno di questi prima di piazzarne un altro.",
         "purchase-hold": "Il checkout è in pausa per questo account. I tuoi ordini esistenti non sono toccati e puoi ancora pagarli. Se pensi sia un errore, scrivici dal modulo di contatto."
+    },
+    "validation": {
+        "attributes": {
+            "addressId": "indirizzo",
+            "billingAddressId": "indirizzo di fatturazione",
+            "expectedTotal": "totale previsto",
+            "notes": "note",
+            "shippingMethodId": "metodo di spedizione"
+        }
     }
 }

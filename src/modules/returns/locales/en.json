@@ -86,5 +86,19 @@
         "statement-future": "The date the buyer stated it cannot be in the future.",
         "statement-before-order": "The date the buyer stated it cannot be before the order was made.",
         "decline-message-required": "Write a message to the buyer: \"other\" alone does not say why."
+    },
+    "validation": {
+        "attributes": {
+            "carrier": "Carrier",
+            "fulfillmentOrderId": "Fulfillment order",
+            "handlingDeduction": "Handling deduction",
+            "preferredRemedy": "Preferred remedy",
+            "refundOnProof": "Refund on proof",
+            "remedy": "Remedy",
+            "requestedAt": "Date the buyer asked",
+            "restock": "Restock count",
+            "sentAt": "Date sent",
+            "statedVia": "Channel the buyer used"
+        }
     }
 }

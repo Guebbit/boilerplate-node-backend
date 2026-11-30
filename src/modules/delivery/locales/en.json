@@ -81,5 +81,10 @@
             "owed": "We have to restock part of it; these items are expected around {{date}}:",
             "link-label": "See your order"
         }
+    },
+    "validation": {
+        "attributes": {
+            "trackingCode": "Tracking code"
+        }
     }
 }

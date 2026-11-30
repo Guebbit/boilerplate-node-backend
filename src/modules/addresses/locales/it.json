@@ -2,5 +2,11 @@
     "addresses": {
         "not-found": "L'indirizzo richiesto non è stato trovato",
         "book-full": "La tua rubrica indirizzi è piena. Rimuovi un indirizzo prima di aggiungerne un altro."
+    },
+    "validation": {
+        "attributes": {
+            "default": "predefinito",
+            "label": "etichetta"
+        }
     }
 }

@@ -86,5 +86,19 @@
         "statement-future": "La data in cui l'acquirente l'ha dichiarato non può essere nel futuro.",
         "statement-before-order": "La data in cui l'acquirente l'ha dichiarato non può precedere l'ordine.",
         "decline-message-required": "Scrivi un messaggio all'acquirente: «altro» da solo non dice il perché."
+    },
+    "validation": {
+        "attributes": {
+            "carrier": "corriere",
+            "fulfillmentOrderId": "ordine di evasione",
+            "handlingDeduction": "detrazione di gestione",
+            "preferredRemedy": "Rimedio preferito",
+            "refundOnProof": "rimborso alla prova di spedizione",
+            "remedy": "Rimedio",
+            "requestedAt": "data della richiesta dell'acquirente",
+            "restock": "quantità da rimettere in vendita",
+            "sentAt": "data di spedizione",
+            "statedVia": "canale usato dall'acquirente"
+        }
     }
 }

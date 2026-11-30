@@ -69,5 +69,27 @@
             "consent": "Non useremo un altro metodo finché non sei d'accordo.",
             "link-label": "Vedi il tuo ordine"
         }
+    },
+    "validation": {
+        "attributes": {
+            "amountMax": "importo massimo",
+            "amountMin": "importo minimo",
+            "dashboardUrl": "Link alla dashboard",
+            "displayStatus": "stato di visualizzazione",
+            "dispute": "Contestazione",
+            "disputeRef": "Riferimento della contestazione",
+            "disputed": "Contestazione aperta",
+            "evidenceDueBy": "Prove entro",
+            "fundsWithdrawn": "Fondi prelevati",
+            "observedAt": "Segnalata il",
+            "paymentMethodRef": "riferimento del metodo di pagamento",
+            "provider": "fornitore",
+            "providerRef": "riferimento del fornitore",
+            "receivedAt": "data di ricezione",
+            "receivedFrom": "ricevuto dal",
+            "receivedTo": "ricevuto fino al",
+            "refundRef": "riferimento del rimborso",
+            "transferReference": "riferimento del bonifico"
+        }
     }
 }

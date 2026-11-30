@@ -5,5 +5,24 @@
         "field-release-date-too-far": "La data di uscita può essere al massimo tra un anno",
         "field-restock-date-too-far": "La data di rifornimento può essere al massimo tra un anno",
         "not-deleted": "Questo prodotto non è eliminato."
+    },
+    "validation": {
+        "attributes": {
+            "allowBackorder": "vendita anche se esaurito",
+            "categories": "categorie",
+            "noWithdrawal": "rinuncia al recesso",
+            "price": "prezzo",
+            "priceMax": "prezzo massimo",
+            "priceMin": "prezzo minimo",
+            "purchasable": "acquistabile",
+            "rateType": "tipo di aliquota",
+            "requiresShipping": "richiede spedizione",
+            "sku": "SKU",
+            "tags": "tag",
+            "taxClass": "classe fiscale",
+            "translations": "traduzioni",
+            "weight": "peso",
+            "resultCount": "numero di risultati"
+        }
     }
 }
