@@ -1,3 +1,8 @@
+actions:
+    # `sweep` clears expired reservation holds on a schedule: no noun it creates, no row whose
+    # update names the action.
+    - sweep
+
 rules:
     # -- inventory -----------------------------------------------------------------------------
     - action: read

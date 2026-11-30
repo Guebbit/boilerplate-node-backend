@@ -1,3 +1,11 @@
+actions:
+    # `override` skips the normal lifecycle gate to force a delivery move or correct a status by
+    # hand, with a recorded reason — `update` would hide that this write bypasses the ordinary rule.
+    - override
+    # `export` takes every customer's order out of the application as a file, a wider hand than
+    # reading them one at a time. Shopify keeps a separate Export permission for the same reason.
+    - export
+
 rules:
     # -- orders --------------------------------------------------------------------------------
     - action: read

@@ -97,6 +97,8 @@ export interface AuthorizationSet {
 
 /** An `authorization.yaml`, as far as the build steps look. */
 export interface AuthorizationFragment {
+    /** The verbs this module declares itself (`checkout`, `sweep`); the shared root file keeps the general ones. */
+    actions: string[];
     /** Every rule the file declares. */
     rules: AuthorizationRule[];
     /** Every permission set the file declares. */
@@ -107,11 +109,11 @@ export interface AuthorizationFragment {
  * Read an `authorization.yaml`-shaped file.
  *
  * @param file - the file's path
- * @returns its rules and sets; none when the file is absent, and no sets when it declares none
+ * @returns its actions, rules and sets; none when the file is absent, and none of a kind it does not declare
  */
 export const readAuthorizationFragment = (file: string): AuthorizationFragment => {
-    if (!existsSync(file)) return { rules: [], sets: [] };
+    if (!existsSync(file)) return { actions: [], rules: [], sets: [] };
     // `yaml`'s YAML 1.2 loader; the `as` narrows its `any` to the shape every fragment has.
     const parsed = parseYaml(readFileSync(file, 'utf8')) as Partial<AuthorizationFragment>;
-    return { rules: parsed.rules ?? [], sets: parsed.sets ?? [] };
+    return { actions: parsed.actions ?? [], rules: parsed.rules ?? [], sets: parsed.sets ?? [] };
 };

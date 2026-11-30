@@ -1,3 +1,8 @@
+actions:
+    # `start` moves a paid order into `processing`. No shipment exists yet, and it is a narrower
+    # grant than `update:Order`, which lets an admin rewrite the order outright.
+    - start
+
 rules:
     # -- delivery ------------------------------------------------------------------------------
     - action: update

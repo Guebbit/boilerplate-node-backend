@@ -1,3 +1,8 @@
+actions:
+    # `checkout` is `checkout:Cart`'s action. CRUD has no verb for "spend the basket": `create` on
+    # `Cart` would have said nothing about what changed.
+    - checkout
+
 rules:
     # -- cart ----------------------------------------------------------------------------------
     # A basket is your own thing, so `cart` otherwise declares no rules. This exception is not

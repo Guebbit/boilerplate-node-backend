@@ -1,3 +1,8 @@
+actions:
+    # `receive` records that returned goods arrived, which puts the units back on sale and pays the
+    # customer back — `update` on `Return` is the decision to approve it, a narrower hand.
+    - receive
+
 rules:
     # -- returns -------------------------------------------------------------------------------
     # There is no own-rows rule on `Return`. A customer making or reading their own return needs only to
