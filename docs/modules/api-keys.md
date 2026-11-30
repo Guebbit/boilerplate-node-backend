@@ -102,8 +102,9 @@ refund from the address budget). And a key that cannot be checked at all — the
 the resolver failed in a way nobody expected — is not refused as invalid either: the request goes to
 the error handler (`503` or `500`), never to anonymous.
 
-**A key use counts as activity.** Each use stamps the key's own `lastUsedAt` and, at most once a
-day, the minter's `lastApiKeyUseAt` through the `users` service. The inactivity job reads that, so
+**A key use counts as activity.** A use stamps the key's own `lastUsedAt` at most once a minute and,
+at most once a day, the minter's `lastApiKeyUseAt` through the `users` service; both are compared
+with the stamps already loaded for the request, so a throttled use costs no write and no query. The inactivity job reads that, so
 an account driven only through its keys is never minimised or reaped as idle
 ([inactive accounts](../understand/data-retention.md#inactive-accounts-minimise-don-t-delete)).
 

@@ -11,7 +11,7 @@
 #   5. start the service: `/readyz` is 200 again, and the held mail reaches the sink
 # For `limits`, step 4 also reads `rate_limit_store_fallback_total` from the scrape endpoint: it must rise
 # while the service is down, because the budgets then count in each process's memory. Only the `signup-*`
-# namespaces are summed: the drill's own signups hit them, and the global budget fails open instead.
+# namespaces are summed: the drill's own signups hit them.
 # The drill reports what it sees. A surprise is a FINDING, printed and counted: it is a card for the
 # owner, never an auto-fix, and it makes the drill exit 1.
 # The client has generated secrets and lives under `clients/` (gitignored); the stack, its volumes, the

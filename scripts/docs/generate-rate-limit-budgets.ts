@@ -45,16 +45,20 @@ const rows: (RateLimitBudget & { owner: string })[] = [
 const windowCell = (windowMs: RateLimitBudget['windowMs']): string =>
     windowMs === 'shared' ? '`NODE_RATE_LIMIT_WINDOW_MS`' : `${String(windowMs)}ms`;
 
+/** Whether a refusal is stored, rendered for the table. */
+const auditedCell = (audited: RateLimitBudget['audited']): string =>
+    audited === 'first' ? 'first per window' : audited ? 'yes' : 'no';
+
 /** The budget table: one row per {@link RateLimitBudget} in the app. */
 const budgetTable = (): string =>
     [
-        '| Budget | Namespace | Owner | Env var | Default | Window | Keyed by | Audited | Redis down |',
-        '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+        '| Budget | Namespace | Owner | Env var | Default | Window | Keyed by | Audited |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- |',
         ...rows.map(
             (budget) =>
                 `| ${budget.name} | \`${budget.namespace}\` | \`${budget.owner}\` | \`${budget.environmentVariable}\` | ` +
                 `${String(budget.defaultMax)} | ${windowCell(budget.windowMs)} | ${budget.keyedBy} | ` +
-                `${budget.audited ? 'yes' : 'no'} | ${budget.onStoreError ?? 'memory'} |`
+                `${auditedCell(budget.audited)} |`
         )
     ].join('\n');
 

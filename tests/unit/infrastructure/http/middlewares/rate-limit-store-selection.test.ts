@@ -314,8 +314,8 @@ describe('rateLimitStore — while the limits Redis is down', () => {
     });
 
     // The whole point of 4.3: an outage must not switch a security budget off.
-    it('counts in memory for a budget that fails secure, so its limit still holds', async () => {
-        const store = freshStore().rateLimitStore('credentials-identity', 'memory');
+    it('counts in memory, so a limit still holds, per worker', async () => {
+        const store = freshStore().rateLimitStore('credentials-identity');
         store.init(asStub<Options>({ windowMs: 60_000 }));
 
         /**
@@ -329,24 +329,20 @@ describe('rateLimitStore — while the limits Redis is down', () => {
         expect([first, second, other]).toEqual([1, 2, 1]);
     });
 
-    it('defaults to failing secure: no policy named means memory', async () => {
-        const store = freshStore().rateLimitStore('a-new-budget');
+    it('counts in memory for the global brake too, like every other budget', async () => {
+        const store = freshStore().rateLimitStore('global');
         store.init(asStub<Options>({ windowMs: 60_000 }));
 
-        await expect(store.increment('k')).resolves.toMatchObject({ totalHits: 1 });
-    });
+        const first = await hitsOf(store, 'k');
+        const second = await hitsOf(store, 'k');
 
-    it('rejects for a budget that passes, so the limiter lets the request through', async () => {
-        const store = freshStore().rateLimitStore('global', 'pass');
-        store.init(asStub<Options>({ windowMs: 60_000 }));
-
-        await expect(store.increment('k')).rejects.toThrow('limits Redis is unavailable');
+        expect([first, second]).toEqual([1, 2]);
     });
 
     it('stops asking Redis for the whole breaker window, and every budget shares that verdict', async () => {
         const rateLimitStore = freshStore();
-        const login = rateLimitStore.rateLimitStore('credentials-identity', 'memory');
-        const signup = rateLimitStore.rateLimitStore('signup-identity', 'memory');
+        const login = rateLimitStore.rateLimitStore('credentials-identity');
+        const signup = rateLimitStore.rateLimitStore('signup-identity');
         login.init(asStub<Options>({ windowMs: 60_000 }));
         signup.init(asStub<Options>({ windowMs: 60_000 }));
 
@@ -359,7 +355,7 @@ describe('rateLimitStore — while the limits Redis is down', () => {
     });
 
     it('counts every operation served without Redis, by budget', async () => {
-        const store = freshStore().rateLimitStore('credentials-identity', 'memory');
+        const store = freshStore().rateLimitStore('credentials-identity');
         store.init(asStub<Options>({ windowMs: 60_000 }));
         const metrics = freshFallbackCounter();
 
@@ -375,7 +371,7 @@ describe('rateLimitStore — while the limits Redis is down', () => {
     it('goes back to Redis after the window, once a probe works', async () => {
         jest.useFakeTimers({ now: Date.now() });
         try {
-            const store = freshStore().rateLimitStore('credentials-identity', 'memory');
+            const store = freshStore().rateLimitStore('credentials-identity');
             store.init(asStub<Options>({ windowMs: 60_000 }));
             await store.increment('k');
 

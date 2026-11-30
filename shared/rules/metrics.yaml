@@ -92,7 +92,7 @@ metrics:
     rateLimitStoreFallbackTotal:
         name: rate_limit_store_fallback_total
         kind: counter
-        help: Rate-limit store operations served without the limits Redis, so budgets are per process or open.
+        help: Rate-limit store operations served without the limits Redis, so budgets are per process.
         labelNames: [namespace]
     rateLimitRefusalsTotal:
         name: rate_limit_refusals_total

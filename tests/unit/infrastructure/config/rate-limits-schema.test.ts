@@ -16,6 +16,10 @@ const entry = {
     audited: true
 };
 
+/** Whether the schema accepts the entry with this `audited` value. */
+const parsed = (audited: unknown) =>
+    rateLimitsBlockSchema.safeParse({ cartMerge: { ...entry, audited } }).success;
+
 describe('rateLimitsBlockSchema', () => {
     it('accepts an entry keyed by its namespace in camelCase', () => {
         expect(rateLimitsBlockSchema.safeParse({ cartMerge: entry }).success).toBe(true);
@@ -43,6 +47,18 @@ describe('rateLimitsBlockSchema', () => {
         ).toBe(true);
         expect(
             rateLimitsBlockSchema.safeParse({ cartMerge: { ...entry, windowMs: 'hourly' } }).success
+        ).toBe(false);
+    });
+
+    it("takes `audited` as true, false or 'first', and nothing else", () => {
+        expect([parsed(true), parsed(false), parsed('first')]).toEqual([true, true, true]);
+        expect(parsed('sometimes')).toBe(false);
+    });
+
+    it('refuses a per-budget outage policy: every budget counts in memory when Redis is down', () => {
+        expect(
+            rateLimitsBlockSchema.safeParse({ cartMerge: { ...entry, onStoreError: 'pass' } })
+                .success
         ).toBe(false);
     });
 });

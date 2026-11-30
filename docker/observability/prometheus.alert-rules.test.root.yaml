@@ -649,7 +649,7 @@ tests:
                       namespace: auth
                   exp_annotations:
                       summary: Rate limits are running without the limits Redis
-                      description: "rate_limit_store_fallback_total increased in the last 5 minutes for namespace auth \u2014 budgets are per process or open."
+                      description: "rate_limit_store_fallback_total increased in the last 5 minutes for namespace auth \u2014 budgets are per process."
     - interval: 1m
       input_series:
           - series: rate_limit_refusals_total{budget="auth"}

@@ -50,7 +50,6 @@ The rate-limit Redis holds the budgets' counters and the single-use claims. With
 instead of refusing:
 
 - **Budgets** fall back to a counter in each process's memory, so a limit still holds, per process rather than per deployment. The drill reads `rate_limit_store_fallback_total` (summed over the `signup-*` namespaces the drill's own signups hit) from `GET /observability/metrics` before the stop and after the signup made meanwhile; it must have risen.
-- **The browsing brake** (the global budget) lets requests through unbudgeted: it is the one budget that fails open, so a scanner is no longer braked until the Redis is back.
 - **ALTCHA's single-use rule** holds per process only: a solved challenge is still claimed in the process that took it, but a second replica no longer sees the claim. The drill leaves the ALTCHA secret empty, so it does not exercise this path.
 
 The drill makes twelve signups from loopback in all, under the per-address signup limit of 15.

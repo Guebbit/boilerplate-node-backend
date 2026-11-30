@@ -112,8 +112,8 @@ coincidence.
 **Lifecycle.** The plaintext is shown exactly once, in `POST /api-keys`'s response. Revoke
 (`DELETE /api-keys/{id}`) is a soft state change — `revokedAt`, not a delete — so a revoked key's
 audit history stays readable; revoking twice is a no-op, not a 404. An optional `expiresAt` refuses
-the credential past that instant with no revoke needed. `lastUsedAt` is stamped on every successful
-resolve, fire-and-forget, so a partner integration that stopped calling can be found and cleaned up.
+the credential past that instant with no revoke needed. `lastUsedAt` is stamped by a successful
+resolve at most once a minute, fire-and-forget, so a partner integration that stopped calling can be found and cleaned up.
 
 ## Read next
 

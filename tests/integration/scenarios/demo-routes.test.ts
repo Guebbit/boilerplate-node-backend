@@ -173,7 +173,7 @@ describe('POST /__test/restore', () => {
 
 /** Builds an initialised store on a window long enough to outlive the test. */
 const spentStore = (escalation?: { limit: number; doublings: number }) => {
-    const store = rateLimitStore('restore-test', 'memory', escalation);
+    const store = rateLimitStore('restore-test', escalation);
     store.init(asStub<Parameters<typeof store.init>[0]>({ windowMs: 600_000 }));
     return store;
 };

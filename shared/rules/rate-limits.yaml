@@ -6,7 +6,8 @@
 # counts as a success and what is skipped stay code (`rate-limit.ts`).
 #
 # Each entry is keyed by its `namespace` in camelCase. `windowMs` is milliseconds, or `shared` for
-# `NODE_RATE_LIMIT_WINDOW_MS`; `onStoreError` absent means `memory`.
+# `NODE_RATE_LIMIT_WINDOW_MS`. `audited` is `true` (every refusal is stored), `false`, or `first`
+# (the first refusal of a key per window is stored, the rest are log lines).
 rateLimits:
     global:
         name: Browsing (global)
@@ -21,9 +22,6 @@ rateLimits:
             sharing one exit address do not spend each other's allowance; a fake key does not earn
             the refund.
         audited: false
-        # The one budget that lets a request through while the limits Redis is down: it guards
-        # browsing, not a credential, and counting it per worker would only brake honest traffic.
-        onStoreError: pass
     apiKey:
         name: Api-key requests
         namespace: api-key
@@ -34,7 +32,9 @@ rateLimits:
             'A request authenticated via an api-key — keyed on the CREDENTIAL, not the address: a
             partner behind one NAT is one caller, and ten partners behind one CDN are ten, which an
             address-keyed budget cannot tell apart.'
-        audited: true
+        # A key over its limit refuses every request until the window ends: one stored row per key
+        # and window says it, the other refusals would only be a write per request.
+        audited: first
     uploads:
         name: Image uploads
         namespace: uploads

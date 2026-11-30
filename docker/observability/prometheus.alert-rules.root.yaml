@@ -329,7 +329,7 @@ groups:
                 summary: '401 and 403 answers above 2 per second'
                 description: 'The API has refused more than 2 requests per second for 10 minutes — a scanner, a broken client or an expired deployment secret.'
 
-          # The limits Redis is unreachable, so budgets count per process or fail open. A limit is
+          # The limits Redis is unreachable, so budgets count per process. A limit is
           # weaker than configured for as long as this rises.
           - alert: RateLimitStoreFallback
             expr: increase(rate_limit_store_fallback_total[5m]) > 0
@@ -338,7 +338,7 @@ groups:
                 severity: warning
             annotations:
                 summary: 'Rate limits are running without the limits Redis'
-                description: 'rate_limit_store_fallback_total increased in the last 5 minutes for namespace {{ $labels.namespace }} — budgets are per process or open.'
+                description: 'rate_limit_store_fallback_total increased in the last 5 minutes for namespace {{ $labels.namespace }} — budgets are per process.'
 
           # Callers are hitting a rate limit hard, the global brake included (it writes no audit
           # entry, so this is its only trace). Tune to your traffic: 1/s is sustained, not a burst.

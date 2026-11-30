@@ -16,7 +16,7 @@ const WINDOW_MS = 1000;
 
 /** Builds a fresh escalating store on this file's window. */
 const freshStore = (): Store => {
-    const store = rateLimitStore('test-escalation', 'memory', { limit: 2, doublings: 3 });
+    const store = rateLimitStore('test-escalation', { limit: 2, doublings: 3 });
     store.init(asStub<Parameters<NonNullable<Store['init']>>[0]>({ windowMs: WINDOW_MS }));
     return store;
 };

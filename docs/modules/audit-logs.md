@@ -242,12 +242,18 @@ empty enum). See [extending another module's contract](../build/contract-fragmen
 a row. `recordAuditLine` writes the **line only**. A refusal goes one way or the other by who can
 cause it and how often:
 
-| Refusal                                                              | Line | Row | Counter                        |
-| -------------------------------------------------------------------- | ---- | --- | ------------------------------ |
-| A forged or malformed token, a revoked `sk_` key (an attack)         | yes  | yes | `security_events_total`        |
-| A stale credential: expired, revoked or idle session, an expired key | yes  | no  | `auth_stale_credentials_total` |
-| A request with no credential on a protected route                    | yes  | no  | —                              |
-| A permission refused, a step-up demanded (`security.forbidden`, …)   | yes  | yes | —                              |
+| Refusal                                                                | Line | Row              | Counter                        |
+| ---------------------------------------------------------------------- | ---- | ---------------- | ------------------------------ |
+| A forged or malformed token, a revoked `sk_` key (an attack)           | yes  | yes              | `security_events_total`        |
+| A stale credential: expired, revoked or idle session, an expired key   | yes  | no               | `auth_stale_credentials_total` |
+| A request with no credential on a protected route                      | yes  | no               | —                              |
+| A permission refused, a step-up demanded (`security.forbidden`, …)     | yes  | yes              | —                              |
+| A key over its own limit (`security.rate_limit_hit`, budget `api-key`) | yes  | first per window | `rate_limit_refusals_total`    |
+
+A key over its limit is refused on every request until its window ends, so only the first refusal
+per key and window is stored (`audited: first`); the rest are lines, and all of them are counted.
+The credential budgets (login, signup, reset, MFA) store every refusal. Under a Redis outage each
+process counts alone, so a window can hold a row per process, or lines and no row if a reply is lost.
 
 The line-only ones are `security.unauthorized`, with `metadata.reason` saying which: `not_authenticated`,
 or the resolver's own (`expired`, `revoked`, `idle`) beside `metadata.kind`

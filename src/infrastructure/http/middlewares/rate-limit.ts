@@ -19,7 +19,11 @@ import type { Request, RequestHandler, Response } from 'express';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import type { Options, RateLimitInfo, Store } from 'express-rate-limit';
 import { logger } from '@infrastructure/adapters/logger';
-import { recordAudit, coreAuditActions } from '@infrastructure/observability/audit';
+import {
+    recordAudit,
+    recordAuditLine,
+    coreAuditActions
+} from '@infrastructure/observability/audit';
 import { rateLimitRefusalsTotal } from '@infrastructure/observability/metrics-rate-limit';
 import { rateLimitStore } from '@infrastructure/http/middlewares/rate-limit-store';
 import { rateLimitBudgetConfig, rateLimitConfig } from '@infrastructure/http/config';
@@ -59,23 +63,30 @@ export const DEFAULT_API_KEY_RATE_LIMIT_MAX = infrastructureRateLimitData.apiKey
 /**
  * Count a refused budget, and audit it when the budget is `audited` — the one record every refusal
  * leaves, whether a limiter at the route door or a service asking the budget itself made it.
+ * The count is always taken. A `repeat` refusal of a budget audited `'first'` leaves the audit
+ * LINE only, not the stored row: the first refusal of a key in a window is the row.
  *
  * @param budget - the budget that was spent
  * @param context - who asked
  * @param metadata - what to record beside the action (the route, for a limiter)
+ * @param repeat - this refusal is not the first of its key in the window
  */
 export const recordBudgetRefusal = (
     budget: Pick<RateLimitBudget, 'namespace' | 'audited'>,
     context: CallerContext,
-    metadata: Record<string, string> = {}
+    metadata: Record<string, string> = {},
+    repeat = false
 ): void => {
     rateLimitRefusalsTotal.inc({ budget: budget.namespace });
-    if (budget.audited)
-        recordAudit(context, {
-            action: coreAuditActions.SECURITY_RATE_LIMIT_HIT,
-            outcome: 'failure',
-            metadata
-        });
+    if (!budget.audited) return;
+
+    const event = {
+        action: coreAuditActions.SECURITY_RATE_LIMIT_HIT,
+        outcome: 'failure',
+        metadata
+    } as const;
+    if (repeat) recordAuditLine(context, event);
+    else recordAudit(context, event);
 };
 
 /**
@@ -124,7 +135,7 @@ type BudgetFacts = Pick<RateLimitBudget, 'namespace' | 'requestPropertyName'> &
  * caller, so nothing here sends it.
  *
  * @param budget - the budget whose limiter ran
- * @param request - carries the limiter's {@link RateLimitInfo}; absent when it skipped or passed on a store error
+ * @param request - carries the limiter's {@link RateLimitInfo}; absent when it skipped
  * @param response - receives the headers
  */
 const announceBudget = (budget: BudgetFacts, request: Request, response: Response): void => {
@@ -149,9 +160,15 @@ const announceBudget = (budget: BudgetFacts, request: Request, response: Respons
  * What a caller sees when a budget is spent: the shared error envelope, never express-rate-limit's
  * own plain-text body.
  *
- * `audited` is opt-in per budget. The credential budgets record every refusal — a burst of them IS
- * what credential stuffing looks like, and the one signal that arrives before an account is taken.
- * The global brake does not: a port scan would just bury the trail in noise.
+ * `audited` is opt-in per budget, and says what a refusal leaves:
+ *   true:    a stored row for every refusal. A burst of them IS what credential stuffing looks
+ *            like, and the one signal that arrives before an account is taken.
+ *   'first': a row for the first refusal of a key per window (a key's own limit), a line for the
+ *            rest (`used > limit + 1`). A hand-charged budget has no hit count: it is the first.
+ *   false:   no row. The global brake: a port scan would just bury the trail in noise.
+ * `'first'` is not a promise: in an outage each process counts alone (a row each), and a Redis
+ * reply lost after the increment can skip the number, so a window may have lines and no row.
+ * The line and the metric are always there.
  */
 export const refuseRateLimited =
     (
@@ -168,10 +185,12 @@ export const refuseRateLimited =
         const info = rateLimitInfoOf(request, infoSlotOf(budget));
         const seconds = info ? secondsUntil(info.resetTime) : (handChargedSeconds ?? 1);
 
-        recordBudgetRefusal(budget, callerContextOf(request), {
-            route: request.path,
-            method: request.method
-        });
+        recordBudgetRefusal(
+            budget,
+            callerContextOf(request),
+            { route: request.path, method: request.method },
+            budget.audited === 'first' && info !== undefined && info.used > info.limit + 1
+        );
 
         /**
          * Every refusal, audited or not — `installSecurity` mounts these limiters before
@@ -229,19 +248,12 @@ export const buildRateLimiter = (budget: RateLimitBudget): RequestHandler => {
     const limiter = rateLimit({
         store: rateLimitStore(
             budget.namespace,
-            budget.onStoreError ?? 'memory',
             budget.escalation && { limit: budgetLimit(budget), ...budget.escalation }
         ),
         windowMs: budgetWindowMs(budget),
         // Off: `announceBudget` writes the headers (see there for why not the library).
         standardHeaders: false,
         legacyHeaders: false,
-        /**
-         * Only a `pass` budget lets a request through when its store cannot answer. Every other
-         * budget's store falls back to counting in this process (see `failoverStore`), so a Redis
-         * blip is neither an authentication outage nor an open door. Logged once per outage.
-         */
-        passOnStoreError: budget.onStoreError === 'pass',
         handler: refuseRateLimited(budget),
         // `logger` shipped in express-rate-limit 8.5.0. https://github.com/express-rate-limit/express-rate-limit/releases
         logger: limiterLogger,
@@ -277,13 +289,13 @@ const chargedStores = new Map<string, Store>();
 /**
  * The store a hand-charged budget counts in, built and initialised once.
  *
- * @param budget - the budget whose window and failure policy the store takes
+ * @param budget - the budget whose window the store takes
  */
 const chargedStoreOf = (budget: RateLimitBudget): Store => {
     const existing = chargedStores.get(budget.namespace);
     if (existing) return existing;
 
-    const store = rateLimitStore(budget.namespace, budget.onStoreError ?? 'memory');
+    const store = rateLimitStore(budget.namespace);
     /**
      * The one option a store reads, replayed here because no `rateLimit()` instance calls `init`.
      * Cast: `windowMs` is the only option a store reads; the rest of `Options` is the limiter's.
@@ -313,7 +325,7 @@ export interface BudgetCharge {
 export const chargeBudget = async (budget: RateLimitBudget, key: string): Promise<BudgetCharge> => {
     /**
      * `async`, so `chargedStoreOf` throwing synchronously still reaches the caller as a rejection;
-     * that rejection (and a `pass` budget's store being down) is the caller's to handle, who knows
+     * that rejection is the caller's to handle, who knows
      * what refusing means for its own door.
      */
     const { totalHits, resetTime } = await chargedStoreOf(budget).increment(key);
@@ -405,8 +417,7 @@ export const identityOf = (request: Request): string => {
 
 /**
  * A budget's own {@link RateLimitInfo} off `request`, under the name its `requestPropertyName`
- * chose — `undefined` when the limiter never ran, or a `pass` budget's store error let the
- * request through without recording anything. A `memory` budget keeps counting through an outage,
+ * chose — `undefined` when the limiter never ran. A budget keeps counting through a Redis outage,
  * so a gate reads the fallback's numbers; a gate must still treat `undefined` as "not yet", never
  * as the reason a request fails.
  *

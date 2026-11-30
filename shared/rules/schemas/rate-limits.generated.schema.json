@@ -45,13 +45,14 @@
             "minLength": 1
           },
           "audited": {
-            "type": "boolean"
-          },
-          "onStoreError": {
-            "type": "string",
-            "enum": [
-              "memory",
-              "pass"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "const": "first"
+              }
             ]
           }
         },

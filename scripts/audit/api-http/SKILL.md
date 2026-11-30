@@ -154,7 +154,7 @@ Output goes to `tmp/reports/audit-<run>/api-http/<SCOPE>…`. `<run>` and `<SCOP
         - `src/modules/account/tests/integration/mail-recipient-budget.test.ts`: `mail-recipient`'s
           doors, the route ones (signup, reset) and the service ones (the resends, the email change)
         - `tests/cross-cutting/rate-limit-budgets.test.ts`: the budget set (unique names, env vars and
-          namespaces, one declaration each, only the global brake passes a store outage)
+          namespaces, one declaration each)
         - `scripts/contracts/response-headers.ts` (declares both RateLimit fields on every response)
         - A 429 and the idempotency ledger: `scripts/contracts/response-headers.ts` declares
           `Idempotent-Replayed` on every response of a keyed operation except a 429, which the ledger

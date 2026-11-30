@@ -45,8 +45,11 @@ export interface RateLimitBudget {
     /** One line: what this budget bounds and why. Lands in `rate-limits.generated.ts`, not in a docs table. */
     bounds: string;
 
-    /** Whether a refusal emits an audit event. */
-    audited: boolean;
+    /**
+     * Whether a refusal emits an audit event: `true` stores every one, `'first'` stores the first
+     * refusal of a key in a window and only logs the rest.
+     */
+    audited: boolean | 'first';
 
     /** What a request is actually bucketed by. Omitted means the caller's single address. */
     keyGenerator?: (request: Request) => string;
@@ -75,14 +78,6 @@ export interface RateLimitBudget {
      * for a budget nothing reads back.
      */
     requestPropertyName?: string;
-
-    /**
-     * What this budget does while the `limits` Redis is unavailable. `memory` (the default) counts
-     * in this process, so the limit still holds, per worker; `pass` lets the request through
-     * unbudgeted. A new budget fails secure without asking: only the browsing brake, which guards
-     * nothing worth a lock-out, says `pass`.
-     */
-    onStoreError?: 'memory' | 'pass';
 
     /**
      * After the cap, each repeated lockout of the same key lasts twice as long as the last, up to

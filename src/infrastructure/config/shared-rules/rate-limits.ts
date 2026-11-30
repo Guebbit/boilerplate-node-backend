@@ -25,10 +25,11 @@ const rateLimitBudgetDataSchema = z.strictObject({
     windowMs: z.union([z.literal('shared'), z.int().positive()]),
     /** One line: what the budget bounds and why. */
     bounds: z.string().min(1),
-    /** Whether a refusal emits an audit event. */
-    audited: z.boolean(),
-    /** What the budget does while the limits Redis is down; absent means `memory`. */
-    onStoreError: z.enum(['memory', 'pass']).optional()
+    /**
+     * Whether a refusal emits an audit event: `true` stores every refusal, `'first'` stores the first
+     * of a key per window and logs the rest.
+     */
+    audited: z.union([z.boolean(), z.literal('first')])
 });
 
 /**
