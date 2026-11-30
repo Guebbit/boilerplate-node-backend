@@ -57,6 +57,7 @@ describe('planModule', () => {
             'src/modules/field-notes/controllers/delete-field-notes.ts',
             'src/modules/field-notes/openapi.yaml',
             'src/modules/field-notes/authorization.yaml',
+            'src/modules/field-notes/authorization-roles.yaml',
             'src/modules/field-notes/rules.yaml',
             'src/modules/field-notes/rules.schema.ts',
             'src/modules/field-notes/rules.generated.ts',

@@ -1,0 +1,42 @@
+# What each role and audience holds from this module, merged into
+# `shared/rules/authorization-roles.yaml` by `npm run regenerate`.
+# See: docs/understand/authorization-model.md
+
+grants:
+    manager:
+        - OrderDisplay
+        - OrderCreation
+        - OrderEditing
+        - OrderRemoval
+        # The order list as a spreadsheet, for reconciliation and the accountant.
+        - OrderExport
+    warehouse:
+        # The fix this plan exists for: packing an order that is never the warehouse operator's
+        # own needs the WIDE read, not the narrow one `read:Order` would give.
+        - OrderDisplay
+    support:
+        # The review list and the badge the desk had through `read:User`; placing and lifting a
+        # hold stays the moderator's.
+        - PurchaseHoldDisplay
+        # The fix this plan exists for: helping a customer with an order or a payment that is
+        # never the support agent's own needs the WIDE read, not the narrow one.
+        - OrderDisplay
+    moderator:
+        - PurchaseHoldDisplay
+        - PurchaseHoldManagement
+        # The wide read on both — a moderator's whole purpose is rows that are never their own.
+        - OrderDisplay
+        - OrderEditing
+    admin:
+        - OrderDisplay
+        - OrderCreation
+        - OrderEditing
+        - OrderRemoval
+        - OrderOverride
+        - OrderExport
+        - PurchaseHoldDisplay
+        - PurchaseHoldManagement
+    unverified:
+        - OrderOwn
+    customer:
+        - OrderOwn

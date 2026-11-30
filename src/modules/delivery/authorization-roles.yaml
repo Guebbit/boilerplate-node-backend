@@ -1,0 +1,15 @@
+# What each role and audience holds from this module, merged into
+# `shared/rules/authorization-roles.yaml` by `npm run regenerate`.
+# See: docs/understand/authorization-model.md
+
+grants:
+    manager:
+        # A manager may start fulfillment on a paid order — POST /orders/{id}/process.
+        - DeliveryStart
+    warehouse:
+        - DeliveryManagement
+        # The warehouse's own door for starting work on a paid order.
+        - DeliveryStart
+    admin:
+        - DeliveryManagement
+        - DeliveryStart

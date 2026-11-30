@@ -1,0 +1,28 @@
+# What each role and audience holds from this module, merged into
+# `shared/rules/authorization-roles.yaml` by `npm run regenerate`.
+# See: docs/understand/authorization-model.md
+
+grants:
+    manager:
+        - ProductDisplay
+        # A product write stacks `update:Product` AND a translations rule (`Translation*`, in the
+        # root file), so a manager editing a listing needs the translation sets by name.
+        - ProductManagement
+    warehouse:
+        # The wide read, drafts included: the stock form's product picker must list a product
+        # that is not published yet. Read only — price and delete stay the manager's.
+        - ProductDisplay
+    editor:
+        # Every product and locale action, including the wide read — an editor works on drafts,
+        # and the narrow `read:Product` is restricted to active rows.
+        - ProductDisplay
+        - ProductManagement
+    admin:
+        - ProductDisplay
+        - ProductManagement
+    guest:
+        - ProductStorefront
+    unverified:
+        - ProductStorefront
+    customer:
+        - ProductStorefront

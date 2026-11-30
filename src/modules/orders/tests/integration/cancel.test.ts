@@ -36,7 +36,7 @@ import {
     asCustomer,
     asAdmin,
     asModerator,
-    asWarehouse,
+    asRole,
     callerContextAs,
     testCallerContext
 } from '@tests/callers';
@@ -788,7 +788,7 @@ describe('withActions', () => {
         const order = await seedOrder(user);
         const paid = await orderRepository.updateStatusIfIn(String(order._id), ['pending'], 'paid');
 
-        const body = await orderService.withActions(paid!, asWarehouse());
+        const body = await orderService.withActions(paid!, asRole('warehouse'));
 
         expect(body.actions.process).toBe(true);
         expect(body.actions.overrideStatus).toEqual([]);
@@ -808,7 +808,7 @@ describe('withActions', () => {
             'processing'
         );
 
-        const body = await orderService.withActions(processing!, asWarehouse());
+        const body = await orderService.withActions(processing!, asRole('warehouse'));
 
         expect(body.actions.process).toBe(false);
     });
@@ -867,7 +867,7 @@ describe('withActions', () => {
         const order = await seedOrder(user);
         const paid = await orderRepository.updateStatusIfIn(String(order._id), ['pending'], 'paid');
 
-        const body = await orderService.withActions(paid!, asWarehouse());
+        const body = await orderService.withActions(paid!, asRole('warehouse'));
 
         expect(body.actions.overrideStatus).toEqual([]);
     });

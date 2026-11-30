@@ -42,7 +42,7 @@ export const removeModules = (repoRoot: string, names: readonly string[]): Remov
         ...removeModuleFolders(repoRoot, names),
         stripModuleRegistry(repoRoot, names),
         ...removeScenarioModuleFiles(repoRoot, names),
-        stripRoleGrants(repoRoot, removedAuthorization),
+        ...stripRoleGrants(repoRoot, removedAuthorization),
         stripConformanceCases(repoRoot, removedAuthorization),
         ...stripAlertRules(repoRoot, removedMetrics),
         ...stripValidationLabels(repoRoot, removedFields),

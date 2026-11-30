@@ -1,15 +1,17 @@
 /**
  * @module
- * The two shared authorization files that name a removed module's permissions by hand:
- * `shared/rules/authorization-roles.yaml` (every role lists its permission sets) and
- * `shared/cases/authorization.cases.yaml` (callers hold rules, cases ask about subjects).
+ * The shared authorization files that name a removed module's permissions by hand:
+ * `shared/rules/authorization-roles.root.yaml` and the modules' `authorization-roles.yaml` (a role
+ * lists its permission sets) and `shared/cases/authorization.cases.yaml` (callers hold rules,
+ * cases ask about subjects).
  *
  * The bundle (`shared/authorization-keys.generated.yaml`) drops a module's rules and sets on its own, because it is
- * assembled from the fragments that were deleted with the folder. These two are edited FROM the
- * fragments, so they are read BEFORE the folders go: {@link readRemovedAuthorization}.
+ * assembled from the fragments that were deleted with the folder. The files edited here are edited
+ * FROM the fragments, so they are read BEFORE the folders go: {@link readRemovedAuthorization}.
  *
- * Text edits, not a YAML round trip: both files are committed byte-for-byte to the PHP twin, and
- * a re-stringify would re-wrap every description.
+ * Text edits, not a YAML round trip: these files are written by hand, and a re-stringify would
+ * re-wrap their descriptions and drop their layout. The generated roles file is never edited here;
+ * `npm run regenerate` rebuilds it.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -61,34 +63,47 @@ export const readRemovedAuthorization = (
 const NAME_LINE = /^\s*-\s+([\w.:-]+)\s*$/;
 
 /**
- * Drop each removed set's list item, and the comment lines directly above it, from
- * `shared/rules/authorization-roles.yaml`; a role left with no set at all keeps an explicit empty
- * list so the file still parses.
+ * Drop each removed set's list item, and the comment lines directly above it, from the roles root
+ * file and from every surviving module's `authorization-roles.yaml` (a role such as `warehouse`
+ * lists sets of other modules); a role left with no set at all keeps an explicit empty list so
+ * the file still parses. A file that holds none of the removed sets is not written.
+ * @param repoRoot - the checkout to edit
+ * @param removed - what {@link readRemovedAuthorization} found
+ * @returns one note per file that changed
  */
-export const stripRoleGrants = (repoRoot: string, removed: RemovedAuthorization): RemovalNote => {
-    const file = path.join(repoRoot, 'shared', 'rules', 'authorization-roles.yaml');
-    const lines: string[] = [];
-    for (const line of readFileSync(file, 'utf8').split('\n')) {
-        if (!removed.sets.has(NAME_LINE.exec(line)?.[1] ?? '')) {
-            lines.push(line);
-            continue;
+export const stripRoleGrants = (repoRoot: string, removed: RemovedAuthorization): RemovalNote[] => {
+    const modulesRoot = path.join(repoRoot, 'src', 'modules');
+    const files = [
+        path.join('shared', 'rules', 'authorization-roles.root.yaml'),
+        ...modulesWith(modulesRoot, 'authorization-roles.yaml').map((name) =>
+            path.join('src', 'modules', name, 'authorization-roles.yaml')
+        )
+    ];
+    return files.flatMap((relative) => {
+        const before = readFileSync(path.join(repoRoot, relative), 'utf8');
+        const lines: string[] = [];
+        for (const line of before.split('\n')) {
+            if (!removed.sets.has(NAME_LINE.exec(line)?.[1] ?? '')) {
+                lines.push(line);
+                continue;
+            }
+            // The note above a set is about that set: it goes too.
+            // A blank line ends it, so a section comment stays.
+            while (/^\s*#/.test(lines.at(-1) ?? '')) lines.pop();
         }
-        // The note above a set is about that set: it goes too.
-        // A blank line ends it, so a section comment stays.
-        while (/^\s*#/.test(lines.at(-1) ?? '')) lines.pop();
-    }
 
-    const out = lines.map((line, index) => {
-        const emptied = /^\s*sets:(?: &\w+)?\s*$/.exec(line);
-        // Comments may sit between the heading and its first item; only a real line decides.
-        const next = lines.slice(index + 1).find((each) => !/^\s*(?:#.*)?$/.test(each)) ?? '';
-        return emptied && !NAME_LINE.test(next) ? line.replace(/\s*$/, ' []') : line;
+        const out = lines.map((line, index) => {
+            const emptied = /^\s*sets:(?: &\w+)?\s*$/.exec(line);
+            // Comments may sit between the heading and its first item; only a real line decides.
+            const next = lines.slice(index + 1).find((each) => !/^\s*(?:#.*)?$/.test(each)) ?? '';
+            return emptied && !NAME_LINE.test(next) ? line.replace(/\s*$/, ' []') : line;
+        });
+        const after = out.join('\n');
+        if (after === before) return [];
+
+        writeFileSync(path.join(repoRoot, relative), after);
+        return [{ file: relative, detail: 'removed the removed modules’ grants' }];
     });
-    writeFileSync(file, out.join('\n'));
-    return {
-        file: 'shared/rules/authorization-roles.yaml',
-        detail: 'removed the removed modules’ grants'
-    };
 };
 
 /** Every `- name:` case block, with the comment lines above it, as one chunk of text. */

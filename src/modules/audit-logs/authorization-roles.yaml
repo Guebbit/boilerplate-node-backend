@@ -1,0 +1,7 @@
+# What each role and audience holds from this module, merged into
+# `shared/rules/authorization-roles.yaml` by `npm run regenerate`.
+# See: docs/understand/authorization-model.md
+
+grants:
+    admin:
+        - AuditDisplay

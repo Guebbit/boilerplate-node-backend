@@ -33,9 +33,9 @@ The one folder-driven registry, and everything that reads from it: [The module r
 
 ::: tip Steps 1 to 5 can be generated
 `npm run scaffold:module -- <name>` writes the folder, the contract fragment, the permission rules and set,
-the smoke tests, the docs page and the registry edits, then regenerates. It also makes the three
-edits outside the folder that a keyed module still needs (the registry `src/modules.ts`, the admin role
-list in `shared/rules/authorization-roles.yaml`, the PUT/PATCH parity canary). [Module scaffolder](module-scaffolder.md) has the
+the smoke tests, the docs page and the registry edits, then regenerates. It also makes the two
+edits outside the folder that a keyed module still needs (the registry `src/modules.ts`, the PUT/PATCH
+parity canary); the grant to `admin` is the folder's own `authorization-roles.yaml`. [Module scaffolder](module-scaffolder.md) has the
 flow; the steps below are what it automates, and what you do by hand for a module of another shape.
 :::
 

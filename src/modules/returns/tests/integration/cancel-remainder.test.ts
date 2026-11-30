@@ -18,7 +18,6 @@ import {
     asCustomer,
     asModerator,
     asRole,
-    asWarehouse,
     callerContextAs,
     testCallerContext
 } from '@tests/callers';
@@ -496,7 +495,7 @@ const staffCancels = (fixture: Fixture, role: 'moderator' | 'warehouse') =>
             kind: 'cancellation',
             fulfillmentOrderId: fixture.fulfillmentOrderId
         },
-        role === 'moderator' ? asModerator() : asWarehouse(),
+        role === 'moderator' ? asModerator() : asRole('warehouse'),
         callerContextAs(role)
     );
 
@@ -852,7 +851,7 @@ describe('staff cancelling what has not shipped', () => {
                 kind: 'cancellation',
                 fulfillmentOrderId: fixture.fulfillmentOrderId
             },
-            asWarehouse(),
+            asRole('warehouse'),
             callerContextAs('warehouse')
         );
 
@@ -1088,7 +1087,7 @@ describe('GET /returns/options', () => {
 
         expect(await cancelFor(asCustomer(fixture.user.id))).toEqual([true]);
         expect(await cancelFor(asModerator())).toEqual([true]);
-        expect(await cancelFor(asWarehouse())).toEqual([false]);
+        expect(await cancelFor(asRole('warehouse'))).toEqual([false]);
     });
 
     it('says the buyer may not cancel once the window has closed, or when the goods are excluded', async () => {

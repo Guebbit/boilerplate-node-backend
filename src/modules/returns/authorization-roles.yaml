@@ -1,0 +1,26 @@
+# What each role and audience holds from this module, merged into
+# `shared/rules/authorization-roles.yaml` by `npm run regenerate`.
+# See: docs/understand/authorization-model.md
+
+grants:
+    manager:
+        # The returns queue: read it, decide a request, and record goods arriving.
+        - ReturnDisplay
+        - ReturnManagement
+        - ReturnReceiving
+    warehouse:
+        # The warehouse holds the parcel: it reads the queue and says the goods arrived. Deciding
+        # whether a return was owed is the manager's and the support desk's, not theirs.
+        - ReturnDisplay
+        - ReturnReceiving
+    support:
+        # Helping a customer with a return: read the queue and answer a request.
+        - ReturnDisplay
+        - ReturnManagement
+    moderator:
+        - ReturnDisplay
+        - ReturnManagement
+    admin:
+        - ReturnDisplay
+        - ReturnManagement
+        - ReturnReceiving

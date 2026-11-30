@@ -1,0 +1,20 @@
+# The warehouse demo account, merged into `shared/scenarios/personas.yaml` after `manager`
+# by `npm run regenerate`. `after` places it and is not written out.
+
+accounts:
+    warehouse:
+        after: manager
+        email: warehouse@example.com
+        username: warehouse
+        defaultPassword: Demo-Warehouse1!
+        memberships:
+            - { scope: tenant, role: warehouse }
+        state:
+            {
+                verified: true,
+                active: true,
+                twoFactor: false,
+                authenticator: true,
+                pendingEmail: null,
+                analyticsConsent: false
+            }

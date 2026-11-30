@@ -76,6 +76,22 @@ const STEPS: readonly Step[] = [
             'shared/authorization-keys.generated.yaml, from one fragment per module — read by kernel/permissions.ts at boot, so this runs before anything below that boots the app to read docs off it'
     },
     {
+        name: 'authorization roles',
+        command: ['tsx', 'scripts/contracts/authorization-roles-bundle.ts'],
+        checks: true,
+        install: true,
+        because:
+            "shared/rules/authorization-roles.yaml, from the root file and every module's authorization-roles.yaml — read by kernel/permissions.ts at boot, and the shared-rules step below imports the kernel"
+    },
+    {
+        name: 'personas',
+        command: ['tsx', 'scripts/contracts/personas-bundle.ts'],
+        checks: true,
+        install: true,
+        because:
+            "shared/scenarios/personas.yaml and scenarios/persona-names.generated.ts, from the root file and every module's personas.yaml — the shared-rules step below imports scenarios/personas-schema.ts, which imports the names"
+    },
+    {
         name: 'gen:permission-vocabulary',
         command: ['npm', 'run', 'gen:permission-vocabulary'],
         checks: false,

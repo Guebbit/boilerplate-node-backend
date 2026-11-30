@@ -99,8 +99,8 @@ branch, or after committing whatever you had in progress. It touches:
   them (jobs run through `npm run job <name>`; there are no per-job `package.json` scripts).
 - **The removed modules' test doubles** (`scenarios/support/doubles/<module>/`, such as the fake
   payment provider) and the lines that register them. See [Test doubles](./test-doubles.md).
-- **The removed modules' permission sets** in `shared/rules/authorization-roles.yaml` (every role's sets)
-  and every case in `shared/cases/authorization.cases.yaml` about a subject only a removed module
+- **The removed modules' permission sets** in `shared/rules/authorization-roles.root.yaml` and the surviving
+  modules' `authorization-roles.yaml` (a module's own grants go with its folder), and every case in `shared/cases/authorization.cases.yaml` about a subject only a removed module
   declared.
 - **Every test that imports a removed module** — or says `// requires-module: <name>`, or
   `// requires-any-module` when none is left — along with any

@@ -89,8 +89,8 @@ case here: `mounts` is optional on the manifest (see
 omits both.
 
 ::: tip Roles are data, permissions are code
-A role's PERMISSIONS live in `shared/rules/authorization-roles.yaml` alone — the same file the PHP twin
-reads byte-for-byte — never in this module's own collection. What this module stores is the other
+A role's PERMISSIONS live in `shared/rules/authorization-roles.yaml` — assembled from the root file and each
+module's own `authorization-roles.yaml`, the same result the PHP twin reads byte-for-byte — never in this module's own collection. What this module stores is the other
 half: WHO holds a role, in which shop, at which scope. `assignRole` validates a name against the
 presets before writing a membership, so a role that exists nowhere can never be silently assigned;
 `isUnrestrictedRole` (`@kernel/permissions`) asks those same presets whether a held name counts as

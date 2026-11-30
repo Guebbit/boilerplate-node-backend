@@ -27,7 +27,6 @@ const COPIED = [
     '.prettierrc',
     '.prettierignore',
     'src/modules.ts',
-    'shared/rules/authorization-roles.yaml',
     'tests/cross-cutting/replace-patch-parity.test.ts'
 ];
 
@@ -73,8 +72,11 @@ describe('applyScaffold', () => {
             "import scaffoldProbe from './modules/scaffold-probe/module';"
         );
         expect(
-            readFileSync(path.join(root, 'shared/rules/authorization-roles.yaml'), 'utf8')
-        ).toContain('- ScaffoldProbeManagement');
+            readFileSync(
+                path.join(root, 'src/modules/scaffold-probe/authorization-roles.yaml'),
+                'utf8'
+            )
+        ).toBe('grants:\n    admin:\n        - ScaffoldProbeManagement\n');
     });
 
     it('refuses a second scaffold of the same name, listing why, and writes nothing more', async () => {
@@ -88,9 +90,12 @@ describe('applyScaffold', () => {
     });
 
     it('refuses before writing anything when a central file has changed shape', async () => {
-        writeFileSync(path.join(root, 'shared/rules/authorization-roles.yaml'), 'roles: []\n');
+        writeFileSync(
+            path.join(root, 'tests/cross-cutting/replace-patch-parity.test.ts'),
+            'export {};\n'
+        );
 
-        await expect(applyScaffold(root, OPTIONS, identity)).rejects.toThrow(/anchor/);
+        await expect(applyScaffold(root, OPTIONS, identity)).rejects.toThrow(/`known` table/);
         expect(existsSync(path.join(root, 'src/modules/scaffold-probe'))).toBe(false);
     });
 });

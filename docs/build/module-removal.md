@@ -122,9 +122,12 @@ invalidate the claim — and some of them are **supposed** to break:
   leaves no module standing: with none to walk, its "found at least N" canary fails on purpose.
   The seed harness (`scenarios/`) and the operator scripts (`scripts/ops`, `scripts/db`) are swept
   the same way, so a strip of `access`, `account` or `zammad` leaves nothing that cannot run.
-- **The shared authorization files lose the module's keys.** `shared/rules/authorization-roles.yaml` drops
-  the grants and the comment above each, and `shared/cases/authorization.cases.yaml` drops every
-  case about a subject only that module declared.
+- **The shared authorization files lose the module's keys.** The module's own
+  `authorization-roles.yaml` goes with its folder, with its grants and roles. The script still clears
+  the removed sets, and the comment above each, from `shared/rules/authorization-roles.root.yaml` and
+  from the surviving modules' files (`shop`'s `warehouse` lists sets of other modules), and
+  `shared/cases/authorization.cases.yaml` drops every case about a subject only that module declared.
+  `npm run regenerate` then rebuilds `shared/rules/authorization-roles.yaml`.
 - **The alert rules on the module's own metrics go**, with their `promtool` cases
   (`docker/observability/prometheus.alert-rules*.yaml`). A metric is the module's when only its
   folder registers it.

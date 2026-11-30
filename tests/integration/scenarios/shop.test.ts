@@ -36,6 +36,8 @@ import { fulfillmentOrderModel, shipmentModel } from '@modules/delivery/model';
 import { returnModel } from '@modules/returns/model';
 import { userModel } from '@modules/users/model';
 import { userService } from '@modules/users';
+import { accessService } from '@modules/access';
+import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { auditLogModel } from '@modules/audit-logs/model';
 import { addressBookModel } from '@modules/addresses/model';
 import { decryptAddressItem } from '@modules/addresses/pii';
@@ -51,7 +53,7 @@ import {
     SEED_SECOND_USER_ID,
     SEED_PENDING_EMAIL_TARGET,
     SEED_SUPPORT_ID,
-    SEED_WAREHOUSE_ID,
+    SEED_IDS,
     SEED_TWO_FACTOR_BACKUP_CODES,
     SEED_USER_ID,
     seedCredentials
@@ -251,6 +253,16 @@ describe('each subject names a row that really has the property', () => {
         }
     });
 
+    it('the warehouse account, which the shop module declares, holds the warehouse role', async () => {
+        const membership = await accessService.membershipIn(
+            SEED_IDS.warehouse,
+            DEPLOYMENT_TENANT_ID,
+            'tenant'
+        );
+
+        expect(membership?.role).toBe('warehouse');
+    });
+
     it('the customer persona has recorded an analytics consent the gate will honour', async () => {
         const user = await userModel.findById(SEED_USER_ID);
 
@@ -290,7 +302,7 @@ describe('each subject names a row that really has the property', () => {
         const staff = [
             SEED_ADMIN_ID,
             SEED_MANAGER_ID,
-            SEED_WAREHOUSE_ID,
+            SEED_IDS.warehouse,
             SEED_SUPPORT_ID,
             SEED_EDITOR_ID,
             SEED_MODERATOR_ID

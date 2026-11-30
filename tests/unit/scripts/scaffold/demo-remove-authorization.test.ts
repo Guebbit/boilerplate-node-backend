@@ -6,6 +6,7 @@ import {
     stripConformanceCases,
     stripRoleGrants
 } from '../../../../scripts/scaffold/demo-remove-authorization';
+import { readAuthorizationRolesFragment } from '../../../../scripts/contracts/fragments';
 
 /** A throwaway repo root. */
 let root: string;
@@ -35,7 +36,7 @@ beforeEach(() => {
         'rules:\n    - action: read\n      subject: Translation\n'
     );
     write(
-        'shared/rules/authorization-roles.yaml',
+        'shared/rules/authorization-roles.root.yaml',
         [
             'roles:',
             '    - name: clerk',
@@ -88,15 +89,53 @@ describe('the shared authorization files after a module is removed', () => {
     it('drops the grants from a role, keeping an empty list parseable', () => {
         stripRoleGrants(root, readRemovedAuthorization(root, ['orders']));
 
-        const roles = read('shared/rules/authorization-roles.yaml');
+        const roles = read('shared/rules/authorization-roles.root.yaml');
         expect(roles).not.toContain('Order');
         expect(roles).toContain('sets: []');
         expect(roles).toContain('- UserDisplay');
     });
 
+    it("drops a removed module's set from a surviving fragment's role, which still parses", () => {
+        write(
+            'src/modules/shop/authorization-roles.yaml',
+            [
+                'roles:',
+                '    - name: clerk',
+                '      scope: tenant',
+                '      after: admin',
+                '      title: The clerk',
+                '      description: Clerks.',
+                '      sets:',
+                '          # about the order display',
+                '          - OrderDisplay',
+                ''
+            ].join('\n')
+        );
+
+        const untouched = 'grants:\n    admin:\n        - UserDisplay\n';
+        write('src/modules/users/authorization-roles.yaml', untouched);
+
+        const notes = stripRoleGrants(root, readRemovedAuthorization(root, ['orders']));
+
+        // Only the files that held a removed set are written and reported; the others keep their bytes.
+        expect(notes.map((note) => note.file).toSorted()).toEqual([
+            path.join('shared', 'rules', 'authorization-roles.root.yaml'),
+            path.join('src', 'modules', 'shop', 'authorization-roles.yaml')
+        ]);
+        expect(read('src/modules/users/authorization-roles.yaml')).toBe(untouched);
+        const fragment = read('src/modules/shop/authorization-roles.yaml');
+        expect(fragment).toContain('sets: []');
+        expect(fragment).not.toContain('order display');
+        expect(
+            readAuthorizationRolesFragment(
+                path.join(root, 'src/modules/shop/authorization-roles.yaml')
+            ).data.roles[0].sets
+        ).toEqual([]);
+    });
+
     it('drops the comment above a removed set, and keeps the comment above a kept one and a section comment', () => {
         write(
-            'shared/rules/authorization-roles.yaml',
+            'shared/rules/authorization-roles.root.yaml',
             [
                 'roles:',
                 '    - name: admin',
@@ -116,7 +155,7 @@ describe('the shared authorization files after a module is removed', () => {
 
         stripRoleGrants(root, readRemovedAuthorization(root, ['orders']));
 
-        const roles = read('shared/rules/authorization-roles.yaml');
+        const roles = read('shared/rules/authorization-roles.root.yaml');
         expect(roles).not.toContain('order display');
         expect(roles).not.toContain('second line');
         expect(roles).toContain('# about the user display\n          - UserDisplay');

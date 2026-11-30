@@ -9,7 +9,7 @@ A rule that is really **data** (a list, a table, a few numbers) is written once,
 backends read. Logic that must stay code gets a **cases file** instead: input to expected output,
 run by both backends' tests. This page is what goes where, and how to add one.
 
-The first instance is older than this page: `shared/authorization-keys.generated.yaml`, `shared/rules/authorization-roles.yaml` and `shared/cases/authorization.cases.yaml`.
+The first instance is older than this page: `shared/authorization-keys.generated.yaml`, `shared/rules/authorization-roles.yaml` (generated from a root file and each module's own) and `shared/cases/authorization.cases.yaml`.
 CASL reads them here, Laravel reads them in the twin. Shared rules extend that pattern.
 
 ## 1 · What goes where

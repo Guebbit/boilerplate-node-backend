@@ -17,7 +17,7 @@ tables built from it read it from there.
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 50}}}%%
 flowchart LR
     M["src/modules/&lt;name&gt;/"] --> Y["module.yaml<br/><i>tier tag, summary, dependsOn</i>"]
-    M --> F["openapi.yaml · asyncapi.yaml<br/>authorization.yaml · probes.ts"]
+    M --> F["openapi.yaml · asyncapi.yaml<br/>authorization.yaml · authorization-roles.yaml<br/>personas.yaml · probes.ts"]
     M --> T["module.ts<br/><i>name, routes, personalData…</i>"]
     R["src/modules.ts<br/><i>the registry</i>"] --> T
     Y --> D["docs index + sidebar"]
@@ -45,7 +45,8 @@ Three order lists remain, and they are a PREFERENCE, not a registry:
 | `PREFERRED_ORDER`    | `scripts/contracts/authorization-bundle.ts` | order only — where its rules and sets sit in the authorization bundle |
 
 MEMBERSHIP is discovered from disk: a module folder either ships an `openapi.yaml` /
-`asyncapi.yaml` / `authorization.yaml` or it doesn't, and `scripts/contracts/section-order.ts` puts
+`asyncapi.yaml` / `authorization.yaml` / `authorization-roles.yaml` / `personas.yaml` or it doesn't. The last two merge in
+alphabetical order, with no list to keep. `scripts/contracts/section-order.ts` orders the other three: it puts
 the discovered ones in the listed order, drops a listed module whose folder is gone, and appends
 one the list has never heard of in alphabetical order. The root OpenAPI document is treated the
 same way: `shared/contracts/openapi.root.yaml` keeps only the paths no module owns, and
@@ -83,9 +84,6 @@ What still names modules by hand, and why it is not a table a new module edits (
 schema is not one: each module declares its own section as `x-personal-data` in its `openapi.yaml`,
 and the bundler assembles `AccountExportResponse` from them):
 
-- **Role grants** in `shared/rules/authorization-roles.yaml`. The cases in
-  `shared/cases/authorization.cases.yaml` name a role, never its rules. A module that introduces permission rules decides which
-  roles list its sets; the rules and sets themselves live in the module's own `authorization.yaml`.
 - **`WRITE_EXCEPTIONS`** in `tests/cross-cutting/write-routes-are-guarded.test.ts`, only for a
   module whose write route deliberately needs no permission rule. A module whose writes all sit
   behind `requirePermission` adds nothing.

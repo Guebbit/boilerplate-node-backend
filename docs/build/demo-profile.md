@@ -42,7 +42,7 @@ It is also the lightest way for a human to get a working API for anything — a 
 
 | Route                                  | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /__test/restore`                 | Empty every collection and put a named scenario back — `{ "scenario": "shop" }` (the default, the furnished shop; `furnished` where the tree has no shop) or `{ "scenario": "blank" }` (roles, the 13 named accounts and locales only) — then clear the outbox, empty the rate-limit counters (in memory, and in Redis when the deployment configured it), refresh the locale overlay and flush the cache. A REPLAY of the copy this process built at boot, not a rebuild: roughly 10 ms, fast enough to run once per e2e spec                                       |
+| `POST /__test/restore`                 | Empty every collection and put a named scenario back — `{ "scenario": "shop" }` (the default, the furnished shop; `furnished` where the tree has no shop) or `{ "scenario": "blank" }` (roles, the named accounts and locales only) — then clear the outbox, empty the rate-limit counters (in memory, and in Redis when the deployment configured it), refresh the locale overlay and flush the cache. A REPLAY of the copy this process built at boot, not a rebuild: roughly 10 ms, fast enough to run once per e2e spec                                          |
 | `GET /__test/scenario`                 | What is currently restored: the name, every seed account's login, and `subjects` — one row id per guarantee name (`order.paid`, `product.outOfStock`, …). The only way to address a specific order, since order ids are minted at boot rather than pinned                                                                                                                                                                                                                                                                                                            |
 | `GET /__test/clock`                    | The demo clock: `{ now, offsetMs }` — what `Date.now()` answers, and how far it is ahead of real time                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `POST /__test/clock`                   | Move the clock FORWARD: `{ "advanceMs": 3600000 }`. Never back (a negative or non-numeric value is a 400). Moves nothing else: a job that should react is triggered through its own door — the reservation sweep is `POST /inventory/reservations/sweep`. A restore puts it back to real time. Jumps beyond the refresh-token lifetime end the session, so log in again                                                                                                                                                                                              |
@@ -131,7 +131,8 @@ flowchart LR
 
 ## The named accounts
 
-Who they are, what they hold and the state they start in is `shared/scenarios/personas.yaml`; their
+Who they are, what they hold and the state they start in is `shared/scenarios/personas.yaml`, merged
+by `npm run regenerate` from `shared/scenarios/personas.root.yaml` and each module's `personas.yaml`; their
 ids live in `scenarios/accounts.ts` — outside `src/` entirely, like every other scenario file, even
 though `users` owns the record. Four of them are the owner and the ordinary customer, plus one per
 tenant role worth trying on its own.
@@ -181,7 +182,8 @@ trail records it. The persona exists so `blank` carries one too.
 
 ## The staff accounts
 
-Four more logins, each holding exactly one role. Three are shop roles; the operator holds a
+Four more logins, each holding exactly one role. Three are shop roles (the warehouse is the
+shop module's own account, in `src/modules/shop/personas.yaml`, with its id in `scenarios/shop.ts`); the operator holds a
 platform role only, with no shop membership, so it holds none of a shop's keys. Each password is
 `NODE_SEED_<NAME>_PASSWORD`.
 

@@ -58,7 +58,7 @@ describe('membership across tenants', () => {
         const south = await accessService.ensureTenant('south', 'South Shop');
 
         await seedMembership('person-1', String(north._id), 'tenant', 'admin');
-        await seedMembership('person-1', String(south._id), 'tenant', 'warehouse');
+        await seedMembership('person-1', String(south._id), 'tenant', 'editor');
 
         const held = await accessService.membershipsOf('person-1');
 
@@ -68,7 +68,7 @@ describe('membership across tenants', () => {
                 .toSorted((a, b) => a.role.localeCompare(b.role))
         ).toEqual([
             { tenantId: String(north._id), role: 'admin' },
-            { tenantId: String(south._id), role: 'warehouse' }
+            { tenantId: String(south._id), role: 'editor' }
         ]);
     });
 

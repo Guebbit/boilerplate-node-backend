@@ -15,8 +15,8 @@ import { registerAuditSink, type AuditEntry } from '@infrastructure/observabilit
 import {
     asCustomer,
     asModerator,
+    asRole,
     asSupport,
-    asWarehouse,
     callerContextAs,
     testCallerContext
 } from '@tests/callers';
@@ -223,7 +223,7 @@ describe('staff opening a return for the buyer', () => {
 
         const warehouse = await returnService.createReturn(
             { orderId, reason: 'defective' },
-            asWarehouse(),
+            asRole('warehouse'),
             callerContextAs('warehouse')
         );
         const stranger = await returnService.createReturn(
