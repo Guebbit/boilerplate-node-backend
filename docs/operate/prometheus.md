@@ -280,12 +280,12 @@ Repeat the first drill on a staging stack before go-live.
 
 See [Observability Endpoints](../reference/observability.md) for the full list. Key routes:
 
-| Route                                 | Auth                                  | Returns                                                                                   |
-| ------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `GET /observability/metrics`          | scraper bearer (`NODE_METRICS_TOKEN`) | Raw Prometheus exposition (text/plain) — scrape target                                    |
-| `GET /observability/health`           | `read:ObservabilitySnapshot`          | Full health snapshot: DB status, memory, CPU, integration flags, uptime                   |
-| `GET /observability/metrics/overview` | `read:ObservabilitySnapshot`          | KPI summary: HTTP totals, error rate, in-flight count, p50/p95 latency, business counters |
-| `GET /observability/audit`            | `read:ObservabilitySnapshot`          | Recent incidents from the persisted audit trail, newest first                             |
+| Route                                 | Auth                                  | Returns                                                                                                         |
+| ------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `GET /observability/metrics`          | scraper bearer (`NODE_METRICS_TOKEN`) | Raw Prometheus exposition (text/plain) — scrape target                                                          |
+| `GET /observability/health`           | `read:ObservabilitySnapshot`          | Full health snapshot: DB status, memory, CPU, integration flags, uptime                                         |
+| `GET /observability/metrics/overview` | `read:ObservabilitySnapshot`          | KPI summary: HTTP totals, error rate, in-flight count, p50/p95 latency, auth counters, totals other modules add |
+| `GET /observability/audit`            | `read:ObservabilitySnapshot`          | Recent incidents from the persisted audit trail, newest first                                                   |
 
 These endpoints return **curated, domain-shaped summaries** — they are the data layer for a custom frontend, not raw Prometheus query results.
 

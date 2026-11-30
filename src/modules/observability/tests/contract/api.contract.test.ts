@@ -18,7 +18,9 @@ import { connection } from '@infrastructure/runtime/database';
 import { leaseModel } from '@infrastructure/persistence/lease';
 import { currentEnvironment } from '@infrastructure/config/store';
 import { eventually } from '@tests/eventually';
-import { isDeployed } from '@tests/paths';
+import { resolveFigures } from '@kernel/registry';
+import { enabledModules } from '../../../../modules';
+import { setFigures } from '../../services/figures';
 
 setupTestDb();
 
@@ -175,14 +177,57 @@ describe('GET /observability/metrics/overview', () => {
 
         expect(typeof response.body.http.totalRequests).toBe('number');
         /**
-         * `auth.*` and `business.*` are the rows read out of counters `account`, `cart` and
-         * `orders` own. In this suite nothing has checked out, so `checkoutSuccess` is a zero the
-         * overview REPORTS rather than a key it omits — the difference between a dashboard that
-         * survives a deleted module and one that 500s on it.
+         * `auth.*` is read out of counters `account` owns, by name. This suite has signed in, so
+         * `loginSuccess` is a real count, not the zero an unread counter would give.
          */
         expect(response.body.auth.loginSuccess).toBeGreaterThan(0);
-        // With no shop module the `business` block is left out, since nothing registered its counters.
-        expect(response.body.business?.checkoutSuccess).toBe(isDeployed('cart') ? 0 : undefined);
+    });
+
+    describe('the totals other modules add', () => {
+        /** Every module in this build declares its own, so the answer is whatever they declare. */
+        const declared = Object.keys(resolveFigures(enabledModules));
+
+        afterEach(() => setFigures(resolveFigures(enabledModules)));
+
+        it('answers each declared figure, in order, and no `business` block', async () => {
+            const { bearer } = await authenticateAs('admin');
+
+            const response = await api()
+                .get('/observability/metrics/overview')
+                .set('Authorization', bearer);
+
+            expect(response.status).toBe(200);
+            expect(response.body).not.toHaveProperty('business');
+            // No module adds a total: the member is absent, never `[]`.
+            const answered = response.body.figures as { key: string; value?: number }[] | undefined;
+            expect(answered?.map(({ key }) => key)).toEqual(
+                declared.length > 0 ? declared : undefined
+            );
+            for (const figure of answered ?? []) expect(typeof figure.value).toBe('number');
+        });
+
+        it('answers a figure that cannot be read as its key alone, and keeps answering', async () => {
+            setFigures(
+                resolveFigures([
+                    {
+                        name: 'broken',
+                        figures: {
+                            total: () => Promise.reject(new Error('mongod killed the query'))
+                        },
+                        personalData: 'none'
+                    }
+                ])
+            );
+            const { bearer } = await authenticateAs('admin');
+
+            const response = await api()
+                .get('/observability/metrics/overview')
+                .set('Authorization', bearer);
+
+            expect(response.status).toBe(200);
+            expect(response.body.figures).toEqual([{ key: 'broken.total' }]);
+            expect(typeof response.body.http.totalRequests).toBe('number');
+        });
     });
 });
 

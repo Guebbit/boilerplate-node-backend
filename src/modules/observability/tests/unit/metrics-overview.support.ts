@@ -1,6 +1,6 @@
 /**
  * @module
- * What the metrics-overview suites share: reading a counter by name, and running the controller.
+ * What the metrics-overview suite uses: reading a counter by name, and running the controller.
  * The suite that imports this mocks `@infrastructure/http/response` itself — `jest.mock` is
  * per test file and hoists there.
  */
@@ -14,8 +14,6 @@ import { metricsRegistry } from '@infrastructure/observability/metrics-registry'
 export interface Overview {
     /** The sign-in counters. */
     auth: { loginSuccess: number; loginFailure: number; signupSuccess: number };
-    /** The shop counters; absent when no shop module is mounted. */
-    business?: { checkoutSuccess: number; ordersCreated: number };
     /** The query counters. */
     database: { queriesTotal: number; errorsTotal: number };
 }

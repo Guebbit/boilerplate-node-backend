@@ -2,7 +2,7 @@
  * @module
  * `GET /observability/metrics/overview` — that the domain rows carry real numbers. The controller
  * resolves each counter by metric NAME off the shared prom registry rather than importing
- * `account`/`cart`/`orders` directly, so a renamed metric or an unregistered module both silently
+ * `account` directly, so a renamed metric or an unregistered module both silently
  * degrade to zero and nothing else would notice. Hence one test per wired row, incrementing the
  * real counter; the absent-counter path is asserted too, since that's what a deleted module leaves.
  */
@@ -63,25 +63,18 @@ describe('observability metrics overview', () => {
         expect(after.database.errorsTotal).toBe(before.database.errorsTotal + 1);
     });
 
-    it('leaves the business block out when no shop module registered a metric', async () => {
+    it('reads a counter whose module registered none as zero, without throwing', async () => {
         /**
-         * A core-only build: every counter behind the block is gone, so zeros would claim
-         * figures nobody is measuring. `business` is optional in `openapi.yaml` for this case.
+         * A build without `account` registers no sign-in counter. An absent counter
+         * is a normal state: the row reads zero and the call still answers.
          */
-        const names = [
-            'cart_checkout_total',
-            'order_created_total',
-            'products_low_stock_total',
-            'inventory_reserved_units_total'
-        ];
-        const removed = names.flatMap((name) => metricsRegistry.getSingleMetric(name) ?? []);
-        for (const name of names) metricsRegistry.removeSingleMetric(name);
+        const removed = metricsRegistry.getSingleMetric('auth_signup_total');
+        metricsRegistry.removeSingleMetric('auth_signup_total');
 
         const after = await runOverview();
-        expect(after).not.toHaveProperty('business');
-        expect(after.auth).toBeDefined();
+        expect(after.auth.signupSuccess).toBe(0);
 
-        // Put them back: the registry is process-global and later suites read the same instance.
-        for (const metric of removed) metricsRegistry.registerMetric(metric);
+        // Put it back: the registry is process-global and later suites read the same instance.
+        if (removed) metricsRegistry.registerMetric(removed);
     });
 });

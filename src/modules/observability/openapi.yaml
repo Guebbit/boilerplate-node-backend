@@ -116,7 +116,8 @@ paths:
             summary: Metrics overview (JSON)
             description: |
                 Key operational metrics derived from Prometheus counters/histograms,
-                returned as structured JSON for dashboard KPI cards and charts.
+                returned as structured JSON for dashboard KPI cards and charts, plus the
+                totals other modules add.
                 Requires the operator role (`read:ObservabilitySnapshot`).
             operationId: getObservabilityMetricsOverview
             security:
@@ -369,6 +370,24 @@ components:
                 p50: { type: number, description: Median latency in ms }
                 p95: { type: number, description: 95th-percentile latency in ms }
 
+        ObservabilityFigure:
+            type: object
+            additionalProperties: false
+            required: [key]
+            description: One total a module adds to the overview, read when the page asks for it.
+            properties:
+                key:
+                    type: string
+                    description: >-
+                        `<module>.<name>`, for example `users.total`; unique in the list. Never a closed
+                        list: a client labels the keys it knows and shows the others as they are.
+                value:
+                    type: integer
+                    minimum: 0
+                    description: >-
+                        The total. Absent when it could not be read this time, which the server
+                        logged. Absent is not zero.
+
         ObservabilityMetricsSummary:
             type: object
             additionalProperties: false
@@ -395,25 +414,12 @@ components:
                         loginSuccess: { type: integer, minimum: 0 }
                         loginFailure: { type: integer, minimum: 0 }
                         signupSuccess: { type: integer, minimum: 0 }
-                # The shop's KPI block. Absent in a build with none of the modules that own these
-                # counters (`cart`, `orders`, `inventory`): a core-only deployment has no
-                # business figures to report, and a block of zeros would claim otherwise.
-                business:
-                    type: object
-                    additionalProperties: false
-                    properties:
-                        checkoutSuccess: { type: integer, minimum: 0 }
-                        ordersCreated: { type: integer, minimum: 0 }
-                        # Products whose AVAILABLE units are at or under NODE_LOW_STOCK_THRESHOLD,
-                        # recounted at read time. Availability rather than units on hand: a
-                        # product with forty units all reserved is out of stock to every customer
-                        # looking at it. Zero in builds without the inventory module.
-                        lowStockProducts: { type: integer, minimum: 0 }
-                        # Units held by open reservations across the catalogue. A steadily
-                        # climbing figure against flat sales means holds are being opened and
-                        # never resolved — abandoned checkouts the sweep is not reaching, or a
-                        # payment integration that has stopped confirming.
-                        reservedUnits: { type: integer, minimum: 0 }
+                figures:
+                    type: array
+                    description: >-
+                        Totals other modules add to this page, in the order they are registered.
+                        Absent when no module adds one.
+                    items: { $ref: '#/components/schemas/ObservabilityFigure' }
                 database:
                     type: object
                     additionalProperties: false

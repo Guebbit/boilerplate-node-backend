@@ -259,6 +259,10 @@ each row. That is API composition, not a join: this module never asks `products`
 and `products` never asks this module to look inside `stocklevels`. Each side stays the only door
 onto its own collection, at the cost of two calls instead of one aggregation.
 
+The same two numbers the gauges export reach the observability overview as `inventory.lowStock` and
+`inventory.unitsReserved`: this module declares them in its manifest, and the overview imports
+nothing of it. See [What other modules add to the overview](./observability.md#overview-figures).
+
 ## Read next
 
 - [Reservations](./inventory-reservations.md) — the lifecycle and the sweep, in detail

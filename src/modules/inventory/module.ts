@@ -21,6 +21,8 @@ import { router } from './routes';
 import { availabilityRouter } from './availability-routes';
 import { openLevel, removeLevel } from './services/levels';
 import { forgetAvailability } from './services/availability';
+import { inventoryService } from './services';
+import { stockLevelRepository } from './repository';
 // Registers the two domain gauges with the metrics registry at module load.
 import './metrics';
 import { inventoryConfig } from './config';
@@ -40,6 +42,14 @@ export default {
         { basePath: '/products', routes: availabilityRouter }
     ],
     jobs: inventoryJobs,
+    /**
+     * The same two numbers the gauges export, as totals on the observability overview: products
+     * low on stock (public products, preorders out) and units held by open reservations.
+     */
+    figures: {
+        lowStock: inventoryService.lowStockCount,
+        unitsReserved: stockLevelRepository.sumReserved
+    },
     config: [inventoryConfig.slice],
     /**
      * `products` cannot call this module back (it already imports `products`, and the graph must

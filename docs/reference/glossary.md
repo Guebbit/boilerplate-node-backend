@@ -157,12 +157,12 @@ idea has the rest.
 
 ## `observability`
 
-| Term         | What it means here                                                                                    |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| **Health**   | Whether the process can serve. A liveness answer, not a correctness one.                              |
-| **Overview** | The numbers a human reads. Assembled from `infrastructure/observability`, owned by nobody.            |
-| **Stream**   | The live SSE feed of those numbers. Cookie-authenticated, because an EventSource cannot set a header. |
-| **Scrape**   | The Prometheus endpoint. Static credential, because the caller is a machine with no session.          |
+| Term         | What it means here                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Health**   | Whether the process can serve. A liveness answer, not a correctness one.                                                                    |
+| **Overview** | The numbers a human reads. The counters are assembled from `infrastructure/observability`, owned by nobody; each total is its module's own. |
+| **Stream**   | The live SSE feed of those numbers. Cookie-authenticated, because an EventSource cannot set a header.                                       |
+| **Scrape**   | The Prometheus endpoint. Static credential, because the caller is a machine with no session.                                                |
 
 ## `orders`
 

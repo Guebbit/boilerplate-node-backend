@@ -114,6 +114,10 @@ list is checked on every regenerate, so it is never repeated by hand here.
 One collection, two services over it: `/users` (admin) and `/account` (signup, login, reset) both
 write through a service, never the collection directly (`userService`, and `accountUserService` for `account`).
 
+One read leaves the module for a page: `users.total`, the live accounts (not soft-deleted) the observability overview shows,
+declared in the manifest and counted here. `deletedAt` is not indexed, so it scans the collection, only when that page is opened.
+See [What other modules add to the overview](./observability.md#overview-figures).
+
 `PUT /users/{id}` replaces the record (a field left out reverts to its default); `PATCH /users/{id}`
 merges (a field left out keeps its current value). Neither carries the role: that has its own door
 ([The role door](#the-role-door)). The same replace/merge split

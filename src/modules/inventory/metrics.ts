@@ -1,10 +1,9 @@
 /**
  * @module
  * Domain gauges this module owns — see `modules/account/metrics.ts` for why they live in the
- * module rather than in `infrastructure`, and how the overview endpoint reads them without
- * importing here. Each is bound to an unused underscore-prefixed variable, the same way
- * `metrics-registry.ts`'s two process gauges do it: registering themselves is the constructor's
- * whole job, and nothing reads the handles.
+ * module rather than in `infrastructure`. Each is bound to an unused underscore-prefixed variable,
+ * the same way `metrics-registry.ts`'s two process gauges do it: registering themselves is the
+ * constructor's whole job, and nothing reads the handles.
  *
  * @see docs/modules/inventory.md#the-pipeline
  */

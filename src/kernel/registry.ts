@@ -533,6 +533,16 @@ export interface AppModule {
     accountView?: (userId: string) => Promise<Partial<AccountView>>;
 
     /**
+     * The totals this module adds to the observability overview, keyed by the figure's own name:
+     * the answer shows it as `<module>.<name>`, see {@link resolveFigures}. Each reads a whole-number
+     * total, never one person's data, from the database on every call. A rejection costs that one
+     * figure, not the answer. Most modules add none.
+     *
+     * @see docs/modules/observability.md#overview-figures
+     */
+    figures?: Readonly<Record<string, () => Promise<number>>>;
+
+    /**
      * The staff reads this module records (`admin.<resource>.viewed`), each with why staff open the
      * record, in words a data subject can read. `audit-logs` collects them: they are the actions
      * that count as a consultation in a person's data export, and the "purpose" it shows. A module
@@ -829,6 +839,28 @@ export const resolveAccountViews = (
     appModules: readonly AppModule[]
 ): readonly NonNullable<AppModule['accountView']>[] =>
     appModules.flatMap((appModule) => (appModule.accountView ? [appModule.accountView] : []));
+
+/**
+ * Every enabled module's {@link AppModule.figures}, merged into one lookup keyed
+ * `<module>.<name>`: the prefix holds by construction, so two modules may use the same short name.
+ *
+ * `observability`'s `onRegistered` builds this once every module is known, the same pattern
+ * {@link resolveAccountViews} follows, so it imports no sibling to read their totals.
+ *
+ * @param appModules - the enabled module list
+ * @throws {Error} when one module name repeats a figure, through two manifests of that name
+ */
+export const resolveFigures = (
+    appModules: readonly AppModule[]
+): Readonly<Record<string, () => Promise<number>>> =>
+    uniqueEntries(
+        appModules.flatMap((appModule) =>
+            Object.entries(appModule.figures ?? {}).map(
+                ([key, read]): [string, () => Promise<number>] => [`${appModule.name}.${key}`, read]
+            )
+        ),
+        'overview figure'
+    );
 
 /**
  * Every registered module's {@link PersonalDataSection.erase}, flattened — a section with

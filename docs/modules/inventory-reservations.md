@@ -240,6 +240,10 @@ populations**:
 The two numbers will not match, and should not. Sharing the threshold while differing on the
 population is the intended arrangement.
 
+The observability overview's `inventory.lowStock` is the gauge's own population (the same
+`lowStockCount`), and `inventory.unitsReserved` is the other gauge's `sumReserved`: see
+[What other modules add to the overview](./observability.md#overview-figures).
+
 Both settings are read through their slice on every call rather than captured at import, and the
 slice parses the environment once per process: a changed variable takes effect on restart.
 

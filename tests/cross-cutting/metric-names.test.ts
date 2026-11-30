@@ -4,7 +4,7 @@
  *
  * Declared:   in a module's `metrics.ts`, registered on the shared registry.
  * Named by:   `observability/controllers/get-observability-metrics-overview.ts`, which reads
- *             seven by STRING (it may not import a domain), and Prometheus, Grafana and every
+ *             three by STRING (it may not import a domain), and Prometheus, Grafana and every
  *             alert, which live outside this repo and cannot be refactored with it.
  * Failure:    a rename compiles, lints and passes every unit test. `getSingleMetric` answers
  *             `undefined`, the overview reports the counter as absent (a shape it handles on
@@ -86,14 +86,6 @@ const namesReadByLiteral = (): string[] =>
         )
     ].map(([, name]) => name);
 
-/** The names the controller treats as optional, read from its `SHOP_METRIC_NAMES` literal. */
-const shopMetricNames = (): string[] => {
-    const block = /SHOP_METRIC_NAMES = \[([^\]]*)\]/.exec(
-        withoutComments(readFileSync(OVERVIEW_CONTROLLER, 'utf8'))
-    );
-    return [...(block?.[1] ?? '').matchAll(/'([^']+)'/g)].map(([, name]) => name);
-};
-
 describe('metric names', () => {
     it('finds the metrics and the readers it means to check', () => {
         /**
@@ -101,9 +93,8 @@ describe('metric names', () => {
          * sweep over an empty list, which passes and proves nothing.
          */
         expect(metricFiles().length).toBeGreaterThanOrEqual(3);
-        expect(shopMetricNames().length).toBeGreaterThan(0);
         expect(declarations().length).toBeGreaterThanOrEqual(12);
-        expect(namesReadByLiteral().length).toBeGreaterThanOrEqual(5);
+        expect(namesReadByLiteral().length).toBeGreaterThanOrEqual(3);
     });
 
     it('resolves every name the overview endpoint reads by string', () => {
@@ -113,16 +104,8 @@ describe('metric names', () => {
          * anyone reading its output.
          */
         const declared = new Set(declarations().map(({ name }) => name));
-        /**
-         * The controller's own `SHOP_METRIC_NAMES` are optional as a group: with no shop module
-         * deployed none of them is declared, and the `business` block is left out. If ANY is
-         * declared, all must be.
-         */
-        const shopNames = shopMetricNames();
-        const shopDeployed = shopNames.some((name) => declared.has(name));
         const unresolved = namesReadByLiteral()
             .filter((name) => !declared.has(name))
-            .filter((name) => shopDeployed || !shopNames.includes(name))
             .map(
                 (name) =>
                     `${name} — read by get-observability-metrics-overview.ts, declared by no module`
