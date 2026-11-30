@@ -1,6 +1,6 @@
 /**
  * @module
- * The `shop` scenario: the `furnished` starting rows (the access model and every `shopModules`
+ * The `shop` scenario: the `furnished` starting rows (the access model and every `moduleFixtures`
  * fixture), then the order book `flows/shop-history.ts` lives through. Discovered by `npm run regenerate`
  * (`scenarios/scenarios.generated.ts`), so the strip deletes this file rather than editing the
  * registry that lists it.

@@ -104,7 +104,7 @@ export const enabledModuleDirectories = (kind: 'locales' | 'templates'): string[
 /**
  * Every name a module in this build can carry — what a module table may key itself on instead of
  * `string`, so naming one this build does not mount is a compile error rather than a test that has
- * to run first (`scenarios/index.ts`'s `shopModules`).
+ * to run first (`scenarios/index.ts`'s `moduleFixtures`).
  *
  * Hand-listed rather than read off {@link enabledModules}: `AppModule.name` is `string`, and a
  * plain object literal widens a literal property to its declared field type regardless — there is

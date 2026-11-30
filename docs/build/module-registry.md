@@ -67,11 +67,11 @@ and writing a `## Libraries` section on the module's own page; removing the modu
 library from `package.json` in the same change, once nothing else has started importing it. See
 [Libraries a module owns](../understand/modules.md#libraries-a-module-owns).
 
-A module's demo records live in `scenarios/<name>.ts`, which exports a `shopModule`.
-`npm run regenerate` discovers those files into `scenarios/shop-modules.generated.ts`, so
+A module's demo records live in `scenarios/<name>.ts`, which exports a `moduleFixture`.
+`npm run regenerate` discovers those files into `scenarios/module-fixtures.generated.ts`, so
 there is no hand-kept list of these four: a module need not have demo data at all, and deleting the
-file removes its entry. A `shopModules` key naming a module `enabledModules` does not mount is a
-compile error (`ShopModulesAreMounted` in `scenarios/check.ts`). What the API
+file removes its entry. A `moduleFixtures` key naming a module `enabledModules` does not mount is a
+compile error (`ModuleFixturesAreMounted` in `scenarios/check.ts`). What the API
 actually answers for a seeded row is not published anywhere; it is checked directly, against a
 real database, by `tests/integration/scenarios/shop.test.ts`.
 

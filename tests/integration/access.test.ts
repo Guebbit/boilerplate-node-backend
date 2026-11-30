@@ -24,13 +24,13 @@ import {
 } from '@scenarios/accounts';
 import { seedAccessModel } from '@scenarios/access-model';
 import { userRepository } from '@modules/users/tests/factories';
-import { shopModules } from '@scenarios/index';
+import { moduleFixtures } from '@scenarios/index';
 import { asStub } from '@tests/stub';
 
 setupTestDb();
 
 /** The user rows the last case compares against — seeded only where it needs them. */
-const seedUsers = () => shopModules.users.seed();
+const seedUsers = () => moduleFixtures.users.seed();
 
 describe('the seeded model', () => {
     it('places the demo accounts, and gives root both jobs', async () => {

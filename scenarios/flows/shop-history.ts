@@ -18,7 +18,7 @@ import { seedCredentials } from '@scenarios/accounts';
 import { SEED_PRODUCT_IDS } from '../product-ids';
 import { fillerProductId, openingStockFor, productFixtures } from '../products';
 import { SEED_CUSTOMER_EMAILS, SEED_CUSTOMER_IDS } from '../users';
-import { historyEdits } from '../shop-modules';
+import { historyEdits } from '../module-fixtures';
 import { withdrawalPeriodDays } from '@modules/orders/services';
 import { PLAIN_PASSWORD } from '@modules/users/factories';
 import { signIn, type Caller } from './client';
@@ -279,7 +279,7 @@ const driveCatalogEdits = async (owner: Caller): Promise<void> => {
     });
 
     /**
-     * Each module that owns a piece of the story contributes its own edit (`shop-modules.ts`'s
+     * Each module that owns a piece of the story contributes its own edit (`module-fixtures.ts`'s
      * `driveHistoryEdit`), so deleting a module removes its step along with everything else it
      * owns, instead of leaving a call here for the flow to 404 on.
      */

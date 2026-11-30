@@ -315,7 +315,7 @@ const namedProducts = [
     }),
     /**
      * The last-unit one — opens with a single unit on the shelf (see {@link OPENING_STOCK}) and
-     * belongs to no seeded order, so one checkout holds it and a second shopper is refused.
+     * belongs to no seeded order, so one checkout holds it and a second customer is refused.
      */
     makeProduct({
         id: SEED_PRODUCT_IDS.bowlLowStock,
@@ -474,7 +474,7 @@ const writeSeedTranslations = (productId: string): Promise<void> => {
 };
 
 /**
- * Seed this collection. Collected into `shopModules` (`./shop-modules`); run by the furnished seed (also behind `shop`).
+ * Seed this collection. Collected into `moduleFixtures` (`./module-fixtures`); run by the furnished seed (also behind `shop`).
  *
  * Writes:   twice per row: {@link insertIfAbsent} for the product document (its `title`/`description`
  *           are the default language), then {@link writeSeedTranslations} for its `translations`
@@ -503,8 +503,8 @@ const seedProductsCollection = (): Promise<SeedOutcome[]> =>
 
 /**
  * This module's entry in the `shop` fixture table. Picked up by `npm run regenerate`
- * (`scenarios/shop-modules.generated.ts`), so deleting this file deletes the entry.
+ * (`scenarios/module-fixtures.generated.ts`), so deleting this file deletes the entry.
  * Waits for `locales`: a product write goes through `planTranslations`/`writeTranslations`, which needs every
  * language the write names (`it`) to already exist as a registered row (`@modules/locales/services/translations.ts`'s `planSlot`).
  */
-export const shopModule = { seed: seedProductsCollection, after: ['locales'] };
+export const moduleFixture = { seed: seedProductsCollection, after: ['locales'] };

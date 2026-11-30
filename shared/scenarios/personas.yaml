@@ -139,10 +139,10 @@ accounts:
                 pendingEmail: null,
                 analyticsConsent: false
             }
-    secondShopper:
-        email: second-shopper@example.com
-        username: second-shopper
-        defaultPassword: Demo-SecondShopper1!
+    secondUser:
+        email: second-user@example.com
+        username: second-user
+        defaultPassword: Demo-SecondUser1!
         memberships: []
         state:
             {

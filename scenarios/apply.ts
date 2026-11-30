@@ -133,7 +133,7 @@ async function seed() {
      * `buildScenario` owns the whole scenario — the access model, every module's rows, the flow
      * run against `app`, and the backdating pass after it. This runner names no scenario
      * internals: it only calls whatever the registry maps the name to.
-     * `tests/cross-cutting/scenario-fixtures.test.ts` refuses a `shopModules` entry left behind
+     * `tests/cross-cutting/scenario-fixtures.test.ts` refuses a `moduleFixtures` entry left behind
      * after the module it names is deleted.
      */
     const subjects = await buildScenario(scenarioName, app);

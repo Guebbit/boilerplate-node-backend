@@ -2,7 +2,7 @@
  * @module
  * The scenario registries, generated from the file tree instead of listed by hand.
  *
- * Owns:    `scenarios/shop-modules.generated.ts`, `scenarios/scenarios.generated.ts`,
+ * Owns:    `scenarios/module-fixtures.generated.ts`, `scenarios/scenarios.generated.ts`,
  *          `scenarios/support/doubles/modules.generated.ts`, `scenarios/support/doubles/development.generated.ts`
  *          and `scenarios/support/doubles/levers.generated.ts`.
  * Reads:   the file names and one `export const` line per file — never its body.
@@ -13,7 +13,7 @@
  *
  * | file                                         | export                    | collected as            |
  * | -------------------------------------------- | ------------------------- | ----------------------- |
- * | `scenarios/<module>.ts`                      | `shopModule`              | `shopModuleFixtures`    |
+ * | `scenarios/<module>.ts`                      | `moduleFixture`              | `moduleFixtureTable`    |
  * | `scenarios/<name>.scenario.ts`               | `scenario`                | `scenarioFixtures`      |
  * | `scenarios/support/doubles/<module>/register.ts` | `registerDouble`      | `registerModuleDoubles` |
  * | `scenarios/support/doubles/<module>/development.ts` | `registerDevelopmentDouble` | `registerModuleDevelopmentDoubles` |
@@ -35,7 +35,7 @@ export interface GeneratedFile {
 }
 
 /** The registry of per-module shop fixtures, relative to the repo root. */
-export const FIXTURE_REGISTRY = 'scenarios/shop-modules.generated.ts';
+export const FIXTURE_REGISTRY = 'scenarios/module-fixtures.generated.ts';
 
 /** The registry of named scenarios, relative to the repo root. Apart from the fixtures: a scenario reads them. */
 export const SCENARIO_REGISTRY = 'scenarios/scenarios.generated.ts';
@@ -129,18 +129,18 @@ const renderCollection = (
 });
 
 /**
- * The fixture registry: every module's `shopModule`.
+ * The fixture registry: every module's `moduleFixture`.
  * @param repoRoot - the checkout to read
  */
 const renderFixtureRegistry = (repoRoot: string): string => {
     const scenarios = path.join(repoRoot, 'scenarios');
     const modules = namesIn(scenarios, /^(?!.*\.scenario)([\w-]+)\.ts$/)
-        .filter((name) => declares(path.join(scenarios, `${name}.ts`), 'shopModule'))
-        .map((name) => ({ name, from: `./${name}`, exported: 'shopModule' }));
+        .filter((name) => declares(path.join(scenarios, `${name}.ts`), 'moduleFixture'))
+        .map((name) => ({ name, from: `./${name}`, exported: 'moduleFixture' }));
     const fixtures = renderCollection(
         modules,
-        'shopModuleFixtures',
-        "Each module's `shop` fixtures, by module name — `scenarios/shop-modules.ts` types and reads them."
+        'moduleFixtureTable',
+        "Each module's `shop` fixtures, by module name — `scenarios/module-fixtures.ts` types and reads them."
     );
     return [HEADER, fixtures.imports.join('\n'), '', fixtures.declaration, ''].join('\n');
 };

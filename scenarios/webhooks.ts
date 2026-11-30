@@ -1,6 +1,6 @@
 /**
  * @module
- * The webhooks module's slice of the demo dataset: the one `shopModules` entry that seeds nothing
+ * The webhooks module's slice of the demo dataset: the one `moduleFixtures` entry that seeds nothing
  * by default.
  *
  * Fixture:  a demo subscription pointing at the sink (`webhook-tester` behind
@@ -49,7 +49,7 @@ const WEBHOOK_DEMO_SECRET_ID = '7f3b8e21-4a6d-4c9f-9e12-3d5a7b8c9f01';
 const WEBHOOK_DEMO_SECRET = 'whsec_ZGVtby13ZWJob29rLXNlY3JldC1kby1ub3QtdXNlLWluLXByb2R1Y3Rpb24=';
 
 /**
- * Seed the scenario's webhook subscription. Collected into `shopModules` (`./shop-modules`); run by
+ * Seed the scenario's webhook subscription. Collected into `moduleFixtures` (`./module-fixtures`); run by
  * the furnished seed (also behind `shop`).
  *
  * Seeds nothing when `NODE_WEBHOOK_DEMO_SINK_URL` is unset, the default.
@@ -82,6 +82,6 @@ export const seedWebhooksCollection = (): Promise<SeedOutcome[]> => {
 
 /**
  * This module's entry in the `shop` fixture table. Picked up by `npm run regenerate`
- * (`scenarios/shop-modules.generated.ts`), so deleting this file deletes the entry.
+ * (`scenarios/module-fixtures.generated.ts`), so deleting this file deletes the entry.
  */
-export const shopModule = { seed: seedWebhooksCollection };
+export const moduleFixture = { seed: seedWebhooksCollection };

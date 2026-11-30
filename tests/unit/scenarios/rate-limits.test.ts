@@ -25,6 +25,16 @@ describe('the live entry rate limits', () => {
         }
     );
 
+    it('raises every declared budget but the challenge guess limit', () => {
+        expect(
+            Object.keys(SCRIPTED_RATE_LIMITS)
+                .filter((name) => name !== 'NODE_RATE_LIMIT_REDIS_URL')
+                .toSorted()
+        ).toEqual(
+            [...realBudgetVariables].filter((name) => name !== 'NODE_MFA_CHALLENGE_MAX').toSorted()
+        );
+    });
+
     it('raises every other scripted budget, and leaves the excluded ones alone', () => {
         const expected = Object.keys(SCRIPTED_RATE_LIMITS).filter(
             (name) => name !== 'NODE_RATE_LIMIT_REDIS_URL' && !LIVE_SPEC_BUDGETS.includes(name)

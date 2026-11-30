@@ -162,7 +162,7 @@ export const enabledModules: AppModule[] = [account, auditLogs, cart /* … */, 
 export type ModuleName = 'account' | 'audit-logs' | 'cart' /* … */ | 'tasks';
 ```
 
-The third edit is the `ModuleName` member: a table keyed on `ModuleName` (`scenarios/shop-modules.ts`)
+The third edit is the `ModuleName` member: a table keyed on `ModuleName` (`scenarios/module-fixtures.ts`)
 refuses a name no module carries, so a module left out of the union is a false type error later.
 Keep the array and the union alphabetical. Order only decides route-mounting sequence, which is irrelevant for
 distinct base paths, so alphabetical keeps diffs boring.
@@ -179,7 +179,7 @@ it only chooses where the paths sit; without one the module is appended alphabet
 goes for `MODULE_ASYNC_ORDER` if you wrote a top-level `asyncapi.yaml` (not `asyncapi.internal.yaml`
 — see below). An `analytics.ts` needs no entry anywhere — the name is swept off disk. A
 `scenarios/<name>.ts`, if the domain has demo data, is found by `npm run regenerate`, which
-writes `scenarios/shop-modules.generated.ts` — the rows themselves are produced by seeding the
+writes `scenarios/module-fixtures.generated.ts` — the rows themselves are produced by seeding the
 catalogue and driving the real endpoints at boot, not assembled from a committed list.
 
 Whether the channels reach a browser is a naming choice, not a registry entry: `asyncapi.yaml` IS

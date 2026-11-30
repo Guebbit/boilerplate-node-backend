@@ -256,7 +256,7 @@ Some of these rules are relational — what a file may import depends on which m
 | A controller reading the caller on a route that does not guarantee one                | `authenticated-controllers.test.ts`                                                                                                             |
 | Every committed bundle is structurally correct — no dangling path, channel or gap     | `contract-bundles.test.ts`                                                                                                                      |
 | Every mounted route is in the spec, and every spec operation is mounted               | `route-spec-parity.test.ts`                                                                                                                     |
-| No `shopModules` entry names a module `enabledModules` does not mount                 | `ShopModulesAreMounted`, a compile-time check in `scenarios/check.ts` (against `ModuleName`)                                                    |
+| No `moduleFixtures` entry names a module `enabledModules` does not mount              | `ModuleFixturesAreMounted`, a compile-time check in `scenarios/check.ts` (against `ModuleName`)                                                 |
 
 Each of these was verified by deliberately breaking it and watching it fail. A guard nobody has seen
 fire is a comment. Several rows are ESLint rules, dependency-cruiser rules or a `tsc` check, not

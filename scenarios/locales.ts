@@ -221,7 +221,7 @@ export const localeEntryFixtures = LOCALE_ENTRIES.map(([id, locale, app, key, va
 );
 
 /**
- * Seed both collections. Collected into `shopModules` (`./shop-modules`); run by the furnished seed (also behind `shop`).
+ * Seed both collections. Collected into `moduleFixtures` (`./module-fixtures`); run by the furnished seed (also behind `shop`).
  * Languages first: an entry names its language by tag, and landing entries before
  * their language would publish a dictionary the manifest doesn't list.
  */
@@ -240,7 +240,7 @@ const seedLocalesCollection = async (): Promise<SeedOutcome[]> => {
  * The one demo-history step this module contributes: an operator overriding a dictionary entry
  * that already has a deployed translation, so the audit trail shows a wording edit alongside the
  * price edit `flows/shop-history.ts`'s own `driveCatalogEdits` makes. Declared here, wired into
- * `shopModules.locales.driveHistoryEdit` (`./shop-modules`), and CALLED from there rather than
+ * `moduleFixtures.locales.driveHistoryEdit` (`./module-fixtures`), and CALLED from there rather than
  * hardcoded into the flow — deleting this module removes the step along with everything else it
  * owns, instead of leaving a dangling `/locales` call for the flow to 404 on.
  *
@@ -261,10 +261,10 @@ const driveLocaleEntryEdit = (owner: Caller): Promise<void> =>
 
 /**
  * This module's entry in the `shop` fixture table. Picked up by `npm run regenerate`
- * (`scenarios/shop-modules.generated.ts`), so deleting this file deletes the entry.
+ * (`scenarios/module-fixtures.generated.ts`), so deleting this file deletes the entry.
  * `blank` seeds it too (`baseline`): a spec that creates its own product still needs the fallback language active.
  */
-export const shopModule = {
+export const moduleFixture = {
     seed: seedLocalesCollection,
     baseline: true,
     driveHistoryEdit: driveLocaleEntryEdit

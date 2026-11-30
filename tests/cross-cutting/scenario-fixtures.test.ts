@@ -12,7 +12,7 @@
  * | `(locale, app, key)` is unique          | `localeEntries_locale_app_key`, a unique index  |
  * | published credentials match the accounts  | `tests/unit/scenarios/accounts.test.ts`            |
  * | a product has its fallback-locale row      | `planTranslations` refuses to write one without it |
- * | no shop module names an unmounted domain   | TypeScript — `shopModules`' key type, `ModuleName` |
+ * | no shop module names an unmounted domain   | TypeScript — `moduleFixtures`' key type, `ModuleName` |
  *
  * Deliberately NOT here: any assertion counting fixtures ("exactly one soft-deleted product", "at
  * least one deeply nested key"). A census records a choice someone made rather than a rule the data

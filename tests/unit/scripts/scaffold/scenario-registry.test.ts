@@ -34,8 +34,8 @@ const rendered = (file: string): Promise<string> =>
 
 beforeEach(() => {
     root = mkdtempSync(path.join(os.tmpdir(), 'scenario-registry-'));
-    write('scenarios/products.ts', 'export const shopModule = { seed: () => [] };\n');
-    write('scenarios/api-keys.ts', 'export const shopModule = { seed: () => [] };\n');
+    write('scenarios/products.ts', 'export const moduleFixture = { seed: () => [] };\n');
+    write('scenarios/api-keys.ts', 'export const moduleFixture = { seed: () => [] };\n');
     write('scenarios/accounts.ts', 'export const SEED = 1;\n');
     write('scenarios/shop.scenario.ts', 'export const scenario = { seed: () => [] };\n');
     write(
@@ -54,11 +54,11 @@ afterEach(() => {
 });
 
 describe('scenario registries', () => {
-    it('collects a fixture file by its `shopModule` export and ignores every other file', async () => {
+    it('collects a fixture file by its `moduleFixture` export and ignores every other file', async () => {
         const text = await rendered(FIXTURE_REGISTRY);
 
-        expect(text).toContain("import { shopModule as products } from './products';");
-        expect(text).toContain("import { shopModule as apiKeys } from './api-keys';");
+        expect(text).toContain("import { moduleFixture as products } from './products';");
+        expect(text).toContain("import { moduleFixture as apiKeys } from './api-keys';");
         expect(text).toContain("'api-keys': apiKeys");
         expect(text).not.toContain('accounts');
         expect(text).not.toContain('scenario as products');

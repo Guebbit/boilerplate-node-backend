@@ -5,12 +5,12 @@
  * every order the flow runner places for that customer freezes a copy of as its `shippingAddress`
  * (and `billingAddress`) — which is what makes "an order remembers where it was sent" checkable
  * against a book that can still change. Staff and administrators do not shop, so no staff persona
- * keeps an address for checkout; the second-shopper persona does — the buyer a two-shoppers
+ * keeps an address for checkout; the second-user persona does — the buyer a two-shoppers
  * journey needs once no staff persona can stand in for one.
  */
 
 import { Types } from 'mongoose';
-import { SEED_ADMIN_ID, SEED_SECOND_SHOPPER_ID, SEED_USER_ID } from '@scenarios/accounts';
+import { SEED_ADMIN_ID, SEED_SECOND_USER_ID, SEED_USER_ID } from '@scenarios/accounts';
 import { type SeedOutcome, insertIfAbsentForOwner } from '@scenarios/seed';
 import { makeAddressBook } from '@modules/addresses/factories';
 import { addressBookRepository } from '@modules/addresses/repository';
@@ -78,7 +78,7 @@ const addressBookFixtures = [
         ]
     }),
     makeAddressBook({
-        userId: SEED_SECOND_SHOPPER_ID,
+        userId: SEED_SECOND_USER_ID,
         items: [
             {
                 id: new Types.ObjectId().toHexString(),
@@ -95,7 +95,7 @@ const addressBookFixtures = [
 ];
 
 /**
- * Seed this collection. Collected into `shopModules` (`./shop-modules`); run by the furnished seed (also behind `shop`).
+ * Seed this collection. Collected into `moduleFixtures` (`./module-fixtures`); run by the furnished seed (also behind `shop`).
  *
  * Keyed on the owner even though these fixtures do pin an `_id`: `userId` is the unique column and
  * the one every query here reaches a book through.
@@ -107,6 +107,6 @@ const seedAddressBooksCollection = (): Promise<SeedOutcome[]> =>
 
 /**
  * This module's entry in the `shop` fixture table. Picked up by `npm run regenerate`
- * (`scenarios/shop-modules.generated.ts`), so deleting this file deletes the entry.
+ * (`scenarios/module-fixtures.generated.ts`), so deleting this file deletes the entry.
  */
-export const shopModule = { seed: seedAddressBooksCollection };
+export const moduleFixture = { seed: seedAddressBooksCollection };

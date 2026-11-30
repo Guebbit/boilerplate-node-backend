@@ -59,14 +59,14 @@ the system's health but not a single order. [Why the two jobs are kept apart][ro
 
 ### The customers
 
-| Log in as                | Email                        | Password               | What's special about them                                          |
-| ------------------------ | ---------------------------- | ---------------------- | ------------------------------------------------------------------ |
-| **A customer**           | `customer@example.com`       | `Demo-User1!`          | nothing, just a normal shopper                                     |
-| **A second customer**    | `second-shopper@example.com` | `Demo-SecondShopper1!` | nothing either. Use it when two people need to want the same thing |
-| **A new signup**         | `unverified@example.com`     | `Demo-Unverified1!`    | never confirmed their email, so they can look around but can't buy |
-| **Two-step login**       | `two-factor@example.com`     | `Demo-TwoFactor1!`     | asks for a code after the password (see below)                     |
-| **Changing their email** | `pending-email@example.com`  | `Demo-PendingEmail1!`  | asked to move to a new address and hasn't confirmed it yet         |
-| **Banned**               | `banned@example.com`         | `Demo-Banned1!`        | switched off by the shop, so every login is refused                |
+| Log in as                | Email                       | Password              | What's special about them                                          |
+| ------------------------ | --------------------------- | --------------------- | ------------------------------------------------------------------ |
+| **A customer**           | `customer@example.com`      | `Demo-User1!`         | nothing, just a normal shopper                                     |
+| **A second customer**    | `second-user@example.com`   | `Demo-SecondUser1!`   | nothing either. Use it when two people need to want the same thing |
+| **A new signup**         | `unverified@example.com`    | `Demo-Unverified1!`   | never confirmed their email, so they can look around but can't buy |
+| **Two-step login**       | `two-factor@example.com`    | `Demo-TwoFactor1!`    | asks for a code after the password (see below)                     |
+| **Changing their email** | `pending-email@example.com` | `Demo-PendingEmail1!` | asked to move to a new address and hasn't confirmed it yet         |
+| **Banned**               | `banned@example.com`        | `Demo-Banned1!`       | switched off by the shop, so every login is refused                |
 
 For the **two-step login**, type one of these instead of the emailed code: `a1b2c3d4e5`,
 `f6a7b8c9d0`, `0a1b2c3d4e`. Each one works once. Restart the demo and they all work again.

@@ -20,7 +20,7 @@ export const PERSONA_NAMES = [
     'twoFactor',
     'pendingEmail',
     'banned',
-    'secondShopper',
+    'secondUser',
     'manager',
     'warehouse',
     'support',
