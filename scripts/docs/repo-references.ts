@@ -12,7 +12,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { gitEnvironment } from '../git-base';
 import { REPO_ROOT as ROOT } from '../modules-on-disk';
@@ -119,7 +119,9 @@ export const trackedTargets = (root: string): { targets: Set<string>; roots: Set
          * `.2brain/` mirrors every source file as `<path>.md`, and the `.md` spelling below would
          * let a stale mirror page vouch for a source file that no longer exists.
          */
-        .filter((file) => file !== '' && !file.startsWith('.2brain/'));
+        .filter((file) => file !== '' && !file.startsWith('.2brain/'))
+        // `git ls-files` still lists a file deleted from the tree but not yet staged: it is no target.
+        .filter((file) => existsSync(path.join(root, file)));
     const targets = new Set<string>();
     /**
      * What actually sits at the root, taken from the file list rather than from `targets` — that
