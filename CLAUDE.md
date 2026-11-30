@@ -103,9 +103,8 @@ barrel may not export and a module importing its own barrel. The full rules and 
 `docs/understand/strategic-ddd-barrel.md`. What no tool checks:
 
 - MUST NOT export a step that runs behind a guarded door — the function that does the write after
-  another one checked permissions, ownership or state (`payments`' `settlePayment`, `inventory`'s
-  `applyTransition`). Mark it `@internal` with a one-line reason; the guarded-steps test then keeps
-  it off every barrel.
+  another one checked permissions, ownership or state. Mark it `@internal` with a one-line reason;
+  the guarded-steps test then keeps it off every barrel.
 - An export in a file the barrel publishes is the module's public surface. Never remove it because
   nothing imports it yet — unused is allowed on purpose, since the alternative is a developer (or
   an AI) copying the logic, redeclaring the type, or casting around the gap instead of adding the
@@ -187,12 +186,10 @@ No generator and no check keep these lists; that is the user's choice. A change 
 removes a mail, a notice code, a to-do kind, an event (or moves it between the outbox and in-process),
 a webhook, or a "who is told" flow updates BY HAND, in the SAME change, wherever the thing is listed:
 
-- the module page's mails section and `docs/understand/email-and-rendering.md#mails-we-send`;
-- the notifications code tables;
-- `docs/modules/tasks.md` and `docs/modules/shop-tasks.md`;
-- `docs/understand/outbox.md`;
-- `docs/modules/webhooks.md`;
-- the "Who is told" overview.
+- the owning module's page: its mails, notice codes, to-do kinds, events, webhooks and "who is told"
+  sections (add the section if it is missing);
+- `docs/understand/email-and-rendering.md#mails-we-send` for a mail, `docs/understand/outbox.md` for an event;
+- every overview page that lists the thing.
 
 The lane reviewer enforces it.
 
