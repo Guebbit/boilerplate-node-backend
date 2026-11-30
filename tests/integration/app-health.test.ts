@@ -9,7 +9,7 @@
  * `/observability/events` authenticates with an admin session cookie and a session needs a user
  * to belong to.
  */
-import { api } from '@tests/http';
+import { api } from '@tests/api';
 import { setupTestDb } from '@tests/setup-test-db';
 import { markServerListening, markServerDraining } from '@infrastructure/runtime/readiness';
 import { logger } from '@infrastructure/adapters/logger';

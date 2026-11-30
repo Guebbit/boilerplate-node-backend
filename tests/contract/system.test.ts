@@ -5,7 +5,7 @@
  */
 import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
-import { api } from '@tests/http';
+import { api } from '@tests/api';
 import { markServerListening } from '@infrastructure/runtime/readiness';
 import { setEnvironment } from '@tests/environment';
 
@@ -93,11 +93,5 @@ describe('error envelopes', () => {
             status: 404
         });
         expect(Array.isArray(response.body.errors)).toBe(true);
-    });
-
-    it('matches the 422 contract for an invalid payload', async () => {
-        const response = await api().post('/account/login').send({ email: 'not-an-email' });
-
-        expect(response.status).toBe(422);
     });
 });

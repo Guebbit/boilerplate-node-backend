@@ -11,7 +11,7 @@ import type { EphemeralMongo } from '@scenarios/support/ephemeral-mongo';
 import { stopDatabase } from '@infrastructure/runtime/database';
 import { setEnvironment } from '@tests/environment';
 import { JEST_DRIVER_OPTIONS } from '@tests/database';
-import { api } from '@tests/http';
+import { api } from '@tests/api';
 import { createApp } from '../../src/app';
 
 /** The whole answer, including the wait for a server, must fit in this (the limit is 5 s). */
@@ -46,7 +46,7 @@ describe('Mongo goes away while the app runs', () => {
         server = undefined;
         const startedAt = Date.now();
 
-        const response = await api().get('/locales/en/messages');
+        const response = await api().get('/notes/65dc8a99604c307b702b5ccc');
 
         expect(response.status).toBe(503);
         expect(response.headers['retry-after']).toBeDefined();

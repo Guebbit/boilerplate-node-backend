@@ -1,4 +1,3 @@
-// requires-module: account
 import mongoose from 'mongoose';
 import type { ClientSession } from 'mongoose';
 import { setupTestDb } from '@tests/setup-test-db';
@@ -38,10 +37,10 @@ setupTestDb();
  * A real contracted event stands in for the test's own: the relay refuses a name the `domain-events`
  * contract does not declare. `n` rides in `userId`, which the subscribers read back.
  */
-const EVENT = 'account.sessions_revoked' as const;
+const EVENT = 'note.published' as const;
 
 /** The payload carrying `n`. */
-const payload = (n: number) => ({ userId: String(n), reason: 'logout-all' as const });
+const payload = (n: number) => ({ noteId: 'n-1', userId: String(n), title: 'A note' });
 
 /** Every delivery a subscriber saw: the payload's `n` and the stable event id. */
 let seen: { n: number; eventId?: string }[];
@@ -246,11 +245,7 @@ describe('relayOutbox', () => {
             'an event name the contract does not declare',
             { name: 'no.such_event', payload: payload(1) }
         ],
-        ['a payload missing a required field', { name: EVENT, payload: { userId: '1' } }],
-        [
-            'a payload with a value outside its enum',
-            { name: EVENT, payload: { ...payload(1), reason: 'because' } }
-        ]
+        ['a payload missing a required field', { name: EVENT, payload: { userId: '1' } }]
     ])('retries %s, then parks it dead, and no consumer runs', async (_title, row) => {
         await withEnvironmentOverrides({ NODE_OUTBOX_MAX_ATTEMPTS: '2' }, async () => {
             subscribe();

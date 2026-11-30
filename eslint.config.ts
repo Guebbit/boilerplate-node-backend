@@ -1844,6 +1844,11 @@ export default defineConfig(
                                 '`api()` mounts src/app.ts — every module, every middleware — to exercise one function. Move the spec to tests/integration/, or call the unit under test directly.'
                         },
                         {
+                            name: '@tests/api',
+                            message:
+                                '`api()` mounts src/app.ts — every module, every middleware — to exercise one function. Move the spec to tests/integration/, or call the unit under test directly.'
+                        },
+                        {
                             name: '@tests/setup-test-db',
                             message:
                                 'A unit test that opens a database is an integration test. Move it to tests/integration/, where Stryker does not rerun it once per mutant.'

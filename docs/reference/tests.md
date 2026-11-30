@@ -317,10 +317,10 @@ Not in `npm test`: `npm run test:storage`, in `complete:manual` and the `storage
 
 No assertions live here. These are what the suites are built from.
 
-| Folder                    | What lives here                                                                                                                                                                                           |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/support/`          | Jest's bootstrap (global setup/teardown, per-worker setup, the environment and its resets), the in-memory Mongo, the HTTP harness, the file sandbox, fail-on-warning, and the helpers every suite imports |
-| `tests/support/fixtures/` | Localhost TLS certificate and key for the tests that need HTTPS                                                                                                                                           |
+| Folder                    | What lives here                                                                                                                                                                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tests/support/`          | Jest's bootstrap (global setup/teardown, per-worker setup, the environment and its resets), the in-memory Mongo, the HTTP harness (`tests/support/api.ts` the bare app, `http.ts` its sign-in helpers), the file sandbox, fail-on-warning, and the helpers every suite imports |
+| `tests/support/fixtures/` | Localhost TLS certificate and key for the tests that need HTTPS                                                                                                                                                                                                                |
 
 `ls tests/support` is the list: each file's own `@module` header says what it is.
 

@@ -1,11 +1,10 @@
-// requires-module: users
 /**
  * `eslint.config.ts`'s "no `factories.ts` import in production code" `no-restricted-imports`
  * block, checked LIVE against the real flat config — the same reason `self-barrel-import.test.ts`
  * shells out to the `eslint` binary rather than `ESLint#lintFiles`: the Node API's config loader
  * needs `jiti` to read `eslint.config.ts`, which does not resolve inside a jest worker.
  *
- * Against a REAL file under `src/modules/users/`, briefly, for the same reason that test uses
+ * Against a REAL file under `src/modules/notes/`, briefly, for the same reason that test uses
  * one: `parserOptions.project` resolves against the physical TypeScript program.
  */
 import { execFile } from 'node:child_process';
@@ -20,7 +19,7 @@ const ESLINT_BIN = path.join(REPO_ROOT, 'node_modules', '.bin', 'eslint');
 /** Path of the probe file the case writes. */
 const PROBE_PATH = path.join(
     REPO_ROOT,
-    `src/modules/users/__factories-import-probe-${randomUUID()}.ts`
+    `src/modules/notes/__factories-import-probe-${randomUUID()}.ts`
 );
 
 /** The probe file path, relative to the repo root, as eslint reports it. */

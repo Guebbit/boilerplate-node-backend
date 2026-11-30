@@ -14,7 +14,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Response } from 'supertest';
-import { api } from '@tests/http';
+import { api } from '@tests/api';
 import { currentEnvironment } from '@infrastructure/config/store';
 
 /** The global budget's `remaining`, off the draft-11 `RateLimit` header (`"global";r=…;t=…`). */
@@ -102,7 +102,7 @@ describe('CORS', () => {
             .split(',', 1)[0]
             .trim();
         const preflight = await api()
-            .options('/account/login')
+            .options('/notes')
             .set('Origin', origin)
             .set('Access-Control-Request-Method', 'POST')
             .set('Access-Control-Request-Headers', 'idempotency-key');
