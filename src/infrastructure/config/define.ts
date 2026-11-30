@@ -44,7 +44,7 @@ export interface SliceProblems {
 
 /** Type-erased view of a slice — what a list of slices and the boot gate share. */
 export interface ConfigSlice {
-    /** Owner-scoped name, e.g. `products`. */
+    /** Owner-scoped name, e.g. `notes`. */
     readonly name: string;
     /** Every field, in declaration order. */
     readonly fields: readonly FieldInfo[];

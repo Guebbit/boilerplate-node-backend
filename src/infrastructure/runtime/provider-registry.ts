@@ -1,6 +1,6 @@
 /**
  * @module
- * A named table of interchangeable implementations behind one seam. Antibot, analytics, payments
+ * A named table of interchangeable implementations behind one seam. Antibot, analytics
  * and OAuth all share one shape — name in, implementation out — and this is it, written once.
  *
  * Resolution POLICY stays with the caller, on purpose: whether an unknown name throws (antibot,

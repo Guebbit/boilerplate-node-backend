@@ -17,7 +17,7 @@ import { requireId } from '@infrastructure/http/ids';
 /** What makes one entity's read-one different from another's. */
 export interface ItemControllerSpec {
     /**
-     * The entity, lower-case and singular — `'product'`. Names the operation (`getProductItem`),
+     * The entity, lower-case and singular — `'note'`. Names the operation (`getNoteItem`),
      * so the log line, a stack trace and the generated tables in `docs/modules/` all agree with
      * the handler.
      */

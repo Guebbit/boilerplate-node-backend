@@ -39,7 +39,7 @@ const SPOOL_KEY_PATTERN = /^[\w-]{1,64}\.[\da-z]{1,8}$/;
 /**
  * Writes an attachment's bytes to the spool and returns the key that names it.
  *
- * @param extension - the file extension, without the leading dot (e.g. `pdf`)
+ * @param extension - the file extension, without the leading dot (e.g. `txt`)
  * @returns the opaque key {@link resolveSpooled} and {@link discardSpooled} address it by
  */
 export const spoolAttachment = (bytes: Buffer, extension: string): Promise<string> => {

@@ -2,7 +2,7 @@
  * @module
  * Multi-source input binding: a value may arrive as a route param, a query string or a JSON body
  * field, and the same endpoint often accepts more than one — which is what lets one controller
- * serve an operation and its aliases (`GET /products?text=x` and `POST /products/search {text}`)
+ * serve an operation and its aliases (`GET /notes?text=x` and `POST /notes/search {text}`)
  * without duplicating the handler. This module owns the binding *rules*, behind one entry point,
  * `readInput`, so controllers don't re-assemble them.
  *

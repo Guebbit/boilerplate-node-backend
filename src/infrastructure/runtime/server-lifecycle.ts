@@ -83,7 +83,7 @@ export const failBoot = (error: unknown, stopFunction: () => Promise<void>): Pro
  * database, telemetry) to close cleanly before the forced exit.
  *
  * - `drain`:       the server drains before its remaining connections are cut;
- * - `modules`:     what the modules wait for (`AppModule.settle`, e.g. in-flight PDF renders),
+ * - `modules`:     what the modules wait for (`AppModule.settle`, e.g. in-flight renders),
  *                  after the drain; below what the drain leaves over;
  * - `inFlight`:    the caller's own in-flight work (`shutdownInfra`'s `settleInFlight`); small,
  *                  because whatever it waits for is recoverable;
@@ -173,7 +173,7 @@ export const shutdownInfra = (
         .then(() => stopLocaleOverrideRefresh())
         /**
          * What the modules started finishes (or times out) before the process can exit: an exit
-         * mid-render orphans the Chromium it launched, and its temporary profile with it.
+         * mid-work orphans what a module launched, a child process and its temporary files with it.
          */
         .then(() => settleModules?.(budgetMs(SHUTDOWN_SHARES.modules)))
         /**

@@ -39,7 +39,7 @@ export interface RestoreControllerSpec<TRow> {
     present: (row: TRow, request: Request) => unknown;
     /** The i18n key answered when the id matches nothing, or is not an id at all. */
     notFoundKey: string;
-    /** The collection's path on this API (`'/orders'`); `<basePath>/<id>` is the restored resource's `Content-Location`. */
+    /** The collection's path on this API (`'/notes'`); `<basePath>/<id>` is the restored resource's `Content-Location`. */
     basePath: string;
 }
 

@@ -79,8 +79,8 @@ const hasPrototypeKey = (value: unknown): boolean => {
  * Two requests with the same key but a different fingerprint are the client reusing a key for a
  * different request, which is a client bug this middleware exists to catch rather than paper over.
  *
- * The concrete path, not the route template: `/order/A/refund` and `/order/B/refund` carry the
- * same (empty) body, so a template fingerprint would replay A's answer for B and never refund B.
+ * The concrete path, not the route template: `/note/A/archive` and `/note/B/archive` carry the
+ * same (empty) body, so a template fingerprint would replay A's answer for B and never archive B.
  *
  * Keyed, never a bare hash: the body of `POST /signup` carries the plaintext password, and this
  * lands in Mongo for the retention window. A bare `sha256` of it would let anyone with a dump

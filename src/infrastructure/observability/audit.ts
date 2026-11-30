@@ -15,7 +15,7 @@ import { coreAuditActions } from './audit-actions.generated';
 
 /**
  * Action constants — domain.resource.verb dot-notation, so a log backend can filter by prefix
- * (`auth.*`, `admin.product.*`) and a typo at a call site can't silently defeat an alert.
+ * (`auth.*`, `note.*`) and a typo at a call site can't silently defeat an alert.
  *
  * Only the app-level actions live here — every domain action belongs to its own module
  * (`modules/account/audit.ts`, etc.), because `infrastructure` must not know which domains exist.
@@ -113,13 +113,13 @@ export interface AuditEvent {
     requestId?: string;
     /** OTel trace id, links it to the distributed trace. */
     traceId?: string;
-    /** What was acted upon, e.g. 'product' — with `targetId`, the object of the action. */
+    /** What was acted upon, e.g. 'note' — with `targetId`, the object of the action. */
     targetType?: string;
     targetId?: string;
     /**
      * The person whose data the row is about, when that is not the actor: set on a staff read of
      * someone's record, so the person's own export can list the consultations. Absent for a
-     * guest's order and for any action that is not about a person.
+     * record with no person to name, and for any action that is not about a person.
      */
     subjectId?: string;
     /** Action-specific extras. Credentials are scrubbed on both copies; personal fields on the log line only. */

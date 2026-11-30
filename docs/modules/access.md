@@ -169,6 +169,6 @@ file; the database is asked once, for the members of those roles, through the
 
 - [`account`](./account.md) — resolves a bearer token into an `AuthContext` via `rolesOf`
 - [`api-keys`](./api-keys.md) — re-derives a minted key's current role at check time
-- [`users`](./users.md) — writes a membership on create, update and email verification, and runs `eraseMemberships` in a hard delete
+- [`users`](./users.md) — writes a membership on create and on a role change (`services/create.ts`, `services/role.ts`), and runs `eraseMemberships` in a hard delete
 - [Authorization](../understand/authorization.md) — the whole model, kernel half and module half together
 - [Tenancy](../understand/tenancy.md) — why one deployment pins one tenant id

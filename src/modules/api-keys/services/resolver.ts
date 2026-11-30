@@ -112,8 +112,8 @@ export const fromBearerToken = (token: string): Promise<Resolution<ResolvedCrede
             });
 
             /**
-             * The literal rules: a minter who is now only a customer holds `read:Order`, not the
-             * `display:Order` the credential was minted with, and must not pass for it.
+             * The literal rules: a minter whose role now gives only the own-rows `read:Note`, not the
+             * `display:Note` the credential was minted with, and must not pass for it.
              */
             const minterKeys = heldRules(currentCaller);
             const held = apiKey.permissions.filter((key) => isRuleId(key) && minterKeys.has(key));

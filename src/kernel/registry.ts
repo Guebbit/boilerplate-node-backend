@@ -103,7 +103,7 @@ export interface ModuleConsumer {
  * write needs to validate against and invalidate the cache of.
  *
  * `kernel/translation.ts`'s translation resolver cannot import `src/modules/*` either (same wall
- * as {@link ImageTarget}: it cannot be an import from `products` into `locales`, per
+ * as {@link ImageTarget}: it cannot be an import from one module into `locales`, per
  * docs/understand/modules.md and `boundaries/dependencies` in `eslint.config.ts`). A module registers
  * this instead, keyed under `translatables` on its manifest by the `entityType` string a
  * translation row and the `/translations/{entityType}/{id}` route both use.
@@ -127,7 +127,7 @@ export interface TranslatableTarget {
 
     /**
      * The cache tag `invalidateCache` must clear when a translation write lands. The precedent is
-     * `infrastructure/adapters/image.worker.ts`, which already clears the `products` tag from
+     * `infrastructure/adapters/image.worker.ts`, which already clears a module's cache tag from
      * outside the module that owns it.
      */
     cacheTag: string;
@@ -171,8 +171,8 @@ export interface TranslatableTarget {
 
 /**
  * One domain event, turned into the public (webhook-visible) event `webhooks` should fan out —
- * or `undefined` when this particular payload isn't one. `order.status_changed` is why this is a
- * projection rather than a rename: it becomes `order.paid` or `order.shipped` depending on `to`,
+ * or `undefined` when this particular payload isn't one. A status-change event is why this is a
+ * projection rather than a rename: it becomes one public name or another depending on `to`,
  * and neither for any other transition, so there is no single public name to declare up front.
  */
 export interface PublicEventProjection {
@@ -187,8 +187,8 @@ export interface PublicEventProjection {
  * A module's declaration that firing one of its domain events is also a public, webhook-visible
  * integration event.
  *
- * `webhooks/services/publish.ts` may not import `@modules/orders`/`@modules/payments` (the
- * core/shop boundary the module groups draw) — the same wall {@link ImageTarget} and
+ * `webhooks/services/publish.ts` may not import the modules that publish (the
+ * boundary the module groups draw) — the same wall {@link ImageTarget} and
  * {@link TranslatableTarget} are built around — so it cannot know which domain events exist to
  * listen for. A module registers this instead, keyed under `publicEvents` on its manifest by the
  * DOMAIN event name, and `webhooks` subscribes to every one it collects generically, through
@@ -344,7 +344,7 @@ export interface PersonalDataSection {
      * skips it rather than calling a no-op.
      *
      * May resolve to an {@link AfterErase}: work that must wait for the commit, because it is
-     * not a database write that can roll back (a hold released, a payment intent canceled).
+     * not a database write that can roll back (a hold released, an outside call canceled).
      */
     erase?: PersonalDataEraser;
 
@@ -382,7 +382,7 @@ export type PersonalDataEraser = (
  * One router and the URL prefix it is served under.
  */
 export interface RouteMount {
-    /** Mount point, e.g. `/products`; `/` mounts at the root. */
+    /** Mount point, e.g. `/notes`; `/` mounts at the root. */
     basePath: string;
 
     /** The express router, mounted at `basePath`. */
@@ -405,12 +405,12 @@ export interface AppModule {
 
     /**
      * The routers this module serves, each under its own base path, e.g.
-     * `[{ basePath: '/products', routes: router }]`. Absent on a module that owns a collection but
+     * `[{ basePath: '/notes', routes: router }]`. Absent on a module that owns a collection but
      * no URL of its own — a domain reachable only through another module's endpoints, or through
      * no endpoint at all.
      *
-     * Several entries when one module owns operations that sit under another resource's URL (the
-     * order's `process` action is `delivery`'s, mounted at `/orders`). The first entry is the
+     * Several entries when one module owns operations that sit under another resource's URL (a
+     * note's action owned by another module, mounted at `/notes`). The first entry is the
      * module's own; `rawBodyPaths` is relative to it.
      */
     mounts?: readonly RouteMount[];
@@ -457,7 +457,7 @@ export interface AppModule {
 
     /**
      * Absolute path to this module's `templates/` directory, holding the EJS email/PDF templates
-     * it owns — `orders`' order-confirm email, `invoicing`'s PDF, and so on. Deleting the
+     * it owns: its mails and its documents. Deleting the
      * module deletes its templates with it: they live beside the module that renders them, not in
      * a shared folder, so `rm -rf` on a module leaves nothing behind with no owner. `app.ts`
      * passes these to `registerTemplateDirectories` before the first request that could render one. `shared/templates/layouts` holds only include PARTIALS no template is
@@ -539,7 +539,7 @@ export interface AppModule {
 
     /**
      * The GET reads of this module whose success body does not depend on the visitor's language,
-     * as OpenAPI path templates (`/products/facets`, `/locales/{locale}`). Each is a `setCache`
+     * as OpenAPI path templates (`/locales/apps`, `/locales/{locale}`). Each is a `setCache`
      * route that also declares `languageNeutral: true`; `locales` collects them for `attachLocale`,
      * which runs before routing and so cannot read the flag off the route.
      *
@@ -609,8 +609,8 @@ export interface AppModule {
     reencrypt?: (dryRun: boolean) => Promise<ReencryptReport>;
 
     /**
-     * Waits for work this module started and a stopping process must not cut off (a render, a
-     * held browser). Run at shutdown, after the server drained and before the stores close;
+     * Waits for work this module started and a stopping process must not cut off (a child process, an
+     * open handle). Run at shutdown, after the server drained and before the stores close;
      * `shutdownInfra` gives every module's the same slice of the teardown budget.
      * It must never reject, like `settleWithin`.
      *
@@ -720,7 +720,7 @@ export const resolveTranslatables = (
  *
  * Built from the passed-in list for the same reason {@link resolveImageTargets} is: this file must
  * stay free of any `src/modules/*` import, so `webhooks/module.ts`'s own `onRegistered` hook —
- * which needs exactly this lookup and may not import `orders`/`payments` directly — can depend on
+ * which needs exactly this lookup and may not import the publishing modules directly — can depend on
  * `kernel/registry` without a cycle, the same pattern `locales/module.ts` follows for
  * `translatables`.
  *

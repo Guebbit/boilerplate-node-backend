@@ -336,7 +336,7 @@ See [Order status and timeline](./orders-status-and-timeline.md#staff-notes).
 ## The CSV export {#the-csv-export}
 
 `GET /orders/export` answers the list's filters as one `text/csv` file, for reconciliation and the
-accountant. A staff-only door, and a sharp one: the file holds every matching customer's email.
+accountant. A staff-only door, and a sharp one: the file holds every matching customer's email. Its audit row names no person, so it has no `subjectId`, and neither has a guest's order; a return's `subjectId` is the order's buyer, resolved at read time and stored only on the audit row.
 
 Full detail: [Creating an order, exports and mails](./orders-creation-and-exports.md#the-csv-export).
 

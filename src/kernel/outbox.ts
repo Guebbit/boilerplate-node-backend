@@ -56,11 +56,11 @@ export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
 
 /** One stored outbox row. */
 export interface OutboxEventDocument extends Document {
-    /** The domain event's name (`payment.succeeded`). */
+    /** The domain event's name (`note.published`). */
     name: string;
     /** The domain event's payload, exactly as `emitDomainEvent` will receive it. */
     payload: unknown;
-    /** What the event is about (an order id). Rows sharing it are dispatched in write order. */
+    /** What the event is about (the aggregate id). Rows sharing it are dispatched in write order. */
     aggregateId: string;
     status: OutboxStatus;
     /** Dispatch attempts that failed so far. */
@@ -98,7 +98,7 @@ const outboxEventSchema = new Schema<OutboxEventDocument, OutboxEventModel>(
         timestamps: { createdAt: true, updatedAt: false },
         /**
          * Mongoose drops an empty object on save by default. A payload's `{}` is a fact (a
-         * hard-deleted product has no `titles`), and the row would then fail its own schema.
+         * hard-deleted record has no translated fields), and the row would then fail its own schema.
          * https://mongoosejs.com/docs/guide.html#minimize
          */
         minimize: false
@@ -483,7 +483,7 @@ const enqueueAll = async <TEventName extends DomainEventName>(
 /**
  * The same write-then-announce step as {@link announceInTransaction}, inside a transaction the
  * CALLER already owns — for an act that changes several records and must commit them with the
- * event, like a shipment (`delivery`). Opens no transaction and does not wake the relay: the
+ * event, like a status change that also writes a record. Opens no transaction and does not wake the relay: the
  * relay is nudged after the commit, which only the owner of the transaction knows, so the owner
  * calls {@link nudgeOutbox} then.
  *

@@ -2,8 +2,8 @@
  * @module
  * Domain events — the sanctioned way two modules talk when neither can own the other. The import
  * graph must stay acyclic (`no-circular` in `.dependency-cruiser.cjs`), but some relationships are
- * genuinely mutual — a deleted product empties every cart, while cart needs the catalogue to
- * price a line — so as an event, not an import, the arrow points one way. Not a substitute for the
+ * genuinely mutual — deleting a record clears what another module derived from it, while that
+ * module needs the record to read it — so as an event, not an import, the arrow points one way. Not a substitute for the
  * broker: no durability, no retry, no replay.
  *
  * @see docs/understand/events-and-logging.md#the-domain-event-bus-and-what-it-is-not
@@ -81,7 +81,7 @@ export const onDomainEvent = <TEventName extends DomainEventName>(
  *
  * Handlers run **sequentially and awaited** so two listeners on the same payload never race each
  * other, and the emitter can await the whole cascade rather than fire-and-forget it. This is
- * orthogonal to WHEN an emitter fires: a past-tense event (`products`' `product.deleted`) fires
+ * orthogonal to WHEN an emitter fires: a past-tense event (`note.published`) fires
  * only after its own write actually lands, precisely so a handler here is never awaited for an
  * effect the emitter hasn't earned the right to claim yet.
  *

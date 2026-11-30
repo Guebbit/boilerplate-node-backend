@@ -605,9 +605,9 @@ const wouldHoldOnceEnrolled = <TSubject extends PermissionSubject>(
  * permissions problem for as long as nobody tried it.
  *
  * @param action - the action this route requires, e.g. `display`. A STAFF door asks the staff
- *   action (`display`, `admin`), never the plain one: every signed-in account holds `read:Payment`,
- *   and that must not open `display:Payment`'s staff list.
- * @param subject - the CASL subject the action is taken on, e.g. `Payment`
+ *   action (`display`, `admin`), never the plain one: an account may hold the own-rows `read:Note`,
+ *   and that must not open `display:Note`'s staff list.
+ * @param subject - the CASL subject the action is taken on, e.g. `Note`
  * @throws Error at mount time when no module declares a rule for the pair
  */
 export const requirePermission = <TSubject extends PermissionSubject>(

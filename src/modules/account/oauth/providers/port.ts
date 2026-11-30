@@ -1,7 +1,7 @@
 /**
  * @module
  * The OAuth provider port — the seam a real identity provider plugs into, same shape as
- * `payments/providers/index.ts`'s `PaymentProvider`. Unlike payments, more than one implementation
+ * a module's single-provider port. Unlike it, more than one implementation
  * may be enabled at once: a deployment can offer Google AND GitHub together, so selection lives in
  * `./index`'s registry rather than a single `NODE_*_PROVIDER` switch.
  */

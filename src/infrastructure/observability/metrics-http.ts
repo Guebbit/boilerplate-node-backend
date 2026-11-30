@@ -89,8 +89,8 @@ export const getRouteLabel = (request: Request): string => {
 
     const mounted = `${request.baseUrl}${template}`;
     /**
-     * `router.get('/')` mounted at `/orders` spells itself `/orders/`; the trailing slash is the
-     * same route as `/orders` and must not be a second series.
+     * `router.get('/')` mounted at `/notes` spells itself `/notes/`; the trailing slash is the
+     * same route as `/notes` and must not be a second series.
      */
     return mounted.length > 1 ? mounted.replace(/\/$/, '') : '/';
 };

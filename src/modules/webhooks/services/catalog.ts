@@ -32,7 +32,7 @@ interface AsyncApiChannelsDocument {
 interface CatalogEvent {
     name: WebhookEventName;
     description?: string;
-    /** A declared tenant rule id (`display:Order`), or `public`. */
+    /** A declared tenant rule id (`display:Note`), or `public`. */
     readRule: PermissionRuleId | typeof PUBLIC_RULE;
 }
 
@@ -42,7 +42,7 @@ let catalogue: readonly CatalogEvent[] = [];
 /**
  * Checks a channel's `x-read-rule` at boot. The check on the caller is literal (`heldRules`), so
  * the rule must be one every holder holds for EVERY row: declared, tenant-scoped, no conditions.
- * An own-rows rule such as `read:Order` would pass for every customer and gate nothing.
+ * An own-rows rule such as `read:Note` would pass for every holder and gate nothing.
  *
  * @param event - the channel's name, for the message
  * @param readRule - the raw `x-read-rule` value

@@ -166,7 +166,7 @@ export const hasAnonymousReadScope = <TWho>(
  * is the same thing for a module that only ever sees a session.
  *
  * @param caller - `request.caller`, or `undefined` for an anonymous request
- * @param subject - the CASL subject the collection holds, e.g. `Product`; the caller must already
+ * @param subject - the CASL subject the collection holds, e.g. `Note`; the caller must already
  *   be in that subject's scope (a tenant caller for a tenant subject)
  * @param action - the action being taken; `read` unless stated
  */
@@ -190,12 +190,12 @@ export const accessibleFilterFor = (
 /**
  * The filter that returns exactly the rows this caller may take this action on.
  *
- * SPREAD IT into a query (`{ ...accessibleFilter(ctx, 'Order'), status: 'paid' }`) — it is a
+ * SPREAD IT into a query (`{ ...accessibleFilter(ctx, 'Note'), status: 'published' }`) — it is a
  * fragment, not a whole query, and an unrestricted caller's fragment is `{}` rather than
  * `undefined`, because "no conditions" and "no rules" must not look alike to the caller.
  *
  * @param context - the resolved session, or `undefined` for an anonymous request
- * @param subject - the CASL subject the collection holds, e.g. `Order`
+ * @param subject - the CASL subject the collection holds, e.g. `Note`
  * @param action - the action being taken; `read` unless stated
  */
 export const accessibleFilter = (

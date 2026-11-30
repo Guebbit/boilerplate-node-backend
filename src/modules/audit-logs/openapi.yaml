@@ -144,7 +144,7 @@ components:
                 subjectId:
                     {
                         type: string,
-                        description: 'The person whose data the row is about, when that is not the actor: set on a staff read of someone''s record. Absent for a guest''s order and for actions that are not about a person.'
+                        description: 'The person whose data the row is about, when that is not the actor: set on a staff read of someone''s record. Absent for a record with no person to name, and for actions that are not about a person.'
                     }
                 metadata:
                     type: object
@@ -175,8 +175,7 @@ components:
                 Every time staff opened a record about the person, for their own data export (GDPR
                 Art. 15). Dates, kind of record and purpose, never the staff member (CJEU C-579/21).
                 Limits, stated rather than hidden: it covers the last `windowDays` days, because the
-                audit trail is kept that long and no longer; a guest's order has no person to name;
-                the orders CSV export names none.
+                audit trail is kept that long and no longer; a record with no person to name is not in it.
             properties:
                 windowDays:
                     type: integer

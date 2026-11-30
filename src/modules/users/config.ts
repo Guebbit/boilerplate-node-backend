@@ -16,9 +16,9 @@ import { PII_ENCRYPTION_KEY_FIELD } from '@infrastructure/security/config';
 
 /**
  * A phone number encrypted under the shipped placeholder is recoverable by anyone who has read
- * this repository — same failure shape `NODE_TOTP_ENCRYPTION_KEY` guards against, same fix. Shared
- * with `addresses`: both are `tier:core`, so neither is ever deployed without the other
- * and requiring it here covers both.
+ * this repository — same failure shape `NODE_TOTP_ENCRYPTION_KEY` guards against, same fix.
+ * `addresses` (`tier:shop`) encrypts under the same key, and every tier that has `addresses`
+ * has `users`, so requiring it here covers both.
  */
 export const usersConfig = defineConfig({
     name: 'users',

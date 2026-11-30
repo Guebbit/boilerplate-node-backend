@@ -1,8 +1,8 @@
 rules:
     # A translation is its own subject, deliberately apart from `Locale`: a translator writes
     # WORDS for an entity a locale is already active for, never the locale's own row. It is also
-    # apart from `Product`/whatever entity is translated, which is the whole point — a
-    # mistranslation can never become a mischanged price. Unconditional either way, so `any` is
+    # apart from the entity that is translated, which is the whole point — a
+    # mistranslation can never become a changed value. Unconditional either way, so `any` is
     # its only reading — there is no narrower one to make explicit.
     #
     # Owned by `core`, not `locales`: the subject these keys guard

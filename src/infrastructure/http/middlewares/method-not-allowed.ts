@@ -4,8 +4,7 @@
  * 405 + `Allow` (RFC 9110 §15.5.6) instead of the catch-all's 404.
  *
  * Two mounts: before the routers for a path a more specific template shadows (OAS matches a literal
- * path before a templated one, so `DELETE /products/facets` must not reach `/products/{id}`, nor
- * `GET /payments/1/refunds/sync` reach `/payments/{id}/refunds/{refundId}`), and right
+ * path before a templated one, so `DELETE /locales/apps` must not reach `/locales/{locale}`), and right
  * before the 404 catch-all for everything else, where it only sees a request no route answered.
  * A path of a module this build does not serve stays a 404: the module is not there to be asked.
  *

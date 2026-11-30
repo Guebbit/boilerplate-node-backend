@@ -46,14 +46,14 @@ import {
 } from '@api/permission-vocabulary';
 
 /**
- * The id of the rule that does `action` to `subject`: `display:Order`.
+ * The id of the rule that does `action` to `subject`: `display:Note`.
  *
  * The one spelling every list of rules uses — a role's expanded permissions, a credential's
  * `permissions`, an audit row's `permission`, the conformance fixtures. No two declared rules
  * share an id; that is checked when the file is read.
  *
  * @param action - a declared action, e.g. `display`
- * @param subject - the CASL subject the rule is about, e.g. `Order`
+ * @param subject - the CASL subject the rule is about, e.g. `Note`
  */
 export const ruleId = (action: string, subject: string): string => `${action}:${subject}`;
 
@@ -84,7 +84,7 @@ const stepUpTierSchema = z.enum(STEP_UP_TIERS);
  * One declared rule: an action on a subject, narrowed by its conditions.
  *
  * `subject` is the CASL subject type — the concrete thing a rule is about. A module's folder is
- * plural; the subject is the singular type, so `display:Order` is a permission and `Order` is a
+ * plural; the subject is the singular type, so `display:Note` is a permission and `Note` is a
  * thing.
  */
 export interface PermissionRule {
@@ -146,7 +146,7 @@ const permissionRuleSchema = z.object({
 }) satisfies z.ZodType<PermissionRule>;
 
 /**
- * A named bundle of rules, declared by the module that owns them — Solidus' `OrderDisplay`.
+ * A named bundle of rules, declared by the module that owns them — a Solidus-style permission set (`NoteDisplay`).
  * A role lists sets and never a rule, so granting access reads as a decision about a job and
  * not about an action.
  */
@@ -154,7 +154,7 @@ export interface PermissionSet {
     name: PermissionSetName;
     module: string;
     description: string;
-    /** The ids (`display:Order`) of the rules the set bundles. */
+    /** The ids (`display:Note`) of the rules the set bundles. */
     rules: readonly string[];
 }
 
@@ -536,8 +536,8 @@ export const assertDeclared = (action: string, subject: string): DeclaredRule =>
  * Tenant:   the audience role's rules UNIONED with the staff role's — signing in may only ever
  *           widen what a person can see. Without the union a role is free to hold nothing a visitor
  *           holds, and `accessibleBy` then compiles an empty-result filter for a collection the
- *           same person could read while logged out: the shop's catalogue disappearing on login,
- *           reported as an empty shop rather than as a refusal.
+ *           same person could read while logged out: a public list disappearing on login,
+ *           reported as an empty list rather than as a refusal.
  * Platform: the platform role's rules alone. Folding bare tenant rules into a PLATFORM caller is the
  *           privilege confusion the two-scope split exists to prevent — an operator administers
  *           the installation and reads no shop's rows.
@@ -625,7 +625,7 @@ export function callerInScope(context: AuthContext, scope: AuthorizationScope): 
     const held = scope === 'platform' ? context.roles.platform : context.roles.tenant;
     /**
      * A staff role grants nothing until an authenticator app is armed: the account keeps what its
-     * audience holds (a customer's own cart, orders) and can enrol, nothing more.
+     * audience holds (a customer's own rows) and can enrol, nothing more.
      */
     const permissions = keysInScope(
         staffRoleWithheld(context) ? null : held,
@@ -656,7 +656,7 @@ export const staffRoleWithheld = (
 /**
  * Which scope a SUBJECT's rows live in, read from the rules that declare it.
  *
- * A scope-narrowing rule knows its subject (`Order`, `Product`) but no single rule, so this is how
+ * A scope-narrowing rule knows its subject (`Note`, `Locale`) but no single rule, so this is how
  * it reaches a caller. Defaults to `tenant` for a subject nothing declares — the narrower of the
  * two, so an unknown subject is restricted rather than opened.
  */
@@ -709,8 +709,8 @@ const holdsEveryDeclaredRule = (
  * The application acting on nobody's behalf — a sweep, a job, a domain event with no request
  * behind it.
  *
- * Unrestricted inside the shop, because that is what these jobs do: an expired reservation
- * cancels its order regardless of whose order it was, and narrowing the read to "own rows" would
+ * Unrestricted inside the shop, because that is what these jobs do: an inactive account
+ * is reaped regardless of whose it is, and narrowing the read to "own rows" would
  * make the sweep find nothing and report success. Its id is `system` rather than a user's, which
  * is the same word the audit trail already uses for the actor on these paths.
  *

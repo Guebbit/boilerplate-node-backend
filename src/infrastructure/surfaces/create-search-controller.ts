@@ -16,7 +16,7 @@ import { catchAs, namedHandler, operationName, parseBody } from '@infrastructure
 /** What makes one entity's search different from another's. */
 export interface SearchControllerSpec<TSchema extends ZodType, TResult> {
     /**
-     * The entity, plural — `'products'`. Used to name the operation (`getProducts`), so a stack
+     * The entity, plural — `'notes'`. Used to name the operation (`getNotes`), so a stack
      * trace and the generated module-surface tables in `docs/modules/` agree with the handler.
      */
     entity: string;

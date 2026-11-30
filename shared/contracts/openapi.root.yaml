@@ -13,21 +13,20 @@ info:
         Language: every endpoint honours `Accept-Language` (q-weights and region tags
         included). One language is picked per request, from the languages switched on in
         `GET /locales` (and, for that staff preview, the draft asked for), and it selects the language of user-facing copy and of translated entity
-        fields (a product's `title`, `description`) — `errors[].message` — never the response shape, the status code, or a machine-readable field such
+        fields (a record's `title`, `description`) — `errors[].message` — never the response shape, the status code, or a machine-readable field such
         as `errors[].code`. A message the API has no wording for in that language falls back to
         the default language, one message at a time. An unknown or switched-off language falls
         back instead of erroring; `Content-Language` states the language picked, the audience the
         answer is written for (RFC 9110 section 8.5), and `Vary: Accept-Language` is set with it.
-        Exception: a read whose answer carries no words in any language (`GET /config`, `/shop`,
-        `/payments/methods`, `/delivery/methods`, `/products/facets`, and the `/locales` reads) is
+        Exception: a read whose answer carries no words in any language (`GET /config`, the `/locales`
+        reads, and any module's read that says so on its own route) is
         the same for every caller. Its success sets neither header, and a shared cache keeps one
         copy; the two dictionary reads (`/locales/{locale}/messages` and `/dictionary`) name the
         language of the path in `Content-Language`. A refusal on those routes is still translated,
         so it carries both.
         One exception, for staff: a caller allowed to read draft languages (`display:Locale`) whose
-        FIRST `Accept-Language` choice is a switched-off language is answered in it by the product
-        reads (`GET /products`, `POST /products/search`, `GET /products/{id}`) and the note
-        read: draft text where it exists, the live chain field by field where it does not. That
+        FIRST `Accept-Language` choice is a switched-off language is answered in it by every read of
+        translated content (the note read, and any module's read that translates its rows): draft text where it exists, the live chain field by field where it does not. That
         answer says `Content-Language: <draft tag>` and `Cache-Control: private, no-store`, and the
         server never stores it. Anyone else asking for a draft gets the normal pick.
         `GET /locales` lists what a deployment offers.
@@ -924,8 +923,8 @@ components:
                 which language tags a deployment supports.
             pattern: '^[A-Z]{2}$'
             example: IT
-        # One address, field by field: `OrderAddress` (frozen on an order), `Address` (the book) and
-        # its three write bodies all `$ref` these, so a limit moves in one place. `minLength: 1`
+        # One address, field by field: every address schema and its write bodies `$ref` these, so a
+        # limit moves in one place. `minLength: 1`
         # because `''` is never a synonym for "absent".
         AddressFullName:
             type: string
@@ -1073,7 +1072,7 @@ components:
                     description: >-
                         The sentence a user may read, in the request's language (`Accept-Language`):
                         the one error's message, or the status's generic text when there are several.
-                    example: The requested order was not found
+                    example: The requested note was not found
                 instance:
                     type: string
                     format: uri-reference
@@ -1124,7 +1123,7 @@ components:
                 # absent until it is. Self-signup starts absent and confirms by email;
                 # admin-created and OAuth accounts start set because an operator or the provider
                 # already vouches for the address. Set, the account is a `customer`; absent, it is
-                # `unverified` and holds no `checkout:Cart` (see `abilities` on `GET /account`) — so
+                # `unverified` and lacks the rules that need a proven address (see `abilities` on `GET /account`) — so
                 # a client renders this as a banner, never as a wall of its own.
                 verifiedAt:
                     type: string
@@ -1179,7 +1178,7 @@ components:
                 updatedAt:
                     type: string
                     format: date-time
-                # Present only on a soft-deleted account, exactly as on `Product`. With `active` an
+                # Present only on a soft-deleted account, exactly as on any other soft-deletable record. With `active` an
                 # independent fact, this is the only thing that tells a deleted account from a
                 # live one. Safe to expose: every route serving a `User` list is admin-only, and
                 # `/account` serves the caller their own record.

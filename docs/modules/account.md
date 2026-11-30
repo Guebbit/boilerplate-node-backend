@@ -64,9 +64,9 @@ merely on import — because installing a function touches no connection, and ev
 application depends on it existing before the first request arrives. Registering there rather than
 at import time means importing this file for a type or a test does not install the resolver.
 
-It owns three collections. `sessions` holds who is signed in and `verificationtokens` the
+It owns four collections. `sessions` holds who is signed in and `verificationtokens` the
 one-time links and challenges in flight ([Sessions](./account-sessions.md#where-sessions-live));
-`accountexports` is a row per account that asked for its data ([below](#data-export)). The User
+`accountexports` is a row per account that asked for its data ([below](#data-export)); `erasureledgers` records who was erased and when ([erasure ledger](../understand/data-retention.md#backups-and-erasure)). The User
 record belongs to [`users`](./users.md) and is reached through that module's barrel; the address
 book lives in its own module, [`addresses`](./addresses.md) — see that page for why.
 
@@ -194,7 +194,7 @@ a refresh answer carries `abilities`, so a client needs no follow-up read. A cli
 the server's rules instead of a copy. An API key reads nothing of this: its own record lists the
 permissions it was minted with. It also carries `grantableRoles`: the tenant roles the
 caller may assign through the user writes. The list comes from `grantableRoles` in the
-[`access`](./access.md) service, which asks the same rule as the `409` those writes answer, so a role
+[`access`](./access.md) service, which asks the same rule as the `403` / `422` those writes answer, so a role
 picker built from it offers exactly what the write accepts. Like the rules, it has no authority:
 the write is re-checked.
 

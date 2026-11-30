@@ -134,7 +134,7 @@ paths:
             tags: [Notes]
             summary: Read a note
             description: >-
-                Returns one note, scoped by the caller as `GET /products/{id}` is. A `published`
+                Returns one note, scoped by the caller as any module's by-id read is. A `published`
                 note is open to anyone, signed in or not. The owner also reads their own drafts
                 and archived ones, and a caller holding `display:Note` reads any. Everything else
                 answers `404`, never `403`, so an id reveals nothing about who owns it or whether a

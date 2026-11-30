@@ -1,6 +1,6 @@
 /**
  * @module
- * The adapters' configuration: mail, the broker, Redis, images, PDF rendering, templates and the
+ * The adapters' configuration: mail, the broker, Redis, images, templates and the
  * anti-abuse ladder. One slice per adapter, so a bad value names the adapter it belongs to.
  *
  * Selector variables (`NODE_ANTIBOT_PROVIDER`) are plain text here: the set of valid names lives

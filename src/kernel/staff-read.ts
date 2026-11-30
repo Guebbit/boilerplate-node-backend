@@ -18,7 +18,7 @@ import { recordAudit, type AuditAction } from '@infrastructure/observability/aud
 
 /** What one staff read names. */
 export interface StaffReadTarget {
-    /** The wide-read permission key whose holder is "staff" for this resource, e.g. `display:Order`. */
+    /** The wide-read permission key whose holder is "staff" for this resource, e.g. `display:Note`. */
     key: PermissionRuleId;
     /** The `admin.<resource>.viewed` action to record. */
     action: AuditAction;
@@ -29,8 +29,7 @@ export interface StaffReadTarget {
     /**
      * The person whose data the record holds, when there is one: the audit row stores it as
      * `subjectId`, which is what lets "who looked at my data" be one query. A session caller's
-     * read of their own record is not recorded. Absent for a guest's order and anything else
-     * that is not a person's.
+     * read of their own record is not recorded. Absent for a record that is not a person's.
      */
     subjectId?: string;
 }

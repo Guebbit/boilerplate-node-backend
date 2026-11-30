@@ -57,7 +57,7 @@ export default {
             collect: (subject) => findOwnApiKeys(subject.userId),
             /**
              * A destroyed account takes its minted credentials with it, inside the same
-             * transaction — the same hook `addresses`, `cart`, `wishlist` and `payments` each
+             * transaction — the same hook other modules each
              * declare on their own collection. Without this, an erased user's keys stayed live:
              * the credential resolver refuses them once the user is gone, but the rows themselves
              * outlived the account.

@@ -15,7 +15,7 @@ extends:
 
 rules:
     # The tag list is completed in the root from what every module declares in its own `tags:`
-    # (with its `x-family`); an operation tagged `Products` is correct without the fragment
+    # (with its `x-family`); an operation tagged `Notes` is correct without the fragment
     # carrying the root's list.
     operation-tag-defined: off
 
