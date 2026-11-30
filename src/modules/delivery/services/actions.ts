@@ -25,6 +25,7 @@ import {
     isHoldable,
     isReleasable,
     isShippable,
+    losable,
     shipmentLifecycle
 } from '../domain';
 import type { FulfillmentOrderDocument, ShipmentDocument } from '../model';
@@ -92,10 +93,7 @@ const shipmentActions = (
         deliver: open,
         // The tracking code is a record staff may fix at any time, once and after arrival, on a parcel.
         update: standing.staff && shipment.kind === FulfillmentOrderKind.physical,
-        markLost:
-            mayAct &&
-            shipmentLifecycle.allows('lose', shipment.status) &&
-            shipment.kind === FulfillmentOrderKind.physical
+        markLost: standing.staff && losable(shipment, canRecordArrival(order.status))
     };
 };
 

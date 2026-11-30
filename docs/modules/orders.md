@@ -24,7 +24,6 @@ graph cannot see._
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 60}}}%%
 flowchart LR
     orders["orders<br/><i>this module</i>"]
-    access["access"]
     account["account"]
     cart["cart"]
     delivery["delivery"]
@@ -46,7 +45,6 @@ flowchart LR
     returns --> orders
     shop_tasks --> orders
     stats --> orders
-    orders --> access
     orders --> account
     orders --> inventory
     orders --> products
@@ -73,7 +71,7 @@ flowchart LR
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
     class cart,products core;
     class delivery,inventory,invoicing,payments,returns,shop,shop_tasks,stats supporting;
-    class access,account,site,users generic;
+    class account,site,users generic;
     class orders centre;
 ```
 
@@ -394,7 +392,7 @@ Full detail: [Creating an order, exports and mails](./orders-creation-and-export
 ## The own-order audit flag {#the-own-order-audit-flag}
 
 A money step taken by the order's own buyer (a staff member who is also a customer) is allowed and
-recorded: its audit row carries `ownOrder: true`. `ownOrderFlag` (`services/own-order.ts`) builds
+recorded: its audit row carries `ownOrder: true`. `ownOrderFlag` (`domain/own-order.ts`) builds
 that metadata for `orders`, `payments` and `returns`, and `openapi.audit-logs.yaml` adds `ownOrder` to
 `AuditFlag`, so `GET /audit?flag=ownOrder` filters by it. Why trust and record:
 [your own money](../understand/authorization.md#your-own-money).

@@ -106,7 +106,6 @@ flowchart TD
     notifications --> users
     notifications --> webhooks
     observability --> audit_logs
-    orders --> access
     orders --> account
     orders --> inventory
     orders --> products
@@ -165,17 +164,17 @@ flowchart TD
 
 |                 | Reaches                                                                                                            | Reached by                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `orders`        | access, account, inventory, products, shop, site, users                                                            | cart, delivery, invoicing, payments, returns, shop-tasks, stats                              |
+| `orders`        | account, inventory, products, shop, site, users                                                                    | cart, delivery, invoicing, payments, returns, shop-tasks, stats                              |
 | `shop-tasks`    | cart, delivery, inventory, notifications, orders, payments, products, returns, shop, stock-alerts, tasks, wishlist | —                                                                                            |
 | `shop`          | site                                                                                                               | cart, delivery, inventory, invoicing, orders, payments, products, returns, shop-tasks, stats |
 | `cart`          | addresses, delivery, inventory, orders, payments, products, shop, users                                            | shop-tasks, wishlist                                                                         |
 | `products`      | shop                                                                                                               | cart, delivery, inventory, orders, shop-tasks, sitemap, stock-alerts, wishlist               |
 | `users`         | access                                                                                                             | account, api-keys, cart, notifications, orders, stock-alerts, tasks, zammad                  |
 | `inventory`     | products, shop                                                                                                     | cart, delivery, orders, returns, shop-tasks, stock-alerts                                    |
-| `access`        | —                                                                                                                  | account, api-keys, audit-logs, notifications, orders, tasks, users                           |
 | `delivery`      | inventory, orders, products, shop                                                                                  | cart, returns, shop-tasks                                                                    |
 | `payments`      | orders, shop                                                                                                       | cart, invoicing, returns, shop-tasks, stats                                                  |
 | `returns`       | delivery, inventory, orders, payments, shop                                                                        | shop-tasks, stats                                                                            |
+| `access`        | —                                                                                                                  | account, api-keys, audit-logs, notifications, tasks, users                                   |
 | `account`       | access, users                                                                                                      | api-keys, orders, tasks, zammad                                                              |
 | `tasks`         | access, account, users                                                                                             | notifications, shop-tasks, zammad                                                            |
 | `invoicing`     | orders, payments, shop, site                                                                                       | stats                                                                                        |

@@ -45,7 +45,6 @@ import {
     loggingConfig,
     nodeEnvironmentConfig,
     serverConfig,
-    stockConfig,
     tracingConfig
 } from '@infrastructure/runtime/config';
 import {
@@ -102,7 +101,6 @@ export const APP_CONFIG_SLICES: readonly ConfigSlice[] = [
     nodeEnvironmentConfig,
     loggingConfig,
     serverConfig,
-    stockConfig,
     databaseConfig,
     tracingConfig,
     pseudonymConfig,

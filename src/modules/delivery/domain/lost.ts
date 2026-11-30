@@ -1,16 +1,38 @@
 /**
  * @module
- * A parcel that will not arrive, and the same parcel turning up: how a fulfillment order's lines
- * change on each, and when the second is allowed. Pure, so every case is testable without a
- * database. The shape: the lost units reopen on the SAME fulfillment order and ship again through
- * the ordinary door; the part the shelf cannot cover moves to a new fulfillment order on hold.
+ * A parcel that will not arrive, and the same parcel turning up: when the first may be reported,
+ * how a fulfillment order's lines change on each, and when the second is allowed. Pure, so every
+ * case is testable without a database. The shape: the lost units reopen on the SAME fulfillment
+ * order and ship again through the ordinary door; the part the shelf cannot cover moves to a new fulfillment order on hold.
  *
  * @see docs/modules/delivery.md#lost-in-transit
  */
 
 import { DAY_MS } from '@domain-primitives/time';
+import { FulfillmentOrderKind } from '@types';
+import type { ShipmentStatus } from '@types';
+import { shipmentLifecycle } from './lifecycle';
 import { plainLine, remainingOfLine } from './fulfillment';
 import type { FulfillmentLine, ProductQuantity } from './fulfillment';
+
+/** What `losable` needs to know about a parcel. */
+export interface LosableShipment {
+    status: ShipmentStatus;
+    kind: FulfillmentOrderKind;
+}
+
+/**
+ * Whether a parcel may be reported lost or damaged: a physical one that has left and not arrived,
+ * on an order where an arrival can still be recorded. The door (`services/lost.ts`) refuses on it
+ * and the `markLost` flag (`services/actions.ts`) shows it, so the two cannot drift.
+ *
+ * @param shipment - the parcel's status and kind
+ * @param arrivalOpen - whether its order is in a status that may still record an arrival
+ */
+export const losable = (shipment: LosableShipment, arrivalOpen: boolean): boolean =>
+    arrivalOpen &&
+    shipmentLifecycle.allows('lose', shipment.status) &&
+    shipment.kind === FulfillmentOrderKind.physical;
 
 /** The lines of a lost shipment, as the plan needs them. */
 export interface LostShipmentFacts {

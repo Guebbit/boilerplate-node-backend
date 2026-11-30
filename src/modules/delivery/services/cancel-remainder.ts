@@ -3,8 +3,8 @@
  * Taking fulfillment orders out of play without shipping them: the remainder of one canceled by
  * `returns` (the buyer's partial withdrawal, or staff's), and every one of an order's canceled with
  * the order itself. `delivery` marks the lines — the money, the stock and the Return record belong
- * to `returns`, which is the only module that already reaches all of them, so it drives this door
- * inside its own transaction.
+ * to `returns`, which drives `inventory` and `payments` inside its own transaction, and this door
+ * with them.
  *
  * @see docs/modules/delivery.md#cancelling-what-has-not-shipped
  */

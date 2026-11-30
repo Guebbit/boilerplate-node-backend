@@ -228,13 +228,14 @@ slot on every run.
 
 ## The threshold, and its two readers
 
-`NODE_LOW_STOCK_THRESHOLD` (5 by default, declared once as the infrastructure's `stockConfig` slice) has two readers that deliberately count **different
+`NODE_LOW_STOCK_THRESHOLD` (5 by default, declared once in `inventory`'s `inventoryConfig` slice) has two readers that deliberately count **different
 populations**:
 
-| Reader                             | Population                     | Why                                                          |
-| ---------------------------------- | ------------------------------ | ------------------------------------------------------------ |
-| The stock board's `lowOnly` filter | the whole catalogue            | an admin restocking needs to see an inactive product's units |
-| `products_low_stock_total`         | publicly visible products only | an alert about stock a customer cannot buy is noise          |
+| Reader                              | Population                                             | Why                                                                             |
+| ----------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| The stock board's `lowOnly` filter  | the whole catalogue                                    | an admin restocking needs to see an inactive product's units                    |
+| `products_low_stock_total`          | publicly visible products only                         | an alert about stock a customer cannot buy is noise                             |
+| The shopper's "Only {n} left" badge | not a reader: the frontend's own `LOW_STOCK_THRESHOLD` | a shopper's scarcity notice and staff's restock mark are two numbers on purpose |
 
 The two numbers will not match, and should not. Sharing the threshold while differing on the
 population is the intended arrangement.

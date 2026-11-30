@@ -74,17 +74,6 @@ export const databaseConfig = defineConfig({
     }
 });
 
-/**
- * The restock mark `inventory`'s stock board flags a restock with, declared once so every reader of
- * "low" agrees on what it means.
- */
-export const stockConfig = defineConfig({
-    name: 'stock',
-    shape: {
-        NODE_LOW_STOCK_THRESHOLD: int({ default: 5, min: 0 })
-    }
-});
-
 /** Trace export, and whether inbound trace context is trusted. */
 export const tracingConfig = defineConfig({
     name: 'tracing',

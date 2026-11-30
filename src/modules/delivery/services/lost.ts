@@ -18,11 +18,11 @@ import {
 import { recordAudit } from '@infrastructure/observability/audit';
 import { orderService } from '@modules/orders';
 import type { OrderDocument } from '@modules/orders';
-import { FulfillmentOrderKind, FulfillmentOrderStatus, ShipmentStatus } from '@types';
+import { FulfillmentOrderStatus } from '@types';
 import type { AuthContext, CallerContext, Shipment, ShipmentLostReason } from '@types';
 import { ERROR_CODES } from '@api/error-codes';
 import { canRecordArrival } from '@modules/orders';
-import { statusOfLines, withLoss } from '../domain';
+import { losable, statusOfLines, withLoss } from '../domain';
 import type { ProductQuantity } from '../domain';
 import { deliveryAuditActions } from '../audit';
 import { fulfillmentOrderRepository, shipmentRepository } from '../repository';
@@ -74,12 +74,7 @@ const lostAct = async (
     const orderId = String(found.orderId);
     const order = await orderService.readOrder(orderId, session);
     if (!order) return refuseMissing('delivery.order-not-found');
-    if (
-        found.status !== ShipmentStatus.shipped ||
-        found.kind !== FulfillmentOrderKind.physical ||
-        !canRecordArrival(order.status)
-    )
-        return refuseNotLosable();
+    if (!losable(found, canRecordArrival(order.status))) return refuseNotLosable();
     const origin = await fulfillmentOrderRepository.findInSession(
         String(found.fulfillmentOrderId),
         session

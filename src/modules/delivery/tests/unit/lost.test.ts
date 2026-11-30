@@ -6,6 +6,7 @@
  */
 
 import {
+    losable,
     owedDateOf,
     planRestoration,
     statusOfLines,
@@ -14,6 +15,7 @@ import {
     withRestoration
 } from '../../domain';
 import type { FulfillmentLine, LostShipmentFacts, RestorableFulfillmentOrder } from '../../domain';
+import { FulfillmentOrderKind, ShipmentStatus } from '@types';
 
 /** A line with nothing shipped or canceled, unless stated. */
 const line = (
@@ -38,6 +40,26 @@ const shipment = (...units: [string, number][]): LostShipmentFacts => ({
         title: `Product ${productId}`,
         quantity
     }))
+});
+
+describe('losable', () => {
+    const parcel = { status: ShipmentStatus.shipped, kind: FulfillmentOrderKind.physical };
+
+    it('lets a physical parcel that has left be reported while its order can record an arrival', () => {
+        expect(losable(parcel, true)).toBe(true);
+    });
+
+    it('refuses when the order can no longer record an arrival', () => {
+        expect(losable(parcel, false)).toBe(false);
+    });
+
+    it.each([ShipmentStatus.delivered, ShipmentStatus.lost])('refuses a %s parcel', (status) => {
+        expect(losable({ ...parcel, status }, true)).toBe(false);
+    });
+
+    it('refuses a digital fulfillment', () => {
+        expect(losable({ ...parcel, kind: FulfillmentOrderKind.digital }, true)).toBe(false);
+    });
 });
 
 describe('withLoss', () => {

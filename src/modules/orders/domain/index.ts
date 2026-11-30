@@ -22,6 +22,9 @@ export {
     type PurchaseHoldFacts
 } from './purchase-hold';
 
+/** The audit flag of a money step on the caller's own order, read by the money modules. */
+export { ownOrderFlag } from './own-order';
+
 export { owedLineOf } from './backorder';
 export type { OwedLine } from './backorder';
 
