@@ -1,4 +1,7 @@
-import { getPrometheusMetrics } from '@infrastructure/observability/metrics-registry';
+import {
+    getPrometheusMetrics,
+    setJobStaleThresholds
+} from '@infrastructure/observability/metrics-registry';
 import { connection } from '@infrastructure/runtime/database';
 import { listLeaseSummaries } from '@infrastructure/persistence/lease';
 
@@ -111,6 +114,23 @@ describe('job_last_run_timestamp_seconds', () => {
 
         expect(metrics).toContain('# HELP process_uptime_seconds');
         expect(metrics).not.toMatch(/^job_last_run_timestamp_seconds\{/m);
+    });
+});
+
+describe('job_stale_after_seconds', () => {
+    it('reports one series per job: its declared value, the default, and +Inf for `none`', async () => {
+        withReadyState(0);
+        setJobStaleThresholds([
+            { name: 'sweep:declared-example', staleAfter: 1800 },
+            { name: 'reap:default-example' },
+            { name: 'sweep:opted-out-example', staleAfter: 'none' }
+        ]);
+
+        const metrics = await getPrometheusMetrics();
+
+        expect(metrics).toContain('job_stale_after_seconds{task="sweep:declared-example"} 1800');
+        expect(metrics).toContain('job_stale_after_seconds{task="reap:default-example"} 172800');
+        expect(metrics).toContain('job_stale_after_seconds{task="sweep:opted-out-example"} +Inf');
     });
 });
 

@@ -128,9 +128,10 @@ invalidate the claim — and some of them are **supposed** to break:
   from the surviving modules' files (`shop`'s `warehouse` lists sets of other modules), and
   `shared/cases/authorization.cases.yaml` drops every case about a subject only that module declared.
   `npm run regenerate` then rebuilds `shared/rules/authorization-roles.yaml`.
-- **The alert rules on the module's own metrics go**, with their `promtool` cases
-  (`docker/observability/prometheus.alert-rules*.yaml`). A metric is the module's when only its
-  folder registers it.
+- **The alert rules on the module's own metrics go**, with their `promtool` cases. A module's own
+  `alerts.yaml` and `alerts.test.yaml` go with its folder; the script clears what the root files
+  still read (`docker/observability/prometheus.alert-rules*.root.yaml`), and `npm run regenerate`
+  rebuilds the two alert files from them. A metric is the module's when only its folder registers it.
 - **The shared validation labels only its fields used go** (`validation.attributes` in
   `shared/locales/*.json`): a field its contract names that no surviving request carries.
 - **The scenario files go with it**: `scenarios/<name>.ts` (its fixtures),

@@ -224,7 +224,6 @@ The frontend shows a "Helpdesk" link to staff only when its own runtime setting 
 Delete `src/modules/zammad/` and its line in `src/modules.ts`, then what the module owned outside its folder:
 
 - `scripts/ops/zammad-setup.ts` and `scripts/ops/zammad-replay-erasures.ts`, the `test:zammad` script (the two files above are the `zammad:setup` and `zammad:replay-erasures` tools; `npm run tool` lists only the files that exist), with `jest.config.zammad.js` and `jest.sequencer.zammad.js`;
-- the four `Zammad*` alerts in `docker/observability/prometheus.alert-rules.yaml` and their cases in the test file;
 - `tests/support/zammad-stub.ts`, `tests/integration/zammad-erasure.test.ts`, and the `NODE_ZAMMAD_*` block of `.env-example`.
 
 The port goes with the module, so `tasks` files the to-do again and sends the full mail; point the mailbox back by hand.

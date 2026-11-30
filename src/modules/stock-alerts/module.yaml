@@ -11,6 +11,7 @@ jobs:
         # Every 5 minutes: nothing announces a restock to this module, so the sweep is how it
         # notices one, and it is soon enough for a courtesy mail. Idempotent: an answered request is deleted.
         schedule: '*/5 * * * *'
+        staleAfter: 3600
         summary:
             Answers waiting back-in-stock requests for a product that is no longer out of stock,
             asking inventory's availability read 100 products at a time.

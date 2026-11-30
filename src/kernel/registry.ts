@@ -298,6 +298,12 @@ export interface JobDeclaration {
     summary: string;
 
     /**
+     * Seconds without a success before the stale-job alerts fire (`job_stale_after_seconds`);
+     * `'none'` opts the job out. Absent: two days. A job that does not run daily declares it.
+     */
+    staleAfter?: number | 'none';
+
+    /**
      * The work itself, run once connected. May resolve anything: the runner discards it. Idempotent
      * by contract, since a missed or overlapping run must cost nothing.
      */

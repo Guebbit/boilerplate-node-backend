@@ -1,0 +1,32 @@
+# Inventory's stock-hold alerts: a group `npm run regenerate` joins into
+# docker/observability/prometheus.alert-rules.yaml. Rules only: the header and any other group are the root's.
+groups:
+    - name: inventory.rules
+      rules:
+          # A hold that cannot be expired is logged and skipped, and the sweep still succeeds, so
+          # `FrequentSweepStale` stays quiet while its units stay reserved. The gauge is read from
+          # Mongo at scrape time (the sweep runs in the unscraped `cron` container) and counts
+          # holds still `held` more than 10 minutes past their deadline. `for: 15m` is three sweep
+          # ticks, so a late tick or a brief backlog never pages.
+          # See docs/modules/inventory-reservations.md#when-a-hold-keeps-failing-to-expire.
+          - alert: ReservationExpiryFailing
+            expr: inventory_overdue_holds > 0
+            for: 15m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'A stale stock hold keeps failing to expire'
+                description: 'inventory_overdue_holds has been above zero for 15 minutes — a hold is past its deadline and the sweep cannot expire it, so its units stay reserved. See docs/modules/inventory-reservations.md#when-a-hold-keeps-failing-to-expire.'
+
+          # A paid or shipping order has no stock hold to settle (`inventory/services/holds.ts`).
+          # `ship` means no hold exists at all: the database was edited or restored. `commit` is the
+          # same, or a payment that landed on a given-up hold the shelf could no longer cover. A
+          # person checks the stock and decides: `docs/modules/inventory-reservations.md#orphaned-hold`.
+          - alert: PaidOrderWithoutHold
+            expr: sum by (stage) (increase(inventory_commit_orphaned_total[15m])) > 0
+            for: 0m
+            labels:
+                severity: critical
+            annotations:
+                summary: 'A paid order has no stock held ({{ $labels.stage }})'
+                description: 'inventory_commit_orphaned_total rose for {{ $labels.stage }} in the last 15 minutes: an order is paid or shipping with nothing set aside for it. See docs/modules/inventory-reservations.md#orphaned-hold.'

@@ -1,7 +1,8 @@
 /**
  * @module
- * The Prometheus alert rules that watch a removed module's own metric, and their `promtool` cases:
- * `docker/observability/prometheus.alert-rules.yaml` and its `.test.yaml`.
+ * The Prometheus alert rules that watch a removed module's own metric, and their `promtool` cases,
+ * in the two ROOT files `npm run regenerate` builds the alert files from: a module's own alerts go
+ * with its folder, so only the rules the root keeps can name a removed module's metric.
  *
  * A rule names a metric, never a module, so the owner is read off the code: a metric is the
  * removed modules' when only their folders register it. That read happens BEFORE the folders go
@@ -14,11 +15,11 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { RemovalNote } from './demo-remove-registry';
 
-/** The rule file, relative to the repo root. */
-const RULES = path.join('docker', 'observability', 'prometheus.alert-rules.yaml');
+/** The root rule file, relative to the repo root. */
+const RULES = path.join('docker', 'observability', 'prometheus.alert-rules.root.yaml');
 
 /** Its `promtool test rules` cases. */
-const RULE_TESTS = path.join('docker', 'observability', 'prometheus.alert-rules.test.yaml');
+const RULE_TESTS = path.join('docker', 'observability', 'prometheus.alert-rules.test.root.yaml');
 
 /**
  * A metric registered by name, `name: 'payment_amount_mismatch_total'` — the same read as

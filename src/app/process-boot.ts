@@ -18,9 +18,12 @@ import { isLocaleOverrideAvailable, startLocaleOverrideRefresh } from '@infrastr
 import { start as startDatabase } from '@infrastructure/runtime/database';
 import { shutdownInfra } from '@infrastructure/runtime/server-lifecycle';
 import { settleWithin } from '@infrastructure/runtime/settle';
+import { setJobStaleThresholds } from '@infrastructure/observability/metrics-registry';
 import { settleOutboxNudges } from '@kernel/outbox';
-import type { AppModule } from '@kernel/registry';
+import { resolveJobs, type AppModule } from '@kernel/registry';
+import { enabledModules } from '../modules';
 import { bootRendering } from './boot-rendering';
+import { appJobs } from './jobs';
 import { registerImageWriteback } from './workers';
 
 /**
@@ -42,6 +45,13 @@ export const bootProcess = (serverSelectionTimeoutMs?: number): Promise<void> =>
          */
         .then(() => {
             registerImageWriteback();
+        })
+        /**
+         * Both processes export every job's stale threshold: the alerts compare each job's last
+         * success to it, so a process that skipped it would leave its jobs on the 48 h fallback.
+         */
+        .then(() => {
+            setJobStaleThresholds([...appJobs, ...resolveJobs(enabledModules)]);
         })
         // Files, templates, then the admin's edits — the same step every scheduled job runs.
         .then(() => bootRendering())

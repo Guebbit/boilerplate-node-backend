@@ -40,10 +40,17 @@ jest.mock('@infrastructure/i18n', () => ({
     isLocaleOverrideAvailable: () => true,
     startLocaleOverrideRefresh: () => calls.push('locale-refresh')
 }));
+jest.mock('../../../src/app/jobs', () => ({
+    appJobs: [{ name: 'sweep:app', staleAfter: 1800 }]
+}));
+jest.mock('../../../src/modules', () => ({
+    enabledModules: [{ name: 'sample', jobs: [{ name: 'sweep:module', staleAfter: 'none' }] }]
+}));
 jest.mock('@infrastructure/runtime/server-lifecycle', () => ({ shutdownInfra }));
 jest.mock('@infrastructure/runtime/settle', () => ({ settleWithin: () => Promise.resolve() }));
 jest.mock('@kernel/outbox', () => ({ settleOutboxNudges: () => Promise.resolve() }));
 
+import { metricsRegistry } from '@infrastructure/observability/metrics-registry';
 import { bootProcess, createStop } from '@app/process-boot';
 
 beforeEach(() => {
@@ -64,6 +71,14 @@ describe('bootProcess', () => {
             'locale-refresh',
             'validation-messages'
         ]);
+    });
+
+    it('exports every job’s stale threshold, the app’s and each module’s, +Inf for an opt-out', async () => {
+        await bootProcess();
+
+        const series = await metricsRegistry.getSingleMetricAsString('job_stale_after_seconds');
+        expect(series).toContain('job_stale_after_seconds{task="sweep:app"} 1800');
+        expect(series).toContain('job_stale_after_seconds{task="sweep:module"} +Inf');
     });
 });
 

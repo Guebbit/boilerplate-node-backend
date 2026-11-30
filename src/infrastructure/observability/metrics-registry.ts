@@ -129,6 +129,36 @@ const _jobLastRunGauge = new Gauge({
 });
 
 /**
+ * How long a job may go without a success, in seconds, when it declares no `staleAfter`: two
+ * daily runs. `ScheduledJobStale` falls back to the same number (`prometheus.alert-rules.root.yaml`)
+ * for a job with no series, so change them together.
+ */
+export const DEFAULT_STALE_AFTER_SECONDS = 172_800;
+
+/**
+ * How long each job may go without a success before the stale-job alerts fire. Next to
+ * `job_last_success_timestamp_seconds`, it makes the alert's comparison a per-job one:
+ * `ScheduledJobStale` and `FrequentSweepStale` compare each job's last success to its own value.
+ */
+const jobStaleAfterGauge = new Gauge({
+    ...gaugeConfig(infrastructureMetricData.jobStaleAfterSeconds),
+    registers: [metricsRegistry]
+});
+
+/**
+ * Publish every job's stale threshold, once per process. The job list lives in the app tier, so
+ * the caller passes it in: `infrastructure` imports no kernel type.
+ *
+ * @param jobs - each job's name and its declared `staleAfter` (seconds, or `'none'` to opt out)
+ */
+export const setJobStaleThresholds = (
+    jobs: readonly { name: string; staleAfter?: number | 'none' }[]
+): void => {
+    for (const { name, staleAfter = DEFAULT_STALE_AFTER_SECONDS } of jobs)
+        jobStaleAfterGauge.set({ task: name }, staleAfter === 'none' ? Infinity : staleAfter);
+};
+
+/**
  * Serialize all registered metrics in Prometheus text format.
  * This is the body of the `/metrics` endpoint that Prometheus scrapes; `registry.metrics()`
  * runs every `collect()` hook and renders the whole registry.

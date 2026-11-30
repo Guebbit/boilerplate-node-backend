@@ -69,5 +69,6 @@ jobs:
         # Every 5 minutes, well inside the 30-minute reservation hold a stuck `commit` would
         # otherwise outlive.
         schedule: '*/5 * * * *'
+        staleAfter: 1800
         summary: Retries refunds the provider has not answered, and settles unsettled payments whose
             webhook never arrived.

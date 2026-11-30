@@ -3,8 +3,9 @@
  * The schema of a scheduled job's DATA, as written in `shared/rules/jobs.yaml` (the kernel's
  * jobs) and in each module's `module.yaml` `jobs:` block.
  *
- * Only what the crontab and the ops table need: name, cron and summary. `run`, the lease and what
- * the job needs booted stay code (`JobDeclaration` in `@kernel/registry` is this plus that code).
+ * Only what the crontab, the ops table and the stale-job alerts need: name, cron, summary and
+ * `staleAfter`. `run`, the lease and what the job needs booted stay code (`JobDeclaration` in
+ * `@kernel/registry` is this plus that code).
  *
  * Relative imports only: see `src/infrastructure/config/shared-rules/load.ts`.
  */
@@ -21,7 +22,13 @@ const jobDataSchema = z.strictObject({
     /** Five-field cron expression, in the container's time zone (UTC). */
     schedule: z.string().regex(CRON_SHAPE),
     /** What it does, in one line: the comment above its `docker/crontab` entry. */
-    summary: z.string().min(1)
+    summary: z.string().min(1),
+    /**
+     * Seconds without a success before `ScheduledJobStale` or `FrequentSweepStale` fires; `none`
+     * opts the job out of both. Absent: two days, `DEFAULT_STALE_AFTER_SECONDS`. A job that does not
+     * run once a day declares it, more than its lease plus two intervals.
+     */
+    staleAfter: z.union([z.number().int().positive(), z.literal('none')]).optional()
 });
 
 /** One job's data, once parsed. */

@@ -1,0 +1,71 @@
+# Cases for `zammad/alerts.yaml`: joined into docker/observability/prometheus.alert-rules.test.yaml by
+# `npm run regenerate`. Cases only: `rule_files` and the interval are the root's.
+tests:
+    - interval: 1m
+      input_series:
+          - series: zammad_contacts_oldest_pending_seconds
+            values: 1200x30
+      alert_rule_test:
+          - eval_time: 20m
+            alertname: ZammadHandoverStuck
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: A contact message has waited over 15 minutes for the help desk
+                      description: 'zammad_contacts_oldest_pending_seconds is above 900: the contact sweep is not running, or Zammad refuses the tickets. After the last retry the message falls back to a to-do, so nothing is lost.'
+    - interval: 1m
+      input_series:
+          - series: zammad_contacts_oldest_pending_seconds
+            values: 60x30
+      alert_rule_test:
+          - eval_time: 20m
+            alertname: ZammadHandoverStuck
+            exp_alerts: []
+    - interval: 1m
+      input_series:
+          - series: zammad_handover_fallbacks
+            values: 1x5
+      alert_rule_test:
+          - eval_time: 2m
+            alertname: ZammadHandoverFellBack
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: A contact message fell back to basic mode
+                      description: 'zammad_handover_fallbacks is above zero: Zammad did not take a message after every retry. Check the help desk; the message waits as a to-do in the shop admin.'
+    - interval: 1m
+      input_series:
+          - series: zammad_erase_jobs_failed
+            values: 1x5
+      alert_rule_test:
+          - eval_time: 2m
+            alertname: ZammadEraseFailed
+            exp_alerts:
+                - exp_labels:
+                      severity: critical
+                  exp_annotations:
+                      summary: A Zammad deletion task for an erased account failed
+                      description: 'zammad_erase_jobs_failed is above zero: Zammad reported a data-privacy task failed, so an erased person may still be in the help desk. Look at the task in Zammad (Admin, Data Privacy) and in the zammaderasejobs collection.'
+    - interval: 1m
+      input_series:
+          - series: zammad_erase_oldest_pending_seconds
+            values: 7200x30
+      alert_rule_test:
+          - eval_time: 20m
+            alertname: ZammadEraseStuck
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: An erased account has waited over an hour for Zammad to delete its customer
+                      description: 'zammad_erase_oldest_pending_seconds is above 3600: sweep:zammad-erasures is not running, Zammad is unreachable, or its Data Privacy task is not moving.'
+    - interval: 1m
+      input_series:
+          - series: zammad_erase_oldest_pending_seconds
+            values: 60x30
+      alert_rule_test:
+          - eval_time: 20m
+            alertname: ZammadEraseStuck
+            exp_alerts: []

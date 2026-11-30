@@ -9,4 +9,5 @@ jobs:
         name: sweep:reservations
         # Every 5 minutes, well inside the card window and the 168-hour bank-transfer one.
         schedule: '*/5 * * * *'
+        staleAfter: 1800
         summary: Drains every stale checkout hold (batches of 200) and cancels the order behind each.

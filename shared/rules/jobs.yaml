@@ -7,6 +7,9 @@
 #
 # Each entry is keyed by the handle the generated TypeScript exports it under (the camelCase of its
 # `name`, by convention). `schedule` is cron, in UTC.
+#
+# `staleAfter` is seconds without a success before the stale-job alerts fire (default 2 days; `none`
+# opts out). A job that does not run daily declares it: more than its lease plus two intervals.
 jobs:
     reapQuarantine:
         name: reap:quarantine
@@ -25,4 +28,5 @@ jobs:
         # Every minute: the outbox's backstop relay. The writer already nudges one after commit, so
         # this only carries what a crash or a retry backoff left behind.
         schedule: '* * * * *'
+        staleAfter: 1800
         summary: Publishes every due outbox event — the backstop for the writer's own after-commit nudge.

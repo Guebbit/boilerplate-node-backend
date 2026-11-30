@@ -25,5 +25,7 @@ jobs:
     sweepStaffWeekly:
         name: sweep:staff-weekly
         schedule: 30 6 * * 1
+        # Two weekly runs (14 days) plus an hour: the lease and a late run fit inside it.
+        staleAfter: 1213200
         summary: Rewrites the late-preorder summary row for the staff who edit orders, and mails it
             when it appeared or grew.

@@ -69,7 +69,7 @@ export const moduleDescriptorSchema = z
          */
         rateLimits: rateLimitsBlockSchema.optional(),
         /**
-         * The module's scheduled jobs as data (name, cron, summary). `npm run regenerate` writes
+         * The module's scheduled jobs as data (name, cron, summary, staleAfter). `npm run regenerate` writes
          * `<module>/jobs.generated.ts` from it; `jobs.ts` adds what each one runs.
          */
         jobs: jobsBlockSchema.optional()

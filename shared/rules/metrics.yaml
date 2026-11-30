@@ -123,3 +123,8 @@ metrics:
         kind: gauge
         help: Unix time of each crontab job's last recorded run, whether it succeeded or not.
         labelNames: [task]
+    jobStaleAfterSeconds:
+        name: job_stale_after_seconds
+        kind: gauge
+        help: Seconds without a success after which each crontab job counts as stale; +Inf for a job that opts out.
+        labelNames: [task]

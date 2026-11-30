@@ -75,8 +75,8 @@ beforeEach(() => {
     );
     write('src/modules/orders/metrics.ts', "gauge({ name: 'orders_stuck_total' });\n");
     write('src/modules/orders/tests/doubles.ts', "counter({ name: 'orders_double_total' });\n");
-    write('docker/observability/prometheus.alert-rules.yaml', RULES);
-    write('docker/observability/prometheus.alert-rules.test.yaml', RULE_TESTS);
+    write('docker/observability/prometheus.alert-rules.root.yaml', RULES);
+    write('docker/observability/prometheus.alert-rules.test.root.yaml', RULE_TESTS);
 });
 
 afterEach(() => {
@@ -96,7 +96,7 @@ describe('stripAlertRules', () => {
     it('drops each rule on a removed metric, an emptied group, and their cases', () => {
         const notes = stripAlertRules(root, readRemovedMetrics(root, ['payments', 'orders']));
 
-        const rules = parse(read('docker/observability/prometheus.alert-rules.yaml')) as {
+        const rules = parse(read('docker/observability/prometheus.alert-rules.root.yaml')) as {
             groups: { name: string; rules: { alert: string }[] }[];
         };
         expect(rules.groups).toEqual([
@@ -105,12 +105,14 @@ describe('stripAlertRules', () => {
                 rules: [expect.objectContaining({ alert: 'LoginFailures' })]
             })
         ]);
-        expect(read('docker/observability/prometheus.alert-rules.yaml')).toContain(
+        expect(read('docker/observability/prometheus.alert-rules.root.yaml')).toContain(
             '# Kept: a core counter.'
         );
-        expect(read('docker/observability/prometheus.alert-rules.yaml')).not.toContain('Dropped:');
+        expect(read('docker/observability/prometheus.alert-rules.root.yaml')).not.toContain(
+            'Dropped:'
+        );
 
-        const cases = parse(read('docker/observability/prometheus.alert-rules.test.yaml')) as {
+        const cases = parse(read('docker/observability/prometheus.alert-rules.test.root.yaml')) as {
             tests: { alert_rule_test: { alertname: string }[] }[];
         };
         expect(
@@ -123,7 +125,7 @@ describe('stripAlertRules', () => {
         expect(stripAlertRules(root, new Set(['orders_double_total']))).toEqual([]);
         expect(stripAlertRules(root, new Set())).toEqual([]);
 
-        expect(read('docker/observability/prometheus.alert-rules.yaml')).toBe(RULES);
-        expect(read('docker/observability/prometheus.alert-rules.test.yaml')).toBe(RULE_TESTS);
+        expect(read('docker/observability/prometheus.alert-rules.root.yaml')).toBe(RULES);
+        expect(read('docker/observability/prometheus.alert-rules.test.root.yaml')).toBe(RULE_TESTS);
     });
 });
