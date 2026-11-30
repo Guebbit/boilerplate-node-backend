@@ -9,12 +9,7 @@ import { text } from 'node:stream/consumers';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setEnvironment } from '@tests/environment';
-import {
-    openExport,
-    reapExports,
-    removeExport,
-    writeExport
-} from '@infrastructure/adapters/export-store';
+import { openExport, reapExports, removeExport, writeExport } from '../../services/export-store';
 
 /** Temp directory the files land in; removed after each case. */
 let root: string;

@@ -14,6 +14,9 @@ const calls: string[] = [];
 /** The shared teardown, recorded rather than run. */
 const stopProcess = jest.fn(() => Promise.resolve());
 
+/** The shared teardown's factory: the cases read what the worker handed it. */
+const createStop = jest.fn((..._arguments: unknown[]) => stopProcess);
+
 /** The module registry's registration, recorded rather than run. */
 const registerModules = jest.fn();
 
@@ -22,7 +25,7 @@ jest.mock('../../../src/app/process-boot', () => ({
         calls.push('boot-process');
         return Promise.resolve();
     },
-    createStop: () => stopProcess
+    createStop: (...arguments_: unknown[]) => createStop(...arguments_)
 }));
 jest.mock('../../../src/app/workers', () => ({
     registerWorkers: () => {
@@ -49,6 +52,7 @@ jest.mock('../../../src/modules', () => ({
 }));
 
 import { createWorker } from '@app/worker-process';
+import { enabledModules } from '../../../src/modules';
 
 /** Where the listener a started worker opened can be reached. */
 const urlOf = (server: Server, path: string) =>
@@ -91,6 +95,12 @@ describe('createWorker', () => {
 
         expect(registerModules).toHaveBeenCalledTimes(1);
         expect(registerModules.mock.calls[0]?.[1]).toEqual(['stub-slice']);
+    });
+
+    it('hands the enabled modules to the stop, so their `settle` hooks run at shutdown', () => {
+        createWorker();
+
+        expect(createStop.mock.calls[0]?.[1]).toBe(enabledModules);
     });
 
     it('binds the consumers only after the shared boot', async () => {

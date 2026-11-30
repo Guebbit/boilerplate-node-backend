@@ -201,7 +201,7 @@ layer above, and may never import from them. ESLint enforces this.
 | `infrastructure/surfaces` | one shared implementation per [route surface](./request-input.md) — the delete, restore, read-one, paged-list, search and update controller shapes each module's controller is a short spec against | anything with a single caller — a shape only one module needs is that module's controller, not a surface |
 | `infrastructure/persistence` | mongoose substrate every collection shares: the base repository, search/pagination filters, the serialization transform | anything that knows what a document _means_ |
 | `infrastructure/config` | the typed env-slice machinery every module's `config.ts` is built from (`defineConfig`, field kinds, secret files, `.env` loading) | a module's own settings — each module declares its slice | |
-| `infrastructure/security` | the crypto primitives: password hashing, PII encryption, constant-time compare, pseudonymisation, versioned secrets, breached-password check | deciding who may do what — that is `kernel` and `access` | |
+| `infrastructure/security` | the crypto primitives: password hashing, PII encryption, constant-time compare, pseudonymisation, versioned secrets | deciding who may do what — that is `kernel` and `access` | |
 | `infrastructure/i18n` | resolves a language: catalog discovery, the admin-editable override layer, request-scoped `t`, `Accept-Language` negotiation | copy itself — it resolves a language, `shared/locales` holds the words |
 
 Note what is **not** in that table: no `totals.ts`, no shared pricing, no "utils". The substrate

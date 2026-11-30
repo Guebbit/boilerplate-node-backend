@@ -226,7 +226,7 @@ process.env.NODE_MONGO_MAX_TIME_MS ??= '60000';
  * latency), and it fails for a reason that has nothing to do with the code under test the moment
  * the runner has no egress.
  *
- * `??=`, not a plain assignment: `../unit/infrastructure/security/breached-passwords/index.test.ts`
+ * `??=`, not a plain assignment: `src/modules/account/tests/unit/breached-passwords.test.ts`
  * still turns it on inside individual cases, after this file has already run, to test rung 2 with
  * a faked `fetch` — never a live call either way.
  */

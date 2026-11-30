@@ -1,5 +1,5 @@
 /**
- * The HTML → PDF adapter.
+ * The HTML → PDF renderer.
  *
  * A suite can reach this adapter without asserting anything true about it — reachability isn't
  * validation. What it holds is not rendering — that is Chromium's — but four decisions that are
@@ -69,7 +69,7 @@ import {
     refuseNonDataRequest,
     renderHtmlToPdf,
     settleRenders
-} from '@infrastructure/adapters/pdf';
+} from '../../services/pdf';
 import { rmSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

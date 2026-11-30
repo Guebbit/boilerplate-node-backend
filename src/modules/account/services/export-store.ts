@@ -19,8 +19,13 @@
 import path from 'node:path';
 import { mkdir, open } from 'node:fs/promises';
 import type { Readable } from 'node:stream';
-import { reapDirectory, unlinkIfPresent, writeFileAtomically, type ReapResult } from './filesystem';
-import { exportStoreConfig } from '@infrastructure/adapters/config';
+import {
+    reapDirectory,
+    unlinkIfPresent,
+    writeFileAtomically,
+    type ReapResult
+} from '@infrastructure/adapters/filesystem';
+import { exportStoreConfig } from '../config';
 
 /** Where built exports live. Mount a volume here in a deployment; the default is dev-only. */
 const exportRoot = (): string => path.resolve(exportStoreConfig().NODE_ACCOUNT_EXPORT_STORE_PATH);

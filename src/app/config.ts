@@ -18,8 +18,6 @@ import {
     imageConfig,
     mailConfig,
     mailFilesConfig,
-    pdfConfig,
-    exportStoreConfig,
     outboundConfig,
     queueConfig,
     redisConfig
@@ -47,11 +45,7 @@ import {
     serverConfig,
     tracingConfig
 } from '@infrastructure/runtime/config';
-import {
-    breachedPasswordsConfig,
-    piiConfig,
-    pseudonymConfig
-} from '@infrastructure/security/config';
+import { piiConfig, pseudonymConfig } from '@infrastructure/security/config';
 import type { SecurityTxtSettings } from '@app/security-txt';
 import { moduleConfigSlices } from '@kernel/module-config';
 import { outboxConfig, reauthConfig } from '@kernel/config';
@@ -105,15 +99,12 @@ export const APP_CONFIG_SLICES: readonly ConfigSlice[] = [
     tracingConfig,
     pseudonymConfig,
     piiConfig,
-    breachedPasswordsConfig,
     mailConfig,
     mailTransportProbe,
     mailFilesConfig,
     queueConfig,
     redisConfig,
     imageConfig,
-    pdfConfig,
-    exportStoreConfig,
     outboundConfig,
     antibotConfig,
     humanChallengeProviderProbe,

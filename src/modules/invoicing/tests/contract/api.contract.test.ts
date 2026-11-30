@@ -16,7 +16,7 @@ import { eventually } from '@tests/eventually';
 import { MISSING_ID } from '@tests/ids';
 
 // No real Chromium in the test environment: the render returns a stub PDF.
-jest.mock('@infrastructure/adapters/pdf', () => ({
+jest.mock('@modules/browser', () => ({
     renderHtmlToPdf: jest.fn().mockResolvedValue(Buffer.from('pdf'))
 }));
 

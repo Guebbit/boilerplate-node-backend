@@ -19,7 +19,6 @@ import { stopLimitsRedis } from '@infrastructure/adapters/limits-redis';
 import { stopJobDrain } from '@infrastructure/adapters/job-drain';
 import { stopConsuming, stopQueue } from '@infrastructure/adapters/queue';
 import { stopLocaleOverrideRefresh } from '@infrastructure/i18n';
-import { settleRenders } from '@infrastructure/adapters/pdf';
 import { settleIdempotencyMarks } from '@infrastructure/http/middlewares/idempotency';
 import { endSseStreams } from '@infrastructure/http/sse';
 import { isTestEnvironment, serverConfig } from '@infrastructure/runtime/config';
@@ -84,7 +83,8 @@ export const failBoot = (error: unknown, stopFunction: () => Promise<void>): Pro
  * database, telemetry) to close cleanly before the forced exit.
  *
  * - `drain`:       the server drains before its remaining connections are cut;
- * - `renders`:     in-flight PDF renders, after the drain; below what the drain leaves over;
+ * - `modules`:     what the modules wait for (`AppModule.settle`, e.g. in-flight PDF renders),
+ *                  after the drain; below what the drain leaves over;
  * - `inFlight`:    the caller's own in-flight work (`shutdownInfra`'s `settleInFlight`); small,
  *                  because whatever it waits for is recoverable;
  * - `idempotency`: the ledger's pending done-marks; one small write each, so a ceiling for a
@@ -93,7 +93,7 @@ export const failBoot = (error: unknown, stopFunction: () => Promise<void>): Pro
  */
 export const SHUTDOWN_SHARES = {
     drain: 0.3,
-    renders: 0.25,
+    modules: 0.25,
     inFlight: 0.1,
     idempotency: 0.05,
     queue: 0.2
@@ -149,10 +149,13 @@ export const closeServer = (server: Server) =>
  * @param server - the HTTP server to drain, when there is one
  * @param settleInFlight - waits for work the layers above started and infrastructure cannot see
  *   (it may not import them), given the longest it may take in ms; runs before the stores close
+ * @param settleModules - waits for what the modules started (their `settle` hooks, joined by the
+ *   caller), given the longest it may take in ms; runs right after the server drained
  */
 export const shutdownInfra = (
     server?: Server,
-    settleInFlight?: (timeoutMs: number) => Promise<void>
+    settleInFlight?: (timeoutMs: number) => Promise<void>,
+    settleModules?: (timeoutMs: number) => Promise<void>
 ) =>
     /**
      * `Promise.resolve(server)` starts the chain uniformly whether or not a server was passed
@@ -169,10 +172,10 @@ export const shutdownInfra = (
         })
         .then(() => stopLocaleOverrideRefresh())
         /**
-         * Renders already started finish (or time out) before the process can exit: an exit
+         * What the modules started finishes (or times out) before the process can exit: an exit
          * mid-render orphans the Chromium it launched, and its temporary profile with it.
          */
-        .then(() => settleRenders(budgetMs(SHUTDOWN_SHARES.renders)))
+        .then(() => settleModules?.(budgetMs(SHUTDOWN_SHARES.modules)))
         /**
          * Done-marks written after an answer went out finish before the database closes: cut, one
          * strands its key in flight, which a do-not-retry client sees as a false "outcome unknown".

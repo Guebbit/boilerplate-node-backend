@@ -11,8 +11,14 @@ import {
     checkHibpRange,
     checkPasswordBreach,
     assertPasswordNotBreached
-} from '@infrastructure/security/breached-passwords';
+} from '../../services/breached-passwords';
 import { setEnvironment } from '@tests/environment';
+import {
+    MINIMAL_PASSWORD,
+    PASSPHRASE_PASSWORD,
+    PLAIN_PASSWORD,
+    REPLACEMENT_PASSWORD
+} from '@modules/users/tests/factories';
 
 /** In the committed list — see `scripts/security/refresh-breached-passwords.ts`. */
 const IN_LIST_PASSWORD = 'Password1!';
@@ -38,6 +44,20 @@ describe('isInBundledBreachList', () => {
 
     it('misses a password absent from the list', () => {
         expect(isInBundledBreachList(NOT_IN_LIST_PASSWORD)).toBe(false);
+    });
+
+    it.each([
+        ['PLAIN_PASSWORD', PLAIN_PASSWORD],
+        ['REPLACEMENT_PASSWORD', REPLACEMENT_PASSWORD],
+        ['MINIMAL_PASSWORD', MINIMAL_PASSWORD],
+        ['PASSPHRASE_PASSWORD', PASSPHRASE_PASSWORD]
+    ])('keeps the shared fixture %s off the bundled list', (_name, password) => {
+        /**
+         * The signup/change/reset paths call `assertPasswordNotBreached` ahead of anything else —
+         * a fixture that collides with the list fails every test that signs up with it, and reads
+         * as an unrelated 422 rather than as this constant needing a new value.
+         */
+        expect(isInBundledBreachList(password)).toBe(false);
     });
 });
 

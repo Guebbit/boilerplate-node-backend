@@ -9,7 +9,7 @@ Frozen invoice and credit-note documents, issued from payment and refund events.
 
 ::: tip At a glance
 **Owns** — the `Invoice`/`CreditNote` collections and their own numbering series, outright.
-**Depends on** — [`orders`](./orders.md) (the VAT breakdown, the seller's jurisdiction, an
+**Depends on** — [`browser`](./browser.md) (`renderHtmlToPdf`: the Chromium that prints a document), [`orders`](./orders.md) (the VAT breakdown, the seller's jurisdiction, an
 auth-scoped order read), [`payments`](./payments.md) (`PAYMENT_REFUNDED`), [`site`](./site.md#operator-identity) (the seller block) and [`shop`](./shop.md) (the numbering zone).
 **Breaks if you change** — `orders`' `ORDER_STATUS_CHANGED` payload shape, or `payments`'
 `PAYMENT_REFUNDED` one; both listeners below read them by name.
@@ -26,6 +26,7 @@ graph cannot see._
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 60}}}%%
 flowchart LR
     invoicing["invoicing<br/><i>this module</i>"]
+    browser["browser"]
     orders["orders"]
     payments["payments"]
     shop["shop"]
@@ -33,6 +34,7 @@ flowchart LR
     stats["stats"]
 
     stats --> invoicing
+    invoicing --> browser
     invoicing --> orders
     invoicing --> payments
     invoicing --> shop
@@ -47,7 +49,7 @@ flowchart LR
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
     class orders core;
     class payments,shop,stats supporting;
-    class site generic;
+    class browser,site generic;
     class invoicing centre;
 ```
 
@@ -246,7 +248,7 @@ flowchart TD
 ```
 
 **Rendered on the first download, then kept.** An invoice nobody opens costs no Chromium and no
-disk. The PDF is written to a private store (`NODE_DOCUMENT_STORE_PATH`, outside the public
+disk. The PDF is written to a private store (`NODE_DOCUMENT_STORE_PATH`, owned by this module's `providers/document-store.ts`, outside the public
 directory) and streamed from there for `NODE_INVOICE_PDF_RETENTION_DAYS` (30); the nightly
 `reap:invoice-pdfs` deletes files past the window by modification time. `0` stores nothing.
 
@@ -294,7 +296,7 @@ Material look the PHP twin prints: the guebbit logo, `#00838f` for text and `#00
 `providers/index.ts` declares `EInvoicingProvider`, shaped after `payments/providers` (one
 interface, one shipped implementation, an env var choosing between them): `pdf`
 (`providers/pdf.ts`) is the only one this boilerplate ships, rendering through the
-EJS + Puppeteer pipeline (`renderHtmlToPdf`). `render` returns the PDF bytes the buyer downloads,
+EJS + Puppeteer pipeline (`renderHtmlToPdf`, from [`browser`](./browser.md)). `render` returns the PDF bytes the buyer downloads,
 and must be a pure render: it runs again on every download that finds no stored copy (always, with
 `NODE_INVOICE_PDF_RETENTION_DAYS=0`). The contract, the routes and the controllers are PDF-only.
 Italy's SdI and the EU's Peppol network are integrations, not built here: both transmit a

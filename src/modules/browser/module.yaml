@@ -1,0 +1,4 @@
+summary: 'The one headless Chromium the app owns: it turns our own HTML into a PDF for the modules that print.'
+subdomain: generic
+tags: [tier:shop]
+dependsOn: []

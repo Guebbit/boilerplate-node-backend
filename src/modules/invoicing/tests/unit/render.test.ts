@@ -13,7 +13,7 @@ import { renderCreditNotePdf, renderInvoicePdf } from '../../services/render';
 import { setEnvironment } from '@tests/environment';
 import { asStub } from '@tests/stub';
 import type { CreditNoteDocument, InvoiceDocument } from '../../model';
-import * as documentStore from '@infrastructure/adapters/document-store';
+import * as documentStore from '../../providers/document-store';
 
 /** Stands in for the PDF renderer; the cases assert what it was handed. */
 const renderDocument = jest.fn();
@@ -27,9 +27,9 @@ jest.mock('../../providers', () => ({
  * `jest.spyOn` cannot redefine a namespace import's getter under the mutation run's swc
  * transform — see `tests/support/ports.ts`.
  */
-jest.mock('@infrastructure/adapters/document-store', () => {
-    const actual = jest.requireActual<typeof import('@infrastructure/adapters/document-store')>(
-        '@infrastructure/adapters/document-store'
+jest.mock('../../providers/document-store', () => {
+    const actual = jest.requireActual<typeof import('../../providers/document-store')>(
+        '../../providers/document-store'
     );
     return {
         ...actual,

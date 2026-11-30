@@ -25,7 +25,7 @@ import type { Readable } from 'node:stream';
 import { generateSuccess } from '@infrastructure/http/response';
 import type { ResponseSuccess, ResponseReject } from '@infrastructure/http/response';
 import { logger } from '@infrastructure/adapters/logger';
-import { openExport, removeExport } from '@infrastructure/adapters/export-store';
+import { openExport, removeExport } from './export-store';
 import { dispatchJob } from '@infrastructure/adapters/job-dispatch';
 import { settleWithin } from '@infrastructure/runtime/settle';
 import { isDuplicateKey } from '@infrastructure/persistence/mongo-errors';

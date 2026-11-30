@@ -13,7 +13,7 @@ import {
     removeDocument,
     readDocument,
     writeDocument
-} from '@infrastructure/adapters/document-store';
+} from '../../providers/document-store';
 
 /** Temp directory the files land in; removed after each case. */
 let root: string;

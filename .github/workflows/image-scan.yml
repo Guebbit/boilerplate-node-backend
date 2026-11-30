@@ -5,8 +5,6 @@ name: Image scan (SBOM + vulnerabilities)
 #
 # What is scanned:
 #   runtime     the API, cron and worker image: `docker/Dockerfile`, target `runtime`
-#   runtime-chromium  the same stage with `INSTALL_CHROMIUM=true`, which production builds for PDFs
-#               (only where the `invoicing` module is present)
 #   backup      the production `backup` service: `docker/Dockerfile.backup`
 #   docs        the documentation site (nginx): `docker/Dockerfile`, target `docs`
 #   published   the image `publish-image` (ci.yml) last pushed, where `vars.PUBLISH_IMAGE` is `true` and a
@@ -47,6 +45,7 @@ on:
             - main
         paths:
             - 'docker/**'
+            - 'src/modules/browser/**'
             - 'compose*.yaml'
             - 'k8s/**'
             - '.github/grype/**'
@@ -62,10 +61,10 @@ concurrency:
 
 jobs:
     detect-modules:
-        # The images to build, one cell each. `runtime-chromium` is there only where `invoicing` is, the one
-        # reader of Chromium; a job cannot test the file tree in a matrix, so this one does it and the build
-        # job reads its output. Each image is built and scanned on its own, with its own SARIF category and
-        # artifact. `build` is a literal: which Dockerfile and which stage. docs/build/fork-tiers.md
+        # The images to build, one cell each: `runtime` carries Chromium where the `browser` module is (the
+        # Dockerfile tests for its folder), so one cell covers both shapes. Each image is built and scanned
+        # on its own, with its own SARIF category and artifact. `build` is a literal: which Dockerfile and
+        # which stage. docs/build/fork-tiers.md
         runs-on: ubuntu-latest
         timeout-minutes: 2
         permissions:
@@ -73,23 +72,13 @@ jobs:
         outputs:
             matrix: ${{ steps.detect.outputs.matrix }}
         steps:
-            - name: Checkout
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false # no step after the checkout needs the token on disk
-                  sparse-checkout: src/modules # only the directory names are read
-
-            - name: Look for the modules
+            - name: List the images
               id: detect
               run: |
                   # `gitdir`: the docs build reads `git log` for each page's "last updated" date.
                   matrix='[{"image":"runtime","build":"--file docker/Dockerfile --target runtime"}'
                   matrix="$matrix"',{"image":"backup","build":"--file docker/Dockerfile.backup"}'
                   matrix="$matrix"',{"image":"docs","build":"--file docker/Dockerfile --target docs --build-context gitdir=.git"}'
-                  # What `compose.production.yaml` builds when INSTALL_CHROMIUM is on: Chromium and its libraries.
-                  if test -d src/modules/invoicing; then
-                    matrix="$matrix"',{"image":"runtime-chromium","build":"--file docker/Dockerfile --target runtime --build-arg INSTALL_CHROMIUM=true"}'
-                  fi
                   echo "matrix=${matrix}]" >> "$GITHUB_OUTPUT"
 
     build-and-scan:

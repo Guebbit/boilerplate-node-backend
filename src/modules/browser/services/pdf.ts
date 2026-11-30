@@ -2,6 +2,7 @@
  * @module
  * HTML → PDF rendering (invoices, reports).
  *
+ * @see docs/modules/browser.md#renders
  * @see docs/understand/email-and-rendering.md#pdf-pipeline
  */
 
@@ -19,7 +20,7 @@ import type { Browser, HTTPRequest, PDFOptions } from 'puppeteer-core';
 import { settleWithin } from '@infrastructure/runtime/settle';
 import { ServiceBusyError } from '@infrastructure/runtime/busy';
 import { logger } from '@infrastructure/adapters/logger';
-import { pdfConfig } from '@infrastructure/adapters/config';
+import { browserConfig } from '../config';
 
 /** A4 portrait — the default for invoices. Override per call when a document needs otherwise. */
 const DEFAULT_PDF_OPTIONS: PDFOptions = { format: 'A4' };
@@ -35,7 +36,7 @@ const launchOptions = (home: string) => ({
      * Path to the Chromium binary. Must be set (or match the fallback) because puppeteer-core
      * ships no browser of its own; the fallback is the Alpine/Debian package location.
      */
-    executablePath: pdfConfig().PUPPETEER_EXECUTABLE_PATH,
+    executablePath: browserConfig().PUPPETEER_EXECUTABLE_PATH,
     /**
      * Launching alone may not take the whole budget: a Chromium that never starts is a render that
      * never finishes. https://pptr.dev/api/puppeteer.launchoptions

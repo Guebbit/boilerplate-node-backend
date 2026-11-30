@@ -92,7 +92,7 @@ exists: with `IMAGE_REGISTRY` unset the job is skipped, and a run shows it as sk
 | `vars.IMAGE_REGISTRY_USER`     | the login name                                                                  |
 | `secrets.IMAGE_REGISTRY_TOKEN` | the login token or password                                                     |
 
-Chromium (invoice PDFs) is baked in when the `invoicing` module is in the repository: there is no setting for it.
+Chromium (the `browser` module's PDF rendering) is baked in when the `browser` module is in the repository: there is no setting for it.
 
 ```mermaid
 flowchart LR

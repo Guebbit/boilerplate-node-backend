@@ -8,7 +8,7 @@
 import type { JobDeclaration } from '@kernel/registry';
 import { invoicingJobData } from './jobs.generated';
 import { logger } from '@infrastructure/adapters/logger';
-import { reapDocuments } from '@infrastructure/adapters/document-store';
+import { reapDocuments } from './providers/document-store';
 import { invoicingConfig } from './config';
 import { eraseDueBuyers } from './services/retention';
 import { DAY_MS } from '@domain-primitives/time';

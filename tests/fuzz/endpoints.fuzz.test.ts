@@ -50,7 +50,7 @@ import { emptyFileSandbox } from '@tests/file-sandbox';
  * with a REAL order renders, and the stub would answer every request 500. Same stand-in the
  * orders contract suite uses.
  */
-jest.mock('@infrastructure/adapters/pdf', () => ({
+jest.mock('@modules/browser', () => ({
     renderHtmlToPdf: () => Promise.resolve(Buffer.from('pdf'))
 }));
 

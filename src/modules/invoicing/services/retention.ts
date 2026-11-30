@@ -7,7 +7,7 @@
  * @see docs/modules/invoicing.md#retention
  */
 
-import { removeDocument } from '@infrastructure/adapters/document-store';
+import { removeDocument } from '../providers/document-store';
 import { invoicingConfig } from '../config';
 import { buyerRetentionScanBound, isBuyerRetentionOver } from '../domain';
 import { invoicingRepository } from '../repository';

@@ -40,7 +40,7 @@ import { RACE_SIZE, countStatus, expectNoServerErrors, raceN } from '@tests/race
  * No real Chromium here: the placed-order email renders an invoice, and the stub would log a
  * failed render for every checkout below. Same stand-in the orders contract suite uses.
  */
-jest.mock('@infrastructure/adapters/pdf', () => ({
+jest.mock('@modules/browser', () => ({
     renderHtmlToPdf: () => Promise.resolve(Buffer.from('pdf'))
 }));
 

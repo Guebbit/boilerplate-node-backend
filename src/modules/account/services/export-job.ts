@@ -17,11 +17,7 @@
 import { DAY_MS } from '@domain-primitives/time';
 import { announceInTransaction } from '@kernel/outbox';
 import { logger } from '@infrastructure/adapters/logger';
-import {
-    removeExport,
-    writeExport,
-    type AppendExport
-} from '@infrastructure/adapters/export-store';
+import { removeExport, writeExport, type AppendExport } from './export-store';
 import { personalDataSubjectOf } from '@modules/users';
 import { accountUserService } from '@modules/users/friends/account';
 import type { AccountExportJobPayload } from '@types';

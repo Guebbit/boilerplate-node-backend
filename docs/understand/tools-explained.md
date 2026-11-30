@@ -162,7 +162,7 @@ Full detail: [Data layer](./tools-explained-core.md).
 
 **Problem it solves.** Generating pixel-perfect, styled PDFs from HTML is hard with pure-JS libraries. Driving a real browser to render the HTML and export it as PDF produces output that matches what users would see in a browser tab — fonts, CSS grid, images and all.
 
-**In this repo.** Used for invoice and credit-note PDFs (`GET /orders/:id/invoice`), rendered on first download. The Dockerfile pre-installs Chromium so the container has a browser available. Without `PUPPETEER_EXECUTABLE_PATH` pointing at a browser binary the invoice endpoint will error at request time; the rest of the API keeps running.
+**In this repo.** Owned by the [`browser`](../modules/browser.md) module and used for invoice and credit-note PDFs (`GET /orders/:id/invoice`), rendered on first download. The image builders install Chromium where the `browser` module is present, so the container has a browser available. Without `PUPPETEER_EXECUTABLE_PATH` pointing at a browser binary the invoice endpoint will error at request time; the rest of the API keeps running.
 
 → [Email & PDF Rendering](./email-and-rendering.md)
 

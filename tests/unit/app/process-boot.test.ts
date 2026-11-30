@@ -5,6 +5,7 @@
  * through them, and the stores connect before anything reads them.
  */
 import type { Server } from 'node:http';
+import type { AppModule } from '@kernel/registry';
 import { asStub } from '@tests/stub';
 
 /** The steps that ran, in order. */
@@ -17,7 +18,13 @@ const step = (name: string) => () => {
 };
 
 /** The lifecycle's teardown, recorded rather than run. */
-const shutdownInfra = jest.fn((_server?: Server) => Promise.resolve());
+const shutdownInfra = jest.fn(
+    (
+        _server?: Server,
+        _settleInFlight?: (timeoutMs: number) => Promise<void>,
+        _settleModules?: (timeoutMs: number) => Promise<void>
+    ) => Promise.resolve()
+);
 
 jest.mock('@infrastructure/runtime/database', () => ({ start: step('database') }));
 jest.mock('@infrastructure/adapters/cache', () => ({ startCache: step('cache') }));
@@ -65,6 +72,7 @@ describe('createStop', () => {
         const server = asStub<Server>({});
         const stop = createStop(
             () => server,
+            [],
             () => undefined
         );
 
@@ -76,7 +84,7 @@ describe('createStop', () => {
     it('forgets the listener once the teardown settles', async () => {
         const forget = jest.fn();
 
-        await createStop(() => undefined, forget)();
+        await createStop(() => undefined, [], forget)();
 
         expect(forget).toHaveBeenCalledTimes(1);
     });
@@ -84,6 +92,7 @@ describe('createStop', () => {
     it('joins a shutdown already running instead of starting a second', async () => {
         const stop = createStop(
             () => undefined,
+            [],
             () => undefined
         );
 
@@ -95,6 +104,7 @@ describe('createStop', () => {
     it('can stop again after a teardown has settled', async () => {
         const stop = createStop(
             () => undefined,
+            [],
             () => undefined
         );
 
@@ -102,5 +112,25 @@ describe('createStop', () => {
         await stop();
 
         expect(shutdownInfra).toHaveBeenCalledTimes(2);
+    });
+
+    it("hands the modules' settle hooks to the teardown, each the same budget, and skips a module with none", async () => {
+        const settle = jest.fn((_timeoutMs: number) => Promise.resolve());
+        const other = jest.fn((_timeoutMs: number) => Promise.resolve());
+        const modules = [
+            asStub<AppModule>({ name: 'a', settle }),
+            asStub<AppModule>({ name: 'b' }),
+            asStub<AppModule>({ name: 'c', settle: other })
+        ];
+
+        await createStop(
+            () => undefined,
+            modules,
+            () => undefined
+        )();
+        await shutdownInfra.mock.calls[0]?.[2]?.(1234);
+
+        expect(settle).toHaveBeenCalledWith(1234);
+        expect(other).toHaveBeenCalledWith(1234);
     });
 });

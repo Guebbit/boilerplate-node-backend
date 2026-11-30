@@ -4,7 +4,7 @@
  * is stored, and streams the bytes back:
  * `200` once the order has been invoiced, `404` for an order that has none yet (never paid, or a
  * failed freeze, which never rolls back the payment) or does not exist at all, `500` on a render
- * failure (an `INSTALL_CHROMIUM=false` deployment, for one).
+ * failure (a build without the `browser` module's Chromium, for one).
  */
 
 import type { Request, Response } from 'express';

@@ -38,7 +38,7 @@ import { isDeployed } from '@tests/paths';
  * No real Chromium here: the invoice route with a real order would render, and a missing browser
  * is not what this suite asks about.
  */
-jest.mock('@infrastructure/adapters/pdf', () => ({
+jest.mock('@modules/browser', () => ({
     renderHtmlToPdf: () => Promise.resolve(Buffer.from('pdf'))
 }));
 

@@ -609,6 +609,17 @@ export interface AppModule {
     reencrypt?: (dryRun: boolean) => Promise<ReencryptReport>;
 
     /**
+     * Waits for work this module started and a stopping process must not cut off (a render, a
+     * held browser). Run at shutdown, after the server drained and before the stores close;
+     * `shutdownInfra` gives every module's the same slice of the teardown budget.
+     * It must never reject, like `settleWithin`.
+     *
+     * @see docs/understand/scaling.md#graceful-shutdown
+     * @param timeoutMs - the most it may wait; hung work must not hold shutdown hostage
+     */
+    settle?: (timeoutMs: number) => Promise<void>;
+
+    /**
      * What this module holds about one person, for `POST /account/export` — see
      * {@link PersonalDataSection}. REQUIRED, not optional: a new module cannot compile without
      * answering. `'none'` is the explicit, reviewed answer for a module with nothing personal to

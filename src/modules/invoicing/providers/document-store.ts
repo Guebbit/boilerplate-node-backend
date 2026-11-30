@@ -18,11 +18,16 @@
 
 import path from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { reapDirectory, unlinkIfPresent, writeFileAtomically, type ReapResult } from './filesystem';
-import { pdfConfig } from '@infrastructure/adapters/config';
+import {
+    reapDirectory,
+    unlinkIfPresent,
+    writeFileAtomically,
+    type ReapResult
+} from '@infrastructure/adapters/filesystem';
+import { documentStoreConfig } from '../config';
 
 /** Where stored documents live. Mount a volume here in a deployment; the default is dev-only. */
-const documentRoot = (): string => path.resolve(pdfConfig().NODE_DOCUMENT_STORE_PATH);
+const documentRoot = (): string => path.resolve(documentStoreConfig().NODE_DOCUMENT_STORE_PATH);
 
 /**
  * The only name shape this store reads or writes: a short slug and `.pdf`. Never a path, so

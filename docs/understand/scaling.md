@@ -109,7 +109,7 @@ broker is closed:
 1. `GET /readyz` is marked draining (503) the moment the signal arrives, by `registerSignalHandlers` (`src/infrastructure/runtime/server-lifecycle.ts`) before `stop` runs. Every response now says `Connection: close`, queue consumers are cancelled, and the copy waits `NODE_SHUTDOWN_DELAY_MS` (see [Health checks](../operate/health-checks.md#shutting-down-behind-a-load-balancer)). A second signal is ignored.
 2. End the SSE streams (each told when to reconnect), then close the HTTP server: no new connections, idle keep-alive sockets dropped, in-flight requests drain. Anything still open at its share of the budget is cut.
 3. Stop the locale-override refresh timer, then let started PDF renders and event deliveries
-   finish (`settleRenders`, `settleInFlight`).
+   finish (each module's `settle` hook, such as `browser`'s render wait, and `settleInFlight`).
 4. `stopQueue()` before `stopCache()`: a running job would otherwise reopen the cache connection. It waits for running handlers, up to their share of the budget.
 5. `stopLimitsRedis()`, then `stopDatabase()` — disconnect the stores.
 6. `shutdownAnalytics()` — flush PostHog if configured.

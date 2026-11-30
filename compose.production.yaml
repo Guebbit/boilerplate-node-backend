@@ -359,8 +359,6 @@ services:
         build:
             target: runtime
             args:
-                # ~200 MB of Chromium, needed only by the PDF invoice endpoint. See the Dockerfile.
-                INSTALL_CHROMIUM: '${INSTALL_CHROMIUM:-false}'
                 # Cache key for the OS-package upgrade layer; `docker/deploy.sh` sets it to the ISO week.
                 APK_REFRESH: '${APK_REFRESH:-unset}'
 
@@ -394,7 +392,7 @@ services:
 
         <<: *hardening
 
-        # Chromium (the PDF render) is the one thing in `app` that forks and grows, so the container
+        # Chromium (the `browser` module's PDF render) is the one thing in `app` that forks and grows, so the container
         # gets the ceilings the other services do not need. Measured 2026-11-19 in this hardened
         # shape (read-only, noexec /tmp), 2 concurrent renders of a 300-row invoice, with a 600 MB
         # Node heap beside them (lane 109 measured 563-676 MB idle): no OOM at 1g, peak 1.0 GB

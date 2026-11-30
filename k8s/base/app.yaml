@@ -122,9 +122,9 @@ spec:
                       - name: data
                         mountPath: /app/tmp/quarantine
                         subPath: quarantine
-                  # No /dev/shm mount: it matters only to Chromium (invoice PDFs), and the image builds
-                  # with INSTALL_CHROMIUM=false (docker/Dockerfile). Enable that build argument and
-                  # mount an emptyDir with `medium: Memory` at /dev/shm together.
+                  # No /dev/shm mount: it matters only to Chromium (the `browser` module's PDFs), which
+                  # the image carries where `src/modules/browser` is (docker/Dockerfile). Where it does,
+                  # mount an emptyDir with `medium: Memory` at /dev/shm too.
             volumes:
                 - name: tmp
                   emptyDir:

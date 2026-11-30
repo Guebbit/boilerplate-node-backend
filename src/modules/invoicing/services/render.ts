@@ -9,7 +9,7 @@
  */
 
 import { logger } from '@infrastructure/adapters/logger';
-import { readDocument, writeDocument } from '@infrastructure/adapters/document-store';
+import { readDocument, writeDocument } from '../providers/document-store';
 import { invoicingConfig } from '../config';
 import { decryptInvoiceParty, type InvoiceDocumentKind } from '../pii';
 import { resolveEInvoicingProvider } from '../providers';

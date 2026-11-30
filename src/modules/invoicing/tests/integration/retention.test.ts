@@ -17,7 +17,7 @@ import inventoryModule from '@modules/inventory/module';
 import ordersModule from '@modules/orders/module';
 import invoicingModule from '@modules/invoicing/module';
 import { markPaid } from '@modules/orders/friends/payments';
-import { writeDocument } from '@infrastructure/adapters/document-store';
+import { writeDocument } from '../../providers/document-store';
 import { createProduct } from '@modules/products/tests/factories';
 import { createUser } from '@modules/users/tests/factories';
 import { createOrder, toOrderItem } from '@modules/orders/tests/factories';

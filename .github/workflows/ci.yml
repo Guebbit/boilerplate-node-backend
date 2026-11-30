@@ -979,8 +979,6 @@ jobs:
             zammad: ${{ steps.detect.outputs.zammad }}
             # The sign-in flow: `replicas`, `broker` and `frontend-e2e` start every case by signing up.
             account: ${{ steps.detect.outputs.account }}
-            # Invoice PDFs: the only reader of Chromium, so the published image bakes it in only here.
-            invoicing: ${{ steps.detect.outputs.invoicing }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -990,7 +988,7 @@ jobs:
             - name: Look for the modules
               id: detect
               run: |
-                  for module in zammad account invoicing; do
+                  for module in zammad account; do
                     if test -d "src/modules/$module"; then echo "$module=true" >> "$GITHUB_OUTPUT"; else echo "$module=false" >> "$GITHUB_OUTPUT"; fi
                   done
 
@@ -1177,7 +1175,7 @@ jobs:
         # Needs `ci` (the whole merge gate) and `boot` (the production image starts). Runbook:
         # docs/operate/deploy-and-rollback.md#with-a-registry
         # Image: `<registry>/<repository name>`; tags `<sha>` (immutable in practice) and the moving `latest`,
-        # which the Monday re-scan in image-scan.yml reads. Chromium is baked in where `invoicing` is present. docs/build/fork-tiers.md
+        # which the Monday re-scan in image-scan.yml reads. Chromium is in the image where the `browser` module is: the Dockerfile tests for its folder.
         # Not in the `ci` job's `needs:`: a registry outage must never turn the merge gate red.
         # After the push: a signed provenance attestation on the digest, and a REPORT-ONLY scan of it
         # (alert, never gate: this repo publishes on every push to `main` and has no release to hold back).
@@ -1191,7 +1189,6 @@ jobs:
         needs:
             - ci
             - boot
-            - detect-modules
         runs-on: ubuntu-latest
         timeout-minutes: 30
         permissions:
@@ -1220,7 +1217,7 @@ jobs:
 
             # `file` and `target`: the `runtime` stage of the one Dockerfile. `push`: send it. `sbom`: attach the software
             # bill of materials to the image. `provenance: false`: BuildKit's own provenance is unsigned; the signed one
-            # is the attestation step below. `build-args`: Chromium is opt-in.
+            # is the attestation step below.
             # https://github.com/docker/build-push-action
             - name: Build and push
               id: push
@@ -1232,8 +1229,6 @@ jobs:
                   push: true
                   provenance: false
                   sbom: true
-                  build-args: |
-                      INSTALL_CHROMIUM=${{ needs.detect-modules.outputs.invoicing }}
                   tags: |
                       ${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}:${{ github.sha }}
                       ${{ vars.IMAGE_REGISTRY }}/${{ github.event.repository.name }}:latest

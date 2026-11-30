@@ -11,7 +11,7 @@ import type { EInvoicingDocument } from '../../providers';
 /** What the stand-in browser was asked to print. */
 const printed = jest.fn<Promise<Uint8Array>, [string, Record<string, unknown>?]>();
 
-jest.mock('@infrastructure/adapters/pdf', () => ({
+jest.mock('@modules/browser', () => ({
     renderHtmlToPdf: (html: string, options?: Record<string, unknown>) => printed(html, options)
 }));
 

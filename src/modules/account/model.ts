@@ -4,7 +4,7 @@
  *
  * `accountexports`:     one document per account that asked for its data. The row says whose export
  *                       it is and how far the build got; the file itself is in the private export
- *                       store (`@infrastructure/adapters/export-store`), named by `file`.
+ *                       store (`./services/export-store`), named by `file`.
  * `sessions`:           one row per signed-in session (cookie mode) or per refresh token (jwt mode).
  * `verificationtokens`: one row per one-time link or challenge in flight.
  * `erasureledgers`:     one row per account erased, scheduled for deletion or canceled, kept past the oldest backup.

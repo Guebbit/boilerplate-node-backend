@@ -13,7 +13,7 @@ import { createProduct } from '@modules/products/tests/factories';
 import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
 import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 import { ServiceBusyError } from '@infrastructure/runtime/busy';
-import { renderHtmlToPdf } from '@infrastructure/adapters/pdf';
+import { renderHtmlToPdf } from '@modules/browser';
 import { auditLogger } from '@infrastructure/adapters/logger';
 import { emptyFileSandbox } from '@tests/file-sandbox';
 import { invoicingRepository } from '../../repository';
@@ -39,7 +39,7 @@ const authenticateAnotherUser = async () => {
  * No real Chromium in the test environment — same stub `orders`' own contract suite used before
  * this route moved here. Captures nothing; this suite only asserts on status and headers.
  */
-jest.mock('@infrastructure/adapters/pdf', () => ({
+jest.mock('@modules/browser', () => ({
     renderHtmlToPdf: jest.fn().mockResolvedValue(Buffer.from('pdf'))
 }));
 

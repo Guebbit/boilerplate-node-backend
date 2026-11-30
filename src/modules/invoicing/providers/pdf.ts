@@ -1,14 +1,14 @@
 /**
  * @module
  * The default e-invoicing provider — renders a PDF through the same EJS + Chromium pipeline
- * `orders` used for its own receipt (`renderHtmlToPdf`, `@infrastructure/adapters/pdf`), the only
+ * `orders` used for its own receipt (`renderHtmlToPdf`, `@modules/browser`), the only
  * shipped implementation of the port in `./index.ts`.
  */
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import ejs from 'ejs';
-import { renderHtmlToPdf } from '@infrastructure/adapters/pdf';
+import { renderHtmlToPdf } from '@modules/browser';
 import { buildDocumentFooter, buildDocumentView } from '../emails';
 import type { EInvoicingProvider } from './index';
 

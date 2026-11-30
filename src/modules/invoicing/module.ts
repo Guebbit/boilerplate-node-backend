@@ -5,6 +5,7 @@
  * of its own are the linked page's.
  *
  * Owns:        the `Invoice`/`CreditNote` collections and their own numbering series, outright.
+ * Prints with: `browser`'s Chromium (`renderHtmlToPdf`), and keeps its own stored PDFs.
  * Shares:      the `/orders` URL prefix with `orders` — see `./routes.ts`; the
  * `account`/`addresses`
  *              split is the precedent.
@@ -31,7 +32,7 @@ import { correctInvoice } from './services/correct-invoice';
 import { creditSettledRefunds, issueCreditNote } from './services/issue-credit-note';
 import { collectPersonalData } from './services/personal-data';
 import { invoicingRateLimits } from './rate-limits';
-import { invoicingConfig } from './config';
+import { documentStoreConfig, invoicingConfig } from './config';
 import { invoicingProviderProbe } from './providers';
 import { invoicingJobs } from './jobs';
 import { invoicingAuditActions } from './audit';
@@ -41,7 +42,7 @@ export default {
     name: 'invoicing',
     mounts: [{ basePath: '/orders', routes: router }],
     jobs: invoicingJobs,
-    config: [invoicingConfig.slice, invoicingProviderProbe.slice],
+    config: [invoicingConfig.slice, documentStoreConfig.slice, invoicingProviderProbe.slice],
     rateLimits: invoicingRateLimits,
     // The buyer address frozen on each invoice and credit note is PII-encrypted.
     reencrypt: invoicingService.reencryptInvoices,

@@ -22,6 +22,7 @@ import analytics from './modules/analytics/module';
 import antibot from './modules/antibot/module';
 import apiKeys from './modules/api-keys/module';
 import auditLogs from './modules/audit-logs/module';
+import browser from './modules/browser/module';
 import cart from './modules/cart/module';
 import delivery from './modules/delivery/module';
 import inventory from './modules/inventory/module';
@@ -55,6 +56,7 @@ export const enabledModules: AppModule[] = [
     antibot,
     apiKeys,
     auditLogs,
+    browser,
     cart,
     delivery,
     inventory,
@@ -120,6 +122,7 @@ export type ModuleName =
     | 'antibot'
     | 'api-keys'
     | 'audit-logs'
+    | 'browser'
     | 'cart'
     | 'delivery'
     | 'inventory'

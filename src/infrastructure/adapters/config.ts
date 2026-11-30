@@ -175,23 +175,6 @@ export const outboundConfig = defineConfig({
         ).map((port) => `NODE_OUTBOUND_ALLOWED_PORTS has ${port}, which is not a port number`)
 });
 
-/** PDF rendering. */
-export const pdfConfig = defineConfig({
-    name: 'pdf',
-    shape: {
-        PUPPETEER_EXECUTABLE_PATH: text({ default: '/usr/bin/chromium-browser' }),
-        NODE_DOCUMENT_STORE_PATH: text({ default: path.join('tmp', 'storage', 'documents') })
-    }
-});
-
-/** The private store a built personal-data export is kept in until it is downloaded or expires. */
-export const exportStoreConfig = defineConfig({
-    name: 'exportStore',
-    shape: {
-        NODE_ACCOUNT_EXPORT_STORE_PATH: text({ default: path.join('tmp', 'storage', 'exports') })
-    }
-});
-
 /** The shortest HMAC secret an ALTCHA challenge may be signed with, in characters. */
 export const ALTCHA_SECRET_MIN_LENGTH = 16;
 
