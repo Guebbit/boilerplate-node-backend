@@ -136,6 +136,13 @@ barrel may not export and a module importing its own barrel. The full rules and 
 - **Pre-release opt-out:** when the project's `.work/HANDOFF.md` or the user's prompt says
   "pre-release: no backward compatibility", replace instead. No shims, no bridges, no deprecation
   period.
+- **A fork owns its divergence.** It need not stay coherent with this repository, and an update may
+  conflict with it. Merge conflicts are expected: they are never a reason to reject a design, or to
+  build extra machinery.
+  - Be careful with large reworks of shared files; they are still allowed. Give them their own
+    commit, whose body says what a fork must do.
+  - Stored data and API clients keep the backward-compatibility rule above.
+  - In a merge: regenerate generated files, never hand-merge them, and never drop a security fix.
 - MUST NOT build guardrails for administrators against their own choices: no repair commands, no
   boot warnings, no refusals for a lock-out or a misconfiguration (removing the last
   administrator, an odd role set-up).
