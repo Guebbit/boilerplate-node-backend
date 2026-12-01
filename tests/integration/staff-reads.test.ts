@@ -61,6 +61,19 @@ const waitForStoredRead = async (subjectId: string): Promise<void> => {
     throw new Error('the staff read was never stored');
 };
 
+/** Polls until a row with `action` is stored, whatever its subject, and returns it. */
+const waitForStoredAction = async (action: string) => {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+        const stored = await auditLogRepository.search({ action }, UNSCOPED, AUDIT_SORT);
+        const [first] = stored.items;
+        if (first) return first;
+        await new Promise((resolve) => {
+            setTimeout(resolve, 20);
+        });
+    }
+    throw new Error(`no ${action} row was ever stored`);
+};
+
 describe('GET /users/{id}', () => {
     it("records an admin opening another account's detail", async () => {
         const customer = await authenticateAs('user');
@@ -110,6 +123,38 @@ describe('GET /users/{id}', () => {
         ]);
     });
 
+    it('records a customer opened by an id typed in capitals under the stored spelling', async () => {
+        const customer = await authenticateAs('user');
+        const admin = await authenticateAs('admin');
+        const id = String(customer.user._id);
+        // A letterless id would pass untouched and prove nothing.
+        expect(id.toUpperCase()).not.toBe(id);
+        auditSpy.mockClear();
+
+        const response = await api()
+            .get(`/users/${id.toUpperCase()}`)
+            .set('Authorization', admin.bearer);
+
+        expect(response.status).toBe(200);
+        expect(viewed()).toEqual([
+            expect.objectContaining({ action: 'admin.user.viewed', targetId: id, subjectId: id })
+        ]);
+    });
+
+    it('does not record an admin opening their own account typed in capitals', async () => {
+        const admin = await authenticateAs('admin');
+        const id = String(admin.user._id);
+        expect(id.toUpperCase()).not.toBe(id);
+        auditSpy.mockClear();
+
+        const response = await api()
+            .get(`/users/${id.toUpperCase()}`)
+            .set('Authorization', admin.bearer);
+
+        expect(response.status).toBe(200);
+        expect(viewed()).toEqual([]);
+    });
+
     it('does not record the list', async () => {
         const admin = await authenticateAs('admin');
         auditSpy.mockClear();
@@ -144,5 +189,21 @@ describe('the person whose record staff opened', () => {
             }
         ]);
         expect(JSON.stringify(consultations)).not.toContain(String(admin.user._id));
+    });
+
+    it('finds a consultation made through an id typed in capitals', async () => {
+        const customer = await authenticateAs('user');
+        const admin = await authenticateAs('admin');
+        const id = String(customer.user._id);
+        expect(id.toUpperCase()).not.toBe(id);
+        await api().get(`/users/${id.toUpperCase()}`).set('Authorization', admin.bearer);
+        // Wait for the stored row by its action, so a wrong spelling fails on its value, not on a timeout.
+        const stored = await waitForStoredAction('admin.user.viewed');
+        expect(stored.subjectId).toBe(id);
+
+        const { data } = await requestAndDownloadExport(customer.bearer);
+
+        const { consultations } = data as { consultations: { entries: Record<string, string>[] } };
+        expect(consultations.entries).toEqual([expect.objectContaining({ targetId: id })]);
     });
 });

@@ -186,7 +186,7 @@ export const setPurchaseHold = (
 
         const note = input.note?.trim() || undefined;
         return purchaseHoldRepository
-            .findByUserId(id)
+            .findByUserId(user.id)
             .then(
                 (
                     existing
@@ -218,7 +218,7 @@ export const setPurchaseHold = (
                     return announceInTransaction(
                         (session) =>
                             purchaseHoldRepository.placeStaffHold(
-                                id,
+                                user.id,
                                 {
                                     ...hold,
                                     ...(context.caller.id ? { setBy: context.caller.id } : {})
@@ -230,8 +230,8 @@ export const setPurchaseHold = (
                                 ? []
                                 : {
                                       name: PURCHASE_HOLD_REVIEW_CLEARED,
-                                      payload: { userId: id },
-                                      aggregateId: id
+                                      payload: { userId: user.id },
+                                      aggregateId: user.id
                                   }
                     ).then(() => {
                         notifyBuyer(user, hold);
@@ -239,7 +239,7 @@ export const setPurchaseHold = (
                             action: ordersAuditActions.ADMIN_ORDER_PURCHASE_HOLD_SET,
                             outcome: 'success',
                             targetType: 'user',
-                            targetId: id,
+                            targetId: user.id,
                             metadata: { until: input.until.toISOString() }
                         });
                         return generateSuccess(presentHeldAccount(user, hold, now), 200);
@@ -266,14 +266,14 @@ export const liftPurchaseHold = (
     withClearedAccount(id, context, (user) => {
         const now = new Date();
         return announceInTransaction(
-            (session) => purchaseHoldRepository.lift(id, now, session),
+            (session) => purchaseHoldRepository.lift(user.id, now, session),
             (before) =>
                 before.flaggedAt === undefined
                     ? []
                     : {
                           name: PURCHASE_HOLD_REVIEW_CLEARED,
-                          payload: { userId: id },
-                          aggregateId: id
+                          payload: { userId: user.id },
+                          aggregateId: user.id
                       }
         ).then((before) => {
             // Nothing matched: no hold, no flag. Returned, like every refusal here.
@@ -289,7 +289,7 @@ export const liftPurchaseHold = (
                 action: ordersAuditActions.ADMIN_ORDER_PURCHASE_HOLD_LIFTED,
                 outcome: 'success',
                 targetType: 'user',
-                targetId: id,
+                targetId: user.id,
                 metadata: { inForce: activeHoldOf(before, now) !== undefined }
             });
             return generateSuccess(presentHeldAccount(user, undefined, now), 200);

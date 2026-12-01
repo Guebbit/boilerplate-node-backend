@@ -8,6 +8,8 @@
  * Judged by the grant (`assign:Role`), not by `access`'s protection of staff accounts: a holder of
  * `assign:Role` always passes that, and nobody else gets here.
  *
+ * The loaded account's id is what is written and audited, never the text the caller sent.
+ *
  * @see docs/modules/users.md#the-role-door
  */
 
@@ -93,7 +95,7 @@ export const assignUserRole = (
             role,
             context.caller.permissions,
             context,
-            id
+            user.id
         );
         if (refusal) return roleRefusalReject(refusal);
 
@@ -107,7 +109,7 @@ export const assignUserRole = (
 
             return writeRole(user, (session) =>
                 accessService.assignRole(
-                    id,
+                    user.id,
                     DEPLOYMENT_TENANT_ID,
                     'tenant',
                     role,
@@ -117,7 +119,13 @@ export const assignUserRole = (
                 )
             ).then((saved) => {
                 // Only now is it true: it committed with the stamp.
-                accessService.auditRoleAssigned(context, id, role, DEPLOYMENT_TENANT_ID, 'tenant');
+                accessService.auditRoleAssigned(
+                    context,
+                    user.id,
+                    role,
+                    DEPLOYMENT_TENANT_ID,
+                    'tenant'
+                );
                 return generateSuccess(saved, 200);
             });
         });
@@ -150,9 +158,15 @@ export const revokeUserRole = (
                 return conflict(ERROR_CODES.USER_ROLE_NOT_ASSIGNED, 'users.role-not-assigned');
 
             return writeRole(user, (session) =>
-                accessService.revokeRole(id, DEPLOYMENT_TENANT_ID, 'tenant', context, session)
+                accessService.revokeRole(user.id, DEPLOYMENT_TENANT_ID, 'tenant', context, session)
             ).then((saved) => {
-                accessService.auditRoleRevoked(context, id, held, DEPLOYMENT_TENANT_ID, 'tenant');
+                accessService.auditRoleRevoked(
+                    context,
+                    user.id,
+                    held,
+                    DEPLOYMENT_TENANT_ID,
+                    'tenant'
+                );
                 return generateSuccess(saved, 200);
             });
         });

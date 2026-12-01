@@ -11,6 +11,9 @@ import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs } from '@tests/http';
 import { MISSING_ID } from '@tests/ids';
+import { auditLogger } from '@infrastructure/adapters/logger';
+import { outboxEventModel } from '@kernel/outbox';
+import { createUser } from '@modules/users/tests/factories';
 import { findAllTasks } from '../factories';
 
 setupTestDb();
@@ -365,6 +368,14 @@ describe('the status doors', () => {
     });
 });
 
+/** The `task.assigned` notices written so far, as the assignee ids they name. */
+const announcedAssignees = (): Promise<unknown[]> =>
+    outboxEventModel
+        .find({ name: 'task.assigned' })
+        .lean()
+        .exec()
+        .then((rows) => rows.map((row) => (row.payload as { assigneeId: string }).assigneeId));
+
 describe('assignment and notes', () => {
     it('takes a task for yourself, names you, and gives it back', async () => {
         const { bearer, user } = await authenticateAs('admin');
@@ -401,6 +412,78 @@ describe('assignment and notes', () => {
         expect(none.body.errors[0].code).toBe('TASK_NOT_ASSIGNED');
         expect(again.status).toBe(409);
         expect(again.body.errors[0].code).toBe('TASK_ALREADY_ASSIGNED');
+    });
+
+    describe('with the assignee id typed in capitals', () => {
+        /** The audit entries recorded as `admin.task.assigned`, as the logger received them. */
+        let auditSpy: jest.SpyInstance;
+
+        beforeEach(() => {
+            auditSpy = jest.spyOn(auditLogger, 'log').mockImplementation(() => auditLogger);
+        });
+
+        afterEach(() => {
+            auditSpy.mockRestore();
+        });
+
+        /** The assignee ids the `admin.task.assigned` entries carry. */
+        const auditedAssignees = (): unknown[] =>
+            auditSpy.mock.calls
+                .map((call: unknown[]) => call[2] as { action: string; metadata?: object })
+                .filter((entry) => entry.action === 'admin.task.assigned')
+                .map((entry) => (entry.metadata as { assigneeId?: string }).assigneeId);
+
+        it('hands the task to a colleague under the stored id, in the notice and the audit row', async () => {
+            const { bearer } = await authenticateAs('admin');
+            const colleague = await createUser({ username: 'sam' }, 'support');
+            const id = await createContactTask();
+            // A letterless id would pass untouched and prove nothing.
+            expect(colleague.id.toUpperCase()).not.toBe(colleague.id);
+
+            const taken = await api()
+                .post(`/tasks/${id}/assign`)
+                .set('Authorization', bearer)
+                .send({ userId: colleague.id.toUpperCase() });
+
+            expect(taken.status).toBe(200);
+            expect(taken.body.assigneeId).toBe(colleague.id);
+            expect(await announcedAssignees()).toEqual([colleague.id]);
+            expect(auditedAssignees()).toEqual([colleague.id]);
+        });
+
+        it('answers 409 to the same colleague again, and writes no second notice', async () => {
+            const { bearer } = await authenticateAs('admin');
+            const colleague = await createUser({ username: 'sam' }, 'support');
+            const id = await createContactTask();
+            await api()
+                .post(`/tasks/${id}/assign`)
+                .set('Authorization', bearer)
+                .send({ userId: colleague.id })
+                .expect(200);
+
+            const again = await api()
+                .post(`/tasks/${id}/assign`)
+                .set('Authorization', bearer)
+                .send({ userId: colleague.id.toUpperCase() });
+
+            expect(again.status).toBe(409);
+            expect(again.body.errors[0].code).toBe('TASK_ALREADY_ASSIGNED');
+            expect(await announcedAssignees()).toEqual([colleague.id]);
+        });
+
+        it('takes your own task without a notice', async () => {
+            const { bearer, user } = await authenticateAs('admin');
+            const id = await createContactTask();
+            expect(user.id.toUpperCase()).not.toBe(user.id);
+
+            const taken = await api()
+                .post(`/tasks/${id}/assign`)
+                .set('Authorization', bearer)
+                .send({ userId: user.id.toUpperCase() });
+
+            expect(taken.status).toBe(200);
+            expect(await announcedAssignees()).toEqual([]);
+        });
     });
 
     it('422s an assignee id that is not an id', async () => {

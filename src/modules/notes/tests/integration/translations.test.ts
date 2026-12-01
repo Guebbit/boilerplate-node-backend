@@ -214,6 +214,28 @@ describe('deleting a note that has translated titles', () => {
         expect(await translationRowsOf(otherId)).toBe(1);
     });
 
+    it('takes the translated titles with it when they were saved under an id typed in capitals', async () => {
+        const { id, bearer } = await publishedWithItalian(true);
+        await mongoose.connection.collection('translations').deleteMany({});
+        expect(id.toUpperCase()).not.toBe(id);
+        await api()
+            .patch(`/locales/translations/note/${id.toUpperCase()}`)
+            .set('Authorization', bearer)
+            .send({ it: { fields: { title: 'Salve' }, origin: 'human' } })
+            .expect(200);
+        // Counted whatever the spelling the row was stored under: a leftover must show.
+        const rowsInEitherSpelling = () =>
+            mongoose.connection
+                .collection('translations')
+                .countDocuments({ entityId: new RegExp(`^${id}$`, 'i') });
+        expect(await rowsInEitherSpelling()).toBe(1);
+
+        const response = await api().delete(`/notes/${id}`).set('Authorization', bearer);
+
+        expect(response.status).toBe(204);
+        expect(await rowsInEitherSpelling()).toBe(0);
+    });
+
     it('leaves the note and its titles when the If-Match is stale (412)', async () => {
         const { id, bearer } = await publishedWithItalian(true);
         const read = await api().get(`/notes/${id}`).set('Authorization', bearer);

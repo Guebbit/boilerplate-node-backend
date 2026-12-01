@@ -989,3 +989,81 @@ describe('the reap:purchase-holds job', () => {
         await expect(job?.run()).resolves.toEqual({ reduced: 1 });
     });
 });
+
+/** `id` in capitals: the same account to Mongo, a different string to every comparison after it. */
+const typedInCapitals = (id: string): string => {
+    const typed = id.toUpperCase();
+    // A letterless id would pass untouched and prove nothing.
+    expect(typed).not.toBe(id);
+    return typed;
+};
+
+describe('an account id typed in capitals', () => {
+    it('refuses a moderator a hold on another moderator, and keeps the record as it was', async () => {
+        const target = await createUser({ email: 'mod@owner.test', username: 'mod' }, 'moderator');
+        await createPurchaseHold(target.id, {
+            until: inDays(5),
+            reason: 'staff',
+            setAt: inDays(-1)
+        });
+        const before = await storedRecord(target.id);
+
+        const placed = await orderService.setPurchaseHold(
+            typedInCapitals(target.id),
+            { until: inDays(9) },
+            callerContextAs('moderator', 'staff-1')
+        );
+        const lifted = await orderService.liftPurchaseHold(
+            typedInCapitals(target.id),
+            callerContextAs('moderator', 'staff-1')
+        );
+
+        expect(
+            [placed, lifted].map((result) => (result as ResponseReject).errors[0]?.code)
+        ).toEqual(['ROLE_MANAGEMENT_REQUIRED', 'ROLE_MANAGEMENT_REQUIRED']);
+        expect(await storedRecord(target.id)).toEqual(before);
+    });
+
+    it('announces and audits a flagged buyer under the stored id', async () => {
+        const recorded = observePort(auditPort.emitAuditEvent);
+        const placed = await createHeldUser({ flaggedAt: inDays(-1) });
+        const lifted = await createHeldUser(
+            { flaggedAt: inDays(-1) },
+            { email: 'lifted@example.com', username: 'lifted' }
+        );
+
+        await orderService.setPurchaseHold(
+            typedInCapitals(placed.id),
+            { until: inDays(2) },
+            callerContextAs('moderator')
+        );
+        await orderService.liftPurchaseHold(
+            typedInCapitals(lifted.id),
+            callerContextAs('moderator')
+        );
+
+        const rows = await outboxEventModel
+            .find({ name: 'purchase_hold.review_cleared' })
+            .sort({ _id: 1 })
+            .lean()
+            .exec();
+        expect(
+            rows.map((row) => [row.aggregateId, (row.payload as { userId: string }).userId])
+        ).toEqual([
+            [placed.id, placed.id],
+            [lifted.id, lifted.id]
+        ]);
+        expect(recorded).toHaveBeenCalledWith(
+            expect.objectContaining({
+                action: ordersAuditActions.ADMIN_ORDER_PURCHASE_HOLD_SET,
+                targetId: placed.id
+            })
+        );
+        expect(recorded).toHaveBeenCalledWith(
+            expect.objectContaining({
+                action: ordersAuditActions.ADMIN_ORDER_PURCHASE_HOLD_LIFTED,
+                targetId: lifted.id
+            })
+        );
+    });
+});

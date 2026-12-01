@@ -17,7 +17,7 @@ import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import type { ResponseReject } from '@infrastructure/http/response';
 import { userService } from '@modules/users/services';
 import { createUser, userRepository } from '@modules/users/tests/factories';
-import { seedMembership } from '@modules/access/tests/factories';
+import { membershipModel, seedMembership } from '@modules/access/tests/factories';
 
 // The audit port is replaced, not spied on — see `tests/support/ports.ts`.
 jest.mock('@infrastructure/observability/audit', () =>
@@ -333,5 +333,127 @@ describe('the role door', () => {
 
         const after = await stored(target.id);
         expect(after?.updatedAt).not.toEqual(before?.updatedAt);
+    });
+});
+
+/** `id` in capitals: the same account to Mongo, a different string to every comparison after it. */
+const typedInCapitals = (id: string): string => {
+    const typed = id.toUpperCase();
+    // A letterless id would pass untouched and prove nothing.
+    expect(typed).not.toBe(id);
+    return typed;
+};
+
+describe('an account id typed in capitals', () => {
+    it.each([
+        [
+            'updateById',
+            (x: string) =>
+                userService.updateById(x, { username: 'taken' }, someoneElse('moderator'))
+        ],
+        [
+            'a soft delete',
+            (x: string) => userService.removeById(x, false, someoneElse('moderator'))
+        ],
+        ['a hard delete', (x: string) => userService.removeById(x, true, someoneElse('moderator'))],
+        ['restoreById', (x: string) => userService.restoreById(x, someoneElse('moderator'))],
+        ['activate', (x: string) => userService.activate(x, someoneElse('moderator'))],
+        ['deactivate', (x: string) => userService.deactivate(x, someoneElse('moderator'))]
+    ])(
+        'a moderator is refused an administrator through %s, which audits the loaded id',
+        async (_name, run) => {
+            const auditSpy = observePort(auditPort.emitAuditEvent);
+            const admin = await accountHolding('admin');
+
+            const result = await run(typedInCapitals(admin.id));
+
+            expect(refusalCode(result)).toBe('ROLE_MANAGEMENT_REQUIRED');
+            const after = await stored(admin.id);
+            expect(after).toMatchObject({ active: true, username: admin.username });
+            expect(after?.deletedAt).toBeUndefined();
+            expect(auditSpy).toHaveBeenCalledWith(
+                expect.objectContaining({ action: 'security.forbidden', targetId: admin.id })
+            );
+        }
+    );
+
+    it('audits a ban, a lift and a restore under the stored id', async () => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+        const customer = await accountHolding('customer');
+        const typed = typedInCapitals(customer.id);
+
+        await userService.deactivate(typed, someoneElse('moderator'));
+        await userService.activate(typed, someoneElse('admin'));
+        await userService.removeById(customer.id, false, someoneElse('admin'));
+        await userService.restoreById(typed, someoneElse('admin'));
+
+        expect(auditSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ action: 'admin.user.banned', targetId: customer.id })
+        );
+        expect(auditSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ action: 'admin.user.unbanned', targetId: customer.id })
+        );
+        expect(auditSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ action: 'admin.user.restored', targetId: customer.id })
+        );
+    });
+
+    it('grants and takes away a role, auditing the loaded id', async () => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+        const target = await accountHolding('customer');
+        const typed = typedInCapitals(target.id);
+
+        const granted = await userService.assignUserRole(typed, 'support', someoneElse('admin'));
+        const heldAfterGrant = await heldRole(target.id);
+        const revoked = await userService.revokeUserRole(typed, someoneElse('admin'));
+
+        expect([granted.success, revoked.success]).toEqual([true, true]);
+        expect(heldAfterGrant).toBe('support');
+        expect(await heldRole(target.id)).toBeNull();
+        expect(auditSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ action: 'access.role.assigned', targetId: target.id })
+        );
+        expect(auditSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ action: 'access.role.revoked', targetId: target.id })
+        );
+    });
+
+    it.each([
+        ['a caller without role management', 'moderator', 'support'],
+        ['a role nobody can be given', 'admin', 'no-such-role']
+    ])('audits a refused grant by %s under the stored id', async (_name, callerRole, role) => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+        const target = await accountHolding('customer');
+
+        const result = await userService.assignUserRole(
+            typedInCapitals(target.id),
+            role,
+            someoneElse(callerRole)
+        );
+
+        expect(result.success).toBe(false);
+        expect(auditSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                action: 'access.role.assigned',
+                outcome: 'failure',
+                targetId: target.id
+            })
+        );
+    });
+
+    it('replaces the role an account holds, in its one membership row', async () => {
+        const target = await accountHolding('support');
+
+        const result = await userService.assignUserRole(
+            typedInCapitals(target.id),
+            'manager',
+            someoneElse('admin')
+        );
+
+        const memberships = await membershipModel.find().lean();
+        const rows = memberships.filter((row) => row.userId.toLowerCase() === target.id);
+        expect(result.success).toBe(true);
+        expect(rows).toHaveLength(1);
+        expect(await heldRole(target.id)).toBe('manager');
     });
 });

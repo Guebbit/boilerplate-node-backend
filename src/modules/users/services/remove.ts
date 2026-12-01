@@ -246,7 +246,7 @@ export const restoreById = (
                 action: usersAuditActions.ADMIN_USER_RESTORED,
                 outcome: 'success',
                 targetType: 'user',
-                targetId: id
+                targetId: user.id
             });
             return generateSuccess(saved, 200);
         });

@@ -38,6 +38,8 @@ flowchart TD
   (`src/infrastructure/http/ids.ts`) is the one check, called by every shared controller factory and
   by every hand-written controller with an id in its path, before the database is asked. It takes
   the module's own not-found copy, which is what makes the two answers byte-identical.
+  A well-formed id comes back in its stored, lower-case spelling, so `/users/65DC…` and `/users/65dc…` are
+  one record to every check after it.
 - **Field → 422 naming the field.** A body or query value is an argument, and a bad argument is a
   validation error that says which one. `parseBody` walks the request schema for the contract's `Id`
   fields (found by the shared pattern) and refuses each that is not an ObjectId, in the same list

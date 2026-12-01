@@ -68,6 +68,19 @@ describe('requireId', () => {
         expect(sent.status).toBeUndefined();
     });
 
+    it('returns a path id typed in capitals in its stored, lower-case spelling', () => {
+        const { response, sent } = makeResponse();
+        // A letterless id would pass untouched and prove nothing.
+        expect(OBJECT_ID.toUpperCase()).not.toBe(OBJECT_ID);
+
+        const id = requireId(makeRequest({ params: { id: OBJECT_ID.toUpperCase() } }), response, {
+            notFound: 'notes.not-found'
+        });
+
+        expect(id).toBe(OBJECT_ID);
+        expect(sent.status).toBeUndefined();
+    });
+
     it('answers a malformed PATH id with the 404 and copy an unknown id gets', () => {
         const { response, sent } = makeResponse();
 

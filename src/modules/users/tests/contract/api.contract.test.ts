@@ -9,6 +9,7 @@ import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs, authenticateAsRole } from '@tests/http';
 import { createUser, PLAIN_PASSWORD, userRepository } from '@modules/users/tests/factories';
 import { accessService } from '@modules/access';
+import { membershipModel } from '@modules/access/tests/factories';
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import * as auditPort from '@infrastructure/observability/audit';
 import { observePort } from '@tests/ports';
@@ -1072,6 +1073,44 @@ describe('POST /users/{id}/assign-role and /revoke-role', () => {
         expect(revoked.status).toBe(200);
         expect(revoked.body.role).toBeUndefined();
         expect(revoked.body.actions.revokeRole).toBe(false);
+    });
+
+    it('takes a role away from an id typed in capitals, and shows the account without it', async () => {
+        const { bearer } = await authenticateAsRole('admin');
+        const held = await createUser(
+            { email: 'caps-revoke@target.test', username: 'capsrevoke' },
+            'support'
+        );
+        // A letterless id would pass untouched and prove nothing.
+        expect(held.id.toUpperCase()).not.toBe(held.id);
+
+        const revoked = await api()
+            .post(`/users/${held.id.toUpperCase()}/revoke-role`)
+            .set('Authorization', bearer);
+
+        expect(revoked.status).toBe(200);
+        expect(revoked.body.role).toBeUndefined();
+        expect(await roleOf(held.id)).toBeNull();
+    });
+
+    it('replaces the role of an id typed in capitals in the one membership row', async () => {
+        const { bearer } = await authenticateAsRole('admin');
+        const held = await createUser(
+            { email: 'caps-assign@target.test', username: 'capsassign' },
+            'support'
+        );
+        expect(held.id.toUpperCase()).not.toBe(held.id);
+
+        const granted = await api()
+            .post(`/users/${held.id.toUpperCase()}/assign-role`)
+            .set('Authorization', bearer)
+            .send({ role: 'manager' });
+
+        const memberships = await membershipModel.find().lean();
+        const rows = memberships.filter((row) => row.userId.toLowerCase() === held.id);
+        expect(granted.status).toBe(200);
+        expect(granted.body.role).toBe('manager');
+        expect(rows).toHaveLength(1);
     });
 
     it('answers 409 to a repeat of either move', async () => {

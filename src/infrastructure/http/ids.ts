@@ -9,6 +9,8 @@
  * | the URL path                   | 404, the same answer as a well-formed unknown id   |
  * | a body field or a query filter | 422 `VALIDATION_ERROR`, `details.field` = the field |
  *
+ * A well-formed id is returned lower-case, its stored spelling.
+ *
  * "Malformed" means not this backend's own id: 24 hex characters. The contract's shared `Id` is
  * deliberately looser (a storage-neutral bound, no ObjectId regex), so a value can pass it and
  * still land here.
@@ -81,7 +83,8 @@ const notFoundCopy = (notFound: RequiredId['notFound']): (string | ResponseError
  * @param request - the incoming request
  * @param response - the express response, used only on failure
  * @param id - which id to read and what a refusal answers
- * @returns the id, or `undefined` when the refusal has already been sent
+ * @returns the id in its stored, lower-case spelling, or `undefined` when the refusal has already
+ *   been sent
  */
 export const requireId = (
     request: Request,
@@ -89,7 +92,8 @@ export const requireId = (
     { notFound, name = 'id', surface = 'path' }: RequiredId
 ): string | undefined => {
     const value: unknown = readInput(request, { surface, ids: [name] })[name];
-    if (isObjectIdString(value)) return value;
+    // The stored spelling, so every string comparison after this one sees one id.
+    if (isObjectIdString(value)) return value.toLowerCase();
 
     // A matched route template is the only way `request.params` holds `name`: the URL named it.
     if (Object.hasOwn(request.params, name)) rejectResponse(response, 404, notFoundCopy(notFound));
