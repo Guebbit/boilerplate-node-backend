@@ -16,7 +16,8 @@ export const accountAnalyticsEvents = {
     USER_LOGGED_IN: 'user_logged_in',
     /**
      * Emitted server-side, not by the client: both logout routes are real requests this API
-     * answers, so it can report the one that succeeded rather than the one that was attempted.
+     * answers. Log-out-everywhere reports only a success; a single logout always reports, with
+     * no cookie to revoke too.
      */
     USER_LOGGED_OUT: 'user_logged_out',
     USER_PROFILE_VIEWED: 'user_profile_viewed',

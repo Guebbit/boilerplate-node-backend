@@ -27,10 +27,13 @@ import {
  */
 export type CartLineMode = 'set' | 'add' | 'update';
 
-/** A line write's outcome: the cart after it, and whether it created the line rather than changing one. */
+/**
+ * A line write's outcome: the cart after it, and what the write did — made the line, changed one,
+ * or found it already as asked (nothing written, version included).
+ */
 export interface LineWrite {
     cart: CartDocument;
-    created: boolean;
+    outcome: 'created' | 'changed' | 'unchanged';
 }
 
 /**
@@ -80,7 +83,7 @@ const pushNewLine = (
             { upsert: true, returnDocument: 'after' }
         )
         .exec()
-        .then<LineWrite | typeof LINE_LIMIT>((cart) => ({ cart, created: true }))
+        .then<LineWrite | typeof LINE_LIMIT>((cart) => ({ cart, outcome: 'created' }))
         .catch((error: unknown) => {
             if (!isDuplicateKey(error)) throw error;
             return cartModel
@@ -110,7 +113,9 @@ const unchangedOrPushed = (
         .findOne({ ...owner, items: { $elemMatch: { productId: line, quantity } } })
         .exec()
         .then((unchanged) =>
-            unchanged ? { cart: unchanged, created: false } : pushNewLine(owner, line, quantity)
+            unchanged
+                ? { cart: unchanged, outcome: 'unchanged' }
+                : pushNewLine(owner, line, quantity)
         );
 
 /** What a miss answers when a concurrent write moved the line: try the whole call again. */
@@ -132,7 +137,7 @@ const unchangedOrMissing = (
         .then((existing) => {
             const current = existing?.items.find((item) => item.productId.equals(line));
             if (!existing || !current) return NO_LINE;
-            return current.quantity === quantity ? { cart: existing, created: false } : RETRY;
+            return current.quantity === quantity ? { cart: existing, outcome: 'unchanged' } : RETRY;
         });
 
 /**
@@ -256,7 +261,7 @@ const upsertLine = (
              */
             .then<LineWrite | typeof QUANTITY_LIMIT | typeof LINE_LIMIT | typeof NO_LINE>(
                 (cart) => {
-                    if (cart) return { cart, created: false };
+                    if (cart) return { cart, outcome: 'changed' };
                     if (mode === 'set') return unchangedOrPushed(owner, line, quantity);
                     if (mode === 'update')
                         return unchangedOrMissing(owner, line, quantity).then((resolved) =>

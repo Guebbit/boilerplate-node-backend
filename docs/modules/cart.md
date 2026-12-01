@@ -174,6 +174,8 @@ The codes are spelled as Shopify spells them, a value another standard defines
 - A new line that clamps to nothing is not created.
 - The write reads stock first and then writes, so a sale can slip between the two. That is the
   accepted race; checkout is the gate.
+- A write that changed nothing sends no usage event. One that was clamped reports what was
+  written: `POST` the units it added, `PATCH` the quantity the line now holds.
 
 `PATCH /cart/items/{productId}` of a line the cart does not hold stays a 404, not a stock matter.
 

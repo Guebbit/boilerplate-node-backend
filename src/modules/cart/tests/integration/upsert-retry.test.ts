@@ -61,7 +61,7 @@ describe('upsertLine under a lost unique-index race', () => {
 
         const written = await cartRepository.upsertLine(userId, productId, 3, 'add');
 
-        expect(written).toMatchObject({ created: false });
+        expect(written).toMatchObject({ outcome: 'changed' });
         expect(await stateOf(userId, productId)).toEqual({
             quantity: 5,
             version: (before.version ?? 0) + 1
@@ -127,7 +127,7 @@ describe('upsertLine when the atomic add keeps missing a line that has room', ()
 
         const written = await cartRepository.upsertLine(userId, productId, 3, 'add');
 
-        expect(written).toMatchObject({ created: false });
+        expect(written).toMatchObject({ outcome: 'changed' });
         const after = await stateOf(userId, productId);
         expect(after.quantity).toBe(5);
     });

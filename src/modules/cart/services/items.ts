@@ -77,6 +77,15 @@ export const lineLimitReached = (): ResponseReject =>
     ]);
 
 /**
+ * What {@link upsertCartItem} hands back: the answer the caller returns, and what was written,
+ * absent when nothing was.
+ */
+interface LineResult {
+    answer: ResponseSuccess<CartView> | ResponseReject;
+    written?: { created: boolean; quantity: number };
+}
+
+/**
  * Shared logic for adding/setting a cart item quantity.
  *
  * The catalogue gate — may this product be in a cart — lives here, not in a controller, so every
@@ -88,9 +97,8 @@ export const lineLimitReached = (): ResponseReject =>
  * succeeds at the most that can be, with a warning, and a write that could add nothing leaves the
  * cart as it was. The read can race a sale; checkout is the real gate, where units are actually held.
  *
- * The envelope's status is the SERVICE's signal, not the route's: 201 says this write made the
- * line (it picks the analytics event), 200 that one already there changed. Every route answers 200:
- * a line is written through its parent, which has no `Location` to give.
+ * `written` says what the write did, for the usage event. The answer is 200 whether the line was
+ * made or changed: a line is written through its parent, which has no `Location` to give.
  *
  * `'update'` is `'set'` that never creates: a cart without the line answers 404.
  *
@@ -105,10 +113,10 @@ const upsertCartItem = (
     id: string,
     quantity: number,
     mode: 'set' | 'add' | 'update'
-): Promise<ResponseSuccess<CartView> | ResponseReject> =>
+): Promise<LineResult> =>
     productService.findPublicById(id).then((product) => {
-        if (!product) return generateReject(404, [t('products.not-found')]);
-        if (mode !== 'add' && quantity > cartLineMax()) return quantityLimit();
+        if (!product) return { answer: generateReject(404, [t('products.not-found')]) };
+        if (mode !== 'add' && quantity > cartLineMax()) return { answer: quantityLimit() };
 
         return Promise.all([
             cartRepository.findByUserId(userId),
@@ -116,7 +124,7 @@ const upsertCartItem = (
         ]).then(([cart, stock]) => {
             const held = cart?.items.find((item) => String(item.productId) === id)?.quantity ?? 0;
             const wanted = mode === 'add' ? held + quantity : quantity;
-            if (mode === 'add' && wanted > cartLineMax()) return quantityLimit();
+            if (mode === 'add' && wanted > cartLineMax()) return { answer: quantityLimit() };
 
             // An `'update'` of a line the cart does not hold is the repository's 404, not a stock matter.
             const clamped =
@@ -133,26 +141,27 @@ const upsertCartItem = (
 
             // Nothing to write: the clamp left the line where it is (or never made it).
             if (clamped.quantity === held)
-                return toCartView(cart, warnings).then((view) => generateSuccess(view, 200));
+                return toCartView(cart, warnings).then((view) => ({
+                    answer: generateSuccess(view, 200)
+                }));
 
-            return cartRepository
-                .upsertLine(
-                    userId,
-                    id,
-                    // An add writes the increment, so concurrent adds still sum atomically.
-                    mode === 'add' ? clamped.quantity - held : clamped.quantity,
-                    mode
-                )
-                .then((result) => {
-                    if (result === QUANTITY_LIMIT) return quantityLimit();
-                    if (result === LINE_LIMIT) return lineLimitReached();
-                    if (result === NO_LINE) return generateReject(404, [t('cart.item-not-found')]);
+            // An add writes the increment, so concurrent adds still sum atomically.
+            const units = mode === 'add' ? clamped.quantity - held : clamped.quantity;
 
-                    // 201 says a line was created; 200 that one already there changed or was left as it was.
-                    return toCartView(result.cart, warnings).then((view) =>
-                        generateSuccess(view, result.created ? 201 : 200)
-                    );
-                });
+            return cartRepository.upsertLine(userId, id, units, mode).then((result) => {
+                if (result === QUANTITY_LIMIT) return { answer: quantityLimit() };
+                if (result === LINE_LIMIT) return { answer: lineLimitReached() };
+                if (result === NO_LINE)
+                    return { answer: generateReject(404, [t('cart.item-not-found')]) };
+
+                return toCartView(result.cart, warnings).then((view) => ({
+                    answer: generateSuccess(view, 200),
+                    // An identical write found the line already as asked: nothing to report.
+                    ...(result.outcome !== 'unchanged' && {
+                        written: { created: result.outcome === 'created', quantity: units }
+                    })
+                }));
+            });
         });
     });
 
@@ -167,7 +176,7 @@ export const cartItemSetById = (
     id: string,
     quantity = 1
 ): Promise<ResponseSuccess<CartView> | ResponseReject> =>
-    upsertCartItem(userId, id, quantity, 'set');
+    upsertCartItem(userId, id, quantity, 'set').then(({ answer }) => answer);
 
 /**
  * The analytics event for a cart-line write that landed: a created line is `CART_ITEM_ADDED`,
@@ -175,7 +184,8 @@ export const cartItemSetById = (
  * routes and the guest-cart merge.
  * @param context - the caller, for the analytics base
  * @param productId - the product whose line was written
- * @param quantity - the quantity the caller sent
+ * @param quantity - units written: what `POST /cart/items` and a merge ADDED, what `PATCH` left
+ *   the line HOLDING. Two meanings under one name, so do not sum `CART_ITEM_UPDATED` quantities.
  * @param created - whether the write made the line
  */
 export const trackLineWrite = (
@@ -193,29 +203,27 @@ export const trackLineWrite = (
     });
 
 /**
- * Announce a cart-line write that succeeded: the service's `201` made the line, anything else changed one
- * already there. A refusal emits nothing.
+ * Announce a cart-line write that landed. A refusal, and a success that wrote nothing, emit nothing.
  * @param context - the caller, for the analytics base
- * @param result - what the write answered
  * @param id - the product whose line was written
- * @param quantity - the quantity the caller sent
- * @returns `result`, untouched, so the caller can return it
+ * @param result - the answer, and what was written
+ * @returns the answer, so the caller can return it
  */
 const emitItemWritten = (
     context: CallerContext,
-    result: ResponseSuccess<CartView> | ResponseReject,
     id: string,
-    quantity: number
+    { answer, written }: LineResult
 ): ResponseSuccess<CartView> | ResponseReject => {
-    if (result.success) trackLineWrite(context, id, quantity, result.status === 201);
-    return result;
+    if (written) trackLineWrite(context, id, written.quantity, written.created);
+    return answer;
 };
 
 /**
  * `POST /cart/items` — "add to cart": a product not in the cart gets a line, one already there GROWS by
  * `quantity` (Shopify's `/cart/add`, commercetools' `addLineItem`). `PATCH /cart/items/{productId}` is
- * the door that sets. Wraps `cartItemAddById` rather than folding the emit into it, so callers with no
- * `CallerContext` (tests, wishlist's move-to-cart) stay free of one.
+ * the door that sets. The same write as {@link cartItemAddById}, plus the usage event: that one stays
+ * free of a `CallerContext` for callers that have none (tests, wishlist's move-to-cart).
+ * The event carries the units ADDED, and is not sent when none were.
  *
  * `CART_ITEM_ADDED` fires only when a line was created; growing one is a quantity change, which
  * is `CART_ITEM_UPDATED`.
@@ -226,13 +234,14 @@ export const cartItemAdd = (
     quantity: number,
     context: CallerContext
 ): Promise<ResponseSuccess<CartView> | ResponseReject> =>
-    cartItemAddById(userId, id, quantity).then((result) =>
-        emitItemWritten(context, result, id, quantity)
+    upsertCartItem(userId, id, quantity, 'add').then((result) =>
+        emitItemWritten(context, id, result)
     );
 
 /**
  * `PATCH /cart/items/{productId}` — set the quantity of a line the cart holds; 404 for one it
  * does not, since a change never creates. See {@link cartItemAdd}.
+ * The event carries the quantity the line now HOLDS, and is not sent when the write changed nothing.
  */
 export const cartItemUpdateQuantity = (
     userId: string,
@@ -241,7 +250,7 @@ export const cartItemUpdateQuantity = (
     context: CallerContext
 ): Promise<ResponseSuccess<CartView> | ResponseReject> =>
     upsertCartItem(userId, id, quantity, 'update').then((result) =>
-        emitItemWritten(context, result, id, quantity)
+        emitItemWritten(context, id, result)
     );
 
 /**
@@ -252,7 +261,7 @@ export const cartItemAddById = (
     id: string,
     quantity = 1
 ): Promise<ResponseSuccess<CartView> | ResponseReject> =>
-    upsertCartItem(userId, id, quantity, 'add');
+    upsertCartItem(userId, id, quantity, 'add').then(({ answer }) => answer);
 
 /**
  * Remove target product from cart (by ID).

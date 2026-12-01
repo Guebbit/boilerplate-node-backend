@@ -547,6 +547,27 @@ describe('logoutCurrentSession', () => {
     });
 });
 
+describe('logoutEverywhere', () => {
+    it.each([
+        ['an account that is gone', MISSING_ID],
+        ['an id that is not one', 'not-an-id']
+    ])('is audited as a failure and not counted as a logout for %s', async (_title, userId) => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+        const analyticsSpy = observePort(analyticsPort.emitAnalyticsEvent);
+
+        asReject(await accountService.logoutEverywhere(userId, testCallerContext));
+
+        expect(analyticsSpy).not.toHaveBeenCalled();
+        expect(auditSpy).toHaveBeenCalledTimes(1);
+        expect(auditSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                action: accountAuditActions.AUTH_LOGGED_OUT_EVERYWHERE,
+                outcome: 'failure'
+            })
+        );
+    });
+});
+
 describe('sendVerificationEmail', () => {
     it('issues exactly one verify token, replacing any earlier one', async () => {
         const user = await createUser();
