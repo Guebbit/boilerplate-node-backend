@@ -87,7 +87,7 @@ const remove = (
         return announceDeleted(product, true, (session) =>
             productRepository
                 .deleteOne(product, session)
-                .then(() => removeTranslations('product', id, session))
+                .then(() => removeTranslations('product', [id], session))
                 .then(() => product)
         )
             .then(() => imageStore.remove(product.imageUrl))

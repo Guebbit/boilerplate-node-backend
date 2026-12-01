@@ -26,11 +26,13 @@ import {
     type ResponseSuccess
 } from '@infrastructure/http/response';
 import { t } from '@infrastructure/i18n';
-import { applyTranslations } from '@kernel/translation';
+import { applyTranslations, removeTranslations } from '@kernel/translation';
 import { recordAudit } from '@infrastructure/observability/audit';
 import { auditChanges } from '@infrastructure/observability/audit-changes';
 import { imageStore } from '@infrastructure/adapters/image-store';
 import { toObjectId } from '@infrastructure/persistence/create-repository';
+import { rearmPrecondition } from '@infrastructure/persistence/versioning';
+import { withTransaction } from '@infrastructure/runtime/database';
 import type { PaginatedMeta } from '@infrastructure/persistence/search';
 import { accessibleFilterFor } from '@kernel/access/query';
 import { notesAuditActions } from '../audit';
@@ -228,7 +230,9 @@ export const updateById = (
 };
 
 /**
- * Delete a note already loaded and cleared, its cover image with it, and audit it.
+ * Delete a note already loaded and cleared, its translated titles and its cover image with it,
+ * and audit it. The note and its translated titles go together or not at all; the cover is a
+ * file, so it goes after the commit.
  *
  * @param context - the caller
  */
@@ -236,8 +240,13 @@ const deleteLoaded = (
     note: NoteDocument,
     context: CallerContext
 ): Promise<ResponseSuccess<undefined> | ResponseReject> =>
-    noteRepository
-        .deleteOne(note)
+    withTransaction((session) => {
+        // A driver re-run must compare the caller's `If-Match` again, or it would delete unchecked.
+        rearmPrecondition();
+        return noteRepository
+            .deleteOne(note, session)
+            .then(() => removeTranslations('note', [String(note._id)], session));
+    })
         .then(() => imageStore.remove(note.imageUrl))
         .then(() => {
             recordAudit(context, {

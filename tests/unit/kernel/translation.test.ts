@@ -94,15 +94,23 @@ describe('resolveTranslations', () => {
 
 describe('removeTranslations', () => {
     it('resolves to zero removed when no port is registered', async () => {
-        await expect(removeTranslations('product', 'p1')).resolves.toBe(0);
+        await expect(removeTranslations('product', ['p1'])).resolves.toBe(0);
+    });
+
+    it('asks nothing of the port for an empty list', async () => {
+        const port = fakePort({ removeAll: jest.fn().mockResolvedValue(3) });
+        registerTranslationPort(port);
+
+        await expect(removeTranslations('product', [])).resolves.toBe(0);
+        expect(port.removeAll).not.toHaveBeenCalled();
     });
 
     it('delegates to the registered port and returns its count', async () => {
         const port = fakePort({ removeAll: jest.fn().mockResolvedValue(3) });
         registerTranslationPort(port);
 
-        await expect(removeTranslations('product', 'p1')).resolves.toBe(3);
-        expect(port.removeAll).toHaveBeenCalledWith('product', 'p1', undefined);
+        await expect(removeTranslations('product', ['p1', 'p2'])).resolves.toBe(3);
+        expect(port.removeAll).toHaveBeenCalledWith('product', ['p1', 'p2'], undefined);
     });
 
     it("hands the caller's transaction to the port", async () => {
@@ -110,9 +118,9 @@ describe('removeTranslations', () => {
         registerTranslationPort(port);
         const session = asStub<ClientSession>({});
 
-        await removeTranslations('product', 'p1', session);
+        await removeTranslations('product', ['p1'], session);
 
-        expect(port.removeAll).toHaveBeenCalledWith('product', 'p1', session);
+        expect(port.removeAll).toHaveBeenCalledWith('product', ['p1'], session);
     });
 });
 

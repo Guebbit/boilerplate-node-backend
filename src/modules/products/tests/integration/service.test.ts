@@ -556,7 +556,7 @@ describe('productService.remove', () => {
             await productService.removeById(String(product._id), true);
 
             // The third argument is the delete's transaction: the rows go with the product or not at all.
-            expect(removeAll).toHaveBeenCalledWith('product', pid, expect.anything());
+            expect(removeAll).toHaveBeenCalledWith('product', [pid], expect.anything());
         });
 
         it('does not call the port on a soft delete', async () => {

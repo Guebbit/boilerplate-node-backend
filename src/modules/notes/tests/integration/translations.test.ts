@@ -5,6 +5,7 @@
  * (this door refuses it), and another language is a row that leaves the title alone.
  */
 
+import mongoose from 'mongoose';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs } from '@tests/http';
 import { NoteStatus } from '@types';
@@ -183,5 +184,53 @@ describe('reading a note in the request’s language', () => {
             .set('Accept-Language', 'it');
 
         expect(response.body.items[0].title).toBe('Ciao');
+    });
+});
+
+/**
+ * Rows in `translations` naming this entity, counted on the raw collection: the repository's read
+ * hides the default language, and a leftover row must show whatever its locale is.
+ */
+const translationRowsOf = (id: string): Promise<number> =>
+    mongoose.connection.collection('translations').countDocuments({ entityId: id });
+
+describe('deleting a note that has translated titles', () => {
+    it('takes the translated titles with it and leaves another note’s alone', async () => {
+        const { id, bearer } = await publishedWithItalian(true);
+        const owner = await authenticateAs('user');
+        const other = await createNote({ userId: owner.user.id });
+        const otherId = String(other._id);
+        await api()
+            .patch(`/locales/translations/note/${otherId}`)
+            .set('Authorization', bearer)
+            .send({ it: { fields: { title: 'Altro' }, origin: 'human' } })
+            .expect(200);
+        expect(await translationRowsOf(id)).toBe(1);
+
+        const response = await api().delete(`/notes/${id}`).set('Authorization', bearer);
+
+        expect(response.status).toBe(204);
+        expect(await translationRowsOf(id)).toBe(0);
+        expect(await translationRowsOf(otherId)).toBe(1);
+    });
+
+    it('leaves the note and its titles when the If-Match is stale (412)', async () => {
+        const { id, bearer } = await publishedWithItalian(true);
+        const read = await api().get(`/notes/${id}`).set('Authorization', bearer);
+        // A translation save moves the owner's version, so the tag just read is stale.
+        await api()
+            .patch(`/locales/translations/note/${id}`)
+            .set('Authorization', bearer)
+            .send({ it: { fields: { title: 'Salve' }, origin: 'human' } })
+            .expect(200);
+
+        const response = await api()
+            .delete(`/notes/${id}`)
+            .set('Authorization', bearer)
+            .set('If-Match', read.headers.etag);
+
+        expect(response.status).toBe(412);
+        expect(await fieldOf(id, 'title')).toBe('Hello');
+        expect(await translationRowsOf(id)).toBe(1);
     });
 });

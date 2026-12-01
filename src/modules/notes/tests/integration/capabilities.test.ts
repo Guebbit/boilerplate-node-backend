@@ -10,7 +10,9 @@ import { observePort } from '@tests/ports';
 import { asReject, asSuccess } from '@tests/response';
 import { callerContextAs } from '@tests/callers';
 import { MISSING_ID } from '@tests/ids';
+import { asStub } from '@tests/stub';
 import { withTransaction } from '@infrastructure/runtime/database';
+import { registerTranslationPort, type TranslationPort } from '@kernel/translation';
 import { logger } from '@infrastructure/adapters/logger';
 import { NoteStatus } from '@types';
 import * as auditPort from '@infrastructure/observability/audit';
@@ -38,6 +40,7 @@ jest.mock('@infrastructure/observability/audit', () =>
 setupTestDb();
 
 afterEach(() => {
+    registerTranslationPort(undefined);
     jest.clearAllMocks();
 });
 
@@ -163,13 +166,24 @@ describe('personal data', () => {
         const withCover = await createNote({ userId: subject.id });
         withCover.imageUrl = '/images/cover.jpg';
         await noteRepository.save(withCover);
-        await createNote({ userId: subject.id });
+        const withoutCover = await createNote({ userId: subject.id });
         const kept = await createNote({ userId: other.id });
+        const removeAll = jest.fn().mockResolvedValue(0);
+        registerTranslationPort(asStub<TranslationPort>({ removeAll }));
 
         const afterErase = await withTransaction((session) => eraseForUser(subject.id, session));
 
         expect(await noteRepository.count({ userId: new Types.ObjectId(subject.id) })).toBe(0);
         expect(await noteRepository.findById(String(kept._id))).not.toBeNull();
+        // Both of the subject's notes, the one with no cover too, and the erasure's session; never `other`'s.
+        expect(removeAll).toHaveBeenCalledTimes(1);
+        expect(removeAll).toHaveBeenCalledWith(
+            'note',
+            expect.arrayContaining([String(withCover._id), String(withoutCover._id)]),
+            expect.anything()
+        );
+        expect(removeAll.mock.calls[0]?.[1]).toHaveLength(2);
+        expect(removeAll.mock.calls[0]?.[1]).not.toContain(String(kept._id));
         // The rows are gone with the transaction; the files are not touched until the step runs.
         expect(imageStore.remove).not.toHaveBeenCalled();
         await afterErase();
@@ -203,10 +217,14 @@ describe('the writes `locales` makes on this collection', () => {
         const before = await fieldOf(String(mine._id), 'updatedAt');
         await new Promise((resolve) => setTimeout(resolve, 5));
 
-        await noteRepository.translatable.markEdited(String(mine._id));
+        expect(await noteRepository.translatable.markEdited(String(mine._id))).toBe(true);
 
         const after = await fieldOf(String(mine._id), 'updatedAt');
         expect(after?.getTime()).toBeGreaterThan(before?.getTime() ?? Infinity);
+    });
+
+    it('says the owner is gone when a note has no row to stamp', async () => {
+        expect(await noteRepository.translatable.markEdited(MISSING_ID)).toBe(false);
     });
 });
 

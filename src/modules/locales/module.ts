@@ -48,8 +48,8 @@ const onRegistered = (modules: readonly AppModule[]): void => {
 
     /**
      * This module's implementation of the translation port — `resolve` is what a read-path
-     * decorator batches a page against, `removeAll` is what a product's HARD delete calls to take
-     * its translations with it in the same operation, `search` is what a free-text search unions
+     * decorator batches a page against, `removeAll` is what an owner's hard delete or erasure calls
+     * to take its translations with it in the same operation, `search` is what a free-text search unions
      * with an entity's own (fallback-language) match, `plan`/`write` are what a caller with its
      * own entity to write (`productService.create`/`updateById`) validates and applies the
      * translations half of its request through, and `readAll` is what that same caller's admin

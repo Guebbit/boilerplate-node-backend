@@ -15,6 +15,7 @@ import { imageStore } from '@infrastructure/adapters/image-store';
 import { toObjectId } from '@infrastructure/persistence/create-repository';
 import { MAX_CONFIGURED_PAGE_SIZE, readAll } from '@infrastructure/persistence/search';
 import type { AfterErase, PersonalDataSubject } from '@kernel/registry';
+import { removeTranslations } from '@kernel/translation';
 import { presentNoteExport } from '../presenter';
 import { noteRepository } from '../repository';
 
@@ -38,8 +39,9 @@ export const collectPersonalData = (subject: PersonalDataSubject): Promise<Expor
     ).then((rows) => noteRepository.normalize(rows).map((row) => presentNoteExport(row)));
 
 /**
- * Delete everything the user owns, inside the erasure's transaction. The cover images are files,
- * not rows, so they cannot roll back: they go in the returned step, which runs only after a commit.
+ * Delete everything the user owns, inside the erasure's transaction, and its translated titles
+ * with it. The cover images are files, not rows, so they cannot roll back: they go in the
+ * returned step, which runs only after a commit.
  *
  * @param userId - the account being erased
  * @param session - the erasure's transaction
@@ -47,6 +49,9 @@ export const collectPersonalData = (subject: PersonalDataSubject): Promise<Expor
 export const eraseForUser = (userId: string, session: ClientSession): Promise<AfterErase> =>
     noteRepository
         .deleteAllOf(userId, session)
+        .then(({ ids, imageUrls }) =>
+            removeTranslations('note', ids, session).then(() => imageUrls)
+        )
         .then(
             (imageUrls) => () =>
                 Promise.all(imageUrls.map((imageUrl) => imageStore.remove(imageUrl))).then(

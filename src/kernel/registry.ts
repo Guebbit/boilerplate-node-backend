@@ -154,8 +154,12 @@ export interface TranslatableTarget {
      * edit changes rows OUTSIDE the document — without this, an editor holding the old tag could
      * still replace the translations another editor just wrote. Supplied by the OWNING module, like the rest.
      * `session` joins the write to the caller's transaction, so the rows and the tag move together.
+     *
+     * @returns `false` when the document is gone: the caller writes nothing, since a row saved
+     *   for it would be an orphan. Only for a save with no fence: with an `If-Match` open, a
+     *   missing row throws `PreconditionFailedError` (412) instead.
      */
-    markEdited: (entityId: string, session?: ClientSession) => Promise<void>;
+    markEdited: (entityId: string, session?: ClientSession) => Promise<boolean>;
 
     /**
      * The rules for ONE locale's fields, taken from the OWNING module's own write contract: the

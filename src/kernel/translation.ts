@@ -1,16 +1,16 @@
 /**
  * @module
  * The translation port: how a read path resolves user-authored content — a product's title, a
- * category's description — into a caller's language, and how a HARD delete of that content takes
- * its translation rows with it. Registered by `modules/locales` the same way `kernel/authentication.ts`'s
+ * category's description — into a caller's language, and how an owner's hard delete or erasure
+ * takes its translation rows with it. Registered by `modules/locales` the same way `kernel/authentication.ts`'s
  * `AuthResolver` is registered by `account` — the kernel declares the hook, the module answers, so
  * a decorator over `createRepository` can depend on it without importing `src/modules/*` and
  * risking a cycle.
  *
  * `removeAll` is the only removal shape here: a `null` in a PATCH and a language's own delete
  * cascade are both driven from inside `modules/locales` itself, against its own repository — this
- * port exists only for the direction nothing else can reach, a product's hard delete asking its
- * translations to go with it.
+ * port exists only for the direction nothing else can reach, an owner's hard delete or erasure asking
+ * its translations to go with it.
  *
  * `localeCandidatesFor` — pure locale-chain maths, no port, no registration — stays in
  * `@infrastructure/i18n`, next to `getFallbackLocale`.
@@ -85,15 +85,19 @@ export interface TranslationPort {
     ) => Promise<Map<string, TranslatedFields>>;
 
     /**
-     * Removes every locale's row for one entity — a product's HARD delete taking its translations
-     * with it, in the same operation. Never called for a soft delete: that flip is a restore
-     * candidate, and a restored product with no translated name is the bug this port exists to
-     * prevent.
+     * Removes every locale's row of these entities — an owner's HARD delete or erasure taking its
+     * translations with it, in the same operation. Never called for a soft delete: that flip is a
+     * restore candidate, and a restored product with no translated name is the bug this port
+     * exists to prevent.
      *
      * @param session - joins the removal to the caller's transaction; omitted, it stands alone
      * @returns how many rows were removed
      */
-    removeAll: (entityType: string, entityId: string, session?: ClientSession) => Promise<number>;
+    removeAll: (
+        entityType: string,
+        entityIds: readonly string[],
+        session?: ClientSession
+    ) => Promise<number>;
 
     /**
      * Every entity whose translated fields match a search pattern, in the caller's locale chain —
@@ -214,15 +218,17 @@ export const resolveTranslations = (
         : translationPort.resolve(entityType, entityIds, localeCandidates, draftTag);
 
 /**
- * The hard-delete path's entry point. A no-op — zero removed, no query — when nothing is
- * registered, for the same reason {@link resolveTranslations} is.
+ * The hard-delete and erasure path's entry point. A no-op — zero removed, no query — when nothing
+ * is registered or the list is empty, for the same reason {@link resolveTranslations} is.
  */
 export const removeTranslations = (
     entityType: string,
-    entityId: string,
+    entityIds: readonly string[],
     session?: ClientSession
 ): Promise<number> =>
-    translationPort ? translationPort.removeAll(entityType, entityId, session) : Promise.resolve(0);
+    !translationPort || entityIds.length === 0
+        ? Promise.resolve(0)
+        : translationPort.removeAll(entityType, entityIds, session);
 
 /**
  * The search path's entry point. An empty list — never a query — when nothing is registered, for

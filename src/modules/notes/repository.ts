@@ -29,7 +29,10 @@ import {
  */
 export const noteRepository: Repository<NoteDocument, Note> & {
     findScoped: (id: string, scope: Record<string, unknown>) => Promise<NoteDocument | null>;
-    deleteAllOf: (userId: string, session: ClientSession) => Promise<string[]>;
+    deleteAllOf: (
+        userId: string,
+        session: ClientSession
+    ) => Promise<{ ids: string[]; imageUrls: string[] }>;
     translatable: TranslatableColumns;
     moveFrom: (
         id: string,
@@ -67,20 +70,24 @@ export const noteRepository: Repository<NoteDocument, Note> & {
      *
      * @param userId - the owner
      * @param session - the hard delete's transaction; every write here must take it
-     * @returns the cover images the deleted rows pointed at, for the caller to remove once the
+     * @returns `ids`: every deleted note, for the caller to take its translated titles with it;
+     *   `imageUrls`: the cover images of the ones that had one, for the caller to remove once the
      *   transaction has committed
      */
     deleteAllOf: (userId, session) =>
         noteModel
-            .find({ userId: toObjectId(userId), imageUrl: { $exists: true } }, { imageUrl: 1 })
+            .find({ userId: toObjectId(userId) }, { imageUrl: 1 })
             .session(session)
             .lean()
             .exec()
-            .then((withCover) =>
+            .then((rows) =>
                 noteModel
                     .deleteMany({ userId: toObjectId(userId) }, { session })
                     .exec()
-                    .then(() => withCover.flatMap((row) => (row.imageUrl ? [row.imageUrl] : [])))
+                    .then(() => ({
+                        ids: rows.map((row) => String(row._id)),
+                        imageUrls: rows.flatMap((row) => (row.imageUrl ? [row.imageUrl] : []))
+                    }))
             ),
 
     /**

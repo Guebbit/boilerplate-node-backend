@@ -226,14 +226,14 @@ languages only: the default language (`NODE_FALLBACK_LOCALE`) is the entity's ow
 Shopify, Medusa, Saleor and Magento. A leftover row in the default language is ignored by every read
 (the repository's lookups and search skip that locale), so it can never shadow the entity's text.
 
-| field          | what it is                                                                                                                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `entityType`   | A `translatables` registry key — generic over whatever modules register.                                                                                                                               |
-| `entityId`     | The translated document's id.                                                                                                                                                                          |
-| `fields`       | `Record<string, string>` — `{ title, description }` for a product.                                                                                                                                     |
-| `sourceDigest` | Hash of the entity's own text (the default language) at the moment THIS row was written, read from the record. The admin read compares it with the current text's digest and flags the row `outdated`. |
-| `origin`       | `machine` or `human` — what a reviewer would prioritise. No workflow gate behind either: a write is live immediately. Required on a PATCH entry; a PUT entry that leaves it out is stored `human`.     |
-| `translatedBy` | Whoever last wrote the row, for the audit trail. Unset when that account is erased: the text stays, the person goes.                                                                                   |
+| field          | what it is                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entityType`   | A `translatables` registry key — generic over whatever modules register.                                                                                                                                      |
+| `entityId`     | The translated document's id.                                                                                                                                                                                 |
+| `fields`       | `Record<string, string>` — `{ title, description }` for a product.                                                                                                                                            |
+| `sourceDigest` | Hash of the entity's own text (the default language) at the moment THIS row was written, read from the record. The admin read compares it with the current text's digest and flags the row `outdated`.        |
+| `origin`       | `machine` or `human` — what a reviewer would prioritise. No workflow gate behind either: a write is live immediately. Required on a PATCH entry; a PUT entry that leaves it out is stored `human`.            |
+| `translatedBy` | Whoever last wrote the row, for the audit trail. Unset when that account is erased: the text stays on other people's records, the person goes. The erased person's own notes go with their translated titles. |
 
 `src/modules/locales/services/translations.ts` owns the write path: `planTranslationWrites`
 validates a whole PATCH-shaped batch — the locale exists (active or not: a draft language is where
@@ -245,7 +245,7 @@ inside the same transaction after the owner wrote its own document (see
 [`products`](./products.md#writing-translated-content)).
 
 The registry's `sourceOf` is how `locales` reads that text without importing the owning module's
-model; `markEdited` moves the owner's version. Neither writes the entity's text.
+model; `markEdited` moves the owner's version, and says whether the owner is there. Neither writes the entity's text.
 
 ### The generic translations door, and why it's not the only one
 
@@ -292,13 +292,15 @@ the entity's own door.
 
 ### What happens when the translated thing goes away
 
-| event                          | what happens to its translation rows                                                                                                                                                                                                               |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A product is **soft**-deleted  | Rows survive — a restore must not come back with no name in any language.                                                                                                                                                                          |
-| A product is **hard**-deleted  | Rows are removed in the SAME transaction as the product row and its outbox event, through `@kernel/translation`'s port — never via the `product.deleted` event, which fires on both delete paths and carries `hardDelete`, not the rows to remove. |
-| A language is deleted          | Its rows cascade with it, the way `localeEntrySchema` rows already do (`src/modules/locales/repository.ts`'s `deleteLocaleCascade`), reported back as a count.                                                                                     |
-| A language is only deactivated | Nothing — deactivating hides a language, it doesn't retire it.                                                                                                                                                                                     |
-| The FALLBACK locale itself     | Cannot be deleted or deactivated (`src/modules/locales/services/languages.ts`'s `rejectFallbackLocale`) — every entity's own text is written in it.                                                                                                |
+| event                                             | what happens to its translation rows                                                                                                                                                                                                               |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A product is **soft**-deleted                     | Rows survive — a restore must not come back with no name in any language.                                                                                                                                                                          |
+| A product is **hard**-deleted                     | Rows are removed in the SAME transaction as the product row and its outbox event, through `@kernel/translation`'s port — never via the `product.deleted` event, which fires on both delete paths and carries `hardDelete`, not the rows to remove. |
+| A note is deleted, or its owner erased            | The rows go in the SAME transaction as the note (or the erasure's cascade), through the same port: one `removeAll` for all of an erased person's notes. The cover image, a file, goes after the commit.                                            |
+| The owner goes while a translation is being saved | The save finds no owner row (`markEdited` answers `false`): nothing is written, the answer is the same 404 as for an owner that was never there, or 412 when the save carried an `If-Match`; nothing is written either way.                        |
+| A language is deleted                             | Its rows cascade with it, the way `localeEntrySchema` rows already do (`src/modules/locales/repository.ts`'s `deleteLocaleCascade`), reported back as a count.                                                                                     |
+| A language is only deactivated                    | Nothing — deactivating hides a language, it doesn't retire it.                                                                                                                                                                                     |
+| The FALLBACK locale itself                        | Cannot be deleted or deactivated (`src/modules/locales/services/languages.ts`'s `rejectFallbackLocale`) — every entity's own text is written in it.                                                                                                |
 
 ## Removing it
 

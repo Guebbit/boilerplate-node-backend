@@ -76,6 +76,15 @@ Publishing a note emits `note.published`. `webhooks` forwards it to subscribers 
 through the module's `publicEvents` entry; the payload there is `{ noteId, title }`. Nothing else in
 the app listens.
 
+## Personal data
+
+- **An export** lists the person's own notes, drafts and archived included. A note's translated titles are not in it.
+- **A delete** (`DELETE /notes/{id}`) takes the note and its translated titles in one transaction: both go or neither does. The
+  cover image is a file, so it goes after the commit, then the audit row.
+- **An erasure** (the account's hard delete) takes every note of the person and their translated titles in the erasure's transaction,
+  through `@kernel/translation`. The covers go after the commit, only for the notes that had one.
+- Without `locales` there are no translated titles: the note is deleted and erased the same.
+
 ## Mails {#mails}
 
 This module sends none. For how a module sends one, see `account`'s mails in
