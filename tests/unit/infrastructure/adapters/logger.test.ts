@@ -16,10 +16,9 @@ import { cookieData } from '@infrastructure/http/cookies.generated';
 import winston from 'winston';
 import { Writable } from 'node:stream';
 import {
+    redactCredentials,
     redactSensitiveFields,
     serializeError,
-    SENSITIVE_FIELDS,
-    SENSITIVE_KEY_FRAGMENTS,
     PERSONAL_FIELDS,
     redactFormat,
     traceContextFormat,
@@ -27,6 +26,7 @@ import {
     resolveConsoleFormat,
     resolvePersonalFieldMode
 } from '@infrastructure/adapters/logger';
+import { SENSITIVE_FIELDS, SENSITIVE_KEY_FRAGMENTS } from '@infrastructure/adapters/log-scrub';
 import { setEnvironment } from '@tests/environment';
 import { asStub } from '@tests/stub';
 import { trace, type Span, type SpanContext } from '@opentelemetry/api';
@@ -1060,5 +1060,84 @@ describe('serializeError — Mongoose errors that name themselves differently', 
         Object.defineProperty(error, 'name', { value: 'Renamed' });
 
         expect(serializeError(error)).not.toHaveProperty('message');
+    });
+});
+
+describe("a credential's shape never reaches a log line", () => {
+    /** Made up, and 43 long: the length of a real secret part. */
+    const SECRET = 'A'.repeat(43);
+    const API_KEY = `sk_a1b2c3d4_${SECRET}`;
+    const KEY_MASKED = 'sk_a1b2c3d4_[REDACTED]';
+    const SESSION = `ses_${SECRET}`;
+
+    describe.each(['hash', 'redact', 'plain'])('in %s mode', (mode) => {
+        beforeEach(() => {
+            setEnvironment({ NODE_LOG_PERSONAL_FIELDS: mode });
+        });
+
+        it('hides a key in a nested string, an array and an error message, keeping its public name', () => {
+            const output = JSON.stringify(
+                redactSensitiveFields({
+                    route: `/users/${API_KEY}`,
+                    list: [{ note: `key ${API_KEY}` }],
+                    failure: new Error(`refused ${API_KEY}`, {
+                        cause: new Error(`inner ${API_KEY}`)
+                    })
+                })
+            );
+
+            expect(output).not.toContain(SECRET);
+            expect(output).toContain(`/users/${KEY_MASKED}`);
+            expect(output).toContain(`refused ${KEY_MASKED}`);
+            expect(output).toContain(`inner ${KEY_MASKED}`);
+        });
+
+        it('hides a session id', () => {
+            expect(redactSensitiveFields({ note: `at ${SESSION}` })).toEqual({
+                note: 'at ses_[REDACTED]'
+            });
+        });
+
+        it('hides a key in the headline', () => {
+            expect(transform({ level: 'warn', message: `refused ${API_KEY}` }).message).toBe(
+                `refused ${KEY_MASKED}`
+            );
+        });
+    });
+
+    it('leaves the public name alone: it is not a secret', () => {
+        expect(redactSensitiveFields({ note: 'revoke sk_a1b2c3d4 now' })).toEqual({
+            note: 'revoke sk_a1b2c3d4 now'
+        });
+    });
+
+    it.each([
+        ['hash', correlationDigest(`x ${KEY_MASKED}`)],
+        ['redact', '[REDACTED]'],
+        ['plain', `x ${KEY_MASKED}`]
+    ])('masks a key under a personal field before the %s mode treats it', (mode, expected) => {
+        setEnvironment({ NODE_LOG_PERSONAL_FIELDS: mode });
+
+        expect(redactSensitiveFields({ email: `x ${API_KEY}` })).toEqual({ email: expected });
+    });
+
+    it('masks a key in the credential-only walk and leaves the address readable', () => {
+        expect(redactCredentials({ route: `/users/${API_KEY}`, ip: '203.0.113.9' })).toEqual({
+            route: `/users/${KEY_MASKED}`,
+            ip: '203.0.113.9'
+        });
+    });
+
+    it('is idempotent over text that holds shapes', () => {
+        fc.assert(
+            fc.property(fc.string(), fc.string(), (before, after) => {
+                const once = redactSensitiveFields({
+                    text: `${before}${API_KEY}${SESSION}${after}`
+                });
+
+                expect(redactSensitiveFields(once)).toEqual(once);
+            }),
+            RUN
+        );
     });
 });

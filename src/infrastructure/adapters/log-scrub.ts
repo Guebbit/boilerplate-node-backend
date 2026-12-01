@@ -2,16 +2,82 @@
  * @module
  * What of an error and of a message text may reach a log line.
  *
- * Two jobs, both about message text, which redaction by key name never reads:
+ * Three jobs, shared by the log line and the span:
+ * - The name list: which key names are credentials ({@link isSensitiveKey}).
  * - {@link scrubError}: a known error class keeps its identifying fields, never its message.
- * - {@link maskMessage}: any message loses its email and IP addresses to a pseudonym.
+ * - Message text, which redaction by key name never reads: {@link maskMessage} (addresses) and
+ *   {@link maskCredentialShapes} (a key's or a session's own shape).
  *
- * The mask is pinned by `shared/cases/log-redaction.cases.yaml` (kind `message`), the file the PHP
- * twin runs too. The expressions are NOT shared: each backend writes its own.
+ * The masks are pinned by `shared/cases/log-redaction.cases.yaml` (kinds `message`, `traceUrl`),
+ * the file the PHP twin runs too. The expressions are NOT shared: each backend writes its own.
  *
  * Relative imports only: `logger.ts` imports this, and it sits on jest `globalSetup`'s chain.
+ * Nothing here may load winston: `otel-sdk.ts` imports this before the instrumentations patch.
  * @see docs/understand/defences/disclosure.md#logs-and-telemetry
  */
+
+import { loadSharedRules } from '../config/shared-rules/load';
+import { logRedactionSchema } from '../config/shared-rules/log-redaction';
+import { cookieData } from '../http/cookies.generated';
+
+/**
+ * The redaction lists, from `shared/rules/log-redaction.yaml` — the file the PHP twin reads too.
+ * Loaded once at import; a malformed file fails the boot.
+ */
+export const redactionRules = loadSharedRules('log-redaction', logRedactionSchema);
+
+/**
+ * Field names that must never be logged in clear text.
+ *
+ * A `Set`, not an array, so the recursive walk is O(1) per key. Compared after
+ * {@link normalizeKey}, so one entry catches every spelling of it: `Authorization`,
+ * `new_password`/`newPassword`/`new-password`, `x-api-key`/`xApiKey`. It is `log-redaction.yaml`'s
+ * list plus every secret cookie name from `cookies.yaml`.
+ *
+ * Exported so `tests/unit/infrastructure/adapters/logger.test.ts` can assert every entry
+ * individually rather than sampling — a redaction list is a security policy, and the entries
+ * nobody sampled are the ones that leak.
+ */
+export const SENSITIVE_FIELDS = new Set([
+    ...redactionRules.sensitiveFields,
+    // The cookie names marked `secret` in `shared/rules/cookies.yaml`: the twin adds them the same way.
+    ...Object.values(cookieData)
+        .filter((cookie) => cookie.secret)
+        .map((cookie) => cookie.name)
+]);
+
+/**
+ * Fragments that make a key sensitive wherever they appear in it, after {@link normalizeKey}.
+ *
+ * Substring, not exact, because secrets are named by what they ARE and the spellings multiply
+ * (`resetToken`, `webhookSecret`, `x-hub-signature`, `otpauthUrl`, `backupCodes`). Deliberately
+ * not here: `code` (the first thing a debugger reads), and any broad `code|key|link` pattern.
+ * An allowlist is the other design and is not used: it would hide every new field by default.
+ *
+ * Exported so the policy test can assert each entry.
+ */
+export const SENSITIVE_KEY_FRAGMENTS = redactionRules.sensitiveKeyFragments;
+
+/**
+ * A key as the redaction lists compare it: lowercase, with `_` and `-` dropped. The codebase
+ * writes camelCase (`refreshToken`), HTTP writes kebab-case (`x-api-key`), and a list spelled one
+ * way must not miss the others.
+ *
+ * @param key - the key as the caller wrote it
+ */
+export const normalizeKey = (key: string): string => key.toLowerCase().replaceAll(/[_-]/g, '');
+
+/** {@link SENSITIVE_FIELDS}, normalised once for the lookup. */
+const SENSITIVE_KEYS = new Set([...SENSITIVE_FIELDS].map((field) => normalizeKey(field)));
+
+/**
+ * Whether a normalised key is a credential: an exact entry, or one containing a fragment.
+ *
+ * @param normalized - the key after {@link normalizeKey}
+ */
+export const isSensitiveKey = (normalized: string): boolean =>
+    SENSITIVE_KEYS.has(normalized) ||
+    SENSITIVE_KEY_FRAGMENTS.some((fragment) => normalized.includes(fragment));
 
 /**
  * Names of the driver and ODM errors, by `name` rather than `instanceof`: `mongodb` and `bson`
@@ -109,3 +175,26 @@ const ADDRESS = (() => {
  */
 export const maskMessage = (text: string, pseudonym: (address: string) => string): string =>
     text.replaceAll(ADDRESS, (address) => pseudonym(address.toLowerCase()));
+
+/**
+ * A credential's own shape: an API key (`sk_` + 8-character public name + `_` + the 43-character
+ * secret) or a session id (`ses_` + 43 characters). Both are base64url, so `[\w-]`.
+ *
+ * - Group 1 is the prefix: for a key it holds the public name, which the audit trail shows anyway.
+ * - `{43,}` and no word boundary: a key glued to other text is hidden too. The price is that any
+ *   word ending in `ses_` followed by 43 or more such characters is masked; a UUID or an ObjectId
+ *   is too short to be.
+ */
+const CREDENTIAL_SHAPE = /(sk_[\w-]{8}_|ses_)[\w-]{43,}/g;
+
+/**
+ * Replaces the secret part of every API key and session id in `text` with `marker`, keeping the
+ * prefix (`sk_a1b2c3d4_[REDACTED]`, `ses_[REDACTED]`). The kept part names which key to revoke.
+ * Unconditional: `NODE_LOG_PERSONAL_FIELDS=plain` does not turn it off. The result never matches
+ * again, so a second pass changes nothing.
+ *
+ * @param text - a log string or a request target
+ * @param marker - what stands in for the secret part
+ */
+export const maskCredentialShapes = (text: string, marker: string): string =>
+    text.replaceAll(CREDENTIAL_SHAPE, (_shape, prefix: string) => `${prefix}${marker}`);

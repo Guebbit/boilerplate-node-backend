@@ -54,7 +54,13 @@ import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 // Relative: this file loads first, before anything that resolves path aliases is wired.
 import { isRelaxedEnvironment, loggingConfig, tracingConfig } from './config';
 import { correlationDigest } from '../security/pseudonymise';
-import { maskMessage } from '../adapters/log-scrub';
+import {
+    isSensitiveKey,
+    maskCredentialShapes,
+    maskMessage,
+    normalizeKey,
+    redactionRules
+} from '../adapters/log-scrub';
 import { scrubbingExporter } from './span-scrub';
 import packageJson from '../../../package.json';
 /**
@@ -75,8 +81,6 @@ import {
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
 import { MongooseInstrumentation } from '@opentelemetry/instrumentation-mongoose';
 import { RedisInstrumentation } from '@opentelemetry/instrumentation-redis';
-import { loadSharedRules } from '../config/shared-rules/load';
-import { logRedactionSchema } from '../config/shared-rules/log-redaction';
 
 /**
  * The marker the logger writes for a removed value, the same string on a span: one marker to
@@ -88,9 +92,10 @@ const REDACTED = '[REDACTED]';
  * Query parameters no span may carry in clear: the OAuth callback's one-time `code` and its CSRF
  * `state`, and the `email` of a staff search, which the HTTP instrumentation otherwise records in
  * the span's URL attributes.
- * The list is `shared/rules/log-redaction.yaml`'s `traceUrlSecrets`.
+ * The list is `shared/rules/log-redaction.yaml`'s `traceUrlSecrets`. A name on the log's own
+ * sensitive list (`isSensitiveKey`) is hidden too, so `?api_key=` and `?access_token=` need no entry.
  */
-const QUERY_SECRETS = new Set(loadSharedRules('log-redaction', logRedactionSchema).traceUrlSecrets);
+const QUERY_SECRETS = new Set(redactionRules.traceUrlSecrets);
 
 /**
  * The marker a URL attribute carries for a hidden value: `REDACTED` without brackets, the one
@@ -116,54 +121,85 @@ const standIn = (address: string): string => {
 };
 
 /**
- * One raw `name=value` pair of a query string, with a secret's value replaced by the marker and
- * an email or IP address in any other value replaced by its stand-in. The name is kept as sent.
+ * One raw `name=value` pair of a query string. The value is hidden when the name is a
+ * {@link QUERY_SECRETS} entry or a sensitive key name; otherwise a credential's shape and any
+ * email or IP address in it get their stand-in. A shape in the NAME (`?sk_…=1`) is masked too;
+ * otherwise the name is kept as sent.
  *
  * @param pair - the pair as it appears in the request target, still percent-encoded
  */
 const redactQueryPair = (pair: string): string => {
     // Decoded the way the app reads it, so `ada%40example.com` is seen as the email it is.
     const [[name = '', value = ''] = []] = new URLSearchParams(pair);
-    const rawName = pair.split('=', 1)[0] ?? '';
-    if (QUERY_SECRETS.has(name)) return `${rawName}=${URL_REDACTED}`;
-    const masked = maskMessage(value, (address) =>
+    const sentName = pair.split('=', 1)[0] ?? '';
+    const maskedName = maskCredentialShapes(name, URL_REDACTED);
+    // Kept as sent unless it holds a shape; what follows the name (`=value`, or nothing) is `rest`.
+    const rawName = maskedName === name ? sentName : maskedName;
+    const rest = pair.slice(sentName.length);
+    if (QUERY_SECRETS.has(name) || isSensitiveKey(normalizeKey(name)))
+        return `${rawName}=${URL_REDACTED}`;
+    const masked = maskMessage(maskCredentialShapes(value, URL_REDACTED), (address) =>
         loggingConfig().NODE_LOG_PERSONAL_FIELDS === 'redact' ? URL_REDACTED : standIn(address)
     );
-    return masked === value ? pair : `${rawName}=${masked}`;
+    return masked === value ? `${rawName}${rest}` : `${rawName}=${masked}`;
 };
 
 /**
- * `target` (a path plus query) with the value of every {@link QUERY_SECRETS} parameter replaced by
- * `REDACTED` and every email or IP address in any other value replaced by its stand-in (a
- * staff search by `text=ada@example.com` carries one under a parameter nobody listed).
+ * `target` (a path plus query) with the value of every secret parameter replaced by `REDACTED`,
+ * every email or IP address in any other value replaced by its stand-in (a staff search by
+ * `text=ada@example.com` carries one under a parameter nobody listed), and a credential's shape
+ * hidden wherever it sits: the path, a name or a value.
  * Returned as-is when nothing changed.
  *
  * @param target - the request target, e.g. `/account/oauth/google/callback?code=…&state=…`
  */
 export const redactUrlSecrets = (target: string): string => {
     const split = target.indexOf('?');
-    if (split === -1) return target;
+    const path = maskCredentialShapes(split === -1 ? target : target.slice(0, split), URL_REDACTED);
+    if (split === -1) return path;
     const query = target
         .slice(split + 1)
         .split('&')
         .map((pair) => redactQueryPair(pair))
         .join('&');
-    return `${target.slice(0, split + 1)}${query}`;
+    return `${path}?${query}`;
 };
 
 /**
- * Overwrite an incoming span's `url.query` when the request's query carries a secret or an
- * address. `instrumentation-http` records the server span's `url.path` and `url.query` only (no
- * `http.target` or `http.url`), so that is the one attribute to rewrite.
+ * The scheme and authority an absolute-form request target (`GET http://user:pass@host/path`)
+ * starts with. `url.path` never holds them, and the userinfo is a credential.
+ */
+const ORIGIN = /^[a-z][a-z\d+.-]*:\/\/[^/?]*/i;
+
+/**
+ * A request target split the way the span records it: the path without any origin, and the query
+ * without its `?` (`undefined` when there is none).
+ *
+ * @param target - the request target
+ */
+const splitTarget = (target: string): { path: string; query?: string } => {
+    const split = target.indexOf('?');
+    const path = (split === -1 ? target : target.slice(0, split)).replace(ORIGIN, '');
+    return split === -1 ? { path } : { path, query: target.slice(split + 1) };
+};
+
+/**
+ * Overwrite an incoming span's `url.path` and `url.query` when the request's path carries a
+ * credential's shape or its query carries a secret or an address; each only when it changed.
+ * `instrumentation-http` records the server span's `url.path` and `url.query` only (no
+ * `http.target` or `http.url`), so those are the attributes to rewrite. Only the path part is
+ * written to `url.path`, never an absolute-form target's scheme, userinfo or host.
  *
  * @param span - the span the instrumentation just started
  * @param request - the incoming request; outgoing ones are left alone
  */
 const redactIncomingUrl = (span: Span, request: ClientRequest | IncomingMessage): void => {
     if (!(request instanceof IncomingMessage) || !request.url) return;
-    const target = redactUrlSecrets(request.url);
-    if (target === request.url) return;
-    span.setAttribute('url.query', target.slice(target.indexOf('?') + 1));
+    const sent = splitTarget(request.url);
+    const redacted = splitTarget(redactUrlSecrets(request.url));
+    if (redacted.path !== sent.path) span.setAttribute('url.path', redacted.path);
+    if (redacted.query !== undefined && redacted.query !== sent.query)
+        span.setAttribute('url.query', redacted.query);
 };
 
 /**
@@ -385,9 +421,9 @@ export const startTracing = (): void => {
             /**
              * Inbound/outbound HTTP: creates the root SERVER span per request and
              * injects the W3C `traceparent` header on outgoing calls.
-             * `requestHook` rewrites the URL attributes of an incoming span whose query carries
-             * a secret or an address — see `redactUrlSecrets` — and links the caller's trace
-             * (`onIncomingRequest`).
+             * `requestHook` rewrites the URL attributes of an incoming span whose path or query
+             * carries a secret, a key's shape or an address — see `redactUrlSecrets` — and links
+             * the caller's trace (`onIncomingRequest`).
              * https://www.npmjs.com/package/@opentelemetry/instrumentation-http
              */
             new HttpInstrumentation({ requestHook: onIncomingRequest }),

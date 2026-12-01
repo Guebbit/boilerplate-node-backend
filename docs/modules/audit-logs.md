@@ -188,7 +188,7 @@ and holding no shop key was never meant to include reading a shop's customers.
 The feed shows no 401s either: a request with no credential, or a stale one, is logged as
 `security.unauthorized` and never stored ([Audit events](#a-line-with-or-without-a-row)).
 
-The stored row's `metadata` is credential-scrubbed before it is written (a `password` or `token` key becomes `[REDACTED]`), exactly as the log line's is; `ip` stays raw in the row on purpose.
+The stored row's `metadata` is credential-scrubbed before it is written (a `password` or `token` key becomes `[REDACTED]`, and an API key's or session id's shape loses its secret part, as in a `route` that names one), exactly as the log line's is; `ip` stays raw in the row on purpose.
 
 ## What an update records
 
@@ -259,8 +259,8 @@ process counts alone, so a window can hold a row per process, or lines and no ro
 The line-only ones are `security.unauthorized`, with `metadata.reason` saying which: `not_authenticated`,
 or the resolver's own (`expired`, `revoked`, `idle`, `suspended`) beside `metadata.kind`
 (`session` or `api_key`). Each carries the route, the method and the address (as every audit line
-carries it, under `NODE_LOG_PERSONAL_FIELDS`) and never the credential: `redactCredentials` scrubs the metadata, and the
-token is not put in it to begin with. A row for each would be a write the caller chooses to make
+carries it, under `NODE_LOG_PERSONAL_FIELDS`) and never the credential: `redactCredentials` scrubs the metadata (a key in the
+route keeps its public name, `sk_a1b2c3d4_[REDACTED]`), and the token is not put in it to begin with. A row for each would be a write the caller chooses to make
 at any rate, and a customer's expired tab sends one every few minutes. One request
 logs one line: the 401 that follows a refused credential does not log it again.
 

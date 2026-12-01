@@ -206,6 +206,26 @@ describe('a refused sk_ credential', () => {
             expect.objectContaining({ action: coreAuditActions.SECURITY_TOKEN_INVALID_SIGNATURE })
         );
     });
+
+    it('stores and logs the path of a request that names a key without its secret part', async () => {
+        const secretPart = 'A'.repeat(43);
+        const path = `/users/sk_abcdefgh_${secretPart}`;
+
+        await api().get(path).set('Authorization', 'Bearer sk_abcdefgh_notarealsecret');
+        await waitForStored(coreAuditActions.SECURITY_TOKEN_INVALID_SIGNATURE);
+
+        const stored = await auditLogRepository.search(
+            { action: coreAuditActions.SECURITY_TOKEN_INVALID_SIGNATURE },
+            {},
+            AUDIT_SORT
+        );
+        expect(stored.items).toHaveLength(1);
+        // `request.path` is relative to the router the guard sits on, so `/users` is not in it.
+        expect(stored.items[0]?.metadata?.route).toBe('/sk_abcdefgh_[REDACTED]');
+        expect(JSON.stringify(stored.items)).not.toContain(secretPart);
+        expect(JSON.stringify(auditSpy.mock.calls)).not.toContain(secretPart);
+        expect(JSON.stringify(auditSpy.mock.calls)).toContain('sk_abcdefgh_[REDACTED]');
+    });
 });
 
 describe('a wrong metrics token', () => {

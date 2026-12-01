@@ -21,17 +21,15 @@ import { hostname } from 'node:os';
 import { isRelaxedEnvironment, loggingConfig, PERSONAL_FIELD_MODES } from '../runtime/config';
 import { correlationDigest } from '../security/pseudonymise';
 import { toSemanticNames } from './semantic-names';
-import { maskMessage, scrubError } from './log-scrub';
+import {
+    isSensitiveKey,
+    maskCredentialShapes,
+    maskMessage,
+    normalizeKey,
+    redactionRules,
+    scrubError
+} from './log-scrub';
 import { getActiveSpanContext } from '../observability/span-context';
-import { loadSharedRules } from '../config/shared-rules/load';
-import { logRedactionSchema } from '../config/shared-rules/log-redaction';
-import { cookieData } from '../http/cookies.generated';
-
-/**
- * The redaction lists, from `shared/rules/log-redaction.yaml` — the file the PHP twin reads too.
- * Loaded once at import; a malformed file fails the boot.
- */
-const redactionRules = loadSharedRules('log-redaction', logRedactionSchema);
 
 /** A structured log call's own object form: a `message` plus whatever context goes with it. */
 export type LogFields = Record<string, unknown>;
@@ -60,59 +58,6 @@ export interface Logger {
     log(level: string, message: string, meta?: unknown): void;
 }
 
-/**
- * Field names that must never be logged in clear text.
- *
- * A `Set`, not an array, so the recursive walk below is O(1) per key. Compared after
- * {@link normalizeKey}, so one entry catches every spelling of it: `Authorization`,
- * `new_password`/`newPassword`/`new-password`, `x-api-key`/`xApiKey`. It is `log-redaction.yaml`'s
- * list plus every secret cookie name from `cookies.yaml`.
- *
- * Exported so `tests/unit/infrastructure/adapters/logger.test.ts` can assert every entry
- * individually rather than sampling — a redaction list is a security policy, and the entries
- * nobody sampled are the ones that leak.
- */
-export const SENSITIVE_FIELDS = new Set([
-    ...redactionRules.sensitiveFields,
-    // The cookie names marked `secret` in `shared/rules/cookies.yaml`: the twin adds them the same way.
-    ...Object.values(cookieData)
-        .filter((cookie) => cookie.secret)
-        .map((cookie) => cookie.name)
-]);
-
-/**
- * Fragments that make a key sensitive wherever they appear in it, after {@link normalizeKey}.
- *
- * Substring, not exact, because secrets are named by what they ARE and the spellings multiply
- * (`resetToken`, `webhookSecret`, `x-hub-signature`, `otpauthUrl`, `backupCodes`). Deliberately
- * not here: `code` (the first thing a debugger reads), and any broad `code|key|link` pattern.
- * An allowlist is the other design and is not used: it would hide every new field by default.
- *
- * Exported so the policy test can assert each entry.
- */
-export const SENSITIVE_KEY_FRAGMENTS = redactionRules.sensitiveKeyFragments;
-
-/**
- * A key as the redaction lists compare it: lowercase, with `_` and `-` dropped. The codebase
- * writes camelCase (`refreshToken`), HTTP writes kebab-case (`x-api-key`), and a list spelled one
- * way must not miss the others.
- *
- * @param key - the key as the caller wrote it
- */
-const normalizeKey = (key: string): string => key.toLowerCase().replaceAll(/[_-]/g, '');
-
-/** {@link SENSITIVE_FIELDS}, normalised once for the lookup. */
-const SENSITIVE_KEYS = new Set([...SENSITIVE_FIELDS].map((field) => normalizeKey(field)));
-
-/**
- * Whether a normalised key is a credential: an exact entry, or one containing a fragment.
- *
- * @param normalized - the key after {@link normalizeKey}
- */
-const isSensitiveKey = (normalized: string): boolean =>
-    SENSITIVE_KEYS.has(normalized) ||
-    SENSITIVE_KEY_FRAGMENTS.some((fragment) => normalized.includes(fragment));
-
 /** Replacement marker. A fixed string (rather than deletion) keeps log shape stable for parsers. */
 const REDACTED = '[REDACTED]';
 
@@ -120,10 +65,10 @@ const REDACTED = '[REDACTED]';
 const CIRCULAR = '[Circular]';
 
 /**
- * Personal-data field names. A DIFFERENT policy from
- * {@link SENSITIVE_FIELDS}: these are not credentials, so hashing rather than dropping them is
- * the right default — data minimisation applies to logs the same as to collections, but a log
- * line that can no longer be correlated to a user is a log line nobody can debug with either.
+ * Personal-data field names. A DIFFERENT policy from `SENSITIVE_FIELDS` (`log-scrub.ts`): these
+ * are not credentials, so hashing rather than dropping them is the right default — data
+ * minimisation applies to logs the same as to collections, but a log line that can no longer be
+ * correlated to a user is a log line nobody can debug with either.
  * Kept as a SEPARATE set on purpose: a credential must never be hashed-and-kept, only ever
  * replaced, and merging the two lists would blur that line the day someone adds a field to one
  * without thinking about which policy it needs.
@@ -174,7 +119,8 @@ const applyPersonalFieldMode = (value: string): string => {
 
 /**
  * Recursively redact sensitive fields from objects and arrays.
- * Any key present in SENSITIVE_FIELDS is replaced with the literal `[REDACTED]`.
+ * Any key present in SENSITIVE_FIELDS is replaced with the literal `[REDACTED]`; in every other
+ * string, a credential's shape (an API key, a session id) loses its secret part.
  *
  * Exported for direct unit testing. Note it returns *copies* rather than mutating: the caller
  * usually passes live request/domain objects, and mutating them would corrupt the actual request.
@@ -187,7 +133,7 @@ export const redactSensitiveFields = (
 /**
  * The credential half of {@link redactSensitiveFields}: same walk, but personal fields are left
  * as they are. For a store that keeps `ip` readable on purpose (the audit row) yet must never
- * hold a password or a token.
+ * hold a password, a token or a key's secret part (its `route` may carry one in the path).
  */
 export const redactCredentials = (input: unknown): unknown =>
     redactWalk(input, new WeakSet(), false);
@@ -210,6 +156,7 @@ const redactWalk = (
      */
     if (input instanceof Error) return redactWalk(serializeError(input), ancestors, scrubPersonal);
 
+    if (typeof input === 'string') return maskCredentialShapes(input, REDACTED);
     if (input === null || typeof input !== 'object') return input;
 
     /**
@@ -258,7 +205,7 @@ const redactEntries = (
          */
         if (isSensitiveKey(normalized)) result[key] = REDACTED;
         else if (scrubPersonal && PERSONAL_FIELDS.has(normalized) && typeof value === 'string')
-            result[key] = applyPersonalFieldMode(value);
+            result[key] = applyPersonalFieldMode(maskCredentialShapes(value, REDACTED));
         /**
          * Otherwise recurse so nested secrets (`{ user: { credentials: { password } } }`) and
          * nested personal data are caught too.
@@ -268,14 +215,18 @@ const redactEntries = (
 };
 
 /**
- * Masks the email and IP addresses in a message text, following {@link PersonalFieldMode}:
- * `hash` and `redact` stand in for each address like they do for the `email` field, `plain`
- * leaves the text alone.
+ * Masks a message text: a credential's shape always, whatever the mode; then the email and IP
+ * addresses, following {@link PersonalFieldMode}: `hash` and `redact` stand in for each address
+ * like they do for the `email` field, `plain` leaves them alone.
  *
  * @param text - a log headline or an error message
  */
-const maskText = (text: string): string =>
-    resolvePersonalFieldMode() === 'plain' ? text : maskMessage(text, applyPersonalFieldMode);
+const maskText = (text: string): string => {
+    const shapesMasked = maskCredentialShapes(text, REDACTED);
+    return resolvePersonalFieldMode() === 'plain'
+        ? shapesMasked
+        : maskMessage(shapesMasked, applyPersonalFieldMode);
+};
 
 /**
  * The fields of a non-database error that name its kind and carry no data: the system error code,
@@ -299,7 +250,7 @@ const identifyingFields = (error: Error): Record<string, string | number> => {
  *
  * - A known class that quotes data in its message (a database or SMTP error) keeps only its
  *   identifying fields, see `src/infrastructure/adapters/log-scrub.ts`. Every other error keeps its message, with the
- *   addresses in it masked.
+ *   addresses and credential shapes in it masked.
  * - Stack is omitted in production to avoid leaking internals.
  *
  * Needed because `Error` has non-enumerable properties: `JSON.stringify(new Error('x'))`

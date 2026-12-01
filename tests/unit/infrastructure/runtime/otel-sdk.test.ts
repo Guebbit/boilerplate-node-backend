@@ -402,6 +402,75 @@ describe('otel-sdk — onIncomingRequest', () => {
     });
 });
 
+/** A made-up secret part, 43 long like a real one. */
+const SECRET = 'A'.repeat(43);
+
+/** A key built from {@link SECRET}, public name `a1b2c3d4`. */
+const API_KEY = `sk_a1b2c3d4_${SECRET}`;
+
+/** What {@link API_KEY} reads as on a span. */
+const KEY_MASKED = 'sk_a1b2c3d4_REDACTED';
+
+describe('otel-sdk — a credential in a request target', () => {
+    it('hides a key under an unlisted parameter, keeping its public name', () => {
+        expect(redactUrlSecrets(`/orders?ref=${API_KEY}`)).toBe(`/orders?ref=${KEY_MASKED}`);
+    });
+
+    it('hides the value of any name the log treats as a credential', () => {
+        expect(redactUrlSecrets('/orders?api_key=x&access_token=y&x-api-key=z&tag=t')).toBe(
+            '/orders?api_key=REDACTED&access_token=REDACTED&x-api-key=REDACTED&tag=t'
+        );
+    });
+
+    it('hides a key sent AS the parameter name, with and without a value', () => {
+        expect(redactUrlSecrets(`/orders?${API_KEY}&${API_KEY}=1`)).toBe(
+            `/orders?${KEY_MASKED}&${KEY_MASKED}=1`
+        );
+    });
+
+    it('hides a key in the path, with and without a query', () => {
+        expect(redactUrlSecrets(`/users/${API_KEY}`)).toBe(`/users/${KEY_MASKED}`);
+        expect(redactUrlSecrets(`/users/${API_KEY}?page=2`)).toBe(`/users/${KEY_MASKED}?page=2`);
+    });
+
+    it('still hides a key in plain mode', async () => {
+        await withEnvironmentOverrides({ NODE_LOG_PERSONAL_FIELDS: 'plain' }, () => {
+            expect(redactUrlSecrets(`/users/${API_KEY}?ref=${API_KEY}`)).toBe(
+                `/users/${KEY_MASKED}?ref=${KEY_MASKED}`
+            );
+            return Promise.resolve();
+        });
+    });
+
+    it('writes only the path part of an absolute-form target, never its userinfo or host', () => {
+        const { request, span, setAttribute } = incomingWithAddresses(
+            `http://user:pass@example.test/users/${API_KEY}?page=2`
+        );
+
+        onIncomingRequest(span, request);
+
+        expect(setAttribute).toHaveBeenCalledWith('url.path', `/users/${KEY_MASKED}`);
+        expect(JSON.stringify(setAttribute.mock.calls)).not.toContain('pass');
+    });
+
+    it('sets url.path only when the path changed and url.query only when the query changed', () => {
+        const pathOnly = incomingWithAddresses(`/users/${API_KEY}?page=2`);
+        onIncomingRequest(pathOnly.span, pathOnly.request);
+        expect(pathOnly.setAttribute).toHaveBeenCalledWith('url.path', `/users/${KEY_MASKED}`);
+        expect(pathOnly.setAttribute).not.toHaveBeenCalledWith('url.query', expect.anything());
+
+        const queryOnly = incomingWithAddresses('/users?code=abc');
+        onIncomingRequest(queryOnly.span, queryOnly.request);
+        expect(queryOnly.setAttribute).toHaveBeenCalledWith('url.query', 'code=REDACTED');
+        expect(queryOnly.setAttribute).not.toHaveBeenCalledWith('url.path', expect.anything());
+
+        const pathNoQuery = incomingWithAddresses(`/users/${API_KEY}`);
+        onIncomingRequest(pathNoQuery.span, pathNoQuery.request);
+        expect(pathNoQuery.setAttribute).toHaveBeenCalledWith('url.path', `/users/${KEY_MASKED}`);
+        expect(pathNoQuery.setAttribute).not.toHaveBeenCalledWith('url.query', expect.anything());
+    });
+});
+
 describe('otel-sdk — an address in a query value', () => {
     it('is replaced by its digest under a parameter nobody listed', async () => {
         await withEnvironmentOverrides({ NODE_LOG_PERSONAL_FIELDS: 'hash' }, () => {
