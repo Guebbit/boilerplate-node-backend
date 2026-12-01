@@ -46,7 +46,12 @@ export const presentNoteRow = (row: Note, actions: NoteActions): Note =>
 
 /**
  * A row as the account data export carries it: no `actions`, which is per caller.
+ * `translations` is there only for a note with at least one translated title, never as `{}`.
  *
  * @param row - one row of a repository read
+ * @param translations - its titles in the other served languages, by tag; absent when it has none
  */
-export const presentNoteExport = (row: Note): ExportNote => ({ ...row });
+export const presentNoteExport = (
+    row: Note,
+    translations?: Record<string, { title: string }>
+): ExportNote => ({ ...row, ...(translations && { translations }) });

@@ -125,7 +125,8 @@ at a hosted bucket (S3, R2, …) adds a row here.
 
 Two attribution pointers are forgotten when the staff account they name is erased, so the register
 needs no row for them: `webhooks.ownerUserId` (who configured an integration) and `locales.translatedBy`
-(who typed a translation), plus `purchaseholds.setBy` on the buyer a staff member placed a hold on. The
+(who typed a translation; a note owner's data export may carry a translated title as a courtesy,
+never that pointer), plus `purchaseholds.setBy` on the buyer a staff member placed a hold on. The
 rows stay and keep working; the audit trail keeps who did what for its own window. An account in its
 deletion grace carries `deletedBy: owner` and `purgeAt` on its `users` row, and a restore link in
 `verificationtokens`; both go with the account.

@@ -67,9 +67,9 @@ export interface TranslationPort {
     /**
      * Resolves a batch of entities' translated fields in one locale-aware query.
      *
-     * `localeCandidates` is the full fallback chain the caller already computed — see
-     * {@link localeCandidatesFor} — never a single locale, so an implementation can satisfy a
-     * whole page with one indexed query instead of one per candidate. The fields returned for
+     * `localeCandidates` is the caller's own chain — see {@link localeCandidatesFor} — so an
+     * implementation can satisfy a whole page with one indexed query instead of one per candidate.
+     * A single tag asks for that language alone. The fields returned for
      * each entity are already merged in that candidate order, most specific field wins.
      *
      * `draftTag` joins the served languages for this one call: a staff draft preview reading a

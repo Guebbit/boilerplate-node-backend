@@ -433,6 +433,19 @@ components:
                 updatedAt:
                     type: string
                     format: date-time
+                # A courtesy to whoever reads the file: the title in the other languages the site is served in.
+                translations:
+                    type: object
+                    description: >-
+                        The title in the other languages the site is served in, keyed by language tag,
+                        where one is stored. Absent when there is none. Never who translated it.
+                    additionalProperties:
+                        type: object
+                        additionalProperties: false
+                        required: [title]
+                        properties:
+                            title:
+                                type: string
 
         NoteActions:
             type: object

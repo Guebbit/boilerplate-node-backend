@@ -78,12 +78,12 @@ the app listens.
 
 ## Personal data
 
-- **An export** lists the person's own notes, drafts and archived included. A note's translated titles are not in it.
+- **An export** lists the person's own notes, drafts and archived included. As a courtesy, each note also carries its title in the other languages the site is served in; a language switched off is not in it, nor is who translated.
 - **A delete** (`DELETE /notes/{id}`) takes the note and its translated titles in one transaction: both go or neither does. The
   cover image is a file, so it goes after the commit, then the audit row.
 - **An erasure** (the account's hard delete) takes every note of the person and their translated titles in the erasure's transaction,
   through `@kernel/translation`. The covers go after the commit, only for the notes that had one.
-- Without `locales` there are no translated titles: the note is deleted and erased the same.
+- Without `locales` there are no translated titles: the note is exported, deleted and erased the same.
 
 ## Mails {#mails}
 

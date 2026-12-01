@@ -72,7 +72,7 @@ export default {
             fieldRules: noteTranslationFieldRules
         }
     },
-    // An export lists the person's notes; an erasure deletes them and their translated titles, inside its transaction.
+    // An export lists the person's notes and their titles in the served languages; an erasure deletes the notes and every translated title, inside its transaction.
     personalData: [
         {
             section: 'notes',
