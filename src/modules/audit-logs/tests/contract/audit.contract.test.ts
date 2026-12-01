@@ -47,6 +47,51 @@ describe('GET /audit', () => {
         expect(response.body.items[0].actorRoleName).toBe('admin');
     });
 
+    it('answers only the rows one API key made when filtered by `credential`', async () => {
+        const { user, bearer } = await authenticateInRole('admin');
+        const entry = {
+            actorUserId: String(user._id),
+            actorRole: 'user' as const,
+            actorScope: 'tenant' as const,
+            action: 'admin.user.banned',
+            outcome: 'success' as const,
+            timestamp: new Date(),
+            level: 'info' as const
+        };
+        await auditLogRepository.create({ ...entry, actorCredentialId: 'sk_a1b2c3d4' });
+        await auditLogRepository.create({ ...entry, actorCredentialId: 'sk_zzzzzzzz' });
+        await auditLogRepository.create(entry);
+
+        const response = await api()
+            .get('/audit?credential=sk_a1b2c3d4')
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toHaveLength(1);
+        expect(response.body.items[0].actorCredentialId).toBe('sk_a1b2c3d4');
+    });
+
+    it('422s a whole API key in `credential`: the filter takes its public name, 11 characters', async () => {
+        const { bearer } = await authenticateInRole('admin');
+        const wholeKey = `sk_a1b2c3d4_${'x'.repeat(43)}`;
+
+        const response = await api()
+            .get(`/audit?credential=${wholeKey}`)
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(422);
+    });
+
+    it('422s a repeated `credential` instead of silently picking one key', async () => {
+        const { bearer } = await authenticateInRole('admin');
+
+        const response = await api()
+            .get('/audit?credential=sk_a1b2c3d4&credential=sk_zzzzzzzz')
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(422);
+    });
+
     it('422s a repeated scalar filter instead of silently picking one entry', async () => {
         const { bearer } = await authenticateInRole('admin');
 

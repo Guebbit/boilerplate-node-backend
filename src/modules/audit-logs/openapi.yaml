@@ -60,6 +60,10 @@ paths:
                   in: query
                   schema: { type: string, maxLength: 64 }
                   description: Filter by the id of the person whose data the row is about (`subjectId`), which is how "who looked at this person's data" is answered. Only staff reads of a person's record carry one.
+                - name: credential
+                  in: query
+                  schema: { type: string, maxLength: 32 }
+                  description: "Filter by the API key behind the entry: its public name, e.g. `sk_a1b2c3d4`. A key made something that outlives it (a webhook) is found this way. Entries are kept for the retention period."
                 - name: since
                   in: query
                   schema:

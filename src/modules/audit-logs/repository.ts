@@ -29,6 +29,8 @@ export interface AuditLogSearchFilters {
     target?: string;
     /** The person whose data the row is about (`subjectId`): "who consulted this person's data". */
     subject?: string;
+    /** The API key behind the entry, by its public name (`sk_` + 8): what a key did, including what outlives it. */
+    credential?: string;
     /** Keeps only the entries whose `metadata.<flag>` is `true`; absent keeps every entry. */
     flag?: string;
     page?: unknown;
@@ -40,7 +42,7 @@ const base = createRepository<AuditLogDocument, AuditEntryItem>(auditLogModel, {
     transform: applyAuditLogTransform,
     searchable: {
         /**
-         * All five are closed vocabularies or opaque ids — matched verbatim, never as a regex.
+         * All six are closed vocabularies or opaque ids — matched verbatim, never as a regex.
          * `outcome` in particular must not be a partial match: 'fail' silently matching 'failure'
          * would make a filtered view quietly disagree with the numbers next to it.
          */
@@ -49,7 +51,8 @@ const base = createRepository<AuditLogDocument, AuditEntryItem>(auditLogModel, {
             action: 'action',
             outcome: 'outcome',
             target: 'targetId',
-            subject: 'subjectId'
+            subject: 'subjectId',
+            credential: 'actorCredentialId'
         }
     }
 });

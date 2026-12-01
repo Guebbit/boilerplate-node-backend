@@ -90,7 +90,9 @@ Retention is a database fact, not a cron job: `expireAfterSeconds` on `timestamp
 `NODE_AUDIT_RETENTION_DAYS` days (180 by default), enforced by Mongo. Mongo will not change an
 existing TTL index's window in place: a new value fails the boot until `npm run db:sync` rebuilds
 the index. The compound indexes are the questions anyone asks of a trail — everything one actor
-did, everyone who did one thing, what happened to one row, and whose data a row was about.
+did, everyone who did one thing, what happened to one row, whose data a row was about, and what one
+API key did. The key's index also carries `_id`, the tiebreak of the search's sort, so a busy key's
+page is read in index order; the other four do not and sort what they match.
 
 Field names are `camelCase` in the event, in Mongo and in the API, like every other collection. The
 log line is the one place they change: the Winston formatter renames them to OpenTelemetry
@@ -102,7 +104,11 @@ account export. `actorCredentialId` names the API key when a credential did the 
 that was presented (only when its secret was right: a revoked or suspended key, never a forged
 one); it is absent when a person did. `subjectId` names the person whose data the row is about, when that is not the
 actor: a staff read of someone's record sets it, and `GET /audit?subject=<id>` is the staff-side
-answer to "who looked at this person's data".
+answer to "who looked at this person's data". `GET /audit?credential=sk_a1b2c3d4` is the answer to
+"what did this key do": the key's public name, matched verbatim, old rows included. It is how
+something a key made that outlives it, such as a webhook, is traced after the key is revoked. Only
+what is recorded is there: entries are kept for the retention period and ordinary reads are not
+recorded, so an empty answer does not prove a key was harmless.
 
 ## The person can see who looked {#the-person-can-see-who-looked}
 

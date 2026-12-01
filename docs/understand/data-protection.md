@@ -176,7 +176,7 @@ flowchart TD
     class R,R2 out;
 ```
 
-**Scoping the incident** — the queries that establish who and what, both already indexed for
+**Scoping the incident** — the queries that establish who and what, all already indexed for
 exactly this:
 
 - `GET /audit?actor=<id>` — everything one account did or had done to it.
@@ -185,6 +185,8 @@ exactly this:
   `admin.user.erased` and `auth.data_export.downloaded` are usually the first three worth checking.
   `GET /observability/audit` is the incident feed only (security refusals, failed sign-ins), not
   this full ledger.
+- `GET /audit?credential=sk_…` — everything one API key did, by its public name; the question for a
+  leaked key, and the way to find what it left running.
 - The Winston log lines in Loki (the actor is `user.id`, the address `client.address`; see
   [Winston](../operate/winston.md#field-names-in-the-log-line)), same actor or time window, once the queryable collection's
   180-day window (`NODE_AUDIT_RETENTION_DAYS`) is not enough — Loki's own retention is longer or

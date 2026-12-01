@@ -115,6 +115,8 @@ coincidence.
 audit history stays readable; revoking twice is a no-op, not a 404. An optional `expiresAt` refuses
 the credential past that instant with no revoke needed. `lastUsedAt` is stamped by a successful
 resolve at most once a minute, fire-and-forget, so a partner integration that stopped calling can be found and cleaned up.
+A revoke takes the key's access away and nothing else: a webhook it created keeps running. What it
+did is listed by `GET /audit?credential=sk_…`, within the audit retention window.
 
 ## Read next
 

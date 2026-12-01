@@ -174,6 +174,10 @@ the url and events fields on such a subscription.
 - **No re-check at delivery against the creator.** The subscription belongs to the shop, not to its
   creator: a demoted creator's subscriptions keep running. GitHub only hides events you cannot read
   at subscribe time; its revocation behaviour is undocumented.
+- **A revoked key's subscriptions keep running too.** A webhook an API key created belongs to the
+  shop, not to the key, so a rotation does not break the integrations it set up. Nothing is stopped
+  for the revoker: `GET /audit?credential=sk_…` lists what the key did, its `admin.webhook_subscription.created`
+  rows included, and staff delete the ones they do not want.
 - **A channel added later joins an existing `*` unchecked.** Only a holder of every read rule can write `*`
   (today: admin, or a key an admin mints), so the stream was the writer's to hand over.
 

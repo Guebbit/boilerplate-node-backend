@@ -146,6 +146,49 @@ describe('auditLogRepository', () => {
             expect(items[0].action).toBe(coreAuditActions.SECURITY_FORBIDDEN);
         });
 
+        describe('credential', () => {
+            beforeEach(async () => {
+                await auditLogRepository.create(
+                    makeEntry({
+                        actorCredentialId: 'sk_a1b2c3d4',
+                        action: coreAuditActions.SECURITY_FORBIDDEN,
+                        timestamp: new Date('2026-08-04T10:00:00.000Z')
+                    })
+                );
+                await auditLogRepository.create(
+                    makeEntry({
+                        actorCredentialId: 'sk_a1b2c3d4',
+                        action: coreAuditActions.SECURITY_RATE_LIMIT_HIT,
+                        timestamp: new Date('2026-08-05T10:00:00.000Z')
+                    })
+                );
+                // One character longer: a prefix match on `sk_a1b2c3d4` would wrongly take it.
+                await auditLogRepository.create(
+                    makeEntry({
+                        actorCredentialId: 'sk_a1b2c3d45',
+                        timestamp: new Date('2026-08-06T10:00:00.000Z')
+                    })
+                );
+            });
+
+            it('matches the key verbatim, never by prefix, and never a row without one', async () => {
+                const { items, meta } = await search({ credential: 'sk_a1b2c3d4' });
+
+                expect(meta.totalItems).toBe(2);
+                expect(items.every((item) => item.actorCredentialId === 'sk_a1b2c3d4')).toBe(true);
+            });
+
+            it('combines with another filter', async () => {
+                const { items, meta } = await search({
+                    credential: 'sk_a1b2c3d4',
+                    action: coreAuditActions.SECURITY_RATE_LIMIT_HIT
+                });
+
+                expect(meta.totalItems).toBe(1);
+                expect(items[0]?.action).toBe(coreAuditActions.SECURITY_RATE_LIMIT_HIT);
+            });
+        });
+
         it('applies `since` as an exclusive lower bound on timestamp', async () => {
             /**
              * Exactly the second entry's own timestamp — it must be excluded, matching the `>`

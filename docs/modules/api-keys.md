@@ -193,6 +193,11 @@ for one instead of throwing, exactly like a build with no `account` has no JWTs 
 fellow administrator's included: revoking only takes access away, so the
 [protection of staff accounts](../understand/authorization.md#protecting-people) has nothing to guard.
 
+**A revoke does not undo what the key made.** A webhook subscription it created keeps running,
+because it belongs to the shop (see [webhooks](./webhooks.md)). What the key did is found with
+`GET /audit?credential=sk_<publicPrefix>` ([audit-logs](./audit-logs.md)), for as long as the
+retention window keeps the rows.
+
 Minting, listing and revoking a credential have an admin screen in the paired
 `boilerplate-vue-frontend` — `api-keys` there, its own two routes over this module's three
 endpoints. Nothing here requires the UI: any HTTP client works. See that repo's `docs/modules/api-keys.md` for the client side, including why the
