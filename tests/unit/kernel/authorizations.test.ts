@@ -485,7 +485,9 @@ describe('getAuth', () => {
         ['malformed', coreAuditActions.SECURITY_TOKEN_MALFORMED],
         ['revoked', coreAuditActions.SECURITY_API_KEY_REVOKED]
     ] as const)('audits a %s sk_ credential as a security event', async (reason, action) => {
-        mockedResolveCredential.mockResolvedValue({ miss: reason });
+        mockedResolveCredential.mockResolvedValue(
+            reason === 'revoked' ? { miss: reason, credentialId: 'sk_abcdefgh' } : { miss: reason }
+        );
 
         await runUntilRefused(makeRequest({ authorization: 'Bearer sk_abcdefgh_secret' }));
 
@@ -495,6 +497,62 @@ describe('getAuth', () => {
                 metadata: expect.objectContaining({ kind: 'api_key' })
             })
         );
+    });
+
+    it('names the key on a revoked sk_ event, and no key on a forged one', async () => {
+        mockedResolveCredential.mockResolvedValue({
+            miss: 'revoked',
+            credentialId: 'sk_abcdefgh'
+        });
+        await runUntilRefused(makeRequest({ authorization: 'Bearer sk_abcdefgh_secret' }));
+
+        expect(mockedEmitAuditEvent).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                action: coreAuditActions.SECURITY_API_KEY_REVOKED,
+                actorCredentialId: 'sk_abcdefgh'
+            })
+        );
+
+        mockedEmitAuditEvent.mockClear();
+        mockedResolveCredential.mockResolvedValue({ miss: 'invalid_signature' });
+        await runUntilRefused(makeRequest({ authorization: 'Bearer sk_abcdefgh_secret' }));
+
+        expect(mockedEmitAuditEvent).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                action: coreAuditActions.SECURITY_TOKEN_INVALID_SIGNATURE,
+                actorCredentialId: undefined
+            })
+        );
+    });
+
+    it('logs a suspended sk_ credential as one named line: no stored row, no event, no secret', async () => {
+        mockedResolveCredential.mockResolvedValue({
+            miss: 'suspended',
+            credentialId: 'sk_abcdefgh'
+        });
+        staleCredentialsTotal.reset();
+        securityEventsTotal.reset();
+
+        await runUntilRefused(makeRequest({ authorization: 'Bearer sk_abcdefgh_secret' }));
+
+        expect(mockedEmitAuditEvent).not.toHaveBeenCalled();
+        expect(mockLoggedAuditLine).toHaveBeenCalledTimes(1);
+        expect(mockLoggedAuditLine).toHaveBeenCalledWith(
+            expect.objectContaining({
+                actorCredentialId: 'sk_abcdefgh',
+                metadata: expect.objectContaining({ kind: 'api_key', reason: 'suspended' })
+            })
+        );
+        expect(JSON.stringify(mockLoggedAuditLine.mock.calls)).not.toContain('abcdefgh_secret');
+        const events = await securityEventsTotal.get();
+        const stale = await staleCredentialsTotal.get();
+        expect(events.values).toEqual([]);
+        expect(stale.values).toEqual([
+            expect.objectContaining({
+                labels: { kind: 'api_key', reason: 'suspended' },
+                value: 1
+            })
+        ]);
     });
 
     it('logs an expired sk_ credential as a line, without a stored row or the secret', async () => {
@@ -511,10 +569,15 @@ describe('getAuth', () => {
         expect(JSON.stringify(mockLoggedAuditLine.mock.calls)).not.toContain('abcdefgh_secret');
     });
 
-    it.each(['malformed', 'invalid_signature', 'expired', 'revoked'] as const)(
+    it.each(['malformed', 'invalid_signature', 'expired', 'revoked', 'suspended'] as const)(
         'answers 401 with WWW-Authenticate for a %s sk_ credential, never anonymous',
         async (reason) => {
-            mockedResolveCredential.mockResolvedValue({ miss: reason });
+            // The name rides only on the audit context: the request itself never carries it.
+            mockedResolveCredential.mockResolvedValue(
+                reason === 'revoked' || reason === 'suspended'
+                    ? { miss: reason, credentialId: 'sk_abcdefgh' }
+                    : { miss: reason }
+            );
             const request = makeRequest({ authorization: 'Bearer sk_abcdefgh_secret' });
 
             const { response, setHeader } = await runUntilRefused(request);
@@ -525,6 +588,7 @@ describe('getAuth', () => {
                 'Bearer error="invalid_token"'
             );
             expect(request.caller).toBeUndefined();
+            expect(request.credentialId).toBeUndefined();
         }
     );
 

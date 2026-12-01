@@ -66,7 +66,7 @@ metrics:
     staleCredentialsTotal:
         name: auth_stale_credentials_total
         kind: counter
-        help: Expired or revoked credentials presented, labelled by kind and reason.
+        help: Expired, revoked, idle or suspended credentials presented, labelled by kind and reason.
         labelNames: [kind, reason]
     databaseOperationDuration:
         name: db_client_operation_duration_seconds

@@ -80,19 +80,23 @@ const currentCallerOf = (apiKey: ApiKeyDocument): Promise<CurrentMinter | undefi
 /**
  * Why an active lookup found nothing usable. A key that no longer exists, or whose secret is wrong,
  * is `invalid_signature`; only a presented secret that DOES match a retired row is `revoked` or
- * `expired`, so a guessed prefix can never be told apart from a never-minted one.
+ * `expired`, so a guessed prefix can never be told apart from a never-minted one. A revoked key
+ * is named for the trail (its secret matched); an expired one is not.
  */
 const missFor = (token: string, publicPrefix: string): Promise<Resolution<ResolvedCredential>> =>
     apiKeyRepository.findAnyByPrefix(publicPrefix).then((apiKey) => {
         if (!apiKey || !verifyApiKey(token, apiKey.hash)) return { miss: 'invalid_signature' };
-        return { miss: apiKey.revokedAt ? 'revoked' : 'expired' };
+        return apiKey.revokedAt
+            ? { miss: 'revoked', credentialId: displayIdOf(apiKey.publicPrefix) }
+            : { miss: 'expired' };
     });
 
 /**
  * This module's `sk_...` verify path: parse, prefix lookup, hash compare, then re-floor against
  * the minter's current caller. Every refusal — malformed token, unknown prefix, wrong secret,
- * revoked, expired, minter banned or gone — resolves a `{ miss }`, the same "no caller" outcome
- * `kernel/authentication.ts#resolveCredential` expects; none of them throws.
+ * revoked, expired, minter banned or gone (`suspended`) — resolves a `{ miss }`, the same "no
+ * caller" outcome `kernel/authentication.ts#resolveCredential` expects; none of them throws.
+ * `revoked` and `suspended` also name the key (`credentialId`): its secret matched.
  */
 export const fromBearerToken = (token: string): Promise<Resolution<ResolvedCredential>> => {
     const parsed = parseApiKeyToken(token);
@@ -104,10 +108,15 @@ export const fromBearerToken = (token: string): Promise<Resolution<ResolvedCrede
 
         return currentCallerOf(apiKey).then((minter) => {
             /**
-             * A banned, soft-deleted or erased minter ends their keys like a revoke would, and
-             * before anything is stamped: an unban or a restore brings them back untouched.
+             * A banned, soft-deleted or erased minter suspends their keys, before anything is
+             * stamped: an unban or a restore brings them back untouched.
              */
-            if (!minter) return { miss: 'revoked' as const };
+            if (!minter) {
+                return {
+                    miss: 'suspended' as const,
+                    credentialId: displayIdOf(apiKey.publicPrefix)
+                };
+            }
             const currentCaller = minter.caller;
 
             /**

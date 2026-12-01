@@ -86,11 +86,12 @@ secret.
 on every single use (`services/resolver.ts`, the `CredentialResolver` that `module.ts` registers, re-deriving the minter's CURRENT
 permissions and intersecting them against the key's stored snapshot). The second floor is the one
 that matters after the fact: demote the person who minted a key and every key they ever minted shrinks;
-ban, soft-delete or erase them and every key is refused like a revoked one, and an unban or a
-restore brings the key back — without the credential document itself ever being touched.
+ban, soft-delete or erase them and every key is refused as `suspended` (a line and a counter in the
+trail, never the stored row a revoked key leaves), and an unban or a restore brings the key back —
+without the credential document itself ever being touched.
 
 **A key that does not resolve is refused, not demoted to anonymous.** An `sk_...` token that is
-unknown, revoked, expired, malformed or whose minter is gone gets `401` with
+unknown, revoked, expired, malformed or whose minter is gone or suspended gets `401` with
 `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750 §3.1) on every route behind `getAuth`,
 public ones included — a caller who presents a credential is told it failed, as GitHub and Stripe
 do. A fake `Bearer sk_` header therefore buys nothing. An expired session bearer is different: it
@@ -152,6 +153,7 @@ a person with none live gets neither audit row nor mail), so a redelivery does n
 - **The list says what each key is doing.** `status` is `revoked`, `expired`, `suspended` or `active`,
   checked in that order. `suspended` is a minter who cannot sign in (banned, soft-deleted, erased):
   the key gets a 401 until they can again, which a client cannot tell from `revokedAt`/`expiresAt`.
+  The 401 is recorded as `suspended`: a log line naming the key and a counter, no stored row.
   The server looks each distinct minter up once per page.
 - **Every key says whether the caller may revoke it.** `actions.revoke` is true when the caller holds
   `delete:ApiKey` and the key is not revoked yet (`services/actions.ts`). The personal-data export

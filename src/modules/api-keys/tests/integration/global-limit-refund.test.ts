@@ -1,6 +1,11 @@
 import type { RequestHandler } from 'express';
 import supertest from 'supertest';
 import { appAnswering, statusOf, withReloadedRateLimits } from '@tests/rate-limit-harness';
+import { setupTestDb } from '@tests/setup-test-db';
+import { credentialHolding } from '@tests/credentials';
+import { getAuth } from '@kernel/middlewares/authorizations';
+import apiKeysModule from '@modules/api-keys/module';
+import { userRepository } from '@modules/users/tests/factories';
 
 /**
  * The global browsing brake refunds a request that carried a resolved api-key, so partners sharing
@@ -8,6 +13,12 @@ import { appAnswering, statusOf, withReloadedRateLimits } from '@tests/rate-limi
  * trivial handler: the property belongs to the limiter, not to `getAuth`, so a stand-in sets
  * `request.credentialId` the way a resolved key does (a key named `sk_valid_…`).
  */
+
+setupTestDb();
+
+// Installs the credential resolver, as a real boot does once the module is enabled: the case
+// that mounts the real `getAuth` needs it.
+apiKeysModule.onRegistered?.();
 
 /** The two limiters this case drives, from a freshly loaded module with small budgets. */
 const withSmallBudgets = () =>
@@ -31,8 +42,6 @@ const resolveKey =
     };
 
 describe('the global brake and a resolved api-key', () => {
-    afterEach(() => jest.resetModules());
-
     it('lets a valid key past the global limit, up to its own limit', async () => {
         const { rateLimiter, apiKeyLimiter } = await withSmallBudgets();
         const app = appAnswering(200, true, rateLimiter, resolveKey(apiKeyLimiter));
@@ -79,5 +88,30 @@ describe('the global brake and a resolved api-key', () => {
         }
         expect(await statusOf(call('sk_valid_a'))).toBe(429);
         expect(await statusOf(call('sk_valid_b'))).toBe(429);
+    });
+
+    it("does not refund the refusals of a banned minter's real key", async () => {
+        const { rateLimiter } = await withSmallBudgets();
+        const app = appAnswering(200, true, rateLimiter, getAuth);
+        const secret = await credentialHolding(['read:User']);
+        const call = (address: string) =>
+            supertest(app)
+                .post('/route')
+                .set('X-Forwarded-For', address)
+                .set('Authorization', `Bearer ${secret}`);
+
+        await userRepository.updateMany({}, { active: false });
+
+        // A suspended key names nobody on the request, so nothing refunds its refusals: the
+        // third one meets the address brake (budget 2).
+        expect(await statusOf(call('203.0.113.7'))).toBe(401);
+        expect(await statusOf(call('203.0.113.7'))).toBe(401);
+        expect(await statusOf(call('203.0.113.7'))).toBe(429);
+
+        // Control: unbanned, the same key from another address is refunded past the same budget.
+        await userRepository.updateMany({}, { active: true });
+        expect(await statusOf(call('203.0.113.8'))).toBe(200);
+        expect(await statusOf(call('203.0.113.8'))).toBe(200);
+        expect(await statusOf(call('203.0.113.8'))).toBe(200);
     });
 });

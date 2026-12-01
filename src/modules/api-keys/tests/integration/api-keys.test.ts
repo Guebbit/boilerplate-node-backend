@@ -239,8 +239,8 @@ describe('the credential-resolve path — re-floored at every use, not just at m
     });
 
     /**
-     * A ban is the one way to switch a key off without touching it: the key is refused like a
-     * revoked one, and an unban brings it back, since nothing on the document changed.
+     * A ban is the one way to switch a key off without touching it: the key is refused as
+     * `suspended`, and an unban brings it back, since nothing on the document changed.
      */
     it('refuses a key whose minter was deactivated, and the key itself is untouched', async () => {
         const user = await createRealUser('banned-minter');
@@ -259,12 +259,17 @@ describe('the credential-resolve path — re-floored at every use, not just at m
 
         await userRepository.updateMany({ _id: userId }, { active: false });
         const whileBanned = await credentialOf(minted.data.secret);
+        const missWhileBanned = await resolveCredential(minted.data.secret);
         const stored = await apiKeyRepository.findById(minted.data.id);
         await userRepository.updateMany({ _id: userId }, { active: true });
         const afterUnban = await credentialOf(minted.data.secret);
 
         expect(before?.caller.permissions).toContain('read:WebhookSubscription');
         expect(whileBanned).toBeUndefined();
+        expect(missWhileBanned).toStrictEqual({
+            miss: 'suspended',
+            credentialId: minted.data.secret.slice(0, 11)
+        });
         expect(stored?.revokedAt).toBeUndefined();
         expect(afterUnban?.caller.permissions).toContain('read:WebhookSubscription');
     });
@@ -399,21 +404,50 @@ describe('why a credential was refused', () => {
         const plaintext = await stored({});
         const guessed = `${plaintext.slice(0, -1)}${plaintext.endsWith('A') ? 'B' : 'A'}`;
 
-        await expect(resolveCredential(guessed)).resolves.toEqual({ miss: 'invalid_signature' });
+        await expect(resolveCredential(guessed)).resolves.toStrictEqual({
+            miss: 'invalid_signature'
+        });
     });
 
     it('names a revoked key only when the presented secret is the real one', async () => {
         const plaintext = await stored({ revokedAt: new Date() });
         const guessed = `${plaintext.slice(0, -1)}${plaintext.endsWith('A') ? 'B' : 'A'}`;
 
-        await expect(resolveCredential(plaintext)).resolves.toEqual({ miss: 'revoked' });
-        await expect(resolveCredential(guessed)).resolves.toEqual({ miss: 'invalid_signature' });
+        await expect(resolveCredential(plaintext)).resolves.toStrictEqual({
+            miss: 'revoked',
+            credentialId: plaintext.slice(0, 11)
+        });
+        await expect(resolveCredential(guessed)).resolves.toStrictEqual({
+            miss: 'invalid_signature'
+        });
     });
 
     it('names an expired key expired', async () => {
         const plaintext = await stored({ expiresAt: new Date(Date.now() - 1000) });
 
-        await expect(resolveCredential(plaintext)).resolves.toEqual({ miss: 'expired' });
+        await expect(resolveCredential(plaintext)).resolves.toStrictEqual({ miss: 'expired' });
+    });
+
+    it('answers revoked, not suspended, for a revoked key whose minter is also banned', async () => {
+        const user = await createRealUser('revoked-and-banned');
+        const userId = String(user._id);
+        await makeArmedAdmin(userId);
+        const minted = await mint(
+            {
+                name: 'revoked, then its minter banned',
+                permissions: ['read:WebhookSubscription'],
+                expiresAt: IN_A_WEEK
+            },
+            contextFor(userId, keysInScope('admin', 'tenant', 'customer'))
+        );
+        if (!minted.data) throw new Error('setup failed: mint was refused');
+        await apiKeyRepository.revokeMany([minted.data.id], new Date());
+        await userRepository.updateMany({ _id: userId }, { active: false });
+
+        await expect(resolveCredential(minted.data.secret)).resolves.toStrictEqual({
+            miss: 'revoked',
+            credentialId: minted.data.secret.slice(0, 11)
+        });
     });
 });
 

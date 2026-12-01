@@ -98,8 +98,9 @@ semantic-convention names (`actorUserId` becomes `user.id`) on the way out. See
 [Winston](../operate/winston.md#field-names-in-the-log-line).
 
 One row shape, `AuditEntryItem`, answers every read: `GET /audit`, `GET /observability/audit` and the
-account export. `actorCredentialId` names the API key when a credential did the action, and is absent
-when a person did. `subjectId` names the person whose data the row is about, when that is not the
+account export. `actorCredentialId` names the API key when a credential did the action, or, on a refusal, the key
+that was presented (only when its secret was right: a revoked or suspended key, never a forged
+one); it is absent when a person did. `subjectId` names the person whose data the row is about, when that is not the
 actor: a staff read of someone's record sets it, and `GET /audit?subject=<id>` is the staff-side
 answer to "who looked at this person's data".
 
@@ -242,13 +243,13 @@ empty enum). See [extending another module's contract](../build/contract-fragmen
 a row. `recordAuditLine` writes the **line only**. A refusal goes one way or the other by who can
 cause it and how often:
 
-| Refusal                                                                | Line | Row              | Counter                        |
-| ---------------------------------------------------------------------- | ---- | ---------------- | ------------------------------ |
-| A forged or malformed token, a revoked `sk_` key (an attack)           | yes  | yes              | `security_events_total`        |
-| A stale credential: expired, revoked or idle session, an expired key   | yes  | no               | `auth_stale_credentials_total` |
-| A request with no credential on a protected route                      | yes  | no               | —                              |
-| A permission refused, a step-up demanded (`security.forbidden`, …)     | yes  | yes              | —                              |
-| A key over its own limit (`security.rate_limit_hit`, budget `api-key`) | yes  | first per window | `rate_limit_refusals_total`    |
+| Refusal                                                                                        | Line | Row              | Counter                        |
+| ---------------------------------------------------------------------------------------------- | ---- | ---------------- | ------------------------------ |
+| A forged or malformed token, a revoked `sk_` key (an attack)                                   | yes  | yes              | `security_events_total`        |
+| A stale credential: expired, revoked or idle session, an expired key, a suspended minter's key | yes  | no               | `auth_stale_credentials_total` |
+| A request with no credential on a protected route                                              | yes  | no               | —                              |
+| A permission refused, a step-up demanded (`security.forbidden`, …)                             | yes  | yes              | —                              |
+| A key over its own limit (`security.rate_limit_hit`, budget `api-key`)                         | yes  | first per window | `rate_limit_refusals_total`    |
 
 A key over its limit is refused on every request until its window ends, so only the first refusal
 per key and window is stored (`audited: first`); the rest are lines, and all of them are counted.
@@ -256,7 +257,7 @@ The credential budgets (login, signup, reset, MFA) store every refusal. Under a 
 process counts alone, so a window can hold a row per process, or lines and no row if a reply is lost.
 
 The line-only ones are `security.unauthorized`, with `metadata.reason` saying which: `not_authenticated`,
-or the resolver's own (`expired`, `revoked`, `idle`) beside `metadata.kind`
+or the resolver's own (`expired`, `revoked`, `idle`, `suspended`) beside `metadata.kind`
 (`session` or `api_key`). Each carries the route, the method and the address (as every audit line
 carries it, under `NODE_LOG_PERSONAL_FIELDS`) and never the credential: `redactCredentials` scrubs the metadata, and the
 token is not put in it to begin with. A row for each would be a write the caller chooses to make

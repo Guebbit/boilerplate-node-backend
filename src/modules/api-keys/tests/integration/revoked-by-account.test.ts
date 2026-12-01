@@ -10,6 +10,7 @@ import { cookieHeader } from '@tests/cookies';
 import { setupTestDb } from '@tests/setup-test-db';
 import { setEnvironment } from '@tests/environment';
 import { credentialOf } from '@tests/credentials';
+import { resolveCredential } from '@kernel/authentication';
 import apiKeysModule from '@modules/api-keys/module';
 import { mint } from '@modules/api-keys/services/api-keys';
 import {
@@ -167,6 +168,7 @@ describe('keys wait out a scheduled account deletion', () => {
         // Suspended, not revoked: nothing announced, the resolver just refuses a locked minter.
         expect(scheduled.status).toBe(202);
         expect(await credentialOf(secret)).toBeUndefined();
+        await expect(resolveCredential(secret)).resolves.toMatchObject({ miss: 'suspended' });
 
         await plantToken(user.id, 'account-restore', 'restore-brings-keys-back');
         const restored = await api()

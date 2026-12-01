@@ -42,8 +42,8 @@ it falls back to a guest by itself. On `SESSION_IDLE` it tells the user and carr
 
 A bad credential is recorded one of two ways, by whether somebody could have sent it by accident.
 
-- **An attack** — a forged signature, a malformed value, a revoked `sk_` key — is a stored audit row, a log line and a `security_events_total` count.
-- **Everything else** — an expired, revoked or idle session, an expired key, or no credential at all on a protected route — is a structured log line (`security.unauthorized`, with the reason, route, method and address, never the token) and, for a stale one, an `auth_stale_credentials_total` count. No row.
+- **An attack** — a forged signature, a malformed value, a revoked `sk_` key — is a stored audit row, a log line and a `security_events_total` count. A revoked key's row names the key (`actorCredentialId`, the public `sk_` + 8 characters), since its secret was right.
+- **Everything else** — an expired, revoked or idle session, an expired key, a key whose minter cannot sign in (`suspended`), or no credential at all on a protected route — is a structured log line (`security.unauthorized`, with the reason, route, method and address, never the token) and, for a stale one, an `auth_stale_credentials_total` count. No row. The line of a suspended person's key says which key it was; it comes back with the person, so it is not an attack.
 
 So the operator's incident feed does not list 401s: a customer's expired tab and an anonymous
 `GET` are routine, and a row each would be a write any caller chooses to make. Find them in the

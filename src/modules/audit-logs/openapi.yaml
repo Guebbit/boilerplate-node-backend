@@ -106,7 +106,7 @@ components:
                 actorCredentialId:
                     {
                         type: string,
-                        description: 'The API key the action was done with. Absent when a person did it themselves.'
+                        description: 'The API key the action was done with, or, on a refused key, the key that was presented (only when its secret was right). Absent when a person did it themselves.'
                     }
                 actorRole:
                     type: string

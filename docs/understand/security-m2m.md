@@ -45,8 +45,9 @@ constant-time (`constantTimeEqual`, `infrastructure/security/constant-time.ts` �
 (`api-keys/services/api-keys.ts`), against what the requesting caller holds right then; again on
 EVERY SUBSEQUENT USE (`api-keys/module.ts`'s `CredentialResolver`), by re-deriving the minter's
 CURRENT permissions and intersecting them against the key's stored snapshot. The second floor is
-the one that matters after the fact: demoting or deleting the person who minted a key shrinks or
-kills every key they ever minted, without the credential document itself ever being touched — the
+the one that matters after the fact: demoting the person who minted a key shrinks every key they
+ever minted, and banning or soft-deleting them suspends every one (an unban or a restore brings them back),
+without the credential document itself ever being touched — the
 same defensive shape as `kernel/permissions.ts`'s own caller flooring (never trust a cached
 permission list; re-derive from the authoritative source on every check).
 

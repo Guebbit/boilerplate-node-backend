@@ -24,7 +24,8 @@ export const securityEventsTotal = new Counter({
 });
 
 /**
- * Credentials a customer plausibly still holds, refused: expired or revoked sessions and keys.
+ * Credentials a customer plausibly still holds, refused: expired or revoked sessions and keys, and
+ * the keys of a suspended minter.
  * A counter and a log line, never a stored row — the FE token expires every few minutes, so a
  * row each would be noise.
  */

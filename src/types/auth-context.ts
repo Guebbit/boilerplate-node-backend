@@ -213,6 +213,8 @@ export interface CallerContext {
      * resolved a human session instead. Sibling to {@link actorRoleName} rather than a replacement
      * for it. The audit trail's `actorCredentialId` reads it ("acted via key `sk_a1b2c3d4`"), and a
      * rule that asks "is this the caller's own record" reads it too: a key is never its minter.
+     * On a refusal the refusing guard may set it to the key that was presented (only when its
+     * secret was right); that context never reaches a rule.
      */
     actorCredentialId?: string;
     /** The caller's address, as Express resolved it (trust-proxy aware). */
@@ -260,9 +262,12 @@ export interface TenantCallerContext extends CallerContext {
 /**
  * Why a presented credential was refused. `invalid_signature` and `malformed` are an attack on a
  * credential; `revoked`, `expired` and `idle` are normally a person holding a stale one (`idle`: a
- * staff session that saw no real request for too long).
+ * staff session that saw no real request for too long). `suspended` is only ever an API key's: its
+ * minter cannot sign in now. It is neither an attack nor final, since the key works again with
+ * the person.
  */
-export type ResolveMissReason = 'invalid_signature' | 'malformed' | 'revoked' | 'expired' | 'idle';
+export type ResolveMissReason =
+    'invalid_signature' | 'malformed' | 'revoked' | 'expired' | 'idle' | 'suspended';
 
 /** What a request tells the resolver beyond its credential. */
 export interface ResolveOptions {
@@ -273,5 +278,10 @@ export interface ResolveOptions {
     passive?: boolean;
 }
 
-/** What a resolver answers: the resolved value, or the reason the credential was refused. */
-export type Resolution<T> = { ok: T } | { miss: ResolveMissReason };
+/**
+ * What a resolver answers: the resolved value, or the reason the credential was refused.
+ *
+ * A miss may carry `credentialId`: the public name of an API key whose SECRET matched, for the
+ * audit trail only. No session resolver sets it.
+ */
+export type Resolution<T> = { ok: T } | { miss: ResolveMissReason; credentialId?: string };
