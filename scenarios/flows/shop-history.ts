@@ -21,6 +21,7 @@ import { SEED_CUSTOMER_EMAILS, SEED_CUSTOMER_IDS } from '../users';
 import { historyEdits } from '../module-fixtures';
 import { withdrawalPeriodDays } from '@modules/orders/services';
 import { PLAIN_PASSWORD } from '@modules/users/factories';
+import { userModel } from '@modules/users/model';
 import { signIn, type Caller } from './client';
 import { backdateHistory } from './backdate';
 import {
@@ -654,6 +655,17 @@ export const driveShopHistory = async (
     await signOutEveryone([customer, ...base.values()]);
     await banOneCustomer(owner);
     await signOutEveryone([owner]);
+
+    /**
+     * The owner's sign-in spent an authenticator code, and the copy a restore replays would keep it
+     * spent for whoever signs in next as the same account (a Cypress login in the same half-minute).
+     * Mongoose `updateMany` with the positional `$[]`: unset the mark on every method of the row.
+     */
+    await userModel.updateMany(
+        { email: admin.email, 'twoFactorMethods.lastUsedStep': { $exists: true } },
+        { $unset: { 'twoFactorMethods.$[].lastUsedStep': '' } },
+        { timestamps: false }
+    );
 
     /* Spread the placed orders evenly from `OLDEST_DAYS` ago up to yesterday. */
     const ages = Object.fromEntries(

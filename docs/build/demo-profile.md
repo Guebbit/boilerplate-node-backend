@@ -220,6 +220,8 @@ Why once, and why a copy:
   would grow the shop every time a spec started.
 - **A restore has to be cheap.** Replaying rows skips the password hashing a reseed
   pays for and the three hundred requests the flows make. A `shop` restore is around 10 ms.
+- **The copy holds no spent code.** The owner's boot sign-in spends an authenticator step; the flow
+  gives it back before the copy, or the first admin login in that half-minute would be a replay.
 - **The flows need a listening app.** They get a throwaway loopback listener of their own
   (`scenarios/flows/loopback.ts`), opened before `NODE_PORT` is bound and closed after — so the
   readiness probe never sees a shop halfway through its own history.

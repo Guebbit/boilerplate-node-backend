@@ -245,6 +245,19 @@ describe('each subject names a row that really has the property', () => {
         expect(pending?.email).toBe(seedCredentials.pendingEmail.email);
     });
 
+    it('no authenticator code is left spent', async () => {
+        // A restore replays the copy: a spent step in it would refuse the next admin login in that step.
+        const spent = await userModel.find({ 'twoFactorMethods.lastUsedStep': { $exists: true } });
+        expect(spent).toHaveLength(0);
+
+        // The mark went, the method stayed: otherwise the first half passes on a row that lost its 2FA.
+        const admin = await userModel
+            .findOne({ email: seedCredentials.admin.email })
+            .select('+twoFactorMethods');
+        const totp = admin?.twoFactorMethods.find(({ method }) => method === 'totp');
+        expect(totp?.secret).toBeTruthy();
+    });
+
     it('the staff accounts are active, verified logins', async () => {
         for (const staff of ['manager', 'warehouse', 'support', 'operator'] as const) {
             const user = await userModel.findOne({ email: seedCredentials[staff].email });
