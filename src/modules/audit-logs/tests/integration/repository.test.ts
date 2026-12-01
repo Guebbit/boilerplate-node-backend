@@ -42,11 +42,14 @@ const makeEntry = (overrides: Partial<AuditEntry> = {}): Partial<AuditLogDocumen
  */
 /**
  * The repository exposes the BASE `search` — the same three arguments every other collection
- * takes. `since` and the sort are policy the service applies, so they are passed explicitly here
+ * takes. `since`, `until` and the sort are policy the service applies, so they are passed explicitly here
  * rather than assumed.
  */
-const search = (filters: Parameters<typeof auditLogRepository.search>[0] = {}, since?: Date) =>
-    auditLogRepository.search(filters, auditLogRepository.sinceScope(since), AUDIT_SORT);
+const search = (
+    filters: Parameters<typeof auditLogRepository.search>[0] = {},
+    since?: Date,
+    until?: Date
+) => auditLogRepository.search(filters, auditLogRepository.windowScope(since, until), AUDIT_SORT);
 
 describe('auditLogRepository', () => {
     describe('create', () => {
@@ -209,6 +212,48 @@ describe('auditLogRepository', () => {
             const { meta } = await search({}, new Date('2026-07-01T00:00:00.000Z'));
 
             expect(meta.totalItems).toBe(3);
+        });
+
+        it('applies `until` as an inclusive upper bound on timestamp', async () => {
+            // Exactly the second entry's own timestamp: `$lte` keeps it, `$lt` would lose it.
+            const { items, meta } = await search(
+                {},
+                undefined,
+                new Date('2026-08-02T10:00:00.000Z')
+            );
+
+            expect(meta.totalItems).toBe(2);
+            expect(items.map((item) => item.action)).toContain(
+                coreAuditActions.SECURITY_RATE_LIMIT_HIT
+            );
+        });
+
+        it('leaves out the row one millisecond after `until`', async () => {
+            const { meta } = await search({}, undefined, new Date('2026-08-02T09:59:59.999Z'));
+
+            expect(meta.totalItems).toBe(1);
+        });
+
+        it('keeps only the middle row when `since` and `until` meet on both of its sides', async () => {
+            const { items, meta } = await search(
+                {},
+                new Date('2026-08-01T10:00:00.000Z'),
+                new Date('2026-08-02T10:00:00.000Z')
+            );
+
+            expect(meta.totalItems).toBe(1);
+            expect(items[0].action).toBe(coreAuditActions.SECURITY_RATE_LIMIT_HIT);
+        });
+
+        it('reads every row once across two windows that meet at T', async () => {
+            const meeting = new Date('2026-08-02T10:00:00.000Z');
+
+            const older = await search({}, undefined, meeting);
+            const newer = await search({}, meeting);
+
+            const seen = [...older.items, ...newer.items].map((item) => item.timestamp);
+            expect(seen).toHaveLength(3);
+            expect(new Set(seen).size).toBe(3);
         });
 
         it('combines filters rather than replacing them', async () => {

@@ -110,6 +110,12 @@ something a key made that outlives it, such as a webhook, is traced after the ke
 what is recorded is there: entries are kept for the retention period and ordinary reads are not
 recorded, so an empty answer does not prove a key was harmless.
 
+`since` and `until` bound a read to the window `(since, until]`: `since` is exclusive, `until`
+inclusive, both date-time. The two tile: `until=T`, then `since=T`, reads every row once and none
+twice, so a poller that pages by "the newest I have" and a report that cuts the log into days
+agree on the row at the bound. An `until` before the `since` is an empty page, as `createdFrom`
+after `createdTo` is.
+
 ## The person can see who looked {#the-person-can-see-who-looked}
 
 A staff member opening someone else's record writes `admin.<resource>.viewed` with the person's id

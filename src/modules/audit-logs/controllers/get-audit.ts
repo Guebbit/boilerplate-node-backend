@@ -28,6 +28,7 @@ export const getAudit = createListController({
     runList: (parsed) =>
         auditLogService.search({
             ...parsed,
-            since: parsed.since ? new Date(parsed.since) : undefined
+            since: parsed.since ? new Date(parsed.since) : undefined,
+            until: parsed.until ? new Date(parsed.until) : undefined
         })
 });

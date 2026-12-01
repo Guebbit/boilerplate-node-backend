@@ -158,6 +158,7 @@ Returns a page of the platform's INCIDENT events (security refusals, failed sign
 | `action`           | string                 | Filter by action (e.g. `order.created`)                                                             |
 | `outcome`          | `success` \| `failure` | Filter by outcome                                                                                   |
 | `since`            | ISO-8601               | Return events strictly after this timestamp                                                         |
+| `until`            | ISO-8601               | Return events up to and including this timestamp                                                    |
 | `page`, `pageSize` | integer                | Standard pagination; the response carries `meta` with `totalItems` counting every matching incident |
 
 ## Related pages

@@ -128,6 +128,31 @@ describe('the operator’s audit read — what it withholds', () => {
         expect(page.meta.totalItems).toBe(1);
     });
 
+    it('keeps the older incident when the operator gives an `until`', async () => {
+        // Instants from now, never fixed dates: the TTL index drops a row older than the retention.
+        const hour = 60 * 60 * 1000;
+        await Promise.all([
+            auditLogRepository.create(
+                row('security.forbidden', 'failure', {
+                    requestId: 'older',
+                    timestamp: new Date(Date.now() - 3 * hour)
+                })
+            ),
+            auditLogRepository.create(
+                row('security.forbidden', 'failure', {
+                    requestId: 'newer',
+                    timestamp: new Date(Date.now() - hour)
+                })
+            )
+        ]);
+
+        const { items } = await auditLogService.searchIncidents({
+            until: new Date(Date.now() - 2 * hour)
+        });
+
+        expect(items.map((item) => item.requestId)).toEqual(['older']);
+    });
+
     it('ANDs the operator’s own filters with the allow-list, never widening it', async () => {
         await seed([
             ['order.created', 'success'],

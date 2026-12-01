@@ -52,7 +52,7 @@ const record = (entry: AuditEntry): void => {
  * Read a filtered page of audit entries, newest first.
  *
  * The base `search`, with this collection's policies applied here rather than baked into the
- * repository: `since` and `flag` as scopes (see `sinceScope`, `flagScope`) and a sort this model needs (see
+ * repository: `since`/`until` and `flag` as scopes (see `windowScope`, `flagScope`) and a sort this model needs (see
  * {@link AUDIT_SORT}). `meta.totalItems` counts every entry matching the filters, not the page —
  * which is what lets the dashboard say "10 of 3,412" and then page through to the 3,412nd.
  *
@@ -63,7 +63,7 @@ const search = (filters: AuditLogSearchFilters): Promise<PaginatedResult<AuditEn
     auditLogRepository.search(
         filters,
         {
-            ...auditLogRepository.sinceScope(filters.since),
+            ...auditLogRepository.windowScope(filters.since, filters.until),
             ...auditLogRepository.flagScope(filters.flag)
         },
         AUDIT_SORT
@@ -119,7 +119,9 @@ const searchIncidents = (
     auditLogRepository
         .search(
             filters,
-            { $and: [INCIDENT_SCOPE, auditLogRepository.sinceScope(filters.since)] },
+            {
+                $and: [INCIDENT_SCOPE, auditLogRepository.windowScope(filters.since, filters.until)]
+            },
             AUDIT_SORT
         )
         .then((page) => ({ ...page, items: page.items.map((item) => presentIncidentEntry(item)) }));

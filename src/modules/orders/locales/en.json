@@ -118,7 +118,6 @@
             "paymentStatus": "Payment status",
             "refund": "Refund",
             "returnStatus": "Return status",
-            "until": "Hold ends",
             "vatNumber": "VAT number"
         }
     }

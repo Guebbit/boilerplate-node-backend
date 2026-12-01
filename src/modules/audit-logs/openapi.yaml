@@ -70,6 +70,12 @@ paths:
                       type: string
                       format: date-time
                   description: Return events strictly after this ISO-8601 timestamp — an exclusive bound
+                - name: until
+                  in: query
+                  schema:
+                      type: string
+                      format: date-time
+                  description: Return events up to and including this ISO-8601 timestamp — an inclusive bound, so a window that ends at T and one `since` T share no event and miss none
                 - name: flag
                   in: query
                   required: false

@@ -118,6 +118,50 @@ describe('GET /audit', () => {
         expect(response.status).toBe(422);
     });
 
+    it('answers only the older row when `until` is given', async () => {
+        const { user, bearer } = await authenticateInRole('admin');
+        const entry = {
+            actorUserId: String(user._id),
+            actorRole: 'user' as const,
+            actorScope: 'tenant' as const,
+            action: 'admin.user.banned',
+            outcome: 'success' as const,
+            level: 'info' as const
+        };
+        // Instants from now, never fixed dates: the TTL index drops a row older than the retention.
+        const hour = 60 * 60 * 1000;
+        const older = new Date(Date.now() - 3 * hour);
+        const until = new Date(Date.now() - 2 * hour);
+        await auditLogRepository.create({ ...entry, timestamp: older });
+        await auditLogRepository.create({ ...entry, timestamp: new Date(Date.now() - hour) });
+
+        const response = await api()
+            .get(`/audit?until=${until.toISOString()}`)
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toHaveLength(1);
+        expect(response.body.items[0].timestamp).toBe(older.toISOString());
+    });
+
+    it('422s a repeated `until` instead of silently picking one bound', async () => {
+        const { bearer } = await authenticateInRole('admin');
+
+        const response = await api()
+            .get('/audit?until=2026-01-01T00:00:00Z&until=2026-02-01T00:00:00Z')
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(422);
+    });
+
+    it('422s an `until` that is date-only, missing the required time', async () => {
+        const { bearer } = await authenticateInRole('admin');
+
+        const response = await api().get('/audit?until=2026-01-01').set('Authorization', bearer);
+
+        expect(response.status).toBe(422);
+    });
+
     it('422s an outcome outside success/failure instead of matching every row', async () => {
         const { user, bearer } = await authenticateInRole('admin');
         await auditLogRepository.create({

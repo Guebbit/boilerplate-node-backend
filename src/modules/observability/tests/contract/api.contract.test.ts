@@ -18,6 +18,7 @@ import { connection } from '@infrastructure/runtime/database';
 import { leaseModel } from '@infrastructure/persistence/lease';
 import { currentEnvironment } from '@infrastructure/config/store';
 import { eventually } from '@tests/eventually';
+import { auditLogService } from '@modules/audit-logs';
 import { resolveFigures } from '@kernel/registry';
 import { enabledModules } from '../../../../modules';
 import { setFigures } from '../../services/figures';
@@ -286,6 +287,49 @@ describe('GET /observability/audit', () => {
 
         const response = await api()
             .get('/observability/audit?since=yesterday')
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(422);
+    });
+
+    it('narrows to the older incident when `until` is given', async () => {
+        const { bearer } = await authenticateAs('admin');
+        const incident = {
+            actorUserId: 'user-1',
+            actorRole: 'user' as const,
+            actorScope: 'tenant' as const,
+            action: 'security.forbidden' as const,
+            outcome: 'failure' as const,
+            level: 'warn' as const
+        };
+        // Instants from now, never fixed dates: the TTL index drops a row older than the retention.
+        const hour = 60 * 60 * 1000;
+        const older = new Date(Date.now() - 3 * hour);
+        const until = new Date(Date.now() - 2 * hour);
+        auditLogService.record({ ...incident, timestamp: older });
+        auditLogService.record({ ...incident, timestamp: new Date(Date.now() - hour) });
+        // The sink is fire-and-forget: wait until both rows are readable before narrowing.
+        await eventually(() =>
+            api()
+                .get('/observability/audit?action=security.forbidden')
+                .set('Authorization', bearer)
+                .then((response) => response.body?.items?.length >= 2)
+        );
+
+        const response = await api()
+            .get(`/observability/audit?action=security.forbidden&until=${until.toISOString()}`)
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toHaveLength(1);
+        expect(response.body.items[0].timestamp).toBe(older.toISOString());
+    });
+
+    it('422s an unparseable `until`', async () => {
+        const { bearer } = await authenticateAs('admin');
+
+        const response = await api()
+            .get('/observability/audit?until=yesterday')
             .set('Authorization', bearer);
 
         expect(response.status).toBe(422);

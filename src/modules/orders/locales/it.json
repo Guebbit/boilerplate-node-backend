@@ -118,7 +118,6 @@
             "paymentStatus": "stato del pagamento",
             "refund": "rimborso",
             "returnStatus": "stato del reso",
-            "until": "Fine del blocco",
             "vatNumber": "partita IVA"
         }
     }

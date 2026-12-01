@@ -26,6 +26,8 @@ export interface AuditLogSearchFilters {
     outcome?: 'success' | 'failure';
     /** Exclusive lower bound on `timestamp`, matching the buffer's `> since` behaviour. */
     since?: Date;
+    /** Inclusive upper bound on `timestamp`. */
+    until?: Date;
     target?: string;
     /** The person whose data the row is about (`subjectId`): "who consulted this person's data". */
     subject?: string;
@@ -68,14 +70,20 @@ const base = createRepository<AuditLogDocument, AuditEntryItem>(auditLogModel, {
 export const AUDIT_SORT: Record<string, 1 | -1> = { timestamp: -1, _id: -1 };
 
 /**
- * `since` as a scope fragment rather than a declared filter.
+ * The `(since, until]` window as a scope fragment rather than a declared filter.
+ *
+ * `since` is exclusive and `until` inclusive, so two windows that meet at T tile: every row is
+ * read once, none twice. Both bounds share ONE `timestamp` key: as two fragments spread side by
+ * side, the second would overwrite the first.
  *
  * The spec's `ranges` coerce their bounds with `Number()`, which is right for a price and wrong
- * for a date. `scope` is merged after `buildWhere` and never passes through it, so the bound
- * arrives at Mongo as the `Date` the controller parsed.
+ * for a date. `scope` is merged after `buildWhere` and never passes through it, so the bounds
+ * arrive at Mongo as the `Date`s the controller parsed.
  */
-const sinceScope = (since?: Date): Record<string, unknown> =>
-    since ? { timestamp: { $gt: since } } : {};
+const windowScope = (since?: Date, until?: Date): Record<string, unknown> =>
+    since || until
+        ? { timestamp: { ...(since && { $gt: since }), ...(until && { $lte: until }) } }
+        : {};
 
 /**
  * A metadata flag as a scope fragment: a flag is only ever written as `true`, so the filter keeps
@@ -191,7 +199,7 @@ const consultationsOf = (
 export const auditLogRepository = {
     create: base.create,
     search: base.search,
-    sinceScope,
+    windowScope,
     flagScope,
     ownEntriesPage,
     consultationsOf
