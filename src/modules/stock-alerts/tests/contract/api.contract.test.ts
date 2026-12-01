@@ -57,6 +57,21 @@ describe('POST /stock-alerts', () => {
         expect(second.body.items).toHaveLength(1);
     });
 
+    it('takes a sold-out product id typed in capitals as the same product', async () => {
+        const { bearer } = await authenticateAsRole('customer');
+        const productId = await soldOut();
+        // A letterless id would pass untouched and prove nothing.
+        expect(productId.toUpperCase()).not.toBe(productId);
+
+        const response = await api()
+            .post('/stock-alerts')
+            .set('Authorization', bearer)
+            .send({ productId: productId.toUpperCase() });
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toMatchObject([{ productId }]);
+    });
+
     it('matches the error contract while the product can be ordered now: 409 with its code', async () => {
         const { bearer } = await authenticateAsRole('customer');
         const product = await createProduct({ onHand: 5 });

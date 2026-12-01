@@ -223,6 +223,8 @@ Which fields of which action go in which column is the `valued` / `named` argume
 `admin.translation.updated` already lists the locales it upserted and deleted; the text itself is
 free text and stays out.
 
+`actor`, `target` and `subject` take an id in either case.
+
 `GET /audit` also filters on `flag` (`?flag=<name>` keeps the entries whose `metadata.<name>` is `true`).
 The names are `AuditFlag` in the contract, and this module defines none: a module that writes a
 flag adds it with an `openapi.audit-logs.yaml` fragment (`x-extends: { AuditFlag: [...] }`). `orders`

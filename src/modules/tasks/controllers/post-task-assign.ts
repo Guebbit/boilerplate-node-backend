@@ -24,9 +24,8 @@ export const postTaskAssign = (
     const body = parseBody(AssignTaskBody, request.body, response);
     if (!body) return Promise.resolve();
 
-    // The stored spelling: the repeat and self checks compare this text with stored ids.
     return taskService
-        .assign(id, body.userId.toLowerCase(), callerContextOf(request))
+        .assign(id, body.userId, callerContextOf(request))
         .then((result) => {
             if (refused(response, result)) return;
             successResponse<Task>(response, result.data, 200);

@@ -10,7 +10,12 @@ import { z } from 'zod';
 import { asStub } from '@tests/stub';
 import type { Request, Response } from 'express';
 import { t } from '@infrastructure/i18n';
-import { CONTRACT_ID_PATTERN, malformedIdIssues, requireId } from '@infrastructure/http/ids';
+import {
+    CONTRACT_ID_PATTERN,
+    malformedIdIssues,
+    requireId,
+    withStoredIds
+} from '@infrastructure/http/ids';
 import { parseBody } from '@infrastructure/http/controller';
 
 /** A valid 24-hex ObjectId, used wherever the format has to pass. */
@@ -291,6 +296,10 @@ describe('malformedIdIssues', () => {
     });
 });
 
+/** Parses `body` against `wanted` and returns what the caller would read. */
+const parsedAs = <TSchema extends z.ZodType>(wanted: TSchema, body: unknown) =>
+    parseBody(wanted, body, makeResponse().response);
+
 describe('parseBody with id fields', () => {
     const schema = z.strictObject({ productId: idSchema(), quantity: z.number().int().min(1) });
 
@@ -331,5 +340,120 @@ describe('parseBody with id fields', () => {
         parseBody(schema, { productId: '!', quantity: 1 }, response);
 
         expect(errorsOf(sent).map((error) => error.details)).toEqual([{ field: 'productId' }]);
+    });
+
+    describe('an id typed in capitals', () => {
+        const CAPITALS = OBJECT_ID.toUpperCase();
+
+        it('is typed with letters that differ from the stored ones', () => {
+            expect(CAPITALS).not.toBe(OBJECT_ID);
+        });
+
+        it('comes back lower-case from a scalar field', () => {
+            expect(parsedAs(schema, { productId: CAPITALS, quantity: 2 })).toEqual({
+                productId: OBJECT_ID,
+                quantity: 2
+            });
+        });
+
+        it('comes back lower-case from an array element and from an array of objects', () => {
+            const lists = z.strictObject({
+                id: z.array(idSchema()),
+                items: z.array(z.strictObject({ productId: idSchema(), quantity: z.number() }))
+            });
+
+            expect(
+                parsedAs(lists, {
+                    id: [CAPITALS, OBJECT_ID],
+                    items: [{ productId: CAPITALS, quantity: 1 }]
+                })
+            ).toEqual({
+                id: [OBJECT_ID, OBJECT_ID],
+                items: [{ productId: OBJECT_ID, quantity: 1 }]
+            });
+        });
+
+        it('comes back lower-case from a nested object and an optional field', () => {
+            const nested = z.strictObject({
+                lines: z.strictObject({ productId: idSchema() }),
+                orderId: idSchema().optional()
+            });
+
+            expect(parsedAs(nested, { lines: { productId: CAPITALS }, orderId: CAPITALS })).toEqual(
+                { lines: { productId: OBJECT_ID }, orderId: OBJECT_ID }
+            );
+        });
+
+        it('comes back lower-case from a piped field, a union and an intersection', () => {
+            const wrapped = z.strictObject({
+                piped: idSchema().transform((value) => value),
+                either: z.union([idSchema(), z.number()]),
+                both: z.intersection(
+                    z.strictObject({ a: idSchema() }),
+                    z.strictObject({ b: z.number() })
+                )
+            });
+
+            expect(
+                parsedAs(wrapped, {
+                    piped: CAPITALS,
+                    either: CAPITALS,
+                    both: { a: CAPITALS, b: 1 }
+                })
+            ).toEqual({ piped: OBJECT_ID, either: OBJECT_ID, both: { a: OBJECT_ID, b: 1 } });
+        });
+
+        it('leaves a 24-hex string that is not an id field as typed', () => {
+            const plain = z.strictObject({ productId: idSchema(), trackingCode: z.string() });
+
+            expect(parsedAs(plain, { productId: CAPITALS, trackingCode: CAPITALS })).toEqual({
+                productId: OBJECT_ID,
+                trackingCode: CAPITALS
+            });
+        });
+
+        it('adds no key for an id the request does not carry', () => {
+            const optional = z.strictObject({
+                orderId: idSchema().optional(),
+                quantity: z.number()
+            });
+
+            expect(parsedAs(optional, { quantity: 1 })).toEqual({ quantity: 1 });
+        });
+    });
+});
+
+describe('withStoredIds', () => {
+    /** Freezes `value` and everything under it, so a write anywhere throws in strict mode. */
+    const deepFreeze = <T>(value: T): T => {
+        if (typeof value === 'object' && value !== null) {
+            for (const inner of Object.values(value)) deepFreeze(inner);
+            Object.freeze(value);
+        }
+        return value;
+    };
+
+    it('answers a copy in lower-case and leaves the frozen original as it was typed', () => {
+        const schema = z.strictObject({
+            userId: idSchema(),
+            ids: z.array(idSchema()),
+            items: z.array(z.strictObject({ productId: idSchema(), quantity: z.number() }))
+        });
+        const capitals = OBJECT_ID.toUpperCase();
+        const typed = deepFreeze({
+            userId: capitals,
+            ids: [capitals],
+            items: [{ productId: capitals, quantity: 1 }]
+        });
+
+        const stored = withStoredIds(schema, typed);
+
+        expect(stored).toEqual({
+            userId: OBJECT_ID,
+            ids: [OBJECT_ID],
+            items: [{ productId: OBJECT_ID, quantity: 1 }]
+        });
+        expect(typed.userId).toBe(capitals);
+        expect(typed.items[0].productId).toBe(capitals);
     });
 });

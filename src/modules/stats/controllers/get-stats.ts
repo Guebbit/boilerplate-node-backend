@@ -9,6 +9,7 @@ import type { Request, Response } from 'express';
 import { successResponse } from '@infrastructure/http/response';
 import { catchAs, namedHandler } from '@infrastructure/http/controller';
 import { requireId } from '@infrastructure/http/ids';
+import { toStoredId } from '@infrastructure/persistence/create-repository';
 import { blankToUndefined } from '@infrastructure/http/schemas';
 import { statsService } from '../services';
 import { intervalField, periodFields, statsHandler } from './respond';
@@ -35,7 +36,8 @@ const productSeries = statsHandler(
     'getProductSalesSeries',
     z.strictObject({ ...periodFields, interval: intervalField }),
     (period, _query, request) =>
-        statsService.getProductSeries(period, String(request.params.productId))
+        // The path may be typed in capitals; `requireId` below only checks it, the answer prints it.
+        statsService.getProductSeries(period, toStoredId(String(request.params.productId)))
 );
 
 /** `GET /stats/products/:productId`: a malformed id is a product that does not exist, so 404. */

@@ -153,6 +153,22 @@ describe('the operator’s audit read — what it withholds', () => {
         expect(items.map((item) => item.requestId)).toEqual(['older']);
     });
 
+    it('finds the rows of an actor typed in capitals, still inside the allow-list', async () => {
+        const actor = '65dc8a99604c307b702b5ccc';
+        await Promise.all([
+            auditLogRepository.create(row('security.forbidden', 'failure', { actorUserId: actor })),
+            auditLogRepository.create(row('order.created', 'success', { actorUserId: actor }))
+        ]);
+        expect(actor.toUpperCase()).not.toBe(actor);
+
+        const { items, meta } = await auditLogService.searchIncidents({
+            actor: actor.toUpperCase()
+        });
+
+        expect(meta.totalItems).toBe(1);
+        expect(items.map((item) => item.action)).toEqual(['security.forbidden']);
+    });
+
     it('ANDs the operator’s own filters with the allow-list, never widening it', async () => {
         await seed([
             ['order.created', 'success'],

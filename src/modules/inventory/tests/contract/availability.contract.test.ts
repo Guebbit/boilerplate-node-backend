@@ -182,6 +182,21 @@ describe('GET /products/availability', () => {
         expect(response.body.items).toHaveLength(1);
     });
 
+    it('answers an id typed in capitals under its stored spelling, once beside its lower-case twin', async () => {
+        const product = await createProduct({ onHand: 4 });
+        const id = String(product._id);
+        // A letterless id would pass untouched and prove nothing.
+        expect(id.toUpperCase()).not.toBe(id);
+        const only = await api().get(`/products/availability?id=${id.toUpperCase()}`);
+        const both = await api().get(`/products/availability?id=${id.toUpperCase()}&id=${id}`);
+
+        expect(only.status).toBe(200);
+        expect(only.body.items).toEqual([
+            { productId: id, availability: 'in_stock', quantityAvailable: 4 }
+        ]);
+        expect(both.body.items).toEqual(only.body.items);
+    });
+
     it('leaves a hidden product out for a guest and in for an admin', async () => {
         const { bearer } = await authenticateAs('admin');
         const visible = await createProduct({ onHand: 4 });

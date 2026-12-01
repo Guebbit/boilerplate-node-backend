@@ -141,6 +141,14 @@ export const isObjectIdString = (id: unknown): id is string =>
     typeof id === 'string' && isObjectIdOrHexString(id);
 
 /**
+ * The stored spelling of an id: lower-case hex, which is how every id is written.
+ * Any text that is not an id comes back unchanged, so a filter that may hold either is safe to pass.
+ *
+ * @param id - text a caller typed, in any case
+ */
+export const toStoredId = (id: string): string => (isObjectIdString(id) ? id.toLowerCase() : id);
+
+/**
  * A filter value as a `Date`, or `undefined` when it is absent or not an instant.
  * @param value - an ISO string or a `Date`
  */

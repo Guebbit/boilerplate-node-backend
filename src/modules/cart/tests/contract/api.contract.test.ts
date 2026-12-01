@@ -22,6 +22,7 @@ import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
 import { createUser } from '@modules/users/tests/factories';
 import { MISSING_ID } from '@tests/ids';
 import { t } from '@infrastructure/i18n';
+import { auditLogger } from '@infrastructure/adapters/logger';
 import { settleOutboxNudges } from '@kernel/outbox';
 
 setupTestDb();
@@ -1334,5 +1335,79 @@ describe('POST /cart/checkout — refused first, challenged second', () => {
 
         expect(response.status).toBe(403);
         expect(response.body.errors[0].code).toBe('EMAIL_NOT_VERIFIED');
+    });
+});
+
+/** The same id, typed in capitals; a letterless one would pass untouched and prove nothing. */
+const capitals = (id: string) => {
+    expect(id.toUpperCase()).not.toBe(id);
+    return id.toUpperCase();
+};
+
+describe('an id typed in capitals', () => {
+    it('adds the product to the cart as the stored id does, and the two lines are one', async () => {
+        const { bearer } = await authenticateAs('user');
+        const product = await createProduct();
+        const id = String(product._id);
+
+        const typed = await api()
+            .post('/cart/items')
+            .set('Authorization', bearer)
+            .send({ productId: capitals(id), quantity: 2 });
+        const stored = await api()
+            .post('/cart/items')
+            .set('Authorization', bearer)
+            .send({ productId: id, quantity: 1 });
+
+        expect(typed.status).toBe(200);
+        expect(typed.body.warnings).toBeUndefined();
+        expect(typed.body.items).toHaveLength(1);
+        expect(stored.body.items).toHaveLength(1);
+        expect(stored.body.summary.totalQuantity).toBe(3);
+    });
+
+    it('names the order it refills from under its stored id in the audit row', async () => {
+        const auditSpy = jest.spyOn(auditLogger, 'log').mockImplementation(() => auditLogger);
+        try {
+            const { bearer, user } = await authenticateAs('user');
+            const keyboard = await createProduct({ title: 'Keyboard' });
+            const order = await createOrder(user, [toOrderItem(keyboard, 1)]);
+
+            const response = await api()
+                .post('/cart/reorder')
+                .set('Authorization', bearer)
+                .send({ orderId: capitals(String(order._id)) });
+
+            expect(response.status).toBe(200);
+            const audited = auditSpy.mock.calls
+                .map((call: unknown[]) => call[2] as { action: string; metadata?: object })
+                .filter((entry) => entry.action === 'user.cart.reordered')
+                .map((entry) => (entry.metadata as { order_id?: string }).order_id);
+            expect(audited).toEqual([String(order._id)]);
+        } finally {
+            auditSpy.mockRestore();
+        }
+    });
+
+    it('checks out to the address named by addressId and billingAddressId', async () => {
+        const { bearer } = await authenticateWithCart();
+        const office = await api().post('/account/addresses').set('Authorization', bearer).send({
+            fullName: 'Ada Lovelace',
+            street: 'Via Milano 2',
+            city: 'Modena',
+            zip: '41122',
+            country: 'IT'
+        });
+        await api()
+            .put('/cart/shipping-method')
+            .set('Authorization', bearer)
+            .send({ shippingMethodId: 'standard' });
+        const addressId = capitals(office.body.id as string);
+
+        const response = await checkoutAs(bearer, { addressId, billingAddressId: addressId });
+
+        expect(response.status).toBe(201);
+        expect(response.body.shippingAddress.street).toBe('Via Milano 2');
+        expect(response.body.billingAddress.street).toBe('Via Milano 2');
     });
 });

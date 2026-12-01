@@ -222,6 +222,7 @@ paths:
             description: Deletes the user identified by `{id}` in the path. Pass the `hardDelete` query parameter as `true` to permanently remove the record. A soft delete is one-way and safe to repeat — undo it with `POST /users/{id}/restore`.
             operationId: deleteUserById
             x-error-codes:
+                '403': [ROLE_MANAGEMENT_REQUIRED]
             security:
                 - bearerAuth: ['delete:User']
             parameters:
@@ -316,6 +317,7 @@ paths:
             operationId: activateUserById
             x-error-codes:
                 '401': [REAUTH_REQUIRED]
+                '403': [ROLE_MANAGEMENT_REQUIRED]
                 '409': [USER_ALREADY_ACTIVE]
             security:
                 - bearerAuth: ['ban:User']
@@ -378,6 +380,7 @@ paths:
             description: Undoes the soft delete of the user identified by `{id}`, which includes an account whose owner asked to delete it and whose `purgeAt` has not passed (the owner is told by mail; the account is then no longer scheduled for erasure). Answers 409 `USER_NOT_DELETED` when the user is not soft-deleted, so a restore can never be mistaken for an ordinary read, and 409 `USER_ERASURE_DUE` past `purgeAt`.
             operationId: restoreUserById
             x-error-codes:
+                '403': [ROLE_MANAGEMENT_REQUIRED]
                 '409': [USER_ERASURE_DUE, USER_NOT_DELETED]
             security:
                 - bearerAuth: ['delete:User']
@@ -406,6 +409,7 @@ paths:
             description: Permanently removes the user identified by `{id}`, rather than soft-deleting it. Functionally equivalent to `DELETE /users/{id}?hardDelete=true`.
             operationId: hardDeleteUserById
             x-error-codes:
+                '403': [ROLE_MANAGEMENT_REQUIRED]
             x-alias-of: deleteUserById
             security:
                 - bearerAuth: ['delete:User']

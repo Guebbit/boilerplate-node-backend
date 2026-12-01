@@ -44,7 +44,7 @@ flowchart TD
   validation error that says which one. `parseBody` walks the request schema for the contract's `Id`
   fields (found by the shared pattern) and refuses each that is not an ObjectId, in the same list
   as every other bad field — so a body with a bad `quantity` and a bad `items.1.productId` reports
-  both.
+  both. A well-formed id comes back from `parseBody` in its stored, lower-case spelling.
 - **The contract's `Id`** is `minLength: 1`, `maxLength: 64`, `pattern: '^[0-9A-Za-z_-]+$'`: a
   storage-neutral bound (OWASP API4:2023, bound every string input) that fits an ObjectId, a ULID
   and a UUID, so the paired twin and the frontend's response validation keep working. The ObjectId

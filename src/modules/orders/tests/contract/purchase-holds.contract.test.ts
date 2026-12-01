@@ -9,6 +9,7 @@ import '@tests/contract';
 import { api, authenticateAs, authenticateAsRole, loginCompleting } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
+import { purchaseHoldRepository } from '../../repository';
 import { createPurchaseHold } from '../factories';
 
 setupTestDb();
@@ -167,4 +168,41 @@ describe('who may use the purchase-hold doors', () => {
 
         expect(place.status).toBe(200);
     });
+
+    it.each([
+        ['as stored', (id: string) => id, false],
+        ['typed in capitals', (id: string) => id.toUpperCase(), true]
+    ])(
+        'refuses a moderator both writes on an administrator whose id is %s',
+        async (_name, spell, differs) => {
+            const { bearer } = await authenticateAsRole('moderator');
+            const admin = await createUser(
+                { email: 'admin@owner.test', username: 'owner' },
+                'admin'
+            );
+            await createPurchaseHold(admin.id, {
+                until: new Date(Date.now() + 5 * DAY),
+                reason: 'staff',
+                setAt: new Date()
+            });
+            const before = await purchaseHoldRepository.findByUserId(admin.id);
+            // A letterless id would pass untouched and prove nothing.
+            expect(spell(admin.id) !== admin.id).toBe(differs);
+
+            const place = await api()
+                .post(`/purchase-holds/${spell(admin.id)}/place`)
+                .set('Authorization', bearer)
+                .send({ until: new Date(Date.now() + 9 * DAY).toISOString() });
+            const lift = await api()
+                .post(`/purchase-holds/${spell(admin.id)}/lift`)
+                .set('Authorization', bearer);
+
+            expect([place.status, lift.status]).toEqual([403, 403]);
+            expect([place.body.errors[0].code, lift.body.errors[0].code]).toEqual([
+                'ROLE_MANAGEMENT_REQUIRED',
+                'ROLE_MANAGEMENT_REQUIRED'
+            ]);
+            expect(await purchaseHoldRepository.findByUserId(admin.id)).toEqual(before);
+        }
+    );
 });

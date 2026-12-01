@@ -10,6 +10,7 @@
  *
  * @see docs/understand/authorization.md#protecting-people
  */
+import '@tests/contract';
 import { api, authenticateAsRole } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { credentialHolding, credentialOf } from '@tests/credentials';

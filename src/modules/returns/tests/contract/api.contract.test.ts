@@ -1050,3 +1050,70 @@ describe('POST /returns — a staff cancellation asks a fresh session, the buyer
         expect(await stillWaiting(orderId)).toBe(true);
     });
 });
+
+/** The same id, typed in capitals; a letterless one would pass untouched and prove nothing. */
+const capitals = (id: string) => {
+    expect(id.toUpperCase()).not.toBe(id);
+    return id.toUpperCase();
+};
+
+describe('an id typed in capitals', () => {
+    it('opens a withdrawal over the lines it names, as the stored product id does', async () => {
+        const { bearer, orderId, productId } = await customerWithOrder(OrderStatus.delivered);
+
+        const response = await api()
+            .post('/returns')
+            .set('Authorization', bearer)
+            .send({
+                orderId: capitals(orderId),
+                reason: 'defective',
+                lines: [{ productId: capitals(productId), quantity: 1 }]
+            });
+
+        expect(response.status).toBe(201);
+        expect(response.body).toMatchObject({ orderId, lines: [{ productId, quantity: 1 }] });
+    });
+
+    it('records a receipt over the lines it names', async () => {
+        const { warehouse, id } = await withdrawn();
+        const read = await returnRepository.findById(id);
+        const productId = String(read?.lines[0]?.productId);
+
+        const response = await api()
+            .post(`/returns/${id}/receive`)
+            .set('Authorization', warehouse)
+            .send({ lines: [{ productId: capitals(productId), restock: 0 }] });
+
+        expect(response.status).toBe(200);
+        expect(response.body.lines[0]).toMatchObject({ productId, restocked: 0 });
+    });
+
+    it('answers the options of an order under its stored id', async () => {
+        const { bearer, orderId } = await customerWithPartlyShippedOrder();
+
+        const response = await api()
+            .get('/returns/options')
+            .query({ orderId: capitals(orderId) })
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(200);
+        expect(response.body.orderId).toBe(orderId);
+    });
+
+    it('cancels the remainder of the fulfillment order it names', async () => {
+        const { bearer, orderId, fulfillmentOrderId } = await customerWithPartlyShippedOrder();
+
+        const response = await api()
+            .post('/returns')
+            .set('Authorization', bearer)
+            .send({
+                orderId,
+                reason: 'withdrawal',
+                kind: 'cancellation',
+                fulfillmentOrderId: capitals(fulfillmentOrderId)
+            });
+
+        expect(response.status).toBe(201);
+        expect(response.body).toMatchObject({ kind: 'cancellation', fulfillmentOrderId });
+    });
+});

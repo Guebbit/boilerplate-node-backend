@@ -100,6 +100,8 @@ const codeOf = (response: Response): string | undefined =>
 interface Case {
     /** The operation's name as the notice carries it. */
     operation: string;
+    /** What sets this row apart from another of the same operation, for the title. */
+    variant?: string;
     /** Sets up the subject, and returns the sender and what the notice must name. */
     arrange: () => Promise<{
         send: (key: string) => Promise<Response>;
@@ -108,6 +110,37 @@ interface Case {
         /** A read of the effect the write leaves; it must be the same after the retry. */
         effect: () => Promise<unknown>;
     }>;
+}
+
+/**
+ * The stock write of one level, by `verb`.
+ *
+ * @param verb - which stock door to use
+ * @param inCapitals - whether the path types the product id in capitals
+ */
+function stockCase(verb: 'receive' | 'adjust', inCapitals: boolean): Case {
+    return {
+        operation: `${verb}-stock`,
+        ...(inCapitals && { variant: 'level path in capitals' }),
+        arrange: async () => {
+            const product = await createProduct({ title: 'Cedar Toy', onHand: 10 });
+            const { bearer: admin } = await authenticateAs('admin');
+            const spelled = inCapitals ? String(product._id).toUpperCase() : String(product._id);
+            // A letterless id would pass untouched and prove nothing.
+            if (inCapitals) expect(spelled).not.toBe(String(product._id));
+            return {
+                send: (key) =>
+                    api()
+                        .post(`/inventory/levels/${spelled}/${verb}`)
+                        .set('Authorization', admin)
+                        .set('Idempotency-Key', key)
+                        .send(verb === 'receive' ? { quantity: 5 } : { delta: -2 }),
+                subjectName: 'Cedar Toy',
+                subjectId: String(product._id),
+                effect: () => countersOf(product._id).then(({ onHand }) => onHand)
+            };
+        }
+    };
 }
 
 /** One row per operation whose outcome can be unknown, with how to set it up. */
@@ -177,27 +210,18 @@ const CASES: Case[] = [
             };
         }
     },
-    ...(['receive', 'adjust'] as const).map((verb): Case => ({
-        operation: `${verb}-stock`,
-        arrange: async () => {
-            const product = await createProduct({ title: 'Cedar Toy', onHand: 10 });
-            const { bearer: admin } = await authenticateAs('admin');
-            return {
-                send: (key) =>
-                    api()
-                        .post(`/inventory/levels/${String(product._id)}/${verb}`)
-                        .set('Authorization', admin)
-                        .set('Idempotency-Key', key)
-                        .send(verb === 'receive' ? { quantity: 5 } : { delta: -2 }),
-                subjectName: 'Cedar Toy',
-                subjectId: String(product._id),
-                effect: () => countersOf(product._id).then(({ onHand }) => onHand)
-            };
-        }
-    }))
+    stockCase('receive', false),
+    stockCase('adjust', false),
+    // The level path typed in capitals: the notice names the stored id all the same.
+    stockCase('receive', true)
 ];
 
-describe.each(CASES)('$operation whose first attempt never reported an outcome', (scenario) => {
+describe.each(
+    CASES.map((scenario) => ({
+        ...scenario,
+        title: scenario.variant ? `${scenario.operation} (${scenario.variant})` : scenario.operation
+    }))
+)('$title whose first attempt never reported an outcome', (scenario) => {
     it('answers outcome unknown, runs nothing again, tells staff once and replays after that', async () => {
         const staff = await recipient();
         const { send, subjectName, subjectId, effect } = await scenario.arrange();

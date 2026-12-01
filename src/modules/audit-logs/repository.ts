@@ -11,7 +11,7 @@
 
 import { auditLogModel, applyAuditLogTransform } from './model';
 import type { AuditLogDocument } from './model';
-import { createRepository } from '@infrastructure/persistence/create-repository';
+import { createRepository, toStoredId } from '@infrastructure/persistence/create-repository';
 import type { AuditEntryItem } from '@types';
 import type { Types } from 'mongoose';
 
@@ -58,6 +58,23 @@ const base = createRepository<AuditLogDocument, AuditEntryItem>(auditLogModel, {
         }
     }
 });
+
+/** The filters a person types an id into; every other filter is passed on as typed. */
+const ID_FILTERS = ['actor', 'target', 'subject'] as const;
+
+/**
+ * The base `search`, with the id filters turned into the spelling a row is written with. A filter
+ * is typed by a person, a row is written from a stored id, so `65DC…` must find `65dc…`; any
+ * other text, a locale tag or a key name, is left as it was typed.
+ */
+const search: typeof base.search = (filters, scope, sort) => {
+    const typed: AuditLogSearchFilters = { ...filters };
+    for (const name of ID_FILTERS) {
+        const value = typed[name];
+        if (value) typed[name] = toStoredId(value.trim());
+    }
+    return base.search(typed, scope, sort);
+};
 
 /**
  * Newest first, with `_id` breaking ties.
@@ -198,7 +215,7 @@ const consultationsOf = (
  */
 export const auditLogRepository = {
     create: base.create,
-    search: base.search,
+    search,
     windowScope,
     flagScope,
     ownEntriesPage,

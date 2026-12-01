@@ -133,6 +133,30 @@ describe('the availability entry', () => {
         expect(await statusOf(id)).toBe(200);
     });
 
+    it('is cleared by an order placed with the product id typed in capitals', async () => {
+        const { bearer, user } = await authenticateAs('admin');
+        const product = await createProduct({ onHand: 4 });
+        const id = String(product._id);
+        // A letterless id would pass untouched and prove nothing.
+        expect(id.toUpperCase()).not.toBe(id);
+        await readAs(id);
+        expect(mockEntries.has(keyOf(id))).toBe(true);
+
+        const placed = await api()
+            .post('/orders')
+            .set('Authorization', bearer)
+            .set('Idempotency-Key', randomUUID())
+            .send({
+                userId: user.id,
+                email: user.email,
+                items: [{ productId: id.toUpperCase(), quantity: 1 }]
+            });
+
+        expect(placed.status).toBe(201);
+        expect(mockEntries.has(keyOf(id))).toBe(false);
+        expect(mockEntries.has(keyOf(id.toUpperCase()))).toBe(false);
+    });
+
     it('is cleared by a stock move for every id the funnel is given, a product with no level row included', async () => {
         const product = await createProduct({ onHand: 4 });
         const id = String(product._id);

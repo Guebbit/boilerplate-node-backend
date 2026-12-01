@@ -13,6 +13,7 @@ import type { Model, Document } from 'mongoose';
 import {
     createRepository,
     isObjectIdString,
+    toStoredId,
     type SearchSpec,
     type Wire,
     UNSCOPED,
@@ -317,5 +318,23 @@ describe('isObjectIdString', () => {
     it('rejects a non-string that merely prints as an id', () => {
         expect(isObjectIdString({ toString: () => OBJECT_ID })).toBe(false);
         expect(isObjectIdString([OBJECT_ID])).toBe(false);
+    });
+});
+
+describe('toStoredId', () => {
+    it('lower-cases an id typed in capitals', () => {
+        expect(OBJECT_ID.toUpperCase()).not.toBe(OBJECT_ID);
+        expect(toStoredId(OBJECT_ID.toUpperCase())).toBe(OBJECT_ID);
+    });
+
+    it.each([
+        'pt-BR',
+        'Target-9',
+        '0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D',
+        `${OBJECT_ID.toUpperCase()}0`,
+        OBJECT_ID.toUpperCase().slice(1),
+        ''
+    ])('leaves %p as typed: it is not an id', (value) => {
+        expect(toStoredId(value)).toBe(value);
     });
 });

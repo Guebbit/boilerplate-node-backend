@@ -9,7 +9,8 @@
  * | the URL path                   | 404, the same answer as a well-formed unknown id   |
  * | a body field or a query filter | 422 `VALIDATION_ERROR`, `details.field` = the field |
  *
- * A well-formed id is returned lower-case, its stored spelling.
+ * A well-formed id is returned lower-case, its stored spelling, whether it sat in a path, a body
+ * or a query.
  *
  * "Malformed" means not this backend's own id: 24 hex characters. The contract's shared `Id` is
  * deliberately looser (a storage-neutral bound, no ObjectId regex), so a value can pass it and
@@ -22,7 +23,7 @@ import type { Request, Response } from 'express';
 import type { ZodType } from 'zod';
 import { t } from '@infrastructure/i18n';
 import { isPlainObject } from '@infrastructure/object-guards';
-import { isObjectIdString } from '@infrastructure/persistence/create-repository';
+import { isObjectIdString, toStoredId } from '@infrastructure/persistence/create-repository';
 import { readInput, type RequestSurface } from '@infrastructure/http/request';
 import { fieldError, rejectResponse, type ResponseErrorItem } from '@infrastructure/http/response';
 import { attributeOf } from '@infrastructure/http/validation-messages';
@@ -93,7 +94,7 @@ export const requireId = (
 ): string | undefined => {
     const value: unknown = readInput(request, { surface, ids: [name] })[name];
     // The stored spelling, so every string comparison after this one sees one id.
-    if (isObjectIdString(value)) return value.toLowerCase();
+    if (isObjectIdString(value)) return toStoredId(value);
 
     // A matched route template is the only way `request.params` holds `name`: the URL named it.
     if (Object.hasOwn(request.params, name)) rejectResponse(response, 404, notFoundCopy(notFound));
@@ -225,6 +226,40 @@ const carriedAt = (value: unknown, path: IdPath, prefix: readonly string[]): Car
     return isPlainObject(value) && head in value
         ? carriedAt(value[head], rest, [...prefix, head])
         : [];
+};
+
+/**
+ * What `value` becomes once the id at the end of `path` is in its stored spelling. Every step is a
+ * copy: the request's own objects are never written to, and nothing is added where the request
+ * carried nothing.
+ *
+ * @param value - the parsed input at this depth
+ * @param path - the rest of the schema path to one id
+ */
+const storedAt = (value: unknown, path: IdPath): unknown => {
+    if (path.length === 0) return typeof value === 'string' ? toStoredId(value) : value;
+
+    const [head, ...rest] = path;
+    if (head === '*')
+        return Array.isArray(value) ? value.map((entry: unknown) => storedAt(entry, rest)) : value;
+    return isPlainObject(value) && head in value
+        ? { ...value, [head]: storedAt(value[head], rest) }
+        : value;
+};
+
+/**
+ * `data` with every id the schema declares in its stored, lower-case spelling. Text that sits
+ * where the schema holds no id is never touched.
+ *
+ * @param schema - the schema `data` was parsed with; it says which fields are ids
+ * @param data - the parsed body or query
+ * @returns a copy of `data`, same shape
+ */
+export const withStoredIds = <TData>(schema: ZodType, data: TData): TData => {
+    let stored: unknown = data;
+    for (const path of idPathsOf(schema)) stored = storedAt(stored, path);
+    // Only strings at id paths changed, in a copy of the same shape: the result is still a `TData`.
+    return stored as TData;
 };
 
 /**

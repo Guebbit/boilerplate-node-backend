@@ -272,6 +272,21 @@ describe('POST /delivery/fulfillment-orders/{id}/shipments', () => {
         expect(read.body.fulfillmentStatus).toBe('partially_fulfilled');
     });
 
+    it('ships the lines it names, whatever the case of the product id typed', async () => {
+        const { bearer, productId, fulfillmentOrderId } = await adminWithOrder(3);
+        // A letterless id would pass untouched and prove nothing.
+        expect(productId.toUpperCase()).not.toBe(productId);
+
+        const response = await api()
+            .post(`/delivery/fulfillment-orders/${fulfillmentOrderId}/shipments`)
+            .set('Idempotency-Key', randomUUID())
+            .set('Authorization', bearer)
+            .send({ lines: [{ productId: productId.toUpperCase(), quantity: 1 }] });
+
+        expect(response.status).toBe(201);
+        expect(response.body.lines).toEqual([expect.objectContaining({ productId, quantity: 1 })]);
+    });
+
     it('ships a tracked method with no code yet, and says it is waiting for one', async () => {
         const { bearer, fulfillmentOrderId } = await adminWithOrder(1, {
             shippingMethod: 'express'

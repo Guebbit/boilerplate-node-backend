@@ -826,6 +826,7 @@ paths:
                 replaces the hold. Audited as `admin.order.purchase_hold_set`.
             operationId: placePurchaseHold
             x-error-codes:
+                '403': [ROLE_MANAGEMENT_REQUIRED]
                 '409': [ORDER_PURCHASE_HOLD_ALREADY_SET]
             security:
                 - bearerAuth: ['update:PurchaseHold']
@@ -862,6 +863,7 @@ paths:
                 `admin.order.purchase_hold_lifted` (`inForce` says whether the hold was still running).
             operationId: liftPurchaseHold
             x-error-codes:
+                '403': [ROLE_MANAGEMENT_REQUIRED]
                 '409': [ORDER_PURCHASE_HOLD_NOT_SET]
             security:
                 - bearerAuth: ['update:PurchaseHold']

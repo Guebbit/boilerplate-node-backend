@@ -47,6 +47,38 @@ describe('GET /audit', () => {
         expect(response.body.items[0].actorRoleName).toBe('admin');
     });
 
+    it('finds the rows about one person when `subject` is typed in capitals', async () => {
+        const { user, bearer } = await authenticateInRole('admin');
+        const subject = String(user._id);
+        await auditLogRepository.create({
+            actorUserId: subject,
+            actorRole: 'user',
+            actorScope: 'tenant',
+            action: 'security.forbidden',
+            outcome: 'failure',
+            subjectId: subject,
+            timestamp: new Date(),
+            level: 'warn'
+        });
+        // A letterless id would pass untouched and prove nothing.
+        expect(subject.toUpperCase()).not.toBe(subject);
+
+        const response = await api()
+            .get(`/audit?subject=${subject.toUpperCase()}`)
+            .set('Authorization', bearer);
+
+        const stranger = await api()
+            .get(`/audit?subject=${'f'.repeat(24)}`)
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(200);
+        // The page and its count are separate reads: both must find the row.
+        expect(response.body.meta.totalItems).toBe(1);
+        expect(response.body.items).toHaveLength(1);
+        expect(response.body.items[0].action).toBe('security.forbidden');
+        expect(stranger.body.items).toHaveLength(0);
+    });
+
     it('answers only the rows one API key made when filtered by `credential`', async () => {
         const { user, bearer } = await authenticateInRole('admin');
         const entry = {

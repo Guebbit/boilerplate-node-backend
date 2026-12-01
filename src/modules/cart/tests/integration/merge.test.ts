@@ -10,6 +10,7 @@
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
+import { api, authenticateAs } from '@tests/http';
 import { overrideEnvironment, resetEnvironmentOverrides } from '@infrastructure/config/store';
 import { testCallerContext } from '@tests/callers';
 import { registerCheckoutModules } from '@tests/checkout-modules';
@@ -496,6 +497,29 @@ describe('merge', () => {
 
             await cartService.merge(user.id, [lineOf(product, 1)], testCallerContext);
 
+            expect(announced).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('a product id typed in capitals', () => {
+        it('is the held product: summed into its line, and no refusal is announced', async () => {
+            const { bearer, user } = await authenticateAs('user');
+            const product = await createProduct();
+            const id = String(product._id);
+            await cartService.addItemById(user.id, id, 3);
+            // A letterless id would pass untouched and prove nothing.
+            expect(id.toUpperCase()).not.toBe(id);
+
+            const response = await api()
+                .post('/cart/merge')
+                .set('Authorization', bearer)
+                .send({ lines: [{ productId: id.toUpperCase(), quantity: 4 }] });
+
+            expect(response.status).toBe(200);
+            expect(response.body.lines).toEqual([
+                { productId: id, requested: 4, resulting: 7, reason: 'summed' }
+            ]);
+            await expect(quantities(user.id)).resolves.toEqual({ [id]: 7 });
             expect(announced).not.toHaveBeenCalled();
         });
     });

@@ -149,6 +149,48 @@ describe('auditLogRepository', () => {
             expect(items[0].action).toBe(coreAuditActions.SECURITY_FORBIDDEN);
         });
 
+        describe('an id typed in capitals', () => {
+            const ID = '65dc8a99604c307b702b5ccc';
+            const CAPITALS = ID.toUpperCase();
+
+            beforeEach(async () => {
+                // Written from stored ids, as every writer does.
+                await auditLogRepository.create(
+                    makeEntry({
+                        actorUserId: ID,
+                        targetType: 'user',
+                        targetId: ID,
+                        subjectId: ID,
+                        timestamp: new Date('2026-08-07T10:00:00.000Z')
+                    })
+                );
+            });
+
+            it.each(['actor', 'target', 'subject'] as const)(
+                'finds the row through `%s`, also with spaces around it',
+                async (filter) => {
+                    expect(CAPITALS).not.toBe(ID);
+                    // The control: the stored spelling finds the row, so a miss below is the case.
+                    const control = await search({ [filter]: ID });
+                    expect(control.meta.totalItems).toBe(1);
+
+                    const typed = await search({ [filter]: CAPITALS });
+                    const spaced = await search({ [filter]: `  ${CAPITALS} ` });
+
+                    expect(typed.meta.totalItems).toBe(1);
+                    expect(spaced.meta.totalItems).toBe(1);
+                }
+            );
+
+            it('does not lower-case text that is not an id: the count keeps its case', async () => {
+                const own = await search({ target: 'target-9' });
+                const other = await search({ target: 'Target-9' });
+
+                expect(own.meta.totalItems).toBe(1);
+                expect(other.meta.totalItems).toBe(0);
+            });
+        });
+
         describe('credential', () => {
             beforeEach(async () => {
                 await auditLogRepository.create(

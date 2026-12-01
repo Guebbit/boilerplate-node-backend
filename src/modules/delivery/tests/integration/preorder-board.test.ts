@@ -9,6 +9,7 @@
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
+import { api, authenticateAs } from '@tests/http';
 import { asAdmin, asCustomer, callerContextAs, testCallerContext } from '@tests/callers';
 import { inventoryService } from '@modules/inventory';
 import { settleOutboxNudges } from '@kernel/outbox';
@@ -272,5 +273,31 @@ describe('the cause filter', () => {
         expect(orderIdsOf(pre)).toEqual([preorder.orderId]);
         expect(orderIdsOf(back)).toEqual([backorder.orderId]);
         expect(orderIdsOf(any)).toEqual(orderIdsOf([preorder, backorder]));
+    });
+});
+
+describe('the board and its summary over HTTP, filtered by a product id typed in capitals', () => {
+    it('lists the row and the summary of that product, as the stored id does', async () => {
+        const { bearer } = await authenticateAs('admin');
+        const order = await placed(3, 30);
+        const [productId] = order.productIds;
+        // A letterless id would pass untouched and prove nothing.
+        expect(productId.toUpperCase()).not.toBe(productId);
+
+        const list = await api()
+            .get('/delivery/fulfillment-orders')
+            .query({ cause: 'any', productId: productId.toUpperCase() })
+            .set('Authorization', bearer);
+        const summary = await api()
+            .get('/delivery/fulfillment-orders/summary')
+            .query({ productId: productId.toUpperCase() })
+            .set('Authorization', bearer);
+
+        expect(list.status).toBe(200);
+        expect(list.body.items.map((row: { orderId: string }) => row.orderId)).toEqual([
+            order.orderId
+        ]);
+        expect(summary.status).toBe(200);
+        expect(summary.body.items).toMatchObject([{ productId, paid: 3 }]);
     });
 });

@@ -10,9 +10,14 @@
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
+import { api, authenticateAs } from '@tests/http';
 import { testCallerContext } from '@tests/callers';
 import { productService } from '@modules/products';
-import { fulfillmentOrdersOf, paidPreorderOrder } from '@modules/delivery/tests/factories';
+import {
+    fulfillmentOrdersOf,
+    paidBackorderOrder,
+    paidPreorderOrder
+} from '@modules/delivery/tests/factories';
 import { deliveryService } from '@modules/delivery/services';
 import deliveryModule from '@modules/delivery/module';
 import { outboxEventModel, settleOutboxNudges } from '@kernel/outbox';
@@ -155,4 +160,37 @@ describe('the preview', () => {
         expect(previewed).not.toHaveProperty('ask');
         expect(previewed).not.toHaveProperty('answerBy');
     });
+});
+
+describe('the preview over HTTP, with the product id typed in capitals', () => {
+    it.each([
+        ['release', 'preorder'],
+        ['restock', 'backorder']
+    ] as const)(
+        'tells the buyer waiting on a %s date once, as the stored id does',
+        async (kind, cause) => {
+            const { bearer } = await authenticateAs('admin');
+            const waiting =
+                cause === 'preorder'
+                    ? await paidPreorderOrder([{ quantity: 1, releaseDate: inDays(30) }])
+                    : await paidBackorderOrder({ quantity: 1, shelf: 0, restockDate: inDays(30) });
+            await fulfillmentOrdersOf(waiting.orderId);
+            const productId = 'productId' in waiting ? waiting.productId : waiting.productIds[0];
+            // A letterless id would pass untouched and prove nothing.
+            expect(productId.toUpperCase()).not.toBe(productId);
+            const ask = (id: string) =>
+                api()
+                    .get(`/delivery/fulfillment-orders/${kind}-date-impact`)
+                    .query({ productId: id, [`${kind}Date`]: shopDayOf(inDays(60)) })
+                    .set('Authorization', bearer);
+
+            const stored = await ask(productId);
+            const typed = await ask(productId.toUpperCase());
+
+            expect(stored.status).toBe(200);
+            expect(stored.body).toEqual({ notify: 1 });
+            expect(typed.status).toBe(200);
+            expect(typed.body).toEqual({ notify: 1 });
+        }
+    );
 });

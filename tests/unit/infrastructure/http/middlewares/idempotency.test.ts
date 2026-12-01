@@ -689,6 +689,25 @@ describe('a do-not-retry key whose lease ran out', () => {
         expect(sink.mock.calls[0][0].since.getTime()).toBeLessThan(Date.now() - OLD + 1000);
     });
 
+    it.each([
+        [
+            'an id typed in capitals reaches the sink in its stored spelling',
+            'AB12CD34EF56AB12CD34EF56',
+            'ab12cd34ef56ab12cd34ef56'
+        ],
+        ['a malformed id reaches the sink as sent', 'Subject-ABC', 'Subject-ABC']
+    ])('%s', async (_name, typed, expected) => {
+        await collideWithAbandoned();
+        updateOne.mockReturnValueOnce({ exec: () => Promise.resolve({ modifiedCount: 1 }) });
+        const request = Object.assign(makeRequest('key-1', { a: 1 }), { params: { id: typed } });
+
+        requireKey(request, makeResponseStub(), jest.fn());
+        await flush();
+        await flush();
+
+        expect(sink).toHaveBeenCalledWith(expect.objectContaining({ subjectId: expected }));
+    });
+
     it('stores the unknown, so a later retry replays it instead of taking over again', async () => {
         await collideWithAbandoned();
         updateOne.mockReturnValueOnce({ exec: () => Promise.resolve({ modifiedCount: 1 }) });

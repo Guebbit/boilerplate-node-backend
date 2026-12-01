@@ -7,6 +7,7 @@ import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs, authenticateAsRole } from '@tests/http';
 import { MISSING_ID } from '@tests/ids';
+import { createProduct } from '@modules/products/tests/factories';
 
 setupTestDb();
 
@@ -50,6 +51,21 @@ describe('GET /stats/*', () => {
             .set('Authorization', bearer);
 
         expect(response.status).toBe(404);
+    });
+
+    it('prints the product id of a series in its stored spelling when the path typed it in capitals', async () => {
+        const { bearer } = await authenticateAs('admin');
+        const product = await createProduct();
+        const id = String(product._id);
+        // A letterless id would pass untouched and prove nothing.
+        expect(id.toUpperCase()).not.toBe(id);
+
+        const response = await api()
+            .get(`/stats/products/${id.toUpperCase()}?${PERIOD}`)
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(200);
+        expect(response.body.productId).toBe(id);
     });
 
     it('never lets a shared cache keep a sales figure', async () => {
