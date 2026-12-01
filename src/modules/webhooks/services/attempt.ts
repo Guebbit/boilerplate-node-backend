@@ -27,14 +27,13 @@ import { webhookDeliveryAttemptsTotal, webhookSubscriptionsAutoDisabledTotal } f
 import type { WebhookDeliveryDocument, WebhookSubscriptionDocument } from '../model';
 
 /**
- * Record that a subscription was just auto-disabled and tell the staff who manage webhooks —
- * `notifications` turns the event into a work notice. A no-op when `disable` found nothing to
- * disable (a second exhausted chain finalizing moments later — see `repository.ts#disable`'s own
- * conditional write).
+ * Record that a subscription was just auto-disabled and announce it, so a subscriber may tell the
+ * staff who manage webhooks. A no-op when `disable` found nothing to disable (a second exhausted
+ * chain finalizing moments later — see `repository.ts#disable`'s own conditional write).
  *
  * Deliberately NOT the operator-facing alert (`QueueJobsParked`) — that is Alertmanager's job, for
- * a different audience. The audit entry lands first and regardless of the notice: the notice is
- * the courtesy, the audit trail is the record.
+ * a different audience. The audit entry lands first and regardless of the event: what a subscriber
+ * makes of it is a courtesy, the audit trail is the record.
  */
 const announceAutoDisable = (subscription: WebhookSubscriptionDocument | null): Promise<void> => {
     if (!subscription) return Promise.resolve();

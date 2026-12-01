@@ -26,8 +26,8 @@ channels:
         address: outbox.event_dead
         description: >-
             An outbox row ran out of attempts and was parked as `dead`. A plain in-process emit, not
-            an outbox row: an outbox row about the outbox could itself die and loop. `notifications`
-            tells the administrators.
+            an outbox row: an outbox row about the outbox could itself die and loop. A subscriber may tell
+            the administrators.
         x-transport: in-process
         messages:
             OutboxEventDeadDomainEvent:

@@ -105,8 +105,8 @@ const mailLink = (job: AccountExportJobPayload): Promise<void> => {
 };
 
 /**
- * Move a `building` row to `ready` or `failed` and announce it, as one transaction: `tasks`
- * opens work for a failure and closes it on the next success, so the event exists exactly when
+ * Move a `building` row to `ready` or `failed` and announce it, as one transaction: a subscriber
+ * may open work for a failure and close it on the next success, so the event exists exactly when
  * the move does.
  *
  * @param row - the row this run was filling in
