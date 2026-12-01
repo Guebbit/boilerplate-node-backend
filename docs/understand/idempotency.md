@@ -80,6 +80,24 @@ authenticated account id, or the request's address for a public route with no ac
 (signup, the contact form) — scoping by caller is what stops one person from reading another's
 cached reply merely by guessing or observing their key.
 
+### Which id to send {#which-id}
+
+Send a random id, such as a UUID, and a new one for every new write. A retry sends the same one again.
+
+The memory belongs to the account, not to the API key: everything that signs in as one person, all their sessions and API keys, is one caller.
+Two programs of one person that both send `job-42` collide:
+
+| The second program sends                                                                                                            | It gets                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| the same request (method, path and body), once the first has answered                                                               | the first program's answer, `Idempotent-Replayed: true`; **its own write does not run**          |
+| a different request, once the first has answered                                                                                    | 422 `IDEMPOTENCY_KEY_MISMATCH`, nothing written                                                  |
+| anything while the first is running, or a different request if the first never finished (until the record is taken over or expires) | 409 `IDEMPOTENCY_IN_FLIGHT`, nothing written                                                     |
+| the same request, if the first still has no answer after five minutes                                                               | an ordinary write runs; a do-not-retry write does not and gets 409 `IDEMPOTENCY_OUTCOME_UNKNOWN` |
+
+So two programs that each create the same record under one counter-made id end up with one record, not two. A random id does not collide. Stripe
+and Adyen scope by account and advise random ids too; the IETF draft leaves the scope to the server. What the account scope buys: a retry that
+switches to another API key of the same person still replays, instead of running the write twice.
+
 ## Why Mongo, not Redis
 
 `compose.override.yaml` runs the cache with `--maxmemory-policy allkeys-lru`: under memory

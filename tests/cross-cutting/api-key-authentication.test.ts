@@ -11,8 +11,8 @@
  *
  * 1. A real credential, over the real Express chain, against real routes — allowed where its key
  *    matches, 403 where it does not, 401 on a route whose subject is the caller themselves.
- * 2. That no module mounts BOTH identity guards, so which routes admit a credential stays a
- *    property of the module rather than of the line a route happens to sit on.
+ * 2. That no `routes.ts` mounts BOTH identity guards, so which routes admit a credential stays a
+ *    property of the router file rather than of the line a route happens to sit on.
  *
  * The other half of the mount rule — that no controller behind `isAuthOrCredential` reads
  * `request.authContext` — belongs to `tests/cross-cutting/authenticated-controllers.test.ts`,
@@ -99,7 +99,10 @@ describe('an api key over the real chain', () => {
         expect(response.headers['www-authenticate']).toBe('Bearer error="invalid_token"');
     });
 
-    /** Only an `sk_` key is refused: a stale session bearer still browses as anonymous. */
+    /**
+     * Only an `sk_` key is refused: on a `security: []` operation a stale session bearer still
+     * browses as anonymous.
+     */
     it('still serves a public route to an expired session bearer', async () => {
         const response = await api()
             .get('/account/oauth/not-a-provider')
@@ -157,7 +160,7 @@ describe('the guard split', () => {
         .filter(({ file }) => existsSync(file));
 
     /**
-     * Exactly one identity guard per module. Mounting both is not a compile error and not
+     * Exactly one identity guard per `routes.ts`. Mounting both is not a compile error and not
      * obviously wrong on the page, but it means some routes admit credentials and some do not
      * with nothing saying which — the state this suite exists to prevent.
      */

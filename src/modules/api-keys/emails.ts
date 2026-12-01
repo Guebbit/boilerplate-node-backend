@@ -3,7 +3,8 @@
  * The copy of every email this module sends, resolved into finished strings — same rule as
  * `@modules/account/emails`: language is an argument, the output is finished text, a template
  * only interpolates. Two mails: one to the person who just minted a credential, one when their
- * credentials were revoked because the account may be compromised.
+ * credentials were revoked because the account may be compromised, or a staff member's last
+ * authenticator app was removed.
  */
 
 import type { EmailContent } from '@infrastructure/adapters/mailer';

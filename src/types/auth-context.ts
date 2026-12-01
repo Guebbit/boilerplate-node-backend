@@ -29,9 +29,8 @@ export interface AuthContext {
      * A person may run a shop AND operate the installation — those are different jobs with
      * different keys, and one field could not say which. What stays true is that a REQUEST acts
      * in exactly one scope: `callerForSubject` (`kernel/permissions.ts`) picks the one the key
-     * being checked belongs to, so a bare
-     * key is never answered from the platform role and a `platform.` key is never answered from
-     * the tenant one.
+     * being checked belongs to, so a tenant-scope rule is never
+     * answered from the platform role and a platform-scope rule is never answered from the tenant one.
      *
      * A name is data a deployment may rename; a key is code. Nothing decides anything from these
      * directly — `callerForSubject` (`kernel/permissions.ts`) turns them into keys first.

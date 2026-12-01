@@ -188,6 +188,53 @@ describe('the one-year ceiling', () => {
     });
 });
 
+describe('a past end date', () => {
+    const NOW = new Date('2030-06-15T12:00:00.000Z');
+
+    /** Mints one key ending at `expiresAt`, with the clock frozen at {@link NOW}. */
+    const mintEndingAt = (userId: string, expiresAt: Date) =>
+        mint(
+            {
+                name: 'dead-on-arrival',
+                permissions: ['read:WebhookSubscription'],
+                expiresAt: expiresAt.toISOString()
+            },
+            contextFor(userId)
+        );
+
+    it.each([
+        ['a day ago', new Date(NOW.getTime() - 24 * 3_600_000)],
+        ['exactly now', NOW]
+    ])('refuses %s on the field, with words, and leaves no row, audit or mail', async (_, at) => {
+        const user = await createRealUser('past-date');
+        freezeDate(NOW);
+
+        const result = await mintEndingAt(String(user._id), at);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
+        expect(result.success).toBe(false);
+        if (result.success) throw new Error('unreachable — asserted above');
+        expect(result.status).toBe(422);
+        expect(result.errors[0]).toMatchObject({
+            code: 'VALIDATION_ERROR',
+            message: 'The end date must be in the future.',
+            details: { field: 'expiresAt' }
+        });
+        expect(await findOwnApiKeys(String(user._id))).toHaveLength(0);
+        expect(auditedAs(apiKeysAuditActions.ADMIN_API_KEY_MINTED)).toHaveLength(0);
+        expect(mockOutbox).toHaveLength(0);
+    });
+
+    it('accepts a millisecond after now', async () => {
+        const user = await createRealUser('one-ms-ahead');
+        freezeDate(NOW);
+
+        const result = await mintEndingAt(String(user._id), new Date(NOW.getTime() + 1));
+
+        expect(result.success).toBe(true);
+    });
+});
+
 describe('what a refusal says', () => {
     it('names the permissions that were not the minter’s to grant, in words', async () => {
         const user = await createRealUser('not-mintable');
@@ -201,13 +248,14 @@ describe('what a refusal says', () => {
         if (result.success) throw new Error('unreachable — asserted above');
         expect(result.errors[0]).toMatchObject({
             code: 'VALIDATION_ERROR',
-            message: 'One or more requested permissions are not yours to grant.',
+            message:
+                'One or more requested permissions cannot be given to a key, or are not yours to grant.',
             details: { permissions: ['display:Order'] }
         });
     });
 });
 
-/** Moves a stored key's expiry, since a mint refuses nothing but a date too far ahead. */
+/** Moves a stored key's expiry, since a mint refuses a date that is past or too far ahead. */
 const expireAt = (id: string, expiresAt: Date) =>
     apiKeyRepository.findById(id).then((key) => {
         if (!key) throw new Error('setup failed: key missing');
@@ -325,6 +373,40 @@ describe('minting leaves an audit row and a mail', () => {
         expect(mail?.data.advice).not.toBe('');
         expect(mail?.data.footer).not.toBe('');
     });
+
+    it.each([
+        ['en', 'May 5, 2031 at 00:00 UTC', 'May 5, 2031 at 10:37 UTC'],
+        ['it', '5 maggio 2031 alle ore 00:00 UTC', '5 maggio 2031 alle ore 10:37 UTC']
+    ])(
+        'gives the end of a key as date, time and UTC in %s',
+        async (locale, atMidnight, atTenThirtySeven) => {
+            const user = await createRealUser(`mail-time-${locale}`, locale);
+            freezeDate(new Date('2030-06-15T12:00:00.000Z'));
+            const mintEndingAt = (expiresAt: string) =>
+                mint(
+                    {
+                        name: `ends-${expiresAt}`,
+                        permissions: ['read:WebhookSubscription'],
+                        expiresAt
+                    },
+                    contextFor(String(user._id))
+                );
+
+            await mintEndingAt('2031-05-05T00:00:00.000Z');
+            await mintEndingAt('2031-05-05T10:37:00.000Z');
+            await eventually(
+                () =>
+                    mockOutbox.filter(({ template }) => template === 'api-keys.minted').length === 2
+            );
+
+            const bodies = mockOutbox
+                .filter(({ template }) => template === 'api-keys.minted')
+                .map(({ data }) => String(data.body));
+            expect(bodies).toHaveLength(2);
+            expect(bodies.some((body) => body.includes(atMidnight))).toBe(true);
+            expect(bodies.some((body) => body.includes(atTenThirtySeven))).toBe(true);
+        }
+    );
 
     it('still mints when the minter cannot be looked up, and says so in the log', async () => {
         const user = await createRealUser('lookup-fails');

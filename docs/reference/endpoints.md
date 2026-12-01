@@ -164,7 +164,7 @@ Subscription CRUD (`/webhooks/subscriptions`, including secret rotation), the de
 
 > The domain behind these routes: [`api-keys`](../modules/api-keys.md) · routes and middleware: `src/modules/api-keys/routes.ts`
 
-Mint, list and revoke machine credentials (`/api-keys`), each behind `read:ApiKey`, `create:ApiKey` or `delete:ApiKey`. Only a digest of the token is stored.
+Mint, list, read one and revoke machine credentials (`/api-keys`), each behind `read:ApiKey`, `create:ApiKey` or `delete:ApiKey`. Only a digest of the token is stored.
 
 ## Audit
 

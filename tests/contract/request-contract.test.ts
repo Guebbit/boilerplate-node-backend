@@ -510,7 +510,13 @@ const FIELD_OVERRIDES: Record<string, Record<string, FieldOverride>> = {
          */
         loginTwoFactor: { challenge: () => randomUUID() }
     }),
-    ...ownedBy('api-keys', { createApiKey: { permissions: () => ['read:User'] } }),
+    // The generated end date is a constant in the past; a mint refuses that, so the legal body ends a week out.
+    ...ownedBy('api-keys', {
+        createApiKey: {
+            permissions: () => ['read:User'],
+            expiresAt: () => new Date(Date.now() + 7 * 86_400_000).toISOString()
+        }
+    }),
     // An event name is legal only if the catalogue lists it, which the schema cannot say: `*` always is.
     ...ownedBy('webhooks', {
         createWebhookSubscription: { eventTypes: () => ['*'] },

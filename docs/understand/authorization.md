@@ -76,7 +76,7 @@ flowchart LR
     M["membership<br/>0 or 1 staff role"] --> R["staff role sets"]
     A --> U["effective rules"]
     R --> U
-    K["API key"] -. "guest rules only" .-> U
+    K["API key"] -. "guest rules + its minted rules" .-> U
 ```
 
 So a staff role lists only the staff sets it adds, and the audience roles in

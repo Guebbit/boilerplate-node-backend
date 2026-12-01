@@ -1,9 +1,8 @@
 /**
  * @module
- * The `/api-keys` router. Every route sits behind an `apikeys.*` key — read to list or read one,
- * create to mint, delete to revoke — and every
- * route is reached with a human session — the credentials THIS module mints are presented to
- * OTHER routes, never to these.
+ * The `/api-keys` router. Every route sits behind an `<action>:ApiKey` rule — read to list or read
+ * one, create to mint, delete to revoke — and every route is reached with a human session — the
+ * credentials THIS module mints are presented to OTHER routes, never to these.
  */
 
 import { Router } from 'express';

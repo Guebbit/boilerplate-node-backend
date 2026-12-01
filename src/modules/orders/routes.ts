@@ -59,7 +59,8 @@ export const router = Router();
  * the customer's own view and narrow their reads through `orderService.callerScope(authContext)`.
  * A credential reaching those resolves to no `authContext` and would silently widen the scope
  * from "my orders" to whatever the fallback is — exactly the bug the split guard exists to make
- * impossible. Opening this module up means splitting the router first.
+ * impossible. The purchase holds already are their own router (`purchase-hold-routes.ts`), and
+ * that one admits a key.
  */
 router.use(getAuth, isAuth);
 

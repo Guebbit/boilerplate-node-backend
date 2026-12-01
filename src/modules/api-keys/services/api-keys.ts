@@ -2,7 +2,7 @@
  * @module
  * Credential CRUD: list, mint (validates the subset, mints, audits), revoke (soft, audits).
  * Tenant-scoped throughout — every read and write narrows to `context.caller.tenantId`, which any
- * `apikeys.*` caller always carries (every key in the family is `scope: tenant` in
+ * `<action>:ApiKey` caller always carries (every `ApiKey` rule is `scope: tenant` in
  * `shared/authorization-keys.generated.yaml`, and `Caller.tenantId` is null only in platform scope).
  */
 
@@ -91,16 +91,20 @@ const notifyMinted = (minterId: string, apiKey: ApiKeyDocument): void => {
             if (!minter) return;
             const locale = minter.locale ?? getDefaultLocale();
             /**
-             * Intl: a long, locale-aware date, so the mail reads the way the recipient's own does.
+             * Intl: a long date and time in the reader's language, UTC named: a key ends at a minute,
+             * so a day alone reads as later than the real end. `h23`: midnight is 00:00.
              * https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat
              * Naming the zone: a core module knows no shop zone, and a date
-             * with no zone reads as the server's. Naming UTC is what makes the day unambiguous.
+             * with no zone reads as the server's. Naming UTC is what makes the moment unambiguous.
              */
             const expires = new Intl.DateTimeFormat(locale, {
                 // Field by field: `dateStyle` refuses a `timeZoneName`.
                 year: 'numeric',
                 month: 'long',
                 day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hourCycle: 'h23',
                 timeZone: 'UTC',
                 timeZoneName: 'short'
             }).format(apiKey.expiresAt);
@@ -216,15 +220,23 @@ export const get = (
  * (`services/resolver.ts`), so a minter demoted after the fact cannot leave a
  * key behind that still reaches further than they now can.
  *
- * @returns a 422 naming the offending keys when `permissions` asks for anything the minter
- *   doesn't hold, or isn't a declared tenant key at all
+ * @returns a 422 on `expiresAt` when it is not in the future or is more than a year ahead, and a
+ *   422 naming the offending keys when `permissions` asks for anything the minter doesn't hold,
+ *   isn't a declared tenant key at all, or is one a key cannot use
  */
 export const mint = (
     body: CreateApiKeyRequest,
     context: TenantCallerContext
 ): Promise<ResponseSuccess<ApiKeyCreated> | ResponseReject> => {
+    const now = new Date();
+    const expiresAt = new Date(body.expiresAt);
+    // A past end date mints a credential that is dead on arrival: refused, not stored.
+    if (expiresAt <= now)
+        return Promise.resolve(
+            generateReject(422, [fieldError('expiresAt', t('api-keys.expiry-past'))])
+        );
     // A credential that never expires is one that is never rotated: bounded at mint, not at use.
-    if (new Date(body.expiresAt) > latestExpiry())
+    if (expiresAt > latestExpiry(now))
         return Promise.resolve(
             generateReject(422, [fieldError('expiresAt', t('api-keys.expiry-too-far'))])
         );
@@ -257,7 +269,7 @@ export const mint = (
              * reached, so `id` is never the stranger case `Caller` otherwise allows for.
              */
             createdByUserId: context.caller.id!,
-            expiresAt: new Date(body.expiresAt)
+            expiresAt
         })
         .then((apiKey) => {
             notifyMinted(context.caller.id!, apiKey);
@@ -347,8 +359,9 @@ const notifyRevoked = (
 
 /**
  * Revoke every live credential a person minted — what `account` asks for when their sessions are
- * ended wholesale (logout everywhere, a password reset, an email change undone): each means "I may be compromised", and a
- * key outlives every session. Audited as the system's act, then the owner is mailed the list.
+ * ended wholesale (logout everywhere, a password reset, an email change undone: each means "I may
+ * be compromised"), or when a staff member's last authenticator app is removed. A key outlives
+ * every session. Audited as the system's act, then the owner is mailed the list.
  * A person with nothing live gets neither.
  *
  * @param userId - the minter

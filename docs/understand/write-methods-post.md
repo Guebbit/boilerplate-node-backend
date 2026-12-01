@@ -212,7 +212,7 @@ the same language, the same `translations` and stock counters for the same grant
 ### Retrying a POST
 
 A POST is not idempotent: sent twice, it may create twice. Every POST or PATCH whose repeat would
-write again accepts an optional `Idempotency-Key`. Where a repeat would move money or stock twice (the do-not-retry class) the key is
+write again accepts an optional `Idempotency-Key`. Send a random one: [Which id to send](idempotency.md#which-id). Where a repeat would move money or stock twice (the do-not-retry class) the key is
 required (400 without it), and a key whose first attempt never reported an outcome answers a stored
 409 `IDEMPOTENCY_OUTCOME_UNKNOWN` instead of running again. See
 [Do-not-retry operations](idempotency.md#do-not-retry-operations). A deliberate second click is a new intent with a new key, and acts
