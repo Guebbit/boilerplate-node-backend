@@ -79,6 +79,29 @@ describe('GET /audit', () => {
         expect(stranger.body.items).toHaveLength(0);
     });
 
+    it('compares an action as written, in the page and the total', async () => {
+        const { user, bearer } = await authenticateInRole('admin');
+        await auditLogRepository.create({
+            actorUserId: String(user._id),
+            actorRole: 'user',
+            actorScope: 'tenant',
+            action: 'admin.user.banned',
+            outcome: 'success',
+            timestamp: new Date(),
+            level: 'info'
+        });
+
+        const control = await api()
+            .get('/audit?action=admin.user.banned')
+            .set('Authorization', bearer);
+        const capitals = await api()
+            .get('/audit?action=ADMIN.USER.BANNED')
+            .set('Authorization', bearer);
+
+        expect([control.body.items.length, control.body.meta.totalItems]).toEqual([1, 1]);
+        expect([capitals.body.items.length, capitals.body.meta.totalItems]).toEqual([0, 0]);
+    });
+
     it('answers only the rows one API key made when filtered by `credential`', async () => {
         const { user, bearer } = await authenticateInRole('admin');
         const entry = {

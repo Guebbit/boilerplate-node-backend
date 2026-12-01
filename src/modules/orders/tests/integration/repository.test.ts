@@ -16,6 +16,27 @@ import { DEFAULT_SORT } from '@infrastructure/persistence/search';
 
 setupTestDb();
 
+/** One order stored as `n-a`; `N-A` is the wrong case for it. */
+const storeOrder = async () => {
+    const user = await createUser();
+    const product = await createProduct();
+    await createOrder(user, [toOrderItem(product, 1)], { orderNumber: 'n-a' });
+};
+
+/** What `search` finds for the wrong-case number under a sort: [rows, total]. */
+const searched = (sort: string[]) =>
+    orderRepository
+        .search({ orderNumber: 'N-A', sort }, {})
+        .then(({ items, meta }) => [items.length, meta.totalItems]);
+
+/** The export's count and the rows its stream yields, for the same filter. */
+const exported = async (sort: string[]) => {
+    const filters = { orderNumber: 'N-A', sort };
+    let streamed = 0;
+    for await (const _row of orderRepository.streamMatching(filters)) streamed += 1;
+    return [await orderRepository.countMatching(filters), streamed];
+};
+
 describe('orderRepository', () => {
     describe('create', () => {
         it('inserts an order and returns the Mongoose document', async () => {
@@ -159,6 +180,37 @@ describe('orderRepository', () => {
 
             // 5 total, skip 3 → 2 remaining
             expect(page2).toHaveLength(2);
+        });
+    });
+
+    /**
+     * A text filter matched whole (`orderNumber`) follows the list's order: case-blind when the
+     * list is sorted by text (`email`), as written under any other order. The page, the total and
+     * the export's own count and stream must all say the same.
+     */
+    describe('a whole-match text filter under a sort', () => {
+        it('is case-blind in the page and the total under an email sort', async () => {
+            await storeOrder();
+
+            expect(await searched(['email'])).toEqual([1, 1]);
+        });
+
+        it('is exact in the page and the total under a status sort', async () => {
+            await storeOrder();
+
+            expect(await searched(['status'])).toEqual([0, 0]);
+        });
+
+        it('counts what the export streams, case-blind under an email sort', async () => {
+            await storeOrder();
+
+            expect(await exported(['email'])).toEqual([1, 1]);
+        });
+
+        it('counts what the export streams, exact under a date sort', async () => {
+            await storeOrder();
+
+            expect(await exported(['-createdAt'])).toEqual([0, 0]);
         });
     });
 

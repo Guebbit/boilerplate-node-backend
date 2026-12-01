@@ -90,6 +90,12 @@ const idsOf = (filters: Parameters<typeof paymentService.listPayments>[0]): Prom
         .listPayments(filters, asAdmin())
         .then(({ items }) => items.map((item) => item.id));
 
+/** The rows on the first page of a staff list and its total: [rows, total]. */
+const listed = (filters: Parameters<typeof paymentService.listPayments>[0]) =>
+    paymentService
+        .listPayments(filters, asAdmin())
+        .then(({ items, meta }) => [items.length, meta.totalItems]);
+
 /** A payment whose one refund failed `hoursAgo` hours ago — a stale-refund problem. */
 const staleRefund = (hoursAgo: number) =>
     seedPayment({
@@ -231,6 +237,13 @@ describe('listPayments filters and sort', () => {
             String(card.payment._id)
         ]);
         expect(await idsOf({ reference: 'RCPT-9' })).toEqual([String(cash.payment._id)]);
+    });
+
+    it('compares a reference as written, in the page and the total, whatever the sort', async () => {
+        await seedPayment({ method: 'cash', provider: 'manual', reference: 'RCPT-9' });
+        expect(await listed({ reference: 'rcpt-9', sort: ['-createdAt'] })).toEqual([0, 0]);
+        expect(await listed({ reference: 'rcpt-9' })).toEqual([0, 0]);
+        expect(await listed({ reference: 'RCPT-9', sort: ['-createdAt'] })).toEqual([1, 1]);
     });
 
     it('narrows by creation date and by the date offline money arrived', async () => {

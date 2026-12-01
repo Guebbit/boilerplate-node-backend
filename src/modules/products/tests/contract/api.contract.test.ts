@@ -264,33 +264,40 @@ describe('sort — GET /products?sort= and POST /products/search { sort }', () =
         await createProduct({ title: 'banana', price: '5.00' });
         await createProduct({ title: 'Apple', price: '9.00' });
         await createProduct({ title: 'cherry', price: '5.00' });
+        // Capitalised and between 'banana' and 'cherry': binary order would file it before 'banana'.
+        await createProduct({ title: 'Blueberry', price: '7.00' });
     });
 
     it('orders by one field, descending with a "-" prefix', async () => {
         const up = await api().get('/products?sort=price,title');
         const down = await api().get('/products?sort=-price');
 
-        expect(titlesOf(up)).toEqual(['banana', 'cherry', 'Apple']);
+        expect(titlesOf(up)).toEqual(['banana', 'cherry', 'Blueberry', 'Apple']);
         expect(titlesOf(down)[0]).toBe('Apple');
     });
 
     it('sorts text case-insensitively, so "Apple" files before "banana"', async () => {
         const response = await api().get('/products?sort=title');
 
-        expect(titlesOf(response)).toEqual(['Apple', 'banana', 'cherry']);
+        expect(titlesOf(response)).toEqual(['Apple', 'banana', 'Blueberry', 'cherry']);
     });
 
     it('ranks earlier entries first', async () => {
         const response = await api().get('/products?sort=-price,-title');
 
-        expect(titlesOf(response)).toEqual(['Apple', 'cherry', 'banana']);
+        expect(titlesOf(response)).toEqual(['Apple', 'Blueberry', 'cherry', 'banana']);
     });
 
     it('sorts the whole result, not the page held: page 2 continues page 1', async () => {
         const first = await api().get('/products?sort=title&pageSize=2&page=1');
         const second = await api().get('/products?sort=title&pageSize=2&page=2');
 
-        expect([...titlesOf(first), ...titlesOf(second)]).toEqual(['Apple', 'banana', 'cherry']);
+        expect([...titlesOf(first), ...titlesOf(second)]).toEqual([
+            'Apple',
+            'banana',
+            'Blueberry',
+            'cherry'
+        ]);
     });
 
     it('accepts the same field in the search body, as an array', async () => {
@@ -299,13 +306,13 @@ describe('sort — GET /products?sort= and POST /products/search { sort }', () =
             .send({ sort: ['-title'] });
 
         expect(response.status).toBe(200);
-        expect(titlesOf(response)).toEqual(['cherry', 'banana', 'Apple']);
+        expect(titlesOf(response)).toEqual(['cherry', 'Blueberry', 'banana', 'Apple']);
     });
 
     it('accepts a repeated key as well as the CSV', async () => {
         const response = await api().get('/products?sort=price&sort=title');
 
-        expect(titlesOf(response)).toEqual(['banana', 'cherry', 'Apple']);
+        expect(titlesOf(response)).toEqual(['banana', 'cherry', 'Blueberry', 'Apple']);
     });
 
     it('treats a blank sort as absent, and keeps the newest-first default', async () => {

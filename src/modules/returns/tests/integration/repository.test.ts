@@ -38,6 +38,12 @@ const orderWithWriter = async () => {
     return { orderId: String(order._id), write };
 };
 
+/** The rows a `reason` filter finds under a status sort, and the total: [rows, total]. */
+const found = (reason: string) =>
+    returnRepository
+        .search({ reason, sort: ['status'] }, {})
+        .then(({ items, meta }) => [items.length, meta.totalItems]);
+
 describe('reading returns by order', () => {
     it('lists one order’s returns oldest first, whatever order they were written in', async () => {
         const { orderId, write } = await orderWithWriter();
@@ -58,6 +64,14 @@ describe('reading returns by order', () => {
         const listed = await returnRepository.findByOrderIds([orderId]);
 
         expect(listed.map(({ reason }) => reason)).toEqual(['other', 'defective']);
+    });
+
+    it('compares a whole-match filter as written in the page and the total, under a status sort', async () => {
+        const { write } = await orderWithWriter();
+        await write('defective');
+
+        expect(await found('defective')).toEqual([1, 1]);
+        expect(await found('DEFECTIVE')).toEqual([0, 0]);
     });
 
     it('sees, inside a transaction, a return that transaction has written and not yet committed', async () => {

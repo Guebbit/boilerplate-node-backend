@@ -54,8 +54,9 @@ import {
     normalizePagination,
     buildPaginatedMeta,
     DEFAULT_SORT,
-    SORT_COLLATION,
+    sortCollation,
     sortOf,
+    type SORT_COLLATION,
     type PaginatedMeta,
     type PaginationResult
 } from '@infrastructure/persistence/search';
@@ -126,7 +127,7 @@ const aggregate = <T = OrderDocument>(
     collation?: typeof SORT_COLLATION
 ): Promise<T[]> => {
     const run = orderModel.aggregate<T>(pipeline);
-    // Aggregate#collation: string comparison rules for the `$sort`.
+    // Aggregate#collation: string comparison rules for the `$sort` and the `$match`.
     return (collation ? run.collation(collation) : run).exec();
 };
 
@@ -183,21 +184,23 @@ const search = async (
      */
     const chosen = sortOf(filters, ORDER_SORTABLE);
     const basePipeline: PipelineStage[] = [{ $match: match }, { $sort: chosen ?? DEFAULT_SORT }];
+    const collation = sortCollation(orderModel.schema, chosen);
 
-    return aggregate<{ totalItems?: number }>([...basePipeline, { $count: 'totalItems' }]).then(
-        (countResults) => {
-            const totalItems = countResults.at(0)?.totalItems ?? 0;
+    return aggregate<{ totalItems?: number }>(
+        [...basePipeline, { $count: 'totalItems' }],
+        collation
+    ).then((countResults) => {
+        const totalItems = countResults.at(0)?.totalItems ?? 0;
 
-            // Aggregate#collation via the options tail: same text ordering as the other lists.
-            return aggregate(
-                [...basePipeline, { $skip: pagination.skip }, { $limit: pagination.pageSize }],
-                chosen ? SORT_COLLATION : undefined
-            ).then((items) => ({
-                items: base.normalize(items),
-                meta: buildPaginatedMeta(pagination, totalItems)
-            }));
-        }
-    );
+        // Aggregate#collation via the options tail: the same rule for the count and the page.
+        return aggregate(
+            [...basePipeline, { $skip: pagination.skip }, { $limit: pagination.pageSize }],
+            collation
+        ).then((items) => ({
+            items: base.normalize(items),
+            meta: buildPaginatedMeta(pagination, totalItems)
+        }));
+    });
 };
 
 /**
@@ -211,10 +214,10 @@ const countMatching = (
     filters: object = {},
     scope: Record<string, unknown> = {}
 ): Promise<number> =>
-    aggregate<{ totalItems?: number }>([
-        { $match: withScope(withProjectionFilters(filters), scope) },
-        { $count: 'totalItems' }
-    ]).then((counted) => counted.at(0)?.totalItems ?? 0);
+    aggregate<{ totalItems?: number }>(
+        [{ $match: withScope(withProjectionFilters(filters), scope) }, { $count: 'totalItems' }],
+        sortCollation(orderModel.schema, sortOf(filters, ORDER_SORTABLE))
+    ).then((counted) => counted.at(0)?.totalItems ?? 0);
 
 /**
  * Every order a filter and a scope match, in the list's own order, read through a cursor so a large
@@ -229,6 +232,7 @@ async function* streamMatching(
     scope: Record<string, unknown> = {}
 ): AsyncGenerator<Order> {
     const chosen = sortOf(filters, ORDER_SORTABLE);
+    const collation = sortCollation(orderModel.schema, chosen);
     const run = orderModel.aggregate<OrderDocument>([
         { $match: withScope(withProjectionFilters(filters), scope) },
         { $sort: chosen ?? DEFAULT_SORT }
@@ -237,7 +241,7 @@ async function* streamMatching(
      * Aggregate#cursor: a server-side cursor; `batchSize` is how many documents each round trip
      * brings. https://mongoosejs.com/docs/api/aggregate.html#Aggregate.prototype.cursor()
      */
-    const cursor = (chosen ? run.collation(SORT_COLLATION) : run).cursor({ batchSize: 500 });
+    const cursor = (collation ? run.collation(collation) : run).cursor({ batchSize: 500 });
     for await (const document of cursor) yield* base.normalize([document]);
 }
 

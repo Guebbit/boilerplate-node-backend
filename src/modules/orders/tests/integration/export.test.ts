@@ -164,4 +164,20 @@ describe('the audit row', () => {
         );
         expect(JSON.stringify(audit.mock.calls)).not.toContain('private@example.com');
     });
+
+    it('counts under a text sort the lines the file holds', async () => {
+        await orderOf('first@example.com');
+        await orderOf('second@example.com');
+        const audit = observePort(auditPort.emitAuditEvent);
+
+        const file = await csvOf(
+            await orderService.openOrderExport({ sort: ['email'] }, asAdmin(), staff)
+        );
+
+        const [, ...lines] = file.trim().split('\n');
+        expect(lines).toHaveLength(2);
+        expect(audit).toHaveBeenCalledWith(
+            expect.objectContaining({ metadata: expect.objectContaining({ rowCount: 2 }) })
+        );
+    });
 });

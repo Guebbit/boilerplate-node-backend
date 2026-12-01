@@ -182,12 +182,13 @@ describe('auditLogRepository', () => {
                 }
             );
 
-            it('does not lower-case text that is not an id: the count keeps its case', async () => {
+            it('does not lower-case text that is not an id: the page and the count keep its case', async () => {
                 const own = await search({ target: 'target-9' });
                 const other = await search({ target: 'Target-9' });
 
                 expect(own.meta.totalItems).toBe(1);
                 expect(other.meta.totalItems).toBe(0);
+                expect(other.items).toEqual([]);
             });
         });
 

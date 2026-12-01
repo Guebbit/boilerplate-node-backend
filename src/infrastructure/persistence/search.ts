@@ -206,11 +206,46 @@ export const withTiebreaker = (sort: Record<string, 1 | -1>): Record<string, 1 |
     '_id' in sort ? sort : { ...sort, _id: -1 };
 
 /**
- * Case-insensitive, accent-tolerant ordering for a caller-chosen sort: without it "apple" files
- * after "Zebra", which no shopper expects from a Title column.
+ * Case-insensitive ordering: without it "apple" files after "Zebra", which no shopper expects
+ * from a Title column. Strength 2 ignores case only: `é` sorts beside `e` and is still another
+ * letter.
  * https://www.mongodb.com/docs/manual/reference/collation/
  */
 export const SORT_COLLATION = { locale: 'en', strength: 2 } as const;
+
+/**
+ * The one method of a Mongoose `Schema` {@link sortCollation} reads. It may answer `undefined`
+ * for a path the schema lacks, whatever Mongoose's own typing says.
+ */
+export interface SortSchema {
+    /** The schema type behind a path: its kind, and the closed set of values when it has one. */
+    path: (name: string) => { instance: string; options: { enum?: unknown } } | undefined;
+}
+
+/**
+ * The collation a list uses, for its page AND its count: {@link SORT_COLLATION} when some sorted
+ * path is free text, else none.
+ *
+ * A collation applies to the whole query, so it loosens the filters too. It is used only where
+ * text order is visible; a list sorted by a date, a number or an enum keeps its filters exact.
+ *
+ * @param schema - the collection's schema, to tell a free text path from the rest
+ * @param sort - the sort the list runs, or `undefined` for none
+ * @returns the rule, or `undefined` when no sorted path is free text
+ */
+export const sortCollation = (
+    schema: SortSchema,
+    sort: Record<string, 1 | -1> | undefined
+): typeof SORT_COLLATION | undefined => {
+    if (!sort) return undefined;
+    // An enum column needs no rule: every enum value sorted here is lower case,
+    // so binary and `en` order it alike.
+    const isFreeText = (path: string): boolean => {
+        const type = schema.path(path);
+        return type?.instance === 'String' && type.options.enum === undefined;
+    };
+    return Object.keys(sort).some((path) => isFreeText(path)) ? SORT_COLLATION : undefined;
+};
 
 /**
  * Turn sort tokens into a Mongo sort, through a per-collection whitelist.

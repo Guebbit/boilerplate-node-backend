@@ -20,8 +20,9 @@ import {
     toSearchPattern,
     DEFAULT_SORT,
     withTiebreaker,
-    SORT_COLLATION,
+    sortCollation,
     sortOf,
+    type SORT_COLLATION,
     type PaginatedMeta
 } from './search';
 import { checkedDelete, fencedSave, type DeleteOutcome } from './versioning';
@@ -55,8 +56,10 @@ const FIND_ALL_LIMIT = 1000;
 export interface FindAllOptions {
     /** Sort order, per Mongo query syntax. */
     sort?: Record<string, 1 | -1>;
-    /** Apply {@link SORT_COLLATION}: set for a caller-chosen sort, where text order is visible. */
-    collated?: boolean;
+    /**
+     * String comparison rules for the whole query, filters included; from {@link sortCollation}.
+     */
+    collation?: typeof SORT_COLLATION;
     /** Documents to skip before the page starts. */
     skip?: number;
     /** How many documents at most. Defaults to {@link FIND_ALL_LIMIT}. */
@@ -449,19 +452,15 @@ export function createRepository<TDocument extends Document, TWire>(
          * makes which documents a page contains undefined. A caller's own sort is closed with
          * `_id` below, so no caller has to remember to.
          */
-        {
-            sort = DEFAULT_SORT,
-            collated = false,
-            skip = 0,
-            limit = FIND_ALL_LIMIT
-        }: FindAllOptions = {}
+        { sort = DEFAULT_SORT, collation, skip = 0, limit = FIND_ALL_LIMIT }: FindAllOptions = {}
     ): Promise<Lean<TDocument>[]> => {
         const query = mongooseModel.find({ ...where }).lean<Lean<TDocument>[]>();
         /**
-         * Query#collation: string comparison rules for the sort; the default binary order stays
-         * for every read that did not ask for one.
+         * Query#collation: string comparison rules for the whole query, filters too, so the count
+         * beside it must get the same; the default binary rules stay for every read that did not
+         * ask for one.
          */
-        if (collated) query.collation(SORT_COLLATION);
+        if (collation) query.collation(collation);
         return query.sort(withTiebreaker(sort)).skip(skip).limit(limit).exec();
     };
 
@@ -545,10 +544,19 @@ export function createRepository<TDocument extends Document, TWire>(
          */
         const where = withScope(buildWhere(filters, searchable), scope) as QueryFilter<TDocument>;
 
-        return count(where).then((totalItems) =>
+        const collation = sortCollation(mongooseModel.schema, chosen);
+        /**
+         * Model.countDocuments with `{ collation }`: the driver's option, the same rule as the
+         * page, so a list and its total never read a filter two ways. The public `count` has none.
+         */
+        const total = collation
+            ? mongooseModel.countDocuments(where, { collation }).exec()
+            : count(where);
+
+        return total.then((totalItems) =>
             findAll(where, {
                 sort: chosen ?? DEFAULT_SORT,
-                collated: chosen !== undefined,
+                collation,
                 skip: pagination.skip,
                 limit: pagination.pageSize
             }).then((items) => ({

@@ -5,7 +5,14 @@
  *
  * @see docs/reference/sorting.md#the-rule
  */
-import { resolveSort, sortOf, withTiebreaker } from '@infrastructure/persistence/search';
+import { Schema } from 'mongoose';
+import {
+    resolveSort,
+    sortCollation,
+    SORT_COLLATION,
+    sortOf,
+    withTiebreaker
+} from '@infrastructure/persistence/search';
 
 /** The sortable fields and the columns they map to. */
 const sortable = { price: 'price', title: 'titleColumn', createdAt: 'createdAt' };
@@ -78,5 +85,41 @@ describe('sortOf', () => {
 
     it('answers undefined when the bag carries no sort', () => {
         expect(sortOf({ title: 'x' }, sortable)).toBeUndefined();
+    });
+});
+
+/** A real schema: one free text path, one enum text path, a date, a number, and Mongoose's own `_id`. */
+const schema = new Schema({
+    name: String,
+    kind: { type: String, enum: ['a', 'b'] },
+    at: Date,
+    amount: Number
+});
+
+describe('sortCollation', () => {
+    it('answers the rule when a sorted path is free text', () => {
+        expect(sortCollation(schema, { name: 1, _id: -1 })).toBe(SORT_COLLATION);
+    });
+
+    it('answers nothing when the only text path is an enum', () => {
+        expect(sortCollation(schema, { kind: 1, _id: -1 })).toBeUndefined();
+    });
+
+    it('answers nothing for a date, a number or the id alone', () => {
+        expect(sortCollation(schema, { at: -1, _id: -1 })).toBeUndefined();
+        expect(sortCollation(schema, { amount: 1, _id: -1 })).toBeUndefined();
+        expect(sortCollation(schema, { _id: -1 })).toBeUndefined();
+    });
+
+    it('reads every sorted path, not the first: an enum first then text still answers', () => {
+        expect(sortCollation(schema, { kind: 1, name: 1, _id: -1 })).toBe(SORT_COLLATION);
+    });
+
+    it('answers nothing for a path the schema lacks', () => {
+        expect(sortCollation(schema, { ghost: 1, _id: -1 })).toBeUndefined();
+    });
+
+    it('answers nothing without a sort, whatever the schema', () => {
+        expect(sortCollation({ path: () => undefined }, undefined)).toBeUndefined();
     });
 });

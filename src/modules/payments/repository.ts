@@ -36,7 +36,6 @@ import {
     buildPaginatedMeta,
     DEFAULT_SORT,
     normalizePagination,
-    SORT_COLLATION,
     sortOf,
     type PaginatedMeta
 } from '@infrastructure/persistence/search';
@@ -1016,13 +1015,12 @@ export const paymentRepository: Repository<PaymentDocument, PaymentWire> & {
          * Hydrated, not lean: the presenter serializes a document the one way everywhere, and the
          * provider ids it adds for staff are read off the document, not off a mutated lean row.
          */
-        const query = paymentModel
+        const items = await paymentModel
             .find(where)
             .sort(chosen ?? DEFAULT_SORT)
             .skip(pagination.skip)
-            .limit(pagination.pageSize);
-        // Query#collation: text order for a caller-chosen sort, as every other list.
-        const items = await (chosen ? query.collation(SORT_COLLATION) : query).exec();
+            .limit(pagination.pageSize)
+            .exec();
         return { items, meta: buildPaginatedMeta(pagination, totalItems) };
     },
 
