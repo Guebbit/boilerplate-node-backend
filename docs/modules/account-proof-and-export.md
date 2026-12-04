@@ -149,6 +149,7 @@ account, ends its sessions (revocation cause `deletion-scheduled`), mails a rest
 `202 {requestedAt, purgeAt}`. `purgeAt` is `min(requestedAt + NODE_ACCOUNT_DELETION_GRACE_DAYS,
 one calendar month later)`: the reasoning, the GDPR clock and the table of what a locked account
 loses are in [the retention page](../understand/data-retention.md#self-deletion-a-grace-under-one-month).
+The mail names the date, the time and UTC (`purgeAt` is usually not midnight); the screens print the reader's own time with its zone.
 
 | Way back        | Route                                        | Proof                                                               |
 | --------------- | -------------------------------------------- | ------------------------------------------------------------------- |

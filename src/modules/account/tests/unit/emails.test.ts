@@ -209,6 +209,23 @@ describe('account emails — the copy', () => {
     });
 });
 
+describe('account emails — the scheduled-deletion moment', () => {
+    it("names the date, the time and UTC in the reader's language", () => {
+        expect(scheduledWithDate('en', NAME, TOKEN).data.intro).toMatch(
+            /November 5, 2026 at 00:00 UTC/
+        );
+        expect(scheduledWithDate('it', NAME, TOKEN).data.intro).toMatch(
+            /5 novembre 2026 alle ore 00:00 UTC/
+        );
+    });
+
+    it('prints the time of day when the erasure is not at midnight', () => {
+        const mail = deletionScheduledEmail('en', NAME, TOKEN, new Date('2026-11-05T10:37:00Z'));
+
+        expect(mail.data.intro).toMatch(/November 5, 2026 at 10:37 UTC/);
+    });
+});
+
 describe('account emails — the data export link', () => {
     it('renders its own template', () => {
         expect(exportReadyEmail('en', NAME, 7).template).toBe('account.export-ready');
