@@ -25,15 +25,20 @@ import {
     type ResponseReject,
     type ResponseSuccess
 } from '@infrastructure/http/response';
-import { t } from '@infrastructure/i18n';
-import { applyTranslations, removeTranslations } from '@kernel/translation';
+import { getCurrentLocale, localeCandidatesFor, t } from '@infrastructure/i18n';
+import {
+    applyTranslations,
+    previewDraftTag,
+    removeTranslations,
+    searchTranslatedEntityIds
+} from '@kernel/translation';
 import { recordAudit } from '@infrastructure/observability/audit';
 import { auditChanges } from '@infrastructure/observability/audit-changes';
 import { imageStore } from '@infrastructure/adapters/image-store';
-import { toObjectId } from '@infrastructure/persistence/create-repository';
+import { toObjectId, withScope } from '@infrastructure/persistence/create-repository';
 import { rearmPrecondition } from '@infrastructure/persistence/versioning';
 import { withTransaction } from '@infrastructure/runtime/database';
-import type { PaginatedMeta } from '@infrastructure/persistence/search';
+import { toSearchPattern, type PaginatedMeta } from '@infrastructure/persistence/search';
 import { accessibleFilterFor } from '@kernel/access/query';
 import { notesAuditActions } from '../audit';
 import { noteCreatedTotal } from '../metrics';
@@ -141,7 +146,8 @@ export const getById = (id: string, context: CallerContext): Promise<Note | null
         .then(translatedOne);
 
 /**
- * Search the notes the caller may read, paginated.
+ * Search the notes the caller may read, paginated. `text` also finds a note by its title in the
+ * caller's language; a note with no such row is found by its own columns.
  *
  * @param filters - the validated query; `page`/`pageSize` may still be strings off a query string
  * @param context - the caller
@@ -152,20 +158,48 @@ export const search = (
         pageSize?: string | number;
     },
     context: CallerContext
-): Promise<{ items: Note[]; meta: PaginatedMeta }> =>
+): Promise<{ items: Note[]; meta: PaginatedMeta }> => {
+    const { text, ...rest } = filters;
+    const pattern = toSearchPattern(text);
     // `status` rides as a scope, not a search field: a closed enum has no free-text spelling.
-    noteRepository
-        .search(filters, {
-            ...scopeOf(context, 'read'),
-            ...(filters.status ? { status: filters.status } : {})
-        })
-        .then(({ items, meta }) => {
-            const actionsFor = actionsForRows(context);
-            return applyTranslations(
-                'note',
-                items.map((row) => presentNoteRow(row, actionsFor(row)))
-            ).then((translated) => ({ items: translated, meta }));
-        });
+    const visible = withScope(
+        filters.status ? { status: filters.status } : {},
+        scopeOf(context, 'read')
+    );
+
+    const found =
+        pattern === undefined
+            ? noteRepository.search(rest, visible)
+            : searchTranslatedEntityIds(
+                  'note',
+                  ['title'],
+                  pattern,
+                  localeCandidatesFor(getCurrentLocale()),
+                  previewDraftTag()
+              ).then((ids) =>
+                  // The `$or` sits beside the scope, never in it: a translated match opens no note the scope hides.
+                  noteRepository.search(
+                      rest,
+                      withScope(
+                          {
+                              $or: [
+                                  noteRepository.buildWhere({ text }),
+                                  { _id: { $in: ids.map((id) => toObjectId(id)) } }
+                              ]
+                          },
+                          visible
+                      )
+                  )
+              );
+
+    return found.then(({ items, meta }) => {
+        const actionsFor = actionsForRows(context);
+        return applyTranslations(
+            'note',
+            items.map((row) => presentNoteRow(row, actionsFor(row)))
+        ).then((translated) => ({ items: translated, meta }));
+    });
+};
 
 /**
  * Write a validated change onto a note already loaded, then audit it. Plain fields only: the

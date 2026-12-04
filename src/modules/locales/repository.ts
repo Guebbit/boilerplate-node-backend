@@ -546,8 +546,8 @@ const resolveEntityFields = (
 
 /**
  * Every entity whose translated `fields` match a search pattern, in the caller's locale chain —
- * the query free-text search unions with a product's own (fallback-language) match, so searching
- * in Italian finds a product whose Italian row is the only place the word appears.
+ * the query free-text search unions with an entity's own (fallback-language) match, so searching
+ * in Italian finds an entity whose Italian row is the only place the word appears.
  *
  * `pattern` arrives already built — `toSearchPattern` from `@infrastructure/persistence/search`,
  * the same escaping every other free-text filter in the app uses — so this file never touches raw

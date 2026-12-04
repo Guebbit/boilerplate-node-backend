@@ -1,9 +1,8 @@
 /**
  * @module
  * The product list's free-text search follows the caller's locale: a translated word reaches the
- * product, an own-column match still does, and the two union. Shop-only: the note entity has
- * no text search, so the resolution half of this rule is proved on it in
- * `tests/integration/translation-resolution.test.ts`.
+ * product, an own-column match still does, and the two union. The notes half is
+ * `src/modules/notes/tests/integration/translations.test.ts`.
  */
 
 import '@tests/contract';

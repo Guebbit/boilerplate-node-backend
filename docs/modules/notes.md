@@ -57,15 +57,15 @@ evaluator — [Authorization](../understand/authorization.md) explains the model
 
 ## Routes
 
-| Route                                          | What it does                                                     |
-| ---------------------------------------------- | ---------------------------------------------------------------- |
-| `GET /notes/{id}`                              | Read one note. Open: a published note is anyone's.               |
-| `GET /notes`, `POST /notes/search`             | The caller's notes, filtered. Staff with `display` see them all. |
-| `POST /notes`                                  | Create a note. Rate-limited, and takes an `Idempotency-Key`.     |
-| `PUT /notes/{id}`, `PATCH /notes/{id}`         | Replace a note, or change the fields sent.                       |
-| `POST /notes/{id}/publish\|archive\|unarchive` | One door per lifecycle event.                                    |
-| `PUT /notes/{id}/cover`                        | Set the cover image.                                             |
-| `DELETE /notes/{id}`                           | Remove a note.                                                   |
+| Route                                          | What it does                                                                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `GET /notes/{id}`                              | Read one note. Open: a published note is anyone's.                                                                     |
+| `GET /notes`, `POST /notes/search`             | The caller's notes, filtered; `text` also finds the title in the caller's language. Staff with `display` see them all. |
+| `POST /notes`                                  | Create a note. Rate-limited, and takes an `Idempotency-Key`.                                                           |
+| `PUT /notes/{id}`, `PATCH /notes/{id}`         | Replace a note, or change the fields sent.                                                                             |
+| `POST /notes/{id}/publish\|archive\|unarchive` | One door per lifecycle event.                                                                                          |
+| `PUT /notes/{id}/cover`                        | Set the cover image.                                                                                                   |
+| `DELETE /notes/{id}`                           | Remove a note.                                                                                                         |
 
 The contract is `src/modules/notes/openapi.yaml`; the response carries an `actions` object saying
 which of the three lifecycle doors the caller may use on that note right now.

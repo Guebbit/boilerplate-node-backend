@@ -7,7 +7,7 @@
 
 import mongoose from 'mongoose';
 import { setupTestDb } from '@tests/setup-test-db';
-import { api, authenticateAs } from '@tests/http';
+import { api, authenticateAs, authenticateAsRole } from '@tests/http';
 import { NoteStatus } from '@types';
 import { localeService } from '@modules/locales';
 import {
@@ -184,6 +184,206 @@ describe('reading a note in the request’s language', () => {
             .set('Accept-Language', 'it');
 
         expect(response.body.items[0].title).toBe('Ciao');
+    });
+});
+
+/**
+ * A note owned by `userId`, titled `title`, with an Italian row `italian` saved through the real
+ * door; the served list is refreshed so `it` answers when it is switched on.
+ */
+const noteWithItalian = async (
+    bearer: string,
+    userId: string,
+    title: string,
+    italian: string,
+    extra: { body?: string; status?: NoteStatus } = {}
+) => {
+    const note = await createNote({ userId, title, status: NoteStatus.published, ...extra });
+    const id = String(note._id);
+    await api()
+        .patch(`/locales/translations/note/${id}`)
+        .set('Authorization', bearer)
+        .send({ it: { fields: { title: italian }, origin: 'human' } })
+        .expect(200);
+    await refreshLocaleOverrides();
+    return id;
+};
+
+/** The ids a search answered, with its total, in the language asked. */
+const found = (response: { body: { items: { id: string }[]; meta: { totalItems: number } } }) => ({
+    ids: response.body.items.map((item) => item.id),
+    total: response.body.meta.totalItems
+});
+
+describe('searching by a translated title', () => {
+    /** `GET /notes?text=…` and `POST /notes/search` answer the same question. */
+    const searchers = [
+        [
+            'GET /notes',
+            (bearer: string, language: string, query: Record<string, string>) =>
+                api()
+                    .get('/notes')
+                    .query(query)
+                    .set('Authorization', bearer)
+                    .set('Accept-Language', language)
+        ],
+        [
+            'POST /notes/search',
+            (bearer: string, language: string, query: Record<string, string>) =>
+                api()
+                    .post('/notes/search')
+                    .set('Authorization', bearer)
+                    .set('Accept-Language', language)
+                    .send(query)
+        ]
+    ] as const;
+
+    it.each(searchers)(
+        '%s finds a note by its Italian title in Italian, and not in English',
+        async (_label, search) => {
+            const { user, bearer } = await adminWithLanguages();
+            const id = await noteWithItalian(bearer, user.id, 'Hello', 'Ciao', {
+                body: 'Greetings'
+            });
+
+            const italian = found(await search(bearer, 'it', { text: 'ciao' }));
+            const english = found(await search(bearer, 'en', { text: 'ciao' }));
+
+            expect(italian).toEqual({ ids: [id], total: 1 });
+            expect(english).toEqual({ ids: [], total: 0 });
+        }
+    );
+
+    it('still finds the note by its own title and by its body in Italian', async () => {
+        const { user, bearer } = await adminWithLanguages();
+        const id = await noteWithItalian(bearer, user.id, 'Hello', 'Ciao', { body: 'Greetings' });
+
+        const byOwnTitle = await api()
+            .get('/notes')
+            .query({ text: 'hello' })
+            .set('Authorization', bearer)
+            .set('Accept-Language', 'it');
+        const byBody = await api()
+            .get('/notes')
+            .query({ text: 'greetings' })
+            .set('Authorization', bearer)
+            .set('Accept-Language', 'it');
+
+        expect(found(byOwnTitle).ids).toEqual([id]);
+        expect(found(byBody).ids).toEqual([id]);
+    });
+
+    it('opens no note the caller may not read: another person’s Italian title finds nothing', async () => {
+        const { user, bearer } = await adminWithLanguages();
+        const id = await noteWithItalian(bearer, user.id, 'Hello', 'Ciao');
+        const support = await authenticateAsRole('support');
+
+        const asAdmin = await api()
+            .get('/notes')
+            .query({ text: 'ciao' })
+            .set('Authorization', bearer)
+            .set('Accept-Language', 'it');
+        const asSupport = await api()
+            .get('/notes')
+            .query({ text: 'ciao' })
+            .set('Authorization', support.bearer)
+            .set('Accept-Language', 'it');
+
+        // The admin finding it shows the row matches; the person with own-notes-only does not.
+        expect(found(asAdmin).ids).toEqual([id]);
+        expect(found(asSupport)).toEqual({ ids: [], total: 0 });
+    });
+
+    it('finds a note the caller owns by its Italian title', async () => {
+        const { bearer } = await adminWithLanguages();
+        const support = await authenticateAsRole('support');
+        const id = await noteWithItalian(bearer, support.user.id, 'Hello', 'Ciao');
+
+        const response = await api()
+            .get('/notes')
+            .query({ text: 'ciao' })
+            .set('Authorization', support.bearer)
+            .set('Accept-Language', 'it');
+
+        expect(found(response)).toEqual({ ids: [id], total: 1 });
+    });
+
+    it('keeps the status filter: a published note is not a draft match', async () => {
+        const { user, bearer } = await adminWithLanguages();
+        await noteWithItalian(bearer, user.id, 'Hello', 'Ciao');
+
+        const response = await api()
+            .get('/notes')
+            .query({ text: 'ciao', status: 'draft' })
+            .set('Authorization', bearer)
+            .set('Accept-Language', 'it');
+
+        expect(found(response)).toEqual({ ids: [], total: 0 });
+    });
+
+    it('pages a union of own and translated matches, each note once', async () => {
+        const { user, bearer } = await adminWithLanguages();
+        const ownNote = await createNote({
+            userId: user.id,
+            title: 'Ciao amico',
+            status: NoteStatus.published
+        });
+        const own = String(ownNote._id);
+        const translated = await noteWithItalian(bearer, user.id, 'Zebra', 'Ciao zebra');
+        const query = { text: 'ciao', sort: 'title', pageSize: '1' };
+
+        const first = found(
+            await api()
+                .get('/notes')
+                .query({ ...query, page: '1' })
+                .set('Authorization', bearer)
+                .set('Accept-Language', 'it')
+        );
+        const second = found(
+            await api()
+                .get('/notes')
+                .query({ ...query, page: '2' })
+                .set('Authorization', bearer)
+                .set('Accept-Language', 'it')
+        );
+
+        expect(first.total).toBe(2);
+        expect(second.total).toBe(2);
+        expect([...first.ids, ...second.ids].toSorted()).toEqual([own, translated].toSorted());
+    });
+
+    it('returns a note that matches both ways once', async () => {
+        const { user, bearer } = await adminWithLanguages();
+        const id = await noteWithItalian(bearer, user.id, 'Ciao', 'Ciao ciao');
+
+        const response = await api()
+            .get('/notes')
+            .query({ text: 'ciao' })
+            .set('Authorization', bearer)
+            .set('Accept-Language', 'it');
+
+        expect(found(response)).toEqual({ ids: [id], total: 1 });
+    });
+
+    it('finds nothing in a switched-off language for its owner, and finds it for staff previewing', async () => {
+        const { bearer } = await adminWithLanguages();
+        await api().post('/locales/it/deactivate').set('Authorization', bearer);
+        const support = await authenticateAsRole('support');
+        const id = await noteWithItalian(bearer, support.user.id, 'Hello', 'Ciao');
+
+        const asOwner = await api()
+            .get('/notes')
+            .query({ text: 'ciao' })
+            .set('Authorization', support.bearer)
+            .set('Accept-Language', 'it');
+        const asAdmin = await api()
+            .get('/notes')
+            .query({ text: 'ciao' })
+            .set('Authorization', bearer)
+            .set('Accept-Language', 'it');
+
+        expect(found(asOwner)).toEqual({ ids: [], total: 0 });
+        expect(found(asAdmin)).toEqual({ ids: [id], total: 1 });
     });
 });
 

@@ -2,7 +2,7 @@
  * @module
  * Audit log repository.
  *
- * Two entry points only — append one entry, read a filtered page. There is deliberately no
+ * Append and read only. There is deliberately no
  * update or delete: an audit trail that can be edited from the application is not an audit trail,
  * and expiry is Mongo's job via the TTL index on the model.
  *
@@ -210,7 +210,7 @@ const consultationsOf = (
         .exec();
 
 /**
- * Five members, not the base repository's full surface. An audit trail is append-and-read: no
+ * Not the base repository's full surface. An audit trail is append-and-read: no
  * `save`, no `deleteOne`, so the type is what refuses an edit rather than a reviewer.
  */
 export const auditLogRepository = {

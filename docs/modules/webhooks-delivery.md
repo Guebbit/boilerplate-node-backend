@@ -22,7 +22,7 @@ flowchart LR
     HTTP -->|2xx| OK["status: succeeded"]
     HTTP -->|fail, attempts left| BACK["status: pending<br/>nextAttemptAt scheduled"]
     HTTP -->|fail, exhausted| DIS{"5+ chains in a row,<br/>AND failing 3+ days?"}
-    DIS -->|yes| OFF["subscription disabled<br/>+ staff told"]
+    DIS -->|yes| OFF["subscription disabled<br/>+ event announced"]
     DIS -->|no| DONE["status: exhausted"]
     BACK -.->|sweep, per minute<br/>publishes, does not claim| Q
     BACK -.->|sweep with no broker,<br/>or worker while it is down<br/>claims and sends itself| CLAIM
@@ -39,7 +39,7 @@ delivery. The row is the payload's only source of truth once the consumer claims
 keeps a replay's own `attempt` count (or any other field that changes after the message was
 published) from ever going stale inside the queue.
 
-**Staff who manage webhooks hear about an endpoint; operators hear a fleet-wide signal, never a per-endpoint one.**
+**An auto-disable is announced inside the app; operators hear a fleet-wide signal, never a per-endpoint one.**
 Once a subscription auto-disables, `services/attempt.ts#announceAutoDisable` audits it and emits
 `webhook.subscription_auto_disabled` (internal: no webhook, only a backend-only `domain-events` channel). A subscriber may turn that
 into a work notice for the staff who manage webhooks; without one, staff still find it through the

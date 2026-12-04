@@ -102,7 +102,7 @@ export interface TranslationPort {
     /**
      * Every entity whose translated fields match a search pattern, in the caller's locale chain —
      * what a free-text search unions with an entity's own (fallback-language) match, so searching
-     * in Italian finds a product whose Italian row is the only place the word appears.
+     * in Italian finds an entity whose Italian row is the only place the word appears.
      *
      * `pattern` arrives already regex-escaped from the caller, so an implementation never touches
      * raw caller input.
@@ -121,7 +121,7 @@ export interface TranslationPort {
 
     /**
      * Whether this caller may read a draft language's entity text: the same rule as the draft
-     * dictionary, so whoever sees a draft's interface strings sees its product text. The kernel
+     * dictionary, so whoever sees a draft's interface strings sees its translated text. The kernel
      * names no subject, so the answer comes from the module that owns languages.
      */
     canPreviewDrafts: (caller: Caller | undefined) => boolean;

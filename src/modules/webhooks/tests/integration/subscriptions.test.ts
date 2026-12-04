@@ -67,7 +67,7 @@ describe('create — the subscription cap boundary', () => {
 });
 
 describe('create — captures the owner id', () => {
-    it("stores the creating caller's id, off the wire, for the auto-disable notice", async () => {
+    it("stores the creating caller's id, off the wire", async () => {
         const user = await createUser({ email: 'creator@example.com' });
         const asUser = { caller: callerAs('manager', String(user._id)), analyticsConsent: false };
 
@@ -90,8 +90,8 @@ describe('create — captures the owner id', () => {
         /**
          * `callerAs('manager')`'s default id ('test-user') is not a real ObjectId — the shape a
          * stub/anonymous caller would have, never a real authenticated one in production. Under the
-         * pointer design this is harmless either way: creation never resolves it, only
-         * `services/attempt.ts`'s auto-disable notice does, lazily, at send time.
+         * pointer design this is harmless either way: creation never resolves it, and
+         * nothing else does.
          */
         const asStubCaller = { caller: callerAs('manager'), analyticsConsent: false };
 

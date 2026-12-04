@@ -258,7 +258,7 @@ export const removeLanguage = (
         return localeRepository
             .deleteLocaleCascade(language)
             .then(({ entries: removedEntries, translations: removedTranslations }) =>
-                // The cascade removed the language's product text: cached responses still hold it.
+                // The cascade removed the language's translated text: cached responses still hold it.
                 clearTranslatableCaches().then(() => ({ removedEntries, removedTranslations }))
             )
             .then(({ removedEntries, removedTranslations }) => {

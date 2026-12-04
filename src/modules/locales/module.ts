@@ -65,7 +65,7 @@ const onRegistered = (modules: readonly AppModule[]): void => {
             translationRepository
                 .findEntityTranslations(entityType, entityId)
                 .then((rows) => new Map(rows.map((row) => [row.locale, row.fields]))),
-        // The draft dictionary's own predicate: who sees a draft's strings sees its product text.
+        // The draft dictionary's own predicate: who sees a draft's strings sees its translated text.
         canPreviewDrafts: (caller) => !hasAnonymousReadScope(localeService.callerScope, caller),
         readServed: (entityType, entityId) =>
             translationRepository

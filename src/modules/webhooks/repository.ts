@@ -138,7 +138,7 @@ const recordOutcome = (
 
 /**
  * Unset the owner on every subscription one account configured: the integration stays, the person
- * goes. The auto-disable notice then has no one to mail, which it already tolerates.
+ * goes.
  *
  * @param userId - the erased account's id
  * @param session - joins the clear to the erasure's transaction

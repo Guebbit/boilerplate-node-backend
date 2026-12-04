@@ -32,7 +32,7 @@ paths:
             x-cache: private-no-cache
             tags: [Notes]
             summary: List notes
-            description: Returns the caller's own notes, newest first by default. A caller holding `display:Note` sees everyone's.
+            description: Returns the caller's own notes, newest first by default. A caller holding `display:Note` sees everyone's. `text` matches a note's title and body, and its title in the request's language.
             operationId: listNotes
             security:
                 - bearerAuth: ['read:Note']

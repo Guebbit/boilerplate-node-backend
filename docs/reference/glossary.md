@@ -213,14 +213,14 @@ idea has the rest.
 
 ## `webhooks`
 
-| Term             | What it means here                                                                                                                                                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Subscription** | One endpoint, owned by whoever configured it, listening for a set of event types. The unit an auto-disable acts on.                                                                                                       |
-| **Delivery**     | One attempt to POST one event to one subscription. Tracked through `pending` → `in_flight` → `succeeded`/`exhausted`.                                                                                                     |
-| **Lease**        | A visibility timeout on an `in_flight` delivery (`leaseExpiresAt` + a claim token) — only the holder may write the outcome, and an expired lease is picked up again, so a crash mid-delivery cannot strand a row forever. |
-| **Ladder**       | The five-step retry schedule (5s, 5m, 30m, 2h, 10h) a failing subscription climbs — about a subscriber being down, distinct from the broker's own short-lived job retries.                                                |
-| **Auto-disable** | What happens after `WEBHOOK_MAX_CONSECUTIVE_FAILURES` (5) consecutive exhausted chains — the subscription turns off and its owner is emailed.                                                                             |
-| **Envelope**     | The Standard Webhooks body shape, `{ type, timestamp, data }` — `type` is what lets a receiver subscribed to two event types on the same signal tell them apart.                                                          |
+| Term             | What it means here                                                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Subscription** | One endpoint, owned by whoever configured it, listening for a set of event types. The unit an auto-disable acts on.                                                                                                                                          |
+| **Delivery**     | One attempt to POST one event to one subscription. Tracked through `pending` → `in_flight` → `succeeded`/`exhausted`.                                                                                                                                        |
+| **Lease**        | A visibility timeout on an `in_flight` delivery (`leaseExpiresAt` + a claim token) — only the holder may write the outcome, and an expired lease is picked up again, so a crash mid-delivery cannot strand a row forever.                                    |
+| **Ladder**       | The five-step retry schedule (5s, 5m, 30m, 2h, 10h) a failing subscription climbs — about a subscriber being down, distinct from the broker's own short-lived job retries.                                                                                   |
+| **Auto-disable** | What happens after `WEBHOOK_MAX_CONSECUTIVE_FAILURES` (5) exhausted chains in a row over at least three days (`WEBHOOK_MIN_FAILING_MS`): the subscription turns off, an audit row is written and `webhook.subscription_auto_disabled` is announced. No mail. |
+| **Envelope**     | The Standard Webhooks body shape, `{ type, timestamp, data }` — `type` is what lets a receiver subscribed to two event types on the same signal tell them apart.                                                                                             |
 
 ## `wishlist`
 

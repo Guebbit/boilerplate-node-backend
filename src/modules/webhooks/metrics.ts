@@ -4,7 +4,7 @@
  * scrape carries these alongside the HTTP metrics — see `modules/account/metrics.ts` for why they
  * live in the module rather than in `infrastructure`. Built for the two alerts
  * `WebhookDeliveriesFailingEverywhere` and `WebhookRetriesStalled` — the fleet-wide,
- * our-side-outage signals, distinct from the per-subscription auto-disable email.
+ * our-side-outage signals, distinct from the per-subscription auto-disable event.
  *
  * @see docs/modules/webhooks.md#the-delivery-path
  */

@@ -23,7 +23,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { ERROR_CODES } from '@api/error-codes';
 import { ACCEPTED_UPLOAD_TYPES } from '@api/upload-types';
-import { createLocaleContext, runWithLocaleContext, t } from '@infrastructure/i18n';
+import { runWithLocale, t } from '@infrastructure/i18n';
 import {
     ACCEPTED_UPLOAD_MIMETYPES,
     extensionForImage,
@@ -224,7 +224,7 @@ const withLocaleRestored =
     (request, response, next) =>
         middleware(request, response, (error?: unknown) => {
             const proceed = () => (error ? answerUploadError(error, response, next) : next());
-            if (request.locale) runWithLocaleContext(createLocaleContext(request.locale), proceed);
+            if (request.locale) runWithLocale(request.locale, proceed);
             else proceed();
         });
 
