@@ -160,7 +160,8 @@ The purge is `reap:scheduled-deletions` (hourly, leased). Per due account it cop
 name, runs `eraseScheduledDeletion` (the whole erase cascade), then mails the goodbye and records
 `auth.account_delete.completed`. Audit: `.scheduled`, `.canceled` (`metadata.via` is `link`,
 `sign-in` or `staff`), `.completed`. Metric `auth_account_delete_total{status}`; analytics
-`account_deletion_scheduled` and `account_restored` (the purge fires nothing).
+`account_deletion_scheduled` and `account_restored` (the purge fires nothing; `account_restored`
+follows the account's stored answer, since a restore carries no session).
 
 ## Data export {#data-export}
 

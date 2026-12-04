@@ -1,8 +1,9 @@
 /**
  * @module
- * Which consent gates the `user_logged_in` analytics event: the account's stored answer, yes or
- * no, and only for an account that never answered, the banner header. Driven through the real
- * login route, with the resolved provider's `capture` spied on.
+ * Which consent gates the analytics event of a request that carries no session yet (sign-up,
+ * login and restore, by link or at sign-in): the account's stored answer, yes or no, and only for
+ * an account that never answered, the banner header. Driven through the real routes, with the
+ * resolved provider's `capture` spied on.
  */
 
 import { setupTestDb } from '@tests/setup-test-db';
@@ -12,7 +13,9 @@ import {
     resetAnalyticsProvider,
     resolveAnalyticsProvider
 } from '@infrastructure/observability/analytics';
-import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
+import { createUser, PLAIN_PASSWORD, userRepository } from '@modules/users/tests/factories';
+import { accountUserService } from '@modules/users/friends/account';
+import { plantToken } from '../factories';
 
 setupTestDb();
 
@@ -67,5 +70,129 @@ describe('the login analytics event', () => {
         capture.mockClear();
         await loginWith(undefined, undefined, 'banner-none');
         expect(capture).not.toHaveBeenCalled();
+    });
+});
+
+/** Signs `slug` up, with the form's analytics box and the banner header when given. */
+const signUpWith = async (box: boolean | undefined, header: 'true' | undefined, slug: string) => {
+    const email = `${slug}@example.com`;
+    const request = api().post('/account/signup');
+    if (header) void request.set('Analytics-Consent', header);
+    const response = await request.send({
+        email,
+        username: slug,
+        password: PLAIN_PASSWORD,
+        passwordConfirm: PLAIN_PASSWORD,
+        termsAccepted: true,
+        ...(box === undefined ? {} : { analyticsConsent: box })
+    });
+    expect(response.status).toBe(201);
+    return userRepository.findOne({ email });
+};
+
+describe('the sign-up analytics event', () => {
+    beforeEach(() => {
+        setEnvironment({ NODE_MAIL_TRANSPORT: 'outbox' });
+    });
+
+    it('is not sent when the box was left unticked, though the banner says yes', async () => {
+        const created = await signUpWith(false, 'true', 'box-no');
+
+        expect(created?.analyticsConsent).toBe(false);
+        expect(capture).not.toHaveBeenCalled();
+    });
+
+    it('is sent when the box was ticked, with no banner header', async () => {
+        await signUpWith(true, undefined, 'box-yes');
+
+        expect(capture).toHaveBeenCalledTimes(1);
+        expect(capture).toHaveBeenCalledWith(expect.objectContaining({ event: 'user_signed_up' }));
+    });
+
+    it('follows the banner header when the form carried no answer', async () => {
+        await signUpWith(undefined, 'true', 'banner-yes');
+        expect(capture).toHaveBeenCalledTimes(1);
+
+        capture.mockClear();
+        await signUpWith(undefined, undefined, 'banner-none');
+        expect(capture).not.toHaveBeenCalled();
+    });
+});
+
+/** An account its owner asked to delete a minute ago, holding `stored` as its answer. */
+const lockedAccountWith = async (stored: boolean | undefined, slug: string) => {
+    const user = await createUser({
+        email: `${slug}@example.com`,
+        username: slug,
+        verifiedAt: new Date(),
+        ...(stored === undefined
+            ? {}
+            : { analyticsConsent: stored, analyticsConsentAt: new Date() })
+    });
+    const found = await userRepository.findById(user.id);
+    await accountUserService.scheduleOwnDeletion(
+        found!,
+        new Date(Date.now() - 60_000),
+        new Date(Date.now() + 20 * 86_400_000)
+    );
+    return user;
+};
+
+/** Restores `user` by the mailed link, with the banner header when one is given. */
+const restoreByLink = async (userId: string, header: 'true' | undefined) => {
+    await plantToken(userId, 'account-restore', `link-${userId}`);
+    const request = api().post('/account/restore');
+    if (header) void request.set('Analytics-Consent', header);
+    const response = await request.send({ token: `link-${userId}` });
+    expect(response.status).toBe(204);
+};
+
+describe('the restore analytics event', () => {
+    beforeEach(() => {
+        setEnvironment({ NODE_MAIL_TRANSPORT: 'outbox' });
+    });
+
+    it('is not sent by a link restore when the account holds a no, though the banner says yes', async () => {
+        const user = await lockedAccountWith(false, 'link-no');
+
+        await restoreByLink(user.id, 'true');
+
+        expect(capture).not.toHaveBeenCalled();
+    });
+
+    it('is not sent, nor is the login, by a sign-in restore when the account holds a no', async () => {
+        const user = await lockedAccountWith(false, 'signin-no');
+
+        const login = await api()
+            .post('/account/login')
+            .set('Analytics-Consent', 'true')
+            .send({ email: user.email, password: PLAIN_PASSWORD });
+        const restore = await api()
+            .post('/account/login/restore')
+            .set('Analytics-Consent', 'true')
+            .send({ challenge: login.body.challenge });
+
+        expect(restore.status).toBe(200);
+        expect(capture).not.toHaveBeenCalled();
+    });
+
+    it('is sent when the account holds a yes, with no banner header', async () => {
+        const user = await lockedAccountWith(true, 'link-yes');
+
+        await restoreByLink(user.id, undefined);
+
+        expect(capture).toHaveBeenCalledWith(
+            expect.objectContaining({ event: 'account_restored' })
+        );
+    });
+
+    it('follows the banner header when the account never answered', async () => {
+        const user = await lockedAccountWith(undefined, 'link-unasked');
+
+        await restoreByLink(user.id, 'true');
+
+        expect(capture).toHaveBeenCalledWith(
+            expect.objectContaining({ event: 'account_restored' })
+        );
     });
 });

@@ -159,7 +159,10 @@ export const finishRestore = (
  * @param context - the caller, or the staff member
  */
 const announceRestored = (
-    user: Pick<UserDocument, 'id' | 'email' | 'locale' | 'username' | 'verifiedAt'>,
+    user: Pick<
+        UserDocument,
+        'id' | 'email' | 'locale' | 'username' | 'verifiedAt' | 'analyticsConsent'
+    >,
     via: RestoreVia | 'staff',
     context: CallerContext
 ): void => {
@@ -173,6 +176,8 @@ const announceRestored = (
         emitAnalyticsEvent({
             ...buildAnalyticsBase(context),
             distinctId: user.id,
+            // A restore carries no session (the lock ended them), so the account's own answer gates.
+            analyticsConsent: user.analyticsConsent ?? context.analyticsConsent,
             event: accountAnalyticsEvents.ACCOUNT_RESTORED
         });
     authAccountDeleteTotal.inc({ status: 'canceled' });

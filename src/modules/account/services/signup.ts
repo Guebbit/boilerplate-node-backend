@@ -38,7 +38,7 @@ const signupSchema = SignupBody.extend({
     /**
      * Shared with `PUT/PATCH /account`'s: both decode the same multipart-string trap
      * (`optionalBooleanSchema`'s own doc covers it), signup just narrows it to
-     * non-optional-by-intent (absent lands as `undefined`, stored as `false`).
+     * non-optional-by-intent (absent lands as `undefined`: nobody was asked, nothing is stored).
      */
     analyticsConsent: optionalBooleanSchema,
     /**
@@ -60,8 +60,8 @@ const signupSchema = SignupBody.extend({
 
 /**
  * Everything `POST /account/signup` collects, as the parse leaves it. `analyticsConsent` has no
- * "leave it alone" reading — there is no prior value at signup, so absent and `false` mean the
- * same thing here.
+ * "leave it alone" reading — there is no prior value at signup. Absent means nobody was asked and
+ * nothing is stored; `false` is a stored no.
  */
 export type SignupInput = z.infer<typeof signupSchema>;
 
@@ -192,6 +192,12 @@ export const signup = (
         emitAnalyticsEvent({
             ...buildAnalyticsBase(callerContext),
             distinctId: newUserId,
+            /**
+             * The answer this sign-up stored, yes or no, wins over the banner header; the header
+             * counts only when the form carried none.
+             * @see docs/understand/analytics.md#consent
+             */
+            analyticsConsent: result.data.analyticsConsent ?? callerContext.analyticsConsent,
             event: accountAnalyticsEvents.USER_SIGNED_UP
         });
         return result;
