@@ -208,7 +208,8 @@ Reviving a dead invoice event (`order.status_changed` to `paid`) also issues the
 refunds that settled meanwhile and found no invoice: see
 [`invoicing`](../modules/invoicing.md#issuing-a-document). Reviving a dead `paid` event also makes the
 fulfillment orders, including for an order an override already moved to `processing`.
-There is deliberately no admin API: dead events are a defect to fix, not a queue to manage.
+There is deliberately no admin API: dead events are a defect to fix, not a queue to manage. `/admin`
+shows the two counts and acts on none.
 
 ## Operating it
 
@@ -218,12 +219,13 @@ There is deliberately no admin API: dead events are a defect to fix, not a queue
 | `NODE_OUTBOX_LEASE_SECONDS`  | `60`    | A relay's claim on one row. Keep above the slowest consumer; a relay that outlives it loses its result: the write is dropped and a warning logged |
 | `NODE_OUTBOX_RETENTION_DAYS` | `7`     | Days a published row is kept (TTL index; `db:sync` to change)                                                                                     |
 
-| Signal                          | Meaning                                                        |
-| ------------------------------- | -------------------------------------------------------------- |
-| `outbox_pending_events`         | Rows waiting, backing-off ones included. Growing means a stall |
-| `outbox_events_published_total` | Delivered (a redelivery counts again)                          |
-| `outbox_events_retried_total`   | Failed dispatches rescheduled                                  |
-| `outbox_events_dead_total`      | Parked. Above zero is the alert                                |
+| Signal                          | Meaning                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `outbox_pending_events`         | Rows waiting, backing-off ones included. Growing means a stall                                          |
+| `outbox_events_published_total` | Delivered (a redelivery counts again)                                                                   |
+| `outbox_events_retried_total`   | Failed dispatches rescheduled                                                                           |
+| `outbox_events_dead_total`      | Parked. Above zero is the alert                                                                         |
+| `/admin` → "Events to deliver"  | Waiting and given-up rows now (`health.outbox`); the dead count survives a restart, the metric does not |
 
 `sweep:outbox` is covered by `FrequentSweepStale`. It calls `registerModules` first, and
 `relayOutbox` refuses to run in any process where no module has subscribed — otherwise it would

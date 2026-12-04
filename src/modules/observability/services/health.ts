@@ -1,7 +1,7 @@
 /**
  * @module
  * Builds the `GET /observability/health` payload — dependency state, telemetry sinks, process
- * resources, and every lease-guarded job's last outcome. Kept beside this module's other services
+ * resources, and every job's last outcome. Kept beside this module's other services
  * so the payload's shape lives with the readers it assembles, not in the controller that serves it.
  */
 
@@ -9,6 +9,7 @@ import type { ObservabilityHealth } from '@types';
 import os from 'node:os';
 import { resolveAnalyticsProvider } from '@infrastructure/observability/analytics';
 import { dependencyHealth, overallStatus } from './dependency-health';
+import { outboxCounts } from '@kernel/outbox';
 import { jobHealth } from './job-health';
 import { queueHealth } from './parked-jobs';
 import { processSnapshot } from './process-snapshot';
@@ -26,7 +27,7 @@ import { analyticsConfig } from '@infrastructure/observability/config';
  * flags rather than probes, which is what the separate name says out loud.
  */
 export const buildObservabilityHealth = (): Promise<ObservabilityHealth> =>
-    Promise.all([jobHealth(), queueHealth()]).then(([jobs, queues]) => {
+    Promise.all([jobHealth(), queueHealth(), outboxCounts()]).then(([jobs, queues, outbox]) => {
         const snapshot = processSnapshot();
         const dependencies = dependencyHealth();
         const analyticsProvider = resolveAnalyticsProvider();
@@ -94,6 +95,8 @@ export const buildObservabilityHealth = (): Promise<ObservabilityHealth> =>
             jobs,
             // Every worker queue's current dead-letter depth — see `parked-jobs.ts`.
             queues,
+            // Events waiting and events parked in the outbox, counted live.
+            outbox,
             timestamp: new Date().toISOString()
         };
     });

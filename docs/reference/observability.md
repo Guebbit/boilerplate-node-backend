@@ -80,6 +80,7 @@ for how the three divide up.
     "system": { "platform": "linux", "cpuCount": 4, "loadAvg": [0.5, 0.3, 0.2] },
     "jobs": [{ "name": "reap-orders", "lastSuccessAt": "2026-05-29T08:00:00.000Z" }],
     "queues": [{ "name": "worker.email.send", "parked": 0 }],
+    "outbox": { "pending": 0, "dead": 0 },
     "timestamp": "2026-05-29T09:00:00.000Z"
 }
 ```
@@ -105,9 +106,12 @@ the most common analytics failure there is. `none` is always configured — coll
 configuration. Note that `umami` above is a different fact: the public origin a browser loads the
 tracking script from, which says nothing about the website id the API needs.
 
-`jobs` is each lease-guarded job's last observed outcome (`lastSuccessAt`, `lastError`), and `queues`
-the current dead-letter depth per worker queue. Like `telemetry`, neither folds into `status`; `queues`
-is absent when the broker is disabled or unreachable. See [ops](ops.md#scheduled-jobs).
+`jobs` is each scheduled job's last observed outcome (`lastSuccessAt`, `lastError`), listed once it has
+attempted to run, and `queues` the current dead-letter depth per worker queue. `outbox` counts the
+domain events still waiting to be delivered (`pending`, retries included) and the ones parked after
+their last attempt (`dead`), read live; it is optional in the contract. Like `telemetry`, none of the
+three folds into `status`; `queues` is absent when the broker is disabled or unreachable. See
+[ops](ops.md#scheduled-jobs) and [the outbox](../understand/outbox.md#operating-it).
 
 `memory` is in **bytes**, identical to what the SSE stream publishes, so a dashboard showing both
 compares numbers instead of converting units.

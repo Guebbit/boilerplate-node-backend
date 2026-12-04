@@ -95,7 +95,7 @@ health and metrics reads, `realtime` consumes the stream. One backend module, tw
 ## The pipeline
 
 Five routes, three authentication styles, two frontend consumers — and two routes that read a
-collection: `/audit` reads the audit log, and `/health` reads the job leases. The overview asks the
+collection: `/audit` reads the audit log, and `/health` reads the job leases and counts the outbox. The overview asks the
 modules that add a total ([below](#overview-figures)), and those read their own collections.
 
 ```mermaid
@@ -109,6 +109,7 @@ flowchart LR
     K --> R["infrastructure/observability<br/><i>the shared Prometheus registry and HTTP counters</i>"]
     AU["/audit<br/><i>normal guard, incidents only</i>"] --> AL["audit-logs<br/><i>the audit log behind /audit</i>"]
     H --> LE["leases<br/><i>the job half of /health reads each job's last outcome</i>"]
+    H --> OB["outbox<br/><i>the outbox half of /health counts the waiting and the parked rows</i>"]
     K --> AD["frontend admin"]
     AU --> AD
     EV --> RT["frontend realtime"]
@@ -121,7 +122,7 @@ flowchart LR
     class H,MO,SC,EV,AU route;
     class K own;
     class R infra;
-    class AL,LE,FG peer;
+    class AL,LE,OB,FG peer;
     class AD,RT ui;
 ```
 

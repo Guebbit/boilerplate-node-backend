@@ -2,11 +2,14 @@
  * The two fields `GET /observability/health` uses to say which process answered: `environment`
  * and `service`.
  *
- * `jobHealth` and `queueHealth` are mocked: what they read belongs to their own suites, and this
+ * `jobHealth`, `queueHealth` and `outboxCounts` are mocked: what they read belongs to their own suites, and this
  * file is about how the payload names the process.
  */
 jest.mock('../../services/job-health', () => ({ jobHealth: () => Promise.resolve([]) }));
 jest.mock('../../services/parked-jobs', () => ({ queueHealth: () => Promise.resolve([]) }));
+jest.mock('@kernel/outbox', () => ({
+    outboxCounts: () => Promise.resolve({ pending: 0, dead: 0 })
+}));
 
 import { setEnvironment } from '@tests/environment';
 import { buildObservabilityHealth } from '../../services/health';

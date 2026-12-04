@@ -537,3 +537,14 @@ export const settleOutboxNudges = (): Promise<void> =>
  * not import the model, so the model's owner hands it a reader.
  */
 setOutboxPendingReader(() => outboxEventModel.countDocuments({ status: 'pending' }).exec());
+
+/**
+ * The rows still waiting and the rows parked, now: `pending` includes events being retried, `dead`
+ * waits for an operator. The gauge above has only the first, and the dead counter resets on every
+ * boot, so neither can answer "how many are dead now".
+ */
+export const outboxCounts = (): Promise<{ pending: number; dead: number }> =>
+    Promise.all([
+        outboxEventModel.countDocuments({ status: 'pending' }).exec(),
+        outboxEventModel.countDocuments({ status: 'dead' }).exec()
+    ]).then(([pending, dead]) => ({ pending, dead }));

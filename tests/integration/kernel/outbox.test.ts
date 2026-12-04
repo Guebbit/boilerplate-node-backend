@@ -17,6 +17,7 @@ import {
     enqueueOutboxEvent,
     nudgeOutbox,
     OUTBOX_EVENT_DEAD,
+    outboxCounts,
     outboxEventModel,
     relayOutbox,
     settleOutboxNudges
@@ -590,6 +591,29 @@ describe('nudgeOutbox', () => {
         await settleOutboxNudges();
 
         expect(seen.map(({ n }) => n)).toEqual([1, 2]);
+    });
+});
+
+describe('outboxCounts', () => {
+    it('counts the rows waiting and the rows parked, and no published one', async () => {
+        const row = {
+            name: EVENT,
+            payload: payload(1),
+            aggregateId: 'agg-1',
+            nextAttemptAt: new Date(0)
+        };
+        await outboxEventModel.create([
+            { ...row, status: 'pending' },
+            { ...row, status: 'pending' },
+            { ...row, status: 'published', publishedAt: new Date() },
+            { ...row, status: 'dead' }
+        ]);
+
+        await expect(outboxCounts()).resolves.toEqual({ pending: 2, dead: 1 });
+    });
+
+    it('is zero for both when the outbox is empty', async () => {
+        await expect(outboxCounts()).resolves.toEqual({ pending: 0, dead: 0 });
     });
 });
 

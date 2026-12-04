@@ -16,6 +16,7 @@ import { setCookie } from '@tests/cookies';
 import { createAdminUser, createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 import { connection } from '@infrastructure/runtime/database';
 import { leaseModel } from '@infrastructure/persistence/lease';
+import { outboxEventModel } from '@kernel/outbox';
 import { currentEnvironment } from '@infrastructure/config/store';
 import { eventually } from '@tests/eventually';
 import { auditLogService } from '@modules/audit-logs';
@@ -149,6 +150,31 @@ describe('GET /observability/health', () => {
         expect(job).toBeDefined();
         expect(job.lastSuccessAt).toBe(lastSuccessAt.toISOString());
         expect(job.lastError).toBe('temporary outage');
+    });
+
+    it('counts the outbox rows still waiting and the rows parked, through `outbox`', async () => {
+        /**
+         * A pending and a dead row, written the way the relay leaves them: a hard-coded
+         * `{ pending: 0, dead: 0 }` would pass the empty-collection cases, and only two different
+         * numbers tell a swapped pair of counts from a right one.
+         */
+        const row = {
+            name: 'note.published',
+            payload: {},
+            aggregateId: 'agg-1',
+            // An hour ahead: a relay that runs meanwhile can never pick the pending row up.
+            nextAttemptAt: new Date(Date.now() + 60 * 60 * 1000)
+        };
+        await outboxEventModel.create([
+            { ...row, status: 'pending' },
+            { ...row, status: 'dead', lastError: 'consumer down' },
+            { ...row, status: 'dead', lastError: 'consumer down' }
+        ]);
+
+        const { bearer } = await authenticateAs('admin');
+        const response = await api().get('/observability/health').set('Authorization', bearer);
+
+        expect(response.body.outbox).toEqual({ pending: 1, dead: 2 });
     });
 });
 
