@@ -348,7 +348,7 @@ export function email(
     return build(z.email('email address'), options);
 }
 
-/** A fixed UTC offset (`+01:00`, `-0500`): it ignores summer time, so it is not a shop's zone. */
+/** A fixed UTC offset (`+01:00`, `-0500`): it ignores summer time, so it is not a site's zone. */
 const FIXED_OFFSET = /^[+-]\d/;
 
 /**

@@ -68,6 +68,22 @@ describe('decimal', () => {
     });
 });
 
+describe('decimal with lessThan', () => {
+    const field = decimal({ default: 1, min: 0, lessThan: 1 });
+
+    it('accepts a value strictly below the bound', () => {
+        expect(field.schema.parse('0.99')).toBe(0.99);
+    });
+
+    it.each(['1', '1.5'])('refuses %s', (raw) => {
+        expect(field.schema.safeParse(raw).success).toBe(false);
+    });
+
+    it('does not re-check a default the author gave', () => {
+        expect(field.schema.parse(undefined)).toBe(1);
+    });
+});
+
 describe('flag', () => {
     const field = flag({ default: false });
 

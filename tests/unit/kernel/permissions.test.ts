@@ -14,6 +14,7 @@ import {
     callerInScope,
     staffRoleWithheld,
     SYSTEM_ACTOR,
+    isSystemActor,
     systemCallerContext,
     keysDocumentSchema,
     permissionModelVersion,
@@ -380,5 +381,19 @@ describe('the system caller', () => {
     it('has not answered the consent question: a job is not a person who said no', () => {
         expect(systemCallerContext('User').analyticsConsent).toBeUndefined();
         expect(SYSTEM_ACTOR).not.toHaveProperty('analyticsConsent');
+    });
+});
+
+describe('isSystemActor', () => {
+    it('names the system caller by its id', () => {
+        expect(isSystemActor(SYSTEM_ACTOR)).toBe(true);
+    });
+
+    it('is false for a real administrator: the role says unrestricted, not "a job"', () => {
+        expect(isSystemActor(asRole('admin'))).toBe(false);
+    });
+
+    it('is false for an unauthenticated request', () => {
+        expect(isSystemActor(undefined)).toBe(false);
     });
 });

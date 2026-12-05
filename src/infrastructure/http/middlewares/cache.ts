@@ -860,7 +860,7 @@ export const privateNoCache = (request: Request, response: Response, next: NextF
 
 /**
  * For a GET every caller may keep a copy of, but only after asking the server (`x-cache: revalidate`)
- * — the availability reads, whose answer moves with every sale and is cached by their own module
+ * — the availability reads, whose answer changes with every write and is cached by their own module
  * under their own keys, so this layer only sets the headers.
  *
  * Server:  no Redis entry. The module that owns the answer stores and clears it.

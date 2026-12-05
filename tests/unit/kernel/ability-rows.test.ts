@@ -6,7 +6,7 @@
  * this asks the same ability the query filter is compiled from, once per row.
  */
 
-import { permitsOnRows } from '@kernel/ability';
+import { holdsSet, permitsOnRows } from '@kernel/ability';
 import { callerAs } from '../../support/callers';
 
 /** A row owned by `userId`, as the note module's rows carry it. */
@@ -41,5 +41,27 @@ describe('permitsOnRows', () => {
         expect(permits({ ...rowOf('author-1'), tenantId: 'someone-else' })).toEqual({
             update: true
         });
+    });
+});
+
+describe('holdsSet', () => {
+    it('is false for a set nobody declared, even for an administrator', () => {
+        expect(holdsSet(callerAs('admin', 'boss'), 'NoSuchSet')).toBe(false);
+    });
+
+    it('is true for an unrestricted caller, whatever the set', () => {
+        expect(holdsSet(callerAs('admin', 'boss'), 'NoteManagement')).toBe(true);
+    });
+
+    it('needs every rule of the set: a moderator reads every note but may not remove any', () => {
+        // `NoteDisplay` is `display:Note`; `NoteManagement` adds `admin:Note`, which a moderator lacks.
+        const moderator = callerAs('moderator', 'mod-1');
+
+        expect(holdsSet(moderator, 'NoteDisplay')).toBe(true);
+        expect(holdsSet(moderator, 'NoteManagement')).toBe(false);
+    });
+
+    it('is false for a caller holding none of the set', () => {
+        expect(holdsSet(callerAs('customer', 'shopper'), 'NoteDisplay')).toBe(false);
     });
 });

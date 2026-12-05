@@ -102,13 +102,13 @@ describe('an api key over its own limit', () => {
                     (metric) =>
                         metric.values.find((value) => value.labels.budget === 'api-key')?.value ?? 0
                 );
-        const first = await credentialHolding(['display:Product']);
+        const first = await credentialHolding(['display:Locale']);
         // The helper's minter has a fixed email and username: move it aside for the second one.
         await userRepository.updateMany(
             {},
             { $set: { email: 'first@keys.test', username: 'first-minter' } }
         );
-        const second = await credentialHolding(['display:Product']);
+        const second = await credentialHolding(['display:Locale']);
         const [firstId, secondId] = [await idOf(first), await idOf(second)];
         const before = await refusalsCounted();
 

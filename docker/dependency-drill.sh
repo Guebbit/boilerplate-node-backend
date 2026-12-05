@@ -93,11 +93,11 @@ call() {
     millis="$(awk -v s="${out##* }" 'BEGIN { printf "%d", s * 1000 }')"
 }
 
-# Reads the catalogue with a title nobody has asked for: an answer the response cache already holds would
-# say nothing about the database. Sets `status` and `millis`.
-read_products() {
+# Reads the messages of a language nobody has asked for: an answer the response cache already holds would
+# say nothing about the database, and the 404 is never stored. Sets `status` and `millis`.
+read_messages() {
     READS=$((READS + 1))
-    call GET "/products?title=drill-$READS"
+    call GET "/locales/qaa-x-drill$READS/messages"
 }
 
 # Signs a new account up: $1 names it. Sets `status`, `millis` and `email` (the address mail goes to).
@@ -168,8 +168,9 @@ drill() {
     step "$service: baseline"
     call GET /readyz
     [ "$status" = 200 ] || die "/readyz answers $status before $service is touched"
-    read_products
-    [ "${status:0:1}" = 2 ] || die "GET /products answers $status before $service is touched"
+    read_messages
+    [ "$status" = 404 ] || die "GET /locales/<tag>/messages answers $status before $service is touched"
+    grep -q LOCALE_LANGUAGE_NOT_FOUND "$TMP/body" || die "the read answers 404 without LOCALE_LANGUAGE_NOT_FOUND before $service is touched"
     signup "$service-baseline"
     [ "$status" = 201 ] || die "signup answers $status before $service is touched ($(cat "$TMP/body"))"
     echo "ready, a read and a write work"
@@ -186,8 +187,8 @@ drill() {
         echo "/readyz: $status"
         [ "$status" = "$ready_down" ] || finding "$service down: /readyz answered $status, expected $ready_down"
     fi
-    read_products
-    if [ "$service" = database ]; then expect_answer "read GET /products" 503 "$service"; else expect_answer "read GET /products" 2xx "$service"; fi
+    read_messages
+    if [ "$service" = database ]; then expect_answer "read GET /locales/<tag>/messages" 503 "$service"; else expect_answer "read GET /locales/<tag>/messages" 404 "$service"; fi
     signup "$service-down"
     held_email="$email"
     held_status="$status"
@@ -208,8 +209,8 @@ drill() {
     step "$service: started again"
     $ENGINE start "$id" >/dev/null
     wait_readyz 200 || finding "$service: /readyz never answered 200 in $RECOVERY_SECONDS s after the restart"
-    read_products
-    expect_answer "read GET /products after the restart" 2xx "$service after the restart"
+    read_messages
+    expect_answer "read GET /locales/<tag>/messages after the restart" 404 "$service after the restart"
     signup "$service-after"
     expect_answer "write POST /account/signup after the restart" 201 "$service after the restart"
     wait_mail "$email" || finding "$service: the mail to $email did not reach the sink in $RECOVERY_SECONDS s"

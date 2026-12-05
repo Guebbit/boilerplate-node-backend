@@ -11,7 +11,11 @@
 
 import { auditLogModel, applyAuditLogTransform } from './model';
 import type { AuditLogDocument } from './model';
-import { createRepository, toStoredId } from '@infrastructure/persistence/create-repository';
+import {
+    createRepository,
+    toStoredId,
+    type AppendOnlyLedger
+} from '@infrastructure/persistence/create-repository';
 import type { AuditEntryItem } from '@types';
 import type { Types } from 'mongoose';
 import {
@@ -266,9 +270,11 @@ const consultationsPage = (
  * Not the base repository's full surface. An audit trail is append-and-read: no
  * `save`, no `deleteOne`, so the type is what refuses an edit rather than a reviewer.
  */
+const ledger: AppendOnlyLedger<AuditLogDocument, AuditEntryItem> = { create: base.create, search };
+
+/** The ledger's one write and one read, and the audit trail's own scopes and pages. */
 export const auditLogRepository = {
-    create: base.create,
-    search,
+    ...ledger,
     windowScope,
     flagScope,
     ownEntriesPage,
