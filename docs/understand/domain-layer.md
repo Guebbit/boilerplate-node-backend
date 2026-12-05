@@ -25,7 +25,7 @@ Two things, in order:
 
 ### Why bother
 
-`src/modules/orders/tests/unit/totals.property.test.ts` runs **each property over `TEST_PROPERTY_RUNS` generated baskets (300 by default), seeded, with no
+`tests/unit/domain-primitives/money.property.test.ts` runs **each property over `TEST_PROPERTY_RUNS` generated inputs (300 by default), seeded, with no
 `setupTestDb`, no `beforeAll` and no mocks** — there is nothing to set up, because the file under
 test cannot reach anything. It proves things like _"a total is never `NaN`, for every possible
 input"_, which is a claim about all inputs that no table of examples can make. A `NaN` total
@@ -140,15 +140,15 @@ check behind it, not a claim about intent. Three have none: the kind label of ea
 the ubiquitous language and the subdomain table are prose, with no test behind them. See [Strategic DDD](./strategic-ddd.md) for what each one
 enforces and what it refuses.
 
-| Concept                | Where                                                                                                                           |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Bounded context        | one folder per module; `rm -rf` deletes the domain                                                                              |
-| Published language     | the module barrel, `index.ts` — lint forbids reaching past it, every module publishes one                                       |
-| Context map            | the edges in `module.yaml#dependsOn` (enforced by `npm run check`); each edge's kind and why, in prose on the module pages      |
-| Ubiquitous language    | the code's own identifiers, per context — see [Glossary](../reference/glossary.md)                                              |
-| Subdomain distillation | the table in [Strategic DDD](./strategic-ddd.md) §4 — a judgement, re-decided per project                                       |
-| Domain events          | `kernel/events.ts` — `products` emits, `cart` subscribes                                                                        |
-| Domain service         | `orders/domain/totals.ts`, `orders/domain/lifecycle.ts`, `returns/domain/refund-amount.ts`, `invoicing/domain/credit-shares.ts` |
+| Concept                | Where                                                                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Bounded context        | one folder per module; `rm -rf` deletes the domain                                                                         |
+| Published language     | the module barrel, `index.ts` — lint forbids reaching past it, every module publishes one                                  |
+| Context map            | the edges in `module.yaml#dependsOn` (enforced by `npm run check`); each edge's kind and why, in prose on the module pages |
+| Ubiquitous language    | the code's own identifiers, per context — see [Glossary](../reference/glossary.md)                                         |
+| Subdomain distillation | the table in [Strategic DDD](./strategic-ddd.md) §4 — a judgement, re-decided per project                                  |
+| Domain events          | `kernel/events.ts` — `products` emits, `cart` subscribes                                                                   |
+| Domain service         | `notes/domain/lifecycle.ts`, `domain-primitives/money.ts`                                                                  |
 
 **Tactical DDD — absent, deliberately:**
 
@@ -157,10 +157,10 @@ enforces and what it refuses.
 | Entity                              | none — a Mongoose document is the model                                 |
 | Value object                        | `Money` only — `domain-primitives/money.ts`, internal to the arithmetic |
 | Aggregate root                      | implicit only                                                           |
-| Repository returning domain objects | no — returns `OrderDocument`                                            |
+| Repository returning domain objects | no — returns `NoteDocument`                                             |
 | Invariants at construction          | no — Mongoose schema validators, plus the lifecycle table on the writes |
 
-One tell: the `__v` conditional write in `cart/services/checkout.ts` is **aggregate versioning**,
+One tell: the `If-Match` fence on `editRevision` in `infrastructure/persistence/versioning.ts` is **aggregate versioning**,
 hand-rolled because there is no aggregate to hang it on. The need is real; only the vocabulary is
 missing.
 

@@ -121,11 +121,6 @@ request body can never name one: `imageUrl` is `null`-only on every JSON and mul
 | The same through a multipart `imageUrl` text part        | multipart bodies validate against the same JSON schema, so the text part reached the same fallback                                                | same schema, same `422`; `tests/integration/image-acl.test.ts` drives every door in both encodings                |
 | A stranger fills the disk through `POST /account/signup` | the one upload route with no account behind it: 20 uploads of 5 MB a minute per IP (`NODE_UPLOAD_RATE_LIMIT_MAX`) with the default `none` antibot | signup is JSON-only and mounts no upload middleware; the avatar is a follow-up `PATCH /account`                   |
 
-An order line does not participate in any of this: it never stored an image to begin with. It
-keeps the catalogue product's id and resolves the picture LIVE, `null` once that product is gone —
-so a hard delete can free a product's image without leaving a broken link in someone's order
-history. See `orders/services/current.ts`.
-
 ## Read next
 
 - [Injection](injection.md) — the path-building half of this family

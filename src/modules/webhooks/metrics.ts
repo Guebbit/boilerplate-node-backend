@@ -43,8 +43,7 @@ export const webhookSubscriptionsAutoDisabledTotal = new Counter({
 
 /**
  * Pending delivery rows whose `nextAttemptAt` is more than {@link OVERDUE_THRESHOLD_MS} in the
- * past, computed AT SCRAPE TIME via `collect` — same shape as `inventory/metrics.ts`'s low-stock
- * gauge. A nonzero, growing value for 15 minutes straight (`WebhookRetriesStalled`) means the
+ * past, computed AT SCRAPE TIME via `collect`. A nonzero, growing value for 15 minutes straight (`WebhookRetriesStalled`) means the
  * retry sweep itself has stopped running, not that any one delivery is merely retrying on
  * schedule.
  */

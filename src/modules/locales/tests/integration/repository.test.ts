@@ -502,9 +502,9 @@ describe('removeEntityTranslations', () => {
     /**
      * `entityType: 'widget'` on purpose — no `widget` module exists. `removeEntityTranslations`
      * is the kernel translation port's `removeAll`, called by ANY module's hard delete or
-     * erasure (`products/services/remove.ts`'s `remove`, notes' delete and `erase`); this
+     * erasure (notes' delete and `erase`); this
      * collection's own cascade guarantee holds for a caller this module has never heard of,
-     * which a real product would not prove.
+     * which a real note would not prove.
      */
     it('removes every locale row for the entity, and reports how many', async () => {
         await translationRepository.upsertEntityLocale(

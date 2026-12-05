@@ -209,7 +209,7 @@ const brokenLinkAnchors = (
  *
  * Scoped to the pages this sweep already reads (`docs/**\/*.md`), not every `.md` file the repo
  * tracks — `.2brain/llm-wiki/<source path>.md` mirrors every SOURCE file under its own path plus
- * `.md`, so a repo-wide glob here would resolve `orders/repository.ts#findByIdScoped`'s anchor
+ * `.md`, so a repo-wide glob here would resolve `notes/repository.ts#moveFrom`'s anchor
  * against that unrelated generated summary instead of skipping it as the non-page it cites.
  */
 const anchorPageFor = (pages: string[]): Map<string, string> => {

@@ -1403,7 +1403,7 @@ export default defineConfig(
                          * the one door above grants a sibling module — see the element descriptor
                          * above for why that trade is fine here specifically. It also reaches its
                          * own files freely, the same way `infrastructure` and `kernel` do below —
-                         * `scenarios/wishlist.ts` reads `scenarios/products.ts`'s filler ids directly.
+                         * `scenarios/furnished.scenario.ts` reads `scenarios/module-fixtures.ts` directly.
                          */
                         {
                             from: { element: { type: 'scenarios' } },

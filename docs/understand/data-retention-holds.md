@@ -66,7 +66,7 @@ return.
 against contact details; the box stays optional for every reason.
 
 **What never leaves the database.** The `return.requested` webhook carries the `reason` code, never
-the `note` (`returns/module.ts`).
+the `note`.
 
 ## Free text on holds
 

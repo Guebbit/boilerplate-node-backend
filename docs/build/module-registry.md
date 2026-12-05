@@ -45,7 +45,7 @@ Three order lists remain, and they are a PREFERENCE, not a registry:
 | `PREFERRED_ORDER`    | `scripts/contracts/authorization-bundle.ts` | order only — where its rules and sets sit in the authorization bundle |
 
 MEMBERSHIP is discovered from disk: a module folder either ships an `openapi.yaml` /
-`asyncapi.yaml` / `authorization.yaml` / `authorization-roles.yaml` / `personas.yaml` / `alerts.yaml` or it doesn't. The last three merge in
+`asyncapi.yaml` / `authorization.yaml` / `authorization-roles.yaml` / `personas.yaml` / `alerts.yaml` or it doesn't. <!-- doc-paths:ignore --> The last three merge in
 alphabetical order, with no list to keep. `scripts/contracts/section-order.ts` orders the other three: it puts
 the discovered ones in the listed order, drops a listed module whose folder is gone, and appends
 one the list has never heard of in alphabetical order. The root OpenAPI document is treated the
@@ -73,8 +73,8 @@ A module's demo records live in `scenarios/<name>.ts`, which exports a `moduleFi
 there is no hand-kept list of these four: a module need not have demo data at all, and deleting the
 file removes its entry. A `moduleFixtures` key naming a module `enabledModules` does not mount is a
 compile error (`ModuleFixturesAreMounted` in `scenarios/apply.ts`). What the API
-actually answers for a seeded row is not published anywhere; it is checked directly, against a
-real database, by `tests/integration/scenarios/shop.test.ts`.
+actually answers for a seeded row is not published anywhere; a test seeds it against a
+real database (`tests/integration/scenarios/furnished.test.ts`).
 
 Nothing else enumerates domains. Route mounting, the seeder, the i18n boot, the audit vocabulary and
 the metrics registry all walk the registry instead — which is why none of them appears in either

@@ -143,8 +143,7 @@ describe('the rate limiter’s Redis connection', () => {
  * Two budgets keyed alike on one request are two counters, not one hit counted twice.
  *
  * A route that mounts two budgets keyed on the account (the code-send and the signed-in credential
- * budgets) is the shape. The payment confirm route's pair is in
- * `src/modules/payments/tests/unit/rate-limit-store-pair.test.ts`.
+ * budgets) is the shape.
  *
  * With the limits Redis configured, `express-rate-limit` tells stores apart by their `prefix`; a store without one made the pair read as `ERR_ERL_DOUBLE_COUNT`. The Redis here is
  * unreachable on purpose: the counters fall back to memory, but the store wrappers are the same

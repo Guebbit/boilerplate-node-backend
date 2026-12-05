@@ -165,8 +165,8 @@ write.**
 
 Each module's seed records live in `scenarios/<name>.ts`, collected by `npm run regenerate` and imported by
 nothing under `src/` — no fragment, no text concatenation. What the API actually answers for a
-seeded row is not published to a file: it is asserted directly, against a real database, by
-`tests/integration/scenarios/shop.test.ts`. The one thing consumers can read is
+seeded row is not published to a file: a test seeds it against a real database
+(`tests/integration/scenarios/furnished.test.ts`). The one thing consumers can read is
 `scenarios/subjects.ts`: the named ids and credentials a consumer that cannot import module code
 (a generated client collection) needs to point at a specific seeded row.
 
@@ -199,8 +199,8 @@ property of that configuration rather than of the package.
   ids and credentials, though: those files cannot import a module's own fixtures without
   pulling in the `@api/` client the bundler is still building (see below), so a body field this
   file cannot name — a title, a price, a description — falls to a type- and format-shaped default;
-- **ownership comes from the module contracts** — a path in `src/modules/orders/openapi.yaml`
-  is the orders module's, so the mapping is recorded once and a path that moves between modules
+- **ownership comes from the module contracts** — a path in `src/modules/notes/openapi.yaml`
+  is the notes module's, so the mapping is recorded once and a path that moves between modules
   moves in the collection with it;
 - **identifiers are hashed from method and path**, not generated fresh, so regenerating rewrites
   only what actually changed rather than re-forking all three files.
@@ -232,10 +232,10 @@ Each probe is a question a contract cannot ask. A few examples:
 | `wishlist` | saving a product the storefront will not show · moving or unsaving one that was never saved · an id no ObjectId can be built from                                                           |
 | `notes`    | reading a published note that does not exist · editing one with a malformed id                                                                                                              |
 
-A probe refers to seed records as `{{seedSoftDeletedProductId}}` rather than pasting an id — the
-tokens are filled in `scripts/contracts/client-collections-bundle.ts` from the seed ids (the soft-deleted product is _named_ once, in `scenarios/product-ids.ts`), so
-a fixture that stops being soft-deleted takes its probe with it instead of leaving one that quietly
-tests nothing. An unknown token fails the generator with the list of known ones.
+A probe refers to seed records as `{{seedUserEmail}}` rather than pasting an id — the
+tokens are filled in `scripts/contracts/client-collections-bundle.ts` from the seed ids (a credential is _named_ once, in `scenarios/subjects.ts`), so
+a seed value that changes takes its probes with it instead of leaving ones that quietly
+test nothing. An unknown token fails the generator with the list of known ones.
 
 **One tool.** The collection is Bruno's YAML. `@guebbit/openapi-runnable-collections` can also emit Insomnia, Postman and Mockoon collections: add the tool's name to `COLLECTION_TOOLS` in `scripts/contracts/client-collections-bundle.ts` (and a bundle in `bundle-registry.ts`) to get one.
 

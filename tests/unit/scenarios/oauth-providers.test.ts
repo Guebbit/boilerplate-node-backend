@@ -3,8 +3,7 @@
  * The OAuth provider registry (`oauth/providers/index.ts`) and the `fake` double
  * (`scenarios/support/doubles/account/oauth-fake.ts`) only the development doubles ever register into it.
  * Google/GitHub each get their own file for the token-exchange parsing; this one is about
- * "which providers show up at all", the same question `payments/tests/unit/providers.test.ts`
- * answers for the single-active-provider registry.
+ * "which providers show up at all".
  */
 
 import {

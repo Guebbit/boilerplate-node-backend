@@ -15,7 +15,7 @@
  *
  * The side effect it exists for — SMTP — is mocked. What is under test is the decision, not the
  * delivery: which payloads are refused before any work starts, and which failures are allowed to
- * escape. PDF generation is tested in `browser/tests/unit/pdf.test.ts` instead.
+ * escape.
  */
 
 import { logger } from '@infrastructure/adapters/logger';

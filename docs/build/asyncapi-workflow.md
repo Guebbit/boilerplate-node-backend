@@ -104,12 +104,11 @@ including why each bundle uses the verb it does.
 
 ## Servers declared
 
-| Name                    | Protocol | Purpose                                                       | Declared in                               | In the public bundle |
-| ----------------------- | -------- | ------------------------------------------------------------- | ----------------------------------------- | -------------------- |
-| `sseLocal`              | `http`   | SSE observability stream                                      | `src/modules/observability/asyncapi.yaml` | yes                  |
-| `sseNotificationsLocal` | `http`   | Per-user notifications SSE stream                             | `src/modules/notifications/asyncapi.yaml` | yes                  |
-| `subscriberEndpoint`    | `https`  | A webhook subscriber's own URL (a variable server)            | `src/modules/webhooks/asyncapi.yaml`      | yes                  |
-| `rabbitmqLocal`         | `amqp`   | Async job queues (email, image digest, and each module's own) | `shared/contracts/asyncapi.workers.yaml`  | no                   |
+| Name                 | Protocol | Purpose                                                       | Declared in                               | In the public bundle |
+| -------------------- | -------- | ------------------------------------------------------------- | ----------------------------------------- | -------------------- |
+| `sseLocal`           | `http`   | SSE observability stream                                      | `src/modules/observability/asyncapi.yaml` | yes                  |
+| `subscriberEndpoint` | `https`  | A webhook subscriber's own URL (a variable server)            | `src/modules/webhooks/asyncapi.yaml`      | yes                  |
+| `rabbitmqLocal`      | `amqp`   | Async job queues (email, image digest, and each module's own) | `shared/contracts/asyncapi.workers.yaml`  | no                   |
 
 ## Generated TypeScript types
 

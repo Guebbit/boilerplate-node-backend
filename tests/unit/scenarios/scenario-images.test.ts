@@ -97,8 +97,8 @@ describe('seed row imageUrls', () => {
          * named and filler product, and every seeded user, carries one today, drawing from a
          * fixed pool of physical files — the count here is far higher than that pool, since most
          * rows share a photo. The floor is deliberately low enough to survive a row being
-         * retired and high enough to catch a broken walk. A checkout whose demo catalogue is
-         * stripped (`scenarios/products.ts` gone) has no image rows, and that must read as none.
+         * retired and high enough to catch a broken walk. A checkout with no demo catalogue
+         * (no products scenario file) has no image rows, and that must read as none.
          */
         const catalogueInstalled = existsSync(path.join(SCENARIOS_ROOT, 'products.ts'));
 

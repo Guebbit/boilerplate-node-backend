@@ -92,7 +92,7 @@ and copy are delivery concerns; the same verdict serves a queue consumer or a CL
 
 ### Why bother
 
-`src/modules/orders/tests/unit/totals.property.test.ts` runs **each property over `TEST_PROPERTY_RUNS` generated baskets (300 by default), seeded, with no
+`tests/unit/domain-primitives/money.property.test.ts` runs **each property over `TEST_PROPERTY_RUNS` generated inputs (300 by default), seeded, with no
 `setupTestDb`, no `beforeAll` and no mocks** — there is nothing to set up, because the file under
 test cannot reach anything. It proves things like _"a total is never `NaN`, for every possible
 input"_, which is a claim about all inputs that no table of examples can make. A `NaN` total
@@ -191,7 +191,7 @@ Both halves are live:
 
 A 3+-state **stored** status almost always clears the floor, because its allowed moves are a rule: a
 transition table catches real bugs a status literal scattered across services cannot.
-`orders/domain/lifecycle.ts` below is the worked example. "Stored" keeps a derived status, such as
+`notes/domain/lifecycle.ts` below is the worked example. "Stored" keeps a derived status, such as
 observability's `DependencyStatus`, out of it.
 
 It is a consequence of the floor, not a rule of its own. `webhooks` has a 4-state delivery status and no
@@ -202,26 +202,16 @@ event filter.
 No rule that clears the floor means no folder, and never an empty one: creating a folder to match a
 shape is how ceremony starts.
 
-**`delivery/domain/rates.ts` is a worked example, and a good argument for the folder.** It is
-a few pure functions (`findShippingMethod`, `priceShipping`, `methodFitsWeight`,
-`cheapestStandardShipping`), re-exported through the module barrel: a sibling prices a shipping
-method without learning that shipments, couriers or a `shipmentRepository` exist. That is what stops `cart`'s checkout and `GET /delivery/methods` from
-ever quoting different numbers — there is one function and both call it — and it is a published
-language rather than a handle on this module's storage, which is the distinction
-[Strategic DDD](./strategic-ddd.md) draws between kinds of dependency edge.
+**`notes/domain/lifecycle.ts` is the case where the folder holds a rule that has no other home.** It is
+one table saying which status may follow which. The _set_ of statuses is
+not its business — `NoteStatus` is generated from `openapi.yaml`, so the values stay contract-first
+— but the edges between them live here once. Every verb door (`notes/services/transition.ts`) reads the
+table, which is the whole point of a domain folder: the rule exists once and the callers ask it.
 
-**`orders/domain/lifecycle.ts` is the case where the folder holds a rule that has no other home.** It is
-one table saying which status may follow which, and who may make each move. The _set_ of statuses is
-not its business — `OrderStatus` is generated from `openapi.yaml`, so the values stay contract-first
-— but the edges between them live here once. The cancel (`orders/services/cancel.ts`), the system
-moves (`orders/services/status.ts`, `delivery`) and the admin override all read the table, which is
-the whole point of a domain folder: the rule exists once and the callers ask it.
-
-That table is built with `domain-primitives/lifecycle.ts`'s `defineLifecycle`, the same helper
-`notes/domain/lifecycle.ts` uses: the module writes the events as an `as const` object and gets
+That table is built with `domain-primitives/lifecycle.ts`'s `defineLifecycle`: the module writes the events as an `as const` object and gets
 `allows`, `fromOf`, `toOf`, `eventsFrom`, `reachableFrom` and `canTransition` back, with the
 construction-time checks (known statuses, no self-move) done once. The module keeps its own guards
-in code (`orders`' `canOverrideTo`, the digital-only rule).
+in code.
 
 **`domain-primitives/money.ts` is the case for a value type in a codebase that is not otherwise doing
 tactical DDD.** A `Money` is a branded integer count of minor units, so every total is computed in
@@ -231,15 +221,6 @@ file holds a rounding rule of its own. It lives in `src/domain-primitives/` beca
 arithmetic, and a domain folder may import that tier — the one thing outside itself it may reach, since
 the tier imports npm only. Why one small kernel and no second:
 [the rulebook](./layers.md#the-rulebook-one-small-shared-kernel).
-
-**`inventory/domain/transitions.ts` is the other kind of case: the folder holding the model
-itself.** It is one table (`counterDeltaFor`) mapping each stock movement reason to the
-three counter deltas (`onHand`, `reserved`, `backordered`) it implies, plus the subtraction that defines availability. Nothing about it
-needs a database, and everything that does — the conditional writes, the ledger row, the
-reservation lifecycle — reads the table rather than restating it;
-`src/modules/inventory/tests/unit/transitions.test.ts` pins the actual signed delta each reason
-produces against `openapi.yaml`'s own documented table, so a reason added to the contract and not
-to this one is a compile error the moment something calls it.
 
 ---
 

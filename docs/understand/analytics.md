@@ -30,7 +30,7 @@ flowchart LR
 ```
 
 Which implementation answers is a deployment decision, not a code path — the same shape
-`NODE_PAYMENT_PROVIDER` uses in `@modules/payments/providers`. A name this build does not carry
+`NODE_ANTIBOT_PROVIDER` uses in `@infrastructure/adapters/antibot-providers`. A name this build does not carry
 throws at the first event rather than recording nothing quietly.
 
 ## Who sends which event {#who-sends-which-event}

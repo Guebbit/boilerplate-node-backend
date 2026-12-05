@@ -1,7 +1,7 @@
 /**
  * @module
- * Every id a customer can put in a request, sorted into what it is. The ownership sweeps
- * (`tests/contract/ownership-contract.test.ts` and `ownership-shop.contract.test.ts`) hold each
+ * Every id a customer can put in a request, sorted into what it is. The ownership sweep
+ * (`tests/contract/ownership-contract.test.ts`) holds each
  * `OWNED_*` entry to one claim: another customer's id answers exactly like an id that does not
  * exist.
  *

@@ -1,8 +1,7 @@
 /**
  * @module
- * Contract tests for /locales/translations on the `note` entity type — the core twin of
- * `translations.contract.test.ts`, which holds the shop's `product` type. Same branches, so the
- * translation door's contract stays proved when the shop modules are stripped.
+ * Contract tests for /locales/translations on the `note` entity type — the
+ * translation door's contract.
  */
 
 import '@tests/contract';

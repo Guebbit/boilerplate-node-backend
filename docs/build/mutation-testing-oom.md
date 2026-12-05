@@ -133,7 +133,7 @@ job without a bespoke tool to maintain. Worth writing again if a future investig
 Reproduce small before reproducing large. One file, one worker, is enough:
 
 ```bash
-npx stryker run --mutate 'src/modules/orders/repository.ts' --concurrency 1
+npx stryker run --mutate 'src/modules/notes/repository.ts' --concurrency 1
 ```
 
 Watch a worker grow while it runs:
@@ -170,7 +170,7 @@ reset does not clear.
 
 Measured 2026-08-14. The decisive experiment was a **control with one variable changed**: mutate
 `src/infrastructure/http/response.ts` (206 lines, whose covering tests open no database) instead of
-`src/modules/orders/repository.ts` (204 lines, whose tests do). Near-identical size, opposite
+a repository file (204 lines, whose tests do). Near-identical size, opposite
 database dependency.
 
 The no-database control leaked just as fast — **3963 → 4447 → 5045 MB across four mutants**, past

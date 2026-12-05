@@ -184,7 +184,7 @@ covered with no list to update. The sibling sweep for wrong methods is
 Neither is fuzzed. Each is covered by a test that builds the state it needs:
 
 - **Sequences:** the lifecycle tests in each module's `tests/contract/` and `tests/integration/`, which walk an order through pay, ship, deliver, refund and return over real HTTP.
-- **Cross-user access:** `tests/contract/ownership-contract.test.ts` and `ownership-shop.contract.test.ts`. Customer B sends every id customer A owns, in the path, the body or a list filter, and must get the same answer as for an id that does not exist. The list of such ids is derived from the routes and the contract, so a route added tomorrow is caught.
+- **Cross-user access:** `tests/contract/ownership-contract.test.ts`. Customer B sends every id customer A owns, in the path, the body or a list filter, and must get the same answer as for an id that does not exist. The list of such ids is derived from the routes and the contract, so a route added tomorrow is caught.
 
 ## Where the per-request fuzzer runs
 

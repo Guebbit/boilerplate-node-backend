@@ -308,7 +308,7 @@ export default defineConfig({
                                     link: '/understand/defences/authorization'
                                 },
                                 {
-                                    text: 'Business logic & payments',
+                                    text: 'Business logic & money',
                                     link: '/understand/defences/business-logic'
                                 },
                                 {

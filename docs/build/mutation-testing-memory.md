@@ -145,7 +145,7 @@ Measured 2026-10-07, heap after each file of Stryker's initial run (`--dryRunOnl
 
 | Mutated file (related test files) | Heap cap | Neither fix              | Collection only                          | Both                             |
 | --------------------------------- | -------- | ------------------------ | ---------------------------------------- | -------------------------------- |
-| `tasks/model.ts` (124)            | 4 GB     | out of memory by file 23 | finished, 0.6–3.2 GB                     | —                                |
+| a model file (124)                | 4 GB     | out of memory by file 23 | finished, 0.6–3.2 GB                     | —                                |
 | `users/model.ts` (205)            | 8 GB     | out of memory            | out of memory by file 27, +420 MB a file | finished, levels off near 4.4 GB |
 
 The first row hid the first cause: few of `tasks`'s test files run its model during a test, so few

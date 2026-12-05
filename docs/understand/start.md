@@ -83,8 +83,8 @@ The word shows up in four senses across this documentation. They are related, bu
 
 | When you read…                | It means                                                    | Example                           |
 | ----------------------------- | ----------------------------------------------------------- | --------------------------------- |
-| "a domain", "modular domains" | one business area = one folder in `src/modules/`            | `cart`, `orders`                  |
-| "the `domain/` folder"        | the pure-rules layer _inside_ one of those                  | `orders/domain/rules.ts`          |
+| "a domain", "modular domains" | one business area = one folder in `src/modules/`            | `notes`, `webhooks`               |
+| "the `domain/` folder"        | the pure-rules layer _inside_ one of those                  | `notes/domain/lifecycle.ts`       |
 | "a domain event"              | a message one domain publishes so others need not import it | `kernel/events.ts`                |
 | "the domain" (in DDD)         | the business itself, as a thing to be modelled              | [Domain layer](./domain-layer.md) |
 

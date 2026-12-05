@@ -111,7 +111,7 @@ Two things follow, and the second is the reason this section exists:
 
 A race test that never actually races is a green test that measured nothing. Each file records, in a comment, how often the race was observed to be contended over repeated runs — so a future reader can tell "this passes because the code is correct" from "this passes because the race never happened".
 
-When the window is too narrow to hit over HTTP, force it instead. The cancel-vs-pay race in `payment-races.test.ts` never landed in its window in repeated runs; the bug it guards was found by reading, and is pinned deterministically in `src/modules/payments/tests/integration/service.test.ts` by running the cancel inside a wrapped `markPaid`.
+When the window is too narrow to hit over HTTP, force it instead: pin the race deterministically by running the competing step inside a wrapped write of the other one, so the interleaving is the test's, not the scheduler's.
 
 ## File map
 

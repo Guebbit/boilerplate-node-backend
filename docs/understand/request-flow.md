@@ -164,7 +164,7 @@ accepted, and never has to ask whether a field is a string. Which sources a cont
 
 ### Async offloading
 
-Heavy tasks (email, webhook deliveries, image digests, account exports) are pushed to [RabbitMQ](rabbitmq.md) so the HTTP response returns immediately. The one exception is the invoice PDF: it renders during the request (`get-order-invoice.ts`), not on a worker.
+Heavy tasks (email, webhook deliveries, image digests, account exports) are pushed to [RabbitMQ](rabbitmq.md) so the HTTP response returns immediately.
 
 ### Fire-and-forget work
 

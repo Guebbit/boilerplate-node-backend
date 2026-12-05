@@ -1,8 +1,7 @@
 /**
  * A page of notes resolves in ONE query, in the caller's negotiated language — the read half
  * of the translator's door. Cross-module by nature (a note's read path, a row the `locales`
- * module owns), so this lives at the top level rather than under either module's `tests/`. The
- * product's free-text search is in `src/modules/products/tests/integration/translation-search.test.ts`.
+ * module owns), so this lives at the top level rather than under either module's `tests/`.
  */
 
 import '@tests/contract';

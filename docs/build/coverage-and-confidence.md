@@ -66,7 +66,7 @@ repositories, for three reasons:
   that the integration suites test well still read as low.
 - **Under v8 they even fall when a test is added.** v8 counts a branch only inside a function that
   ran, so a file whose functions all go uncalled reads 0/0 = 100%. Once a test calls one of them,
-  the paths that test skips appear as misses: `payments/services/settlement.ts` went from 100% to
+  the paths that test skips appear as misses: a service file went from 100% to
   28.6% when one of its 16 functions got called.
 
 What to do instead of reading a coverage number:

@@ -1,8 +1,7 @@
 /**
  * @module
  * Staff opening someone else's record leaves `admin.<resource>.viewed`; a customer reading their
- * own, a staff member reading their own, and a list do not. Detail routes only, over real HTTP. The
- * shop's rows (orders, returns, tasks) are in `tests/integration/staff-reads-shop.test.ts`.
+ * own, a staff member reading their own, and a list do not. Detail routes only, over real HTTP.
  */
 
 import { api, authenticateAs, authenticateAsRole } from '@tests/http';

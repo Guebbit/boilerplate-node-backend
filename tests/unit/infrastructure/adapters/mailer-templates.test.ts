@@ -1,9 +1,5 @@
 /**
- * Guards the email/PDF template collection for the core's modules; the shop's half (orders,
- * payments, delivery, stock-alerts, returns, shop-tasks, tasks, notifications and the invoice
- * document) is
- * `tests/unit/infrastructure/adapters/mailer-templates-shop.test.ts`.
- *
+ * Guards the email template collection for the core's modules.
  *
  * A wrong template path breaks every templated email and nothing else — no type catches it, and a
  * suite that mocks the filesystem away cannot see it either. So this collects every enabled

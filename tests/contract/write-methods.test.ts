@@ -3,7 +3,7 @@
  *
  * One file for the rules that hold across modules: an empty string is never a value, a create
  * says where the new thing lives, and so on. A rule that belongs to one module's write lives in
- * that module's own tests; the shop's rows are in `tests/contract/write-methods-shop.test.ts`.
+ * that module's own tests.
  *
  * @see docs/understand/write-methods.md#the-three-verbs-in-one-table
  */

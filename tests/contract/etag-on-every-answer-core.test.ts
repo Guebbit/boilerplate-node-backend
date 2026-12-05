@@ -5,9 +5,7 @@
  * proved on the core resources: users, notes, webhook subscriptions, languages and the
  * caller's own account.
  *
- * The twin of `tests/contract/etag-on-every-answer.test.ts`, which holds the shop's doors
- * (products, orders). Same branches, same shared census (`@tests/etag-answers`), so the rule stays
- * proved when the shop modules are stripped.
+ * The shared census is `@tests/etag-answers`.
  */
 import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';

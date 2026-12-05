@@ -134,7 +134,6 @@ describe('job_stale_after_seconds', () => {
     });
 });
 
-// The payments module's own counters are in `src/modules/payments/tests/unit/metrics-start-at-zero.test.ts`.
 describe('labelled alert counters', () => {
     it('start at 0, so an increase() alert sees the first event after a restart', async () => {
         await import('@infrastructure/observability/security-events');

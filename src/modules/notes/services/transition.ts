@@ -7,7 +7,6 @@
  * announces `note.published` through the outbox and counts an analytics event.
  *
  * Delete it if: the module has no lifecycle beyond create, edit and delete.
- * Instead see: `orders` (`services/override.ts`) for a step-up-gated door.
  *
  * @see docs/understand/outbox.md#using-it
  */

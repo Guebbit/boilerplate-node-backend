@@ -7,8 +7,7 @@
  *
  * | Claim                                     | Already enforced by                               |
  * | ------------------------------------------ | ---------------------------------------------------- |
- * | every `scenario.shop` guarantee is seeded | `tests/integration/scenarios/shop.test.ts`         |
- * | a seeded row parses as its response shape | `tests/integration/scenarios/shop.test.ts`         |
+ * | the `furnished` scenario seeds its rows   | `tests/integration/scenarios/furnished.test.ts`    |
  * | `(locale, app, key)` is unique          | `localeEntries_locale_app_key`, a unique index  |
  * | published credentials match the accounts  | `tests/unit/scenarios/accounts.test.ts`            |
  * | a product has its fallback-locale row      | `planTranslations` refuses to write one without it |

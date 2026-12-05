@@ -230,8 +230,7 @@ free text and stays out.
 
 `GET /audit` also filters on `flag` (`?flag=<name>` keeps the entries whose `metadata.<name>` is `true`).
 The names are `AuditFlag` in the contract, and this module defines none: a module that writes a
-flag adds it with an `openapi.audit-logs.yaml` fragment (`x-extends: { AuditFlag: [...] }`). `orders`
-adds `ownOrder`, so staff can separate actions on their own orders from actions on customers'. With
+flag adds it with an `openapi.<owner>.yaml` fragment, `<owner>` being `audit-logs` (`x-extends: { AuditFlag: [...] }`). With
 no such module the `flag` parameter is not in the contract at all (the bundler drops it with the
 empty enum). See [extending another module's contract](../build/contract-fragmentation-other-bundles.md#extending-another-modules-contract).
 

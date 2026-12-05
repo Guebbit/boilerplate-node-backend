@@ -87,16 +87,7 @@ or return is sent from an outbox-event listener — see [outbox.md](outbox.md#cu
 - **Broker configured but down** → the job is held in the durable fallback queue and a worker sends it: see [When the broker is down](#when-the-broker-is-down).
 - **No broker configured** → calls `sendTemplatedEmail()` directly, at the cost of request latency.
 
-Callers include `account/services/mail.ts` (reset, verification, restore links),
-`orders/services/notify.ts` and `cancel-mail.ts`, `payments/services/notify.ts`,
-`delivery/services/notify.ts`, `returns/services/notify.ts`, `tasks/services/contact.ts` and `tasks/services/personal-data.ts`. `grep -rn enqueueEmail src` is the live list.
-
-### Invoice PDF rendering — NOT a queue
-
-`GET /orders/:id/invoice` and `/credit-notes/:creditNoteId` render synchronously, on the request thread —
-`src/modules/invoicing/services/render.ts` — and stream the bytes back. There is no queue, no
-worker and no stored status: the frozen `Invoice`/`CreditNote` row is the system of record, and
-each request just renders it again — see invoicing.
+Callers include `account/services/mail.ts` (reset, verification, restore links). `grep -rn enqueueEmail src` is the live list.
 
 ## Job lifecycle
 
@@ -307,7 +298,7 @@ See [Health checks](../operate/health-checks.md#shutting-down-behind-a-load-bala
 
 ## Works with
 
-- **[Email & PDF Rendering](./email-and-rendering.md)** — the primary use case for this queue. Controllers publish email jobs instead of calling Nodemailer directly; the `email.worker.ts` consumer sends the email independently. Invoice PDF rendering is NOT queued — see [Invoice PDF rendering](#invoice-pdf-rendering-—-not-a-queue). → [How it's used](./rabbitmq.md#how-it-s-used)
+- **[Email & PDF Rendering](./email-and-rendering.md)** — the primary use case for this queue. Controllers publish email jobs instead of calling Nodemailer directly; the `email.worker.ts` consumer sends the email independently. → [How it's used](./rabbitmq.md#how-it-s-used)
 
 ## External references
 

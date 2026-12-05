@@ -1,7 +1,7 @@
 /**
  * @module
- * The "no collection still names the erased account" sweep, shared by the erasure tests: the
- * generic one (`tests/integration/erasure.test.ts`) and the shop's (`tests/integration/erasure-shop.test.ts`).
+ * The "no collection still names the erased account" sweep, shared by the erasure tests,
+ * `tests/integration/erasure.test.ts` first.
  */
 import mongoose from 'mongoose';
 

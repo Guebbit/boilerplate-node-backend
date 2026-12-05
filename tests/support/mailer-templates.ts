@@ -1,9 +1,8 @@
 /**
  * @module
- * Which collected mail templates belong to which side of the shop line, so the core suite
- * (`tests/unit/infrastructure/adapters/mailer-templates.test.ts`) and the shop suite
- * (`tests/unit/infrastructure/adapters/mailer-templates-shop.test.ts`) each hold exactly their
- * own to the "every template has a fixture" census, and neither needs the other's builders.
+ * Which collected mail templates belong to the core, so the suite
+ * (`tests/unit/infrastructure/adapters/mailer-templates.test.ts`) holds exactly its
+ * own to the "every template has a fixture" census, and needs no other module's builders.
  */
 import { registeredTemplateNames } from '@infrastructure/adapters/mailer';
 import { readAllModuleDescriptors, tierOf } from '../../scripts/docs/module-descriptor';

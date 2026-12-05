@@ -174,11 +174,8 @@ a crash between the commit and the send no longer loses the mail. The rules that
   field is kept. A duplicate beats a lost mail, see [rabbitmq.md](rabbitmq.md#emails-fire-and-forget).
 - **A failed BUILD is a setup bug, not a failed send.** Every job boots like the app
   (`prepareJob`), so a listener in cron has the translations and templates it builds from.
-- **A failed mail never fails the act.** The listener logs and swallows, and the buyer-mail
-  lookup is `orders`' `mailBuyerOfOrder`. `enqueueEmail` itself never rejects, so the outbox covers
+- **A failed mail never fails the act.** The listener logs and swallows. `enqueueEmail` itself never rejects, so the outbox covers
   the crash window, not a failed send.
-- **The event names the cause, not the mail.** `order.canceled` carries a `cause`, and the
-  listener picks the mail from the cause table in `orders/services/cancel.ts`.
 - **Not every mail is a customer's.** Account links (reset, verification, deletion) answer a
   request the user is waiting on and are sent by the request.
 - **Staff are told by a listener too.** `notifications` turns `task.*` events into notices and the

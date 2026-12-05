@@ -3,9 +3,7 @@
  * `getEntityTranslations` / `updateEntityTranslations` — the translator's door, driven against a
  * real database, on the `note` entity.
  *
- * The core twin of `src/modules/locales/tests/integration/translations.test.ts`, which holds the
- * shop's product (a second translatable field, so the merge-patch field-by-field rules live there).
- * Same branches, so the door stays proved when the shop modules are stripped. Every property here needs Mongo: the registry lookup, the `locales` collection
+ * Every property here needs Mongo: the registry lookup, the `locales` collection
  * check, the entity's own text read for the digest a row is stamped with, and the default language
  * every lookup leaves out.
  */

@@ -3,9 +3,8 @@
  * Conditional writes (RFC 9110 §13.1.1) on the core's versioned rows: `ETag` on a read, optional
  * `If-Match` on PUT/PATCH/DELETE, 412 when the row moved since the caller read it.
  *
- * The twin of `tests/integration/conditional-writes.test.ts`, which keeps the product and order samples: the same
- * rule branches, driven through users, the caller's own account, webhook subscriptions and
- * languages, so the rule stays proved when the shop modules are stripped. The version is the row's
+ * The rule branches are driven through users, the caller's own account, webhook subscriptions and
+ * languages. The version is the row's
  * `editRevision` counter (see `src/infrastructure/persistence/versioning.ts`).
  */
 import { Types, connection } from 'mongoose';

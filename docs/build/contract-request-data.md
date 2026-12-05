@@ -165,8 +165,7 @@ When this layer finds drift between `openapi.yaml` and a hand-written validator,
 bent to dodge it. Closing a spec/validator gap means loosening the spec or tightening the
 validator, and that is a call for whoever owns the endpoint.
 
-The usual source is a model that `.extend()`s a generated body (`src/modules/users/model.ts`,
-`src/modules/products/model.ts`). `.extend()` REPLACES a field outright, so an override that forgets
+The usual source is a model that `.extend()`s a generated body (`src/modules/users/model.ts`). `.extend()` REPLACES a field outright, so an override that forgets
 a constraint silently drops it. The models restate each bound for that reason, and this layer is
 what fails when one is missed.
 

@@ -2,10 +2,8 @@
  * @module
  * Staff preview a draft language's text on a core entity, and nobody else ever reads it.
  *
- * The core twin of `tests/integration/draft-language-preview.test.ts`, which holds the shop's
- * cached catalogue (a credential holding `display:Locale` WITHOUT `display:Product` reading the
- * shared Redis entry). The note is the translatable entity every deployment keeps; its item read
- * is private by design, so the cache half of the rule is the original's and the preview half — who
+ * The note is the translatable entity every deployment keeps; its item read
+ * is private by design, so the preview half of the rule — who
  * sees the draft, in what language, under which validator — is proved here.
  */
 

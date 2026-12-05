@@ -2,8 +2,7 @@
  * @module
  * The webhook retry sweep driven the way `npm run job` drives it: nothing registered by the
  * test, only what `prepareJob` installs and `runJobWork` settles. With no broker the sweep sends
- * inline and auto-disables a subscription whose chain is exhausted. Who is told about it is
- * `tests/integration/ops-webhook-retry-job-shop.test.ts`.
+ * inline and auto-disables a subscription whose chain is exhausted.
  */
 
 import { setupTestDb } from '@tests/setup-test-db';

@@ -203,10 +203,8 @@ The dataset is split by ROLE, and the split matters:
 ### Conformance is a test, not a build step
 
 No generated dataset file publishes what the API answers for a seeded row. Instead,
-`tests/integration/scenarios/shop.test.ts` seeds the `shop` scenario against a real database and
-checks two things directly, in `npm test`: every module's declared `scenario.shop` guarantee
-actually holds, and a seeded row — read back through the real Mongoose serializer — parses as
-valid input to the contract's own generated response schema for that entity.
+`tests/integration/scenarios/furnished.test.ts` seeds the `furnished` scenario against a real database
+and checks the seeded rows directly, in `npm test`.
 
 The client collection (`npm run contracts:bundle -- bruno`) still need
 values that reference REAL rows, but only ids and credentials:

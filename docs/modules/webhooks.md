@@ -169,7 +169,7 @@ happening. The mapping (which domain event becomes which public name) lives on t
 `publicEvents`; the fragment says what a subscriber receives.
 
 To add a webhook: write the fragment, add the `publicEvents` entry, run `npm run regenerate`.
-`tests/cross-cutting/webhook-event-producers.test.ts` fails if a declared event has no producer.
+`tests/cross-cutting/webhook-event-producers-core.test.ts` fails if a declared event has no producer.
 
 ## The delivery path {#the-delivery-path}
 

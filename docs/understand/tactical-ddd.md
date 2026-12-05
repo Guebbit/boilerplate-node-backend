@@ -9,7 +9,7 @@ audience: [developer, architect]
 aggregates. [Strategic DDD](./strategic-ddd.md) covers the other half, which is adopted wholesale.
 
 Two tactical patterns are in the code. `Money` lives in `src/domain-primitives/money.ts` and the
-order lifecycle in `src/modules/orders/domain/lifecycle.ts`; both are plain
+note lifecycle in `src/modules/notes/domain/lifecycle.ts`; both are plain
 data with functions in front of them, and both exist for the same reason: a rule needed in more than
 one place gets one owner, so the copies cannot disagree.
 
@@ -45,31 +45,28 @@ Both patterns below cleared the middle branch. Nothing in the codebase has clear
 
 ---
 
-## 1. The order lifecycle
+## 1. The note lifecycle
 
-`src/modules/orders/domain/lifecycle.ts` — which status may follow which, and who may make the move.
+`src/modules/notes/domain/lifecycle.ts` — which status may follow which.
 
 ### What it does and does not own
 
-The **set** of statuses is not its business. `OrderStatus` is generated from `openapi.yaml` into
-`@api/models`, so the six values are contract-first and single-sourced. What the enum cannot carry
-is the **edges** between them, and the **actor** each edge belongs to.
+The **set** of statuses is not its business. `NoteStatus` is generated from `openapi.yaml` into
+`@api/models`, so the three values are contract-first and single-sourced. What the enum cannot carry
+is the **edges** between them: `NOTE_EVENTS` lists them, each with its `from` set and its `to`. Who
+may make a move is not on the table; it is the `update` key's question, and `noteActionsFor` combines
+the two.
 
 ### Who writes the status
 
-Two rules, and they are different rules. **Only `orders` writes a `status` field** — every other
-module that causes a move (`payments` on settlement, `delivery` on a parcel event) asks `orders` to
-make it, through `markPaid` (payments) or `settleFulfillment`/`reopenForFulfillment` (delivery), and never touches the document itself.
-
-### The actor is part of the table, not beside it
-
-"Which status may follow `paid`" has no single answer — it depends on who is asking. Splitting the
-actor into a second table would let the two disagree, so it rides on the edge itself.
+One rule: **only `notes` writes a `status` field** — through
+`services/transition.ts`, one door per event (`publish`, `archive`, `unarchive`), and never through a
+plain `update`.
 
 ### What the table prevents
 
-Lifecycle knowledge in several places that can disagree is how an unguarded status write becomes a
-refund on delivered goods.
+Lifecycle knowledge in several places that can disagree is how an unguarded status write brings back
+a note that was withdrawn.
 
 ### How it is enforced
 
@@ -77,23 +74,24 @@ refund on delivered goods.
 
 Whether a flip is an action or a field is one test, written once in
 [`write-methods.md`](write-methods.md#action-or-field): does the move have an effect, guard
-or permission of its own? The order's status does; a product's `active` does not.
+or permission of its own? A note's status does (a publish stamps `publishedAt` and announces `note.published`); its `title` does not.
 
 ### Deciding and enforcing stay separate
 
 The table decides. `updateStatusIfIn` (`src/infrastructure/persistence/conditional-status.ts`) enforces.
 
-### Compensation is policy, and it travels with the fact
+### Consequences travel with the fact
 
-A cancellation has consequences — the stock comes back, and usually the money does too. Who decides
-which, and where that decision lives, is a separate question from which moves are legal.
+A move has consequences — a publish stamps `publishedAt` once, announces `note.published` through the outbox and
+counts an analytics event. Who decides which, and where that decision lives, is a separate question from
+which moves are legal.
 
 ### What is still NOT modelled
 
-The three effects have one owner: the cancel doors move the status, releases the hold and announces the
-refund policy, and no caller can reach the state while skipping the consequences — `update` refuses a
-plain move to `canceled` for exactly that reason. What the conditional write buys is that **at most
-one caller runs the sequence**; a double-click and the reservation sweep cannot both proceed.
+The consequences of a move have one owner: the transition door moves the status, stamps `publishedAt`
+and announces the event, and no caller can reach `published` while skipping them — `update` takes no
+status for exactly that reason. What the conditional write buys is that **at most one caller runs the
+sequence**; two racing publishes cannot both announce.
 
 ## 2. Capabilities: the server answers what a client may do
 
@@ -238,11 +236,6 @@ Money arithmetic is not one module's business: `orders`, `payments`, `returns`, 
 `cart` and `stats`, among others, all add, scale or convert amounts. A type that many modules need
 has no single owner, so it sits in its own tier, `src/domain-primitives/`.
 
-### Per-rate VAT, and where shipping's own split goes
-
-`orders/domain/tax.ts`'s `orderTaxBreakdown` answers three questions from the same pass over an
-order's frozen lines, not three separate ones.
-
 ### Currency is an argument, not part of the type
 
 A currency's minor unit is not always a hundredth (JPY has none, KWD has three), so
@@ -259,22 +252,19 @@ Full detail: [3. Money](./tactical-ddd-money.md).
 | Entity                               | none — a Mongoose document is the model                        |
 | Value object                         | `Money` only, internal to the arithmetic                       |
 | Aggregate root                       | implicit only                                                  |
-| Repository returning domain objects  | no — returns `OrderDocument`                                   |
+| Repository returning domain objects  | no — returns `NoteDocument`                                    |
 | Invariants at construction           | no — schema validators, plus the lifecycle table on the writes |
 | Read model separate from write model | no — one model, one search spec                                |
 
-One tell that the pressure is real: `clearLinesIfUnchanged` in `cart/repository.ts` writes
-conditionally on the `__v` it read the cart at. That is **aggregate versioning** with no aggregate to
-hang it on — the need exists, only the vocabulary is missing.
+One tell that the pressure is real: the `If-Match` fence on `editRevision` in
+`infrastructure/persistence/versioning.ts` writes conditionally on the revision it read the row at. That is
+**aggregate versioning** with no aggregate to hang it on — the need exists, only the vocabulary is missing.
 
-It is not the only versioned write: delivery's fulfillment-order `revision` claim
-(`delivery/repository.ts`) is the other, and the cart's `__v` is the only one on a document with no
-aggregate to hang it on. `updateStatusIfIn` here and `claimStatus` in `inventory/repository.ts` look
-similar and are a different pattern: they key on `status`, naming the state a move comes _from_ so
-that exactly one of N concurrent callers wins. That is an exactly-once primitive, correct as it
-stands, and an aggregate would not simplify it. Worth keeping straight, since it is the thing that
-would decide whether a future aggregate slice is real pressure or a shape imposed for its own
-sake: count `__v`, not `status`.
+`updateStatusIfIn` (`infrastructure/persistence/conditional-status.ts`) looks similar and is a different
+pattern: it keys on `status`, naming the state a move comes _from_ so that exactly one of N concurrent
+callers wins. That is an exactly-once primitive, correct as it stands, and an aggregate would not
+simplify it. Worth keeping straight, since it is the thing that would decide whether a future aggregate
+slice is real pressure or a shape imposed for its own sake: count revisions, not `status`.
 
 The line this repo draws: a value type or a rules table where the rule is real and already
 duplicated, and no aggregate until something needs state a pure function cannot see.

@@ -103,44 +103,6 @@ privilege escalation with extra steps. So one permission, `assign:Role`, protect
 
 Full detail: [Protecting people](./authorization-people.md).
 
-## Your own money
-
-There is no rule against handling one's own order. A staff member is a customer too, so the
-permission they hold is trusted wherever they act: recording a payment by hand, refunding it,
-approving and receiving a return, or cancelling the remainder of an order all work on one's own
-order exactly as on anyone's.
-
-What the system adds is a record, not a refusal. The audit rows of the steps that move money out or
-in — `payment.recorded_offline`, `admin.payment.refund_requested` and `admin.payment.refunded`
-(which also cover a return's refund and a remainder cancel), `order.canceled`, and a return's
-approval and receipt — carry `ownOrder: true` when the caller is the buyer (`ownOrderFlag` in
-`@modules/orders`, filtered with `GET /audit?flag=ownOrder`). The request row is written when a refund's record opens, before the provider is
-asked: a provider that refuses leaves the record to the sweep, which has no caller, so without that
-row an own-order refund finished later would carry no evidence at all.
-
-Why trust and record rather than refuse: no shop platform ships a self-refund rule (Shopify, Stripe
-and Saleor leave it to the merchant, as do Solidus and WooCommerce), and a refusal for a one-person
-shop blocks its owner. Two things the record does **not** do, so they are not oversold:
-
-- **The card is not the control.** A refund goes back to the card that paid, which stops a stolen
-  session diverting money elsewhere. It does not stop self-dealing: on one's own order the paying
-  card is one's own. The basis is a trusted role plus a record.
-- **The flag catches the careless case**, not a second account or collusion. It is a review aid.
-
-The most exposed step is the hand-recorded payment (`payment.recorded_offline`): a trusted operator
-can record cash that never arrived and the goods ship. The control for that is **bank
-reconciliation**, not the flag: the invoice and `GET /payments?method=` list what was
-recorded (filter by `method`: `bank_transfer`, `cash`, `other`), to be matched against the bank statement. A refund started in the provider's own
-dashboard is outside the app and invisible to it.
-
-There is no refund cap: this app has no unreferenced refunds — every one is tied to a payment's
-`providerRef` and can never exceed what is left of it, the property whose absence makes a limit
-worth having ([Adyen](https://docs.adyen.com/point-of-sale/basic-tapi-integration/refund-payment/unreferenced)
-offers one only for unreferenced refunds; [Stripe](https://docs.stripe.com/refunds) never refunds
-above the charge, to the same method). Auditing is what NIST SP 800-53 AC-5 lists as an example of a
-compensating control where separation of duties is wanted. A shop that wants it edits
-a module's `authorization-roles.yaml` (for example, take `UserBanning` from the moderator in `users`).
-
 ## Who can do what, per module
 
 Each module's page carries a **Who can do what** table, generated from the model and not written by

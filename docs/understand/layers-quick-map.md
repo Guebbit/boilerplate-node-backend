@@ -60,27 +60,28 @@ builders and pure domain rules. It is written down because the alternative is wo
 and so gets done furtively. `account` is the one exception to "one `<domain>Service`" — see below
 for why.
 
-Split by **what the operations do**, never by size alone. `cart` is the worked example:
+Split by **what the operations do**, never by size alone. `notes` is the worked example:
 
-| File          | What is in it                                                  |
-| ------------- | -------------------------------------------------------------- |
-| `view.ts`     | joining lines to products, and the shape the contract declares |
-| `items.ts`    | reading a cart and changing what is in it                      |
-| `checkout.ts` | turning a cart into an order, and the race that guards it      |
-| `reorder.ts`  | building a new cart from a past order                          |
-| `cleanup.ts`  | tearing down carts when a user or product is deleted           |
+| File               | What is in it                                                                       |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `present.ts`       | the shape the contract declares, for a caller and for anyone                        |
+| `crud.ts`          | create, read, search, edit and delete, under the caller's own keys                  |
+| `transition.ts`    | moving a note between its statuses, one door per event, and the race that guards it |
+| `cover.ts`         | the cover image: applying an upload, dropping the one it replaced                   |
+| `actions.ts`       | what the caller may do to each row                                                  |
+| `personal-data.ts` | the export and the erasure of one person's notes                                    |
 
-One of those files is usually internal — here `view.ts`, whose helpers the others share and no
+One of those files is usually internal — here `present.ts`, whose helpers the others share and no
 caller asks for by name. Export its **types** from the barrel, not its helpers.
 
 `account` took the same step, and then a second one: two namespaces behind one `index.ts`, not one
 — `accountService` and `twoFactorService`. `export.ts` stays out of both on purpose (see the
-barrel's own docblock), and the address book left entirely, as `@modules/addresses`. A single
+barrel's own docblock). A single
 object meant every caller of `accountService.login` was, to TypeScript, also coupled to 2FA;
 splitting along file boundaries removes that coupling without adding new ones, since
 neither group calls the other.
 
-Inside `services/`, one file per flow, as `cart` does:
+Inside `services/`, one file per flow, as `account` does:
 
 | Files                                                                          | The flow                                                      |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------- |
@@ -98,14 +99,10 @@ that forgot the expiry comparison would ship a link that worked forever.
 `local/no-persistence-imports` is what stops a controller reaching the `verificationtokens`
 repository to re-derive it.
 
-`orders` splits into `read.ts` (search and the narrow reads siblings ask for), `crud.ts` (create and
-amend), `remove.ts` (soft and hard delete, restore), `place.ts`, `status.ts`, `cancel.ts` and
-`override.ts`, among others.
-
 `locales` is another, and it carries the constraint worth knowing before a split like it: its rules
 answer with a rejection, not a verdict, so they stay in `services/` and the pure ones have nowhere
 below it to go. `keys.ts` is where they live instead — the internal file, in
-`view.ts`'s role.
+`present.ts`'s role.
 
 | File              | What is in it                                                         |
 | ----------------- | --------------------------------------------------------------------- |
@@ -116,8 +113,8 @@ below it to go. `keys.ts` is where they live instead — the internal file, in
 | `messages.ts`     | the two reads that hand out stored copy                               |
 
 **Files over the threshold that are not split** are a judgement, not a list kept here: `wc -l`
-answers which they are, today. `payments/services/settlement.ts` is the standing example — confirm,
-sync and webhook reconciliation, the one settlement choreography every path funnels through.
+answers which they are, today. `account/services/oauth.ts` is the standing example — sign-in, sign-up and the refusal of an unlinked
+address, the one choreography every provider funnels through.
 
 The number's job is to make the split feel sanctioned instead of furtive, and a threshold silently
 re-fitted to whatever the largest file measures is not a threshold. Read 300 as the line past which a split needs no
@@ -129,17 +126,16 @@ published figure with no guard behind it.
 ### And `domain/`, if the module has rules
 
 A module may also carry `domain/` — pure business rules, lint-guaranteed free of Express, Mongoose
-and every tier. About half the modules have one; the rest do not, and that is the correct state rather than a gap.
+and every tier. Some modules have one; the rest do not, and that is the correct state rather than a gap.
 [Domain Layer](./domain-layer.md) is the full page: what earns a place there, the
 verdict-not-rejection shape, and when a module should instead go to full tactical DDD.
 
-**`delivery` is the one to read first**, because it is the argument in its shortest form. Its
-`domain/rates.ts` holds `findShippingMethod` and `priceShipping` (and a few siblings), and
-they are what the barrel publishes besides the service — a sibling can price a shipping method without learning that shipments,
-couriers or a `shipmentRepository` exist. That is what makes the export a published language rather
-than a handle on this module's storage, and it is why the number `cart`'s checkout freezes onto an
-order can never disagree with the number `GET /delivery/methods` quotes: there is one function, and
-both call it.
+**`notes` is the one to read first**, because it is the argument in its shortest form. Its
+`domain/lifecycle.ts` holds `NOTE_EVENTS` and the questions the table answers, and they are what the
+barrel publishes besides the service — a sibling can ask whether a move is on the table without learning
+how a note is stored. That is what makes the export a published language rather
+than a handle on this module's storage, and it is why the actions a client greys out can never disagree
+with the move a door allows: there is one table, and both read it.
 
 A module may also carry module-owned declarations, each named for what it is: `audit.ts` (the actions it emits), `metrics.ts` (its Prometheus counters), `events.ts` (its
 domain events) and `locales/` (its copy, in every language it ships). None of these is enumerated
@@ -203,7 +199,7 @@ layer above, and may never import from them. ESLint enforces this.
 | `infrastructure/security` | the crypto primitives: password hashing, PII encryption, constant-time compare, pseudonymisation, versioned secrets | deciding who may do what — that is `kernel` and `access` | |
 | `infrastructure/i18n` | resolves a language: catalog discovery, the admin-editable override layer, request-scoped `t`, `Accept-Language` negotiation | copy itself — it resolves a language, `shared/locales` holds the words |
 
-Note what is **not** in that table: no `totals.ts`, no shared pricing, no "utils". The substrate
+Note what is **not** in that table: no shared pricing, no "utils". The substrate
 holds no business rule, however many modules want one — see the `infrastructure` / `kernel` line in
 [Modules](./modules.md).
 

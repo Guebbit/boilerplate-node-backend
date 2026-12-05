@@ -2,9 +2,7 @@
  * @module
  * Inactivity minimisation, through the real module wiring: an account quiet past the window has
  * every module's minimise hook run for it, keeps its login, and is stamped so the next run leaves
- * it alone until it has been active and quiet again. What it does to the account's address book is
- * `src/modules/users/tests/integration/minimise-addresses.test.ts`, and to its orders
- * `src/modules/users/tests/integration/minimise-orders.test.ts`.
+ * it alone until it has been active and quiet again.
  */
 
 import { setupTestDb } from '@tests/setup-test-db';

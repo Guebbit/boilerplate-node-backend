@@ -1,8 +1,6 @@
 /**
  * @module
- * Both directions of one rule on the core's webhook events — the twin of
- * `tests/cross-cutting/webhook-event-producers.test.ts`, which holds the shop's (orders, payments,
- * returns). Every event the registered core modules (`users`, `note`) declare in their
+ * Both directions of one rule on the core's webhook events. Every event the registered core modules (`users`, `note`) declare in their
  * `asyncapi.webhooks.yaml` has a real producer, and nothing the `webhooks` subscriber fans out
  * names an event the catalogue does not declare.
  *

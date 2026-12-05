@@ -21,10 +21,10 @@ this site is the horizontal one.
 
 The division is one rule: **a horizontal page owns a mechanism, a module page owns a decision.**
 [Audit logs](./audit-logs.md#audit-events) explains what an audit action is; the
-`cart` page lists which two cart writes and links back. Neither says the other's half.
+module's own page lists which of its writes are audited and links back. Neither says the other's half.
 
 The test that keeps it honest is the one this architecture is already built on — delete
-`src/modules/cart/` and exactly one page in this site dies with it. Every other page loses a link
+`src/modules/notes/` and exactly one page in this site dies with it. Every other page loses a link
 and nothing else.
 
 ## The map

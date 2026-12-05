@@ -63,7 +63,7 @@ describe('rate limit defaults', () => {
 /**
  * The behavioural property — a SUCCESSFUL request spending the budget — sends a real request
  * through `express-rate-limit`'s middleware, which `no-restricted-imports` treats as an
- * integration concern: see `src/modules/tasks/tests/integration/submission-rate-limit.test.ts`.
+ * integration concern, so it is proved over real HTTP in a module's integration suite.
  */
 
 /** A request as a limiter sees it: `body` is whatever the parsers left, `ip` the caller. */

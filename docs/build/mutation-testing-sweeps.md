@@ -261,7 +261,7 @@ After `npm run mutation`, the report on disk is no longer GitHub's sweep. It is 
   :::
 
 **Cost.** Whole-file scope makes this minutes, not seconds: a four-file diff measured 402 mutants,
-and `products/repository.ts` alone is 196. Budget tens of minutes on a PR that touches a large
+and one repository file alone is 196. Budget tens of minutes on a PR that touches a large
 service.
 
 ## Read next

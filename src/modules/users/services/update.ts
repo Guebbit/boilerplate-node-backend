@@ -55,8 +55,8 @@ export const update = (
     if (data.username !== undefined) user.username = data.username;
     /**
      * The old url is captured before the overwrite so the save can delete it once
-     * the new one is durably saved — see `applyImageWriteback`'s own docblock for the gate
-     * shared with `products/services/crud.ts`'s own `update`. `null` unsets the field, and the
+     * the new one is durably saved — see `applyImageWriteback`'s own docblock for the gate.
+     * `null` unsets the field, and the
      * same old-url capture then deletes the file and its thumbnail.
      */
     const oldImageUrl = applyImageWriteback(user, data);

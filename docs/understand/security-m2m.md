@@ -68,10 +68,10 @@ silo (one organisation per stack) and every real use case is shop-level.
 **Which routes a credential may reach, and how that is kept honest.** Two identity guards, and a
 route mounts exactly one:
 
-| Guard                | Admits                              | For                                                                                                                                                                                                                                 |
-| -------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `isAuth`             | a human session only                | routes whose subject is the CALLER — cart, wishlist, addresses, `account/*`, and `orders`' customer routes, which narrow their reads through `callerScope(authContext)`                                                             |
-| `isAuthOrCredential` | a session OR an `sk_...` credential | routes whose subject is the TENANT'S DATA — `users`, `inventory`, `audit-logs`, `webhooks`, `tasks` below its public routes, `orders`' purchase holds (`purchase-hold-routes.ts`), and the write halves of `products` and `locales` |
+| Guard                | Admits                              | For                                                                                                                                                                     |
+| -------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isAuth`             | a human session only                | routes whose subject is the CALLER — cart, wishlist, addresses, `account/*`, and `orders`' customer routes, which narrow their reads through `callerScope(authContext)` |
+| `isAuthOrCredential` | a session OR an `sk_...` credential | routes whose subject is the TENANT'S DATA — `users`, `audit-logs`, `webhooks`, and the write halves of `locales`                                                        |
 
 This is a split rather than one widened guard because a credential resolves to `request.caller`
 with NO `authContext`, and roughly a hundred reads across the modules assume one is present — many

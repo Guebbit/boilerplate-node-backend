@@ -69,15 +69,6 @@ transition form that is unwrapped rather than refused: it is judged as the IPv4 
   one `AbortSignal.timeout`, rather than this module owning a second timer that would need to stay
   in sync with the first.
 
-## The PDF renderer, specifically
-
-A headless browser is the classic SSRF-by-accident: hand it a URL and it will fetch anything, and
-an `<img src="http://169.254.169.254/…">` inside attacker-controlled HTML does the same job.
-
-Chromium receives HTML through `setContent`, **never a URL**, and every value the invoice template
-prints goes through `<%= %>` — `src/modules/browser/services/pdf.ts`,
-`src/modules/invoicing/templates/documents/invoicing.document.ejs`.
-
 ## What an SSRF primitive would reach
 
 Listed because a guard is only as reassuring as what it protects — and because the webhook path is

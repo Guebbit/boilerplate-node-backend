@@ -1,7 +1,7 @@
 /**
  * This module's own boot gate: `NODE_WEBHOOK_SECRET_ENCRYPTION_KEY` (required), declared on the
  * manifest and driven through `assertModuleConfig` rather than by asserting on the manifest's data
- * directly, the same reasoning `products/tests/unit/config.test.ts` gives: the manifest wiring is
+ * directly: the manifest wiring is
  * half of what makes the check run at all.
  *
  * Every case sets `NODE_ENV` away from `test` first: the gate short-circuits under the test

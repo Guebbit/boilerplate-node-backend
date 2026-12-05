@@ -4,8 +4,7 @@
  * It is refused with 401 `invalid_token` (RFC 6750 §3.1) so the client can refresh and carry on as
  * the person it was, instead of the page quietly answering as a guest and the session never being
  * seen as active. No token at all is still a guest. The idle reason is covered next to the idle
- * timeout, in `account`'s own suite. The tasks and analytics routes are
- * `tests/integration/stale-bearer-public-routes-shop.test.ts`.
+ * timeout, in `account`'s own suite.
  */
 
 import { api, authenticateAs } from '@tests/http';

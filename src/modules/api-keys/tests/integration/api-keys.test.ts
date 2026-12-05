@@ -455,8 +455,7 @@ describe('a hard-deleted user takes their credentials with them', () => {
     /**
      * `subscribe()` (this listener) and `onRegistered` (the credential resolver) are both
      * manifest hooks that only run through `registerModules` — the top-level `import
-     * '@modules/api-keys/module'` above installs neither by itself, same reasoning as
-     * `wishlist/tests/integration/service.test.ts`.
+     * '@modules/api-keys/module'` above installs neither by itself.
      */
     beforeEach(() => {
         resetDomainEvents();

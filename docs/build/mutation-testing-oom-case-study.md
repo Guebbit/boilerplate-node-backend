@@ -170,8 +170,7 @@ a value that does not exist at runtime. The app is already written that way, enf
 `import * as port` has to redefine an export. swc makes exports non-configurable getters, so under
 this config it throws `TypeError: Cannot redefine property: fn`, while the normal run passes.
 Replace the module with `jest.mock` instead, keeping the real function as the default
-implementation — `tests/support/ports.ts` explains the pattern, and
-`src/modules/invoicing/tests/unit/render.test.ts` shows it.
+implementation — `tests/support/ports.ts` explains the pattern.
 
 ### Preventing it
 

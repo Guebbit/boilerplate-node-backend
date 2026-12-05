@@ -89,7 +89,7 @@ That grep, and the incident it used to report, is the load-bearing fact behind t
 below — kept as a worked example because the mechanism it describes (a `beforeAll` cost paid once
 per mutant) is general, not specific to this one fixed case.
 
-Measured on `src/modules/products/repository.ts` — 196 mutants, a file with no unit tests at all
+Measured on a repository file — 196 mutants, a file with no unit tests at all
 and a thorough integration suite — on 2026-08-27, back when the two rulers still existed separately:
 
 | scope                               | score      | NoCoverage | wall clock |

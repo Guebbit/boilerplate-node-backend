@@ -1,10 +1,7 @@
 // requires-module: notes
 /**
  * @module
- * `accessibleFilter` on core subjects — the twin of `access-query.test.ts`, proving the same
- * branches with `Note` and `User` rows so they survive a strip of the shop modules.
- *
- * Same rule, different sample: the shop original keeps the catalogue and order cases.
+ * `accessibleFilter` on core subjects: its branches, proved with `Note` and `User` rows.
  */
 
 import { accessibleFilter, accessibleFilterFor, hasAnonymousReadScope } from '@kernel/access/query';

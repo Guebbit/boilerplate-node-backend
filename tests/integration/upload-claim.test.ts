@@ -14,8 +14,7 @@ import { decodablePng, publicDirectory } from '@tests/images';
  *
  * The upload middleware deletes an upload whose response closed 4xx/5xx and which no write
  * claimed (`claimUpload`); a write that succeeds claims it and the file stays. Driven through the
- * three controllers that claim by hand — create user, replace a note's cover; the product doors are in
- * `src/modules/products/tests/integration/upload-claim.test.ts`
+ * three controllers that claim by hand — create user, replace a note's cover
  * — asserting on the disk, since that is where an orphan would show.
  */
 

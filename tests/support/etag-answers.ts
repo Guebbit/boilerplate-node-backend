@@ -1,11 +1,9 @@
 /**
  * @module
- * What the two ETag-on-every-answer suites share: the shape of a door, the edit each resource
+ * What the ETag-on-every-answer suite shares: the shape of a door, the edit each resource
  * accepts, the write helper, and the census of which writes the contract holds to carry a tag.
  *
- * `tests/contract/etag-on-every-answer.test.ts` holds the shop's doors (products, orders);
- * `tests/contract/etag-on-every-answer-core.test.ts` holds the core's and survives a strip of the
- * shop modules.
+ * `tests/contract/etag-on-every-answer-core.test.ts` holds the core's doors.
  */
 import { declaredResponseHeaders, readSpec, listOperations } from '@tests/spec-walk';
 import { api } from '@tests/http';

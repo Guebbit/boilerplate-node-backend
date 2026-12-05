@@ -61,9 +61,9 @@ module system exists.
 
 It also may not hold a **business rule**, even one that two modules share. That is the trap this
 tier invites, because "two modules need it" feels like a reason to push something down. It is not:
-the substrate is what the application runs ON, and none of it knows what an order or a price is. A
+the substrate is what the application runs ON, and none of it knows what a note or a price is. A
 shared rule belongs to whichever domain OWNS it, exported through that module's barrel — see
-`src/modules/orders/domain/totals.ts`.
+`src/modules/notes/domain/lifecycle.ts`.
 
 So `kernel` holds only what would lose its reason to exist if modules did — which today is NOT
 just the module system machinery (`registry.ts`, `events.ts`): most of its code is the authn/authz surface every module's guard shares. That is a real weight,

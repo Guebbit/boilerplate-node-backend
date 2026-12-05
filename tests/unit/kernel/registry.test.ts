@@ -196,7 +196,7 @@ describe('resolvePersonalDataSections', () => {
  * `resolvePublicEvents` — the same flattening `resolveTranslatables` does, one lookup
  * keyed by domain event name instead of `entityType`. Whether an entry's projection actually
  * matches a real, currently-firing domain event is
- * `tests/cross-cutting/webhook-event-producers.test.ts`'s job, not this one's.
+ * `tests/cross-cutting/webhook-event-producers-core.test.ts`'s job, not this one's.
  */
 /** `resolvePersonalDataMinimisers` — only the sections that declare a `minimise` hook contribute. */
 describe('resolvePersonalDataMinimisers', () => {

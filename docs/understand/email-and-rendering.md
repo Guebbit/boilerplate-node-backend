@@ -5,12 +5,11 @@ audience: [developer, architect]
 
 # Email & PDF Rendering
 
-The boilerplate ships two "outbound rendering" examples that are easy to forget about because they sit outside the request/response loop:
+The boilerplate ships one "outbound rendering" example that is easy to forget about because it sits outside the request/response loop:
 
 - **Email** via [Nodemailer](https://nodemailer.com/) with [EJS](https://ejs.co/) HTML templates.
-- **PDF generation** (invoices, credit notes) via [puppeteer-core](https://pptr.dev/).
 
-Both are optional: they only activate when the relevant env vars / browser binary are configured.
+It activates only when the relevant env vars are configured.
 
 ## Where the code lives
 
@@ -20,7 +19,6 @@ Both are optional: they only activate when the relevant env vars / browser binar
 | Email triggers | Each owning module's service calls its own builder in `emails.ts` — see [Mails we send](#mails-we-send) for the full list                                                       |
 | Email copy     | `src/modules/<name>/emails.ts`                                                                                                                                                  |
 | HTML templates | `src/modules/<name>/templates/*.ejs` — one directory per owning module (`AppModule.templates`); `shared/templates/layouts/*.ejs` holds only the include partials no module owns |
-| PDF rendering  | `src/modules/invoicing/services/render.ts` — `GET /orders/{id}/invoice` and `/credit-notes/{creditNoteId}` both render through it; see invoicing                                |
 
 ## Mails we send
 
@@ -176,47 +174,6 @@ NODE_SMTP_PASS=SG.xxxxxxxx     # your API key
 
 Reach for a provider's HTTP SDK instead of its SMTP relay only when you actually need something SMTP cannot give you — most commonly a host that blocks outbound SMTP ports, or provider-side features like batch personalizations and hosted templates (the latter being redundant here, since bodies are rendered from EJS before they reach the transport). Nodemailer accepts any transport object, so that swap is confined to `createTransport(...)` in `mailer.ts`.
 
-## PDF pipeline
-
-```mermaid
-flowchart LR
-    Controller[Invoice controller] --> HTML[Render EJS to HTML]
-    HTML --> Puppeteer[puppeteer-core launches browser]
-    Puppeteer --> PDF[Return PDF stream]
-    PDF --> Response[HTTP response]
-```
-
-`puppeteer-core` does **not** download Chromium. You must either install a system browser and point Puppeteer at it, or swap to the full `puppeteer` package. Without an executable, `GET /orders/{id}/invoice` and `/credit-notes/{creditNoteId}` both answer `500` — see [Hosting](../operate/hosting.md) and the `runtime` stage of `docker/Dockerfile`, which installs Chromium where the `browser` module is. The placed-order email carries no invoice at all (nothing is invoiced yet at that point), so it is unaffected either way.
-
-**The invoice's look and its logo.** The page may fetch nothing from the network, so the invoice logo is an inline `data:` URI and its styles live in the module's own template; see How the PDF looks.
-
-**Renders are bounded, and a finished PDF is kept.** At most two Chromium processes run at once, up
-to 10 more renders wait, and the next is refused with `503` + `Retry-After` instead of queueing
-without limit; one render gets 30 seconds in all, after which its browser is closed and its slot
-freed. An invoice or credit note is rendered on its first download and then read from a private
-directory for `NODE_INVOICE_PDF_RETENTION_DAYS` — see Invoicing.
-
-**The browser inside the hardened container.** Production's `app` runs on a read-only filesystem with a
-256 MB `noexec` tmpfs at `/tmp`, and Chromium needs three things from that shape. Two are set in
-`launchOptions` (`browser/services/pdf.ts`): a writable `HOME` (its crash handler aborts the launch without one, so
-HOME points at a directory made for that render and deleted after it, so crash data never outlives
-the render or reaches another), and `--disable-dev-shm-usage` (shared memory lands in `/tmp` instead
-of a 64 MB `/dev/shm`). The third is Puppeteer's own default: a profile directory under `/tmp`. Measured with two concurrent renders:
-about 9 MB of `/tmp`, nothing in `/dev/shm`. `compose.production.yaml` gives `app` `mem_limit: 1g`
-(measured, with a 600 MB Node heap beside the renders: no OOM kill), `memswap_limit` equal to it and
-`pids_limit: 256`. podman-compose 1.6.0 ignores `memswap_limit` (fix merged upstream, PR #1574,
-unreleased): under podman-compose the container may still swap.
-
-**Shutdown waits for a render in flight.** A caller downloading an invoice or credit note can have
-a process reach its exit mid-render. Exiting there orphans the Chromium it launched, and its
-temporary profile stays on disk. `shutdownInfra` therefore runs every module's `settle` hook, and
-`browser`'s waits for every render already started — bounded by a quarter of the graceful-shutdown timeout, so
-a hung browser cannot hold the exit hostage and the stores behind it still get their turn to close.
-
-Neither document is ever re-rendered from live config: `invoicing`'s own `Invoice`/`CreditNote`
-rows are the system of record, frozen once at issue, and every render reads the same row again —
-see invoicing. An invoice download is a synchronous HTTP response, never a queued message: no mail carries a file.
-
 ## Works with
 
 - **[RabbitMQ](./rabbitmq.md)** — email jobs are normally not sent synchronously. The controller calls `enqueueEmail()`, which publishes to the RabbitMQ `emails` queue and returns immediately. The `email.worker.ts` consumer picks up the job and calls Nodemailer in the background — so the HTTP response doesn't wait for SMTP. No mail carries a file: the message stays small and JSON-serializable. The few mails a person is waiting on (the verification, reset, two-factor, export-ready and deletion links) go to their own `worker.email.urgent` queue. With the broker configured but down the job is held in the database and a worker sends it; direct Nodemailer is only the no-broker path. → [How it's used — emails](./rabbitmq.md#how-it-s-used)
@@ -224,10 +181,9 @@ see invoicing. An invoice download is a synchronous HTTP response, never a queue
 ## External references
 
 - [Nodemailer SMTP options](https://nodemailer.com/smtp/) — transport config reference (TLS, auth, pool settings)
-- [Puppeteer API](https://pptr.dev/api) — needed when extending the PDF generation beyond the invoice example
 
 ## Read next
 
 - [Runtime](./runtime.md)
 - [Security](./security.md) — password reset flow ties in here
-- [OpenTelemetry](../operate/opentelemetry.md) — SMTP/Puppeteer calls appear as spans
+- [OpenTelemetry](../operate/opentelemetry.md) — SMTP calls appear as spans

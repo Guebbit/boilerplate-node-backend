@@ -36,13 +36,11 @@ way a handle does. What it never publishes, no matter how convenient:
 - **A repository.** `productRepository` leaving the barrel is a handle on a collection: whoever
   holds it can create, update and delete rows of a module it does not own, with that module's
   service — and every rule, event, counter and audit line the service carries — bypassed. A sibling
-  read moves to a service function instead. `modules/inventory/index.ts` states the case by
-  refusing outright:
+  read moves to a service function instead. `modules/users/index.ts` states the case in its header:
 
-    > The repositories, both models and every counter primitive are deliberately absent:
-    > publishing one would hand back the ability this module exists to take away. A sibling asks
-    > for a transition by name and gets a boolean — what it costs in counters is not their
-    > business.
+    > `userRepository` and the model's runtime stay inside even so. A sibling goes through
+    > `userService`; `account`'s own steps sit behind `friends/account.ts`, which the barrel does
+    > not publish.
 
 - **A step beneath a guarded door.** The work a service does once another function has checked
   scope, ownership or state (`payments`' `settlePayment`, `inventory`'s `applyTransition`).
@@ -79,8 +77,8 @@ way a handle does. What it never publishes, no matter how convenient:
   [Modules](./modules.md#the-module-template). Its RETURN TYPE leaves the barrel the same way
   the model's does, `export type * from './presenter'`; the function itself never does, in any
   form. A sibling that needs the transform asks the service for it, the same door it already goes
-  through for a repository read — `orderService.withActions` is `orders/presenter.ts`'s
-  `presentOrder` plus the caller's `actions` (`orders/services/actions.ts`), reached this way by `cart`, `delivery` and `payments` alike.
+  through for a repository read — `userService.toAccount` is `users/presenter.ts`'s
+  `presentAccount`, reached this way by `account`.
 - **Wiring** — `routes.ts`, `controllers/`, `module.ts`, `probes.ts`, `metrics.ts`, `analytics.ts`,
   `audit.ts`. The app registers these; a sibling never calls them.
 - **`factories.ts`.** A builder writes past the domain rules a service enforces — the same

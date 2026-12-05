@@ -1,6 +1,5 @@
 /**
- * One app-wide guard: every identity route below (the shop's money routes are in
- * `tests/cross-cutting/step-up-auth-routes-shop.test.ts`) carries `requireFreshAuth` or
+ * One app-wide guard: every identity route below carries `requireFreshAuth` or
  * `requireFreshAuthWhen`, at its assigned tier (critical or sensitive), stated once so a future
  * route inherits the property instead of someone remembering it.
  *

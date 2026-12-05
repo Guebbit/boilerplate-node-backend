@@ -213,20 +213,20 @@ npm run check
 page naming a top-level routes folder in a repo that is organised by module reads as current
 to everyone who has not opened the tree. This is the only check that looks for it.
 
-| Rule                               | Why                                                                                           |
-| ---------------------------------- | --------------------------------------------------------------------------------------------- |
-| Inline code spans only             | A fenced block is a code SAMPLE; sweeping it buries real findings in illustration.            |
-| `./`-relative tokens are skipped   | VitePress resolves those against the page, and `docs:build` already fails on a dead one.      |
-| Resolution is by suffix            | `orders/model.ts` matches `src/modules/orders/model.ts` without spelling the root path.       |
-| A `#anchor` is checked too         | Against that page's own headings, for a page in THIS repo only; the peer's are its own.       |
-| Link anchors are checked too       | `x` against VitePress's own slug (`@mdit-vue/shared`), not a copy of it.                      |
-| `@`-prefixed tokens use `tsconfig` | `@modules/orders` is checked; `@asyncapi/cli` matches no alias and is read as an npm package. |
-| Tokens starting with `/` skipped   | HTTP routes, not files. The contract owns those, and `lint:openapi` refuses a missing one.    |
-| Directories count as targets       | `src/infrastructure/` resolves without naming a file.                                         |
-| The paired repo's name resolves    | Over THERE, which makes citing it by package name instead of directory name a finding.        |
-| Code citations are checked too     | A `docs/…md#anchor` in code, tests, configs, root docs, YAML or `.env-example` must resolve.  |
-| `npm run <x>` is checked too       | Any page, fenced or inline: `x` must be a script here or in the paired frontend.              |
-| `<!-- doc-paths:ignore -->`        | Skips the whole line, for prose that names an absent path on purpose (a rename table).        |
+| Rule                               | Why                                                                                          |
+| ---------------------------------- | -------------------------------------------------------------------------------------------- |
+| Inline code spans only             | A fenced block is a code SAMPLE; sweeping it buries real findings in illustration.           |
+| `./`-relative tokens are skipped   | VitePress resolves those against the page, and `docs:build` already fails on a dead one.     |
+| Resolution is by suffix            | `notes/model.ts` matches `src/modules/notes/model.ts` without spelling the root path.        |
+| A `#anchor` is checked too         | Against that page's own headings, for a page in THIS repo only; the peer's are its own.      |
+| Link anchors are checked too       | `x` against VitePress's own slug (`@mdit-vue/shared`), not a copy of it.                     |
+| `@`-prefixed tokens use `tsconfig` | `@modules/notes` is checked; `@asyncapi/cli` matches no alias and is read as an npm package. |
+| Tokens starting with `/` skipped   | HTTP routes, not files. The contract owns those, and `lint:openapi` refuses a missing one.   |
+| Directories count as targets       | `src/infrastructure/` resolves without naming a file.                                        |
+| The paired repo's name resolves    | Over THERE, which makes citing it by package name instead of directory name a finding.       |
+| Code citations are checked too     | A `docs/…md#anchor` in code, tests, configs, root docs, YAML or `.env-example` must resolve. |
+| `npm run <x>` is checked too       | Any page, fenced or inline: `x` must be a script here or in the paired frontend.             |
+| `<!-- doc-paths:ignore -->`        | Skips the whole line, for prose that names an absent path on purpose (a rename table).       |
 
 The code-citation half only asks whether a link is dead (page tracked, anchor a heading, same
 slugger); a peer repo's page, a URL and a `../` path are left alone. A test file whose `docs/…`

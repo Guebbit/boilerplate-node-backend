@@ -1,8 +1,6 @@
 /**
  * @module
- * The user's ask, for everything that is not the shop (the shop includes notifications, tasks and
- * orders): after a scheduled self-deletion has run, no collection still names the account except the ones the law lets the app keep. The shop's half —
- * and the hard delete of an account that has bought — is `tests/integration/erasure-shop.test.ts`.
+ * The user's ask: after a scheduled self-deletion has run, no collection still names the account except the ones the law lets the app keep.
  */
 
 import { setupTestDb } from '@tests/setup-test-db';

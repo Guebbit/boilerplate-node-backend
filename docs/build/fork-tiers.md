@@ -21,7 +21,6 @@ This page is only what CI does in each repository.
 | `audit`, `codeql`, `image-scan` cron                              | `main` of the repository the schedule runs in.                                                                             |
 | `publish-image` (`ci`)                                            | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the image is named after the repository, tagged `<sha>` and `latest`. |
 | `dependency-drill`, `fuzz`, `order-random`, `k8s-rig`, `mutation` | `main` of the repository the schedule runs in.                                                                             |
-| `zammad-advisories`                                               | The same, and skipped where `src/modules/zammad` is absent: only the shop carries the module and its pin.                  |
 | `pending-updates` cron                                            | `main` of the repository it runs in: it reads that repository's own pins.                                                  |
 | Dependabot version updates                                        | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`.                                 |
 
@@ -58,7 +57,7 @@ as skipped instead of red. The same file therefore serves every tier.
 | `zammad`  | `zammad`                             | The help desk boots from the module's own services. |
 
 `backup-drill` and `deploy-drill` read no module, so they run in every repository. Add an output when another
-job starts to need a module. Chromium is not an output: both image stages (`dev` and `runtime`) copy `src/modules/browser/module.yaml` when it exists and install Chromium only then, so every builder gets the same answer with no flag.
+job starts to need a module. Chromium is not an output: both image stages (`dev` and `runtime`) copy the `browser` module's `module.yaml` when it exists and install Chromium only then, so every builder gets the same answer with no flag.
 
 ## Security alerts
 

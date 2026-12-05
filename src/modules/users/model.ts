@@ -347,8 +347,8 @@ export const userSchema = new Schema<UserDocument, UserModel>(
             type: String
         },
         /**
-         * The quarantine key of an upload still awaiting its digest job — see the matching field
-         * on `products/model.ts` for the full rationale, identical here.
+         * The quarantine key of an upload still awaiting its digest job — see
+         * `ImageTarget` in `kernel/registry.ts` for the rationale.
          */
         pendingImageKey: {
             type: String

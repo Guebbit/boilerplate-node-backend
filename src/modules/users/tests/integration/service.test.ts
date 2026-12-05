@@ -41,8 +41,7 @@ jest.mock('@infrastructure/observability/audit', () =>
 );
 
 /**
- * Mock the image store, not the filesystem underneath it — same reasoning as
- * `products/tests/integration/service.test.ts`: the service owes its collaborator only a
+ * Mock the image store, not the filesystem underneath it — the service owes its collaborator only a
  * *stored-image handle* (`imageUrl`).
  */
 // Same reason as the audit port above: `observePort` needs a plain `jest.fn()` to hand out.

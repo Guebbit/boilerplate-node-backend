@@ -93,7 +93,6 @@ and a wrong type answers 415 with the contract's list in `details.accepted`.
 | Queue name                                       | `src/infrastructure/adapters/queue.ts` → `IMAGE_QUEUE`                                            |
 | Worker registration                              | `src/app/workers.ts`                                                                              |
 | Module writeback registration                    | `src/kernel/registry.ts` → `ImageTarget`, `resolveImageTargets`                                   |
-| `products` writeback                             | `src/modules/products/repository.ts` → `writebackImage`                                           |
 | `users`/`account` writeback                      | `src/modules/users/repository.ts` → `writebackImage`                                              |
 | `notes` writeback (the copyable template)        | `src/modules/notes/repository.ts` → `writebackImage`                                              |
 | Remote avatar re-host (OAuth signup)             | `src/infrastructure/adapters/remote-image.ts` → `rehostRemoteImage`                               |

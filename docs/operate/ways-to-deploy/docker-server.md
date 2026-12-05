@@ -93,7 +93,7 @@ The compose bind mount overlays the copied source with the live tree, so what la
 ### `runtime` details worth knowing
 
 - **Chromium comes with the `browser` module** (about 200 MB). Only its PDF rendering needs it: the Dockerfile
-  installs it when `src/modules/browser` is in the tree, so there is no flag and no hand step in a deploy.
+  installs it when a `browser` module is in the tree, so there is no flag and no hand step in a deploy.
 - **`npm ci --omit=dev --ignore-scripts`** is about 200 MB instead of 1.4 GB, and no transitive dependency runs code
   at build time.
 - **npm, npx, corepack and yarn are deleted in the same layer as the install.** A later `RUN` would leave them in the

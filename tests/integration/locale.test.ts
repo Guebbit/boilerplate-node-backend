@@ -9,8 +9,6 @@
  * The concurrency case is the one that matters most: it is what stops `@infrastructure/i18n` being
  * "simplified" into an `i18next.changeLanguage()` call, which mutates one global and is async, so
  * two overlapping requests in different languages would answer each other's.
- *
- * The controller-parsed path (`POST /tasks`) is `tests/integration/locale-shop.test.ts`.
  */
 import { api, authenticateAs } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';

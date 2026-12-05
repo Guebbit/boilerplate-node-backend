@@ -5,8 +5,7 @@
  * never a replay of the first caller's stored answer.
  *
  * Driven through `POST /notes` with signed-in callers. Supertest sends every request from one IP,
- * so two anonymous callers could not be told apart; an account id is the caller that can. The
- * anonymous half is `tests/integration/idempotency-caller-scope-shop.test.ts`.
+ * so two anonymous callers could not be told apart; an account id is the caller that can.
  *
  * @see docs/understand/idempotency.md#how-it-works
  */

@@ -163,13 +163,13 @@ flowchart LR
 
 ### Example from this repo
 
-For a product flow you usually move through:
+For a note flow you usually move through:
 
-- `src/modules/products/routes.ts`
-- `src/modules/products/controllers/*`
-- `src/modules/products/services/*`
-- `src/modules/products/repository.ts`
-- `src/modules/products/model.ts`
+- `src/modules/notes/routes.ts`
+- `src/modules/notes/controllers/*`
+- `src/modules/notes/services/*`
+- `src/modules/notes/repository.ts`
+- `src/modules/notes/model.ts`
 
 All five sit in one folder, which is the point: the flow is readable without leaving the directory,
 and deleting the directory deletes the domain.

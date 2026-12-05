@@ -117,7 +117,7 @@ invalidate the claim — and some of them are **supposed** to break:
 - **A test that imports a removed module is deleted**, and so is every test that imports one of
   those — `tests/support` helpers included. A test may also say `// requires-module: a, b` on a line
   of its own when it drives the kernel through a module's subjects without importing it
-  (`tests/support/checkout-as.ts` does this for `cart`: it posts to the route without importing it).
+  (it posts to the route without importing it).
   A sweep that walks every module says `// requires-any-module` instead, and goes only when the strip
   leaves no module standing: with none to walk, its "found at least N" canary fails on purpose.
   The seed harness (`scenarios/`) and the operator scripts (`scripts/ops`, `scripts/db`) are swept
@@ -129,7 +129,7 @@ invalidate the claim — and some of them are **supposed** to break:
   `shared/cases/authorization.cases.yaml` drops every case about a subject only that module declared.
   `npm run regenerate` then rebuilds `shared/rules/authorization-roles.yaml`.
 - **The alert rules on the module's own metrics go**, with their `promtool` cases. A module's own
-  `alerts.yaml` and `alerts.test.yaml` go with its folder; the script clears what the root files
+  `alerts.yaml` and `alerts.test.yaml` go with its folder; <!-- doc-paths:ignore --> the script clears what the root files
   still read (`docker/observability/prometheus.alert-rules*.root.yaml`), and `npm run regenerate`
   rebuilds the two alert files from them. A metric is the module's when only its folder registers it.
 - **The shared validation labels only its fields used go** (`validation.attributes` in
@@ -142,18 +142,16 @@ invalidate the claim — and some of them are **supposed** to break:
 
 Writing a test that survives this is one rule: **a test that needs a module to say something says so
 in its imports, and a core test never borrows one as sample data.** A test about a core
-module that also has shop cases keeps those cases in a file of their own (`shop.contract.test.ts`,
-`checkout.test.ts`), so the strip removes exactly them. A sweep with an exact expected set filters it
+module that also has a second module's cases keeps those cases in a file of their own, so the strip removes exactly them. A sweep with an exact expected set filters it
 through `isDeployed(<module>)` from `@tests/paths`, and a canary floor is `≥ 1` against the disk
 (see below).
 
-A rule that holds for every module but is easiest to prove on a shop sample has two homes, so the
+A rule that holds for every module but is easiest to prove on another module's sample has two homes, so the
 strip never takes the rule with the sample: the generic file proves it on a core entity (`notes`,
-`users`, a language, the caller's own account), and the shop's rows live in a `*-shop` sibling or in
-the shop module's own `tests/`. Examples: `conditional-writes.test.ts` / `conditional-writes-core.test.ts`,
-`etag-on-every-answer.test.ts` / `etag-on-every-answer-core.test.ts` (their shared doors and census are
-`tests/support/etag-answers.ts`), `step-up-auth-routes-shop.test.ts`, `staff-reads-shop.test.ts`,
-`mailer-templates-shop.test.ts`.
+`users`, a language, the caller's own account), and the other module's rows live in a sibling file or in
+that module's own `tests/`. Examples: `conditional-writes-core.test.ts` and
+`etag-on-every-answer-core.test.ts` (their shared doors and census are
+`tests/support/etag-answers.ts`).
 
 The app-wide sweeps (fuzz, negative, request-contract, method-not-allowed, malformed-ids) need rows
 for `{id}` to name, and a module owns the row it seeds: it ships `tests/spec-world.ts` exporting a
@@ -246,8 +244,7 @@ ones a sweep cannot express:
   therefore reads as domain-free. There is no name to grep for. The fix is per-canary — assert the
   sweep is consistent with the disk (`found.length === onDisk.length`) with a floor of `≥ 1`.
 - **A mechanism test using a domain as sample data.** A test that renders every mail template
-  imports each module's `emails.ts`; `mailer-templates.test.ts` holds the core's and
-  `mailer-templates-shop.test.ts` the shop's. Every such import is through a legitimate public
+  imports each module's `emails.ts`; `mailer-templates.test.ts` holds the core's. Every such import is through a legitimate public
   surface, so no import rule can distinguish it from a correct one. What makes it fragile is
   the _reason_ for the import, and that is a judgement call.
 - **A named export from a generated file.** The client-collection generator reads

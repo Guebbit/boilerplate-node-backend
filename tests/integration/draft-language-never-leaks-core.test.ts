@@ -3,9 +3,7 @@
  * A draft language's note text is written, stored and listed for the editor, and never reaches
  * a visitor or a customer.
  *
- * The core twin of `tests/integration/draft-language-never-leaks.test.ts`, whose doors are the
- * shop's back-in-stock mail and event and the product service's copied names. Here the doors are
- * the note's own: the editor's translations door lists the draft row, every other reader's answer carries
+ * The doors are the note's own: the editor's translations door lists the draft row, every other reader's answer carries
  * none of it, and a staff preview just before leaves what a visitor reads alone.
  */
 

@@ -3,9 +3,7 @@
  * Switching a language off or on must reach the next anonymous reader of what is cached about it:
  * the language manifest and the language's dictionary.
  *
- * The core twin of `tests/integration/translation-cache-invalidation.test.ts`, which proves the
- * same rule on the shop's cached product read (the note entity is read uncached, so it has no
- * stored answer to go stale). Double and shape as in `locale-cache-invalidation.test.ts`: the cache
+ * Double and shape as in `locale-cache-invalidation.test.ts`: the cache
  * adapter is a Map with Redis's two families, and the assertion is that the CACHED RESPONSE
  * disappears, not that an invalidation was called.
  */

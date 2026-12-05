@@ -7,9 +7,7 @@
  * place that follows the pick: the note text, the search, the `Content-Language` label, the
  * API's own wording, the language a signup saves, and what happens the moment a switch is flipped.
  *
- * Cross-module by nature (locales, note, account), so it lives at the top level. The shop's own
- * entity (a product, found by the word it has in the language) is in
- * `src/modules/products/tests/integration/language-search.test.ts`.
+ * Cross-module by nature (locales, note, account), so it lives at the top level.
  */
 
 import '@tests/contract';
