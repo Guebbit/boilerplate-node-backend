@@ -47,17 +47,13 @@ defined in RULES.md rule 4.
 
 Neighbours already own these. Note the finding in one line and route it:
 
-| Question                                                                  | Owner                  |
-| ------------------------------------------------------------------------- | ---------------------- |
-| a test swallows its own failure, or never awaits its assertion            | `/audit-test-honesty`  |
-| a catch that only rethrows, a wrapper that adds nothing                   | `/audit-code-shape`    |
-| the spec names the error to return, the code returns another              | `/audit-spec-drift`    |
-| the error response breaks RFC 9457, or leaks internals (a stack, a query) | `/audit-api-http`      |
-| a money or outside-world failure is signalled, but staff cannot act on it | `/audit-staff-control` |
-| a bug on the happy path                                                   | a code review          |
-
-On a money or outside-world flow a catch that logs and returns is both this audit's (the code) and
-`/audit-staff-control`'s class A (who hears). Report it here and name the overlap in the row.
+| Question                                                                  | Owner                 |
+| ------------------------------------------------------------------------- | --------------------- |
+| a test swallows its own failure, or never awaits its assertion            | `/audit-test-honesty` |
+| a catch that only rethrows, a wrapper that adds nothing                   | `/audit-code-shape`   |
+| the spec names the error to return, the code returns another              | `/audit-spec-drift`   |
+| the error response breaks RFC 9457, or leaks internals (a stack, a query) | `/audit-api-http`     |
+| a bug on the happy path                                                   | a code review         |
 
 ## The shapes
 

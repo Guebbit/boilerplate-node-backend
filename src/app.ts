@@ -60,8 +60,8 @@ export interface AppInstance {
     /**
      * The database, the cache, the queue and its workers, then i18n and the validation messages
      * that read through it — everything a request needs answering except a socket to arrive on.
-     * Separate from {@link AppInstance.start} for one caller — `scenarios/apply.ts` drives the
-     * real flows against a loopback listener of its own and must not bind `NODE_PORT` on a
+     * Separate from {@link AppInstance.start} for one caller — `scenarios/apply.ts` seeds through
+     * the repositories, needs the connections and no listener, and must not bind `NODE_PORT` on a
      * container boot.
      */
     boot: () => Promise<void>;
@@ -147,8 +147,7 @@ export const createApp = (options: AppOptions = {}): AppInstance => {
                  * The extension's own step — for the demo, only ever the initial build:
                  * `POST /__test/restore` replays it from memory afterwards. Before `listen`, so the
                  * paired frontend's readiness probe (`GET /`, which only resolves once listening)
-                 * never observes a shop that is connected but has not lived its history yet: the
-                 * flows it runs drive the app on a throwaway loopback listener of their own.
+                 * never observes an app that is connected but has not seeded its scenario yet.
                  */
                 .then(() => options.extension?.afterBoot?.())
                 .then(() => {

@@ -133,9 +133,9 @@ no inheritance, the same bytes in the PHP twin. A module's file may hold:
 A grant to `admin` reaches `system`, which holds the same list. The build refuses a grant to a role
 nobody declares, a role declared twice, a set granted to one role twice, and a grant to `system`. A
 module that is deleted takes its own grants and its own roles with it. One thing can outlive it: a
-role a module declares may list a set of another module (`shop`'s `warehouse` holds `NoteAuthoring`,
-which `notes` declares). Deleting `notes` by hand leaves that line behind and the boot stops on the
-unknown set; `npm run demo:remove` clears it from the surviving files.
+role a module declares may list a set of another module (a fork's `warehouse` role could hold
+`NoteAuthoring`, which `notes` declares). Deleting `notes` by hand leaves that line behind and the
+boot stops on the unknown set.
 
 ## Read next
 

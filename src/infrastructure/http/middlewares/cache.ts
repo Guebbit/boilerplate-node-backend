@@ -24,7 +24,6 @@ import { logger } from '@infrastructure/adapters/logger';
 import { cacheRequestsTotal } from '@infrastructure/observability/metrics-cache';
 import { isRelaxedEnvironment } from '@infrastructure/runtime/config';
 import { responseCacheConfig } from '@infrastructure/http/config';
-import { HOUR_SECONDS } from '@domain-primitives/time';
 
 /**
  * Enough to replay an HTTP response verbatim, plus the refresh-ahead soft expiry.
@@ -267,7 +266,7 @@ interface CacheOptions {
      * browser revalidates and gets `304` when the ETag matches — one round trip, edit visible at once.
      *
      * GET only: a POST answer is `no-store` whatever this says, so a route that answers both
-     * spellings (`searchCache`) declares it once.
+     * spellings declares it once.
      */
     browserRevalidate?: boolean;
 
@@ -721,32 +720,6 @@ export const setCache = (seconds = 0, options: CacheOptions) => {
         languageNeutral: options.languageNeutral === true
     });
 };
-
-/**
- * `setCache` for a module's two search spellings — `GET /x` and `POST /x/search` — which must
- * share one `keyAs` identity (see the note on it above) so that whichever spelling asks first
- * warms the other. One declaration for both routes, so they cannot drift apart into two keys.
- *
- * @param entity - the module's cache tag, and half of its `keyAs` — `'notes'` → `notes:search`
- * @param keyParameters - the module's own schema-derived key parameters
- * @param scopeKey - see {@link CacheOptions.scopeKey} — the module's own guest-equivalence check
- * @param seconds - TTL; defaults to an hour
- * @param keying - the module's parsed key values and its order-significant array parameters, if any
- */
-export const searchCache = (
-    entity: string,
-    keyParameters: readonly string[],
-    scopeKey: CacheOptions['scopeKey'],
-    seconds = HOUR_SECONDS,
-    keying: Pick<CacheOptions, 'keyValues' | 'orderedKeyParameters' | 'browserRevalidate'> = {}
-) =>
-    setCache(seconds, {
-        tags: [entity],
-        keyParameters,
-        keyAs: `${entity}:search`,
-        scopeKey,
-        ...keying
-    });
 
 /**
  * For a public GET whose answer comes from environment settings only (a module's settings read): `setCache` for a minute, one entry for

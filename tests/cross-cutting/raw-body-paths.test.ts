@@ -8,28 +8,9 @@
  * that are no longer the ones the caller signed.
  */
 import { enabledModules } from '../../src/modules';
-import { isDeployed } from '@tests/paths';
 import { routeSignatures } from '@tests/routes';
 
 describe('rawBodyPaths', () => {
-    it('finds at least one module declaring a raw-body path', () => {
-        /**
-         * The canary. An empty sweep must mean "nothing declares one", not "the sweep broke and
-         * every assertion below passed vacuously".
-         */
-        const declaring = enabledModules.filter(
-            (appModule) => (appModule.rawBodyPaths ?? []).length > 0
-        );
-
-        /**
-         * `payments` is the module that verifies a provider's signature over the raw body; with it
-         * gone, an empty sweep is the right answer and only the module walk itself is checked.
-         */
-        expect(isDeployed('payments') ? declaring.length : enabledModules.length).toBeGreaterThan(
-            0
-        );
-    });
-
     it('resolves every declared path to a route mounted on the same module’s router', () => {
         const dangling = enabledModules.flatMap((appModule) => {
             const paths = appModule.rawBodyPaths ?? [];

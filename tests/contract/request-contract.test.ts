@@ -75,17 +75,6 @@ const adminQuery =
         return api().get(`${path}?${query}`).set('Authorization', bearer);
     };
 
-/**
- * {@link adminQuery} for an operation that refuses a request without its required parameters:
- * `base` rides along, and the case's own invalid parameter is appended to it.
- */
-const adminQueryWith =
-    (path: string, base: string) =>
-    async (query: string): Promise<Response> => {
-        const { bearer } = await authenticateAs('admin');
-        return api().get(`${path}?${base}&${query}`).set('Authorization', bearer);
-    };
-
 /** A locale row real enough for `/locales/{locale}/...` to reach its own query validation, rather than 404ing on an unknown tag first. */
 const withRealLocale = async (): Promise<string> => {
     await givenLocale('qp');
@@ -108,54 +97,10 @@ const QUERY_FIXTURES: Partial<Record<string, QueryFixture>> = {
             return api().get(`/account/consultations?${query}`).set('Authorization', bearer);
         }
     },
-    'DELETE /notifications': {
-        request: async (query) => {
-            const { bearer } = await authenticateAs('admin');
-            return api().delete(`/notifications?${query}`).set('Authorization', bearer);
-        }
-    },
     'GET /observability/audit': { request: adminQuery('/observability/audit') },
-    'GET /tasks': { request: adminQuery('/tasks') },
     'GET /notes': { request: adminQuery('/notes') },
-    'GET /orders': { request: adminQuery('/orders') },
-    'GET /purchase-holds': { request: adminQuery('/purchase-holds') },
     'GET /users': { request: adminQuery('/users') },
-    'GET /orders/export': { request: adminQuery('/orders/export') },
-    'GET /orders/{id}/timeline': {
-        request: adminQuery('/orders/ffffffffffffffffffffffff/timeline')
-    },
-    'GET /returns': { request: adminQuery('/returns') },
-    'GET /returns/options': { request: adminQueryWith('/returns/options', `orderId=${OBJECT_ID}`) },
-    'GET /inventory/movements': { request: adminQuery('/inventory/movements') },
-    'GET /delivery/fulfillment-orders': { request: adminQuery('/delivery/fulfillment-orders') },
-    'GET /delivery/fulfillment-orders/summary': {
-        request: adminQuery('/delivery/fulfillment-orders/summary')
-    },
-    'GET /delivery/fulfillment-orders/release-date-impact': {
-        request: adminQueryWith(
-            '/delivery/fulfillment-orders/release-date-impact',
-            `productId=${OBJECT_ID}`
-        )
-    },
-    'GET /delivery/fulfillment-orders/restock-date-impact': {
-        request: adminQueryWith(
-            '/delivery/fulfillment-orders/restock-date-impact',
-            `productId=${OBJECT_ID}`
-        )
-    },
     'GET /webhooks/deliveries': { request: adminQuery('/webhooks/deliveries') },
-    'GET /products': { request: adminQuery('/products') },
-    'GET /payments': { request: adminQuery('/payments') },
-    'GET /payments/refunds': { request: adminQuery('/payments/refunds') },
-    'GET /stats/sales': {
-        request: adminQueryWith('/stats/sales', 'from=2026-03-01&to=2026-03-31')
-    },
-    'GET /stats/products/{productId}': {
-        request: adminQueryWith(
-            '/stats/products/ffffffffffffffffffffffff',
-            'from=2026-03-01&to=2026-03-31'
-        )
-    },
     'GET /locales/{locale}/messages': {
         // Public: no `security` on this operation at all.
         request: async (query) => {
@@ -184,12 +129,7 @@ const QUERY_FIXTURES: Partial<Record<string, QueryFixture>> = {
         }
     },
     'GET /api-keys': { request: adminQuery('/api-keys') },
-    'GET /inventory/levels': { request: adminQuery('/inventory/levels') },
-    'GET /inventory/preorders': { request: adminQuery('/inventory/preorders') },
-    'GET /webhooks/subscriptions': { request: adminQuery('/webhooks/subscriptions') },
-    'GET /stats/products': {
-        request: adminQueryWith('/stats/products', 'from=2026-03-01&to=2026-03-31')
-    }
+    'GET /webhooks/subscriptions': { request: adminQuery('/webhooks/subscriptions') }
 };
 
 /**
@@ -316,35 +256,9 @@ const STRICT_2XX = new Set([
         'signup',
         'updateAccount'
     ]),
-    ...idsOwnedBy('addresses', ['createAddress', 'replaceAddress', 'updateAddress']),
     ...idsOwnedBy('api-keys', ['createApiKey']),
-    ...idsOwnedBy('cart', ['addCartItem', 'mergeCart']),
-    ...idsOwnedBy('inventory', ['adjustStock', 'receiveStock', 'updateInventoryLevel']),
     ...idsOwnedBy('locales', ['replaceEntityTranslations', 'updateEntityTranslations']),
     ...idsOwnedBy('notes', ['createNote', 'replaceNoteById', 'searchNotes', 'updateNoteById']),
-    ...idsOwnedBy('orders', [
-        'addOrderNote',
-        'cancelOrderById',
-        'correctOrderBillingAddress',
-        'createOrder',
-        'placePurchaseHold',
-        'replaceOrderById',
-        'searchOrders',
-        'updateOrderById'
-    ]),
-    ...idsOwnedBy('payments', [
-        'confirmPayment',
-        'createPayment',
-        'recordOrderPayment',
-        'searchPayments'
-    ]),
-    ...idsOwnedBy('products', [
-        'createProduct',
-        'replaceProductById',
-        'searchProducts',
-        'updateProductById'
-    ]),
-    ...idsOwnedBy('tasks', ['createContactTask', 'searchTasks']),
     ...idsOwnedBy('users', [
         'assignUserRole',
         'createUser',
@@ -352,8 +266,7 @@ const STRICT_2XX = new Set([
         'searchUsers',
         'updateUserById'
     ]),
-    ...idsOwnedBy('webhooks', ['createWebhookSubscription']),
-    ...idsOwnedBy('wishlist', ['createWishlistItem'])
+    ...idsOwnedBy('webhooks', ['createWebhookSubscription'])
 ]);
 
 /** Every POST/PUT/PATCH with a JSON body. */
@@ -396,26 +309,8 @@ const NEEDS_STATE_OR_SIGNATURE: Record<string, string> = {
     confirmTwoFactorMethod: 'a setup for that method must be under way',
     regenerateBackupCodes: 'two-factor must already be enabled on the account',
     disableTwoFactor: 'two-factor must already be enabled on the account',
-    removeTwoFactorMethod: 'that method must already be armed on the account',
-    ...ownedBy('payments', {
-        receivePaymentWebhook:
-            'a provider-signed request: the signature is checked before the body, and a bad one is 400'
-    })
+    removeTwoFactorMethod: 'that method must already be armed on the account'
 };
-
-/**
- * `operationId::field` pairs where a wrong-typed value is accepted on purpose: `readInput`
- * coerces `category` and `tag` to a one-element array because the same schema serves the GET
- * query string, where everything is text.
- *
- * @see docs/understand/request-input.md#the-rules-behind-the-table
- */
-const ACCEPTS_ANY_TYPE = new Set(
-    idsOwnedBy('products', ['searchProducts::category', 'searchProducts::tag'])
-);
-
-/** Operations whose violations are not answered 422, because the refusal comes earlier. */
-const REFUSED_BEFORE_VALIDATION = new Set(idsOwnedBy('payments', ['receivePaymentWebhook']));
 
 /** Computes the real value for one field from the seeded rows and the payload around it. */
 type FieldOverride = (world: World, payload: Record<string, unknown>) => unknown;
@@ -432,71 +327,6 @@ const FIELD_OVERRIDES: Record<string, Record<string, FieldOverride>> = {
         createUser: { role: () => 'editor' },
         assignUserRole: { role: () => 'editor' },
         searchUsers: { id: () => [OBJECT_ID] }
-    }),
-    ...ownedBy('products', {
-        /**
-         * `translations` is a `Record<locale, ...>` to the schema: it cannot say a key must be a
-         * language other than the default one, whose row must exist. No other language is legal here.
-         */
-        createProduct: { translations: () => ({}) },
-        searchProducts: { id: () => [OBJECT_ID] },
-        replaceProductById: { translations: () => ({}) },
-        updateProductById: { translations: () => ({}) }
-    }),
-    ...ownedBy('orders', {
-        // A generated date-time can be in the past; a purchase hold must end in the future.
-        placePurchaseHold: { until: () => new Date(Date.now() + 7 * 86_400_000).toISOString() },
-        createOrder: {
-            userId: (world) => world.userId,
-            /**
-             * A shelf no generated quantity can exhaust, and the admin line limit is a deployment knob
-             * under the contract's wider ceiling: one unit of the seeded product.
-             */
-            items: (world, payload) =>
-                Array.isArray(payload.items)
-                    ? (payload.items as Record<string, unknown>[]).map((item) => ({
-                          ...item,
-                          quantity: 1,
-                          productId: world.productId
-                      }))
-                    : payload.items
-        },
-        searchOrders: {
-            id: () => [OBJECT_ID],
-            userId: (world) => world.userId,
-            productId: (world) => world.productId
-        }
-    }),
-    ...ownedBy('cart', {
-        // The generated quantity is the contract's hard ceiling (999); the shop's per-line cap refuses it.
-        addCartItem: { productId: (world) => world.productId, quantity: () => 1 },
-        updateCartItemByProductId: { quantity: () => 1 }
-    }),
-    ...ownedBy('wishlist', { createWishlistItem: { productId: (world) => world.productId } }),
-    ...ownedBy('stock-alerts', { createStockAlert: { productId: (world) => world.productId } }),
-    ...ownedBy('payments', { createPayment: { orderId: (world) => world.orderId } }),
-    ...ownedBy('returns', {
-        createReturn: {
-            orderId: (world) => world.orderId,
-            lines: (world) => [{ productId: world.productId, quantity: 1 }],
-            /**
-             * A cancellation names a fulfillment order and sends no lines; the schema cannot say so, so
-             * the legal body is the goods return the generated `lines` belong to.
-             */
-            kind: () => 'return',
-            fulfillmentOrderId: () => undefined,
-            /**
-             * A buyer's own return takes neither field: the server sets the date, and a channel belongs
-             * to a withdrawal that staff record. The schema declares both for the staff path.
-             */
-            requestedAt: () => undefined,
-            statedVia: () => undefined,
-            /**
-             * A preferred remedy is legal only beside a `defective` or `wrong_item` reason, which the
-             * schema cannot say; a generated pair that disagrees is a 422, not a schema refusal.
-             */
-            preferredRemedy: () => undefined
-        }
     }),
     ...ownedBy('account', {
         signup: { passwordConfirm: (_world, payload) => payload.password },
@@ -529,22 +359,6 @@ const FIELD_OVERRIDES: Record<string, Record<string, FieldOverride>> = {
         replaceWebhookSubscription: { eventTypes: () => ['*'] },
         updateWebhookSubscription: { eventTypes: () => ['*'] }
     })
-};
-
-/**
- * The rows an operation's `FIELD_OVERRIDES` read from the world, when its path names none of them
- * (`POST /orders` names no order, yet its body carries a product and a buyer).
- */
-const ROWS_THE_BODY_NAMES: Record<string, string[]> = {
-    ...ownedBy('orders', {
-        createOrder: ['userId', 'productId'],
-        searchOrders: ['userId', 'productId']
-    }),
-    ...ownedBy('cart', { addCartItem: ['productId'] }),
-    ...ownedBy('wishlist', { createWishlistItem: ['productId'] }),
-    ...ownedBy('stock-alerts', { createStockAlert: ['productId'] }),
-    ...ownedBy('payments', { createPayment: ['orderId'] }),
-    ...ownedBy('returns', { createReturn: ['orderId', 'productId'] })
 };
 
 /** A legal translations body: one language besides the default, with one field. */
@@ -592,11 +406,7 @@ const sendWrite = async (
     skipField?: string
 ): Promise<Response> => {
     const { user, bearer } = await authenticateAs(roleReaching(operation));
-    const world = await seedWorld(
-        user,
-        operation.path,
-        ROWS_THE_BODY_NAMES[operation.operationId ?? '']
-    );
+    const world = await seedWorld(user, operation.path);
     const payload = { ...body };
     for (const [field, override] of Object.entries(
         FIELD_OVERRIDES[operation.operationId ?? ''] ?? {}
@@ -650,16 +460,13 @@ const NULL_CASES = WRITE_OPERATIONS.filter(
 const VIOLATION_CASES = WRITE_OPERATIONS.flatMap((operation) => {
     const zod = zodBodyOf(operation);
     if (!zod || RECORD_BODIES.has(operation.operationId ?? '')) return [];
-    if (REFUSED_BEFORE_VALIDATION.has(operation.operationId ?? '')) return [];
-    return invalidPayloads(zod)
-        .filter(({ field }) => !ACCEPTS_ANY_TYPE.has(`${operation.operationId ?? ''}::${field}`))
-        .map(({ field, violation, payload }) => ({
-            label: labelOf(operation),
-            operation,
-            field,
-            violation,
-            payload
-        }));
+    return invalidPayloads(zod).map(({ field, violation, payload }) => ({
+        label: labelOf(operation),
+        operation,
+        field,
+        violation,
+        payload
+    }));
 });
 
 /**
@@ -686,7 +493,6 @@ describe('every write operation (contract-derived)', () => {
         const named = [
             ...Object.keys(NEEDS_STATE_OR_SIGNATURE),
             ...Object.keys(FIELD_OVERRIDES),
-            ...REFUSED_BEFORE_VALIDATION,
             ...STRICT_2XX
         ];
         expect(named.filter((id) => !known.has(id))).toEqual([]);
@@ -762,15 +568,6 @@ describe('every operation that requires an Idempotency-Key (contract-derived)', 
             );
         });
         expect(KEY_REQUIRED_OPERATIONS.length > 0).toBe(declaring.length > 0);
-        expect(
-            KEY_REQUIRED_OPERATIONS.map((operation) => operation.operationId).toSorted()
-        ).toEqual(
-            expect.arrayContaining([
-                ...idsOwnedBy('inventory', ['adjustStock', 'receiveStock']),
-                ...idsOwnedBy('payments', ['createRefund']),
-                ...idsOwnedBy('delivery', ['shipFulfillmentOrder'])
-            ])
-        );
     });
 
     // `it.each` rejects an empty table: a checkout whose modules take no key has no operation to walk.

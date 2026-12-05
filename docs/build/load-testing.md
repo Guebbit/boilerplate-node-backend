@@ -48,7 +48,7 @@ bind-mounted read-only-in-spirit (`:Z` only relabels for SELinux) so the scripts
 the working tree, unedited by anything in the image.
 
 [autocannon](https://github.com/mcollina/autocannon) is a lighter alternative for a quick check of
-one URL when you do not want a container: `npx autocannon -c 20 -d 30 -l http://localhost:3000/products`.
+one URL when you do not want a container: `npx autocannon -c 20 -d 30 -l http://localhost:3000/config`.
 This repo does not depend on it.
 
 ## When to run one
@@ -71,23 +71,15 @@ Start the stack, then point a run at it:
 
 ```bash
 npm run compose:restart     # or: npm run dev
-npm run bench               # GET /products — cached read path
-npm run bench hit /orders   # any other GET path
-TOKEN=<access token> npm run bench hit /orders   # a route that needs a session
-VUS=50 DURATION=60s npm run bench hit /products/<id>
+npm run bench               # GET /config
+npm run bench hit /locales  # any other GET path
+TOKEN=<access token> npm run bench hit /notes   # a route that needs a session
+VUS=50 DURATION=60s npm run bench hit /locales/en/dictionary
 ```
 
-`bench hit` takes the path as its second argument, `/products` by default. It uses 20 virtual users for
+`bench hit` takes the path as its second argument, `/config` by default. It uses 20 virtual users for
 30 seconds unless `VUS` and `DURATION` say otherwise, and reads `NODE_PORT`, defaulting to 3000.
 k6 prints its summary at the end: request rate, the latency percentiles and the failed-request rate.
-
-## What `bench` measures on `/products`
-
-`bench` hits `GET /products`, which goes through `cacheProductsSearch` (`searchCache('products', …)`
-in `src/modules/products/routes.ts`). After the first request nearly every response is a Redis hit, so it
-measures the cache and the HTTP stack. Watch `Cache-Status: api-redis; hit` and expect low, flat latency.
-To see database time inside a trace, run it with the cache off, or aim it at a path the cache does
-not cover.
 
 ## What to look at while it runs
 

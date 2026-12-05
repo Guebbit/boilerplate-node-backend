@@ -127,10 +127,6 @@ describe('a search accepts the same filters in both spellings', () => {
          */
         const owners: [module: string, prefix: string][] = [
             ['notes', 'notes'],
-            ['orders', 'orders'],
-            ['payments', 'payments'],
-            ['products', 'products'],
-            ['tasks', 'tasks'],
             ['users', 'users']
         ];
         const expected = owners

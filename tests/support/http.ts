@@ -21,7 +21,7 @@ import type { UserDocument } from '@modules/users';
 
 import { api } from './api';
 
-export { api, listen } from './api';
+export { api } from './api';
 
 /** What every `authenticateAs*` helper resolves to — the account and its bearer token. */
 interface AuthenticatedTestUser {

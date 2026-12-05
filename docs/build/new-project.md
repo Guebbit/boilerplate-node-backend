@@ -67,7 +67,7 @@ flowchart TD
     Folders --> Registry["edit src/modules.ts"]
     Registry --> Ops["regenerate drops the\nreap/sweep entries a shop module\nowns from docker/crontab"]
     Ops --> Shared["edit the shared files: the roles' permission sets and the conformance\ncases' rules, the scenario fixtures"]
-    Shared --> Scenario["delete the demo catalogue's\nown scenario data; drop the shop's\nhistory-drive step; default scenario\nbecomes blank"]
+    Shared --> Scenario["delete the scenario data a\nshop module owns; default scenario\nbecomes blank if furnished goes"]
     Scenario --> Report["delete every test that imports\na deleted module, then print\nwhat changed"]
 
     classDef step fill:#dbeafe,stroke:#2563eb,color:#111827;
@@ -106,9 +106,8 @@ branch, or after committing whatever you had in progress. It touches:
   `// requires-any-module` when none is left — along with any
   test helper or test that imported one of those. The report lists each file it deleted.
   Generated registries are rebuilt, never deleted.
-- **The demo catalogue's own scenario data** (`scenarios/products.ts`, `scenarios/wishlist.ts`, the
-  flows that drive and backdate a shop's order history) — deleted, since none of it means anything
-  without a shop.
+- **A shop module's own scenario data** (its fixtures under `scenarios/`) — deleted, since none of
+  it means anything without the module.
 - **The seed images**: the whole `public/images/seed/` folder (2 MB of photos, thumbnails and
   avatars), the avatar manifest, the `scenario:images` generator, and the avatar
   of each seeded user. Nothing core reads that folder. The `shop` scenario keeps seeding its

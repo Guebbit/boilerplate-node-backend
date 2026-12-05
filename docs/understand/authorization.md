@@ -156,7 +156,35 @@ freshly proved session is demanded, and whether an API key can be minted with it
 | returns                                            | tasks                                              | [locales](../modules/locales.md#who-can-do-what) (and translations) |
 | [users](../modules/users.md#who-can-do-what)       | [access](../modules/access.md#who-can-do-what)     | [audit-logs](../modules/audit-logs.md#who-can-do-what)              |
 | [webhooks](../modules/webhooks.md#who-can-do-what) | [api-keys](../modules/api-keys.md#who-can-do-what) | [observability](../modules/observability.md#who-can-do-what)        |
-| stats                                              | [the role matrix](../use-the-shop/start.md)        |                                                                     |
+| stats                                              | [the role matrix](#the-role-matrix)                |                                                                     |
+
+## The role matrix
+
+<!-- role-matrix:start -->
+
+The roles after the evaluator has had them, the `customer` audience folded into every
+signed-in row. This is what a route guard and a listing actually answer.
+
+| Role         | locales     | core | users   | access | audit-logs | webhooks | api-keys | observability | notes            |
+| ------------ | ----------- | ---- | ------- | ------ | ---------- | -------- | -------- | ------------- | ---------------- |
+| `guest`      | r           | —    | —       | —      | —          | —        | —        | —             | —                |
+| `unverified` | r           | —    | —       | —      | —          | —        | —        | —             | —                |
+| `customer`   | r           | —    | —       | —      | —          | —        | —        | —             | —                |
+| `manager`    | RDISPLAYCUD | RU   | —       | —      | —          | RCUD     | —        | —             | rCud             |
+| `support`    | r           | —    | RU      | —      | —          | —        | —        | —             | rCud             |
+| `editor`     | RDISPLAYCUD | RU   | —       | —      | —          | —        | —        | —             | rCud             |
+| `moderator`  | r           | —    | RCUBAND | —      | —          | —        | —        | —             | RCudDISPLAY      |
+| `admin`      | RDISPLAYCUD | RU   | RCUBAND | ASSIGN | R          | RCUD     | RCD      | —             | RCUDDISPLAYADMIN |
+| `operator`   | —           | —    | —       | —      | —          | —        | —        | R             | —                |
+
+UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `x` checkout · `s` sweep · `o` override · — nothing
+
+Read down a column to see who touches one part of the app; read across a row to see one
+person’s whole job. `operator` is the only row outside the tenant entirely: it runs the
+installation and reads no tenant’s rows, which is why its row is empty everywhere else and
+why `admin` — unrestricted **inside one tenant** — cannot reach observability either.
+
+<!-- role-matrix:end -->
 
 ## Where it lives
 

@@ -48,24 +48,6 @@ export const NOT_AN_OWNED_ID: readonly OwnedId[] = [
         'POST /account/2fa/methods/:method/remove',
         'POST /account/oauth/links/:provider',
         'DELETE /account/oauth/links/:provider'
-    ]),
-    ...of('cart', [
-        'PATCH /cart/items/:productId',
-        'DELETE /cart/items/:productId',
-        'POST /cart/items#productId',
-        'POST /cart/merge#lines[].productId'
-    ]),
-    ...of('wishlist', [
-        'POST /wishlist/items/:productId/move-to-cart',
-        'DELETE /wishlist/items/:productId',
-        'POST /wishlist/items#productId'
-    ]),
-    ...of('stock-alerts', ['DELETE /stock-alerts/:productId', 'POST /stock-alerts#productId']),
-    ...of('returns', ['POST /returns#lines[].productId']),
-    ...of('orders', ['GET /orders#productId', 'POST /orders/search#productId']),
-    ...of('delivery', [
-        'GET /delivery/fulfillment-orders#productId',
-        'GET /delivery/fulfillment-orders/summary#productId'
     ])
 ];
 
@@ -73,66 +55,18 @@ export const NOT_AN_OWNED_ID: readonly OwnedId[] = [
  * Request properties named `*Id` that are not typed `Id`, and so are not a lookup of someone's
  * row. The tripwire fails on any other, which would be an owned reference nobody typed.
  */
-export const NOT_AN_ID_BY_NAME: readonly string[] = ['shippingMethodId'];
+export const NOT_AN_ID_BY_NAME: readonly string[] = [];
 
 /** Path ids: another customer's row must answer 404, like a missing one. */
 export const OWNED_PATH: readonly OwnedId[] = [
-    ...of('orders', ['GET /orders/:id', 'POST /orders/:id/cancel', 'GET /orders/:id/timeline']),
-    ...of('invoicing', [
-        'GET /orders/:id/invoice',
-        'GET /orders/:id/credit-notes',
-        'GET /orders/:id/credit-notes/:creditNoteId'
-    ]),
-    ...of('payments', [
-        'GET /orders/:id/payments',
-        'GET /payments/:id',
-        'GET /payments/:id/refunds/:refundId',
-        'POST /payments/:id/confirm',
-        'POST /payments/:id/sync'
-    ]),
-    ...of('delivery', [
-        'GET /orders/:id/fulfillment-orders',
-        'GET /orders/:id/shipments',
-        'GET /delivery/fulfillment-orders/:id',
-        'GET /delivery/shipments/:id'
-    ]),
-    ...of('addresses', [
-        'GET /account/addresses/:addressId',
-        'PUT /account/addresses/:addressId',
-        'PATCH /account/addresses/:addressId',
-        'DELETE /account/addresses/:addressId',
-        'PUT /account/addresses/:addressId/default'
-    ]),
-    ...of('account', ['GET /account/sessions/:sessionId', 'DELETE /account/sessions/:sessionId']),
-    ...of('notifications', ['GET /notifications/:id', 'DELETE /notifications/:id']),
-    ...of('returns', ['GET /returns/:id'])
+    ...of('account', ['GET /account/sessions/:sessionId', 'DELETE /account/sessions/:sessionId'])
 ];
 
 /** Body ids: another customer's row must answer like a missing one, with the documented status. */
-export const OWNED_BODY: readonly OwnedId[] = [
-    ...of('cart', [
-        'POST /cart/checkout#addressId',
-        'POST /cart/checkout#billingAddressId',
-        'POST /cart/reorder#orderId'
-    ]),
-    ...of('payments', ['POST /payments#orderId']),
-    ...of('returns', [
-        'POST /returns#orderId',
-        'POST /returns#fulfillmentOrderId',
-        'GET /returns/options#orderId'
-    ])
-];
+export const OWNED_BODY: readonly OwnedId[] = [];
 
 /** List filters: a foreign id narrows the list to nothing, so the answer is an empty page. */
-export const OWNED_FILTER: readonly OwnedId[] = [
-    ...of('returns', ['GET /returns#orderId']),
-    ...of('orders', [
-        'GET /orders#id[]',
-        'GET /orders#userId',
-        'POST /orders/search#id[]',
-        'POST /orders/search#userId'
-    ])
-];
+export const OWNED_FILTER: readonly OwnedId[] = [];
 
 /** One customer read with no id in its path, and why it is not a list of someone's rows. */
 export interface NotAList extends OwnedId {
@@ -144,21 +78,15 @@ export interface NotAList extends OwnedId {
  * Customer reads with no path id whose answer is not a list of rows owned by someone: each says
  * why. Everything else, a new list included, has to be in {@link OWNED_LIST} with a case.
  */
-export const NOT_A_LIST: readonly NotAList[] = [
-    ...of('account', [
-        'GET /account',
-        'GET /account/reauth',
-        'GET /account/2fa',
-        'GET /account/export'
-    ]).map((entry) => ({
-        ...entry,
-        reason: 'one document, the caller’s own account; the id comes from the session, not the request'
-    })),
-    ...of('returns', ['GET /returns/options']).map((entry) => ({
-        ...entry,
-        reason: 'needs an orderId; the foreign id is held by OWNED_BODY (`GET /returns/options#orderId`)'
-    }))
-];
+export const NOT_A_LIST: readonly NotAList[] = of('account', [
+    'GET /account',
+    'GET /account/reauth',
+    'GET /account/2fa',
+    'GET /account/export'
+]).map((entry) => ({
+    ...entry,
+    reason: 'one document, the caller’s own account; the id comes from the session, not the request'
+}));
 
 /**
  * Lists of the caller's rows: seed A twice and B once, read as A, and none of B's markers may
@@ -167,19 +95,7 @@ export const NOT_A_LIST: readonly NotAList[] = [
  */
 export const OWNED_LIST: readonly OwnedId[] = [
     ...of('account', ['GET /account/sessions', 'GET /account/oauth/links']),
-    ...of('audit-logs', ['GET /account/consultations']),
-    ...of('addresses', ['GET /account/addresses']),
-    ...of('notifications', ['GET /notifications', 'GET /notifications/stream']),
-    ...of('orders', ['GET /orders', 'POST /orders/search']),
-    ...of('returns', ['GET /returns']),
-    ...of('wishlist', ['GET /wishlist']),
-    ...of('stock-alerts', ['GET /stock-alerts']),
-    ...of('cart', ['GET /cart', 'GET /cart/summary']),
-    ...of('delivery', [
-        'GET /delivery/fulfillment-orders',
-        'GET /delivery/fulfillment-orders/summary'
-    ]),
-    ...of('shop-tasks', ['GET /shop-tasks/summary'])
+    ...of('audit-logs', ['GET /account/consultations'])
 ];
 
 /**
@@ -192,11 +108,7 @@ export const OWNED_EXPORT: readonly OwnedId[] = of('account', ['GET /account/exp
  * Writes with no id in the path: they act on "all of mine". A acts, B's rows must be as they were.
  * Not derived (a write names no list), so the sweeps only check each entry is still mounted.
  */
-export const OWNED_WRITE: readonly OwnedId[] = [
-    ...of('account', ['DELETE /account/sessions']),
-    ...of('notifications', ['POST /notifications/read-all', 'DELETE /notifications']),
-    ...of('cart', ['DELETE /cart/items'])
-];
+export const OWNED_WRITE: readonly OwnedId[] = of('account', ['DELETE /account/sessions']);
 
 /** The keys the sweeps own, by family, for the completeness check. */
 export const FAMILIES = {

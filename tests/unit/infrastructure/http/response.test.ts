@@ -23,7 +23,7 @@ import {
     generateSuccess,
     resolveErrorTitle,
     successResponse,
-    createdOrOk,
+    createdResponse,
     noContentResponse,
     rejectResponse
 } from '@infrastructure/http/response';
@@ -389,6 +389,18 @@ const stubWithLocation = () => {
     return { response, location };
 };
 
+describe('createdResponse', () => {
+    it('answers 201 and names the new resource', () => {
+        const { response, location } = stubWithLocation();
+
+        createdResponse(response, { id: 'x' }, '/things/x');
+
+        expect(location).toHaveBeenCalledWith('/things/x');
+        expect(response.status).toHaveBeenCalledWith(201);
+        expect(response.json).toHaveBeenCalledWith({ id: 'x' });
+    });
+});
+
 describe('noContentResponse', () => {
     it('answers 204 and ends without a body', () => {
         const response = makeResponseStub();
@@ -401,36 +413,6 @@ describe('noContentResponse', () => {
         expect(response.status).toHaveBeenCalledWith(204);
         expect(end).toHaveBeenCalledTimes(1);
         expect(response.json).not.toHaveBeenCalled();
-    });
-});
-
-describe('createdOrOk', () => {
-    it('answers 201 and names the new resource when the call created it', () => {
-        const { response, location } = stubWithLocation();
-
-        createdOrOk(response, { id: 'x' }, 201, '/things/x');
-
-        expect(location).toHaveBeenCalledWith('/things/x');
-        expect(response.status).toHaveBeenCalledWith(201);
-        expect(response.json).toHaveBeenCalledWith({ id: 'x' });
-    });
-
-    it('answers the given status without a Location when nothing was created', () => {
-        const { response, location } = stubWithLocation();
-
-        createdOrOk(response, { id: 'x' }, 200, '/things/x');
-
-        expect(location).not.toHaveBeenCalled();
-        expect(response.status).toHaveBeenCalledWith(200);
-        expect(response.json).toHaveBeenCalledWith({ id: 'x' });
-    });
-
-    it('answers 200 when the status is unset', () => {
-        const { response } = stubWithLocation();
-
-        createdOrOk(response, { id: 'x' }, undefined, '/things/x');
-
-        expect(response.status).toHaveBeenCalledWith(200);
     });
 });
 

@@ -43,13 +43,14 @@ rules:
       notes: >
           The pages are frontend routes. This backend's half is the operator identity and
           `termsVersion` on `GET /config`, and the page paths in the sitemap. A shipped
-          `<LegalPlaceholder>` (a visible "text missing" warning plus a section checklist, no legal
-          wording) is the designed default. Writing the text is the operator's go-live step
-          (frontend INSTALL.md, backend docs/use-the-shop/before-you-sell.md). It goes in the view
-          template, with a `NODE_TERMS_VERSION` bump in the same deploy. The placeholder never
-          decides the verdict: judge the pages, routes, footer links and identity. VIOLATION: a
-          page, route or footer link is missing; wording poses as real legal text (Lorem Ipsum, a
-          sample policy); or the go-live step is missing from those two docs.
+          `<LegalPlaceholder>` (a visible "text missing" warning and Lorem Ipsum) is the designed
+          default. Writing the text is the operator's go-live step (frontend INSTALL.md). It goes
+          in the view template, with a `NODE_TERMS_VERSION` bump in the same deploy. The
+          placeholder never decides the verdict: judge the pages, routes, footer links and
+          identity. VIOLATION: a page, route or footer link is missing; wording poses as real
+          legal text (a sample policy, or Lorem Ipsum with no warning above it); or the go-live
+          step is missing from the install guide. Lorem Ipsum under the visible warning is the
+          placeholder here.
 
     - id: signup-mandatory-consent-checkbox
       title: Every account records its holder's own acceptance of the Terms before first use (a box that starts unticked, or the notice beside a provider button); the privacy notice is shown, not agreed to
@@ -471,162 +472,6 @@ rules:
           VIOLATION if it is then judged significant, when the hold loses its 7-day cap, stops ending
           by itself, stops flagging the account for review, or blocks an order already placed
           (cancelling a contract is a legal effect, WP251 p.21).
-
-    - id: order-button-label
-      title: The order button does not say the order carries an obligation to pay
-      category: consumer-protection
-      responsibility: frontend
-      severity: high
-      rule: >
-          Where an order places the buyer under an obligation to pay, the button (or similar
-          function) must be labelled, in easily legible form, "order with obligation to pay" or an
-          equivalent unambiguous wording. Without it the buyer is not bound by the contract.
-      applies_when: >
-          Always applicable to a shop selling to EU consumers at a distance. Not applicable where
-          the button only reserves or requests a quote with no payment duty.
-      evidence:
-          backend: []
-          frontend:
-              - boilerplate-vue-frontend src/modules/cart/components/SignedInCart.vue (the `cart-checkout` button)
-              - boilerplate-vue-frontend src/modules/cart/locales/en.json (`cart-page.button-checkout`) and the other locales
-      references:
-          - Directive 2011/83/EU Art. 8(2)
-      notes: >
-          The wording per language is the operator's to check with a lawyer; the demo ships
-          "Order with obligation to pay" in English and "Ordina con obbligo di pagamento" in Italian. See docs/use-the-shop/before-you-sell.md#the-checklist
-          (row "The order button").
-
-    - id: gpsr-product-fields
-      title: Product listings lack the manufacturer, responsible-person, identifier and warning fields
-      category: consumer-protection
-      responsibility: both
-      severity: medium
-      rule: >
-          The product has fields for the manufacturer (name, postal and electronic address), the EU
-          responsible person, the identifiers (type, batch or serial number), and the warnings and
-          safety information, and the listing shows them with the product picture. The content is
-          the seller's duty; the rule checks the fields exist and are shown.
-      applies_when: >
-          Applicable to a shop selling physical consumer products to EU buyers. Not applicable to
-          a shop selling only digital goods or services.
-      evidence:
-          backend:
-              - 'src/modules/products/openapi.yaml:627 (`sku`, the only identifier; the image is there too; no manufacturer, responsible-person or warning field)'
-          frontend:
-              - boilerplate-vue-frontend src/modules/products product detail view (what the listing shows)
-      references:
-          - Regulation (EU) 2023/988 Art. 19
-      notes: >
-          Open gap: the product model has an identifier (`sku`) and an image, and no manufacturer, responsible-person or warning field. The operator
-          carries the rest in the description until fields exist. See
-          docs/use-the-shop/before-you-sell.md#the-checklist (row "Product safety information").
-
-    - id: payment-page-script-control
-      title: Scripts on a page that embeds a card form are inventoried, authorised and integrity-checked
-      category: data-security
-      responsibility: both
-      severity: high
-      rule: >
-          A page that embeds the payment provider's card form (hosted fields or an iframe) keeps
-          an inventory of every script it loads, with a written reason for each (6.4.3). Only
-          authorised scripts run there, and each one's integrity is checked, for example by
-          Subresource Integrity or by loading it from the provider's own origin (6.4.3).
-          An unauthorised change to the page's scripts or to its HTTP headers is detected and
-          the responsible personnel are alerted (11.6.1). A Content-Security-Policy that names the
-          provider's origin for `script-src`, `frame-src`, `connect-src` and `form-action` is the
-          usual way to enforce the authorisation half.
-      applies_when: >
-          An embedded card form exists: the checkout page loads a provider script or iframe so the
-          card number is typed into the provider's field. NOT applicable while payment is a redirect
-          to the provider's own page, or an offline method, since no card form sits on this
-          application's page.
-      evidence:
-          backend:
-              - src/modules/payments/openapi.yaml (`clientSecret` on `POST /payments`, the sign that a provider element is confirmed in the browser)
-              - src/modules/payments/providers/registry.ts (which provider is wired, and so which origin the frontend must allow)
-          frontend:
-              - docker/nginx.conf (`Permissions-Policy` `payment=()` at the server block, the commented checkout CSP template `<provider-origin>` beside the note that no CSP is set here)
-              - the checkout view and the provider script it loads
-      references:
-          - PCI DSS v4.0.1 Requirements 6.4.3 and 11.6.1 (payment page scripts, change and tamper detection; in force since 2025-03-31)
-          - SAQ A eligibility criteria (the merchant's page must not be exposed to script attacks)
-      notes: >
-          The boilerplate sets no CSP in the frontend container on purpose (the origins depend on the
-          deployment); the template there is where an operator starts. The control itself is the
-          operator's, set at the reverse proxy. A report of an embedded card form with no CSP and no
-          script list is a finding. Card data never reaches this backend (`cardLast4` only, see
-          `sensitive-data-plaintext-storage`), so the backend half is the provider wiring.
-
-    - id: accessibility-statement-published
-      title: No published information on how the shop meets the accessibility requirements
-      category: accessibility
-      responsibility: frontend
-      severity: medium
-      rule: >
-          A provider of e-commerce services to consumers publishes information assessing how the
-          service meets the accessibility requirements: a description of how the applicable
-          requirements are met, in the general terms and conditions or an equivalent document, in
-          written and oral form. An accessibility statement page, linked from the footer, is the
-          usual equivalent.
-      applies_when: >
-          A shop selling to consumers in the EU at a distance, since 2025-06-28 (Art. 2(2)(f)),
-          unless the operator is a microenterprise (Art. 4(5)) or relies on the fundamental
-          alteration or disproportionate burden exception with a recorded assessment (Art. 14).
-          The boilerplate ships a checklist, not a statement: the terms page has an accessibility
-          section (intro, the Annex V points the operator must cover, the exemption line) with the
-          operator's own answers still to write. Judge that the section exists, is reachable from
-          the footer's terms link, and does not claim conformance the deployment has not shown.
-      evidence:
-          backend: []
-          frontend:
-              - src/modules/account/views/TermsPage.vue (`data-test=terms-accessibility`, `static-pages.terms.accessibility.*` in src/locales/{en,it}.json)
-              - src/app/layouts/LayoutDefault.vue (the footer's `legalLinks` loop: the terms link must be among them)
-      references:
-          - Directive (EU) 2019/882 Art. 13(2) and Annex V point 1 (verified, https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32019L0882)
-          - Directive (EU) 2019/882 Annex I Section IV (e-commerce services) and Art. 14 (verified, same URL)
-          - ETSI EN 301 549 V4.1.1 (2026-09), Accessibility requirements for ICT products and services (cover page read, https://www.etsi.org/deliver/etsi_en/301500_301599/301549/04.01.01_60/en_301549v040101p.pdf). Whether the Official Journal cites it for Directive 2019/882 is not confirmed.
-      notes: >
-          Annex V asks for the information, not for a page of a given name: "in the general terms
-          and conditions, or equivalent document". A section of the terms, as here, or a statement page is the
-          equivalent most shops write. The wording is the operator's to take to a lawyer; the frontend's own accessibility test stack (its Accessibility Testing page) is evidence for what the statement may claim,
-          never a statement itself.
-
-    - id: price-reduction-prior-price
-      title: A price reduction does not show the prior price, or the price shown leaves out tax or delivery
-      category: consumer-protection
-      responsibility: both
-      severity: high
-      rule: >
-          Any announcement of a price reduction indicates the prior price: the lowest price the
-          trader applied during a period not shorter than 30 days before the reduction. Before the
-          order, the buyer is shown the total price inclusive of taxes and all delivery charges (or
-          that further charges may be payable when they cannot be calculated in advance), directly
-          before the order is placed.
-      applies_when: >
-          Only once the shop can reduce a price (a sale price, a coupon, a "was/now" display).
-          NOT-APPLICABLE today: the cart has no discounts (`src/modules/cart/openapi.yaml`,
-          `itemsTotal`: "There are no discounts to net out"), so the prior-price half has no trigger. The total-price half applies now:
-          the cart's `summary.totalPrice` and shipping cost, shown before the checkout button.
-          Re-check this row when a discount feature lands. Judge the total half on the shown text: the
-          figure is gross, so a total that does not say "incl. VAT" is a VIOLATION only where the
-          shop's country needs the words; say which you read.
-      evidence:
-          backend:
-              - src/modules/cart/openapi.yaml (`itemsTotal` is gross, VAT included; `summary.shippingCost`, `summary.totalPrice`, `expectedTotal`)
-              - src/modules/products/openapi.yaml (any reduced-price or compare-at field, none today)
-          frontend:
-              - src/modules/cart/components/SignedInCart.vue (the items, shipping and total lines, and whether the text says the total includes VAT)
-              - src/modules/products/components/ProductCard.vue (the price display: a struck-through old price, once one exists)
-      references:
-          - Directive 98/6/EC Art. 6a(1) and (2), inserted by Directive (EU) 2019/2161 Art. 2(1) (verified, https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32019L2161)
-          - Directive 2011/83/EU Art. 6(1)(e) and Art. 8(2) (verified at https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32011L0083; the page says the act has since been amended, so read the consolidated text before quoting wording)
-      notes: >
-          The prior-price half needs a price history the backend would have to keep (the lowest
-          price of the last 30 days), so the day a discount lands, the backend half is a data
-          question before it is a display one. Art. 6a(3) to (5) are Member State options (fast
-          deteriorating goods, goods on sale for under 30 days, progressive reductions): record
-          which the operator's country chose. Pairs with `order-button-label`, which covers the
-          Art. 8(2) button wording.
 
     - id: consent-deceptive-design
       title: The consent choice is designed to push one answer

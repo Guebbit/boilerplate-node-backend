@@ -303,6 +303,22 @@ the entity's own door.
 | A language is only deactivated                    | Nothing — deactivating hides a language, it doesn't retire it.                                                                                                                                                                                     |
 | The FALLBACK locale itself                        | Cannot be deleted or deactivated (`src/modules/locales/services/languages.ts`'s `rejectFallbackLocale`) — every entity's own text is written in it.                                                                                                |
 
+## The seeded languages
+
+`scenarios/locales.ts` seeds five languages, each chosen to demonstrate one state a language and
+its entries can be in — not five demo rows so much as five points on a small grid:
+
+| Role           | Tag                         | What it demonstrates                                                                                                          |
+| -------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `source`       | (the deployment's fallback) | The default language, the entities' own text. It has no `translations` rows, but it is registered and active like the others. |
+| `downloadable` | `es`                        | Exists only as rows, no deployed dictionary file — downloadable from the API at runtime.                                      |
+| `answerable`   | `it`                        | Deployed as files AND registered here, so its shipped copy can be overridden per key.                                         |
+| `draft`        | `fr`                        | Being translated, not yet published.                                                                                          |
+| `empty`        | `ja`                        | Registered and not yet translated at all.                                                                                     |
+
+`locales` finishes seeding before the rest of `moduleFixtures` runs concurrently, because a row that
+writes `translations` needs every locale in that write to already exist as a registered row first.
+
 ## Removing it
 
 Deleting this module does not break the shop — it becomes monolingual. `@kernel/translation`
@@ -323,5 +339,4 @@ to"). There is no swap script. The product's title sort and search use the defau
 - [Internationalisation](../understand/i18n.md) — the mechanism both tiers, and the translations collection, run on
 - `products` — a translatable entity, and its own write surface
 - [Modules overview](./start.md) — the whole context map
-- [The Flow Runner](../build/flow-runner.md) — the seeded languages and which square of the grid each covers
 - [Request Input](../understand/request-input.md) — how a locale is negotiated

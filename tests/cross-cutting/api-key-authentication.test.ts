@@ -63,7 +63,6 @@ describe('an api key over the real chain', () => {
      */
     it.each(
         [
-            { method: 'GET', route: '/cart', owner: 'cart' },
             { method: 'GET', route: '/account/sessions', owner: 'account' },
             { method: 'GET', route: '/account', owner: 'account' }
         ]

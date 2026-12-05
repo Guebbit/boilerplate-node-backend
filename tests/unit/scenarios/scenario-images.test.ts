@@ -26,8 +26,8 @@ const PUBLIC_ROOT = path.join(__dirname, '../../../public');
 
 /**
  * The three files directly under `scenarios/` that act the moment they are `require()`'d, rather
- * than merely exporting data — see the walk below for what each one does. `check.ts` and the
- * `tools/`/`run-server.ts` subdirectory-free layout mean this is the whole list.
+ * than merely exporting data — see the walk below for what each one does. The
+ * `tools/`/`run-server.ts` subdirectory-free layout means this is the whole list.
  */
 const RUNNER_FILES = new Set(['apply.ts', 'run-server.ts', 'run-live.ts']);
 
@@ -66,8 +66,7 @@ const collectImageUrls = (): [label: string, url: string][] => {
          * `void runScript(...)` at the bottom, `run-server.ts` via its top-level
          * `MongoMemoryServer.create().then(...)`, `run-live.ts` via its top-level boot chain. Requiring either here would trigger that for
          * real, which `unit-layer-stays-database-free` (`.dependency-cruiser.cjs`) exists to catch
-         * everywhere else. `check.ts` has no such side effect — it only exports functions — so it
-         * is left to the ordinary `Array.isArray` filter below rather than named here too.
+         * everywhere else.
          */
         if (!file.endsWith('.ts') || RUNNER_FILES.has(file)) continue;
         const seeds = path.join(SCENARIOS_ROOT, file);

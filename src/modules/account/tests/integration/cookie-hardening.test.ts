@@ -112,10 +112,7 @@ describe('POST /account/logout', () => {
 
 describe('the SSE streams a cookie alone authenticates', () => {
     it.each(
-        [
-            ['observability', '/observability/events'],
-            ['notifications', '/notifications/stream']
-        ]
+        [['observability', '/observability/events']]
             .filter(([module]) => isDeployed(module))
             .map(([, path]) => path)
     )('%s refuses a foreign origin before it looks at the cookie', async (path) => {

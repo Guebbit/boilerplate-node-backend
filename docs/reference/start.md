@@ -53,7 +53,7 @@ flowchart TD
 | [Infrastructure](./src-infrastructure.md) | `src/infrastructure/` — adapters, http, observability, persistence, runtime                                             |
 | [Modules](./src-modules.md)               | The file shapes a module is built from, and which module has which                                                      |
 | [Contracts](./contracts.md)               | `openapi.yaml`, `asyncapi.yaml`, `shared/contracts/`, generated `api.generated/`, collection exports, Spectral rulesets |
-| [Data](./data.md)                         | `scripts/db/` — the index sync, cache tools, and `scenarios/` — the demo records and the flow runner                    |
+| [Data](./data.md)                         | `scripts/db/` — the index sync, cache tools, and `scenarios/` — the demo records                                        |
 | [Scripts & Hooks](./scripts.md)           | `scripts/` folder by folder, `.husky/`                                                                                  |
 | [Tests](./tests.md)                       | `tests/` suite by suite, the co-located module suites, `tests/load/`                                                    |
 | [Ops & Assets](./ops.md)                  | `docker/`, `.github/`, compose files, `public/`, the scheduled jobs                                                     |

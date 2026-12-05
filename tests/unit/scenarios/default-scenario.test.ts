@@ -1,10 +1,10 @@
 /**
- * `DEFAULT_SCENARIO` — the scenario every caller uses when none was named: `shop`, else
- * `furnished`, else `blank`.
+ * `DEFAULT_SCENARIO` — the scenario every caller uses when none was named: `furnished`, else
+ * `blank`.
  *
  * The generated registry is replaced for each case, because the real one is whatever tree this
- * suite happens to run in (core has no `shop`). The answer is read through the public constant, so
- * the order is tested where the callers see it.
+ * suite happens to run in. The answer is read through the public constant, so the order is tested
+ * where the callers see it.
  */
 
 /** A scenario stand-in: the registry only needs to carry the name. */
@@ -32,15 +32,11 @@ const defaultOver = async (names: readonly string[]): Promise<string> => {
 };
 
 describe('DEFAULT_SCENARIO', () => {
-    it('is `shop` while the registry carries one, even beside `furnished`', async () => {
-        await expect(defaultOver(['furnished', 'shop'])).resolves.toBe('shop');
+    it('is `furnished` while the registry carries it', async () => {
+        await expect(defaultOver(['furnished', 'blank'])).resolves.toBe('furnished');
     });
 
-    it('falls back to `furnished` when there is no `shop`', async () => {
-        await expect(defaultOver(['furnished'])).resolves.toBe('furnished');
-    });
-
-    it('falls back to `blank` when neither is registered', async () => {
+    it('falls back to `blank` when `furnished` is not registered', async () => {
         await expect(defaultOver([])).resolves.toBe('blank');
     });
 });

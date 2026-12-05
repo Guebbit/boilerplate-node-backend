@@ -50,12 +50,3 @@ export const FUZZ_RUNS_PER_OPERATION = countKnob('TEST_FUZZ_RUNS', 12, 1);
  * deadline.
  */
 export const PROPERTY_RUNS = countKnob('TEST_PROPERTY_RUNS', 300, 10);
-
-/**
- * Cases per property that drives a REAL database — `TEST_PROPERTY_RUNS_DB`.
- *
- * Its own knob, an order of magnitude below {@link PROPERTY_RUNS}, because one case here is a
- * sequence of writes against Mongo rather than a function call. Scaling both from one number
- * would size the expensive suite by the cheap one's budget.
- */
-export const PROPERTY_RUNS_WITH_DATABASE = countKnob('TEST_PROPERTY_RUNS_DB', 40, 5);

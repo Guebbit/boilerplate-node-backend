@@ -7,10 +7,9 @@
  * `shared/scenarios/personas.yaml`; ids and credentials come from `@scenarios/accounts`, since
  * other files in this folder seed rows belonging to these people.
  *
- * Further customers (`SEED_CUSTOMER_IDS`) sit alongside them, purely so the flow runner has more
- * than one shopper to vary an order history across. None is wired into `@scenarios/accounts`: no
- * login promise attaches to them, only to the named accounts above. They log in with
- * `makeUser`'s own default password, which is how `scenarios/flows/shop-history.ts` shops as them.
+ * Further customers (`SEED_CUSTOMER_IDS`) sit alongside them, purely so a list has more than one
+ * row to show. None is wired into `@scenarios/accounts`: no login promise attaches to them, only
+ * to the named accounts above. They have `makeUser`'s own default password.
  */
 
 import {
@@ -39,10 +38,7 @@ import { userRepository } from '@modules/users/repository';
 const seedCustomerId = (index: number): string => `67f0c2${index.toString(16).padStart(18, '0')}`;
 
 /**
- * The ten further customers, named by who they are rather than by index —
- * `scenarios/flows/shop-history.ts` reads these instead of repeating a hex string. Seven
- * (`amelia` through `priya`) get one small order each and no cart row; three (`marcus`, `harper`,
- * `isla`) get a fuller cart and two orders apiece — see the comments where each is actually used.
+ * The ten further customers, named by who they are rather than by index.
  */
 export const SEED_CUSTOMER_IDS = {
     amelia: seedCustomerId(0),
@@ -144,7 +140,7 @@ const emailTwoFactor = (): Pick<
 /**
  * The test-critical accounts — every account of `personas.yaml`, in its order. Used by the `blank`
  * scenario ({@link seedNamedUsersCollection}) to seed exactly these and none of the filler
- * customer base below — `blank` has no shop for a customer to shop in.
+ * customer base below.
  */
 const namedUsers = PERSONA_NAMES.map((name) => userOf(name));
 
@@ -169,11 +165,9 @@ const CUSTOMER_NAMES: [key: keyof typeof SEED_CUSTOMER_IDS, username: string][] 
 ];
 
 /**
- * Each customer's email, keyed the same way as `SEED_CUSTOMER_IDS` — exported so the flow runner
- * can sign each of them in without reconstructing an address from the username, which is DERIVED
- * below and not itself part of the public contract.
+ * Each customer's email, keyed the same way as `SEED_CUSTOMER_IDS`.
  */
-export const SEED_CUSTOMER_EMAILS = Object.fromEntries(
+const SEED_CUSTOMER_EMAILS = Object.fromEntries(
     CUSTOMER_NAMES.map(([key, username]) => [key, `${username}@example.com`])
     /**
      * `Object.fromEntries` widens to `Record<string, string>` — it has no way to know
@@ -185,9 +179,8 @@ export const SEED_CUSTOMER_EMAILS = Object.fromEntries(
  * The generated customer base — verified, ACTIVE accounts, alternating consent and avatar (the
  * avatar is what `demo:remove` takes out, with the seed images).
  *
- * None is seeded banned, however much the demo needs a banned one: `marcus` shops first and is
- * then banned by the owner through `PATCH /users/{id}`, so the audit trail records the ban actually
- * happening instead of a row asserting that it did.
+ * None is seeded banned: a ban is made through `PATCH /users/{id}`, so the audit trail records
+ * the ban actually happening instead of a row asserting that it did.
  */
 const customerUsers = CUSTOMER_NAMES.map(([key, username], index) =>
     makeUser({

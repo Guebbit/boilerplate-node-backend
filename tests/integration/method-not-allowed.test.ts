@@ -56,17 +56,7 @@ describe('every path of the spec, asked with every method it does not declare', 
             [
                 'userId',
                 ...(isDeployed('account') ? ['sessionId'] : []),
-                ...(isDeployed('addresses') ? ['addressId'] : []),
-                ...(isDeployed('delivery') ? ['fulfillmentOrderId'] : []),
-                ...(isDeployed('returns') ? ['returnId'] : []),
-                ...(isDeployed('stock-alerts') ? ['stockAlertProductId'] : []),
-                ...(isDeployed('wishlist') ? ['wishlistProductId'] : []),
-                ...(isDeployed('cart') ? ['cartProductId'] : []),
-                ...(isDeployed('notes') ? ['noteId'] : []),
-                ...(isDeployed('notifications') ? ['notificationId'] : []),
-                ...(isDeployed('orders') ? ['orderId'] : []),
-                ...(isDeployed('payments') ? ['paymentId'] : []),
-                ...(isDeployed('products') ? ['productId'] : [])
+                ...(isDeployed('notes') ? ['noteId'] : [])
             ].toSorted()
         );
     });

@@ -1,23 +1,20 @@
 /**
- * The routes only a shopper may call, and the role that reaches them.
+ * The routes only the caller's own account may call, and the role that reaches them.
  *
  * The spec-walking suites send as an administrator so that a refusal is the controller's own and
- * never a permission gate. The basket and the card steps of a payment are the exception: they act
- * on the caller's own basket and order, so they are sent as a customer, whose basket the suite
- * builds.
+ * never a permission gate. Enrolling a second factor acts on the caller's own account: an armed
+ * administrator would be asked for a code first, so it is sent as a plain user.
  */
 import type { Operation } from './spec-walk';
 
-/**
- * The basket, the card steps of a payment (intent, confirm, sync), and enrolling a second factor — an armed administrator would be asked for a code first.
- */
-const SHOPPER_ROUTE = /^\/(?:cart|account\/2fa|payments\/(?:\{id\}\/(?:confirm|sync)|intent))/;
+/** Enrolling a second factor on the caller's own account. */
+const SHOPPER_ROUTE_PREFIX = '/account/2fa';
 
 /**
  * The seeded role that reaches an operation's controller.
  *
  * @param operation - the operation about to be called
- * @returns `user` for a shopping route, `admin` for every other
+ * @returns `user` for such a route, `admin` for every other
  */
 export const roleReaching = (operation: Pick<Operation, 'path'>): 'user' | 'admin' =>
-    SHOPPER_ROUTE.test(operation.path) ? 'user' : 'admin';
+    operation.path.startsWith(SHOPPER_ROUTE_PREFIX) ? 'user' : 'admin';

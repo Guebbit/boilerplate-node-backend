@@ -23,22 +23,18 @@ plus the resolved `scopeKey` and the locale (a [language-neutral route](#languag
 has none, so its segment is `-`):
 
 ```ts
-const cacheProductsSearch = searchCache(
-    'products',
-    searchProductsKeyParameters,
-    cacheScopeKey,
-    undefined,
-    {
-        keyValues: searchProductsKeyValues,
-        orderedKeyParameters: searchProductsOrderedParameters
-    }
-);
+const messagesCache = setCache(HOUR_SECONDS, {
+    tags: languageTags,
+    languageNeutral: true,
+    keyParameters: ['app'],
+    browserRevalidate: true,
+    scopeKey: (request: Request) => hasAnonymousReadScope(localeService.callerScope, request.caller)
+});
 
-router.post('/search', previewDraftLanguage, cacheProductsSearch, getProducts);
-router.get('/', previewDraftLanguage, cacheProductsSearch, getProducts);
+router.get('/:locale/messages', getAuth, messagesCache, getMessages);
 ```
 
-`cacheScopeKey` is the [`hasAnonymousReadScope` check](./redis-cache.md#no-caching-depends-on-who-is-asking): `guest`, or undefined to bypass.
+`scopeKey` is the [`hasAnonymousReadScope` check](./redis-cache.md#no-caching-depends-on-who-is-asking): `guest`, or undefined to bypass.
 
 `keyParameters` is required rather than optional, because it decides which requests share a cached
 response — a parameter the controller reads but the key omits would serve one search's results
@@ -131,7 +127,7 @@ no-cache` and `Vary: Authorization`, and no Redis entry from this middleware. It
   product reads (`GET /products/:id`, `GET /products`) do: staff edits clear Redis but cannot reach a
   copy in someone's browser, so the browser re-checks and gets a 304 while nothing changed.
 - `browserRevalidate` is read on a GET only. A POST answers `no-store` whatever it says, so a route
-  with a cached POST twin (`searchCache`) declares it once for both spellings.
+  with a cached POST twin declares it once for both spellings.
 - `cacheScope === undefined` — this caller sees more than the shared answer, per
   [the scope-key rule above](./redis-cache.md#no-caching-depends-on-who-is-asking) — answers `private, no-cache`
   regardless of `browserRevalidate`: `serveOrArm` is about to bypass Redis for this same request,
@@ -190,13 +186,6 @@ leaves a cached `en` dictionary alone.
 - The code is canonical (`pt-br` and `PT-BR` are `pt-BR`), so a read and a write agree.
 - A function is read when an entry is stored, and when a write starts. Never when it finishes:
   Express hands `request.params` back to the parent router by then.
-
-## Keys this middleware does not own
-
-`availability:<id>` is a plain value in the same Redis, with no tag and a 60 second life, written
-and deleted by `inventory` through `getCacheValues`, `setCacheValue` and `deleteCacheValues` in the
-adapter, not by `setCache`. It is not cleared by `invalidateCache(['products'])`: a stock move or a
-`product.terms_changed` clears it (why).
 
 ## Read next
 

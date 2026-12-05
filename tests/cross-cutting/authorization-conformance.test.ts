@@ -23,7 +23,6 @@ import type { Caller } from '@types';
 import { buildAbility } from '@kernel/ability';
 import { AUDIENCE_ROLES, assembleCaller, permissionsOfRole } from '@kernel/permissions';
 import type { AudienceName } from '@kernel/permissions';
-import { isDeployed } from '@tests/paths';
 
 /**
  * A caller as the YAML writes it. `role` and `audience` are expanded from the roles file; raw
@@ -83,21 +82,14 @@ const callerOf = (declared: CaseCaller): Caller =>
         ])
     ]);
 
-/**
- * The shop's cases are more than half the file. A checkout without the shop (`demo:remove` drops
- * them with the modules) is held to the floors the core cases alone clear, so the guard
- * against a silently empty file stays real in both.
- */
-const shopDeployed = isDeployed('orders');
-
 /** Floor on how many cases the file holds, so an emptied file cannot pass. */
-const MIN_CASES = shopDeployed ? 30 : 20;
+const MIN_CASES = 20;
 
 /** Floor on how many deny cases the file holds. */
-const MIN_DENY = shopDeployed ? 20 : 12;
+const MIN_DENY = 12;
 
 /** Floor on how many allow cases the file holds. */
-const MIN_ALLOW = shopDeployed ? 10 : 6;
+const MIN_ALLOW = 6;
 
 describe('the shared conformance suite', () => {
     it('reads enough cases to be worth running', () => {

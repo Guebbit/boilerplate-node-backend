@@ -37,21 +37,17 @@ import { orderSections } from './section-order';
 import { parseExtendsMap, requireDeclared } from './extends-map';
 import { MODULES_ROOT, modulesWith } from '../modules-on-disk';
 
-/** Narrative order for the shop's webhook fragments; the rest follow alphabetically (a preference, not a registry). */
-const WEBHOOK_ORDER: readonly string[] = ['orders', 'delivery', 'payments', 'returns'];
-
 /**
  * Every module's fragment for one section, discovered from disk.
  *
  * @param section - the section the fragments merge into (`webhooks`, `notifications`)
  * @param modulesRoot - a `src/modules` directory (the real one, or a test's scratch tree)
- * @returns absolute paths; webhook fragments in {@link WEBHOOK_ORDER}, then alphabetically
+ * @returns absolute paths, alphabetically
  */
 export const sectionFragments = (section: string, modulesRoot: string = MODULES_ROOT): string[] => {
     const file = `asyncapi.${section}.yaml`;
     const owners = modulesWith(modulesRoot, file);
-    const preferred = section === 'webhooks' ? WEBHOOK_ORDER : [];
-    return orderSections(preferred, owners).map((name) => path.join(modulesRoot, name, file));
+    return orderSections([], owners).map((name) => path.join(modulesRoot, name, file));
 };
 
 /**

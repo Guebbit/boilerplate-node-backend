@@ -70,12 +70,11 @@ contract, the docs and the guard tests read each module's own folder.
 ### 3 · `src/kernel/registry.ts` — what a module _is_
 
 The thesis of the repository. A module is a **typed object**, not a folder convention: it declares
-its name, routes, locales, scenario guarantees and event subscriptions, and the registry calls what
+its name, routes, locales and event subscriptions, and the registry calls what
 it declares.
 
 **Take away:** every field on `AppModule` is read by something — `mounts` by
-`app/routes.ts`, `locales` by i18next, `subscribe` by `registerModules`, `scenario` by
-`scenarios/check.ts`'s guarantee comparison. A field nothing reads is a comment with extra syntax.
+`app/routes.ts`, `locales` by i18next, `subscribe` by `registerModules`. A field nothing reads is a comment with extra syntax.
 
 ### 4 · `src/modules/notes/module.ts` — one module, declared
 

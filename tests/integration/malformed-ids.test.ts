@@ -32,7 +32,6 @@ import {
     type Segment
 } from '@tests/spec-ids';
 import { withoutInstance } from '@tests/problem';
-import { isDeployed } from '@tests/paths';
 
 setupTestDb();
 
@@ -171,12 +170,12 @@ describe('the id sites the spec declares', () => {
     it('are found, so the sweeps below cannot pass by sweeping nothing', () => {
         /**
          * Counts, not a bare "found some": a walk that quietly stopped recognising `Id` would still
-         * find a few, and every sweep below would shrink to a rounding error. Without the shop the
-         * core really has one body id site, so that floor is one.
+         * find a few, and every sweep below would shrink to a rounding error. The core really has
+         * one body id site, so that floor is one.
          */
-        expect(PATH_SITES.length).toBeGreaterThanOrEqual(isDeployed('orders') ? 71 : 38);
-        expect(BODY_SITES.length).toBeGreaterThanOrEqual(isDeployed('orders') ? 19 : 1);
-        expect(QUERY_SITES.length).toBeGreaterThanOrEqual(isDeployed('orders') ? 8 : 2);
+        expect(PATH_SITES.length).toBeGreaterThanOrEqual(38);
+        expect(BODY_SITES.length).toBeGreaterThanOrEqual(1);
+        expect(QUERY_SITES.length).toBeGreaterThanOrEqual(2);
     });
 });
 

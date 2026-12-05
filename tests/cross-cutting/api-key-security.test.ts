@@ -18,22 +18,17 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { everyMountedRoute } from '@tests/contract-routes';
-import { isDeployed, REPO_ROOT } from '@tests/paths';
+import { REPO_ROOT } from '@tests/paths';
 import { findRule, ruleId } from '@kernel/permissions';
 
 /** An operation's security requirements, as the bundle holds them. */
 type Security = Record<string, string[]>[];
 
-/** Operations that stay anonymous-readable but give an API key the wider view. */
-const KEY_AWARE_OPTIONAL_READS = new Set([
-    ...(isDeployed('products')
-        ? ['GET /products', 'POST /products/search', 'GET /products/{id}']
-        : []),
-    // Inventory's availability reads: a key holding `display:Product` also sees hidden products.
-    ...(isDeployed('inventory')
-        ? ['GET /products/availability', 'GET /products/{id}/availability']
-        : [])
-]);
+/**
+ * Operations that stay anonymous-readable but give an API key the wider view. None on core: a fork
+ * that adds one lists it here, and the last case below then holds the list to the spec.
+ */
+const KEY_AWARE_OPTIONAL_READS = new Set<string>();
 
 /** `METHOD /spec/{path}` for each operation's security list, read from the bundle. */
 const specSecurity = (): Map<string, Security | undefined> => {

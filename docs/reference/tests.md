@@ -260,7 +260,6 @@ Cypress journeys, and it never re-tests a rule one module's own tests pin. It ru
 | Email                    | the `outbox` transport, read with `mailsTo` / `waitForMail`; never cleared between steps |
 | Time                     | `freezeDate` then `advanceDate`, only forward; sign in again after a jump                |
 | Background work          | `drain(...jobs)`: settle the outbox, run the named jobs in-process, settle again         |
-| Card provider            | the `fake` double and its levers                                                         |
 | Human check, TOTP        | `altcha-lib`'s solver through `GET /antibot/challenge`; `codeFor(secret, steps)`         |
 | A webhook subscriber     | `startWebhookReceiver`: the demo sink's certificate and exemption, no mocks              |
 

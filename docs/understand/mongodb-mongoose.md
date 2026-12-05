@@ -218,19 +218,17 @@ or description — `npm run demo` plus the API is how you see the whole shop.
 
 ### Commands
 
-| Script                                | What it does                                                                                    |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `npm run scenario:apply [name]`       | Seed an empty database with a scenario (`shop` by default, or `blank`). Refuses a non-empty one |
-| `npm run scenario:apply:reset [name]` | Empty the database first, then seed                                                             |
+| Script                                | What it does                                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `npm run scenario:apply [name]`       | Seed an empty database with a scenario (`furnished` by default, or `blank`). Refuses a non-empty one |
+| `npm run scenario:apply:reset [name]` | Empty the database first, then seed                                                                  |
 
 ### What gets seeded
 
 Two named scenarios, registered in `scenarios/index.ts`:
 
-- **`shop`** (the default) — the access model, then every module's starting rows
-  (`scenarios/module-fixtures.ts`), then a history DRIVEN through the real endpoints: orders, payments,
-  shipments, refunds. See [Demo profile](../build/demo-profile.md#how-a-scenario-is-built) and
-  [The flow runner](../build/flow-runner.md).
+- **`furnished`** (the default) — the access model, then every module's starting rows
+  (`scenarios/module-fixtures.ts`). See [Demo profile](../build/demo-profile.md#how-a-scenario-is-built).
 - **`blank`** — the roles, the named accounts and the locales only.
 
 The accounts each scenario creates are listed in [Demo profile](../build/demo-profile.md#the-named-accounts).

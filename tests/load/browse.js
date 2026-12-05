@@ -1,5 +1,5 @@
 /**
- * The read path under load: the storefront as an anonymous visitor sees it.
+ * The read path under load: what an anonymous visitor's browser reads on first load.
  *
  * Versus `npm run bench`: `hit.js` hammers one URL at a flat concurrency and reports numbers.
  *   This RAMPS, walks several endpoints, and asserts: `thresholds` turn "how fast is it" into a
@@ -40,24 +40,17 @@ export const options = {
 };
 
 export default function () {
-    group('catalogue', () => {
-        const list = http.get(`${BASE_URL}/products`);
-        check(list, {
-            'list answers 200': (response) => response.status === 200,
-            'list carries items': (response) => (response.json('items') || []).length > 0
-        });
+    group('boot', () => {
+        const config = http.get(`${BASE_URL}/config`);
+        check(config, { 'config answers 200': (response) => response.status === 200 });
 
-        // Follow through to a detail page, so this exercises the id lookup and its cache rather
-        // than one endpoint's happy path repeated a thousand times.
-        const first = list.json('items.0.id');
-        if (first) {
-            const detail = http.get(`${BASE_URL}/products/${first}`);
-            check(detail, { 'detail answers 200': (response) => response.status === 200 });
-        }
+        const locales = http.get(`${BASE_URL}/locales`);
+        check(locales, { 'locales answer 200': (response) => response.status === 200 });
     });
 
-    group('facets', () => {
-        const facets = http.get(`${BASE_URL}/products/facets`);
-        check(facets, { 'facets answer 200': (response) => response.status === 200 });
+    group('dictionary', () => {
+        // One language's dictionary, so the cached read behind the language picker is exercised too.
+        const dictionary = http.get(`${BASE_URL}/locales/en/dictionary`);
+        check(dictionary, { 'dictionary answers 200': (response) => response.status === 200 });
     });
 }

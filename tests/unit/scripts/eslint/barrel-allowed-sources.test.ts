@@ -25,19 +25,6 @@ tester.run('barrel-allowed-sources', barrelAllowedSources as never, {
         },
         {
             /**
-             * `tax` is products' own VAT lookup — a named pick from it is allowed from THIS
-             * barrel specifically, decided off the file path the rule is actually linting.
-             */
-            code: `export { resolveTaxRate } from './tax';`,
-            filename: 'src/modules/products/index.ts'
-        },
-        {
-            // `config` is the same allowance: `productPagePath` is the page address a sibling links to.
-            code: `export { productPagePath } from './config';`,
-            filename: 'src/modules/products/index.ts'
-        },
-        {
-            /**
              * A presenter's OUTPUT TYPE is the one thing it may publish — the same
              * types-only treatment `./model` gets above.
              */
@@ -97,11 +84,11 @@ tester.run('barrel-allowed-sources', barrelAllowedSources as never, {
         },
         {
             /**
-             * The `tax` allowance is scoped to products' own barrel — a sibling module naming
-             * the same file specifier must not get it just because the stem happens to match.
+             * A named pick from `tax` is refused on any barrel: it is not one of the files a
+             * barrel may publish.
              */
             code: `export { resolveTaxRate } from './tax';`,
-            filename: 'src/modules/delivery/index.ts',
+            filename: 'src/modules/notes/index.ts',
             errors: [{ messageId: 'notAllowed' }]
         },
         {

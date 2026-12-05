@@ -134,6 +134,7 @@ export default defineConfig({
                             ]
                         },
                         { text: 'Branches and forks', link: '/understand/branches-and-forks' },
+                        { text: 'Extension points', link: '/understand/extension-points' },
                         {
                             text: 'Domain layer & DDD',
                             link: '/understand/domain-layer',
@@ -425,8 +426,7 @@ export default defineConfig({
                         },
                         { text: 'Containers: Podman', link: '/build/docker-and-podman-podman' },
                         { text: 'Pairing & Ports', link: '/build/pairing-and-ports' },
-                        { text: 'The demo profile', link: '/build/demo-profile' },
-                        { text: 'The flow runner', link: '/build/flow-runner' }
+                        { text: 'The demo profile', link: '/build/demo-profile' }
                     ]
                 },
                 {

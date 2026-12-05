@@ -12,7 +12,7 @@ Sign in as the editor, a real, narrower account, not the owner's (see [Test it y
 
 ![The product edit form: English and Italiano language tabs above the title and description, so each language is edited in its own tab](./img/editor.webp)
 
-Every role's full rights are in [the role table](./start.md#what-that-actually-grants).
+Every role's full rights are in [the role table](../understand/authorization.md#the-role-matrix).
 
 ## Three areas, one job
 
@@ -118,14 +118,14 @@ permissions and gets exactly that.
 
 ## The words we used
 
-| Word                                              | In plain terms                                                                                  |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| **Product, language and translation permissions** | What each one grants to this role is in [the role table](./start.md#what-that-actually-grants). |
-| **Switched off**                                  | Not deleted, just not currently for sale — an editor sees these, a visitor does not. → products |
-| **Soft delete**                                   | Hidden from customers, kept in the records, restorable.                                         |
-| **Locale**                                        | One language the shop can speak. → [locales](../modules/locales.md)                             |
-| **Entry**                                         | One phrase, in one language, in the shop's own dictionary — not a product's words.              |
-| **Translation**                                   | One entity's words, in one language — a product's title and description.                        |
+| Word                                              | In plain terms                                                                                            |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Product, language and translation permissions** | What each one grants to this role is in [the role table](../understand/authorization.md#the-role-matrix). |
+| **Switched off**                                  | Not deleted, just not currently for sale — an editor sees these, a visitor does not. → products           |
+| **Soft delete**                                   | Hidden from customers, kept in the records, restorable.                                                   |
+| **Locale**                                        | One language the shop can speak. → [locales](../modules/locales.md)                                       |
+| **Entry**                                         | One phrase, in one language, in the shop's own dictionary — not a product's words.                        |
+| **Translation**                                   | One entity's words, in one language — a product's title and description.                                  |
 
 ## Read next
 

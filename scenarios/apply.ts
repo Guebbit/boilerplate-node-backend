@@ -4,15 +4,13 @@
  * The RUNNER, not the scenario: the gates, the connection, and one call into `buildScenario`.
  * `scenarios/index.ts`'s registry is the table of what that builds.
  *
- * Boots the app in-process:  `shop` LIVES its history by driving the real checkout, payment,
- *                            shipping and refund endpoints (`scenarios/flows/`), which exist only
- *                            behind the real middleware stack. `src/app.ts`'s `createApp()`
- *                            is called for its `boot()` alone, never `start()` — a
- *                            container boot runs this BEFORE the server it seeds for, so the
- *                            flows get a loopback listener instead of a bound `NODE_PORT`.
+ * Boots the app in-process:  `src/app.ts`'s `createApp()` is called for its `boot()` alone, never
+ *                            `start()` — a container boot runs this BEFORE the server it seeds
+ *                            for. The seed writes through the repositories, so it needs the
+ *                            connections `boot()` opens and no listener.
  * Refuses production:        a boot-time seeder that can drop or overwrite one is a footgun.
  * Refuses a public password: outside development/test, where a fixed demo login is the point.
- * Refuses a non-empty one:   unless `--reset`. Driving a checkout twice makes two orders.
+ * Refuses a non-empty one:   unless `--reset`.
  * Seed note:                `running` before the first write, `done` as the last. A boot that finds
  *                            `running` knows its own seed died (one seeder per database, restarted
  *                            seconds after a crash) and rebuilds, as `--reset` does. The wipe keeps
@@ -23,13 +21,13 @@
  *                            would drift from that hook, its plaintext unrecoverable.
  *
  * Usage:
- *   npm run scenario:apply [scenario]          # seed an empty database; defaults to `shop`
+ *   npm run scenario:apply [scenario]          # seed an empty database; defaults to `furnished`
  *   npm run scenario:apply:reset [scenario]    # empty it first
  *   npm run scenario:apply -- --describe-to=x  # also write the accounts and subjects to `x`
  */
 import '@infrastructure/config/dotenv';
-// Second, before anything that reads the environment as it loads: lifts every budget and pins the
-// mail and broker settings for this process.
+// Second, before anything that reads the environment as it loads: pins the mail and broker
+// settings for this process.
 import { deploymentRateLimitRedisUrl } from './support/scripted-environment';
 // Before any model loads: Mongoose defaults are read at schema build.
 import '@infrastructure/runtime/mongoose-boot';
@@ -51,6 +49,23 @@ import { isRelaxedEnvironment, nodeEnvironment } from '@infrastructure/runtime/c
 import { runScript } from '../scripts/run-script';
 import { DEFAULT_SCENARIO, isScenarioName, buildScenario } from '@scenarios/index';
 import { seedCredentials } from '@scenarios/accounts';
+import type { ModuleName } from '../src/modules';
+import type { moduleFixtures } from './module-fixtures';
+
+/**
+ * Compile-time twin of the module registry: every `moduleFixtures` entry names a module this
+ * build actually enables. A module seeding rows the app does not mount would write a collection
+ * nothing serves, silently, since this runner only ever walks the table it is given.
+ *
+ * `scenarios/index.ts` cannot hold this check itself — only this file and `run-server.ts` may
+ * reach `src/modules.ts` (`eslint.config.ts`'s boundaries). A `never` below is the compile error:
+ * TypeScript names the offending key in the message, just before the build instead of after.
+ */
+type ModuleFixturesAreMounted = keyof typeof moduleFixtures extends ModuleName ? true : never;
+
+/** Never read: assigning `true` is what makes the compiler evaluate {@link ModuleFixturesAreMounted}. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- exists only to force the check above; never read
+const moduleFixturesAreMounted: ModuleFixturesAreMounted = true;
 
 /** `--reset`: empty the database before building, rather than refusing a non-empty one. */
 const reset = process.argv.includes('--reset');
@@ -73,12 +88,12 @@ const describeTo = process.argv
 /** The instance {@link seed} has booted — what the cleanup below has to shut down. */
 let app: { stop: () => Promise<void> } | undefined;
 
-/** Import the app, connect everything a request needs, and hand back its Express instance. */
+/** Import the app and connect everything a request needs. */
 const bootAppInProcess = () =>
     import('../src/app').then(({ createApp }) => {
         const instance = createApp();
         app = instance;
-        return instance.boot().then(() => instance.app);
+        return instance.boot();
     });
 
 /** Boots the app, refuses the unsafe cases, then builds and applies the named scenario. */
@@ -90,7 +105,7 @@ async function seed() {
 
     const scenarioName = scenarioArgument ?? DEFAULT_SCENARIO;
 
-    const app = await bootAppInProcess();
+    await bootAppInProcess();
 
     const marker = await readSeedMarker();
     const rebuild = reset || marker === 'running';
@@ -130,17 +145,15 @@ async function seed() {
     } else await writeSeedMarker('running');
 
     /**
-     * `buildScenario` owns the whole scenario — the access model, every module's rows, the flow
-     * run against `app`, and the backdating pass after it. This runner names no scenario
-     * internals: it only calls whatever the registry maps the name to.
+     * `buildScenario` owns the whole scenario — the access model and every module's rows. This
+     * runner names no scenario internals: it only calls whatever the registry maps the name to.
      * `tests/cross-cutting/scenario-fixtures.test.ts` refuses a `moduleFixtures` entry left behind
      * after the module it names is deleted.
      */
-    const subjects = await buildScenario(scenarioName, app);
+    const subjects = await buildScenario(scenarioName);
 
     /**
-     * The flows wrote through the API, so most of this is already invalidated — but the module
-     * fixtures underneath them went straight to Mongo, and those answers are still cached.
+     * The fixtures went straight to Mongo, so answers cached before the seed are still served.
      *
      * Fails open, deliberately: seeding must succeed against a stack whose Redis is not up.
      * `reachable` is therefore read but never thrown on — it only decides which line gets

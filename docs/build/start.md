@@ -27,7 +27,6 @@ flowchart LR
 - [Docker & Podman](./docker-and-podman.md)
 - [Pairing & Ports](./pairing-and-ports.md)
 - [The demo profile](./demo-profile.md)
-- [The flow runner](./flow-runner.md)
 
 ## Change it
 

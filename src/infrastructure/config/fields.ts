@@ -1,7 +1,7 @@
 /**
  * @module
  * The field builders a configuration slice is written with: `int`, `decimal`, `flag`, `choice`,
- * `text`, `email`, `timeZone`, `currency`, `country`, `countries`, `locale`, `locales`, `secret`, `csv`, `keyRing`,
+ * `text`, `email`, `timeZone`, `currency`, `country`, `locale`, `locales`, `secret`, `csv`, `keyRing`,
  * `versionedKeyRing`.
  *
  * One rule for all of them: a value is trimmed, and a blank one counts as unset (the same
@@ -420,7 +420,7 @@ export function currency(
 /** Whole-string ISO 3166-1 alpha-2 shape, after upper-casing. */
 const COUNTRY_CODE = /^[A-Z]{2}$/;
 
-/** Refusal text shared by {@link country} and {@link countries}. */
+/** Refusal text of {@link country}. */
 const COUNTRY_MESSAGE = 'ISO 3166-1 alpha-2 country code, e.g. IT';
 
 /**
@@ -532,21 +532,6 @@ export const csv = (options: CsvOptions = {}): Field<string[]> =>
     build(
         listRule((member) => applyCase(member, options.case)),
         { ...options, default: [...(options.default ?? [])] }
-    );
-
-/**
- * A comma-separated list of ISO 3166-1 alpha-2 country codes, upper-cased, each member checked.
- * Unset is the empty list.
- *
- * @param options - `required` for a boot-time presence rule
- */
-export const countries = (options: CommonOptions = {}): Field<string[]> =>
-    build(
-        listRule((member) => member.toUpperCase()).superRefine((members, context) => {
-            if (members.every((member) => COUNTRY_CODE.test(member))) return;
-            context.addIssue({ code: 'custom', message: COUNTRY_MESSAGE });
-        }),
-        { ...options, default: [] }
     );
 
 /**

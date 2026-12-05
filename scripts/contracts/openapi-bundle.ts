@@ -57,8 +57,7 @@ import {
 } from './openapi-document';
 
 /**
- * The narrative order the contract has always had — what a caller meets first, then the path a
- * customer walks through the shop — and the order the client collections group their requests in.
+ * The narrative order the contract has always had — what a caller meets first, then the account — and the order the client collections group their requests in.
  *
  * A PREFERENCE, not a registry: {@link MODULE_SECTIONS} discovers membership from disk, so a
  * module that is deleted drops out and a new one is appended alphabetically (`scripts/contracts/section-order.ts`).
@@ -69,19 +68,7 @@ const MODULE_ORDER: readonly string[] = [
     'audit-logs',
     'antibot',
     'account',
-    'addresses',
     'users',
-    'tasks',
-    'products',
-    'cart',
-    'wishlist',
-    'orders',
-    'payments',
-    'invoicing',
-    'delivery',
-    'returns',
-    'stats',
-    'inventory',
     'webhooks',
     'api-keys'
 ];

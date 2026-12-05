@@ -95,7 +95,7 @@ each on its own loopback port, your own proxy) is in [Two Client Stacks](docs/op
 Four ideas carry the whole repository:
 
 1. **A module is a value, not a convention.** Every domain declares what it needs — routes,
-   locales, scenario guarantees, event subscriptions, contract fragments — in one typed object. `src/modules.ts`
+   locales, event subscriptions, contract fragments — in one typed object. `src/modules.ts`
    lists them, and the registry refuses to boot on missing or placeholder config rather than
    failing at the first request. See [Adding & removing a module](docs/build/module-lifecycle.md)
    for what a domain actually costs to add or remove.
@@ -114,7 +114,7 @@ The tiers, their folders and their main job are one table: [Layers](./docs/under
 The domains are `src/modules/*` (each one deletable; `src/modules/notes` is the one to copy for a new
 domain), the contract and everything generated from it is `api.generated/`, and `shared/` holds what both backends
 read (`rules/`, `cases/`, `locales/`, `scenarios/`, `templates/`, the authorization keys). The demo records
-and the flow runner are `scenarios/`, outside `src/` entirely; index sync and the one-off data scripts are `scripts/db/`.
+are `scenarios/`, outside `src/` entirely; index sync and the one-off data scripts are `scripts/db/`.
 
 ---
 

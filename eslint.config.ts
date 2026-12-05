@@ -1426,11 +1426,10 @@ export default defineConfig(
 
                         /**
                          * `scenarios/apply.ts` (the CLI), `scenarios/run-server.ts` (the
-                         * demo-profile server), `scenarios/run-live.ts` (the live e2e server) and
-                         * `scenarios/check.ts` (the guarantee checker) are
-                         * the files under `scenarios/` that are not data: they boot the real app
+                         * demo-profile server) and `scenarios/run-live.ts` (the live e2e server)
+                         * are the files under `scenarios/` that are not data: they boot the real app
                          * (`scenarios/run-server.ts`, `scenarios/run-live.ts`) and read the module registry
-                         * (`scenarios/apply.ts`, `scenarios/check.ts`) the way only the
+                         * (`scenarios/apply.ts`) the way only the
                          * composition root and the registry's own file-layer categories otherwise
                          * may. Scoped to exactly these paths so the data files above stay unable
                          * to reach either.
@@ -1439,12 +1438,7 @@ export default defineConfig(
                             from: {
                                 element: {
                                     type: 'scenarios',
-                                    fileInternalPath: [
-                                        'apply.ts',
-                                        'run-server.ts',
-                                        'run-live.ts',
-                                        'check.ts'
-                                    ]
+                                    fileInternalPath: ['apply.ts', 'run-server.ts', 'run-live.ts']
                                 }
                             },
                             allow: {

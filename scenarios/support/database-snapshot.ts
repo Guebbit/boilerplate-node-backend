@@ -59,9 +59,8 @@ export const emptyDatabase = (keep: readonly string[] = []): Promise<void> =>
 /**
  * Whether every collection is empty, ignoring `leases` and the seed note.
  *
- * `scenarios/apply.ts`'s guard: the flows it runs are not idempotent — driving a checkout twice
- * makes two orders — so seeding on top of existing data is refused rather than attempted. Stops
- * at the first collection holding anything.
+ * `scenarios/apply.ts`'s guard: seeding on top of existing data is refused rather than attempted.
+ * Stops at the first collection holding anything.
  */
 export const isDatabaseEmpty = async (): Promise<boolean> => {
     for (const [name, collection] of Object.entries(connection.collections))
@@ -100,9 +99,8 @@ export type DatabaseCopy = Readonly<Record<string, Document[]>>;
 /**
  * Read the whole database into memory.
  *
- * Exists for `./demo`: a `shop` restore replays this copy instead of reseeding, which
- * skips the fourteen password hashes and the whole HTTP flow run that produced the
- * scenario in the first place. Nothing else should reach for it — a copy of the database in a
+ * Exists for `./demo`: a restore replays this copy instead of reseeding, which
+ * skips the password hashes of the seeded accounts. Nothing else should reach for it — a copy of the database in a
  * process's heap is only affordable because the demo profile's database is small and disposable.
  */
 export const captureDatabase = (): Promise<DatabaseCopy> =>

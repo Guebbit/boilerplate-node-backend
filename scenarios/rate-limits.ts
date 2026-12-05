@@ -2,17 +2,16 @@
  * @module
  * The rate-limit budgets a SCRIPT driving this API needs, as opposed to a person browsing it.
  *
- * Two callers, one reason: `scenarios/run-server.ts` serves the paired e2e suite, and
- * `scenarios/apply.ts` drives several hundred requests of its own to build the shop's history.
- * Both arrive from a single address in seconds, which every rung of the anti-automation ladder is
- * built to refuse — and a refusal lands on whatever request happened to be next, so the failure
- * reads as "login is broken" rather than "out of allowance".
+ * Its callers: `scenarios/run-server.ts` serves the paired e2e suite from a single address in
+ * seconds, which every rung of the anti-automation ladder is built to refuse — and a refusal
+ * lands on whatever request happened to be next, so the failure reads as "login is broken" rather
+ * than "out of allowance".
  *
  * EVERY budget, not just the global one: each rung carries its own, and one left at its human
  * default throttles a script exactly as the global one would.
  *
- * Never for a deployment. Both callers refuse a deployment — `run-server.ts` binds loopback with
- * throwaway secrets, and `apply.ts`'s first gate is `isRelaxedEnvironment()`.
+ * Never for a deployment. The callers refuse a deployment — `run-server.ts` binds loopback with
+ * throwaway secrets.
  *
  * @see docs/understand/security.md#the-rate-limit-budgets
  */
@@ -26,9 +25,7 @@ import { MODULES_ROOT } from '../scripts/modules-on-disk';
  * What each budget is raised to.
  *
  * Far above the suites' own `1000` because of `run-server.ts`: ONE process serves the paired e2e
- * suite end to end, so its counters accumulate across every spec inside a sixty-second window,
- * and building the shop is several hundred requests before the first spec has even started.
- * `apply.ts` is the short-lived half and would be happy with far less.
+ * suite end to end, so its counters accumulate across every spec inside a sixty-second window.
  */
 const SCRIPTED_MAX = '100000';
 
@@ -73,7 +70,7 @@ export const SCRIPTED_RATE_LIMITS: Readonly<Record<string, string>> = {
 
 /**
  * Budgets the LIVE run's specs read for real, so the live entry leaves them at the deployment's own
- * value. The rest of {@link SCRIPTED_RATE_LIMITS} is raised, because the shop is now built inside
+ * value. The rest of {@link SCRIPTED_RATE_LIMITS} is raised, because the scenario is built inside
  * the serving process and its limiters read their budgets once, at import.
  *
  *   NODE_MFA_SEND_MAX, NODE_MFA_ACCOUNT_SEND_MAX

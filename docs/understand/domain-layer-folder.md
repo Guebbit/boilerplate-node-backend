@@ -83,7 +83,7 @@ export const checkOrderLines = (lines) =>
 // service.ts — owns the translation into an answer
 if (!verdict.ok)
     return verdict.reason === 'no-lines'
-        ? generateReject(422, [t('generic.error-missing-data')])
+        ? generateReject(422, [t('generic.error-unprocessable-content')])
         : generateReject(404, [t('products.not-found')]);
 ```
 

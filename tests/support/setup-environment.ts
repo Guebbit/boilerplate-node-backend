@@ -128,7 +128,7 @@ process.env.NODE_PASSWORD_CHECK_RATE_LIMIT_BLOCK_MAX ??= '1000';
 
 /** The site's legal identity (`site/config.ts`), required in production. */
 process.env.NODE_LEGAL_COUNTRY ??= 'IT';
-process.env.NODE_LEGAL_NAME ??= 'Guebbit Demo Shop Srl';
+process.env.NODE_LEGAL_NAME ??= 'Example S.r.l.';
 process.env.NODE_LEGAL_STREET ??= 'Via Roma 1';
 process.env.NODE_LEGAL_CITY ??= 'Milano';
 process.env.NODE_LEGAL_ZIP ??= '20100';

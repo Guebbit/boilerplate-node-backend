@@ -43,20 +43,12 @@ describe('personal data erasure', () => {
     it('finds the modules that hold rows about an account (the guard is not vacuous)', () => {
         /**
          * An exact floor, not `>= 1`: a refactor that renames the ref must fail here, not pass empty.
-         * The shop's modules count only while deployed: the floor holds without the shop. `access`,
-         * `api-keys` and `webhooks` name an account by a plain id string, which `ref: 'User'` missed.
+         * A module counts only while deployed. `access`, `api-keys` and `webhooks` name an account
+         * by a plain id string, which `ref: 'User'` missed.
          */
         expect(modulesHoldingUserRows).toEqual(
             expect.arrayContaining(
-                [
-                    'access',
-                    'account',
-                    'addresses',
-                    'api-keys',
-                    'cart',
-                    'notifications',
-                    'webhooks'
-                ].filter((name) => isDeployed(name))
+                ['access', 'account', 'api-keys', 'webhooks'].filter((name) => isDeployed(name))
             )
         );
     });

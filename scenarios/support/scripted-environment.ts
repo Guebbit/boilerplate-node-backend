@@ -3,37 +3,27 @@
  * The environment a seed runs under, applied as an import side effect.
  *
  * Why a module and not statements in `apply.ts`: ES imports are hoisted, so a statement there runs
- * AFTER every static import has loaded. `@scenarios/index` pulls in the rate-limit middleware,
- * which builds its limiters at import time from the environment as it is THEN. Imported right
- * after dotenv and before anything else, this runs first, so the limiters are built lifted. The
- * mail and broker overrides live here for the same reason: anything that reads the
- * environment while it loads must see them.
+ * AFTER every static import has loaded. Anything that reads the environment while it loads (the
+ * mail and broker settings below) must see the overrides, so this is imported right after dotenv
+ * and before anything else.
  *
- * Exports:  the deployment's limits-Redis URL, saved BEFORE the overrides blank it, so `--reset`
- *           can still clear the counters a reseed leaves behind.
+ * Exports:  the deployment's limits-Redis URL, so `--reset` can clear the counters a reseed leaves
+ *           behind. The seed sends no request, so it needs no raised budgets.
  */
 import { installEnvironment } from '@infrastructure/config/store';
 import { limitsRedisUrl } from '@infrastructure/adapters/limits-redis';
-import { SCRIPTED_RATE_LIMITS } from '@scenarios/rate-limits';
 
 /**
- * The `limits` Redis as the DEPLOYMENT configured it, read before {@link SCRIPTED_RATE_LIMITS}
- * switches the limiter to in-memory counting for this process.
+ * The `limits` Redis as the DEPLOYMENT configured it, for `--reset` to clear the counters in.
  */
 export const deploymentRateLimitRedisUrl = limitsRedisUrl();
-
-/**
- * OVERRIDES `.env`: a deployment's budgets are sized for a person, and a seed makes several
- * hundred requests from one address in seconds. Safe because `apply.ts` refuses production.
- */
-installEnvironment(SCRIPTED_RATE_LIMITS);
 
 /**
  * A seed PLACES orders, and every one of them wants to email a confirmation, to addresses this
  * seed invented. Against a deployment with a mail server that is real send attempts to fictional
  * recipients. `log` renders each mail (a broken template still fails) and opens no socket.
  *
- * OVERRIDES `.env`, like the budgets: `.env` naming a real mail server is the case it protects.
+ * OVERRIDES `.env`: `.env` naming a real mail server is the case it protects.
  */
 installEnvironment({ NODE_MAIL_TRANSPORT: 'log' });
 

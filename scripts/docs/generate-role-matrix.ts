@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * The EFFECTIVE role matrix in `docs/use-the-shop/start.md`: which rules a role actually holds, per
+ * The EFFECTIVE role matrix in `docs/understand/authorization.md`: which rules a role actually holds, per
  * role, per module; and on every module's own page, the "who can do what" table of that module's
  * rules. Same shape as `generate-module-graph.ts`: markers in the page, prose around them
  * untouched, `--check` in `complete`.
@@ -38,7 +38,7 @@ import { failScript } from '../fail-script';
 const checkOnly = hasFlag('check');
 
 /** The page the tables live in. */
-const PAGE = path.join(ROOT, 'docs/use-the-shop/start.md');
+const PAGE = path.join(ROOT, 'docs/understand/authorization.md');
 
 /** Opening marker of the role matrix block the generator rewrites in place. */
 const START = '<!-- role-matrix:start -->';
@@ -169,7 +169,7 @@ const effectiveTable = (): string =>
 /** The table and its legend, as the block that replaces whatever sits between the markers. */
 const body = (): string =>
     [
-        'The roles above after the evaluator has had them, the `customer` audience folded into every',
+        'The roles after the evaluator has had them, the `customer` audience folded into every',
         'signed-in row. This is what a route guard and a listing actually answer.',
         '',
         effectiveTable(),
@@ -178,10 +178,10 @@ const body = (): string =>
             '`r` read · `c` create · `u` update · `d` delete · `x` checkout · `s` sweep · ' +
             '`o` override · — nothing',
         '',
-        'Read down a column to see who touches one part of the shop; read across a row to see one',
-        'person’s whole job. `operator` is the only row outside the shop entirely: it runs the',
-        'installation and reads no shop’s rows, which is why its row is empty everywhere else and',
-        'why `admin` — unrestricted **inside one shop** — cannot reach observability either.'
+        'Read down a column to see who touches one part of the app; read across a row to see one',
+        'person’s whole job. `operator` is the only row outside the tenant entirely: it runs the',
+        'installation and reads no tenant’s rows, which is why its row is empty everywhere else and',
+        'why `admin` — unrestricted **inside one tenant** — cannot reach observability either.'
     ].join('\n');
 
 /** The marker pair a module page carries around its generated "who can do what" table. */

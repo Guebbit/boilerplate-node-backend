@@ -6,13 +6,13 @@
  * failed-request rate). No thresholds: it reports, it does not judge.
  *
  * Usage:
- *   npm run bench                       # GET /products
- *   npm run bench hit /orders           # any other path, same host
- *   TOKEN=<access token> npm run bench hit /orders
+ *   npm run bench                       # GET /config
+ *   npm run bench hit /notes            # any other path, same host
+ *   TOKEN=<access token> npm run bench hit /notes
  *
  * Environment (passed through by the npm script):
  *   BASE_URL     the host to hit, default `http://localhost:$NODE_PORT` (3000 when unset)
- *   TARGET_PATH  the path on it, default /products (the second argument of `npm run bench`)
+ *   TARGET_PATH  the path on it, default /config (the second argument of `npm run bench`)
  *   TOKEN     optional bearer token, for routes that need a session
  *   VUS       concurrent virtual users, default 20
  *   DURATION  how long, default 30s
@@ -23,7 +23,7 @@
 import http from 'k6/http';
 import { check } from 'k6';
 
-const TARGET = `${__ENV.BASE_URL || 'http://localhost:3000'}${__ENV.TARGET_PATH || '/products'}`;
+const TARGET = `${__ENV.BASE_URL || 'http://localhost:3000'}${__ENV.TARGET_PATH || '/config'}`;
 
 const TOKEN = __ENV.TOKEN;
 

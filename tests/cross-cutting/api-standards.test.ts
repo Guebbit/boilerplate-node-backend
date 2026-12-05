@@ -114,19 +114,7 @@ describe('a resource with a lifecycle status publishes required actions', () => 
      * Records that carry a status and still publish no `actions`, with the reason. The staleness
      * case below refuses an entry that has since published them.
      */
-    const EXEMPT: Record<string, string> = {
-        'tasks.TaskRef': 'a pointer to an earlier task on the same record; its moves are on `Task`',
-        'delivery.PreorderFulfillmentOrder':
-            'a read-only row of the preorder board; every move is on `FulfillmentOrder`, one id away',
-        'payments.Refund':
-            'a line of its payment: refunds are moved through `PaymentActions` (settleRefundByHand, cancelRefund)',
-        'payments.Dispute':
-            "a line of its payment: the shop answers it in the provider's dashboard, so there is no move to offer",
-        'payments.DisputeReport':
-            "the provider's own word inside a webhook delivery, not a record a caller acts on",
-        'payments.RefundListItem':
-            'a read-only log row of the Refunds tab; its moves are `PaymentActions` on the payment'
-    };
+    const EXEMPT: Record<string, string> = {};
 
     /** `module.Schema` of every record whose status has more than one value. */
     const lifecycleRecords = contracts.flatMap(({ module, fragment }) =>

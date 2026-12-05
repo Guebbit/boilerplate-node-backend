@@ -17,12 +17,12 @@ on [Test it yourself](./test-me.md).
 Odd cases that land on you: [a return the buyer never sent](./when-something-goes-wrong-returns.md#buyer-never-sent-it), [a decline made by mistake](./support.md#declined-by-mistake), [a refund owed by hand](./when-something-goes-wrong-refunds.md#refund-owed-by-hand), [a transfer for a cancelled order](./when-something-goes-wrong-orders-and-delivery.md#late-transfer).
 :::
 
-Every role's full rights are in [the role table](./start.md#what-that-actually-grants).
+Every role's full rights are in [the role table](../understand/authorization.md#the-role-matrix).
 
 ## Permission families, three jobs
 
 Accounts (including banning), orders and payments across the whole shop, and returns. Which letter
-of each this role holds is in [the role table](./start.md#what-that-actually-grants), the one place
+of each this role holds is in [the role table](../understand/authorization.md#the-role-matrix), the one place
 it is written down.
 
 ## Banning is its own key {#banning-is-its-own-key}

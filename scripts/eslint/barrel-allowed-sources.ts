@@ -5,8 +5,7 @@
  *
  * Checked forms:
  * - `export * from './x'` / `export type * from './x'` — against the two allowlists below.
- * - `export { x } from './y'` — same allowlists, plus a named pick from `tax` or `config`,
- *   PRODUCTS' barrel only (its own VAT lookup, and `productPagePath`) — see `products/index.ts`'s own comment. `factories` is never
+ * - `export { x } from './y'` — same allowlists. `factories` is never
  *   allowed from any barrel — CLAUDE.md's own rule — and `factoriesImportPattern`
  *   (`no-restricted-imports` in `eslint.config.ts`) already refuses that import categorically, so
  *   this rule does not need its own allowance for it, dead or otherwise. A named pick from
@@ -55,13 +54,6 @@ const PRESENTER_SOURCES = new Set(['presenter', 'presenters']);
 const TYPE_SOURCES = new Set([...VALUE_SOURCES, 'model', ...PRESENTER_SOURCES]);
 
 /**
- * This rule only ever lints a module's `index.ts` (see its registration in `eslint.config.ts`),
- * at whatever absolute path this checkout lives at — `(?:^|[/\\])` so the leading separator is
- * optional, since a test's own `filename` is a bare relative path with none before `src`.
- */
-const MODULE_BARREL_PATH = /(?:^|[/\\])src[/\\]modules[/\\]([^/\\]+)[/\\]index\.ts$/;
-
-/**
  * A mongoose schema, its `toJSON` transform, or the model object itself — the three shapes a
  * named pick from `./model` must never carry, matched on this repo's own naming convention
  * (`<name>Schema`, `apply<Name>Transform`, `<name>Model`; see any `model.ts`). A Zod validation
@@ -88,8 +80,8 @@ export const barrelAllowedSources = ESLintUtils.RuleCreator.withoutDocs<Options,
         messages: {
             notAllowed:
                 '{{declaration}} is not one of the files a barrel may publish — services, domain, ' +
-                'events and emails as values, model and the presenter(s) as `export type *` only, ' +
-                'plus (products only) a named pick from tax or config. See docs/understand/strategic-ddd.md §5.',
+                'events and emails as values, model and the presenter(s) as `export type *` only. ' +
+                'See docs/understand/strategic-ddd.md §5.',
             modelAsValue:
                 "The model is published as types only — `export type * from './model'`, never " +
                 "`export * from './model'`, which would also publish the mongoose schema and " +
@@ -123,12 +115,6 @@ export const barrelAllowedSources = ESLintUtils.RuleCreator.withoutDocs<Options,
     create(context) {
         /** local name → source stem, for `import { x } from './y'; export { x };`. */
         const importSourceOf = new Map<string, string>();
-
-        /**
-         * `tax` (VAT lookup) and `config` (`productPagePath`) are products' own — a named pick is allowed from THIS barrel
-         * only, never from a sibling's, which the module name captured off the file path decides.
-         */
-        const isProductsBarrel = MODULE_BARREL_PATH.exec(context.filename)?.[1] === 'products';
 
         const declarationText = (node: TSESTree.Node): string => context.sourceCode.getText(node);
 
@@ -243,7 +229,6 @@ export const barrelAllowedSources = ESLintUtils.RuleCreator.withoutDocs<Options,
                     }
 
                     if (VALUE_SOURCES.has(stem)) return;
-                    if ((stem === 'tax' || stem === 'config') && isProductsBarrel) return;
 
                     context.report({
                         node: node.source,

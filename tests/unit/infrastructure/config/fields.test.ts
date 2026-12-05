@@ -7,7 +7,6 @@
  */
 import {
     choice,
-    countries,
     country,
     csv,
     currency,
@@ -239,20 +238,6 @@ describe('country', () => {
 
     it('reads a blank value as unset', () => {
         expect(country().schema.parse('  ')).toBeUndefined();
-    });
-});
-
-describe('countries', () => {
-    it('upper-cases and trims every member', () => {
-        expect(countries().schema.parse('it, fr')).toEqual(['IT', 'FR']);
-    });
-
-    it('refuses the list when one member is not two letters', () => {
-        expect(countries().schema.safeParse('it,ITA').success).toBe(false);
-    });
-
-    it('reads an unset value as the empty list', () => {
-        expect(countries().schema.parse(undefined)).toEqual([]);
     });
 });
 

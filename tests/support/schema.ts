@@ -50,7 +50,7 @@ interface SchemaPath {
     /** Whether the path is declared required. */
     isRequired?: boolean;
     /** The options passed when the path was declared. */
-    options?: { default?: unknown; ref?: string; enum?: unknown } & Record<string, unknown>;
+    options?: { default?: unknown; enum?: unknown } & Record<string, unknown>;
     /** The allowed values of an enum string path. */
     enumValues?: string[];
     /** The sub-schema of an embedded document path. */
@@ -204,25 +204,6 @@ export const optionsOf = (schema: IntrospectableSchema): Record<string, unknown>
      */
     schema.options as Record<string, unknown>;
 
-/** Whether a path stores a reference, and to which model. */
-export const refOf = (schema: IntrospectableSchema, path: string): string | undefined =>
-    (schema.path(path) as SchemaPath | undefined)?.options?.ref;
-
 /** The Mongoose type name of a path — `String`, `Number`, `ObjectId`, `Array`, `Embedded`. */
 export const typeOf = (schema: IntrospectableSchema, path: string): string | undefined =>
     (schema.path(path) as SchemaPath | undefined)?.instance;
-
-/**
- * Whether a path's own validators refuse a value — what a `min` used to be read back as, for a
- * path (money) whose type has no `min` and so carries a validator instead.
- */
-export const refuses = (schema: IntrospectableSchema, path: string, value: unknown): boolean => {
-    const schemaType = schema.path(path) as
-        | {
-              cast?: (candidate: unknown) => unknown;
-              doValidateSync?: (candidate: unknown) => unknown;
-          }
-        | undefined;
-    // Cast first, as a write would: `required` is checked on the stored type, not the number.
-    return Boolean(schemaType?.doValidateSync?.(schemaType.cast?.(value)));
-};

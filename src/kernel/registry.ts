@@ -544,18 +544,6 @@ export interface AppModule {
     config?: readonly ConfigSlice[];
 
     /**
-     * The states this module GUARANTEES a named scenario offers, keyed by scenario name. Each name
-     * resolves to one row id — pinned in `scenarios/subjects.ts` or
-     * recorded by the flow runner — and `scenarios/check.ts` holds the two lists equal in both
-     * directions. Declared here rather than only inside `scenarios/` so deleting a module deletes
-     * its guarantees the same way deleting its own `authorization.yaml` deletes its permission
-     * keys — see `scripts/contracts/authorization-bundle.ts`.
-     *
-     * Absent for a module with nothing to guarantee, which is most of them, on purpose.
-     */
-    scenario?: Readonly<Record<string, readonly string[]>>;
-
-    /**
      * This module's {@link RateLimitBudget}s — the data half of its own rate limiters, built into
      * the actual middleware by `buildRateLimiter`. Declared here so the generated table in
      * `docs/understand/security.md` and `tests/cross-cutting/rate-limit-budgets.test.ts` see every

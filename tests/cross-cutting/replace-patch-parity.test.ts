@@ -81,13 +81,10 @@ describe('Replace/Update schema parity', () => {
          */
         const known: Record<string, string> = {
             Account: 'account',
-            Address: 'addresses',
             Note: 'notes',
             Locale: 'locales',
             EntityTranslations: 'locales',
             LocaleEntries: 'locales',
-            OrderById: 'orders',
-            Product: 'products',
             UserById: 'users',
             WebhookSubscription: 'webhooks'
         };

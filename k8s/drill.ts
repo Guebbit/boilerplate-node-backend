@@ -1,18 +1,16 @@
 #!/usr/bin/env tsx
 /**
  * @module
- * The rig's drill: a rolling restart of `app` under steady traffic, a drain `retry:` on
- * observability's stream, then a frame crossing pods on notifications' stream.
+ * The rig's drill: a rolling restart of `app` under steady traffic, then a drain `retry:` on
+ * observability's stream.
  * Run by `k8s/rig.sh drill` against the kind cluster `rig.sh up` made; exits 1 when a check fails.
  *
  * Checks:  no request fails during the restart; every old pod exits 0 inside its grace period with
  *          no forced-exit log line; each old pod leaves the Service's ready endpoints well before
  *          it stops; a stream held on an old pod gets the drain `retry:` (observability's stream,
- *          opened by an account the drill grants the operator role in Mongo); a stream held on a
- *          new pod receives a frame caused by a write on another pod (notifications' stream,
- *          skipped when the app has no notifications); a pod with no allow rule cannot
- *          open a connection to app, mongo or cache, while the worker, worker-heavy and cron
- *          labels still reach mongo and cache (NetworkPolicy, k8s/base/networkpolicy.yaml).
+ *          opened by an account the drill grants the operator role in Mongo); a pod with no allow
+ *          rule cannot open a connection to app, mongo or cache, while the worker, worker-heavy
+ *          and cron labels still reach mongo and cache (NetworkPolicy, k8s/base/networkpolicy.yaml).
  * Reuses:  the replicas suite's client, stream reader and `grant-role.ts` (`tests/replicas/support`).
  *
  * @see docs/build/kubernetes-testing.md
@@ -20,7 +18,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { retryUntil } from '@tests/eventually';
 import { call, jsonHeaders, signUpAndLogIn } from '../tests/replicas/support/client';
-import { openEventStream, type HeldStream } from '../tests/replicas/support/event-stream';
+import { openEventStream } from '../tests/replicas/support/event-stream';
 import { runSupportProcess } from '../tests/replicas/support/run-process';
 import { bootableEnvironment } from '@tests/spawned-app';
 import { probeFrom } from './probe';
@@ -67,8 +65,6 @@ interface Check {
     name: string;
     /** Whether it held. */
     ok: boolean;
-    /** True when the check could not run on this app: printed as `SKIP`, never as a pass. */
-    skipped?: boolean;
     /** The numbers behind the verdict. */
     detail: string;
 }
@@ -330,25 +326,6 @@ const checkOldPods = (records: Map<string, PodRecord>): Check[] => {
 };
 
 /**
- * Marks the account's inbox read through `viaBase` until `stream` (held by ANOTHER pod) has the
- * frame: the subscriber opens with the stream, so a first write can precede it.
- *
- * @param viaBase - base URL of the pod that writes
- * @param bearer - the access token
- * @param stream - the held stream
- */
-const writeUntilHeard = (viaBase: string, bearer: string, stream: HeldStream): Promise<void> =>
-    retryUntil(
-        () =>
-            call(viaBase, '/notifications/read-all', {
-                method: 'POST',
-                headers: jsonHeaders(bearer)
-            }).then(() => stream.waitForEvent('notifications.read', 500)),
-        30_000,
-        50
-    );
-
-/**
  * The NetworkPolicy checks: a pod that matches no allow rule is dropped at app, mongo and cache,
  * and the worker, worker-heavy and cron labels still reach mongo and cache (so the probe itself works).
  * Run after the restart: a pod labelled `app` would join the Service's endpoints. The `worker`,
@@ -393,8 +370,8 @@ const checkNetworkPolicy = async (): Promise<Check[]> => {
 
 /** Prints the verdicts and returns the exit code. */
 const report = (checks: Check[]): number => {
-    for (const { name, ok, skipped, detail } of checks)
-        say(`${skipped ? 'SKIP' : ok ? 'PASS' : 'FAIL'}  ${name}\n      ${detail}`);
+    for (const { name, ok, detail } of checks)
+        say(`${ok ? 'PASS' : 'FAIL'}  ${name}\n      ${detail}`);
     return checks.every(({ ok }) => ok) ? 0 : 1;
 };
 
@@ -494,46 +471,6 @@ const drill = async (): Promise<Check[]> => {
                 })
         );
 
-        // The client's reconnect: a stream on one NEW pod, a write through ANOTHER new pod.
-        const [reader, writer] = await readyPods();
-        const readerForward = await portForward(reader, 3000);
-        const writerForward = await portForward(writer, 3000);
-        cleanups.push(
-            () => readerForward.child.kill(),
-            () => writerForward.child.kill()
-        );
-        const fanOutName = `a frame caused on ${writer} reaches the stream held on ${reader}`;
-        // Does this app have notifications? A route it lacks answers 404; the probe reads the status and hangs up.
-        const probe = new AbortController();
-        const probed = await fetch(`${readerForward.base}/notifications/stream`, {
-            headers: { cookie },
-            signal: probe.signal
-        }).finally(() => probe.abort());
-        if (probed.status === 404)
-            checks.push({
-                name: fanOutName,
-                ok: true,
-                skipped: true,
-                detail: 'this app has no notifications: /notifications/stream answers 404'
-            });
-        else {
-            const reconnected = await openEventStream(
-                readerForward.base,
-                '/notifications/stream',
-                cookie
-            );
-            cleanups.push(() => reconnected.close());
-            await writeUntilHeard(writerForward.base, bearer, reconnected).then(
-                () =>
-                    checks.push({
-                        name: fanOutName,
-                        ok: true,
-                        detail: 'notifications.read received'
-                    }),
-                (error: unknown) =>
-                    checks.push({ name: fanOutName, ok: false, detail: String(error) })
-            );
-        }
         checks.push(...(await checkNetworkPolicy()));
         return checks;
     } finally {

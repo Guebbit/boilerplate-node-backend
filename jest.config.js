@@ -60,12 +60,7 @@ const envFileValues = readEnvFile();
  * crosses into a jest WORKER, and `jest.config.replicas.js` runs no `globalSetup` at all while
  * still extending this file.
  */
-const DEPTH_KNOBS = [
-    'TEST_FUZZ_RUNS',
-    'TEST_PROPERTY_RUNS',
-    'TEST_PROPERTY_RUNS_DB',
-    'TEST_RACE_SIZE'
-];
+const DEPTH_KNOBS = ['TEST_FUZZ_RUNS', 'TEST_PROPERTY_RUNS', 'TEST_RACE_SIZE'];
 
 for (const name of DEPTH_KNOBS) {
     if (envFileValues[name] !== undefined) process.env[name] ??= envFileValues[name];

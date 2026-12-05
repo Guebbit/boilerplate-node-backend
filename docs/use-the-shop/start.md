@@ -123,38 +123,7 @@ screens have more than one shopper's activity to look at. Nobody signs in as the
 A role is a bundle of permissions, and nothing ranks above another. Staff work on customers: only
 an administrator changes an account that holds a role, or hands one out. Every signed-in account is
 a customer too, staff included, so a staff member shops like anyone else. The rules behind this are
-in [Authorization](../understand/authorization.md#protecting-people).
-
-### What that actually grants
-
-<!-- role-matrix:start -->
-
-The roles above after the evaluator has had them, the `customer` audience folded into every
-signed-in row. This is what a route guard and a listing actually answer.
-
-| Role         | locales     | core | users   | access | audit-logs | webhooks | api-keys | observability | notes            |
-| ------------ | ----------- | ---- | ------- | ------ | ---------- | -------- | -------- | ------------- | ---------------- |
-| `guest`      | r           | —    | —       | —      | —          | —        | —        | —             | —                |
-| `unverified` | r           | —    | —       | —      | —          | —        | —        | —             | —                |
-| `customer`   | r           | —    | —       | —      | —          | —        | —        | —             | —                |
-| `manager`    | RDISPLAYCUD | RU   | —       | —      | —          | RCUD     | —        | —             | rCud             |
-| `support`    | r           | —    | RU      | —      | —          | —        | —        | —             | rCud             |
-| `editor`     | RDISPLAYCUD | RU   | —       | —      | —          | —        | —        | —             | rCud             |
-| `moderator`  | r           | —    | RCUBAND | —      | —          | —        | —        | —             | RCudDISPLAY      |
-| `admin`      | RDISPLAYCUD | RU   | RCUBAND | ASSIGN | R          | RCUD     | RCD      | —             | RCUDDISPLAYADMIN |
-| `operator`   | —           | —    | —       | —      | —          | —        | —        | R             | —                |
-
-UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `x` checkout · `s` sweep · `o` override · — nothing
-
-Read down a column to see who touches one part of the shop; read across a row to see one
-person’s whole job. `operator` is the only row outside the shop entirely: it runs the
-installation and reads no shop’s rows, which is why its row is empty everywhere else and
-why `admin` — unrestricted **inside one shop** — cannot reach observability either.
-
-<!-- role-matrix:end -->
-
-The rules behind them, and why a role cannot span both scopes, are in
-[Authorization](../understand/authorization.md).
+in [Authorization](../understand/authorization.md#protecting-people). The table of what each role holds, per module, is [the role matrix](../understand/authorization.md#the-role-matrix).
 
 ## Opening it yourself
 

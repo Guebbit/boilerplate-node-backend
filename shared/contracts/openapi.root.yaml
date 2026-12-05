@@ -1323,8 +1323,7 @@ paths:
                 so a client makes one call at start instead of several.
 
                 None of it is secret and none of it changes while the process runs, so it is
-                cached for a short while. `GET /shop` stays its own call: the shop is removable and
-                this answer must exist without it, which is why the legal identity is here.
+                cached for a short while.
             operationId: getConfig
             security: []
             responses:

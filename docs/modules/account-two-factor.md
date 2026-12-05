@@ -231,7 +231,7 @@ Every add or replace, removal, "2FA turned off" and backup-code replacement also
 
 ## Staff need an authenticator app
 
-A staff role (any role in either scope: manager, warehouse, support, editor, moderator, admin,
+A staff role (any role in either scope: manager, support, editor, moderator, admin,
 operator) **grants nothing while no authenticator app is armed**. Every staff role reads customer
 personal data, so a password alone is not enough for one (NIST SP 800-53 IA-2(1), OWASP ASVS 6.3.3).
 Only an app counts: a mailed code is not a second factor for a role like this (ASVS 6.3.6; NIST

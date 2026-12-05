@@ -3,7 +3,7 @@
  * The demo profile: the real API, self-contained and disposable — `npm run demo`.
  *
  * Boots the actual application against an in-memory MongoDB, seeds it from the default scenario
- * (`DEFAULT_SCENARIO` in `@scenarios/index`: `shop`, else `furnished`, else `blank`), and serves
+ * (`DEFAULT_SCENARIO` in `@scenarios/index`: `furnished`, else `blank`), and serves
  * on `NODE_PORT`. No Docker, no Redis, no broker — cache and queue run `disabled`, which is a
  * supported deployment shape.
  *
@@ -99,14 +99,14 @@ const REQUIRED_DEFAULTS: Record<string, string> = {
      * The mailbox a contact request is notified to falls back to the sender; with none, the
      * operator's mail is never queued and the e2e that reads it can only fail.
      */
-    NODE_SMTP_SENDER: 'Demo Shop <noreply@example.com>',
+    NODE_SMTP_SENDER: 'Demo Site <noreply@example.com>',
     /**
      * `site`'s own boot-time requirements — `assertModuleConfig` gates this profile too, so it
      * satisfies the gate the ordinary way, with the same values `.env-example` ships for a plain
      * developer checkout.
      */
     NODE_LEGAL_COUNTRY: 'IT',
-    NODE_LEGAL_NAME: 'Guebbit Demo Shop Srl',
+    NODE_LEGAL_NAME: 'Example S.r.l.',
     NODE_LEGAL_STREET: 'Via Roma 1',
     NODE_LEGAL_CITY: 'Milano',
     NODE_LEGAL_ZIP: '20100',

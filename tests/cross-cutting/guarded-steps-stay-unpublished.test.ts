@@ -160,18 +160,15 @@ const guardOver = (program: ts.Program) => {
 const program = ts.createProgram(barrels, compilerOptions);
 
 /** The guard over the real barrels. */
-const { checker, leaksOf } = guardOver(program);
+const { leaksOf } = guardOver(program);
 
 /**
  * The steps the codebase names in its own docs, while their module is deployed; the canary below
- * proves the tag is still read. Every one is the shop's, so a stripped checkout has none.
+ * proves the tag is still read.
  */
 const KNOWN_STEPS = [
     ['account', 'linkProviderToSignedInAccount'],
-    ['account', 'loginOrCreateFromOAuth'],
-    ['inventory', 'applyTransition'],
-    ['payments', 'performRefund'],
-    ['payments', 'settlePayment']
+    ['account', 'loginOrCreateFromOAuth']
 ]
     .filter(([module]) => isDeployed(module))
     .map(([, name]) => name);
@@ -236,15 +233,6 @@ const fixtureGuard = (() => {
 describe('a step beneath a guarded door', () => {
     it('is found where the codebase says it is (canary: the tag is read)', () => {
         expect(taggedSteps()).toEqual(expect.arrayContaining(KNOWN_STEPS));
-    });
-
-    it('is followed through the barrels (canary: a known door resolves)', () => {
-        if (!isDeployed('payments')) return;
-        const payments = barrels.find((file) => file.includes(path.join('modules', 'payments')));
-        const source = payments && program.getSourceFile(payments);
-        const symbol = source && checker.getSymbolAtLocation(source);
-        const names = symbol ? checker.getExportsOfModule(symbol).map(({ name }) => name) : [];
-        expect(names).toContain('paymentService');
     });
 
     it('is caught in every shape a service object can carry it out (canary: the fixture)', () => {

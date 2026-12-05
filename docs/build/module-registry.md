@@ -72,7 +72,7 @@ A module's demo records live in `scenarios/<name>.ts`, which exports a `moduleFi
 `npm run regenerate` discovers those files into `scenarios/module-fixtures.generated.ts`, so
 there is no hand-kept list of these four: a module need not have demo data at all, and deleting the
 file removes its entry. A `moduleFixtures` key naming a module `enabledModules` does not mount is a
-compile error (`ModuleFixturesAreMounted` in `scenarios/check.ts`). What the API
+compile error (`ModuleFixturesAreMounted` in `scenarios/apply.ts`). What the API
 actually answers for a seeded row is not published anywhere; it is checked directly, against a
 real database, by `tests/integration/scenarios/shop.test.ts`.
 

@@ -88,8 +88,8 @@ column, and the manifest entry, to drop it.
 | Capabilities (`actions`)   | `services/actions.ts`, `domain/lifecycle.ts`, `presenter.ts`                     | (on the wire)                          | each row carries what this caller may do: its moves (an event table built with `defineLifecycle`), edit, delete - computed per row by `permitsOnRows` in the kernel                                                      |
 | An idempotent create       | `idempotencyKey` in `routes.ts`                                                  | (the route)                            | a retried `POST /notes` with the same `Idempotency-Key` replays the first answer                                                                                                                                         |
 
-Left out on purpose, with the module that really needs each: `rawBodyPaths` (`payments`: a signed
-body), `consumers` (`webhooks`: a queue), a config slice's own `check` (`account`'s session and OAuth
+Left out on purpose, with the module that really needs each: `rawBodyPaths` (a signed body; see
+[Extension points](./extension-points.md)), `consumers` (`webhooks`: a queue), a config slice's own `check` (`account`'s session and OAuth
 settings, `payments`) and `onRegistered` (`locales`, `account`).
 
 Four rules the table above cannot show, because each is about how a file BEHAVES rather than

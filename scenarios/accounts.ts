@@ -45,9 +45,8 @@ export const SEED_BANNED_ID = '65df1a2b3c4d5e6f7a8b9c13';
 export const SEED_SECOND_USER_ID = '65df1a2b3c4d5e6f7a8b9c14';
 
 /**
- * The staff accounts: the manager and the support desk, and a platform-only operator (a module's
- * own, such as the shop's warehouse, is in its `scenarios/<module>.ts`). Each holds exactly one
- * role, so a journey can log in as it and see what that role sees.
+ * The staff accounts: the manager and the support desk, and a platform-only operator. Each holds
+ * exactly one role, so a journey can log in as it and see what that role sees.
  */
 export const SEED_MANAGER_ID = '65df1a2b3c4d5e6f7a8b9c20';
 

@@ -55,12 +55,6 @@ export const asAdmin = (id = 'test-admin'): AuthContext => asRole('admin', id);
 /** Runs the shop: catalogue, orders, locales. Reads stock without moving it. */
 export const asManager = (id = 'test-manager'): AuthContext => asRole('manager', id);
 
-/** Handles messages and accounts. May update an account, never erase one. */
-export const asSupport = (id = 'test-support'): AuthContext => asRole('support', id);
-
-/** Accounts, orders and payments, plus the audit trail those three write to. Cannot set a price. */
-export const asModerator = (id = 'test-moderator'): AuthContext => asRole('moderator', id);
-
 /**
  * Operates the installation and is NOT a super-admin: holds no bare key, so it cannot read one
  * shop's orders, customers or messages. The pair to {@link asAdmin} in every scope test.

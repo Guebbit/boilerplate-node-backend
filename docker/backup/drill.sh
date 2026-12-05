@@ -156,11 +156,11 @@ step "seed: three collections and an upload"
 seed='
     const words = () => Array.from({ length: 40 }, () => Math.random().toString(36).slice(2)).join(" ");
     const target = db.getSiblingDB("api");
-    for (const name of ["users", "orders", "products"]) {
+    for (const name of ["users", "sessions", "notes"]) {
         const rows = Array.from({ length: 4000 }, (_, i) => ({ n: i, text: words() }));
         target.getCollection(name).insertMany(rows);
     }
-    print("seeded " + ["users", "orders", "products"].map((n) => n + "=" + target.getCollection(n).countDocuments()).join(" "));
+    print("seeded " + ["users", "sessions", "notes"].map((n) => n + "=" + target.getCollection(n).countDocuments()).join(" "));
 '
 mongosh_root "$seed"
 # The image goes into the bucket the way the app puts one there: over the S3 API, under `images/`.

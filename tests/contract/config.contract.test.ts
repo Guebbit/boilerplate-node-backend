@@ -50,7 +50,7 @@ describe('GET /config', () => {
 
         // `tests/support/setup-environment.ts` sets the operator.
         expect(response.body.operator).toEqual({
-            legalName: 'Guebbit Demo Shop Srl',
+            legalName: 'Example S.r.l.',
             street: 'Via Roma 1',
             city: 'Milano',
             zip: '20100',

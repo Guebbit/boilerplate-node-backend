@@ -95,12 +95,11 @@ All four are read in `tests/support/knobs.ts` (`TEST_RACE_SIZE` in `tests/suppor
 allowlist, never a wholesale merge, so a live rate limit in `.env` can never reach a worker.
 Nothing under `src/` reads them: **a knob changes what a suite asks, never what the code answers.**
 
-| Knob                    | Default | Floor | Costs one                              |
-| ----------------------- | ------- | ----- | -------------------------------------- |
-| `TEST_PROPERTY_RUNS`    | 300     | 10    | function call — cheap, turn this first |
-| `TEST_PROPERTY_RUNS_DB` | 40      | 5     | sequence of writes against Mongo       |
-| `TEST_FUZZ_RUNS`        | 12      | 1     | HTTP request against a real database   |
-| `TEST_RACE_SIZE`        | 10      | 2     | simultaneous in-flight request         |
+| Knob                 | Default | Floor | Costs one                              |
+| -------------------- | ------- | ----- | -------------------------------------- |
+| `TEST_PROPERTY_RUNS` | 300     | 10    | function call — cheap, turn this first |
+| `TEST_FUZZ_RUNS`     | 12      | 1     | HTTP request against a real database   |
+| `TEST_RACE_SIZE`     | 10      | 2     | simultaneous in-flight request         |
 
 Each has a floor because a vacuous suite is worse than a slow one: `numRuns: 0` and a race of one
 both pass by construction. Nonsense reads as unset rather than as zero, so a typo gets the
@@ -156,7 +155,7 @@ JEST_WORKERS=1 npx jest path/to/one.test.ts
 TEST_PROPERTY_RUNS=5000 npm run test:unit
 
 # Make the generative layers fit a very small machine.
-TEST_FUZZ_RUNS=3 TEST_PROPERTY_RUNS_DB=10 npm run test:fuzz
+TEST_FUZZ_RUNS=3 npm run test:fuzz
 ```
 
 `JEST_WORKERS` and `JEST_WORKER_MEMORY_MB` also work from `.env`, and a real environment variable

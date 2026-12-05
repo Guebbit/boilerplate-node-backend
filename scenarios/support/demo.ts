@@ -104,17 +104,12 @@ const copies = new Map<string, ScenarioCopy>();
 /** The scenario last restored — what `GET /__test/scenario` is describing. */
 let currentScenario: string | undefined;
 
-/** The Express application, kept by {@link installDemo} for the flow runner's own listener. */
-let demoApp: Express | undefined;
-
 /**
  * Build `name` from scratch into the currently empty database, and keep a copy of the result.
  *
- * This is the expensive half of a restore, and the reason the copy exists at all: building `shop`
- * means fourteen password hashes and then several hundred HTTP requests driving the real
- * checkout, payment, shipping and refund flows (`scenarios/flows/`). None of that is idempotent —
- * checking out twice makes two orders — so it happens once and every later restore replays the
- * rows it produced.
+ * This is the expensive half of a restore, and the reason the copy exists at all: building a
+ * scenario means the password hashes of every seeded account. It happens once and every later
+ * restore replays the rows it produced.
  *
  * Empties the database itself, and only on the path that actually builds: `buildScenario` assumes
  * an empty one, so the emptying belongs to the build rather than to every caller — a replay's own
@@ -122,7 +117,6 @@ let demoApp: Express | undefined;
  *
  * @param name - the scenario to build, or `undefined` for the registry's `DEFAULT_SCENARIO`
  * @throws {UnknownScenarioError} for a name `SCENARIOS` does not carry
- * @throws {Error} when the scenario has flows to drive and `installDemo` never handed over an app
  */
 const buildOnce = (name: string | undefined): Promise<ScenarioCopy> =>
     Promise.resolve().then(() => {
@@ -133,7 +127,7 @@ const buildOnce = (name: string | undefined): Promise<ScenarioCopy> =>
         if (known) return known;
 
         return emptyDatabase()
-            .then(() => buildScenario(requested, demoApp))
+            .then(() => buildScenario(requested))
             .then((subjects) =>
                 // Before the snapshot: a row a worker is still about to rewrite must not be captured.
                 (brokerGate?.quiesce() ?? Promise.resolve())
@@ -211,9 +205,7 @@ export const restoreScenario = (scenario?: string): Promise<void> => {
  * guarantee name.
  *
  * `accounts` comes from `scenarios/accounts.ts` as the `NODE_SEED_*` overrides resolved it, so the
- * paired frontend never keeps a second copy of a password. `subjects` merges the pinned ids with
- * the ones the flow runner recorded at boot — which is the only way an order id can be published
- * at all, since orders are produced rather than written.
+ * paired frontend never keeps a second copy of a password. `subjects` are the ids the scenario pinned.
  */
 const describeScenario = (): Record<string, unknown> => ({
     scenario: currentScenario,
@@ -263,12 +255,6 @@ export const installDemo = (
 ): void => {
     const levers = jobLevers(jobs);
     brokerGate = broker;
-
-    /**
-     * Kept for `buildOnce`: the flow runner drives the real application over real HTTP, on a
-     * throwaway loopback listener of its own (`scenarios/flows/loopback.ts`).
-     */
-    demoApp = app;
 
     app.post('/__test/restore', (request: Request, response: Response) => {
         const body = RESTORE_BODY.safeParse(request.body ?? {});

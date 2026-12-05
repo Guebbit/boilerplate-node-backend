@@ -17,7 +17,6 @@
 import { z } from 'zod';
 import * as schemas from '@api/schemas.zod';
 import { listSupportedLocales, readLocaleDictionary } from '@infrastructure/i18n';
-import { isDeployed } from '@tests/paths';
 
 /** Query fields shared by many routes, labelled although they are not `*Body` properties. */
 const SHARED_QUERY_FIELDS = ['page', 'pageSize', 'text', 'since', 'until'];
@@ -76,8 +75,7 @@ const expected = [...new Set([...bodyFields(), ...SHARED_QUERY_FIELDS])].toSorte
 
 describe('validation attribute labels', () => {
     it('finds body fields to label, so the checks below are not vacuous', () => {
-        // More than half the fields are the shop's; the core alone clears the lower floor.
-        expect(expected.length).toBeGreaterThan(isDeployed('orders') ? 100 : 40);
+        expect(expected.length).toBeGreaterThan(40);
     });
 
     it.each(listSupportedLocales())('%s labels every field requests carry', (locale) => {

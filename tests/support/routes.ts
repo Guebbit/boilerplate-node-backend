@@ -24,7 +24,6 @@
 import type { Request, Router } from 'express';
 import { asStub } from '@tests/stub';
 import type { PermissionAction, PermissionSubject, StepUpTier } from '@kernel/permissions';
-import { HOUR_SECONDS } from '@domain-primitives/time';
 
 /** The action and subject a `requirePermission` guard asks for. */
 export interface PermissionAsk {
@@ -172,31 +171,6 @@ const mockSetCache = (ttl: number, options?: Record<string, unknown>) =>
     );
 
 /**
- * Built on {@link mockSetCache} rather than spread in from the real module: the real `searchCache`
- * closes over the real `setCache`, which would produce an unlabelled middleware `routeTable`
- * cannot see — the same reason `setCache` itself is replaced below.
- *
- * `scopeKey` is accepted (and dropped) rather than recorded: it is a function, which `text`/`list`
- * cannot render meaningfully, and what it DECIDES is already proven by
- * `tests/unit/kernel/access-query.test.ts` and `cache.test.ts`'s own `scopeKey` cases — a route
- * table only needs to know that one was PASSED, which the real `searchCache`'s own required
- * `CacheOptions.scopeKey` field already enforces at compile time.
- */
-const mockSearchCache = (
-    entity: string,
-    keyParameters: readonly string[],
-    _scopeKey: unknown,
-    seconds = HOUR_SECONDS,
-    keying: { browserRevalidate?: boolean } = {}
-) =>
-    mockSetCache(seconds, {
-        tags: [entity],
-        keyParameters,
-        keyAs: `${entity}:search`,
-        browserRevalidate: keying.browserRevalidate
-    });
-
-/**
  * Factory for `jest.mock('@infrastructure/http/middlewares/cache', cacheMock)`: every cache
  * factory becomes a labelled pass-through, so a route test can assert which cache a route mounts
  * without a real store.
@@ -213,7 +187,6 @@ export const cacheMock = () => ({
     ),
     __esModule: true,
     setCache: mockSetCache,
-    searchCache: mockSearchCache,
     invalidateCache: (tags: unknown) => labelled(`invalidateCache([${tagsLabel(tags)}])`)
 });
 

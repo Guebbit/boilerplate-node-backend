@@ -6,11 +6,11 @@
  *           tags, upload fields are per-module). But "every write demands a key" is app-wide, and
  *           stating it once per module enforces it nowhere: a module with no `routes.test.ts` would
  *           be guarded by nothing. Stated once for every routed module, a new module inherits it.
- * Exceptions: MOST writes are somebody's own resource (a cart, a wishlist, an address book, a
- *           session), not a staff action, so the list is not the short allowlist of a fully keyed
- *           API. It holds every write that deliberately needs no key, plus the few that need no
- *           session at all. Each entry is a decision made when the route was written; this is the
- *           one place they are all listed.
+ * Exceptions: MOST writes are somebody's own resource (a profile, a session), not a staff
+ *           action, so the list is not the short allowlist of a fully keyed API. It holds every
+ *           write that deliberately needs no key, plus the few that need no session at all. Each
+ *           entry is a decision made when the route was written; this is the one place they are
+ *           all listed.
  */
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -52,26 +52,6 @@ interface WriteException {
 
 /** Write routes exempt from the app-wide default, keyed `${module} ${METHOD} ${path}`. */
 const WRITE_EXCEPTIONS: Record<string, WriteException> = {
-    'tasks POST /': {
-        requiresAuth: false,
-        reason: 'the visitor contact form, mounted above the keyed gate on purpose'
-    },
-    'products POST /search': {
-        requiresAuth: false,
-        reason: 'a read wearing a POST, because a GET body is invisible to the cache key'
-    },
-    'orders POST /search': {
-        requiresAuth: true,
-        reason: 'the same read-as-POST, but the orders router blanket-authenticates every route'
-    },
-    'returns POST /': {
-        requiresAuth: true,
-        reason: "opening a return on the caller's own order, the withdrawal button included — the service scopes it to the buyer, an operator cannot exercise a consumer's right"
-    },
-    'orders POST /:id/cancel': {
-        requiresAuth: true,
-        reason: 'the one order write a customer may make — the service scopes it to their own order'
-    },
     'account PUT /': { requiresAuth: true, reason: "editing the caller's own profile" },
     'account PATCH /': { requiresAuth: true, reason: "editing the caller's own profile" },
     'account POST /email-change': {
@@ -194,26 +174,6 @@ const WRITE_EXCEPTIONS: Record<string, WriteException> = {
         requiresAuth: true,
         reason: "disconnecting one of the caller's own sign-in providers"
     },
-    'addresses POST /addresses': {
-        requiresAuth: true,
-        reason: "adding to the caller's own address book"
-    },
-    'addresses PUT /addresses/:addressId': {
-        requiresAuth: true,
-        reason: "editing an entry in the caller's own address book"
-    },
-    'addresses PATCH /addresses/:addressId': {
-        requiresAuth: true,
-        reason: "editing an entry in the caller's own address book"
-    },
-    'addresses PUT /addresses/:addressId/default': {
-        requiresAuth: true,
-        reason: "moving the default pointer of the caller's own address book"
-    },
-    'addresses DELETE /addresses/:addressId': {
-        requiresAuth: true,
-        reason: "removing an entry from the caller's own address book"
-    },
     'account POST /email-verification/resend': {
         requiresAuth: true,
         reason: "re-sending the caller's own verification email"
@@ -229,70 +189,6 @@ const WRITE_EXCEPTIONS: Record<string, WriteException> = {
     'account POST /email-change/undo': {
         requiresAuth: false,
         reason: 'the undo token mailed to the old address is the credential'
-    },
-    'wishlist POST /items': {
-        requiresAuth: true,
-        reason: "saving a product to the caller's own wishlist"
-    },
-    'wishlist DELETE /items/:productId': {
-        requiresAuth: true,
-        reason: "removing a product from the caller's own wishlist"
-    },
-    'cart POST /merge': {
-        requiresAuth: true,
-        reason: "folding a guest basket into the caller's own basket"
-    },
-    'cart POST /reorder': {
-        requiresAuth: true,
-        reason: "copying a past order into the caller's own basket"
-    },
-    'cart POST /items': {
-        requiresAuth: true,
-        reason: "adding a product to the caller's own basket"
-    },
-    'cart DELETE /items': {
-        requiresAuth: true,
-        reason: "emptying the caller's own basket"
-    },
-    'cart PUT /shipping-method': {
-        requiresAuth: true,
-        reason: "choosing a shipping method for the caller's own basket"
-    },
-    'cart PATCH /items/:productId': {
-        requiresAuth: true,
-        reason: "changing a line of the caller's own basket"
-    },
-    'cart DELETE /items/:productId': {
-        requiresAuth: true,
-        reason: "removing a line from the caller's own basket"
-    },
-    'wishlist POST /items/:productId/move-to-cart': {
-        requiresAuth: true,
-        reason: "moving a saved product into the caller's own basket"
-    },
-    'notifications POST /read-all': {
-        requiresAuth: true,
-        reason: "marking the caller's own notifications read"
-    },
-    'notifications DELETE /': {
-        requiresAuth: true,
-        reason: "emptying the caller's own inbox"
-    },
-    'notifications DELETE /:id': {
-        requiresAuth: true,
-        reason: "deleting one of the caller's own notifications; the service answers 404 for anyone else's"
-    },
-    'stock-alerts POST /': {
-        requiresAuth: true,
-        reason: "asking to be told when a product is back, on the caller's own account"
-    },
-    'stock-alerts DELETE /:productId': {
-        requiresAuth: true,
-        reason: "cancelling the caller's own back-in-stock request"
-    },
-    'payments POST /webhook/:provider': {
-        requiresAuth: false,
-        reason: 'the payment provider reporting an outcome — a machine with no account, which authenticates by signing the raw body instead'
     }
 };
 

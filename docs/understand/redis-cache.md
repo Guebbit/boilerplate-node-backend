@@ -55,7 +55,7 @@ conditional-request target for free), and there is no server-side entry to inval
 
 `products` and `locales`, by contrast, answer the SAME thing to every caller with the same READ
 SCOPE — the published catalogue, the active locale manifest — so those stay cached, but never
-keyed per caller. Every route that still mounts `setCache`/`searchCache` supplies a `scopeKey`
+keyed per caller. Every route that still mounts `setCache` supplies a `scopeKey`
 (`CacheOptions.scopeKey`, `infrastructure/http/middlewares/cache.ts`) — a `(request) => boolean`
 predicate, checked per request:
 

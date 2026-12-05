@@ -5,9 +5,7 @@
  * nothing generated: the collections that read it are loaded on demand, and the
  * bundler itself must never reach `api.generated/` (`.dependency-cruiser.bootstrap.cjs` guards that).
  *
- * Core's two accounts only. A module's own pinned rows live beside its fixtures
- * (`scenarios/product-ids.ts`), and what the flows produce is minted at boot and recorded by the
- * runner (`GET /__test/scenario`), so it cannot be a literal.
+ * Core's two accounts only. A module's own pinned rows live beside its fixtures.
  */
 
 import { SEED_ADMIN_ID, SEED_USER_ID, seedCredentials } from '@scenarios/accounts';

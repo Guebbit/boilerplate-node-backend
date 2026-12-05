@@ -14,7 +14,7 @@ import { operatorIdentity } from '../../services';
 
 /** The variables an operator must set, each with a value that satisfies its rule. */
 const REQUIRED = {
-    NODE_LEGAL_NAME: 'Guebbit Demo Shop Srl',
+    NODE_LEGAL_NAME: 'Example S.r.l.',
     NODE_LEGAL_STREET: 'Via Roma 1',
     NODE_LEGAL_CITY: 'Milano',
     NODE_LEGAL_ZIP: '20100',
@@ -57,7 +57,7 @@ describe('operatorIdentity', () => {
         setEnvironment({ NODE_SUPPORT_EMAIL: 'support@example.com' });
 
         expect(operatorIdentity()).toEqual({
-            legalName: 'Guebbit Demo Shop Srl',
+            legalName: 'Example S.r.l.',
             street: 'Via Roma 1',
             city: 'Milano',
             zip: '20100',

@@ -5,10 +5,9 @@
  *
  * Boots like `src/main.ts` (tracing first, then the development doubles, then the app and the
  * signal handlers) and hands `createApp` the same extension `run-server.ts` does: it builds the
- * default scenario (`shop`, else `furnished`, else `blank`) before listening, and mounts
+ * default scenario (`furnished`, else `blank`) before listening, and mounts
  * `POST /__test/restore` and the rest of the control surface. A reset is then one request that
- * replays rows from memory, instead of a process that boots the app and drives the whole shop
- * history again.
+ * replays rows from memory, instead of a process that boots the app and seeds the scenario again.
  *
  * Differs from `run-server.ts` on purpose:
  *   - no in-memory Mongo, and no forced absence of Redis or the broker: it uses what the

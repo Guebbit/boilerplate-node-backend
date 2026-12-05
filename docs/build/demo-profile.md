@@ -42,7 +42,7 @@ It is also the lightest way for a human to get a working API for anything — a 
 
 | Route                                  | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /__test/restore`                 | Empty every collection and put a named scenario back — `{ "scenario": "shop" }` (the default, the furnished shop; `furnished` where the tree has no shop) or `{ "scenario": "blank" }` (roles, the named accounts and locales only) — then clear the outbox, empty the rate-limit counters (in memory, and in Redis when the deployment configured it), refresh the locale overlay and flush the cache. A REPLAY of the copy this process built at boot, not a rebuild: roughly 10 ms, fast enough to run once per e2e spec                                          |
+| `POST /__test/restore`                 | Empty every collection and put a named scenario back — `{ "scenario": "furnished" }` (the default: the access model and every present module's fixtures) or `{ "scenario": "blank" }` (roles, the named accounts and locales only) — then clear the outbox, empty the rate-limit counters (in memory, and in Redis when the deployment configured it), refresh the locale overlay and flush the cache. A REPLAY of the copy this process built at boot, not a rebuild: roughly 10 ms, fast enough to run once per e2e spec                                           |
 | `GET /__test/scenario`                 | What is currently restored: the name, every seed account's login, and `subjects` — one row id per guarantee name (`order.paid`, `product.outOfStock`, …). The only way to address a specific order, since order ids are minted at boot rather than pinned                                                                                                                                                                                                                                                                                                            |
 | `GET /__test/clock`                    | The demo clock: `{ now, offsetMs }` — what `Date.now()` answers, and how far it is ahead of real time                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `POST /__test/clock`                   | Move the clock FORWARD: `{ "advanceMs": 3600000 }`. Never back (a negative or non-numeric value is a 400). Moves nothing else: a job that should react is triggered through its own door — the reservation sweep is `POST /inventory/reservations/sweep`. A restore puts it back to real time. Jumps beyond the refresh-token lifetime end the session, so log in again                                                                                                                                                                                              |
@@ -71,7 +71,7 @@ Two things it needs from the SSRF guard and the mailer live next to it as [test 
 `POST /__test/restore`:
 
 ```
-→ { "scenario": "shop" }        // or omit the body entirely for the same default
+→ { "scenario": "furnished" }   // or omit the body entirely for the same default
 ← 204, no body
 
 → { "scenario": "not-a-real-name" }
@@ -140,9 +140,8 @@ tenant role worth trying on its own.
 Their logins, roles and starting state (`admin`, `user`, `editor`, `moderator`) are entries of
 `accounts` in `shared/scenarios/personas.yaml`.
 
-Several scenario files need a piece of them: `users` seeds the accounts, `account` seeds the address
-book an order ships to, `wishlist` seeds a row belonging to a person, and `flows/shop-history.ts`
-signs each of them in. Reaching into `@modules/users` for that would buy a `src/`-crossing import
+Several scenario files need a piece of them: `users` seeds the accounts, and `notes` seeds rows that
+belong to a person. Reaching into `@modules/users` for that would buy a `src/`-crossing import
 for what is otherwise pure data. Repeating the ids in each of those files is worse in the other
 direction: a drift is a dangling reference nothing catches until a demo renders an empty page.
 
@@ -182,12 +181,11 @@ trail records it. The persona exists so `blank` carries one too.
 
 ## The staff accounts
 
-Four more logins, each holding exactly one role. Three are shop roles (the warehouse is the
-shop module's own account, in `src/modules/shop/personas.yaml`, with its id in `scenarios/shop.ts`); the operator holds a
-platform role only, with no shop membership, so it holds none of a shop's keys. Each password is
+Three more logins, each holding exactly one role. Two are tenant roles; the operator holds a
+platform role only, with no tenant membership, so it holds none of a tenant's keys. Each password is
 `NODE_SEED_<NAME>_PASSWORD`.
 
-Their logins, roles and starting state (`manager`, `warehouse`, `support`, `operator`) are entries of
+Their logins, roles and starting state (`manager`, `support`, `operator`) are entries of
 `accounts` in `shared/scenarios/personas.yaml`.
 
 None of them keeps an address book of its own seeding: staff and administrators do not shop, so
@@ -197,38 +195,22 @@ customer base; the operator, the staff and the owner own none.
 
 ## How a scenario is built
 
-A scenario has two halves. The rows a shop starts with are SEEDED — the catalogue, the languages,
-the accounts, the address book. Everything a shop ACCUMULATES is produced by using it: the flow
-runner signs each account in and drives the real endpoints, so every order carries the payment,
-stock movements, reservation, shipment and audit entries the application itself wrote.
+A scenario is SEEDED: the access model, then every module's fixtures (`moduleFixtures`), the rows
+the app starts with. Nothing drives the application over HTTP while it is built, so what using the
+app produces is produced by using it.
 
 ```mermaid
 flowchart LR
-    Boot["demo boot"] --> Seed["seed the catalogue<br/>onHand: 0"]
-    Seed --> Flows["drive the flows over HTTP<br/>receipts, checkouts, payments,<br/>shipping, refunds, admin edits"]
-    Flows --> Backdate["backdate each order<br/>and its whole trail"]
-    Backdate --> Copy["copy every collection<br/>into memory"]
+    Boot["demo boot"] --> Seed["seed the access model<br/>and every module's fixtures"]
+    Seed --> Copy["copy every collection<br/>into memory"]
     Copy --> Listen["listen on NODE_PORT"]
     Restore["POST /__test/restore"] --> Empty["empty every collection"]
     Empty --> Insert["insertMany the copy"]
     Copy -. "the same copy" .-> Insert
 ```
 
-Why once, and why a copy:
-
-- **A flow is not idempotent.** Checking out twice makes two orders. Running the flows per restore
-  would grow the shop every time a spec started.
-- **A restore has to be cheap.** Replaying rows skips the password hashing a reseed
-  pays for and the three hundred requests the flows make. A `shop` restore is around 10 ms.
-- **The copy holds no spent code.** The owner's boot sign-in spends an authenticator step; the flow
-  gives it back before the copy, or the first admin login in that half-minute would be a replay.
-- **The flows need a listening app.** They get a throwaway loopback listener of their own
-  (`scenarios/flows/loopback.ts`), opened before `NODE_PORT` is bound and closed after — so the
-  readiness probe never sees a shop halfway through its own history.
-- **The flows solve no challenge.** A script cannot, so the human-challenge provider is switched to
-  `none` while they run (`scenarios/support/no-human-challenge.ts`) and restored after. A backend
-  booted with `NODE_ANTIBOT_PROVIDER=altcha` (the frontend's antibot run) still serves the provider:
-  the build is over before it listens.
+Why once, and why a copy: a restore has to be cheap. Replaying rows skips the password hashing a
+reseed pays for; a restore is around 10 ms.
 
 The same `buildScenario` runs behind `npm run scenario:apply` against a real database, which boots
 the application in-process for exactly this reason. It skips a database that already holds
@@ -281,34 +263,30 @@ flowchart LR
     Strip["demo:remove<br/>deletes files only"] --> Gone["scenarios/shop.scenario.ts<br/>scenarios/products.ts<br/>scenarios/values/products.ts ..."]
     Gone --> Gen["npm run regenerate"]
     Gen --> Reg["module-fixtures.generated.ts<br/>scenarios.generated.ts<br/>modules.generated.ts<br/>levers.generated.ts"]
-    Reg --> Index["scenarios/index.ts<br/>SCENARIOS = shop? + furnished + blank"]
-    Index --> Default["DEFAULT_SCENARIO<br/>shop, else furnished, else blank"]
+    Reg --> Index["scenarios/index.ts<br/>SCENARIOS = furnished + blank"]
+    Index --> Default["DEFAULT_SCENARIO<br/>furnished, else blank"]
 ```
 
-So the strip only deletes. `DEFAULT_SCENARIO` is derived: `shop` while a `shop` scenario is
-registered, then `furnished`, then `blank`, because a default that names a scenario that no longer
-exists would be a lie. `furnished` is `shop`'s seed without its history: the access model and every
-present module's fixtures, so the fallback default always seeds every present module's fixtures
-(the `notes` rows and the webhook subscription included). `shop` seeds through it and then drives
-its own history. A scenario that backdates what it wrote does so inside its own `drive`, so the
-registry knows nothing about orders.
+So the strip only deletes. `DEFAULT_SCENARIO` is derived: `furnished` while it is
+registered, then `blank`, because a default that names a scenario that no longer
+exists would be a lie. `furnished` is the access model and every present module's fixtures, so the default always
+seeds every present module's fixtures (the `notes` rows and the webhook subscription included).
+It writes through the repositories and sends no request, and the registry knows nothing about any
+module's rows.
 
 ### Row ids are not literals
 
-Products, languages and accounts keep pinned ids — `scenarios/subjects.ts` holds the two
-core accounts, and a module's own rows are pinned beside its fixtures
-(`scenarios/product-ids.ts`). Orders, payments and shipments do not: they are minted when the flows run. Ask
-`GET /__test/scenario` for them by guarantee name, or chain a list request. Each module declares
-the names it promises in its own `module.ts` (`AppModule.scenario`), and
-`tests/integration/scenarios/shop.test.ts` builds the whole scenario for real and holds the two
-lists equal in both directions.
+Languages and accounts keep pinned ids — `scenarios/subjects.ts` holds the two core accounts,
+and a module's own rows are pinned beside its fixtures. A scenario that mints rows of its own
+names them as `subjects`, one row id per guarantee name, and `GET /__test/scenario` answers them;
+`furnished` promises none, and `tests/integration/scenarios/furnished.test.ts` holds that.
 
 ## The live entry
 
 `npm run e2e:live` (`scenarios/run-live.ts`) is the demo's reset on top of the real stack: real Mongo,
 Redis and RabbitMQ, the mail going out by SMTP, a worker (`e2e:worker`) beside it. It exists so the
-frontend's live run resets with one request instead of a process that boots the app and drives the
-shop's history again for every spec.
+frontend's live run resets with one request instead of a process that boots the app and seeds the
+scenario again for every spec.
 
 It boots like `src/main.ts` and mounts the same control surface through the same extension as `npm run demo`
 (`scenarios/support/demo.ts`). It differs in what it keeps and what it adds:
@@ -323,7 +301,7 @@ It boots like `src/main.ts` and mounts the same control surface through the same
 
 ```mermaid
 flowchart LR
-    Boot["boot"] --> Build["build the shop<br/>(HTTP flows)"] --> Quiet["wait: queues + outbox empty"] --> Snap["snapshot"] --> Listen["listen"]
+    Boot["boot"] --> Build["build the scenario<br/>(repositories)"] --> Quiet["wait: queues + outbox empty"] --> Snap["snapshot"] --> Listen["listen"]
     Restore["POST /__test/restore"] --> Purge["purge every queue"] --> Write["write the snapshot back"] --> Clear["clear Redis counters, cache"]
 ```
 
@@ -355,8 +333,20 @@ removed on exit.
 - **Not persistent, by default.** A fresh world per process is what makes the default shape a test fixture — the compose stack's database is the other half of that story, in [Which database am I looking at?](run-locally.md#which-database-am-i-looking-at). Pointing `NODE_TEST_MONGO_URI` at a compose Mongo trades that for a shop that survives a restart — the same trade `scenario:apply` against the compose stack makes — at the cost of every instance sharing one `demo` database rather than each owning its own; do not run several this way at once. A deployed backend never mounts `/__test/*`: only the `scenarios/` entries do (`npm run demo`, `npm run e2e:live`). `scenario:apply --describe-to=<file>` writes the same JSON `GET /__test/scenario` serves, for the runs that reset by command.
 - **Not a mock.** Nothing here imitates anything: same routes, same validators, same serializers, same visibility rules as production. When a demo-profile answer surprises you, believe it — that is the API.
 
+## Timestamps of a seeded row
+
+A spec reading a row's dates gets one of two answers, depending on what wrote the row:
+
+- **What the spec itself creates, live, over the API** — ordinary wall-clock time, exactly as
+  production behaves.
+- **A SEEDED row** (a user, a locale entry, a note — anything built through `identityOf`,
+  `src/infrastructure/persistence/factories.ts`, with no explicit override) — `createdAt` is the
+  row's own PINNED `_id`'s embedded timestamp (`objectId.getTimestamp()`), not the moment
+  `scenario:apply` happened to run. `scenarios/accounts.ts`'s comment on `SEED_OWNER_ID` — "its
+  leading bytes date it to February 2024" — is this, stated at the call site. A restore's
+  `insertMany` writes the captured value back unchanged.
+
 ## Read next
 
 - [Getting Started](./run-locally.md#which-database-am-i-looking-at)
 - [Test doubles](./test-doubles.md)
-- [Flow runner](./flow-runner.md)

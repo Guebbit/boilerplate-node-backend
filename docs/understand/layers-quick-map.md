@@ -18,7 +18,7 @@ Every layer folder in one lookup.
 | Domain primitives | `src/domain-primitives` | our own pure code every tier may import, `domain/` included — one file each: `money.ts` (amounts), `time.ts` (the unit constants and the zone-calendar helpers), `lifecycle.ts` (the status table); npm is all it imports |
 | Infrastructure    | `src/infrastructure`    | technical substrate, Express and Mongoose included — see below                                                                                                                                                            |
 | Types             | `src/types`             | the contract's generated types and the few shared type declarations; imports no tier, so every tier may import it                                                                                                         |
-| Scenarios         | `scenarios/`            | the demo records and the flow runner — outside `src/` entirely, see below                                                                                                                                                 |
+| Scenarios         | `scenarios/`            | the demo records — outside `src/` entirely, see below                                                                                                                                                                     |
 
 Four tiers — app, modules, kernel, infrastructure — and two folders every tier may import because they depend on no tier: `domain-primitives` and `types`. One alias each — `@app/*`, `@modules/*`, `@kernel/*`, `@infrastructure/*`, `@domain-primitives/*`, `@types` — so every import
 line says which boundary it crosses. [Modules](./modules.md) has the full picture and the reasoning,
@@ -39,8 +39,7 @@ policies rather than folding it into `modules`, and `.dependency-cruiser.cjs`'s
 the rest) lives in `scenarios/support/demo.ts` and reaches the app the other way round:
 `scenarios/run-server.ts` passes it to `createApp` as an `extension`, so `src/` never imports it.
 
-See [The Flow Runner](../build/flow-runner.md) and [Data](../reference/data.md#the-demo-records)
-for what actually lives there.
+See [Data](../reference/data.md#the-demo-records) for what actually lives there.
 
 Inside a module, the layer files are `routes.ts`, `controllers/*`, `service.ts`, `repository.ts`,
 `model.ts`, plus `module.ts` (its manifest) and `index.ts` (its barrel).

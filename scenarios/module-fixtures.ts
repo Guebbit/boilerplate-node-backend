@@ -1,15 +1,14 @@
 /**
  * @module
- * The `shop` scenario's per-module fixture table — kept apart from `scenarios/index.ts` so
- * `blank.ts` can read it too, without the two files importing each other: `index.ts` builds
- * `blank` and `shop` alike from these entries, so a value both need cannot live inside either.
+ * The per-module fixture table — kept apart from `scenarios/index.ts` so `blank.ts` can read it
+ * too, without the two files importing each other: `index.ts` builds `blank` and `furnished`
+ * alike from these entries, so a value both need cannot live inside either.
  *
  * @see docs/build/demo-profile.md#how-a-scenario-is-built
  */
 
 import type { SeedOutcome } from '@scenarios/seed';
 import type { WaveEntry } from './waves';
-import type { Caller } from './flows/client';
 import { moduleFixtureTable } from './module-fixtures.generated';
 
 /** One `moduleFixtures` entry: its fixtures, what it waits for, and whether `blank` also wants it. */
@@ -29,25 +28,16 @@ export interface ModuleFixtureEntry {
      * (`./users`'s `seedNamedUsersCollection`), not the full demo set this entry's `seed` writes.
      */
     baseline?: boolean;
-    /**
-     * A demo-history step this entry contributes, driven by whatever scenario calls
-     * `Scenario.drive` — the module that owns a piece of the story owns writing
-     * it, rather than the flow hardcoding a call into a route that stops existing the day this
-     * entry does.
-     */
-    driveHistoryEdit?: (owner: Caller) => Promise<void>;
 }
 
 /**
- * Every module with `shop` fixtures — the rows that exist BEFORE anybody uses the shop.
+ * Every module with fixtures — the rows that exist BEFORE anybody uses the app.
  *
  * Collected from the `moduleFixture` export of each `scenarios/<module>.ts` (`./module-fixtures.generated`),
  * not listed here: a module's entry is added or removed by adding or deleting its file.
- * Orders, payments, shipments, stock movements, reservations, carts and audit entries are
- * deliberately absent: those are what using the shop PRODUCES, once something drives it.
  *
  * `satisfies`, not an annotation: an annotation would widen every key to `string`, and
- * the scenario check's compile-time assertion reads the literal keys straight off `keyof typeof moduleFixtures`.
+ * `apply.ts`'s compile-time assertion reads the literal keys straight off `keyof typeof moduleFixtures`.
  *
  * @see docs/build/demo-profile.md#how-a-scenario-is-built
  */
@@ -70,19 +60,6 @@ export const asWaveEntries = (
     );
 
 /**
- * Every history step a `moduleFixtures` entry contributes, in table order — what a scenario's drive
- * runs, so a deleted module drops its step by dropping its entry.
- */
-export const historyEdits = (): ((owner: Caller) => Promise<void>)[] => {
-    // Widened to the common entry shape for the same reason as in {@link baselineModuleFixtures}.
-    const entries: Record<string, ModuleFixtureEntry> = moduleFixtures;
-
-    return Object.values(entries).flatMap((entry) =>
-        entry.driveHistoryEdit ? [entry.driveHistoryEdit] : []
-    );
-};
-
-/**
  * `moduleFixtures`, narrowed to the entries `blank` also seeds — `blank.ts` runs this (via
  * {@link asWaveEntries}) alongside its own blank-specific fixtures (the named accounts) rather
  * than duplicating a second copy of whichever entries happen to be baseline today.
@@ -90,7 +67,7 @@ export const historyEdits = (): ((owner: Caller) => Promise<void>)[] => {
 export const baselineModuleFixtures = (): Record<string, ModuleFixtureEntry> => {
     /**
      * `moduleFixtures`' own type is the union of each entry's OWN literal shape (`satisfies` keeps
-     * it that way on purpose, for `check.ts`'s `keyof typeof moduleFixtures`) — widening it to the
+     * it that way on purpose, for `apply.ts`'s `keyof typeof moduleFixtures`) — widening it to the
      * common `ModuleFixtureEntry` shape here is exactly what a table of otherwise-differently-shaped
      * entries needs before it can be filtered by a field not every entry's literal type carries.
      */

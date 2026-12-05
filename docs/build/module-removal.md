@@ -125,7 +125,7 @@ invalidate the claim — and some of them are **supposed** to break:
 - **The shared authorization files lose the module's keys.** The module's own
   `authorization-roles.yaml` goes with its folder, with its grants and roles. The script still clears
   the removed sets, and the comment above each, from `shared/rules/authorization-roles.root.yaml` and
-  from the surviving modules' files (`shop`'s `warehouse` lists sets of other modules), and
+  from the surviving modules' files (a role of one module may list sets of another), and
   `shared/cases/authorization.cases.yaml` drops every case about a subject only that module declared.
   `npm run regenerate` then rebuilds `shared/rules/authorization-roles.yaml`.
 - **The alert rules on the module's own metrics go**, with their `promtool` cases. A module's own

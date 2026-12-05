@@ -7,35 +7,24 @@
  * can omit this whole folder and nothing under `src/` notices.
  *
  * Walked by `support/demo.ts` and `scenarios/apply.ts` — neither of which imports a module for any
- * other reason. `./check.ts` holds a compile-time twin of the module registry, refusing a
+ * other reason. `apply.ts` holds a compile-time twin of the module registry, refusing a
  * `moduleFixtures` entry whose name `enabledModules` does not also carry — this file cannot check
- * that itself, since only `apply.ts`/`run-server.ts`/`check.ts` may reach `src/modules.ts`
+ * that itself, since only `apply.ts` and `run-server.ts` may reach `src/modules.ts`
  * (`eslint.config.ts`'s boundaries).
  *
  * @see docs/build/demo-profile.md#how-a-scenario-is-built
  */
 
-import type { Express } from 'express';
 import { seedBlank } from './blank';
 import { scenarioFixtures } from './scenarios.generated';
-import { withLoopbackServer } from './flows/loopback';
-import { withoutHumanChallenge } from './support/no-human-challenge';
 import type { SeedOutcome } from '@scenarios/seed';
 
 export { moduleFixtures } from './module-fixtures';
 
-/** One named, whole-database state: the rows it starts from, and the history it then lives. */
+/** One named, whole-database state: the rows it starts from. */
 interface Scenario {
     /** Write the starting rows. Assumes an empty database — the caller owns emptying it. */
     seed: () => Promise<SeedOutcome[]>;
-
-    /**
-     * Drive the application until it has a past, against a base URL that is already listening.
-     * Absent for a scenario with nothing to live through. Resolves the EXTRA subjects that drive
-     * produced (an order id, say); a scenario that also backdates what it wrote does so inside
-     * this function, before resolving.
-     */
-    drive?: (baseUrl: string) => Promise<Readonly<Record<string, string>>>;
 
     /** Guarantee name → row id, for the rows {@link Scenario.seed} pinned rather than produced. */
     subjects: Readonly<Record<string, string>>;
@@ -68,43 +57,20 @@ export const isScenarioName = (name: string): name is ScenarioName =>
     Object.hasOwn(SCENARIOS, name);
 
 /**
- * The scenario every caller falls back to when none was named: `shop` while the repo carries one
- * (a demo of an ecommerce boilerplate with no catalogue in it demonstrates nothing), else
- * `furnished` (every present module's fixtures, no history), else `blank`. The fallback default
- * therefore always seeds every present module's fixtures. Derived, so deleting a scenario file
- * needs no edit here.
+ * The scenario every caller falls back to when none was named: `furnished` (every present
+ * module's fixtures, no history) while the repo carries one, else `blank`. Derived, so deleting a
+ * scenario file needs no edit here.
  */
-export const DEFAULT_SCENARIO: ScenarioName = ['shop', 'furnished'].find(isScenarioName) ?? 'blank';
+export const DEFAULT_SCENARIO: ScenarioName = ['furnished'].find(isScenarioName) ?? 'blank';
 
 /**
- * Seed a scenario into the CURRENTLY EMPTY database and, where it has one, live its history:
- * drive the real flows against a throwaway loopback listener.
- *
- * One function rather than two exported steps because they have exactly one legitimate order:
- * nothing can be driven before the rows exist.
+ * Seed a scenario into the CURRENTLY EMPTY database.
  *
  * @param name - which scenario
- * @param app - the Express application, for the loopback listener the flows are driven against.
- *              Optional: a scenario with no history to live needs no app at all, which is what
- *              lets `blank` be built by a caller that has not assembled one
- * @returns every subject the scenario offers — its pinned ids merged with the flow-produced ones
- * @throws {Error} when the scenario has flows to drive and no app was given
+ * @returns every subject the scenario offers: the ids its seed pinned
  */
-export const buildScenario = (
-    name: ScenarioName,
-    app?: Express
-): Promise<Readonly<Record<string, string>>> => {
-    const { seed, drive, subjects }: Scenario = SCENARIOS[name];
+export const buildScenario = (name: ScenarioName): Promise<Readonly<Record<string, string>>> => {
+    const { seed, subjects }: Scenario = SCENARIOS[name];
 
-    if (drive && !app)
-        throw new Error(`scenario "${name}" lives its history over HTTP and needs the Express app`);
-
-    return (
-        seed()
-            // The flows are a script: they can solve no human challenge, so the provider is off while they run.
-            .then(() =>
-                drive && app ? withoutHumanChallenge(() => withLoopbackServer(app, drive)) : {}
-            )
-            .then((extra) => ({ ...subjects, ...extra }))
-    );
+    return seed().then(() => subjects);
 };

@@ -143,7 +143,7 @@ const STEPS: readonly Step[] = [
         checks: true,
         install: false,
         because:
-            "docs/use-the-shop/start.md's role tables, asked of the permission evaluator rather than restated"
+            "docs/understand/authorization.md's role matrix, asked of the permission evaluator rather than restated"
     },
     {
         name: 'dependency map',

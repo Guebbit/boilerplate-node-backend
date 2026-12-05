@@ -26,17 +26,17 @@ describe('withSectionFragments', () => {
         );
     });
 
-    it('lists the shop modules’ webhook fragments first, in their narrative order, then the rest alphabetically', () => {
+    it('lists every module’s fragments alphabetically', () => {
         const root = mkdtempSync(path.join(os.tmpdir(), 'section-fragments-'));
         try {
-            for (const name of ['users', 'returns', 'alpha', 'orders']) {
+            for (const name of ['users', 'webhooks', 'alpha', 'notes']) {
                 mkdirSync(path.join(root, name));
                 writeFileSync(path.join(root, name, 'asyncapi.webhooks.yaml'), 'channels: {}\n');
             }
 
             expect(
                 sectionFragments('webhooks', root).map((file) => path.basename(path.dirname(file)))
-            ).toEqual(['orders', 'returns', 'alpha', 'users']);
+            ).toEqual(['alpha', 'notes', 'users', 'webhooks']);
         } finally {
             rmSync(root, { recursive: true, force: true });
         }

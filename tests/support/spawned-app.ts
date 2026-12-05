@@ -86,7 +86,7 @@ export const bootableEnvironment = ({
      * values `.env-example` ships, so the child boots the way a fresh checkout does.
      */
     NODE_LEGAL_COUNTRY: 'IT',
-    NODE_LEGAL_NAME: 'Guebbit Demo Shop Srl',
+    NODE_LEGAL_NAME: 'Example S.r.l.',
     NODE_LEGAL_STREET: 'Via Roma 1',
     NODE_LEGAL_CITY: 'Milano',
     NODE_LEGAL_ZIP: '20100',
