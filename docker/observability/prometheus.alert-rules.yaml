@@ -523,6 +523,20 @@ groups:
                 summary: 'A payment webhook failed its signature check'
                 description: 'Someone is posting to the payment webhook without the signing secret, or the secret was rotated on one side only.'
 
+    - name: users.rules
+      rules:
+          # A stored phone that no ring key opens (`users/presenter.ts`): the account pages leave the
+          # phone out and carry on, so nothing else says a key was dropped or a value copied. Any
+          # increase is a reason to run `reencrypt --dry-run` and look at the ring.
+          - alert: UserPhoneUnreadable
+            expr: increase(users_phone_unreadable_total[15m]) > 0
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'A stored phone number could not be read'
+                description: 'users_phone_unreadable_total rose in the last 15 minutes: an encryption key was dropped from the ring, or a value was copied to another account. The account pages leave the phone out and a data export of that account fails. See docs/operate/key-rotation.md.'
+
     - name: zammad.rules
       rules:
           # The help-desk hand-over (`zammad/metrics.ts`, read from the database at scrape time).

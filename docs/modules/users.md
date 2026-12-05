@@ -314,12 +314,28 @@ catalogue and the delivery pipeline are [`webhooks`](./webhooks.md). In process,
 
 ## What this module adds to the data export {#what-this-module-adds-to-the-data-export}
 
-Two sections of `POST /account/export`: `profile` (the record) and `signInMethods`. The second
-exists because a linked provider's own subject id is an online identifier (GDPR Art. 4(1)) and
+Two sections of `POST /account/export`: `profile` (the account page's view plus `purgeAt`) and
+`signInMethods`. The second exists because a linked provider's own subject id is an online identifier (GDPR Art. 4(1)) and
 part of what an access request answers (Art. 15), yet it sits behind `select: false` and so is not
 in `profile`.
 
 Full detail: [Sibling doors and erasure](./users-siblings-and-erasure.md#what-this-module-adds-to-the-data-export).
+
+## A phone that cannot be read {#a-phone-that-cannot-be-read}
+
+The phone is stored encrypted (`NODE_PII_ENCRYPTION_KEY`, bound to the account id), as are the 2FA secrets (under their own ring, `account`'s).
+A value no ring key opens, because a key was dropped from the ring or a ciphertext was copied to
+another row, is handled in two ways on purpose:
+
+| Where                                          | What happens                                                                                                                                                   |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The account pages and the staff `/users` reads | The `phone` key is left out and the page works. Logged (account id, never the value), `users_phone_unreadable_total` moves, the active span records the error. |
+| The data export's `profile` section            | The export fails, `account.export_failed` alerts staff. A copy given under Art. 15 is faithful or it is not given.                                             |
+
+The alert is `UserPhoneUnreadable` (any increase in 15 minutes, warning). A profile edit that sends
+no phone never reads the stored one. The fix is the ring: put the dropped key back, or run
+[the key rotation](../operate/key-rotation.md#encryption-keys). A person who sends a new phone replaces
+the unreadable one.
 
 ## Libraries
 

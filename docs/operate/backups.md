@@ -63,6 +63,12 @@ openssl rand -hex 32 > clients/acme/secrets/mongo_backup_password
 **Keep the restic password somewhere that is not this host.** It encrypts every snapshot: lose it
 and every backup is unreadable.
 
+**The keys are not in the backups, on purpose.** `clients/<name>/secrets/` (on Kubernetes, the Secret
+`app-secrets`) holds the encryption keys of every stored 2FA secret, phone and webhook secret, and a
+backup that held both would hand them over together. Copy the folder apart, off the host, and each
+quarter compare a hash of that copy with the live files. A restore without the key a row was written
+under leaves it unreadable: [how to check: step 4e](./backups-restoring.md).
+
 ## One run
 
 `docker/backup/backup.sh`, on `BACKUP_SCHEDULE`. In order:

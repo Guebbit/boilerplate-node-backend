@@ -5,8 +5,11 @@
 #
 #   pseudonym      HMAC-SHA256 under the HKDF subkey `pseudonym/v1/<purpose>`; digest is 64 hex.
 #   subkey         HKDF-SHA256, empty salt, `info` as given, 32 bytes out (hex).
-#   decrypt        `<version>:<iv>:<tag>:<ciphertext>` (hex), AES-256-GCM under the HKDF subkey
-#                  of the ring entry named by the version, `info` = purpose, AAD bound.
+#   key-label      the label a key stamps on its ciphertext: the first 16 hex characters of the
+#                  HKDF subkey of the key with `info` `key-label`. Nothing is written by an operator.
+#   decrypt        `<label>:<iv>:<tag>:<ciphertext>` (hex), AES-256-GCM under the HKDF subkey of
+#                  the ring entry whose label it is, `info` = purpose, AAD bound. `ring` lists the
+#                  keys newest first; a label is derived from each, as `key-label` says.
 #                  `expect: reject` means the auth tag or the lookup must fail.
 #                  `aad` is an opaque INPUT here. Each twin builds its own labels from its own
 #                  storage (`<namespace>:<field path>:<owning id>`), so a label in a case is not a
@@ -58,79 +61,94 @@ cases:
       root: shared-cases-root-secret-do-not-use-in-production-0001
       info: webhook-secret
       key: 5af9941ab3ca5d6b0ad0ff594cadf8d35784b749557bfc1f0aa4618fd83695a6
+    - name: a key's label is the fingerprint of its HKDF subkey
+      kind: key-label
+      key: shared-cases-pii-key-one-do-not-use
+      label: '1bc4aa731b3ec127'
+    - name: another key gets another label
+      kind: key-label
+      key: shared-cases-pii-key-two-do-not-use
+      label: 'ca97222a3fc4b04e'
     - name: a pii value opens under its own row and field
       kind: decrypt
-      ring: [{ version: v1, key: shared-cases-pii-key-one-do-not-use }]
+      ring: [shared-cases-pii-key-one-do-not-use]
       purpose: pii
       aad: users:phone:507f1f77bcf86cd799439011
-      stored: 'v1:000102030405060708090a0b:dc4c35ce6b89624038c5e61d83ceb88e:587387a586390cae97332b5ffd4de4'
+      stored: '1bc4aa731b3ec127:000102030405060708090a0b:dc4c35ce6b89624038c5e61d83ceb88e:587387a586390cae97332b5ffd4de4'
       expect: '+39 333 1234567'
     - name: the same ciphertext moved to another row is refused
       kind: decrypt
-      ring: [{ version: v1, key: shared-cases-pii-key-one-do-not-use }]
+      ring: [shared-cases-pii-key-one-do-not-use]
       purpose: pii
       aad: users:phone:507f1f77bcf86cd799439099
-      stored: 'v1:000102030405060708090a0b:dc4c35ce6b89624038c5e61d83ceb88e:587387a586390cae97332b5ffd4de4'
+      stored: '1bc4aa731b3ec127:000102030405060708090a0b:dc4c35ce6b89624038c5e61d83ceb88e:587387a586390cae97332b5ffd4de4'
       expect: reject
     - name: the same ciphertext read under another purpose is refused
       kind: decrypt
-      ring: [{ version: v1, key: shared-cases-pii-key-one-do-not-use }]
+      ring: [shared-cases-pii-key-one-do-not-use]
       purpose: totp
       aad: users:phone:507f1f77bcf86cd799439011
-      stored: 'v1:000102030405060708090a0b:dc4c35ce6b89624038c5e61d83ceb88e:587387a586390cae97332b5ffd4de4'
+      stored: '1bc4aa731b3ec127:000102030405060708090a0b:dc4c35ce6b89624038c5e61d83ceb88e:587387a586390cae97332b5ffd4de4'
       expect: reject
-    - name: a ring finds the key by the stamped version, not by position
+    - name: a ring finds the key by the stamped label, not by position
       kind: decrypt
       ring:
-          - { version: v2, key: shared-cases-pii-key-two-do-not-use }
-          - { version: v1, key: shared-cases-pii-key-one-do-not-use }
+          - shared-cases-pii-key-two-do-not-use
+          - shared-cases-pii-key-one-do-not-use
       purpose: pii
       aad: users:phone:507f1f77bcf86cd799439011
-      stored: 'v1:000102030405060708090a0b:dc4c35ce6b89624038c5e61d83ceb88e:587387a586390cae97332b5ffd4de4'
+      stored: '1bc4aa731b3ec127:000102030405060708090a0b:dc4c35ce6b89624038c5e61d83ceb88e:587387a586390cae97332b5ffd4de4'
       expect: '+39 333 1234567'
     - name: a non-ASCII plaintext round-trips as UTF-8 under the newest key
       kind: decrypt
       ring:
-          - { version: v2, key: shared-cases-pii-key-two-do-not-use }
-          - { version: v1, key: shared-cases-pii-key-one-do-not-use }
+          - shared-cases-pii-key-two-do-not-use
+          - shared-cases-pii-key-one-do-not-use
       purpose: pii
       aad: addresses:fullName:507f1f77bcf86cd799439012
-      stored: 'v2:0c0d0e0f1011121314151617:464a7520ce22362ca25a3e37af10eb97:590f2872e85257996f679a0a'
+      stored: 'ca97222a3fc4b04e:0c0d0e0f1011121314151617:464a7520ce22362ca25a3e37af10eb97:590f2872e85257996f679a0a'
       expect: Zoë Müller
-    - name: a version the ring no longer holds is refused
+    - name: a label the ring no longer holds is refused
       kind: decrypt
-      ring: [{ version: v2, key: shared-cases-pii-key-two-do-not-use }]
+      ring: [shared-cases-pii-key-two-do-not-use]
+      purpose: pii
+      aad: users:phone:507f1f77bcf86cd799439011
+      stored: '1bc4aa731b3ec127:000102030405060708090a0b:dc4c35ce6b89624038c5e61d83ceb88e:587387a586390cae97332b5ffd4de4'
+      expect: reject
+    - name: a written vN label opens nothing, the label is the key's fingerprint
+      kind: decrypt
+      ring: [shared-cases-pii-key-one-do-not-use]
       purpose: pii
       aad: users:phone:507f1f77bcf86cd799439011
       stored: 'v1:000102030405060708090a0b:dc4c35ce6b89624038c5e61d83ceb88e:587387a586390cae97332b5ffd4de4'
       expect: reject
     - name: a flipped ciphertext byte fails the auth tag
       kind: decrypt
-      ring: [{ version: v1, key: shared-cases-pii-key-one-do-not-use }]
+      ring: [shared-cases-pii-key-one-do-not-use]
       purpose: pii
       aad: users:phone:507f1f77bcf86cd799439011
-      stored: 'v1:000102030405060708090a0b:dc4c35ce6b89624038c5e61d83ceb88e:587387a586390cae97332b5ffd4df5'
+      stored: '1bc4aa731b3ec127:000102030405060708090a0b:dc4c35ce6b89624038c5e61d83ceb88e:587387a586390cae97332b5ffd4df5'
       expect: reject
     - name: a truncated auth tag is refused, not accepted as a short tag
       kind: decrypt
-      ring: [{ version: v1, key: shared-cases-pii-key-one-do-not-use }]
+      ring: [shared-cases-pii-key-one-do-not-use]
       purpose: pii
       aad: users:phone:507f1f77bcf86cd799439011
-      stored: 'v1:000102030405060708090a0b:dc4c35ce:587387a586390cae97332b5ffd4de4'
+      stored: '1bc4aa731b3ec127:000102030405060708090a0b:dc4c35ce:587387a586390cae97332b5ffd4de4'
       expect: reject
     - name: a totp secret opens under the totp ring label
       kind: decrypt
-      ring: [{ version: v1, key: shared-cases-pii-key-one-do-not-use }]
+      ring: [shared-cases-pii-key-one-do-not-use]
       purpose: totp
       aad: totp:507f1f77bcf86cd799439011
-      stored: 'v1:18191a1b1c1d1e1f20212223:bdea1837ce3664b6f937f662dfb6bf0c:d2620f8c2b62931e1fc2506d0b9ca965'
+      stored: '1bc4aa731b3ec127:18191a1b1c1d1e1f20212223:bdea1837ce3664b6f937f662dfb6bf0c:d2620f8c2b62931e1fc2506d0b9ca965'
       expect: JBSWY3DPEHPK3PXP
     - name: a webhook secret opens under the webhook-secret ring label
       kind: decrypt
-      ring: [{ version: v1, key: shared-cases-pii-key-one-do-not-use }]
+      ring: [shared-cases-pii-key-one-do-not-use]
       purpose: webhook-secret
       aad: webhooks:secret:507f1f77bcf86cd799439013
-      stored: 'v1:2425262728292a2b2c2d2e2f:c09ed8ff88cd95aa3d74a34c949280ac:beed43bfa0aff8cfd03521f2b303'
+      stored: '1bc4aa731b3ec127:2425262728292a2b2c2d2e2f:c09ed8ff88cd95aa3d74a34c949280ac:beed43bfa0aff8cfd03521f2b303'
       expect: whsec_c2VjcmV0
     - name: an argon2id hash at the current cost verifies
       kind: verify-password

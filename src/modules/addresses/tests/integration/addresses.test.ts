@@ -269,7 +269,7 @@ describe('PII at rest', () => {
         expect(entry?.country).not.toBe(HOME.country);
         expect(entry?.phone).not.toBe('+39 059 000001');
         // Versioned-secret's own wire format — see infrastructure/security/versioned-secret.ts.
-        expect(entry?.fullName).toMatch(/^v\d+(?::[\da-f]+){3}$/);
+        expect(entry?.fullName).toMatch(/^[\da-f]{16}(?::[\da-f]+){3}$/);
     });
 
     it('round-trips through the repository back to the plaintext submitted', async () => {

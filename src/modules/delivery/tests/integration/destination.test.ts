@@ -16,7 +16,7 @@ import { OrderStatus } from '@types';
 import { deliveryService } from '@modules/delivery/services';
 import { fulfillmentOrdersOf, shipmentsOf } from '@modules/delivery/tests/factories';
 import { withEnvironmentOverrides } from '@tests/environment';
-import { keyVersionOf } from '@infrastructure/security/versioned-secret';
+import { keyVersionOf, parseVersionedKeyRing } from '@infrastructure/security/versioned-secret';
 import deliveryModule from '@modules/delivery/module';
 import { presentExportShipment } from '../../presenter';
 import { decryptDestination } from '../../pii';
@@ -152,7 +152,8 @@ describe('rotating the PII key', () => {
     it('moves the destination to the newest key, still readable, and a rerun changes nothing', async () => {
         const { order, productId } = await twoUnitOrder();
         await shipUnits(String(order._id), productId, 2);
-        const rotation = 'v2:new-pii-key-material,v1:test-pii-encryption-key';
+        const rotation = 'new-pii-key-material,test-pii-encryption-key';
+        const [newKey] = parseVersionedKeyRing(rotation);
 
         await withEnvironmentOverrides({ NODE_PII_ENCRYPTION_KEY: rotation }, async () => {
             const first = await deliveryModule.reencrypt?.(false);
@@ -161,7 +162,7 @@ describe('rotating the PII key', () => {
             expect(first?.rewritten).toBe(6);
             expect(second?.rewritten).toBe(0);
             const raw = await shipmentModel.findOne({ orderId: order._id }).exec();
-            expect(keyVersionOf(raw!.destination!.city)).toBe('v2');
+            expect(keyVersionOf(raw!.destination!.city)).toBe(newKey.version);
             expect(decryptDestination(raw!.destination!, String(raw!._id)).city).toBe('Milano');
         });
     });

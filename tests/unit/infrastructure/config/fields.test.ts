@@ -181,11 +181,11 @@ describe('csv and key rings', () => {
         expect(field.sensitive).toBe(true);
     });
 
-    it('reads a versioned ring, a bare value being v1', () => {
-        expect(versionedKeyRing().schema.parse('v2:new,old')).toEqual([
-            { version: 'v2', key: 'new' },
-            { version: 'v1', key: 'old' }
-        ]);
+    it('reads the keys newest first, and a written prefix changes nothing', () => {
+        const ring = versionedKeyRing().schema.parse('v2:new,old');
+
+        expect(ring.map((entry) => entry.key)).toEqual(['new', 'old']);
+        expect(ring).toEqual(versionedKeyRing().schema.parse('new,old'));
     });
 });
 

@@ -41,7 +41,8 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
 1. **Stop every process that touches the database, by name.** `docker compose stop app worker worker-heavy cron backup`.
    Leave the rest of the stack running (the database, the broker, Redis, monitoring). They stay stopped until step 5.
 2. **Restore the database**, then the files: the images back into the bucket (see
-   [step 2 below](#uploaded-images)).
+   [step 2 below](#uploaded-images)). The keys come first: the ring must still hold every key the
+   backup's rows were written under (the old entries of a rotation included), or step 4e finds them unreadable.
 3. **Put the newest erasure ledger back.** The restored copy only knows erasures from before the snapshot.
     - **The live database still answers:** copy its `erasureledgers` collection over the restored one
       (`mongodump --collection erasureledgers`, then `mongorestore --nsInclude="<db>.erasureledgers" --drop`).
@@ -134,6 +135,21 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
     docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
         run --rm --no-deps cron node --import tsx scripts/db/cache-clear.ts
     ```
+
+    **4e · Prove every secret opens.** Still with the stack stopped, and the
+    same `--env-file` and `APP_IMAGE` as step 4. The dry run writes nothing, but decrypts every stored
+    secret (TOTP and the replace waiting to arm, phones, addresses, notes, webhook secrets):
+
+    ```sh
+    docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
+        run --rm --no-deps cron node --import tsx scripts/ops/reencrypt.ts --dry-run
+    ```
+
+    Exit 0: every value opens. Exit 1: the log lists each one that does not, by field and document id.
+    Put the missing key back in the ring and run it again. If the key is gone for good, take a backup
+    first, then clear only those values and tell the people to enter them again; for a phone:
+    `db.users.updateOne({ _id: ObjectId("<id>") }, { $unset: { phone: "" } })`. A lost TOTP secret is
+    a person locked out of their second factor: [the procedure](./locked-out-account.md).
 
 5. **Start the stack** and look: log in, open an order, fetch an image. Mail, stock alerts, the purge job
    and webhooks only ever see the already-erased state.

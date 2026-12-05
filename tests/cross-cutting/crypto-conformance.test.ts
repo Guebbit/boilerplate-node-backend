@@ -6,7 +6,10 @@
 import { z } from 'zod';
 import { deriveSubkey } from '@infrastructure/security/subkey';
 import { pseudonymise } from '@infrastructure/security/pseudonymise';
-import { decryptVersionedSecret } from '@infrastructure/security/versioned-secret';
+import {
+    decryptVersionedSecret,
+    parseVersionedKeyRing
+} from '@infrastructure/security/versioned-secret';
 import { verifyPassword } from '@infrastructure/security/password-hash';
 import { setEnvironment } from '@tests/environment';
 import { caseBase, describeCases } from '@tests/cases';
@@ -27,8 +30,13 @@ const cryptoCase = z.discriminatedUnion('kind', [
         key: z.string()
     }),
     caseBase.extend({
+        kind: z.literal('key-label'),
+        key: z.string(),
+        label: z.string()
+    }),
+    caseBase.extend({
         kind: z.literal('decrypt'),
-        ring: z.array(z.strictObject({ version: z.string(), key: z.string() })),
+        ring: z.array(z.string()),
         purpose: z.enum(['pii', 'totp', 'webhook-secret']),
         aad: z.string(),
         stored: z.string(),
@@ -53,11 +61,15 @@ describeCases('crypto', cryptoCase, (one) => {
             expect(deriveSubkey(one.root, one.info).export().toString('hex')).toBe(one.key);
             break;
         }
+        case 'key-label': {
+            expect(parseVersionedKeyRing(one.key)[0].version).toBe(one.label);
+            break;
+        }
         case 'decrypt': {
             const open = () =>
                 decryptVersionedSecret(
                     one.stored,
-                    one.ring,
+                    parseVersionedKeyRing(one.ring.join(',')),
                     { purpose: one.purpose, aad: one.aad },
                     'shared case'
                 );

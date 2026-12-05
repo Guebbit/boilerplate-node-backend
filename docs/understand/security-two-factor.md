@@ -90,7 +90,7 @@ delivered method armed, because a mailed code has an SMTP queue and an app switc
 - **There is no app path to recover a lost factor.** No self-service reset (a mailbox-based one
   would make 2FA only as strong as the inbox it defends against), and no staff reset either: a
   credential is its owner's alone, so no `/users` route can clear a second factor. A lost device
-  and lost backup codes are fixed by a technician, by hand, in the database.
+  and lost backup codes are fixed by a technician, by hand, in the database ([the procedure](../operate/locked-out-account.md)).
 
 ### OAuth and the second factor
 

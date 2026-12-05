@@ -1222,6 +1222,22 @@ components:
             properties:
                 <<: *accountProperties
 
+        # The `profile` section of the personal-data export: the account page's own view, plus when
+        # an owner-scheduled deletion falls due. Here, beside `AccountView`, because the field list is
+        # shared by anchor.
+        AccountExportProfile:
+            type: object
+            additionalProperties: false
+            required: [id, email, username]
+            properties:
+                <<: *accountProperties
+                purgeAt:
+                    type: string
+                    format: date-time
+                    description: >-
+                        When the account is erased, after its owner asked to delete it. Present only
+                        while that deletion is scheduled; `deletedAt` is then the request time.
+
         # The account as STAFF see it on the `/users` reads and writes: every `Account` field, plus
         # what the caller may do to this row. A separate schema rather
         # than an optional `actions` on `Account`, so `actions` can be required.

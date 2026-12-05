@@ -631,7 +631,8 @@ export default defineConfig({
                     text: 'Configure',
                     items: [
                         { text: 'Configuration', link: '/operate/configuration' },
-                        { text: 'Rotate keys and credentials', link: '/operate/key-rotation' }
+                        { text: 'Rotate keys and credentials', link: '/operate/key-rotation' },
+                        { text: 'Free a locked-out account', link: '/operate/locked-out-account' }
                     ]
                 },
                 {

@@ -562,7 +562,8 @@ export const keyRing = (options: CommonOptions = {}): Field<string[]> =>
     );
 
 /**
- * A key ring of versioned secrets — `v2:new,v1:old`, a bare value being `v1`. Never echoed.
+ * A key ring of encryption keys, newest first — `new,old`; each key's label is its fingerprint,
+ * a written `name:` prefix is ignored. Never echoed.
  *
  * @param options - the presence rule
  */

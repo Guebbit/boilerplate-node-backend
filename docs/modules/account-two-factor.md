@@ -14,7 +14,7 @@ the attacker's side: the crypto at rest, the controls, and what is honestly not 
 `totp.ts` / `delivered-codes.ts` / `backup-codes.ts` hold the crypto behind them, `index.ts` is the
 module-internal barrel.
 **Published** — nothing. No sibling imports it. There is no admin recovery path: a lost factor is
-a technician's hand edit in the database.
+a technician's hand edit in the database ([the procedure](../operate/locked-out-account.md)).
 **Breaks if you change** — `TwoFactorMethodRecord`. One shape serves every method, so a new field
 is a schema change in `users`, not here.
 :::
@@ -251,7 +251,7 @@ otherwise, never `null`; the screens use it to hide "Email me a code" and to swi
 to a backup code. A backup code that matches clears the
 total, the window and the lock, and the factors work again. About 14 hours of guessing reach 100.
 Anyone who knows the password can switch the app off this way on purpose, so the backup codes are
-the way back, and an owner with none left needs a technician.
+the way back, and an owner with none left needs a technician ([the procedure](../operate/locked-out-account.md)).
 
 **A code typed with spaces, dashes or capitals is accepted.** Every door cleans it the same way
 (`cleanTypedCode`: letters and digits only, lower case) before comparing: the login challenge, the

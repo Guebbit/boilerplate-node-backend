@@ -19,7 +19,7 @@ import { createOrder, toOrderItem } from '@modules/orders/tests/factories';
 import { invoiceModel } from '../../model';
 import { decryptInvoiceParty } from '../../pii';
 import { withEnvironmentOverrides } from '@tests/environment';
-import { keyVersionOf } from '@infrastructure/security/versioned-secret';
+import { keyVersionOf, parseVersionedKeyRing } from '@infrastructure/security/versioned-secret';
 import { waitForInvoice } from '../factories';
 
 setupTestDb();
@@ -46,7 +46,8 @@ describe('invoicing reencrypt', () => {
         });
         await markPaid(String(order._id));
         const invoice = await waitForInvoice(String(order._id));
-        const rotation = 'v2:new-pii-key-material,v1:test-pii-encryption-key';
+        const rotation = 'new-pii-key-material,test-pii-encryption-key';
+        const [newKey] = parseVersionedKeyRing(rotation);
 
         await withEnvironmentOverrides({ NODE_PII_ENCRYPTION_KEY: rotation }, async () => {
             const first = await invoicingModule.reencrypt(false);
@@ -55,7 +56,7 @@ describe('invoicing reencrypt', () => {
             expect(second.rewritten).toBe(0);
 
             const raw = await invoiceModel.findById(invoice._id).exec();
-            expect(keyVersionOf(raw!.billingAddress!.city)).toBe('v2');
+            expect(keyVersionOf(raw!.billingAddress!.city)).toBe(newKey.version);
             expect(decryptInvoiceParty(raw!.billingAddress!, 'invoice', raw!._id).city).toBe(
                 'London'
             );

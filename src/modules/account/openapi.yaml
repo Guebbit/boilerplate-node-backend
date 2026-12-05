@@ -1372,7 +1372,7 @@ components:
                     type: string
                     format: date-time
                 profile:
-                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Account'
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/AccountExportProfile'
 
         AccountExport:
             type: object

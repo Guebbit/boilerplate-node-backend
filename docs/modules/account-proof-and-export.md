@@ -196,6 +196,11 @@ flowchart LR
     class R,W,I,B,F,M done;
 ```
 
+The `profile` section is the account page's view plus `purgeAt` (`AccountExportProfile`). One
+stored phone that cannot be decrypted fails the whole build on purpose, where the account pages
+leave it out ([why](./users.md#a-phone-that-cannot-be-read)): the copy a person is owed under Art. 15
+is faithful or it is not delivered.
+
 A failed build announces `account.export_failed` in the same write that marks the row, and a ready one
 `account.export_ready`; [tasks](./tasks.md#system-tasks) opens a task for the first (the person is
 still owed the file within a month, GDPR Art. 12(3)) and closes it on the next ready export.

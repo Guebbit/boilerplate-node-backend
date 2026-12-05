@@ -18,6 +18,7 @@
 import type { Document, Model, QueryFilter, mongo } from 'mongoose';
 import { Types } from 'mongoose';
 import {
+    decryptVersionedSecret,
     rewrapVersionedSecret,
     keyVersionOf,
     type SecretBinding,
@@ -40,14 +41,16 @@ export interface EncryptedField {
 }
 
 /**
- * What one run found: how many values sat on each key version, per field, and how many it moved.
- * With `dryRun` the second number is always 0, the first is what a real run would act on.
+ * What one run found: how many values sat on each key label, per field, how many it moved, and
+ * (dry run only) which ones no ring key opens. With `dryRun` `rewritten` is always 0.
  */
 export interface ReencryptReport {
-    /** `label` → key version → value count, counted BEFORE any move. */
+    /** `label` → key label → value count, counted BEFORE any move; a label no ring key has is `unknown`. */
     found: Record<string, Record<string, number>>;
     /** Values rewritten under the newest key. */
     rewritten: number;
+    /** A dry run DECRYPTS every value: the ones that failed, by field and document, never the value. */
+    unreadable: { field: string; documentId: string }[];
 }
 
 /** What a module hands the engine to re-encrypt one collection. */
@@ -82,7 +85,7 @@ export const reencryptOf =
         reencryptCollection({ ...spec, model }, dryRun);
 
 /** A report with nothing in it yet. */
-export const emptyReport = (): ReencryptReport => ({ found: {}, rewritten: 0 });
+export const emptyReport = (): ReencryptReport => ({ found: {}, rewritten: 0, unreadable: [] });
 
 /**
  * Two reports as one: the per-field counts side by side (labels never collide across
@@ -90,14 +93,34 @@ export const emptyReport = (): ReencryptReport => ({ found: {}, rewritten: 0 });
  */
 export const mergeReports = (first: ReencryptReport, second: ReencryptReport): ReencryptReport => ({
     found: { ...first.found, ...second.found },
-    rewritten: first.rewritten + second.rewritten
+    rewritten: first.rewritten + second.rewritten,
+    unreadable: [...first.unreadable, ...second.unreadable]
 });
 
 /** Adds one field to the tally of what was found. */
-const tally = (report: ReencryptReport, field: EncryptedField): void => {
+const tally = (
+    report: ReencryptReport,
+    field: EncryptedField,
+    ring: readonly VersionedKey[]
+): void => {
     const byVersion = (report.found[field.label] ??= {});
-    const version = keyVersionOf(field.stored);
+    const stamped = keyVersionOf(field.stored);
+    const version = ring.some((entry) => entry.version === stamped) ? stamped : 'unknown';
     byVersion[version] = (byVersion[version] ?? 0) + 1;
+};
+
+/**
+ * Whether the ring opens a stored value, under the binding it was written with. Nothing is
+ * written; a failure is the answer, so it is not thrown.
+ */
+const isReadable = (field: EncryptedField, ring: readonly VersionedKey[]): boolean => {
+    // eslint-disable-next-line no-restricted-syntax -- decrypt throws for a missing key or a copied value; the catch IS the verdict
+    try {
+        decryptVersionedSecret(field.stored, ring, field.binding, field.label);
+        return true;
+    } catch {
+        return false;
+    }
 };
 
 /**
@@ -113,7 +136,30 @@ const writeOf = (id: Types.ObjectId, field: EncryptedField, next: string): BulkW
 });
 
 /**
- * Handles one page: tallies every field, and unless `dryRun`, rewraps the stale ones.
+ * Handles one field: tallies it, then rewraps it when stale, or, on a `dryRun`, only checks that
+ * it decrypts.
+ *
+ * @returns the write to apply, or `undefined` when there is none
+ */
+const planField = (
+    id: Types.ObjectId,
+    field: EncryptedField,
+    ring: readonly VersionedKey[],
+    report: ReencryptReport,
+    dryRun: boolean
+): BulkWrite | undefined => {
+    tally(report, field, ring);
+    if (dryRun) {
+        if (!isReadable(field, ring))
+            report.unreadable.push({ field: field.label, documentId: String(id) });
+        return undefined;
+    }
+    const next = rewrapVersionedSecret(field.stored, ring, field.binding, field.label);
+    return next === field.stored ? undefined : writeOf(id, field, next);
+};
+
+/**
+ * Handles one page: every field through {@link planField}.
  *
  * @returns the writes to apply for this page
  */
@@ -122,18 +168,14 @@ const planPage = <TDocument extends Document>(
     job: ReencryptJob<TDocument>,
     report: ReencryptReport,
     dryRun: boolean
-): BulkWrite[] => {
-    const writes: BulkWrite[] = [];
-    for (const document of page)
-        for (const field of job.fieldsOf(document)) {
-            tally(report, field);
-            const next = dryRun
-                ? field.stored
-                : rewrapVersionedSecret(field.stored, job.ring, field.binding, field.label);
-            if (next !== field.stored) writes.push(writeOf(document._id, field, next));
-        }
-    return writes;
-};
+): BulkWrite[] =>
+    page
+        .flatMap((document) =>
+            job
+                .fieldsOf(document)
+                .map((field) => planField(document._id, field, job.ring, report, dryRun))
+        )
+        .filter((write) => write !== undefined);
 
 /**
  * Re-encrypts every value `job` describes onto the ring's newest key.
