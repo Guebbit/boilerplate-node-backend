@@ -41,7 +41,6 @@
         "test:cross-cutting": "tsx scripts/testing/run-suite.ts cross-cutting",
         "scaffold:module": "tsx scripts/scaffold/scaffold-module.ts",
         "measure:scaffold": "tsx scripts/testing/measure-scaffold.ts",
-        "demo:remove": "tsx scripts/scaffold/demo-remove.ts",
         "test:integration": "tsx scripts/testing/run-suite.ts integration",
         "test:contract": "tsx scripts/testing/run-suite.ts contract",
         "test:contract:cookie": "cross-env NODE_SESSION_MODE=cookie tsx scripts/testing/run-suite.ts contract",

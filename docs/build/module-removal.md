@@ -110,28 +110,27 @@ invalidate the claim — and some of them are **supposed** to break:
 | a sweep canary whose floor was calibrated to a fixed module count | residue — compare the sweep against the disk instead, see [What it finds](#what-it-finds) |
 | a central spec importing the deleted module                       | residue — the spec used a domain as sample data                                           |
 
-### What `demo:remove` does about the residue
+### What to clean up by hand
 
-`npm run demo:remove` (via `removeModules` in `scripts/scaffold/demo-remove-modules.ts`) takes the mechanical share of the residue out itself:
+Deleting a module leaves residue in the shared files. Take it out yourself, then let `npm run complete` find what you missed:
 
-- **A test that imports a removed module is deleted**, and so is every test that imports one of
+- **A test that imports the removed module is deleted**, and so is every test that imports one of
   those — `tests/support` helpers included. A test may also say `// requires-module: a, b` on a line
   of its own when it drives the kernel through a module's subjects without importing it
   (`tests/support/checkout-as.ts` does this for `cart`: it posts to the route without importing it).
-  A sweep that walks every module says `// requires-any-module` instead, and goes only when the strip
-  leaves no module standing: with none to walk, its "found at least N" canary fails on purpose.
-  The seed harness (`scenarios/`) and the operator scripts (`scripts/ops`, `scripts/db`) are swept
-  the same way, so a strip of `access`, `account` or `zammad` leaves nothing that cannot run.
+  `git grep "requires-module:.*\bcart\b"` finds them. The backend has no checker for that header,
+  and none is added: it is the grep target, nothing more. The seed harness (`scenarios/`) and the
+  operator scripts (`scripts/ops`, `scripts/db`) need the same pass.
 - **The shared authorization files lose the module's keys.** The module's own
-  `authorization-roles.yaml` goes with its folder, with its grants and roles. The script still clears
-  the removed sets, and the comment above each, from `shared/rules/authorization-roles.root.yaml` and
-  from the surviving modules' files (`shop`'s `warehouse` lists sets of other modules), and
-  `shared/cases/authorization.cases.yaml` drops every case about a subject only that module declared.
+  `authorization-roles.yaml` goes with its folder, with its grants and roles. Clear the removed sets,
+  and the comment above each, from `shared/rules/authorization-roles.root.yaml` and from the other
+  modules' files (`shop`'s `warehouse` lists sets of other modules), and drop every case in
+  `shared/cases/authorization.cases.yaml` about a subject only that module declared.
   `npm run regenerate` then rebuilds `shared/rules/authorization-roles.yaml`.
 - **The alert rules on the module's own metrics go**, with their `promtool` cases. A module's own
-  `alerts.yaml` and `alerts.test.yaml` go with its folder; the script clears what the root files
-  still read (`docker/observability/prometheus.alert-rules*.root.yaml`), and `npm run regenerate`
-  rebuilds the two alert files from them. A metric is the module's when only its folder registers it.
+  `alerts.yaml` and `alerts.test.yaml` go with its folder; clear what the root files still read
+  (`docker/observability/prometheus.alert-rules*.root.yaml`), and `npm run regenerate` rebuilds the
+  two alert files from them. A metric is the module's when only its folder registers it.
 - **The shared validation labels only its fields used go** (`validation.attributes` in
   `shared/locales/*.json`): a field its contract names that no surviving request carries.
 - **The scenario files go with it**: `scenarios/<name>.ts` (its fixtures),
@@ -143,12 +142,12 @@ invalidate the claim — and some of them are **supposed** to break:
 Writing a test that survives this is one rule: **a test that needs a module to say something says so
 in its imports, and a core test never borrows one as sample data.** A test about a core
 module that also has shop cases keeps those cases in a file of their own (`shop.contract.test.ts`,
-`checkout.test.ts`), so the strip removes exactly them. A sweep with an exact expected set filters it
+`checkout.test.ts`), so deleting the module removes exactly them. A sweep with an exact expected set filters it
 through `isDeployed(<module>)` from `@tests/paths`, and a canary floor is `≥ 1` against the disk
 (see below).
 
-A rule that holds for every module but is easiest to prove on a shop sample has two homes, so the
-strip never takes the rule with the sample: the generic file proves it on a core entity (`notes`,
+A rule that holds for every module but is easiest to prove on a shop sample has two homes, so
+deleting the sample never takes the rule with it: the generic file proves it on a core entity (`notes`,
 `users`, a language, the caller's own account), and the shop's rows live in a `*-shop` sibling or in
 the shop module's own `tests/`. Examples: `conditional-writes.test.ts` / `conditional-writes-core.test.ts`,
 `etag-on-every-answer.test.ts` / `etag-on-every-answer-core.test.ts` (their shared doors and census are

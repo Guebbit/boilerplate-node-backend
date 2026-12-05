@@ -3,7 +3,7 @@
  * A sign-in token that no longer names a live session, presented on the shop's public routes
  * (`POST /tasks`): refused 401 `invalid_token`, as
  * `stale-bearer-public-routes.test.ts` shows for a page anyone may read. Its own file because
- * `demo:remove` takes every test that imports a shop module.
+ * a tier without the shop carries no test that imports a shop module.
  */
 
 import { api, authenticateAs } from '@tests/http';

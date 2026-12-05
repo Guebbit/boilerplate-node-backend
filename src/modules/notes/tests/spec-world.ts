@@ -4,7 +4,7 @@
  * an entity of kind `note`. `note` is the translatable entity every checkout keeps, so those
  * paths resolve to a real row whichever shop modules are deployed.
  *
- * @see docs/build/module-removal.md#what-demo-remove-does-about-the-residue
+ * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import type { SpecWorldContribution } from '@tests/spec-world';
 import { createNote } from './factories';

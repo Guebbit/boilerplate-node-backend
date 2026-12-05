@@ -322,7 +322,7 @@ describe('every write route is guarded by default', () => {
         );
 
         /**
-         * An exception for a module that is not deployed at all (removed, e.g. by `demo:remove`) has
+         * An exception for a module that is not deployed at all (removed, or not part of the tier) has
          * nothing to be stale against; one for a module that IS deployed must still match a route.
          */
         const forDeployedModules = Object.keys(WRITE_EXCEPTIONS).filter((key) =>

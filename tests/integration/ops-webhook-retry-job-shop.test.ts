@@ -2,7 +2,7 @@
  * @module
  * The webhook retry sweep driven the way `npm run job` drives it: when its inline send
  * auto-disables a subscription, the staff are told. Its own file because the notice is the
- * notifications module's, and `demo:remove` takes every test that imports a shop module. The
+ * notifications module's, and a tier without the shop carries no test that imports a shop module. The
  * disable itself is `ops-webhook-retry-job.test.ts`.
  */
 

@@ -6,10 +6,10 @@
  *
  * Module-agnostic: nothing here names a module. Each module that owns a row a path can name ships
  * `src/modules/<name>/tests/spec-world.ts` (a {@link SpecWorldContribution}), found from disk, so
- * a module removed with `demo:remove` takes its seeder along and the sweeps keep running on what
+ * a module that is removed takes its seeder along and the sweeps keep running on what
  * is left.
  *
- * @see docs/build/module-removal.md#what-demo-remove-does-about-the-residue
+ * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import { randomUUID } from 'node:crypto';
 import type { UserDocument } from '@modules/users';

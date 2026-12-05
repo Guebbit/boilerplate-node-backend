@@ -122,34 +122,75 @@ const codes: Record<string, string> = {
 };
 
 /**
- * What a role may do in one module: one code letter per action it holds, UPPERCASE when a rule
- * for it carries no condition (every row, not only the caller's own), lowercase when a condition
- * narrows it, and an em dash for nothing. A staff action also counts for the plain ones it
- * implies: `display` shows as `R`.
+ * The actions a caller holds in one module, each flagged true when a rule for it carries no
+ * condition (every row, not only the caller's own). A staff action also counts for the plain ones
+ * it implies: `display` brings `read`.
+ *
+ * @param caller - the persona's resolved caller
+ * @param module - the module asked about
  */
-const cell = (caller: Caller, module: string): string => {
+const heldActions = (caller: Caller, module: string): Map<string, boolean> => {
     const heldByCaller = heldRules(caller);
     const held = PERMISSION_RULES.filter(
         (rule) => rule.module === module && heldByCaller.has(rule.id)
     );
+    const actions = new Map<string, boolean>();
 
-    if (held.length === 0) return '—';
+    for (const rule of held) {
+        for (const action of [rule.action, ...(IMPLIED_ACTIONS[rule.action] ?? [])]) {
+            actions.set(action, (actions.get(action) ?? false) || rule.conditions === undefined);
+        }
+    }
 
-    const actionsOf = (rule: (typeof held)[number]): string[] => [
-        rule.action,
-        ...(IMPLIED_ACTIONS[rule.action] ?? [])
-    ];
-    const wide = new Set(
-        held.filter((rule) => rule.conditions === undefined).flatMap((rule) => actionsOf(rule))
-    );
+    return actions;
+};
 
-    return [...new Set(held.flatMap((rule) => actionsOf(rule)))]
-        .map((action) => {
+/**
+ * What a role may do in one module: one code letter per action it holds, UPPERCASE when a rule
+ * for it carries no condition (every row, not only the caller's own), lowercase when a condition
+ * narrows it, and an em dash for nothing. An action with no code letter is written out whole.
+ *
+ * @param caller - the persona's resolved caller
+ * @param module - the module asked about
+ */
+const cell = (caller: Caller, module: string): string => {
+    const actions = heldActions(caller, module);
+
+    if (actions.size === 0) return '—';
+
+    return [...actions]
+        .map(([action, wide]) => {
             const code = codes[action] ?? action;
 
-            return wide.has(action) ? code.toUpperCase() : code;
+            return wide ? code.toUpperCase() : code;
         })
         .join('');
+};
+
+/**
+ * The key to the table, naming only what the table prints: the code letters in use, then the
+ * actions that appear as whole words. A tier whose modules hold no `checkout` has no `x` in it.
+ */
+const legend = (): string => {
+    const shown = new Set(
+        personas.flatMap((persona) =>
+            modules.flatMap((module) => [...heldActions(callerFor(persona), module).keys()])
+        )
+    );
+    const coded = Object.entries(codes)
+        .filter(([action]) => shown.has(action))
+        .map(([action, code]) => `\`${code}\` ${action}`);
+    const spelled = [...shown].filter((action) => !(action in codes));
+
+    return [
+        'UPPERCASE — a rule with no condition, every row',
+        'lowercase — narrowed to the caller’s own or the published rows',
+        ...coded,
+        ...(spelled.length > 0
+            ? [`${spelled.map((action) => `\`${action}\``).join(' ')} written out in full`]
+            : []),
+        '— nothing'
+    ].join(' · ');
 };
 
 /** The effective table: which rules `heldRules` answers, per module. */
@@ -169,19 +210,17 @@ const effectiveTable = (): string =>
 /** The table and its legend, as the block that replaces whatever sits between the markers. */
 const body = (): string =>
     [
-        'The roles above after the evaluator has had them, the `customer` audience folded into every',
+        'The roles after the evaluator has had them, the `customer` audience folded into every',
         'signed-in row. This is what a route guard and a listing actually answer.',
         '',
         effectiveTable(),
         '',
-        'UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · ' +
-            '`r` read · `c` create · `u` update · `d` delete · `x` checkout · `s` sweep · ' +
-            '`o` override · — nothing',
+        legend(),
         '',
-        'Read down a column to see who touches one part of the shop; read across a row to see one',
-        'person’s whole job. `operator` is the only row outside the shop entirely: it runs the',
-        'installation and reads no shop’s rows, which is why its row is empty everywhere else and',
-        'why `admin` — unrestricted **inside one shop** — cannot reach observability either.'
+        'Read down a column to see who touches one part of the app; read across a row to see one',
+        'person’s whole job. `operator` is the only row outside the tenant entirely: it runs the',
+        'installation and reads no tenant’s rows, which is why its row is empty everywhere else and',
+        'why `admin` — unrestricted **inside one tenant** — cannot reach observability either.'
     ].join('\n');
 
 /** The marker pair a module page carries around its generated "who can do what" table. */

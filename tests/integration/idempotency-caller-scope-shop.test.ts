@@ -4,7 +4,7 @@
  * An `Idempotency-Key` an anonymous caller sends is a fresh run against a signed-in caller who
  * used the same key first. The signed-in half of the scope rule is
  * `idempotency-caller-scope.test.ts`; this half needs a route that takes an anonymous caller,
- * `POST /tasks`, so `demo:remove` takes it with the tasks module.
+ * `POST /tasks`, so a tier without the tasks module carries no such file.
  *
  * @see docs/understand/idempotency.md#how-it-works
  */

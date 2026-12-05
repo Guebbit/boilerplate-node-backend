@@ -82,9 +82,9 @@ undeclared sibling import. `webhooks` is labelled `core`: delivery, retries and 
 generic, and each module declares its own public events on its manifest (`publicEvents`,
 `kernel/registry.ts`'s `resolvePublicEvents`), so `webhooks` subscribes to whatever is registered
 instead of importing `orders`/`payments` event constants directly. `notes` is `core` too: a real
-feature, and the module to copy ([the module template](./modules.md#the-module-template)). It has no
-rules of its own. `demo:remove` deletes the `shop` tier; `notes` stays unless `--modules notes`
-names it, so a deployment copies it first and then removes it.
+feature, and the module to copy ([the module template](./modules.md#the-module-template)). Its one
+rule is its draft, published, archived lifecycle. The core tiers carry no `shop` tier; `notes` stays in every tier until you
+delete it, so a deployment copies it first and then removes it.
 
 ## Read next
 

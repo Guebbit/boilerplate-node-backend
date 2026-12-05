@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * Deny by default, held in one place: the contract says which operations need a caller, and the
  * route table says which routes ask for one. Both directions must agree.

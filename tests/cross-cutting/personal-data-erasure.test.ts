@@ -1,4 +1,3 @@
-// requires-any-module
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isDeployed, MODULES_ROOT } from '@tests/paths';

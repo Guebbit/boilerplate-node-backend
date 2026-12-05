@@ -13,7 +13,7 @@ export interface ScaffoldOptions {
     name: string;
     /** Explicit record type name, when the naive singular of `name` is wrong. */
     entity?: string;
-    /** `core` survives `demo:remove`; `shop` is the demo shop's own. `tier:empty` is not scaffolded. */
+    /** `core` is in every tier; `shop` is the demo shop's own. `tier:empty` is not scaffolded. */
     tier: Exclude<Tier, 'empty'>;
     /** One sentence for the docs index. */
     summary: string;

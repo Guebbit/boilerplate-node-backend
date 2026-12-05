@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * No response schema in the bundled contract admits `null`.
  *

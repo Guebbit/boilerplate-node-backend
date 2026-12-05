@@ -278,14 +278,14 @@ Nothing central lists the shop. Each file declares what it is, and `npm run rege
 
 ```mermaid
 flowchart LR
-    Strip["demo:remove<br/>deletes files only"] --> Gone["scenarios/shop.scenario.ts<br/>scenarios/products.ts<br/>scenarios/values/products.ts ..."]
+    Strip["deleting a module<br/>deletes files only"] --> Gone["scenarios/shop.scenario.ts<br/>scenarios/products.ts<br/>scenarios/values/products.ts ..."]
     Gone --> Gen["npm run regenerate"]
     Gen --> Reg["module-fixtures.generated.ts<br/>scenarios.generated.ts<br/>modules.generated.ts<br/>levers.generated.ts"]
     Reg --> Index["scenarios/index.ts<br/>SCENARIOS = shop? + furnished + blank"]
     Index --> Default["DEFAULT_SCENARIO<br/>shop, else furnished, else blank"]
 ```
 
-So the strip only deletes. `DEFAULT_SCENARIO` is derived: `shop` while a `shop` scenario is
+So a removal only deletes. `DEFAULT_SCENARIO` is derived: `shop` while a `shop` scenario is
 registered, then `furnished`, then `blank`, because a default that names a scenario that no longer
 exists would be a lie. `furnished` is `shop`'s seed without its history: the access model and every
 present module's fixtures, so the fallback default always seeds every present module's fixtures

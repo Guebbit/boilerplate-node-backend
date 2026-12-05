@@ -3,7 +3,7 @@
  * What `stock-alerts` adds to the sweeps' world: a request, by the account the sweep runs as, to be
  * told when a product that is out of stock is back.
  *
- * @see docs/build/module-removal.md#what-demo-remove-does-about-the-residue
+ * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import type { SpecWorldContribution } from '@tests/spec-world';
 import { createProduct } from '@modules/products/tests/factories';

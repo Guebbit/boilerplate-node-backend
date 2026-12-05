@@ -3,7 +3,7 @@
  * What `delivery` adds to the sweeps' world: a fulfillment order held for a paid preorder of the
  * account the sweep runs as, for `{id}` under `/delivery`.
  *
- * @see docs/build/module-removal.md#what-demo-remove-does-about-the-residue
+ * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import type { SpecWorldContribution } from '@tests/spec-world';
 import { DAY_MS } from '@domain-primitives/time';

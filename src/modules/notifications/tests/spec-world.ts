@@ -3,7 +3,7 @@
  * What `notifications` adds to the sweeps' world: one unread notification of the account the sweep
  * runs as, for every `/notifications/...` path.
  *
- * @see docs/build/module-removal.md#what-demo-remove-does-about-the-residue
+ * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import type { SpecWorldContribution } from '@tests/spec-world';
 import { createNotification } from './factories';

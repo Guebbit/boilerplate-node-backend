@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * The session answers carry every permission rule's conditions, and the never-null response check
  * exempts exactly one null there: `deletedAt: null`. A rule that put any other null, or an

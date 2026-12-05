@@ -129,7 +129,7 @@ in [Authorization](../understand/authorization.md#protecting-people).
 
 <!-- role-matrix:start -->
 
-The roles above after the evaluator has had them, the `customer` audience folded into every
+The roles after the evaluator has had them, the `customer` audience folded into every
 signed-in row. This is what a route guard and a listing actually answer.
 
 | Role         | products    | cart | orders             | payments  | inventory | delivery | returns   | tasks | locales     | core | users   | access | audit-logs | webhooks | api-keys | observability | notes            | stats |
@@ -145,12 +145,12 @@ signed-in row. This is what a route guard and a listing actually answer.
 | `admin`      | RDISPLAYCUD | X    | RDISPLAYCUDOEXPORT | RDISPLAYC | RCUS      | USTART   | RURECEIVE | RUD   | RDISPLAYCUD | RU   | RCUBAND | ASSIGN | R          | RCUD     | RCD      | —             | RCUDDISPLAYADMIN | R     |
 | `operator`   | —           | —    | —                  | —         | —         | —        | —         | —     | —           | —    | —       | —      | —          | —        | —        | R             | —                | —     |
 
-UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `x` checkout · `s` sweep · `o` override · — nothing
+UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `x` checkout · `s` sweep · `o` override · `display` `export` `start` `receive` `ban` `assign` `admin` written out in full · — nothing
 
-Read down a column to see who touches one part of the shop; read across a row to see one
-person’s whole job. `operator` is the only row outside the shop entirely: it runs the
-installation and reads no shop’s rows, which is why its row is empty everywhere else and
-why `admin` — unrestricted **inside one shop** — cannot reach observability either.
+Read down a column to see who touches one part of the app; read across a row to see one
+person’s whole job. `operator` is the only row outside the tenant entirely: it runs the
+installation and reads no tenant’s rows, which is why its row is empty everywhere else and
+why `admin` — unrestricted **inside one tenant** — cannot reach observability either.
 
 <!-- role-matrix:end -->
 

@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * Do the two spellings of one search accept the same thing?
  *

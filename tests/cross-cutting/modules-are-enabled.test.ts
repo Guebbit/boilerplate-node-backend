@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * Every folder under `src/modules/` is a module `modules.ts` enables.
  *

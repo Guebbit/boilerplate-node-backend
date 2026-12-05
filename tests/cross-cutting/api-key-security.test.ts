@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * Does the contract say which operations an API key can use, and say it truthfully?
  *

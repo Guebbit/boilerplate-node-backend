@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * Every status the id rule can answer is a status the contract describes.
  *

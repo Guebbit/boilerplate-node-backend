@@ -230,7 +230,7 @@ three: an edge no import backed would be rejected as stale.
 ## Every module
 
 Grouped by tier (the `tier:` tag in each module's own `module.yaml`): the **core** every
-deployment keeps, then the **demo shop** that `npm run demo:remove` deletes. Which of the two a
+deployment keeps, then the **demo shop**, which the core tiers do not carry. Which of the two a
 module is, is an enforced fact rather than a label —
 [Core and shop](../understand/strategic-ddd.md#4a-core-and-shop). The subdomain each one
 belongs to (core, supporting, generic) is the colouring of the map above, and is defined in
@@ -262,7 +262,7 @@ Ships with every deployment, whatever the project becomes.
 
 ### Demo shop
 
-The pet-supply e-commerce domain this boilerplate demos itself with, and the staff-work and notification modules that serve it. Nothing in the core may depend on it, and `npm run demo:remove` deletes it.
+The pet-supply e-commerce domain this boilerplate demos itself with, and the staff-work and notification modules that serve it. Nothing in the core may depend on it, and the core tiers carry none of it.
 
 - [`addresses`](./addresses.md) — The address book, its own module so the cart's checkout can reach it without importing account.
 - [`browser`](./browser.md) — The one headless Chromium the app owns: it turns our own HTML into a PDF for the modules that print.

@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * Every module's `subscribe()` hook, held to the two things that make the event bus a graph rather
  * than a pile of listeners.

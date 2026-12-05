@@ -4,7 +4,7 @@
  * credit note, shipment, fulfillment order or return, named in the URL, the body or a list filter, answers
  * exactly like an id that does not exist.
  *
- * Its own file because `demo:remove` deletes every test that imports a shop module, and this one
+ * Its own file because a tier without the shop carries no test that imports a shop module, and this one
  * does. The completeness check, the core families and the shared vocabulary are in
  * `ownership-contract.test.ts` and `@tests/ownership-sweep`; the lists are `@tests/owned-ids`.
  *

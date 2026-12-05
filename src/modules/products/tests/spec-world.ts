@@ -3,7 +3,7 @@
  * What `products` adds to the sweeps' world: a stocked product for `{productId}`, for the catalogue,
  * wishlist and cart paths.
  *
- * @see docs/build/module-removal.md#what-demo-remove-does-about-the-residue
+ * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import type { SpecWorldContribution } from '@tests/spec-world';
 import { createProduct } from './factories';

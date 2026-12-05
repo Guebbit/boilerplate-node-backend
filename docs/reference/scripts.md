@@ -37,7 +37,7 @@ scripts/
 ├── hooks/                    what the git hooks call, below
 ├── db/                       deploy-time database scripts — see [Data](./data.md)
 ├── ops/                      what runs against a deployment: the scheduled jobs and the one-file tools
-├── scaffold/                 adding and removing modules: `scaffold:module`, `demo:remove`
+├── scaffold/                 adding a module: `scaffold:module`
 ├── security/                 rebuilding the committed security data: the breached-password list
 ├── setup/                    `npm run setup`: a fresh clone to a filled-in `.env`
 └── eslint/                   the repo's own lint rules, documented below
@@ -99,7 +99,7 @@ classes are the StudlyCase spelling of these names. Abbreviations are a lint err
 | `scripts/hooks/`      | What the pre-commit hook calls: the check that committed generated files are fresh                                                                                            | [Testing and docs](../build/testing-and-docs.md)                                                        |
 | `scripts/db/`         | Deploy-time database scripts, shipped in the production image: index sync, cache clear, access bootstrap                                                                      | [Data](./data.md)                                                                                       |
 | `scripts/ops/`        | The scheduled jobs and the operator tools `npm run tool` runs; ships whole in the production image                                                                            | [Scheduled jobs](./ops.md#scheduled-jobs)                                                               |
-| `scripts/scaffold/`   | Adding and removing modules: `scaffold:module`, `demo:remove`                                                                                                                 | [Module scaffolder](../build/module-scaffolder.md)                                                      |
+| `scripts/scaffold/`   | Adding a module: `scaffold:module`                                                                                                                                            | [Module scaffolder](../build/module-scaffolder.md)                                                      |
 | `scripts/setup/`      | `npm run setup`: a fresh clone to a filled-in `.env`                                                                                                                          | [Run it locally](../build/run-locally.md)                                                               |
 | `scripts/security/`   | Rebuilding the committed security data: the breached-password list (run by hand, never shipped)                                                                               | [Authentication defences](../understand/defences/authentication.md)                                     |
 | `.husky/` (repo root) | The git hooks: `pre-commit` (regenerate, formatting, the light gate), `pre-merge-commit` (the same script, on a conflict-free merge) and `commit-msg` (commitlint)            | [Testing and docs](../build/testing-and-docs.md)                                                        |

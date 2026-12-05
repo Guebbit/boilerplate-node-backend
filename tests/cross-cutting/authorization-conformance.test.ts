@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * The cases the PHP twin must answer identically — `shared/cases/authorization.cases.yaml`, run
  * against this repository's own evaluator.
@@ -84,8 +83,8 @@ const callerOf = (declared: CaseCaller): Caller =>
     ]);
 
 /**
- * The shop's cases are more than half the file. A checkout without the shop (`demo:remove` drops
- * them with the modules) is held to the floors the core cases alone clear, so the guard
+ * The shop's cases are more than half the file. A checkout without the shop (the core tiers)
+ * is held to the floors the core cases alone clear, so the guard
  * against a silently empty file stays real in both.
  */
 const shopDeployed = isDeployed('orders');

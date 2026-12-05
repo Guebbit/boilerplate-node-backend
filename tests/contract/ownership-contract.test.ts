@@ -14,7 +14,7 @@
  * Differs from `authorization-contract.test.ts`, which sweeps PERMISSIONS (does this role reach
  * this route). This file sweeps OWNERSHIP: a role that does reach it, aimed at someone else's row.
  * The shop families, notifications included, are `ownership-shop.contract.test.ts`, a separate file
- * so `demo:remove` takes exactly that half with the shop.
+ * so a tier without the shop carries only the core half.
  *
  * @see docs/understand/defences/authorization.md#object-level-whose-row-is-it
  */

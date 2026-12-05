@@ -2,7 +2,7 @@
 /**
  * @module
  * Per-request locale negotiation on a route that validates in the controller: `POST /tasks`. Its
- * own file because the route is the tasks module's, and `demo:remove` takes the file with it. The
+ * own file because the route is the tasks module's, and a tier without it carries no such file. The
  * rest of the negotiation is `locale.test.ts`.
  */
 import { api } from '@tests/http';

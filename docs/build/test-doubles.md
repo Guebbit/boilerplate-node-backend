@@ -113,7 +113,7 @@ have: the registries are empty until a development process fills them.
    `register.ts`), `development.generated.ts` for `<module>/development.ts` (called by `development-doubles.ts`).
 3. Test it under `tests/unit/scenarios/`.
 
-`npm run demo:remove` deletes a removed module's doubles folder; the next generation drops its entries.
+Deleting a module deletes its doubles folder; the next generation drops its entries.
 
 ## Read next
 

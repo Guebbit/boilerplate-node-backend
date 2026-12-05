@@ -4,8 +4,8 @@
  * PSP refuse an order's refunds (or stop refusing), and `POST /__test/payments/dispute`, which has
  * the buyer's bank dispute an order's payment (or move the dispute along).
  *
- * Its own file, beside `./fake`, because `payments` is a `tier:shop` module and `demo:remove`
- * deletes the folder with it. `../levers.generated.ts` is rebuilt from the folders that remain, so
+ * Its own file, beside `./fake`, because `payments` is a `tier:shop` module and the core
+ * tiers carry no such folder. `../levers.generated.ts` is rebuilt from the folders that remain, so
  * the demo's control surface (`../../demo.ts`) never names a module.
  */
 

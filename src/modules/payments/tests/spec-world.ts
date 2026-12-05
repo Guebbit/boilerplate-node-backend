@@ -3,7 +3,7 @@
  * What `payments` adds to the sweeps' world: the card payment the seeded order's buyer has opened,
  * for `{paymentId}` and every `/payments/...` path.
  *
- * @see docs/build/module-removal.md#what-demo-remove-does-about-the-residue
+ * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import type { SpecWorldContribution } from '@tests/spec-world';
 import { asCustomer } from '@tests/callers';

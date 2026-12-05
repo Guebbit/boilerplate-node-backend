@@ -3,7 +3,7 @@
  * What `wishlist` adds to the sweeps' world: the world's product, saved by the account the sweep
  * runs as, so a wishlist path finds a line to act on.
  *
- * @see docs/build/module-removal.md#what-demo-remove-does-about-the-residue
+ * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import type { SpecWorldContribution } from '@tests/spec-world';
 import { callerContextAs } from '@tests/callers';

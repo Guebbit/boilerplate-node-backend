@@ -4,7 +4,7 @@
  * delivered order of its own. Named by no path: a path that names a return would reach real rows and
  * ask the request sweeps' generated bodies for state they cannot carry.
  *
- * @see docs/build/module-removal.md#what-demo-remove-does-about-the-residue
+ * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import type { SpecWorldContribution } from '@tests/spec-world';
 import { callerContextAs, asCustomer } from '@tests/callers';

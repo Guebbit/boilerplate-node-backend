@@ -67,7 +67,7 @@ describe('an api key over the real chain', () => {
             { method: 'GET', route: '/account/sessions', owner: 'account' },
             { method: 'GET', route: '/account', owner: 'account' }
         ]
-            // A route of a module that is not deployed (`demo:remove`) has nothing to answer 401.
+            // A route of a module that is not deployed has nothing to answer 401.
             .filter(({ owner }) => isDeployed(owner))
             .map(({ method, route }) => [method, route])
     )('answers 401, never 500, on %s %s', async (method, route) => {

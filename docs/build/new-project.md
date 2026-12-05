@@ -8,11 +8,10 @@ audience: [developer]
 What to do the day this boilerplate stops being a demo shop and starts being YOUR project.
 
 ::: warning The honest promise
-**Template or clone, strip, no automatic upstream updates.** `npm run demo:remove` deletes the demo
-e-commerce domain from your own copy in one command — it does not turn this repo into a package you
-`npm update`, and it does not follow future fixes made upstream. A packaged, updatable version of
-the core is a later, bigger piece of work;
-today, forking and stripping is the whole story.
+**Template or clone, pick a tier, no automatic upstream updates.** You clone the tier that holds what you
+want and build on it. This repo does not turn into a package you `npm update`, and it does not follow
+future fixes made upstream. A packaged, updatable version of the core is a later, bigger piece of work;
+today, cloning a tier is the whole story.
 :::
 
 ## Before you start
@@ -59,79 +58,43 @@ settings on your behalf would need a token with admin rights on your repository.
 unless the repository variable `SPEC_SIBLING_REPO` names another; a private frontend also needs a
 `SPEC_SIBLING_TOKEN` secret that can read it. A copy with no paired frontend deletes that job.
 
-### 2 · Removing it {#removing-it}
+### 2 · Choose the tier you start from {#choose-the-tier}
 
-```mermaid
-flowchart TD
-    Names["read every module.yaml,\ncollect tier:shop"] --> Folders["rm -rf each\nsrc/modules/&lt;shop module&gt;"]
-    Folders --> Registry["edit src/modules.ts"]
-    Registry --> Ops["regenerate drops the\nreap/sweep entries a shop module\nowns from docker/crontab"]
-    Ops --> Shared["edit the shared files: the roles' permission sets and the conformance\ncases' rules, the scenario fixtures"]
-    Shared --> Scenario["delete the demo catalogue's\nown scenario data; drop the shop's\nhistory-drive step; default scenario\nbecomes blank"]
-    Scenario --> Report["delete every test that imports\na deleted module, then print\nwhat changed"]
+The project is planned as three linked repositories, one per fork tier ([Branches and forks](../understand/branches-and-forks.md)).
+Today the tiers are branches of one repository, and the three repositories arrive with the split.
+Start from the tier that already holds what you want, so there is nothing to remove:
 
-    classDef step fill:#dbeafe,stroke:#2563eb,color:#111827;
-    classDef done fill:#dcfce7,stroke:#16a34a,color:#111827;
-    class Names,Folders,Registry,Ops,Shared,Scenario step;
-    class Report done;
-```
+| Tier  | You get                                                                      |
+| ----- | ---------------------------------------------------------------------------- |
+| empty | The framework and `notes`, the module to copy. No feature module.            |
+| core  | The empty tier plus the platform modules every deployment keeps.             |
+| shop  | Core plus the demo shop: products, orders, payments, notifications and more. |
+
+Starting from a tier that carries more than you need? Delete a module by hand, the way
+[Remove a module](./module-removal.md) describes: the folder, its line in `src/modules.ts`, then what
+`npm run complete` still names.
 
 ```bash
-npm run demo:remove
 npm run regenerate     # rebundle the contract, regenerate the typed client and every doc page
 npm run ts-check        # see exactly what is left
 ```
 
-`demo:remove` is a real edit of your working tree — run it on a
-branch, or after committing whatever you had in progress. It touches:
-
-- **Every `tier:shop` module folder**, deleted outright — routes, model, tests, everything.
-  `notes` stays unless `--modules notes` names it; copy it for the shape of your own domain
-  ([the template page](../understand/modules.md#the-module-template) describes it).
-- **The handful of central files a module folder cannot own by itself**: the module registry
-  (`src/modules.ts`). Everything else that names a module is read from disk or from the
-  registry — the contract's module paths, the client collections' probes, the test suite's router
-  map, the docs index and sidebar — and their order lists are only a preference.
-  The account data-export schema is among them: each module declares its section as
-  `x-personal-data` in its own `openapi.yaml`, so a removed module takes its section with it.
-- **The scheduled jobs a shop module owns** (`reap:orders` and friends) leave with its folder: each is
-  declared on the module's own manifest, and `npm run regenerate` rewrites `docker/crontab` without
-  them (jobs run through `npm run job <name>`; there are no per-job `package.json` scripts).
-- **The removed modules' test doubles** (`scenarios/support/doubles/<module>/`, such as the fake
-  payment provider) and the lines that register them. See [Test doubles](./test-doubles.md).
-- **The removed modules' permission sets** in `shared/rules/authorization-roles.root.yaml` and the surviving
-  modules' `authorization-roles.yaml` (a module's own grants go with its folder), and every case in `shared/cases/authorization.cases.yaml` about a subject only a removed module
-  declared.
-- **Every test that imports a removed module** — or says `// requires-module: <name>`, or
-  `// requires-any-module` when none is left — along with any
-  test helper or test that imported one of those. The report lists each file it deleted.
-  Generated registries are rebuilt, never deleted.
-- **The demo catalogue's own scenario data** (`scenarios/products.ts`, `scenarios/wishlist.ts`, the
-  flows that drive and backdate a shop's order history) — deleted, since none of it means anything
-  without a shop.
-- **The seed images**: the whole `public/images/seed/` folder (2 MB of photos, thumbnails and
-  avatars), the avatar manifest, the `scenario:images` generator, and the avatar
-  of each seeded user. Nothing core reads that folder. The `shop` scenario keeps seeding its
-  core-only fixtures (named accounts, address books, locale entries, a webhook subscription);
-  the default scenario becomes `blank` once there is no catalogue left to make `shop` the more
-  interesting choice.
-
 ### 3 · Next: build your own domain
 
-Once `demo:remove` leaves you with a green `npm run complete`,
-the remaining `core` modules are what every deployment of this boilerplate keeps, whatever it
+Once your tier gives you a green `npm run complete`,
+the `core` modules are what every deployment of this boilerplate keeps, whatever it
 becomes next.
 
-**The module to copy is `notes`.** It is written for exactly that: it is `tier:core`, so the
-strip leaves it, it depends on no module and sends no mail, and it carries the common capabilities, each in its own
+**The module to copy is `notes`.** It is written for exactly that: it is `tier:core`, so every tier
+carries it, it depends on no module and sends no mail, and it carries the common capabilities, each in its own
 files. It is also the anchor of the core tests, so it SHOULD stay standalone and keep its shape. Do not start from a shop
-module: the strip deletes it, and its dependencies with it.
+module: the core tiers do not carry it, and its dependencies stay behind with it.
 
 **Or let the scaffolder start it for you.** `npm run scaffold:module -- <name>` writes a working
 `notes`-shaped module, its docs page and its registry line, then regenerates —
 [Module scaffolder](./module-scaffolder.md) says what it writes and what it leaves to you.
 `docs/understand/modules.md#the-module-template` is the shape a new module follows; `docs/build/module-lifecycle.md#adding-a-module` walks through adding one from
-nothing, the same way this page walks through removing one.
+nothing, the same way [Remove a module](./module-removal.md) walks through removing one.
 
 ## What "the demo" actually is
 
@@ -147,13 +110,9 @@ generated from each module's own `module.yaml`, so it is never behind.
 
 ## What it does not do
 
-After `demo:remove`, `regenerate`, `ts-check` and the cross-cutting suite pass (and so does the
-unit suite). What goes with the shop is
-coverage that only existed because the shop did: a test that imported it is deleted whole, and where
-that test also covered a core module the shop-dependent cases were already in a file of their
-own, so the core cases stay. The exceptions are the **system** tests that used the shop as sample data
-throughout — they go entirely;
-rewrite them around your own domain if you want that coverage back.
+Cloning a tier does not give you coverage the tier does not have: a core tier carries no test that
+imports a shop module, and the system tests that used the shop as sample data are not there either.
+Write them around your own domain if you want that coverage.
 
 **The published contract follows the modules that are left.** The module paths, the tags, the shop's
 schemas and the data export's sections all live in the module that owns them, so removing a module
@@ -168,8 +127,8 @@ module in a string or a table rather than an import. `ts-check` and the suites n
 
 - [Core and shop](../understand/strategic-ddd.md#4a-core-and-shop) — the `tier:` tag, and
   why it is enforced rather than aspirational
-- [Module Lifecycle](./module-lifecycle.md) — the manual removal procedure this page's
-  command replaces, and the "three piles" a deletion's own breakage sorts into
+- [Module Lifecycle](./module-lifecycle.md) — the manual removal procedure, and the "three piles"
+  a deletion's own breakage sorts into
 - [Modules](../understand/modules.md) — the module template a new domain follows
 - [Contract Fragmentation](./contract-fragmentation.md) — why `shared/contracts/openapi.root.yaml`
   is hand-edited and what "belongs to no module" means

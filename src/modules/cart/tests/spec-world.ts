@@ -4,7 +4,7 @@
  * account the sweep runs as. Named by no path: a cart with a physical line makes `POST /cart/checkout`
  * ask for a shipping method, which the request sweeps' generated body cannot carry.
  *
- * @see docs/build/module-removal.md#what-demo-remove-does-about-the-residue
+ * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import type { SpecWorldContribution } from '@tests/spec-world';
 import { cartService } from '../services';

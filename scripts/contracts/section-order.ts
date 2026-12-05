@@ -3,7 +3,7 @@
  *
  * Why an order at all: a bundle's diff (and the PHP twin's, and the frontend's) stays small when
  * sections keep their historical places. The list each bundler passes is a PREFERENCE, never a
- * registry: a module that is not deployed (deleted, e.g. by `demo:remove`) drops out, and a
+ * registry: a module that is not deployed (deleted, or never part of the tier) drops out, and a
  * module the list has never heard of is appended alphabetically. Nothing to keep in step by hand.
  *
  * @see docs/build/module-lifecycle.md#_3-·-the-fragments

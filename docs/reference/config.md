@@ -32,7 +32,7 @@ A refusal (an unknown `NODE_ANTIBOT_PROVIDER`, say, answers 500) keeps the app-w
 reason (they are read from the environment), through `environmentCache`. See
 [language-neutral routes](../understand/redis-cache-keys.md#language-neutral-routes).
 
-`GET /shop` is **not** in it. The shop is removable (`demo:remove`), and a core answer may not
+`GET /shop` is **not** in it. The shop is removable, and a core answer may not
 reach it, so the client asks for both in parallel. That is why the operator's legal identity is here
 and not on `/shop`: a project without the shop still prints it.
 

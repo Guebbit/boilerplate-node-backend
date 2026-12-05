@@ -43,14 +43,13 @@ const insertInRun = (
 };
 
 /** The trailing name of an `import x from './modules/<name>/module';` line. */
-export const importKey = (line: string): string =>
-    /\.\/modules\/([^/]+)\/module/.exec(line)?.[1] ?? '';
+const importKey = (line: string): string => /\.\/modules\/([^/]+)\/module/.exec(line)?.[1] ?? '';
 
 /** The name inside a `| 'name'` (or `type ModuleName =\n | 'name'`) member line. */
-export const memberKey = (line: string): string => /'([^']+)'/.exec(line)?.[1] ?? '';
+const memberKey = (line: string): string => /'([^']+)'/.exec(line)?.[1] ?? '';
 
 /** The identifier on an array-entry line such as `    fieldNotes,`. */
-export const entryKey = (line: string): string => line.replaceAll(/[\s,]/g, '');
+const entryKey = (line: string): string => line.replaceAll(/[\s,]/g, '');
 
 /**
  * Whether `source` already registers `kebab`.

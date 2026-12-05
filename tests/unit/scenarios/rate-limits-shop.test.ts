@@ -2,8 +2,7 @@
 /**
  * @module
  * The contact-form budgets the live entry leaves at their real limits
- * (`scenarios/rate-limits.ts`): they belong to `tasks`, so this half goes with it when `demo:remove`
- * runs. The rest of the live entry's budgets are `rate-limits.test.ts`.
+ * (`scenarios/rate-limits.ts`): they belong to `tasks`, so this half goes with it on a tier without it. The rest of the live entry's budgets are `rate-limits.test.ts`.
  */
 
 import { enabledModules } from '../../../src/modules';

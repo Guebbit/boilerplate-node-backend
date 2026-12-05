@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * One app-wide rule: no rate limiter is mounted after `idempotencyKey` / `requireIdempotencyKey`
  * on any route.

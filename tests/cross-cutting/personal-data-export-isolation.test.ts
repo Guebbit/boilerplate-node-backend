@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * @module
  * The personal-data export holds only the caller's rows, for every module at once.
