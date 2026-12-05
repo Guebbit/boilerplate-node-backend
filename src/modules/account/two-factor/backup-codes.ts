@@ -1,7 +1,7 @@
 /**
  * @module
  * Backup codes — the recovery path shared by every method, since they recover the ACCOUNT rather
- * than any one factor. Minted once, by whichever method an account arms first, and never shown
+ * than any one factor. Minted when an account arms a method while holding none, and never shown
  * again.
  */
 

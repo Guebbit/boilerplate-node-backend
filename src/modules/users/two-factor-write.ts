@@ -322,6 +322,14 @@ const AUTHENTICATOR_FIELD = '__authenticator';
 const AUTHENTICATOR_METHOD = 'totp';
 
 /**
+ * A filter on `twoFactorMethods` that matches only while an armed authenticator-app entry exists:
+ * a replace has nothing to replace once the app is gone.
+ */
+export const ARMED_AUTHENTICATOR = {
+    $elemMatch: { method: AUTHENTICATOR_METHOD, enrolledAt: { $exists: true } }
+};
+
+/**
  * The two stages that derive the armed flag and the backup-code set from the array as stored after
  * the write. Separate from the stage that writes the array because a `$set` stage reads the
  * document as it was before that stage.
@@ -331,7 +339,9 @@ const AUTHENTICATOR_METHOD = 'totp';
  * - a minted set lands only on an armed account that holds no code yet;
  * - a discard empties the set only when no entry is armed.
  */
-const derivedStages = (write: TwoFactorWrite): Record<string, unknown>[] => {
+const derivedStages = (
+    write: Pick<TwoFactorWrite, 'mintCodes' | 'discardCodesIfDisarmed'>
+): Record<string, unknown>[] => {
     const armed = `$${ARMED_FIELD}`;
     const storedCodes = { $ifNull: ['$twoFactorBackupCodes', []] };
     const mints = {
@@ -426,3 +436,53 @@ export const twoFactorWritePipeline = (write: TwoFactorWrite): Record<string, un
         ...(derives ? derivedStages(write) : [])
     ];
 };
+
+/** What {@link swapAuthenticatorPipeline} needs besides the pending entry it reads off the document. */
+export interface AuthenticatorSwap {
+    /** The RFC 6238 step the confirming code matched: the new entry's replay mark. */
+    step: number;
+    /** The session epoch the swap sets (never backwards), ending every session older than it. */
+    epoch: Date;
+    /** A first set of backup codes, stored only if the account holds none when the write lands. */
+    mintCodes?: MintedBackupCodes;
+}
+
+/**
+ * The one aggregation-pipeline update that swaps `pendingAuthenticator` in for the armed `totp`
+ * entry: the entry takes the pending id (so the secret's AAD still matches with no re-encryption),
+ * its secret, a fresh `enrolledAt` and the matched step as its replay mark. The pending slot is
+ * cleared, the session epoch moves forward, and the armed flag and backup codes are derived as for
+ * any other write.
+ *
+ * @param swap - the matched step, the epoch and the optional first backup-code set
+ * @returns the update stages for `findOneAndUpdate(filter, stages, { timestamps: false })`
+ */
+export const swapAuthenticatorPipeline = (swap: AuthenticatorSwap): Record<string, unknown>[] => [
+    {
+        $set: {
+            twoFactorMethods: {
+                $map: {
+                    input: { $ifNull: ['$twoFactorMethods', []] },
+                    as: 'entry',
+                    in: {
+                        $cond: [
+                            { $eq: ['$$entry.method', AUTHENTICATOR_METHOD] },
+                            {
+                                _id: '$pendingAuthenticator._id',
+                                method: AUTHENTICATOR_METHOD,
+                                secret: '$pendingAuthenticator.secret',
+                                enrolledAt: '$$NOW',
+                                lastUsedStep: literal(swap.step)
+                            },
+                            '$$entry'
+                        ]
+                    }
+                }
+            },
+            // `$max` ignores a missing epoch, and never moves one backwards.
+            tokensValidAfter: { $max: ['$tokensValidAfter', literal(swap.epoch)] }
+        }
+    },
+    { $unset: 'pendingAuthenticator' },
+    ...derivedStages({ mintCodes: swap.mintCodes, discardCodesIfDisarmed: false })
+];

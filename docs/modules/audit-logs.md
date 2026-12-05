@@ -311,6 +311,7 @@ than one, from a generic helper that takes the target as a runtime parameter.
 | `account`        | `AUTH_2FA_CODE_SENT`                         | `auth.two_factor.code_sent`                  | —                      |
 | `account`        | `AUTH_2FA_DISABLED`                          | `auth.two_factor.disabled`                   | —                      |
 | `account`        | `AUTH_2FA_ENROLLED`                          | `auth.two_factor.enrolled`                   | —                      |
+| `account`        | `AUTH_2FA_SETUP`                             | `auth.two_factor.setup`                      | —                      |
 | `account`        | `AUTH_ACCOUNT_DELETE_CANCELED`               | `auth.account_delete.canceled`               | —                      |
 | `account`        | `AUTH_ACCOUNT_DELETE_COMPLETED`              | `auth.account_delete.completed`              | —                      |
 | `account`        | `AUTH_ACCOUNT_DELETE_SCHEDULED`              | `auth.account_delete.scheduled`              | —                      |

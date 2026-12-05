@@ -64,8 +64,13 @@ delivered method armed, because a mailed code has an SMTP queue and an app switc
 ### The controls, and which attack each one answers
 
 - **Enrollment is two steps, per method.** `POST /account/2fa/methods/{method}/setup` arms nothing;
-  only `.../confirm`, given a code the caller demonstrably received, sets `enrolledAt`.
-- **Backup codes are minted once**, by whichever method an account arms first — they recover the
+  only `.../confirm`, given a code the caller demonstrably received, sets `enrolledAt`. Replacing an
+  armed authenticator app arms nothing new either: the new secret waits in `pendingAuthenticator`
+  beside the working app and swaps in only once confirmed (within ten minutes).
+- **A run of wrong codes is bounded twice.** Ten in a window lock the checks (15 minutes, doubling
+  to 2 hours); 100 in a row switch the app and emailed codes off until a backup code works (NIST SP
+  800-63B 3.2.2).
+- **Backup codes are returned when the account held none when the method was armed** — they recover the
   account, not the method. Losing the last factor discards them. A code is spent by one
   conditional pull, so the same code sent twice in parallel works once.
 - **Email requires a verified address.** 2FA by mail is only ever as strong as the mailbox behind

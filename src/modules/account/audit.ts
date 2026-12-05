@@ -62,6 +62,11 @@ export const accountAuditActions = {
     AUTH_DATA_EXPORT_REQUESTED: 'auth.data_export.requested',
     /** The caller downloaded the finished copy — the moment the data actually left. */
     AUTH_DATA_EXPORT_DOWNLOADED: 'auth.data_export.downloaded',
+    /**
+     * Enrolment of one method was started or restarted — `metadata.method` names which. Recorded
+     * for success and every failure: a wrong code, a locked account, a missing code.
+     */
+    AUTH_2FA_SETUP: 'auth.two_factor.setup',
     /** One second factor was confirmed and armed — `metadata.method` names which. */
     AUTH_2FA_ENROLLED: 'auth.two_factor.enrolled',
     /** One factor was removed, or all of them — `metadata.method` is the wire name, or `all`. */
@@ -87,6 +92,13 @@ export const accountAuditActions = {
     /** An OAuth login/callback did not complete — bad state, a declined consent, a refused link. */
     AUTH_OAUTH_FAILED: 'auth.oauth.failed'
 } as const;
+
+/**
+ * The audit metadata value (key `factor`) that marks a backup code as the proof behind a sign-in,
+ * a re-check or a 2FA change. The key is not `backupCode`: the audit scrubber redacts any key
+ * containing "backupcode".
+ */
+export const BACKUP_CODE_FACTOR = 'backup-code';
 
 /** Augments infrastructure's audit action map with this module's own action strings. */
 declare module '@infrastructure/observability/audit' {

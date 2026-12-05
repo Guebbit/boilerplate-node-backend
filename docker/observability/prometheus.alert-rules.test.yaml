@@ -615,6 +615,27 @@ tests:
                       description: auth_two_factor_disable_total{status="failure"} increased in the last 15 minutes.
     - interval: 1m
       input_series:
+          - series: auth_two_factor_secret_unreadable_total
+            values: 0 0 1 1 1 1
+      alert_rule_test:
+          - eval_time: 5m
+            alertname: TwoFactorSecretUnreadable
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: An authenticator-app secret could not be decrypted
+                      description: 'auth_two_factor_secret_unreadable_total increased in the last 15 minutes: a TOTP key may be missing or swapped.'
+    - interval: 1m
+      input_series:
+          - series: auth_two_factor_secret_unreadable_total
+            values: 0 0 0 0 0 0
+      alert_rule_test:
+          - eval_time: 5m
+            alertname: TwoFactorSecretUnreadable
+            exp_alerts: []
+    - interval: 1m
+      input_series:
           - series: audit_sink_failures_total
             values: 0 0 1 1 1 1
       alert_rule_test:

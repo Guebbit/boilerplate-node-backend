@@ -12,7 +12,7 @@ import { setEnvironment } from '@tests/environment';
 import { api, loginBearer } from '@tests/http';
 import { mintSession } from '../factories';
 import { codeFor } from '@tests/totp';
-import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
+import { createUser, userRepository, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 
 /** Every queued two-factor mail's code, newest last — what the recipient would type. */
 const mockOutbox: { template: string; data: Record<string, unknown> }[] = [];
@@ -121,6 +121,37 @@ describe('GET /account/2fa', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.methods.map((m: { method: string }) => m.method)).toEqual(['totp']);
+    });
+});
+
+/** Arms the app, then sets the running total at the stop. */
+const stopped = async () => {
+    const session = await verifiedSession();
+    const secret = await armTotp(session);
+    await userRepository.updateMany({ _id: session.user.id }, { $set: { mfaTotalFailures: 100 } });
+    return { session, secret };
+};
+
+describe('an account whose factors are switched off', () => {
+    it('says so on the status, with `factorsOff: true` and never a null', async () => {
+        const { session } = await stopped();
+
+        const response = await api().get('/account/2fa').set('Authorization', session.bearer);
+
+        expect(response.status).toBe(200);
+        expect(response.body.factorsOff).toBe(true);
+    });
+
+    it('answers an app code with the off code in the error contract', async () => {
+        const { session, secret } = await stopped();
+
+        const response = await api()
+            .post('/account/2fa/backup-codes')
+            .set('Authorization', session.bearer)
+            .send({ code: await codeFor(secret, 1) });
+
+        expect(response.status).toBe(422);
+        expect(response.body.errors[0].code).toBe('TWO_FACTOR_FACTORS_OFF');
     });
 });
 
@@ -262,6 +293,28 @@ describe('POST /account/2fa/methods/{method}/send', () => {
 
         expect(response.status).toBe(422);
     });
+
+    it('matches the contract for the pending email enrolment of an account with an app armed', async () => {
+        const session = await verifiedSession();
+        const secret = await armTotp(session);
+        const [proof] = backupCodesOf.get(secret) ?? [];
+        await api()
+            .post('/account/2fa/methods/email/setup')
+            .set('Authorization', session.bearer)
+            .send({ code: proof });
+        await userRepository.updateMany(
+            { _id: session.user.id, 'twoFactorMethods.method': 'email' },
+            { $set: { 'twoFactorMethods.$.codeSentAt': new Date(Date.now() - 60_000) } }
+        );
+
+        const response = await api()
+            .post('/account/2fa/methods/email/send')
+            .set('Authorization', session.bearer)
+            .send();
+
+        expect(response.status).toBe(200);
+        expect(response.body.sentTo).toBe('a***a@example.com');
+    });
 });
 
 describe('POST /account/2fa/methods/{method}/setup with a code', () => {
@@ -273,6 +326,18 @@ describe('POST /account/2fa/methods/{method}/setup with a code', () => {
             .post('/account/2fa/methods/email/setup')
             .set('Authorization', session.bearer)
             .send();
+
+        expect(response.status).toBe(422);
+    });
+
+    it('matches the error contract for an armed email, refused before its code is checked', async () => {
+        const session = await verifiedSession();
+        await armEmail(session);
+
+        const response = await api()
+            .post('/account/2fa/methods/email/setup')
+            .set('Authorization', session.bearer)
+            .send({ code: '000000' });
 
         expect(response.status).toBe(422);
     });

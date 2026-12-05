@@ -165,6 +165,19 @@ describe('POST /account/reauth/methods/email/send', () => {
 });
 
 describe('POST /account/reauth with a mailed code', () => {
+    it('accepts the code typed with a dash in the middle', async () => {
+        const { bearer } = await sessionFor(['google'], false);
+        await api().post('/account/reauth/methods/email/send').set('Authorization', bearer).send();
+        const code = mailedCode();
+
+        const response = await api()
+            .post('/account/reauth')
+            .set('Authorization', bearer)
+            .send({ method: 'email', code: `${code.slice(0, 3)}-${code.slice(3)}` });
+
+        expect(response.status).toBe(200);
+    });
+
     it('re-mints the session claiming only `email`, not what the login proved', async () => {
         const { user, bearer } = await sessionFor(['google'], false);
 

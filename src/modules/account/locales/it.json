@@ -28,14 +28,17 @@
         },
         "two-factor": {
             "setup-not-started": "Avvia la configurazione di questo metodo prima di confermare un codice.",
-            "wrong-code": "Il codice non è corretto. Controllalo e riprova.",
+            "wrong-code": "Quel codice non ha funzionato. Controllalo, oppure usa un altro metodo o un codice di backup.",
             "code-required": "Inserisci un codice da uno dei tuoi metodi attivi, o un codice di backup, per modificare i tuoi secondi fattori.",
             "not-enabled": "L'autenticazione a due fattori non è attiva su questo account.",
             "unknown-method": "Questo metodo di autenticazione a due fattori non è disponibile.",
             "not-delivered": "Questo metodo non invia codici: leggilo dal tuo dispositivo.",
             "email-unverified": "Conferma il tuo indirizzo email prima di usarlo come secondo fattore.",
             "resend-too-soon": "Un codice è stato appena inviato. Attendi prima di richiederne un altro.",
-            "locked": "Troppi codici errati. I controlli in due passaggi su questo account sono sospesi per un po': riprova più tardi.",
+            "locked": "Troppi codici errati. Attendi {{minutes}} minuti, poi riprova.",
+            "factors-off": "L'app di autenticazione e i codici via email sono disattivati dopo troppi codici errati. Usa un codice di backup.",
+            "email-already-armed": "I codici via email sono già attivi su questo account. Rimuovili prima se vuoi configurarli di nuovo.",
+            "setup-expired": "Questa configurazione è scaduta. Ricomincia per ricevere un nuovo codice.",
             "challenge-invalid": "Questo tentativo di accesso è scaduto. Effettua di nuovo l'accesso."
         },
         "sessions": {
@@ -150,9 +153,9 @@
                 "subject": "Il tuo codice di accesso",
                 "meta-title": "Codice di accesso",
                 "greeting": "Ciao, {{name}}!",
-                "intro": "Ecco il codice per completare l'accesso:",
+                "intro": "Ecco il tuo codice a due fattori:",
                 "expiry": "Scade tra {{minutes}} minuti.",
-                "ignore": "Se non stavi effettuando l'accesso, ignora questa email e cambia la password."
+                "ignore": "Se non hai richiesto tu questo codice, ignora questa email e cambia la password."
             },
             "email-change-notice": {
                 "subject": "Il tuo indirizzo email sta per cambiare",
@@ -179,12 +182,21 @@
                 "body-unlinked": "{{provider}} è stato rimosso dal tuo account come modo per accedere.",
                 "advice": "Se non sei stato tu, reimposta la password e poi rimuovi dal tuo profilo ogni metodo di accesso che non riconosci."
             },
+            "two-factor-backup-code-used": {
+                "subject": "È stato usato un codice di backup sul tuo account",
+                "meta-title": "Codice di backup usato",
+                "greeting": "Ciao, {{name}}!",
+                "body-sign-in": "È stato usato un codice di backup per accedere al tuo account. Codici di backup rimasti: {{remaining}}.",
+                "body-recheck": "È stato usato un codice di backup per confermare la tua identità sul tuo account. Codici di backup rimasti: {{remaining}}.",
+                "advice": "Se non sei stato tu, cambia la password ed esci subito da tutti i dispositivi, poi sostituisci i tuoi codici di backup."
+            },
             "two-factor-locked": {
                 "subject": "I controlli in due passaggi sono bloccati",
                 "meta-title": "Verifica in due passaggi bloccata",
                 "greeting": "Ciao, {{name}}!",
                 "body": "Sono stati inseriti troppi codici errati sul tuo account, quindi i controlli dei codici sono sospesi per {{minutes}} minuti.",
-                "advice": "Se non sei stato tu, qualcuno conosce la tua password: cambiala subito. Reimpostare la password toglie anche il blocco."
+                "stopped": "Sono stati inseriti troppi codici errati di fila, quindi l'app di autenticazione e i codici via email sono ora disattivati. Usa un codice di backup per riattivarli.",
+                "advice": "Se non sei stato tu, qualcuno conosce la tua password: cambiala subito. Reimpostare la password pone fine a questa attesa."
             },
             "reauth-code": {
                 "subject": "Il tuo codice di conferma",

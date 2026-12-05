@@ -42,4 +42,31 @@ describe('account reencrypt', () => {
             expect(decryptTotpSecret(secret, String(methodId))).toBe('JBSWY3DPEHPK3PXP');
         });
     });
+
+    it('also moves the secret a replace is waiting to arm, under its own id', async () => {
+        const pendingId = new Types.ObjectId();
+        const user = await createUser({});
+        await userRepository.updateMany(
+            { _id: user.id },
+            {
+                $set: {
+                    pendingAuthenticator: {
+                        _id: pendingId,
+                        secret: encryptTotpSecret('KRSXG5CTMVRXEZLU', String(pendingId)),
+                        startedAt: new Date()
+                    }
+                }
+            }
+        );
+
+        await withEnvironmentOverrides({ NODE_TOTP_ENCRYPTION_KEY: ROTATED_TOTP_KEY }, async () => {
+            const report = await accountModule.reencrypt(false);
+
+            expect(report.rewritten).toBe(1);
+            const stored = await userRepository.findByIdWithCredentials(user.id);
+            const secret = stored?.pendingAuthenticator?.secret ?? '';
+            expect(keyVersionOf(secret)).toBe('v2');
+            expect(decryptTotpSecret(secret, String(pendingId))).toBe('KRSXG5CTMVRXEZLU');
+        });
+    });
 });

@@ -3,13 +3,19 @@
 # Not read at boot. `npm run regenerate` writes `rules.generated.ts` from it. Units are in the
 # key name; there are no expressions in a rules file, so a duration is written out in full.
 twoFactor:
-    # The per-account wrong-code policy. NIST SP 800-63B allows at most 100 misses; ten is what a
-    # person mistyping can plausibly reach.
+    # The per-account wrong-code policy. NIST SP 800-63B 3.2.2 allows at most 100 wrong codes in a
+    # row; ten per window is what a person mistyping can plausibly reach.
     lockout:
         # Wrong codes an account may have reserved against its armed 2FA before it locks.
         maxFailures: 10
-        # How long the lock lasts once `maxFailures` is reached: 15 minutes.
+        # How long the first lock of a run lasts: 15 minutes. Each further lock in the run doubles
+        # it, up to `lockMaxMs`.
         lockMs: 900000
+        # The longest a lock may last: 2 hours.
+        lockMaxMs: 7200000
+        # Wrong codes in a row, over every window, after which the app and emailed codes stop and
+        # only a backup code works. A right code starts the count again; a password reset does not.
+        maxTotalFailures: 100
     # The short numeric codes a delivered method (email, SMS) sends.
     deliveredCodes:
         # Six, the length every authenticator app has taught people to expect.

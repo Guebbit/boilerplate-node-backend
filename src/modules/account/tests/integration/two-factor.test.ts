@@ -24,6 +24,8 @@ import { buildLoginChallenge } from '@modules/account/services/two-factor-challe
 import { DELIVERED_CODE_MAX_ATTEMPTS } from '@modules/account/two-factor';
 import { testCallerContext } from '@tests/callers';
 import { plantToken } from '../factories';
+import { logger } from '@infrastructure/adapters/logger';
+import { authTwoFactorSecretUnreadableTotal } from '@modules/account/metrics';
 
 /**
  * Every mail the app queued, newest last.
@@ -215,24 +217,26 @@ describe('status while an enrollment is pending', () => {
         );
     });
 
-    it('reports a replaced email factor as disarmed too: a replace disarms it before its new code is proved', async () => {
+    it('keeps an armed email armed: a replace is refused before any code is checked', async () => {
         const { bearer } = await authenticateVerified();
         const { backupCodes } = await enrollEmail(bearer);
-        await api()
+
+        const refused = await api()
             .post('/account/2fa/methods/email/setup')
             .set('Authorization', bearer)
             .send({ code: backupCodes[0] });
-
         const response = await api().get('/account/2fa').set('Authorization', bearer).send();
 
-        expect(response.body.enabled).toBe(false);
-        expect(response.body.methods).toEqual([]);
-        expect((response.body.available as { method: string }[]).map((m) => m.method)).toEqual(
-            expect.arrayContaining(['email'])
-        );
+        expect(refused.status).toBe(422);
+        expect(response.body.enabled).toBe(true);
+        expect((response.body.methods as { method: string }[]).map((m) => m.method)).toEqual([
+            'email'
+        ]);
+        // Refused before the code was looked at: the backup code was not spent.
+        expect(response.body.backupCodesRemaining).toBe(10);
     });
 
-    it('reports a replaced device factor as disarmed, since the replace disarms it before its new code is proved', async () => {
+    it('keeps the device factor armed while a replace waits for its confirm', async () => {
         const { bearer } = await authenticateVerified();
         const { backupCodes } = await enrollTotp(bearer);
         await api()
@@ -242,8 +246,10 @@ describe('status while an enrollment is pending', () => {
 
         const response = await api().get('/account/2fa').set('Authorization', bearer).send();
 
-        expect(response.body.enabled).toBe(false);
-        expect(response.body.methods).toEqual([]);
+        expect(response.body.enabled).toBe(true);
+        expect((response.body.methods as { method: string }[]).map((m) => m.method)).toEqual([
+            'totp'
+        ]);
     });
 });
 
@@ -320,7 +326,7 @@ describe('changing factors once one is armed', () => {
         expect(status.body.backupCodesRemaining).toBe(9);
     });
 
-    it('lets an email-only account replace its email with a code sent to it first', async () => {
+    it('lets an email-only account regenerate its backup codes with a code sent to it first', async () => {
         const { bearer } = await authenticateVerified();
         await enrollEmail(bearer);
         mockOutbox.length = 0;
@@ -329,16 +335,16 @@ describe('changing factors once one is armed', () => {
             .post('/account/2fa/methods/email/send')
             .set('Authorization', bearer)
             .send();
-        const proof = mailedCode();
         const response = await api()
-            .post('/account/2fa/methods/email/setup')
+            .post('/account/2fa/backup-codes')
             .set('Authorization', bearer)
-            .send({ code: proof });
+            .send({ code: mailedCode() });
 
         expect(sent.status).toBe(200);
         expect(response.status).toBe(200);
-        // One mail to prove, a second carrying the NEW code.
-        expect(mailsOf('account.two-factor-code')).toHaveLength(2);
+        expect(response.body.backupCodes).toHaveLength(10);
+        // One mail to prove, nothing carrying a new code: an armed email is not replaced.
+        expect(mailsOf('account.two-factor-code')).toHaveLength(1);
     });
 });
 
@@ -1097,23 +1103,6 @@ describe('several factors at once', () => {
          * Proving the email factor to remove the authenticator: any armed factor proves the
          * account, which is what the removal is really guarding.
          */
-        const sent = await api()
-            .post('/account/2fa/methods/email/send')
-            .set('Authorization', bearer)
-            .send();
-        expect(sent.status).toBe(200);
-        const proof = mailedCode();
-        await api()
-            .post('/account/2fa/methods/email/setup')
-            .set('Authorization', bearer)
-            .send({ code: proof });
-        const emailCode = mailedCode();
-        await api()
-            .post('/account/2fa/methods/email/confirm')
-            .set('Authorization', bearer)
-            .send({ code: emailCode });
-        await forgetSessionEpoch(bearer);
-
         const login = await api()
             .post('/account/login')
             .send({ email: 'ada@example.com', password: PLAIN_PASSWORD });
@@ -1280,15 +1269,19 @@ const lockStateOf = (userId: string) =>
     }));
 
 describe('the per-account wrong-code lock', () => {
-    it('locks after 10 wrong codes, refuses the 11th even when it is right, and mails the owner once', async () => {
+    it('answers the tenth wrong code with the lock, refuses the 11th even when it is right, and mails the owner once', async () => {
         const { user, bearer } = await authenticateVerified();
         const { secret } = await enrollTotp(bearer);
         mockOutbox.length = 0;
 
-        for (let attempt = 0; attempt < 10; attempt++) {
+        for (let attempt = 0; attempt < 9; attempt++) {
             const response = await wrongCode(bearer);
             expect(response.status).toBe(422);
         }
+        // The window's last reservation is the one that locks: its miss answers the lock, not a 422.
+        const tenth = await wrongCode(bearer);
+        expect(tenth.status).toBe(429);
+        expect(tenth.body.errors[0].message).toContain('15 minutes');
 
         const refused = await api()
             .post('/account/2fa/methods/totp/setup')
@@ -1351,8 +1344,8 @@ describe('the per-account wrong-code lock', () => {
         const responses = await Promise.all(Array.from({ length: 25 }, () => wrongCode(bearer)));
 
         const statuses = responses.map((response) => response.status);
-        expect(statuses.filter((status) => status === 422)).toHaveLength(10);
-        expect(statuses.filter((status) => status === 429)).toHaveLength(15);
+        expect(statuses.filter((status) => status === 422)).toHaveLength(9);
+        expect(statuses.filter((status) => status === 429)).toHaveLength(16);
         expect(await lockStateOf(user.id)).toMatchObject({ failures: 10 });
     });
 
@@ -1387,7 +1380,7 @@ describe('the per-account wrong-code lock', () => {
 
         expect(response.status).toBe(429);
         expect(response.headers['set-cookie']).toBeUndefined();
-        // The lock was planted 60 s ahead, so the wait is what is left of it, not the full 900 s.
+        // The lock was planted 60 s ahead, so the wait is what is left of it, not the full length.
         const wait = Number(response.headers['retry-after']);
         expect(wait).toBeGreaterThanOrEqual(58);
         expect(wait).toBeLessThanOrEqual(60);
@@ -1428,5 +1421,546 @@ describe('the per-account wrong-code lock', () => {
 
         expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
         expect(responses.filter((response) => response.status >= 500)).toEqual([]);
+    });
+});
+
+/** The account's running total of wrong codes, read straight from the database. */
+const totalOf = (userId: string) =>
+    userRepository.findByIdWithCredentials(userId).then((stored) => stored?.mfaTotalFailures ?? 0);
+
+/** One login, both steps, with the code typed as given. */
+const loginWith = async (email: string, code: string) => {
+    const login = await startLogin(email);
+    return api().post('/account/login/2fa').send({ challenge: login.body.challenge, code });
+};
+
+/** Sets fields on one method entry of an account, straight in the database. */
+const patchEntry = (userId: string, method: string, fields: Record<string, unknown>) =>
+    userRepository.updateMany(
+        { _id: userId, 'twoFactorMethods.method': method },
+        {
+            $set: Object.fromEntries(
+                Object.entries(fields).map(([field, value]) => [
+                    `twoFactorMethods.$.${field}`,
+                    value
+                ])
+            )
+        }
+    );
+
+/** The account as stored, credentials and the pending replace included. */
+const storedOf = (userId: string) => userRepository.findByIdWithCredentials(userId);
+
+/** The status a login with this code answers. */
+const loginStatus = (email: string, code: string) =>
+    loginWith(email, code).then((response) => response.status);
+
+/** The pending authenticator secret an account holds, if a replace is waiting. */
+const pendingOf = (userId: string) =>
+    storedOf(userId).then((stored) => stored?.pendingAuthenticator);
+
+/** When the account became armed, if it is. */
+const enabledAtOf = (userId: string) =>
+    storedOf(userId).then((stored) => stored?.twoFactorEnabledAt);
+
+/** Starts a replace of the authenticator app, proven with a backup code; answers the new secret. */
+const startReplace = async (bearer: string, backupCode: string) => {
+    const response = await api()
+        .post('/account/2fa/methods/totp/setup')
+        .set('Authorization', bearer)
+        .send({ code: backupCode });
+    return { status: response.status, secret: (response.body as { secret: string }).secret };
+};
+
+describe('replacing the authenticator app', () => {
+    it('keeps the old app signing in until the new one is confirmed', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { secret, backupCodes } = await enrollTotp(bearer);
+
+        const next = await startReplace(bearer, backupCodes[0]);
+        const signIn = await loginWith(user.email, await codeFor(secret, 1));
+
+        expect(next.status).toBe(200);
+        expect(next.secret).not.toBe(secret);
+        expect(signIn.status).toBe(200);
+    });
+
+    it('swaps the new app in on its confirm: the new secret signs in, the old one no longer does', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { secret, backupCodes } = await enrollTotp(bearer);
+        const next = await startReplace(bearer, backupCodes[0]);
+
+        const confirm = await api()
+            .post('/account/2fa/methods/totp/confirm')
+            .set('Authorization', bearer)
+            .send({ code: await codeFor(next.secret, 0) });
+
+        expect(confirm.status).toBe(200);
+        // The account still held codes (nine, one was spent): none are minted again.
+        expect(confirm.body.backupCodes).toBeUndefined();
+        // The swap ended every other session: the epoch moved.
+        const stored = await storedOf(user.id);
+        expect(stored?.pendingAuthenticator).toBeUndefined();
+        expect(stored?.tokensValidAfter).toEqual(expect.any(Date));
+        await forgetSessionEpoch(bearer);
+        expect(await loginStatus(user.email, await codeFor(secret, 1))).toBe(422);
+        expect(await loginStatus(user.email, await codeFor(next.secret, 1))).toBe(200);
+    });
+
+    it('refuses a wrong code at the confirm and leaves the old app armed', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { secret, backupCodes } = await enrollTotp(bearer);
+        await startReplace(bearer, backupCodes[0]);
+
+        const confirm = await api()
+            .post('/account/2fa/methods/totp/confirm')
+            .set('Authorization', bearer)
+            .send({ code: '000000' });
+
+        expect(confirm.status).toBe(422);
+        expect(await loginStatus(user.email, await codeFor(secret, 1))).toBe(200);
+    });
+
+    it('confirms a new secret that is just under ten minutes old', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { backupCodes } = await enrollTotp(bearer);
+        const next = await startReplace(bearer, backupCodes[0]);
+        await userRepository.updateMany(
+            { _id: user.id },
+            {
+                $set: {
+                    'pendingAuthenticator.startedAt': new Date(Date.now() - 9 * 60_000 - 50_000)
+                }
+            }
+        );
+
+        const confirm = await api()
+            .post('/account/2fa/methods/totp/confirm')
+            .set('Authorization', bearer)
+            .send({ code: await codeFor(next.secret, 0) });
+
+        expect(confirm.status).toBe(200);
+    });
+
+    it('answers "start again" and arms nothing when the app is removed between the check and the swap', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { backupCodes } = await enrollTotp(bearer);
+        const next = await startReplace(bearer, backupCodes[0]);
+        const swap = userRepository.swapAuthenticator.bind(userRepository);
+        // The removal lands after the confirm read the account, before its swap is written.
+        jest.spyOn(userRepository, 'swapAuthenticator').mockImplementationOnce((...args) =>
+            userRepository
+                .updateMany({ _id: user.id }, { $pull: { twoFactorMethods: { method: 'totp' } } })
+                .then(() => swap(...args))
+        );
+
+        const confirm = await api()
+            .post('/account/2fa/methods/totp/confirm')
+            .set('Authorization', bearer)
+            .send({ code: await codeFor(next.secret, 0) });
+
+        expect(confirm.status).toBe(422);
+        const stored = await storedOf(user.id);
+        expect(stored?.twoFactorMethods.some((entry) => entry.method === 'totp')).toBe(false);
+    });
+
+    it('refuses a confirm once the new secret is ten minutes old', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { backupCodes } = await enrollTotp(bearer);
+        const next = await startReplace(bearer, backupCodes[0]);
+        await userRepository.updateMany(
+            { _id: user.id },
+            { $set: { 'pendingAuthenticator.startedAt': new Date(Date.now() - 11 * 60_000) } }
+        );
+
+        const confirm = await api()
+            .post('/account/2fa/methods/totp/confirm')
+            .set('Authorization', bearer)
+            .send({ code: await codeFor(next.secret, 0) });
+
+        expect(confirm.status).toBe(422);
+    });
+
+    it('refuses a confirm when the account ended its sessions after the replace started', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { backupCodes } = await enrollTotp(bearer);
+        const next = await startReplace(bearer, backupCodes[0]);
+        await userRepository.updateMany(
+            { _id: user.id },
+            {
+                $set: {
+                    'pendingAuthenticator.startedAt': new Date(Date.now() - 5 * 60_000),
+                    tokensValidAfter: new Date(Date.now() - 60_000)
+                }
+            }
+        );
+
+        const confirm = await api()
+            .post('/account/2fa/methods/totp/confirm')
+            .set('Authorization', bearer)
+            .send({ code: await codeFor(next.secret, 0) });
+
+        expect(confirm.status).toBe(422);
+    });
+
+    it('drops the waiting secret when the app is removed', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { backupCodes } = await enrollTotp(bearer);
+        await enrollEmail(bearer, backupCodes[0]);
+        await startReplace(bearer, backupCodes[1]);
+
+        const removal = await api()
+            .post('/account/2fa/methods/totp/remove')
+            .set('Authorization', bearer)
+            .send({ code: backupCodes[2] });
+
+        expect(removal.status).toBe(200);
+        expect(await pendingOf(user.id)).toBeUndefined();
+    });
+
+    it('drops the waiting secret when 2FA is turned off', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { backupCodes } = await enrollTotp(bearer);
+        await startReplace(bearer, backupCodes[0]);
+
+        const disabled = await api()
+            .post('/account/2fa/disable')
+            .set('Authorization', bearer)
+            .send({ code: backupCodes[1] });
+
+        expect(disabled.status).toBe(200);
+        expect(await pendingOf(user.id)).toBeUndefined();
+    });
+});
+
+/** An account with the app and the email factor armed, then the app's stored secret ruined. */
+const withRuinedApp = async () => {
+    const { user, bearer } = await authenticateVerified();
+    const { backupCodes } = await enrollTotp(bearer);
+    await enrollEmail(bearer, backupCodes[0]);
+    await patchEntry(user.id, 'totp', { secret: 'v1:not-a-secret-anyone-can-open' });
+    return { user, bearer, backupCodes };
+};
+
+/** The challenge's email code: send it, read it from the outbox. */
+const emailChallengeCode = async (email: string) => {
+    const login = await startLogin(email);
+    await api()
+        .post('/account/login/2fa/send')
+        .send({ challenge: login.body.challenge, method: 'email' });
+    return { challenge: login.body.challenge as string, code: mailedCode() };
+};
+
+/** How many unreadable app secrets the process has counted so far. */
+const unreadableCount = () =>
+    authTwoFactorSecretUnreadableTotal.get().then(({ values }) => values[0]?.value ?? 0);
+
+describe('an authenticator-app secret the server cannot read', () => {
+    it('lets the email code and a backup code still sign in, counts it, and names the account in the log', async () => {
+        const { user, backupCodes } = await withRuinedApp();
+        const errors = jest.spyOn(logger, 'error').mockImplementation(() => logger);
+        const before = await unreadableCount();
+
+        const byEmail = await emailChallengeCode(user.email);
+        const emailed = await api().post('/account/login/2fa').send(byEmail);
+        const backedUp = await loginWith(user.email, backupCodes[3]);
+
+        expect(emailed.status).toBe(200);
+        expect(backedUp.status).toBe(200);
+        expect((await unreadableCount()) - before).toBe(2);
+        expect(errors).toHaveBeenCalledWith(expect.objectContaining({ userId: user.id }));
+        errors.mockRestore();
+    });
+
+    it('does not count a code that compared nothing in the running total, nor mail a lock for it', async () => {
+        const { user } = await withRuinedApp();
+        // Email armed too, but no code in flight: every typed code compares nothing.
+        const errors = jest.spyOn(logger, 'error').mockImplementation(() => logger);
+        mockOutbox.length = 0;
+
+        for (let attempt = 0; attempt < 9; attempt++)
+            expect(await loginStatus(user.email, '123456')).toBe(422);
+        const tenth = await loginWith(user.email, '123456');
+
+        // The window locked (the reservation is the guard), but nothing was guessed against.
+        expect(tenth.status).toBe(429);
+        expect(await totalOf(user.id)).toBe(0);
+        expect(mailsOf('account.two-factor-locked')).toEqual([]);
+        errors.mockRestore();
+    });
+
+    it('still errors at the enrolment confirm of a fresh secret: the person is setting it up', async () => {
+        const { user, bearer } = await authenticateVerified();
+        await api().post('/account/2fa/methods/totp/setup').set('Authorization', bearer).send();
+        await patchEntry(user.id, 'totp', { secret: 'v1:not-a-secret-anyone-can-open' });
+
+        const confirm = await api()
+            .post('/account/2fa/methods/totp/confirm')
+            .set('Authorization', bearer)
+            .send({ code: '123456' });
+
+        expect(confirm.status).toBeGreaterThanOrEqual(500);
+    });
+});
+
+/** An account with the app armed and an email enrolment started, proven with a backup code. */
+const withPendingEmail = async () => {
+    const { user, bearer } = await authenticateVerified();
+    const { backupCodes } = await enrollTotp(bearer);
+    await api()
+        .post('/account/2fa/methods/email/setup')
+        .set('Authorization', bearer)
+        .send({ code: backupCodes[0] });
+    return { user, bearer };
+};
+
+/** The status of asking the signed-in account's email factor for a code. */
+const sendStatus = (bearer: string) => send(bearer).then((response) => response.status);
+
+/** Asks the signed-in account's email factor for a code. */
+const send = (bearer: string) =>
+    api().post('/account/2fa/methods/email/send').set('Authorization', bearer).send();
+
+describe('resending the code of a pending email enrolment', () => {
+    it('sends a new code through /send while the first is live, and the new code confirms', async () => {
+        const { user, bearer } = await withPendingEmail();
+        await patchEntry(user.id, 'email', { codeSentAt: new Date(Date.now() - 60_000) });
+        mockOutbox.length = 0;
+
+        const resent = await send(bearer);
+        const confirm = await api()
+            .post('/account/2fa/methods/email/confirm')
+            .set('Authorization', bearer)
+            .send({ code: mailedCode() });
+
+        expect(resent.status).toBe(200);
+        expect(mailsOf('account.two-factor-code')).toHaveLength(1);
+        expect(confirm.status).toBe(200);
+    });
+
+    it('keeps the cooldown: a second send right away is refused', async () => {
+        const { bearer } = await withPendingEmail();
+
+        expect(await sendStatus(bearer)).toBe(429);
+    });
+
+    it('answers "start again" for a code that expired', async () => {
+        const { user, bearer } = await withPendingEmail();
+        await patchEntry(user.id, 'email', {
+            codeSentAt: new Date(Date.now() - 3_600_000),
+            codeExpiresAt: new Date(Date.now() - 1000)
+        });
+        mockOutbox.length = 0;
+
+        const resent = await send(bearer);
+
+        expect(resent.status).toBe(422);
+        expect(resent.body.errors[0].message).toContain('Start again');
+        expect(mailsOf('account.two-factor-code')).toEqual([]);
+    });
+
+    it('answers "start again" for a code whose attempts are spent', async () => {
+        const { user, bearer } = await withPendingEmail();
+        await patchEntry(user.id, 'email', {
+            codeSentAt: new Date(Date.now() - 60_000),
+            codeAttempts: DELIVERED_CODE_MAX_ATTEMPTS
+        });
+
+        expect(await sendStatus(bearer)).toBe(422);
+    });
+});
+
+describe('the running total of wrong codes', () => {
+    it('doubles the lock with every lock of the run, up to two hours', async () => {
+        const { user, bearer } = await authenticateVerified();
+        await enrollTotp(bearer);
+
+        for (const [total, minutes] of [
+            [19, 30],
+            [29, 60],
+            [49, 120]
+        ] as const) {
+            await userRepository.updateMany(
+                { _id: user.id },
+                {
+                    $set: { mfaFailures: 9, mfaTotalFailures: total },
+                    $unset: { mfaLockedUntil: '' }
+                }
+            );
+
+            const locked = await wrongCode(bearer);
+            const { lockedUntil } = await lockStateOf(user.id);
+
+            expect(locked.status).toBe(429);
+            expect(((lockedUntil?.getTime() ?? 0) - Date.now()) / 60_000).toBeCloseTo(minutes, 0);
+        }
+    });
+
+    it('counts a wrong code that compared a readable app, and a right code clears the total', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { secret } = await enrollTotp(bearer);
+
+        await wrongCode(bearer);
+        await wrongCode(bearer);
+        expect(await totalOf(user.id)).toBe(2);
+
+        await api()
+            .post('/account/2fa/methods/totp/setup')
+            .set('Authorization', bearer)
+            .send({ code: await codeFor(secret, 1) });
+        expect(await totalOf(user.id)).toBe(0);
+    });
+
+    it('stops the app and emailed codes at 100: only a backup code works, and it starts the count over', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { secret, backupCodes } = await enrollTotp(bearer);
+        await userRepository.updateMany({ _id: user.id }, { $set: { mfaTotalFailures: 100 } });
+
+        const appCode = await loginWith(user.email, await codeFor(secret, 1));
+
+        expect(appCode.status).toBe(422);
+        expect(appCode.body.errors[0].message).toContain('backup code');
+        expect(appCode.body.errors[0].code).toBe('TWO_FACTOR_FACTORS_OFF');
+        // The factor is skipped, never removed: it is still armed.
+        expect(await enabledAtOf(user.id)).toEqual(expect.any(Date));
+
+        const backedUp = await loginWith(user.email, backupCodes[0]);
+        expect(backedUp.status).toBe(200);
+        expect(await totalOf(user.id)).toBe(0);
+        expect(await loginStatus(user.email, await codeFor(secret, 1))).toBe(200);
+    });
+
+    it('stops emailed codes at 100 too', async () => {
+        const { user, bearer } = await authenticateVerified();
+        await enrollEmail(bearer);
+        await userRepository.updateMany({ _id: user.id }, { $set: { mfaTotalFailures: 100 } });
+        const login = await startLogin(user.email);
+        await api()
+            .post('/account/login/2fa/send')
+            .send({ challenge: login.body.challenge, method: 'email' });
+
+        const response = await api()
+            .post('/account/login/2fa')
+            .send({ challenge: login.body.challenge, code: mailedCode() });
+
+        expect(response.status).toBe(422);
+    });
+
+    it('is ended for the wait but not the count by a completed password reset', async () => {
+        const { user, bearer } = await authenticateVerified();
+        await enrollTotp(bearer);
+        await userRepository.updateMany(
+            { _id: user.id },
+            {
+                $set: {
+                    mfaFailures: 10,
+                    mfaTotalFailures: 100,
+                    mfaLockedUntil: new Date(Date.now() + 60_000)
+                }
+            }
+        );
+        await plantToken(user.id, 'password', 'reset-keeps-the-total', { ttlMs: 60 * 60 * 1000 });
+
+        const response = await api().post('/account/password/reset/confirm').send({
+            token: 'reset-keeps-the-total',
+            password: REPLACEMENT_PASSWORD,
+            passwordConfirm: REPLACEMENT_PASSWORD,
+            termsAccepted: true
+        });
+
+        expect(response.status).toBe(204);
+        expect(await lockStateOf(user.id)).toEqual({ failures: 0, lockedUntil: undefined });
+        expect(await totalOf(user.id)).toBe(100);
+    });
+});
+
+describe('the tenth code of a window', () => {
+    it('still passes when it is right, and hands the reservation back', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { secret } = await enrollTotp(bearer);
+        await userRepository.updateMany({ _id: user.id }, { $set: { mfaFailures: 9 } });
+
+        const response = await api()
+            .post('/account/2fa/methods/totp/setup')
+            .set('Authorization', bearer)
+            .send({ code: await codeFor(secret, 1) });
+
+        expect(response.status).toBe(200);
+        expect(await lockStateOf(user.id)).toEqual({ failures: 0, lockedUntil: undefined });
+    });
+
+    it('saves the attempt a wrong emailed code spent, even though the miss answers the lock', async () => {
+        const { user, bearer } = await authenticateVerified();
+        await enrollEmail(bearer);
+        const login = await startLogin(user.email);
+        await api()
+            .post('/account/login/2fa/send')
+            .send({ challenge: login.body.challenge, method: 'email' });
+        await userRepository.updateMany({ _id: user.id }, { $set: { mfaFailures: 9 } });
+
+        const response = await api()
+            .post('/account/login/2fa')
+            .send({ challenge: login.body.challenge, code: '000000' });
+
+        expect(response.status).toBe(429);
+        const stored = await storedOf(user.id);
+        const email = stored?.twoFactorMethods.find((entry) => entry.method === 'email');
+        expect(email?.codeAttempts).toBe(1);
+    });
+});
+
+describe('a typed code with spaces, dashes or capitals', () => {
+    it('signs in at the login challenge with a backup code typed in capitals with a space', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { backupCodes } = await enrollTotp(bearer);
+        const typed = `${backupCodes[0].slice(0, 5)} ${backupCodes[0].slice(5)}`.toUpperCase();
+
+        expect(await loginStatus(user.email, typed)).toBe(200);
+    });
+
+    it('arms an emailed code typed with a space at the confirm', async () => {
+        const { bearer } = await authenticateVerified();
+        await api().post('/account/2fa/methods/email/setup').set('Authorization', bearer).send();
+        const code = mailedCode();
+
+        const confirm = await api()
+            .post('/account/2fa/methods/email/confirm')
+            .set('Authorization', bearer)
+            .send({ code: `${code.slice(0, 3)} ${code.slice(3)}` });
+
+        expect(confirm.status).toBe(200);
+    });
+
+    it('proves an app code typed with a dash at the re-check', async () => {
+        const { bearer } = await authenticateVerified();
+        const { secret } = await enrollTotp(bearer);
+        const code = await codeFor(secret, 1);
+
+        const response = await api()
+            .post('/account/reauth')
+            .set('Authorization', bearer)
+            .send({
+                method: 'password',
+                password: PLAIN_PASSWORD,
+                otp: `${code.slice(0, 3)}-${code.slice(3)}`
+            });
+
+        expect(response.status).toBe(200);
+    });
+});
+
+describe('the status of an account whose factors are off', () => {
+    it('says so only at the stop, and never as null', async () => {
+        const { user, bearer } = await authenticateVerified();
+        await enrollTotp(bearer);
+
+        const before = await api().get('/account/2fa').set('Authorization', bearer).send();
+        await userRepository.updateMany({ _id: user.id }, { $set: { mfaTotalFailures: 100 } });
+        const after = await api().get('/account/2fa').set('Authorization', bearer).send();
+
+        expect(before.body).not.toHaveProperty('factorsOff');
+        expect(after.body.factorsOff).toBe(true);
+        // The factors are skipped, not removed: the status still lists them.
+        expect(after.body.enabled).toBe(true);
     });
 });

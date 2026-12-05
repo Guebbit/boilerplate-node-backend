@@ -362,13 +362,15 @@ router.post('/2fa/disable', isAuth, requireFreshAuth('critical'), post2faDisable
 
 /**
  * POST /account/2fa/methods/:method/setup — start (or restart) one method's enrollment. Critical
- * tier: a restart disarms a factor that was already working.
+ * tier, and a code once any factor is armed. A restart of an armed authenticator app leaves it
+ * armed: the new secret waits beside it until `/confirm` swaps them. An armed email answers 422.
  */
 router.post('/2fa/methods/:method/setup', isAuth, requireFreshAuth('critical'), post2faSetup);
 
 /**
  * POST /account/2fa/methods/:method/send — mail a signed-in caller a code for an ARMED delivered
- * method, so an email-only account can prove itself before changing its factors. Critical tier,
+ * method, so an email-only account can prove itself before changing its factors, or a fresh code
+ * for a PENDING email enrolment (the resend). Critical tier,
  * like the calls it serves, and its own per-account delivery budget (mail is what it spends).
  */
 router.post(

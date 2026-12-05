@@ -310,6 +310,17 @@ groups:
                 summary: 'Someone failed to disable two-factor authentication'
                 description: 'auth_two_factor_disable_total{status="failure"} increased in the last 15 minutes.'
 
+          # An authenticator-app secret the server cannot decrypt (a key lost or swapped): the person's
+          # app codes are refused while their other factors still work. A rate above zero is the alert.
+          - alert: TwoFactorSecretUnreadable
+            expr: sum(increase(auth_two_factor_secret_unreadable_total[15m])) > 0
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'An authenticator-app secret could not be decrypted'
+                description: 'auth_two_factor_secret_unreadable_total increased in the last 15 minutes: a TOTP key may be missing or swapped.'
+
           # The audit trail missed an entry the log still carries. The sink fails open on purpose,
           # so this counter is the only thing that says the queryable trail has a hole.
           - alert: AuditSinkFailing

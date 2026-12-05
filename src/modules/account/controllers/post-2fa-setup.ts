@@ -15,8 +15,9 @@ import { twoFactorService } from '../services';
 /**
  * POST /account/2fa/methods/{method}/setup — starts (or restarts) enrollment of one method.
  * Requires fresh critical auth (the route guard), and — once any factor is armed — a code from one
- * of them: a restart disarms a factor that was already working, which is exactly what an attacker
- * holding a stolen session would reach for.
+ * of them: setup is where an attacker holding a stolen session would plant a secret of their own.
+ * A restart of an armed authenticator app keeps the old one armed until the confirm swaps them; an
+ * armed email answers 422.
  */
 export const post2faSetup = (request: Request<{ method: string }>, response: Response) => {
     const { id } = request.authContext!;

@@ -29,6 +29,12 @@ const liveAndDeleted = async () => {
     });
 };
 
+/** The lock a reservation set, in minutes from now. */
+const lockMinutes = (id: string) =>
+    Users.findById(id)
+        .lean()
+        .then((stored) => ((stored?.mfaLockedUntil?.getTime() ?? 0) - Date.now()) / 60_000);
+
 describe('userRepository', () => {
     describe('create', () => {
         it('inserts a new user and returns the Mongoose document', async () => {
@@ -287,6 +293,96 @@ describe('userRepository', () => {
                     thumbnailUrl: '/images/thumbs/v1/stale.webp'
                 })
             ).resolves.toBe(false);
+        });
+    });
+
+    describe('reserveMfaAttempt', () => {
+        const POLICY = { maxFailures: 10, lockMs: 15 * 60_000, lockMaxMs: 120 * 60_000 };
+
+        it.each([
+            [0, 15],
+            [9, 15],
+            [19, 30],
+            [29, 60],
+            [39, 120],
+            [500, 120]
+        ])('sets the lock from a running total of %i to %i minutes', async (total, minutes) => {
+            const { id } = await createUser();
+            await Users.updateOne({ _id: id }, { mfaFailures: 9, mfaTotalFailures: total });
+
+            const reservation = await userRepository.reserveMfaAttempt(id, POLICY);
+
+            expect(reservation).toEqual({ reserved: true, lockedNow: true });
+            expect(await lockMinutes(id)).toBeCloseTo(minutes, 0);
+        });
+
+        it('lets two parallel reservations at the edge agree: one locks, the lock has one length', async () => {
+            const { id } = await createUser();
+            await Users.updateOne({ _id: id }, { mfaFailures: 8, mfaTotalFailures: 19 });
+
+            const answers = await Promise.all([
+                userRepository.reserveMfaAttempt(id, POLICY),
+                userRepository.reserveMfaAttempt(id, POLICY)
+            ]);
+
+            expect(answers.filter(({ lockedNow }) => lockedNow)).toHaveLength(1);
+            expect(await lockMinutes(id)).toBeCloseTo(30, 0);
+        });
+
+        it('keeps the running total across a window that restarts after an expired lock', async () => {
+            const { id } = await createUser();
+            await Users.updateOne(
+                { _id: id },
+                {
+                    mfaFailures: 10,
+                    mfaTotalFailures: 12,
+                    mfaLockedUntil: new Date(Date.now() - 1000)
+                }
+            );
+
+            await userRepository.reserveMfaAttempt(id, POLICY);
+
+            const stored = await Users.findById(id).lean();
+            expect(stored?.mfaFailures).toBe(1);
+            expect(stored?.mfaTotalFailures).toBe(12);
+        });
+    });
+
+    describe('countFactorMiss and resetMfaAttempts', () => {
+        it('counts one miss at a time and answers the total', async () => {
+            const { id } = await createUser();
+
+            expect(await userRepository.countFactorMiss(id)).toBe(1);
+            expect(await userRepository.countFactorMiss(id)).toBe(2);
+        });
+
+        it('clears the window, the lock and the total together', async () => {
+            const { id } = await createUser();
+            await Users.updateOne(
+                { _id: id },
+                {
+                    mfaFailures: 4,
+                    mfaTotalFailures: 77,
+                    mfaLockedUntil: new Date(Date.now() + 60_000)
+                }
+            );
+
+            await userRepository.resetMfaAttempts(id);
+
+            const stored = await Users.findById(id).lean();
+            expect(stored?.mfaFailures).toBe(0);
+            expect(stored?.mfaTotalFailures).toBe(0);
+            expect(stored?.mfaLockedUntil).toBeUndefined();
+        });
+
+        it('writes when only the total is above zero', async () => {
+            const { id } = await createUser();
+            await Users.updateOne({ _id: id }, { mfaTotalFailures: 3 });
+
+            await userRepository.resetMfaAttempts(id);
+
+            const stored = await Users.findById(id).lean();
+            expect(stored?.mfaTotalFailures).toBe(0);
         });
     });
 });

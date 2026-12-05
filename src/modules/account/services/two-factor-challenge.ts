@@ -21,7 +21,13 @@ import type { MfaChallenge, TwoFactorDelivery } from '@types';
 import { accountAuditActions } from '../audit';
 import { issueToken, findLiveTokenEntry, findLiveToken, spendThen } from './tokens';
 import { MFA_CHALLENGE_TOKEN_TYPE } from '../token-types';
-import { armedEntries, audited, deliverArmedCode, summarize } from './two-factor-outcomes';
+import {
+    armedEntries,
+    audited,
+    deliverArmedCode,
+    notifyBackupCodeUsed,
+    summarize
+} from './two-factor-outcomes';
 import { verifyArmedFactor, settleVerdict } from './two-factor-lockout';
 import { MINUTE_MS } from '@domain-primitives/time';
 
@@ -107,6 +113,8 @@ export const sendLoginCode = (
 export interface VerifiedChallenge {
     user: UserDocument;
     amr: readonly string[];
+    /** Whether the code that passed the challenge was a backup code: the login row says so. */
+    byBackupCode: boolean;
 }
 
 /**
@@ -116,11 +124,15 @@ export interface VerifiedChallenge {
  * @param user - the account the challenge names
  * @param amr - how the challenge's first factor was proven
  * @param challenge - the challenge token to spend
+ * @param byBackupCode - whether a backup code passed it, which the owner is told about
+ * @param context - the caller, whose locale is the fallback for that notice
  */
 const redeemChallenge = (
     user: UserDocument,
     amr: VerifiedChallenge['amr'],
-    challenge: string
+    challenge: string,
+    byBackupCode: boolean,
+    context: CallerContext
 ): Promise<ResponseSuccess<VerifiedChallenge> | ResponseReject> =>
     /**
      * No action of its own to commit with the spend: the second factor was already proven and
@@ -129,9 +141,10 @@ const redeemChallenge = (
     spendThen(MFA_CHALLENGE_TOKEN_TYPE, challenge, () => Promise.resolve(true)).then(
         (spentByThisRequest) =>
             spentByThisRequest
-                ? accountUserService
-                      .persistTwoFactorMethods(user)
-                      .then((saved) => generateSuccess({ user: saved, amr }))
+                ? accountUserService.persistTwoFactorMethods(user).then((saved) => {
+                      if (byBackupCode) notifyBackupCodeUsed(saved, context, 'sign-in');
+                      return generateSuccess({ user: saved, amr, byBackupCode });
+                  })
                 : generateReject(401, [t('account.two-factor.challenge-invalid')])
     );
 
@@ -161,7 +174,9 @@ export const verifyLoginChallenge = (
             const { amr } = entry;
 
             return verifyArmedFactor(user, code, context).then((verdict) =>
-                settleVerdict(verdict, user, () => redeemChallenge(user, amr, challenge))
+                settleVerdict(verdict, user, (byBackupCode) =>
+                    redeemChallenge(user, amr, challenge, byBackupCode, context)
+                )
             );
         })
         .catch((error: unknown) => rejectDatabaseEnvelope('auth', error));
