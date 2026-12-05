@@ -19,8 +19,12 @@ export const rulesSchema = z.strictObject({
         lockout: z.strictObject({
             /** Wrong codes before the account locks. */
             maxFailures: count,
-            /** How long the lock lasts, in milliseconds. */
-            lockMs: count
+            /** How long the first lock of a run lasts, in milliseconds; each further one doubles it. */
+            lockMs: count,
+            /** The longest a lock may last, in milliseconds. */
+            lockMaxMs: count,
+            /** Wrong codes in a row after which only a backup code works. */
+            maxTotalFailures: count
         }),
         deliveredCodes: z.strictObject({
             /** Digits in a delivered code. */

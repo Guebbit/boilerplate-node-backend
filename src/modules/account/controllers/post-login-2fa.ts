@@ -23,6 +23,7 @@ import { parseBody, refused } from '@infrastructure/http/controller';
 import { callerContextOf } from '@infrastructure/http/request';
 import { readMfaChallengeCookie, destroyMfaChallengeCookie } from '../oauth/mfa-redirect';
 import { AMR, withProofs } from '../domain/session-proof';
+import { BACKUP_CODE_FACTOR } from '../audit';
 
 /**
  * POST /account/login/2fa — the answer to the `{ mfaRequired: true, challenge }` response from
@@ -63,7 +64,7 @@ export const postLoginTwoFactor = (
                 return;
             }
 
-            const { user, amr } = result.data;
+            const { user, amr, byBackupCode } = result.data;
             const userId = user._id.toString();
 
             /**
@@ -85,7 +86,12 @@ export const postLoginTwoFactor = (
                 provedAt,
                 transport
             }).then((issued) =>
-                recordLoginSuccess(request, userId)
+                // `factor`, not `backupCode`: the audit scrubber redacts any key containing "backupcode".
+                recordLoginSuccess(
+                    request,
+                    userId,
+                    byBackupCode ? { factor: BACKUP_CODE_FACTOR } : undefined
+                )
                     .then(() => withAccountView(issued, userId, { amr: proofs, provedAt }))
                     .then((body) => {
                         authTwoFactorChallengeTotal.inc({ status: 'success' });

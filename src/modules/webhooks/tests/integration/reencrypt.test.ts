@@ -1,7 +1,7 @@
 /**
  * @module
  * The manifest's `reencrypt` walk: after a webhook-secret key rotation, a ring secret still
- * stamped `v1` moves to `v2` and still decrypts under its entry id. Read back raw, below the
+ * stamped with the old key's label moves to the new key's and still decrypts under its entry id. Read back raw, below the
  * repository's own decrypt, to see the stamped version.
  */
 
@@ -10,7 +10,7 @@ import { callerAs } from '@tests/callers';
 import { asSuccess } from '@tests/response';
 import { withEnvironmentOverrides } from '@tests/environment';
 import { createUser } from '@modules/users/tests/factories';
-import { keyVersionOf } from '@infrastructure/security/versioned-secret';
+import { keyVersionOf, parseVersionedKeyRing } from '@infrastructure/security/versioned-secret';
 import webhooksModule from '../../module';
 import { webhookSubscriptionModel } from '../../model';
 import { create as createSubscription } from '../../services/subscriptions';
@@ -18,11 +18,14 @@ import { decryptRingSecret } from '../../secrets';
 
 setupTestDb();
 
-/** A deployment mid-rotation: a new `v2` key in front, the worker's bare (`v1`) test key behind. */
-const ROTATED_WEBHOOK_KEY = 'v2:new-webhook-key-material,v1:test-webhook-secret-encryption-key';
+/** A deployment mid-rotation: a new key in front, the worker's own test key behind. */
+const ROTATED_WEBHOOK_KEY = 'new-webhook-key-material,test-webhook-secret-encryption-key';
+
+/** The label the ring gives the new key. */
+const [NEW_KEY] = parseVersionedKeyRing(ROTATED_WEBHOOK_KEY);
 
 describe('webhooks reencrypt', () => {
-    it('moves a ring secret to v2 and it still decrypts under its entry id', async () => {
+    it('moves a ring secret to the new key and it still decrypts under its entry id', async () => {
         await createUser();
         // A `*` stream needs every event's read rule, so only an admin gets one.
         asSuccess(
@@ -40,7 +43,7 @@ describe('webhooks reencrypt', () => {
                 expect(report.rewritten).toBe(1);
                 const raw = await webhookSubscriptionModel.collection.findOne({});
                 const entry = raw?.secrets[0] as { id: string; ciphertext: string };
-                expect(keyVersionOf(entry.ciphertext)).toBe('v2');
+                expect(keyVersionOf(entry.ciphertext)).toBe(NEW_KEY.version);
                 expect(decryptRingSecret(entry.ciphertext, entry.id)).toMatch(/^whsec_/);
             }
         );

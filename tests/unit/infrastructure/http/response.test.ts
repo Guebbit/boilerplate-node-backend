@@ -25,6 +25,7 @@ import {
     successResponse,
     createdResponse,
     noContentResponse,
+    acceptedResponse,
     rejectResponse
 } from '@infrastructure/http/response';
 import { makeResponseStub } from '@tests/express';
@@ -413,6 +414,22 @@ describe('noContentResponse', () => {
         expect(response.status).toHaveBeenCalledWith(204);
         expect(end).toHaveBeenCalledTimes(1);
         expect(response.json).not.toHaveBeenCalled();
+    });
+});
+
+describe('acceptedResponse', () => {
+    it('answers 202 and ends without a body or a content type', () => {
+        const response = makeResponseStub();
+        const end = jest.fn();
+        Object.assign(response, { end });
+        jest.mocked(response.status).mockReturnValue(response);
+
+        acceptedResponse(response);
+
+        expect(response.status).toHaveBeenCalledWith(202);
+        expect(end).toHaveBeenCalledTimes(1);
+        expect(response.json).not.toHaveBeenCalled();
+        expect(response.setHeader).not.toHaveBeenCalled();
     });
 });
 

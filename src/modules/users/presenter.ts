@@ -9,7 +9,39 @@
 import type { Account, User, UserActions, UserListItem } from '@types';
 import { carryVersion } from '@infrastructure/persistence/versioning';
 import { decryptPii } from '@infrastructure/security/pii-encryption';
+import { logger } from '@infrastructure/adapters/logger';
+import { recordErrorOnActiveSpan } from '@infrastructure/observability/tracer';
 import { phoneAad, type UserWire } from './model';
+import { usersPhoneUnreadableTotal } from './metrics';
+
+/**
+ * The stored phone in plain text, `undefined` when there is none OR it cannot be decrypted.
+ *
+ * Quiet on purpose: one unreadable phone (a dropped key, a value copied to another row) must not
+ * turn every account page into a 500. The failure is logged (the account id, never the value),
+ * counted for `UserPhoneUnreadable` and put on the request's span instead. The data export is the
+ * strict reader: it fails when this leaves a stored phone out (`./services/export-profile`).
+ *
+ * @param document - the account
+ */
+export const readablePhone = (document: Pick<UserWire, 'id' | 'phone'>): string | undefined => {
+    if (document.phone === undefined) return undefined;
+    // eslint-disable-next-line no-restricted-syntax -- decrypt throws for a dropped key or a copied value; the catch IS the quiet read, counted and logged
+    try {
+        return decryptPii(document.phone, phoneAad(document.id), 'user phone');
+    } catch (error) {
+        usersPhoneUnreadableTotal.inc();
+        recordErrorOnActiveSpan(error);
+        logger.warn({ message: 'A stored phone could not be read.', userId: document.id });
+        return undefined;
+    }
+};
+
+/** The `phone` key, present only when the stored phone is there and readable. */
+const optionalPhone = (document: UserWire): { phone?: string } => {
+    const phone = readablePhone(document);
+    return phone === undefined ? {} : { phone };
+};
 
 /**
  * The fields `Account` and `User` share, ISO-stringifying the four {@link UserWire} redeclares as
@@ -37,11 +69,9 @@ const sharedFields = (document: UserWire, role: string | null): Account => ({
     /**
      * Stored encrypted (`./services/update`, under `NODE_PII_ENCRYPTION_KEY`) — this is the
      * one place a document's `phone` reaches the wire, hydrated or lean/searched alike, so it's
-     * the one place that decrypts it.
+     * the one place that decrypts it. An unreadable one is left out ({@link readablePhone}).
      */
-    ...(document.phone === undefined
-        ? {}
-        : { phone: decryptPii(document.phone, phoneAad(document.id), 'user phone') }),
+    ...optionalPhone(document),
     ...(document.website === undefined ? {} : { website: document.website }),
     ...(document.analyticsConsent === undefined
         ? {}

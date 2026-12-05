@@ -488,7 +488,7 @@ describe('userService.updateById', () => {
         const stored = await userRepository.findById(id);
         expect(stored!.phone).not.toBe('+1 555 0100');
         // Versioned-secret's own wire format — see infrastructure/security/versioned-secret.ts.
-        expect(stored!.phone).toMatch(/^v\d+(?::[\da-f]+){3}$/);
+        expect(stored!.phone).toMatch(/^[\da-f]{16}(?::[\da-f]+){3}$/);
 
         expect(presentAccount(stored!, null).phone).toBe('+1 555 0100');
     });
@@ -506,7 +506,51 @@ describe('userService.updateById', () => {
         // What an attacker with database write access does: paste one row's ciphertext on another.
         victim!.phone = stored!.phone;
 
-        expect(() => presentAccount(victim!, null)).toThrow();
+        // The AAD refuses it; the account page leaves the phone out rather than failing.
+        expect(presentAccount(victim!, null)).not.toHaveProperty('phone');
+    });
+
+    it('still saves a profile edit that carries no phone, on an account whose phone cannot be read', async () => {
+        const owner = await createUser();
+        const other = await createUser({ email: 'other@example.com', username: 'other' });
+        await userService.updateById(
+            other._id.toString(),
+            { phone: '+1 555 0100' },
+            callerContextAs('admin')
+        );
+        const copied = (await userRepository.findById(other._id.toString()))!.phone;
+        await userRepository.updateMany({ _id: owner._id }, { $set: { phone: copied } });
+
+        const result = await accountUserService.updateOwnProfile(
+            (await userRepository.findById(owner._id.toString()))!,
+            { website: 'https://example.com' }
+        );
+
+        expect(result.success).toBe(true);
+        expect((await userRepository.findById(owner._id.toString()))!.website).toBe(
+            'https://example.com'
+        );
+    });
+
+    it('replaces a phone that cannot be read when the edit sends a new one', async () => {
+        const owner = await createUser();
+        const other = await createUser({ email: 'other@example.com', username: 'other' });
+        await userService.updateById(
+            other._id.toString(),
+            { phone: '+1 555 0100' },
+            callerContextAs('admin')
+        );
+        const copied = (await userRepository.findById(other._id.toString()))!.phone;
+        await userRepository.updateMany({ _id: owner._id }, { $set: { phone: copied } });
+
+        const result = await accountUserService.updateOwnProfile(
+            (await userRepository.findById(owner._id.toString()))!,
+            { phone: '+1 555 0199' }
+        );
+
+        expect(result.success).toBe(true);
+        const stored = (await userRepository.findById(owner._id.toString()))!;
+        expect(presentAccount(stored, null).phone).toBe('+1 555 0199');
     });
 
     it('returns reject result when the user does not exist', async () => {

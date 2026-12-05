@@ -9,7 +9,9 @@
  * module and a removed module takes its walk with it.
  * Safe to repeat: a value already on the newest key is not touched, so a second run writes nothing.
  *
- * `--dry-run` writes nothing and prints, per field, how many values sit on each key version.
+ * `--dry-run` writes nothing, but DECRYPTS every value: it prints, per field, how many sit on each key
+ * label, then lists the ones no ring key opens (field and document id, never the value) and exits 1.
+ * Run it after a restore: a database that came back without the key it was written under fails here.
  *
  * Not scheduled: a rotation is an event, not a cadence, so there is no `docker/crontab` line.
  *
@@ -57,7 +59,21 @@ const main = (): Promise<void> =>
     startJob()
         .then(() => runAll(walks))
         .then((report) => {
-            logger.info({ message: 'Re-encryption finished.', dryRun, ...report });
+            /**
+             * Rows, not an object keyed by field: a field label such as `users.twoFactorMethods.secret`
+             * is a sensitive key name to the log redactor, and would print as `[REDACTED]`.
+             */
+            const found = Object.entries(report.found).flatMap(([field, byLabel]) =>
+                Object.entries(byLabel).map(([label, count]) => ({ field, label, count }))
+            );
+            logger.info({
+                message: 'Re-encryption finished.',
+                dryRun,
+                rewritten: report.rewritten,
+                found,
+                unreadable: report.unreadable
+            });
+            if (report.unreadable.length > 0) process.exitCode = 1;
         });
 
 /**

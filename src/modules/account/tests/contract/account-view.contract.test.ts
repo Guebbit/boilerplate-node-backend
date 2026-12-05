@@ -16,6 +16,8 @@ import { unpackRules } from '@casl/ability/extra';
 import { createMongoAbility, subject, type MongoAbility } from '@casl/ability';
 import { setupTestDb } from '@tests/setup-test-db';
 import { permissionModelVersion, PERMISSION_RULES } from '@kernel/permissions';
+import { logger } from '@infrastructure/adapters/logger';
+import { setAccountViews } from '../../session/account-view';
 
 setupTestDb();
 
@@ -153,5 +155,39 @@ describe('GET /account abilities', () => {
             .send({ username: 'renamed-after-role-change' });
 
         expect(write.status).toBe(412);
+    });
+});
+
+/**
+ * What other modules add to the answer (`AppModule.accountView`). `pendingEmail` stands in for
+ * "a member the base answer lacks" for a user with no change waiting, since it is on every tier.
+ */
+describe('GET /account with a module’s part', () => {
+    afterEach(() => {
+        // Back to no parts at all, so the next case installs exactly its own.
+        setAccountViews([]);
+        jest.restoreAllMocks();
+    });
+
+    it('merges the part’s members into the answer, beside the account and the abilities', async () => {
+        setAccountViews([() => Promise.resolve({ pendingEmail: 'added-by-a-module@example.com' })]);
+        const { bearer } = await authenticateAs('user');
+
+        const response = await api().get('/account').set('Authorization', bearer).expect(200);
+
+        expect(response.body.pendingEmail).toBe('added-by-a-module@example.com');
+        expect(response.body.abilities.tenant.length).toBeGreaterThan(0);
+    });
+
+    it('fails the whole answer when a part rejects, rather than answering without it', async () => {
+        jest.spyOn(logger, 'error').mockImplementation(() => logger);
+        // Signed in first: the sign-in answer carries the account view too.
+        const { bearer } = await authenticateAs('user');
+        setAccountViews([() => Promise.reject(new Error('a module could not answer'))]);
+
+        const response = await api().get('/account').set('Authorization', bearer);
+
+        expect(response.status).toBe(500);
+        expect(response.body).not.toHaveProperty('abilities');
     });
 });

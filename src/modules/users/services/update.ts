@@ -9,7 +9,7 @@ import {
     type ResponseSuccess,
     type ResponseReject
 } from '@infrastructure/http/response';
-import { decryptPii, encryptPii } from '@infrastructure/security/pii-encryption';
+import { encryptPii } from '@infrastructure/security/pii-encryption';
 import { imageStore, applyImageWriteback } from '@infrastructure/adapters/image-store';
 import { clearedOrValue } from '@infrastructure/persistence/changes';
 import { rearmPrecondition } from '@infrastructure/persistence/versioning';
@@ -22,6 +22,7 @@ import { userRepository } from '../repository';
 import { usersAuditActions } from '../audit';
 import { USER_PROFILE_CHANGED, type UserChangedField } from '../events';
 import { enqueueIfPending } from './image';
+import { readablePhone } from '../presenter';
 import { userAuditChanges } from './audit-changes';
 import { withClearedAccount } from './cleared-account';
 
@@ -103,9 +104,8 @@ const rectifiedFields = (
     user: UserDocument,
     data: Pick<Parameters<typeof update>[1], 'username' | 'phone' | 'website' | 'imageUrl'>
 ): UserChangedField[] => {
-    const storedPhone = user.phone
-        ? decryptPii(user.phone, phoneAad(user.id), 'user phone')
-        : undefined;
+    // Read only when the change-set carries a phone: an edit without one never touches it.
+    const storedPhone = data.phone === undefined ? undefined : readablePhone(user);
     // Mirrors `applyImageWriteback`: `null` removes, an empty or equal url leaves it alone.
     const imageMoved =
         data.imageUrl === null

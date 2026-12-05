@@ -301,3 +301,50 @@ describe('endSseStreams', () => {
         expect(gone.end).not.toHaveBeenCalled();
     });
 });
+
+describe('SseStream.end', () => {
+    beforeEach(() => {
+        jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+        for (const fake of made) fake.disconnect();
+        made = [];
+        jest.clearAllMocks();
+        jest.useRealTimers();
+    });
+
+    it('tells this one client when to reconnect, ends it and runs every cleanup once', () => {
+        const [mine, other] = [makeResponse(), makeResponse()];
+        const [first, second] = [jest.fn(), jest.fn()];
+        const stream = openSseStream(mine.response, 'user-1', () => Promise.resolve(true));
+        stream?.onClose(first);
+        stream?.onClose(second);
+        openSseStream(other.response, 'user-2', () => Promise.resolve(true));
+
+        stream?.end();
+
+        expect(mine.write).toHaveBeenCalledWith(expect.stringMatching(/^retry: \d+\n\n$/));
+        expect(mine.end).toHaveBeenCalledTimes(1);
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(second).toHaveBeenCalledTimes(1);
+        // A stream of someone else is not the owner's to end.
+        expect(other.end).not.toHaveBeenCalled();
+    });
+
+    it('stops the recheck, and a second end or a later close runs no cleanup again', async () => {
+        const fake = makeResponse();
+        const reverify = jest.fn(() => Promise.resolve(true));
+        const cleanup = jest.fn();
+        const stream = openSseStream(fake.response, 'user-1', reverify);
+        stream?.onClose(cleanup);
+
+        stream?.end();
+        stream?.end();
+        fake.disconnect();
+        await jest.advanceTimersByTimeAsync(REVERIFY_INTERVAL_MS * 2);
+
+        expect(reverify).not.toHaveBeenCalled();
+        expect(cleanup).toHaveBeenCalledTimes(1);
+    });
+});

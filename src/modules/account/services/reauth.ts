@@ -32,11 +32,16 @@ import type {
     ReauthRequest,
     TwoFactorDelivery
 } from '@types';
-import { accountAuditActions } from '../audit';
+import { BACKUP_CODE_FACTOR, accountAuditActions } from '../audit';
 import { reauthCodeEmail } from '../emails';
-import { deliveryCooldownRemaining, twoFactorMethod, verifyDeliveredCode } from '../two-factor';
+import {
+    cleanTypedCode,
+    deliveryCooldownRemaining,
+    twoFactorMethod,
+    verifyDeliveredCode
+} from '../two-factor';
 import { deliverEmailCode } from '../two-factor/methods/email';
-import { tooSoon } from './two-factor-outcomes';
+import { notifyBackupCodeUsed, tooSoon } from './two-factor-outcomes';
 import { proveSecondFactor } from './two-factor-lockout';
 import { AMR } from '../domain/session-proof';
 import { withOwnAccount } from './caller';
@@ -76,7 +81,7 @@ const methodsOf = (user: UserDocument): ReauthMethod[] => {
     if (user.password) return ['password'];
     /**
      * The same two facts the email second factor asks: a verified address, and a deployment that
-     * can deliver to it (an unset SMTP host makes `twoFactorMethod` answer undefined).
+     * can deliver to it (a mail transport that reaches no one makes `twoFactorMethod` answer undefined).
      */
     return user.verifiedAt && twoFactorMethod('email') ? ['email'] : [];
 };
@@ -159,7 +164,9 @@ const passwordMatches = (user: UserDocument, password: string): Promise<boolean>
  * conditional writes, so parallel requests can neither spend one code twice nor outrun the ceiling.
  */
 const codeMatches = (user: UserDocument, code: string): Promise<boolean> =>
-    verifyDeliveredCode(user, { kind: 'reauth' }, user.reauthCode, code);
+    verifyDeliveredCode(user, { kind: 'reauth' }, user.reauthCode, cleanTypedCode(code)).then(
+        (check) => check === 'matched'
+    );
 
 /**
  * Prove whichever method the body names. Refuses a method the account does not have before
@@ -205,13 +212,20 @@ const proveOtp = (
     user: UserDocument,
     proof: ReauthRequest,
     context: CallerContext
-): Promise<ResponseSuccess<ReauthProven> | ResponseReject> => {
+): Promise<ResponseSuccess<ReauthProven & { byBackupCode: boolean }> | ResponseReject> => {
     if (proof.otp === undefined)
-        return Promise.resolve(generateSuccess({ amr: amrAfterReauth(proof.method, false) }));
+        return Promise.resolve(
+            generateSuccess({ amr: amrAfterReauth(proof.method, false), byBackupCode: false })
+        );
 
-    return proveSecondFactor(user, proof.otp, context).then((proved) =>
-        proved.success ? generateSuccess({ amr: amrAfterReauth(proof.method, true) }) : proved
-    );
+    return proveSecondFactor(user, proof.otp, context).then((proved) => {
+        if (!proved.success) return proved;
+        if (proved.data.byBackupCode) notifyBackupCodeUsed(user, context, 'recheck');
+        return generateSuccess({
+            amr: amrAfterReauth(proof.method, true),
+            byBackupCode: proved.data.byBackupCode
+        });
+    });
 };
 
 /**
@@ -242,7 +256,15 @@ export const reauth = (
             recordAudit(context, {
                 action: accountAuditActions.AUTH_REAUTHENTICATED,
                 outcome: result.success ? 'success' : 'failure',
-                metadata: { method: proof.method }
+                metadata: {
+                    method: proof.method,
+                    // `factor`, not `backupCode`: the audit scrubber redacts any key containing "backupcode".
+                    ...(result.success &&
+                        result.data.byBackupCode && { factor: BACKUP_CODE_FACTOR })
+                }
             });
-            return result;
+            // The wire answer is the contract's `ReauthProven`: the audit-only flag stays here.
+            return result.success
+                ? generateSuccess<ReauthProven>({ amr: result.data.amr })
+                : result;
         });

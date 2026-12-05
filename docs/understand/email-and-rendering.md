@@ -24,27 +24,28 @@ It activates only when the relevant env vars are configured.
 
 One row per template (`src/modules/<name>/templates/*.ejs`, collected by `registerTemplateDirectories` in `src/infrastructure/adapters/template-registry.ts`). The invoice and credit-note documents are PDFs, not mail, and the `partials/` are includes. The module page describes each flow; this table is the list.
 
-| Template                         | Module                                      | Sent when                                                                        | Who gets it              |
-| -------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------ |
-| `account.verify-request`         | [account](../modules/account.md)            | signup, re-send, or a requested address change                                   | the address being proven |
-| `account.email-change-notice`    | [account](../modules/account.md)            | an address change is requested                                                   | the OLD address          |
-| `account.reset-request`          | [account](../modules/account.md)            | a password reset is requested                                                    | the account's address    |
-| `account.setup-request`          | [account](../modules/account.md)            | an admin created the account with no password (links Terms + privacy)            | the new user             |
-| `account.reset-confirm`          | [account](../modules/account.md)            | a reset actually changed the password                                            | the account owner        |
-| `account.password-changed`       | [account](../modules/account.md)            | a signed-in password change                                                      | the account owner        |
-| `account.two-factor-code`        | [account](../modules/account-two-factor.md) | a login with the email second factor, or setting that factor up                  | the account owner        |
-| `account.two-factor-changed`     | [account](../modules/account-two-factor.md) | a factor is added, replaced or removed, 2FA is turned off, or the codes replaced | the account owner        |
-| `account.two-factor-locked`      | [account](../modules/account-two-factor.md) | too many wrong codes lock the 2FA checks                                         | the account owner        |
-| `account.reauth-code`            | [account](../modules/account-sessions.md)   | step-up for an account with no password                                          | the account owner        |
-| `account.sign-in-method-changed` | [account](../modules/account-oauth.md)      | a provider is connected to, or removed from, an existing account                 | the account owner        |
-| `account.deletion-scheduled`     | [account](../modules/account.md)            | an account deletion is requested                                                 | the account owner        |
-| `account.restored`               | [account](../modules/account.md)            | a scheduled deletion is cancelled                                                | the account owner        |
-| `account.deleted`                | [account](../modules/account.md)            | the purge job erases the account                                                 | the account owner        |
-| `account.inactivity-warning`     | [account](../modules/account.md)            | the inactivity reaper's first stage                                              | the account owner        |
-| `account.export-ready`           | [account](../modules/account.md)            | a data export finished                                                           | the account owner        |
-| `account.export-failed`          | [account](../modules/account.md)            | a data export did not finish                                                     | the account owner        |
-| `api-keys.minted`                | [api-keys](../modules/api-keys.md)          | a credential is created                                                          | the minter               |
-| `api-keys.revoked`               | [api-keys](../modules/api-keys.md)          | credentials are revoked wholesale                                                | the account owner        |
+| Template                              | Module                                      | Sent when                                                                                                | Who gets it              |
+| ------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `account.verify-request`              | [account](../modules/account.md)            | signup, re-send, or a requested address change                                                           | the address being proven |
+| `account.email-change-notice`         | [account](../modules/account.md)            | an address change is requested                                                                           | the OLD address          |
+| `account.reset-request`               | [account](../modules/account.md)            | a password reset is requested                                                                            | the account's address    |
+| `account.setup-request`               | [account](../modules/account.md)            | an admin created the account with no password (links Terms + privacy)                                    | the new user             |
+| `account.reset-confirm`               | [account](../modules/account.md)            | a reset actually changed the password                                                                    | the account owner        |
+| `account.password-changed`            | [account](../modules/account.md)            | a signed-in password change                                                                              | the account owner        |
+| `account.two-factor-code`             | [account](../modules/account-two-factor.md) | a login with the email second factor, setting that factor up, or "Confirm it's you" with an emailed code | the account owner        |
+| `account.two-factor-changed`          | [account](../modules/account-two-factor.md) | a factor is added, replaced or removed, 2FA is turned off, or the codes replaced                         | the account owner        |
+| `account.two-factor-locked`           | [account](../modules/account-two-factor.md) | too many wrong codes lock the 2FA checks, or stop the app and emailed codes                              | the account owner        |
+| `account.two-factor-backup-code-used` | [account](../modules/account-two-factor.md) | a backup code signs someone in, or confirms it is them for a guarded action, with the count left         | the account owner        |
+| `account.reauth-code`                 | [account](../modules/account-sessions.md)   | step-up for an account with no password                                                                  | the account owner        |
+| `account.sign-in-method-changed`      | [account](../modules/account-oauth.md)      | a provider is connected to, or removed from, an existing account                                         | the account owner        |
+| `account.deletion-scheduled`          | [account](../modules/account.md)            | an account deletion is requested                                                                         | the account owner        |
+| `account.restored`                    | [account](../modules/account.md)            | a scheduled deletion is cancelled                                                                        | the account owner        |
+| `account.deleted`                     | [account](../modules/account.md)            | the purge job erases the account                                                                         | the account owner        |
+| `account.inactivity-warning`          | [account](../modules/account.md)            | the inactivity reaper's first stage                                                                      | the account owner        |
+| `account.export-ready`                | [account](../modules/account.md)            | a data export finished                                                                                   | the account owner        |
+| `account.export-failed`               | [account](../modules/account.md)            | a data export did not finish                                                                             | the account owner        |
+| `api-keys.minted`                     | [api-keys](../modules/api-keys.md)          | a credential is created                                                                                  | the minter               |
+| `api-keys.revoked`                    | [api-keys](../modules/api-keys.md)          | credentials are revoked wholesale                                                                        | the account owner        |
 
 Kept by hand: a change that adds, removes or re-times a mail updates this table in the same change.
 

@@ -404,7 +404,7 @@ components:
                 `antibot` on `GET /config`. Absent when that provider is `none`.
 
         # The twin of `IdempotencyKeyHeader` for a do-not-retry operation, one where a repeat would
-        # move money or stock twice: same
+        # move money, or a counted thing, twice: same
         # shape, but absent is a 400 (`IDEMPOTENCY_KEY_REQUIRED`), per the IETF Idempotency-Key
         # header draft (see `src/infrastructure/http/middlewares/idempotency.ts`).
         RequiredIdempotencyKeyHeader:
@@ -418,7 +418,7 @@ components:
                 pattern: '^("[A-Za-z0-9_-]{1,200}"|[A-Za-z0-9_-]{1,200})$'
             description: >
                 An opaque, client-generated value that makes a retried write safe, and that this
-                do-not-retry operation (money or stock) REQUIRES: a request without it answers 400
+                do-not-retry operation (money, or a counted thing) REQUIRES: a request without it answers 400
                 (`IDEMPOTENCY_KEY_REQUIRED`) and nothing is written. Use a random id (such as a
                 UUID), a new one for every new write. A key belongs to its caller, the account: all
                 its sessions and credentials are ONE caller, so two programs of one person that send
@@ -1188,6 +1188,22 @@ components:
             required: [id, email, username]
             properties:
                 <<: *accountProperties
+
+        # The `profile` section of the personal-data export: the account page's own view, plus when
+        # an owner-scheduled deletion falls due. Here, beside `AccountView`, because the field list is
+        # shared by anchor.
+        AccountExportProfile:
+            type: object
+            additionalProperties: false
+            required: [id, email, username]
+            properties:
+                <<: *accountProperties
+                purgeAt:
+                    type: string
+                    format: date-time
+                    description: >-
+                        When the account is erased, after its owner asked to delete it. Present only
+                        while that deletion is scheduled; `deletedAt` is then the request time.
 
         # The account as STAFF see it on the `/users` reads and writes: every `Account` field, plus
         # what the caller may do to this row. A separate schema rather

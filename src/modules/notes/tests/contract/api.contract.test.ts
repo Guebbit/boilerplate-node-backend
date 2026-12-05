@@ -18,6 +18,7 @@ import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs, authenticateAsRole } from '@tests/http';
 import { emptyFileSandbox } from '@tests/file-sandbox';
 import { MISSING_ID } from '@tests/ids';
+import { sendTwice } from '@tests/replay';
 import { NoteStatus } from '@types';
 import { createNote } from '../factories';
 import { decodablePng } from '@tests/images';
@@ -677,8 +678,7 @@ describe('POST /notes with an Idempotency-Key', () => {
                 .set('Idempotency-Key', 'create-note-1')
                 .send(body);
 
-        const first = await send(A_NOTE);
-        const replay = await send(A_NOTE);
+        const { first, retry: replay } = await sendTwice(() => send(A_NOTE));
         const changed = await send({ title: 'Other', body: 'Other' });
 
         expect(first.status).toBe(201);

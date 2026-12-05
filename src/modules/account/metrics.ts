@@ -174,6 +174,17 @@ export const authTwoFactorDisableTotal = new Counter({
 });
 
 /**
+ * Authenticator-app secrets the server could not decrypt while checking a code. Any increase means
+ * a person's app codes are being refused for a server-side reason (a key lost or swapped): the
+ * alert watches it.
+ */
+export const authTwoFactorSecretUnreadableTotal = new Counter({
+    name: 'auth_two_factor_secret_unreadable_total',
+    help: 'Total authenticator-app secrets that could not be decrypted while checking a code.',
+    registers: [metricsRegistry]
+});
+
+/**
  * Login-time 2FA challenge attempts (`POST /account/login/2fa`).
  * The sharpest signal of the three: a failure here means the PASSWORD already checked out — same
  * reasoning `authReauthTotal`'s comment gives, one level earlier in the funnel.

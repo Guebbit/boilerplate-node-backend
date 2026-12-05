@@ -23,7 +23,7 @@ import { resolveAnalyticsProvider } from '@infrastructure/observability/analytic
 import { router } from './routes';
 import { router as roleRouter } from './role-routes';
 import { userRepository } from './repository';
-import { findByIdWithCredentials } from './services/lookups';
+import { exportProfile } from './services/export-profile';
 import { exportSignInMethods } from './services/sign-in-methods';
 import { reencryptUserPhones } from './services/reencrypt';
 import { setPersonalDataErasers, setPersonalDataMinimisers } from './erasure-registry';
@@ -98,7 +98,7 @@ export default {
          */
         {
             section: 'profile',
-            collect: (subject) => findByIdWithCredentials(subject.userId)
+            collect: (subject) => exportProfile(subject.userId)
         },
         // The ways in the account holds, as facts: providers linked and factors armed, no secrets.
         {

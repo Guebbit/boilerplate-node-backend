@@ -49,8 +49,8 @@ export interface TwoFactorSecretRing {
 }
 
 /**
- * Re-encrypts every enrolled device secret (`twoFactorMethods.secret`) onto the newest key of the
- * ring its owner passes.
+ * Re-encrypts every enrolled device secret (`twoFactorMethods.secret`), and the one a replace is
+ * waiting to arm (`pendingAuthenticator.secret`), onto the newest key of the ring its owner passes.
  *
  * @param secrets - the ring and binding rule of the secret's owner (`account`)
  * @param dryRun - count what a real run would move and write nothing
@@ -58,12 +58,17 @@ export interface TwoFactorSecretRing {
 export const reencryptTwoFactorSecrets = (secrets: TwoFactorSecretRing, dryRun = false) =>
     userRepository.reencrypt(
         {
-            filter: { 'twoFactorMethods.secret': { $exists: true } },
+            filter: {
+                $or: [
+                    { 'twoFactorMethods.secret': { $exists: true } },
+                    { 'pendingAuthenticator.secret': { $exists: true } }
+                ]
+            },
             /** Hidden by default (`select: false`), like every credential on the document. */
-            select: '+twoFactorMethods',
+            select: '+twoFactorMethods +pendingAuthenticator',
             ring: secrets.ring,
-            fieldsOf: (user: UserDocument): EncryptedField[] =>
-                user.twoFactorMethods.flatMap((method, index) =>
+            fieldsOf: (user: UserDocument): EncryptedField[] => [
+                ...user.twoFactorMethods.flatMap((method, index) =>
                     method.secret === undefined
                         ? []
                         : [
@@ -74,7 +79,18 @@ export const reencryptTwoFactorSecrets = (secrets: TwoFactorSecretRing, dryRun =
                                   label: `users.twoFactorMethods.secret`
                               }
                           ]
-                )
+                ),
+                ...(user.pendingAuthenticator
+                    ? [
+                          {
+                              path: 'pendingAuthenticator.secret',
+                              stored: user.pendingAuthenticator.secret,
+                              binding: secrets.bindingOf(String(user.pendingAuthenticator._id)),
+                              label: 'users.pendingAuthenticator.secret'
+                          }
+                      ]
+                    : [])
+            ]
         },
         dryRun
     );

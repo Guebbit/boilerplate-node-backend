@@ -3,17 +3,18 @@
  * The `account` end of the shared kernel, write side: one narrow mutation per operation.
  */
 
-import { Error as MongooseError, type ClientSession } from 'mongoose';
+import { Error as MongooseError, type ClientSession, type Types } from 'mongoose';
 import { announceWithin } from '@kernel/outbox';
 import { DELIVERED_CODE_FIELDS } from '../model';
 import { USER_PROFILE_CHANGED } from '../events';
 import type { DeliveredCodeSlot, DeliveredCodeState, MfaReservation, UserDocument } from '../model';
-import { ACTIVITY_THROTTLE_MS, userRepository } from '../repository';
+import { ACTIVITY_THROTTLE_MS, userRepository, type MfaLockPolicy } from '../repository';
 import {
     isEmptyWrite,
     markEntryWritten,
     planTwoFactorWrite,
     settleTwoFactorWrite,
+    type AuthenticatorSwap,
     type TwoFactorWriteOptions,
     type TwoFactorWriteOutcome
 } from '../two-factor-write';
@@ -198,7 +199,7 @@ export const markInactivityWarned = (user: UserDocument): Promise<void> =>
  * @param outcome - what the database says it now holds
  * @param options - the write's backup-code instructions, which decide what the copy mirrors
  */
-const adoptOutcome = (
+export const adoptTwoFactorOutcome = (
     user: UserDocument,
     outcome: TwoFactorWriteOutcome,
     options: TwoFactorWriteOptions
@@ -230,6 +231,27 @@ const adoptOutcome = (
 export const persistTwoFactorWrite = (
     user: UserDocument,
     options: TwoFactorWriteOptions = {}
+): Promise<TwoFactorWriteOutcome> =>
+    writeTwoFactorOutcome(user, options).then((outcome) => {
+        adoptTwoFactorOutcome(user, outcome, options);
+        return outcome;
+    });
+
+/**
+ * {@link persistTwoFactorWrite} without adopting the outcome, for a write that joins the caller's
+ * transaction. A transaction callback the driver retries finds the copy still unsettled and plans
+ * the same write again; the caller adopts with {@link adoptTwoFactorOutcome} once it committed.
+ *
+ * @param user - the loaded copy, credentials included, as the request left it
+ * @param options - methods removed, and whether to discard or mint backup codes inside the write
+ * @param session - the caller's open transaction
+ * @returns what is stored after the write
+ * @throws DocumentNotFoundError when the account is gone, which `isLostRace` recognises
+ */
+export const writeTwoFactorOutcome = (
+    user: UserDocument,
+    options: TwoFactorWriteOptions = {},
+    session?: ClientSession
 ): Promise<TwoFactorWriteOutcome> => {
     const write = planTwoFactorWrite(user, options);
     if (isEmptyWrite(write))
@@ -239,13 +261,54 @@ export const persistTwoFactorWrite = (
             backupCodeCount: user.twoFactorBackupCodes.length
         });
 
-    return userRepository.writeTwoFactor(user.id, write).then((outcome) => {
+    return userRepository.writeTwoFactor(user.id, write, session).then((outcome) => {
         // The error Mongoose's own `save` raises for a vanished row, so `isLostRace` treats both alike.
         if (!outcome) throw new MongooseError.DocumentNotFoundError(user.id);
-        adoptOutcome(user, outcome, options);
         return outcome;
     });
 };
+
+/**
+ * Park a new authenticator secret beside the armed one: the old app keeps signing in until the
+ * confirm swaps this one in. Replaces an earlier pending secret.
+ *
+ * @param user - the account; the copy is left as it is, since the pending slot is written apart
+ * @param pending - the encrypted secret and its own id, the AAD it was encrypted under
+ * @param startedAt - when the replace started
+ * @throws DocumentNotFoundError when the account is gone, which `isLostRace` recognises
+ */
+export const setPendingAuthenticator = (
+    user: UserDocument,
+    pending: { _id: Types.ObjectId; secret: string },
+    startedAt: Date
+): Promise<void> =>
+    userRepository.setPendingAuthenticator(user.id, { ...pending, startedAt }).then((found) => {
+        if (!found) throw new MongooseError.DocumentNotFoundError(user.id);
+    });
+
+/**
+ * Swap the pending authenticator in for the armed one, in one filtered write (see
+ * `userRepository.swapAuthenticator`). On success the copy takes the stored flag and any minted
+ * codes, exactly as {@link persistTwoFactorWrite} does.
+ *
+ * @param user - the account, carrying the pending entry it was loaded with
+ * @param swap - the pending id, the cut-offs, the matched step, the epoch and the optional first code set
+ * @returns what is stored after the swap, or `undefined` when the pending entry no longer
+ *   qualifies (replaced, expired, older than the session epoch, or cleared)
+ */
+export const swapAuthenticator = (
+    user: UserDocument,
+    swap: AuthenticatorSwap & { pendingId: string; notBefore: Date }
+): Promise<TwoFactorWriteOutcome | undefined> =>
+    userRepository.swapAuthenticator(user.id, swap).then((outcome) => {
+        if (outcome)
+            adoptTwoFactorOutcome(
+                user,
+                outcome,
+                swap.mintCodes ? { mintCodes: swap.mintCodes } : {}
+            );
+        return outcome;
+    });
 
 /**
  * Persist the 2FA changes a request made on its loaded copy — `account/services/two-factor-enrollment.ts`
@@ -347,24 +410,29 @@ export const recordDeliveredMiss = (
  * for exactly the reservation that tripped the lock. The policy is `account`'s, passed in.
  *
  * @param id - the account
- * @param maxFailures - reservations a window may hand out before it locks
- * @param lockMs - how long the lock lasts
+ * @param policy - reservations a window may hand out before it locks, and the first and longest lock
  */
-export const reserveMfaAttempt = (
-    id: string,
-    maxFailures: number,
-    lockMs: number
-): Promise<MfaReservation> => userRepository.reserveMfaAttempt(id, maxFailures, lockMs);
+export const reserveMfaAttempt = (id: string, policy: MfaLockPolicy): Promise<MfaReservation> =>
+    userRepository.reserveMfaAttempt(id, policy);
+
+/**
+ * Count one wrong code in the account's running total — only for a miss that compared a readable
+ * app or a live emailed code.
+ *
+ * @returns the total after this miss
+ */
+export const countFactorMiss = (id: string): Promise<number> => userRepository.countFactorMiss(id);
 
 /** Clear the 2FA attempt counter and lock — after a right code, or a completed password reset. */
 export const resetMfaAttempts = (id: string): Promise<void> => userRepository.resetMfaAttempts(id);
 
 /**
- * Take a TOTP time step for one method, atomically. `false` means a concurrent request (or a
- * replay) already holds that step or a later one.
+ * Take a TOTP time step for one method entry, found by its `_id`, atomically. `false` means a
+ * concurrent request (or a replay) already holds that step or a later one, or that the entry was
+ * swapped out meanwhile.
  */
-export const claimTotpStep = (id: string, method: string, step: number): Promise<boolean> =>
-    userRepository.claimTotpStep(id, method, step);
+export const claimTotpStep = (id: string, entryId: string, step: number): Promise<boolean> =>
+    userRepository.claimTotpStep(id, entryId, step);
 
 /**
  * Spend one backup code, atomically: `false` means a concurrent request already did (or the set

@@ -37,12 +37,14 @@ How to run a rotation: [Rotate keys and credentials](../operate/key-rotation.md#
 ## Encryption-key rings
 
 `NODE_TOTP_ENCRYPTION_KEY`, `NODE_WEBHOOK_SECRET_ENCRYPTION_KEY` and `NODE_PII_ENCRYPTION_KEY` are each a **ring**, the same shape
-as the JWT secrets above but with an explicit version rather than a derived `kid`:
-`v2:<new-secret>,v1:<old-secret>`, newest first, `parseVersionedKeyRing` in
-`@infrastructure/security/versioned-secret`. A bare value with no `v1:` prefix is still accepted
-(a single-key deployment needs no format change), and `versioned-secret.ts` stamps every ciphertext
-it writes with the ring entry that wrote it, so a decrypt looks up the STORED version rather than
-assuming `ring[0]`.
+as the JWT secrets above, but its labels are derived from the keys instead of written (the JWT `kid` is a
+SHA-256 of the secret; here it is an HKDF subkey, below):
+`<new-secret>,<old-secret>`, newest first, `parseVersionedKeyRing` in
+`@infrastructure/security/versioned-secret`. Each key's label is the fingerprint of an HKDF subkey of
+the key (so it never publishes a hash of the key), `versioned-secret.ts` stamps every ciphertext it
+writes with the label of the entry that wrote it, and a decrypt looks up the STORED label rather than
+assuming `ring[0]`. An operator writes no label; a `name:` prefix on an entry is accepted and ignored.
+Two keys written without labels, or with the same one, therefore can no longer make old data unreadable.
 
 A delivered code (`account/two-factor/delivered-codes.ts`) is the one exception: it is never
 persisted across a rotation (`DELIVERED_CODE_TTL_MS` is ten minutes), so it always signs and

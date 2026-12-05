@@ -261,6 +261,53 @@ describe('the profile section of the export', () => {
             /marker-|2031-01-01|2032-02-02|"mfaFailures"|"tokensValidAfter"|"password"/
         );
     });
+
+    it('shows the phone readable, as the account page does, and when a scheduled deletion falls due', async () => {
+        const user = await createUser({ email: 'ada@example.com' });
+        const purgeAt = new Date('2031-03-03T00:00:00.000Z');
+        await userRepository.updateMany({ _id: user.id }, { $set: { purgeAt } });
+        await accountUserService.updateOwnProfile(
+            await userRepository.findById(user.id).then((found) => found!),
+            { phone: '+39 333 1234567' }
+        );
+
+        const result = await requestExport(user.id, testCallerContext);
+        await settleInlineExports();
+
+        if (!result.success) throw new Error('the request was refused');
+        const { profile } = JSON.parse(await fileOf(`${result.data.id}.json`)) as {
+            profile: Record<string, unknown>;
+        };
+        expect(profile).toMatchObject({
+            phone: '+39 333 1234567',
+            purgeAt: purgeAt.toISOString()
+        });
+    });
+
+    it('fails the export, and tells staff, when the stored phone cannot be read', async () => {
+        jest.spyOn(logger, 'error').mockReturnValue(undefined);
+        const user = await createUser({ email: 'ada@example.com' });
+        const other = await createUser({ email: 'other@example.com', username: 'other' });
+        await accountUserService.updateOwnProfile(
+            await userRepository.findById(other.id).then((found) => found!),
+            { phone: '+39 333 7654321' }
+        );
+        // Another account's ciphertext: the id bound into it does not match this row's.
+        const copied = await userRepository.findById(other.id).then((found) => found!.phone);
+        await userRepository.updateMany({ _id: user.id }, { $set: { phone: copied } });
+        const before = await failedCount();
+
+        const result = await requestExport(user.id, testCallerContext);
+        await settleInlineExports();
+
+        if (!result.success) throw new Error('the request was refused');
+        expect(await accountExportRepository.findByUserId(user.id)).toMatchObject({
+            status: 'failed'
+        });
+        expect(await readdir(root)).toEqual([]);
+        expect(await outboxEventModel.countDocuments({ name: 'account.export_failed' })).toBe(1);
+        expect(await failedCount()).toBe(before + 1);
+    });
 });
 
 describe('requestExport', () => {

@@ -18,6 +18,8 @@ import {
     accountDeletedEmail,
     signInMethodChangedEmail,
     twoFactorChangedEmail,
+    twoFactorBackupCodeUsedEmail,
+    twoFactorCodeEmail,
     twoFactorLockedEmail,
     exportFailedEmail,
     exportReadyEmail,
@@ -272,6 +274,63 @@ describe('account emails — the two-factor lock notice', () => {
             expect(data.greeting).toContain(NAME);
             expect(data.body).toContain('15');
         }
+    });
+});
+
+describe('account emails — the two-factor lock notice at the stop', () => {
+    it('adds the stop line only when the running total reached its ceiling', () => {
+        for (const locale of ['en', 'it']) {
+            const plain = twoFactorLockedEmail(locale, NAME, 30);
+            const stopped = twoFactorLockedEmail(locale, NAME, 30, true);
+
+            expect(plain.data.body).toContain('30');
+            expect(stopped.data.body).toContain(plain.data.body);
+            expect(stopped.data.body).not.toBe(plain.data.body);
+            expect(stopped.data.body).not.toMatch(/account\.email\.|\{\{/);
+        }
+    });
+
+    it('tells the owner a password reset ends the wait, never the count', () => {
+        expect(twoFactorLockedEmail('en', NAME, 15).data.advice).toContain('ends this wait');
+    });
+});
+
+describe('account emails — the two-factor code mail', () => {
+    it('is neutral: it never says the reader is signing in', () => {
+        for (const locale of ['en', 'it']) {
+            const { data } = twoFactorCodeEmail(locale, NAME, '123456', 10);
+
+            expect(data.code).toBe('123456');
+            expect(data.intro).not.toMatch(/sign|access/i);
+            expect(data.ignore).not.toMatch(/signing in|accesso/i);
+        }
+    });
+});
+
+describe('account emails — the backup-code use notice', () => {
+    it('renders its own template, naming how many codes are left, in both shipped languages', () => {
+        expect(twoFactorBackupCodeUsedEmail('en', NAME, 7, 'sign-in').template).toBe(
+            'account.two-factor-backup-code-used'
+        );
+
+        for (const locale of ['en', 'it']) {
+            for (const use of ['sign-in', 'recheck'] as const) {
+                const { data, subject } = twoFactorBackupCodeUsedEmail(locale, NAME, 7, use);
+
+                for (const value of [subject, data.greeting, data.body, data.advice]) {
+                    expect(typeof value).toBe('string');
+                    expect(value).not.toMatch(/^account\.email\.|\{\{/);
+                }
+                expect(data.body).toContain('7');
+            }
+        }
+    });
+
+    it('says what the code was used for', () => {
+        const signIn = twoFactorBackupCodeUsedEmail('en', NAME, 7, 'sign-in').data.body;
+        const recheck = twoFactorBackupCodeUsedEmail('en', NAME, 7, 'recheck').data.body;
+
+        expect(signIn).not.toBe(recheck);
     });
 });
 

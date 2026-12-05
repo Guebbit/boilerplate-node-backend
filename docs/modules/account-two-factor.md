@@ -14,7 +14,7 @@ the attacker's side: the crypto at rest, the controls, and what is honestly not 
 `totp.ts` / `delivered-codes.ts` / `backup-codes.ts` hold the crypto behind them, `index.ts` is the
 module-internal barrel.
 **Published** — nothing. No sibling imports it. There is no admin recovery path: a lost factor is
-a technician's hand edit in the database.
+a technician's hand edit in the database ([the procedure](../operate/locked-out-account.md)).
 **Breaks if you change** — `TwoFactorMethodRecord`. One shape serves every method, so a new field
 is a schema change in `users`, not here.
 :::
@@ -36,8 +36,8 @@ the contract — deals in a `method` string and a handler looked up from it, so 
 | `verify()`      | check a typed code, advancing the replay guard or burning the code    |
 | `send?()`       | deliver a fresh code — present exactly when `delivers` is true        |
 
-::: warning Handlers persist nothing, but one mark
-A handler mutates the entry it is handed and returns. The one write is TOTP's replay mark (`two-factor/methods/totp.ts:61-62`), conditional, so two requests cannot pass one code. Persisting is the calling service's job,
+::: warning Handlers persist nothing, but their own conditional writes
+A handler mutates the entry it is handed and returns. Its only writes are conditional ones: TOTP's replay mark, and a delivered code spent or counted. They are conditional so two requests cannot pass one code. Persisting the rest is the calling service's job,
 which is what lets **one** save cover the factor, the backup codes and the account flag together —
 three writes could half-apply and leave an account whose flag says "armed" and whose methods say
 otherwise.
@@ -49,7 +49,7 @@ method first, because it costs no round-trip and no mailbox:
 | Method  | `delivers` | `available()` when                        |
 | ------- | ---------- | ----------------------------------------- |
 | `totp`  | no         | always — it needs no channel and no proof |
-| `email` | yes        | SMTP is configured                        |
+| `email` | yes        | the mail transport delivers               |
 
 `twoFactorMethod(name)` answers `undefined` for an unknown method **and** for one this deployment
 has switched off. One answer for two cases, on purpose: a caller learns nothing from being told a
@@ -67,7 +67,7 @@ flowchart LR
     S --> C["POST .../confirm<br/><i>a right code sets enrolledAt</i>"]
     C --> A["armed — guards every login"]
     S -.->|"abandoned"| S
-    A --> D["DELETE .../methods/:method<br/><i>this one only</i>"]
+    A --> D["POST .../methods/:method/remove<br/><i>this one only</i>"]
     A --> X["POST /account/2fa/disable<br/><i>all of them, plus the codes</i>"]
 
     classDef half fill:#fef3c7,stroke:#d97706,color:#111827;
@@ -78,9 +78,18 @@ flowchart LR
     class D,X gone;
 ```
 
-A half-enrolled entry is **ignored by login**, not cleaned up: re-running setup overwrites it, and
-a fresh secret resets `lastUsedStep` too — the old high-water mark belongs to a secret that no
-longer exists, and keeping it would refuse the first valid code.
+A half-enrolled entry is **ignored by login**, not cleaned up: re-running setup overwrites it.
+
+**Replacing an armed authenticator app disarms nothing.** Setup on an armed `totp` entry parks the
+new secret in `pendingAuthenticator` (`_id`, `secret`, `startedAt`; `select: false`, never on the
+wire or in the data export) and leaves the armed entry as it is, so a replace abandoned halfway
+leaves the app that works. The confirm checks the code against the pending secret, then swaps it
+in with **one filtered write** (`swapAuthenticator`): the entry takes the pending `_id` (so the
+secret's AAD still matches with no re-encryption), the matched step becomes its replay mark, the
+session epoch moves, and the pending slot is cleared. The filter refuses a pending secret that is
+not the one verified, is older than 10 minutes, or started before the account's last session
+epoch. Remove and disable clear it; `reencrypt` walks it. An armed **email** cannot be replaced at
+all (`422` before any code is checked): its code goes to the same address either way.
 
 ## What the user document carries
 
@@ -96,6 +105,8 @@ factor can be many per account, such as passkeys.
 | Field                     | Holds                                            | On the contract?                          |
 | ------------------------- | ------------------------------------------------ | ----------------------------------------- |
 | `twoFactorMethods[]`      | one `TwoFactorMethodRecord` per method           | no — `select: false` credential material  |
+| `pendingAuthenticator`    | the new app waiting for its confirm              | no — same                                 |
+| `mfaTotalFailures`        | wrong codes in a row over every window           | no — off the wire                         |
 | `twoFactorBackupCodes[]`  | salted scrypt of ten one-time codes              | no — same                                 |
 | `twoFactorBackupCodeSalt` | the one salt every entry above is scrypt'd under | no — same                                 |
 | `twoFactorEnabledAt`      | when the account first armed anything            | **yes**, the only 2FA field a client sees |
@@ -199,14 +210,58 @@ session could disarm the factor it would otherwise have to pass (OWASP MFA Cheat
 MFA Factors"; NIST SP 800-63B).
 
 Every check of an **armed** factor — those calls, and the login challenge's code step — shares one
-per-account cap of **wrong** codes: ten lock the account's 2FA checks for 15 minutes, answering
-`429` before any code is compared (its `Retry-After`, and the same number in `details.retryAfter`, is the lock's time left), and the owner is mailed once (`account.two-factor-locked`). The
-counter is a Mongo field on the user, not a Redis budget: the write is free, it survives a cache
-outage, and one count covers every place a code is typed (NIST SP 800-63B allows up to 100). The
-attempt is **reserved before it is compared** — one atomic `findOneAndUpdate` — because a
+per-account cap of **wrong** codes. The tenth code of a window is the one that locks, and its miss
+answers the lock: `429` with the wait in `Retry-After` (and the same number in `details.retryAfter`),
+the minutes in the sentence, never a `422` followed by a `429`. The owner is mailed once, after a
+real miss (`account.two-factor-locked`). The counter is a Mongo field on the user, not a Redis
+budget: the write is free, it survives a cache outage, and one count covers every place a code is
+typed. The attempt is **reserved before it is compared** — one atomic `findOneAndUpdate` — because a
 check-then-increment races: parallel guesses would all read "under the cap". A right code hands the
-counter back, and so does a completed password reset (the mailbox is the account's own recovery).
-Enrolment `/confirm` never counts: no factor is armed there yet. Login's own guesses are also capped
+counter back. Enrolment `/confirm` never counts: no factor is armed there yet.
+
+```mermaid
+flowchart TD
+    R["a code arrives"] --> L{"window locked?"}
+    L -- yes --> T["429, the wait"]
+    L -- no --> S{"running total ≥ 100?"}
+    S -- yes --> B["backup codes only"]
+    S -- no --> W["every armed factor, then backup codes"]
+    B --> M{"matched?"}
+    W --> M
+    M -- yes --> C["clear window, lock and total"]
+    M -- no --> K["count in the total only if a readable app or a live emailed code was compared"]
+    K --> Z{"this reservation locked?"}
+    Z -- yes --> T
+    Z -- no --> O["422: wrong code, or 'switched off' at the stop"]
+```
+
+The lock **doubles** with each lock of a run: 15 minutes, then 30, 60, 120, never more than 2 hours
+(`account/rules.yaml`: `lockMs`, `lockMaxMs`). The length is read off the running total
+(`k = max(1, ceil(total / 10))`) inside the reservation, so two parallel reservations at the edge
+agree. A completed password reset ends the **wait** (the window count and the lock) and never the
+**total**.
+
+**The running total** (`mfaTotalFailures`) counts wrong codes in a row across every window, and only
+a miss that compared a readable app or a live emailed code: an unreadable app secret, or an expired
+code, is no guess. At `maxTotalFailures` (100, NIST SP 800-63B 3.2.2) the app and emailed codes are
+**skipped, never removed**: only a backup code is tried, and a code that is not one answers `422`
+`TWO_FACTOR_FACTORS_OFF` with its own sentence (not a `429`: waiting does not help). The status
+read (`GET /account/2fa`) carries `factorsOff: true` only while this holds, and leaves the key out
+otherwise, never `null`; the screens use it to hide "Email me a code" and to switch the code field
+to a backup code. A backup code that matches clears the
+total, the window and the lock, and the factors work again. About 14 hours of guessing reach 100.
+Anyone who knows the password can switch the app off this way on purpose, so the backup codes are
+the way back, and an owner with none left needs a technician ([the procedure](../operate/locked-out-account.md)).
+
+**A code typed with spaces, dashes or capitals is accepted.** Every door cleans it the same way
+(`cleanTypedCode`: letters and digits only, lower case) before comparing: the login challenge, the
+code of setup, remove, disable and backup-codes, the confirm, and the step-up mailed code. The rule
+is data for the PHP twin: `shared/cases/code-normalization.cases.yaml`.
+
+**An unreadable app secret** (a key lost or swapped) compares nothing for an armed entry: the
+other factors are tried, the failure is logged with the account id, counted
+(`auth_two_factor_secret_unreadable_total`, alert `TwoFactorSecretUnreadable`), and no lock mail
+follows. The confirm of a fresh secret still errors: that is the person's own enrolment. Login's own guesses are also capped
 per challenge (`NODE_MFA_CHALLENGE_MAX`), keyed on the challenge cookie when an OAuth login carries
 it there.
 
@@ -221,10 +276,18 @@ sequenceDiagram
     participant A as API
     U->>A: POST .../email/send
     A-->>U: code mailed (masked address)
-    U->>A: POST .../email/setup { code }
-    A->>A: verify code, then disarm and mint the new one
+    U->>A: POST .../methods/totp/setup { code }
+    A->>A: verify code, then park the new secret beside the armed app
     A-->>U: setup payload
 ```
+
+`send` also serves a delivered method whose **enrolment is pending**, while its code is live: the
+enrolment screen's resend goes through it, with the same cooldown and hourly budget. A pending
+code that has expired or burned its attempts answers `422` "start again". The login challenge's
+send stays armed-only.
+
+`setup` is **audited** (`auth.two_factor.setup`) whatever happens: success, a wrong code, a
+locked account, a missing code.
 
 Every add or replace, removal, "2FA turned off" and backup-code replacement also **mails the account holder** out of band
 (`account.two-factor-changed`), because a change from a stolen session is otherwise silent.
@@ -256,16 +319,36 @@ flowchart LR
 - **The `abilities` on `GET /account` carry `secondFactorRequired`**, so a client shows an "enrol to use
   your staff tools" prompt instead of a staff menu the server will refuse.
 - **Taking the app away revokes the keys the staff member minted** (`account.authenticator_removed`,
-  announced from the same removal; `api-keys` revokes). A key also never holds more than its minter
+  written in the SAME transaction as the removal, so it exists exactly when the app is gone; a
+  failing insert aborts the removal, a transient failure retries both; `api-keys` revokes). A key also never holds more than its minter
   does now: a minter with no app lends it no staff rule. API keys themselves still carry no second
   factor, by design.
 - **The system actor is no person** and is never gated.
+
+## Mails, notices and audit actions
+
+| What                                                                                                    | Sent or recorded when                                                                                   | Who is told                    |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `account.two-factor-code`                                                                               | a login with the email factor, setting it up, or "Confirm it's you" with an emailed code (neutral copy) | the account owner              |
+| `account.two-factor-changed`                                                                            | a method is added or replaced, removed, 2FA is turned off, or the backup codes are replaced             | the account owner              |
+| `account.two-factor-locked`                                                                             | the tenth wrong code of a window, after a real miss; carries the wait, and a stop line at 100           | the account owner              |
+| `account.two-factor-backup-code-used`                                                                   | a backup code signs someone in, or confirms it is them for a guarded action, with the count left        | the account owner              |
+| `auth.two_factor.setup`                                                                                 | a setup was started: success, wrong code, locked, no code                                               | the audit trail                |
+| `auth.two_factor.enrolled` / `disabled` / `code_sent` / `challenge_failed` / `backup_codes_regenerated` | the action of that name                                                                                 | the audit trail                |
+| `account.authenticator_removed`                                                                         | the last app of an account holding a staff role goes (same transaction as the removal; outbox)          | `api-keys`, which revokes keys |
+
+A backup code that proves a sign-in, a re-check, a setup, a removal, a turn-off or a regeneration
+leaves `factor: 'backup-code'` in the audit row's metadata (not `backupCode`: the audit scrubber
+redacts any key containing "backupcode"). Only a sign-in and a re-check also send the "backup code
+used" mail: the other actions mail already. The error sentences are translations (`account.two-factor.*`),
+not error codes: the app-wide codes carry `RATE_LIMITED` for the lock and a plain validation error
+for the others.
 
 ## Adding a channel
 
 1. Write the handler under `methods/` — one file, satisfying `TwoFactorMethodHandler`.
 2. Add it to `HANDLERS` in `registry.ts`, in the position a client should offer it.
-3. Gate `available()` on whatever the channel needs, the way `email` gates on SMTP.
+3. Gate `available()` on whatever the channel needs, the way `email` gates on the mail transport delivering.
 
 No service, controller, contract or schema change. That is the property the registry exists to buy,
 and the reason `sms` is described everywhere as "a third handler and no other change".

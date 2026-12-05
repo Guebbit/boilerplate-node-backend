@@ -7,7 +7,8 @@
  *
  * Rotation is a RING, the same shape `account/session/config.ts`'s `parseKeyRing` gives the JWT
  * secrets: newest first, encrypt always with `ring[0]`, decrypt by looking up the ciphertext's own
- * stamped version among every entry the ring carries.
+ * stamped label among every entry the ring carries. The label is the key's own fingerprint (as the
+ * login-token `keyId` is), so an operator cannot reuse or swap one.
  *
  * @see docs/understand/security.md#database-credential-and-key-rotation
  */
@@ -15,32 +16,38 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { deriveSubkey } from './subkey';
 
-/** An operator-configured encryption key, tagged with the version stamped on ciphertext it produces. */
+/** An operator-configured encryption key, tagged with the label stamped on ciphertext it produces. */
 export interface VersionedKey {
-    /** The label stamped on every ciphertext this key produces; decrypt looks the key up by it. */
+    /** The key's fingerprint, stamped on every ciphertext it produces; decrypt looks the key up by it. */
     version: string;
     /** The secret the AES key is derived from. */
     key: string;
 }
 
 /**
- * `NODE_TOTP_ENCRYPTION_KEY`/`NODE_WEBHOOK_SECRET_ENCRYPTION_KEY`'s wire format: `version:key`
- * entries, comma-separated, newest first — `v2:<new-secret>,v1:<old-secret>` while a rotation is
- * in flight, one entry once it's done. A bare value with no `:` defaults to `v1`, so an existing
- * single-key deployment needs no env change to pick this up.
+ * The label a key stamps on its ciphertext: the first 16 hex characters of an HKDF subkey of the
+ * key under its own purpose label, so it never publishes a plain hash of the key. Hex, so it
+ * holds no `:`.
+ */
+const fingerprintOf = (key: string): string =>
+    deriveSubkey(key, 'key-label').export().toString('hex').slice(0, 16);
+
+/**
+ * `NODE_TOTP_ENCRYPTION_KEY`/`NODE_WEBHOOK_SECRET_ENCRYPTION_KEY`'s wire format: keys,
+ * comma-separated, newest first — `<new-secret>,<old-secret>` while a rotation is in flight, one
+ * entry once it's done. The label of each entry is derived from the key, never written.
  *
- * `:` is safe as the version/key delimiter: `randomBytes(...).toString('base64'|'hex')`, the two
- * shapes an operator is expected to generate this with, contain neither `:` nor `,`.
+ * A `name:` prefix on an entry is accepted and dropped. `:` is safe as that delimiter:
+ * `randomBytes(...).toString('base64'|'hex')`, the two shapes an operator is expected to generate
+ * this with, contain neither `:` nor `,`.
  */
 export const parseVersionedKeyRing = (raw: string | undefined): VersionedKey[] =>
     (raw ?? '')
         .split(',')
         .filter((entry) => entry.length > 0)
         .map((entry) => {
-            const colon = entry.indexOf(':');
-            return colon === -1
-                ? { version: 'v1', key: entry }
-                : { version: entry.slice(0, colon), key: entry.slice(colon + 1) };
+            const key = entry.slice(entry.indexOf(':') + 1);
+            return { version: fingerprintOf(key), key };
         });
 
 /**
@@ -105,7 +112,7 @@ export const keyVersionOf = (stored: string): string => stored.split(':', 1)[0];
  * Decrypt a stored secret, against whichever ring entry wrote it.
  *
  * @param ring - every key this deployment still holds, in any order — lookup is by the
- *   ciphertext's own stamped version, not by position
+ *   ciphertext's own stamped label, not by position
  * @param binding - must equal the one it was encrypted under, or the auth tag fails
  * @param label - what to name the secret in the version-mismatch error, e.g. `'TOTP'` or
  *   `'webhook secret'`

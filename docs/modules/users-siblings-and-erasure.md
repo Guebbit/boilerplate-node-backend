@@ -107,8 +107,11 @@ it. There is no reason field: the audit row records who.
 
 ## What this module adds to the data export {#what-this-module-adds-to-the-data-export}
 
-Two sections of `POST /account/export`: `profile` (the record) and `signInMethods`. The second
-exists because a linked provider's own subject id is an online identifier (GDPR Art. 4(1)) and
+Two sections of `POST /account/export`: `profile` (the account page's own view, so the phone reads
+in plain text, plus `purgeAt` while an owner-scheduled deletion is pending) and `signInMethods`.
+The profile is strict where the account pages are quiet: a stored phone that cannot be read fails
+the export and alerts staff, since an Art. 15 copy must never be silently incomplete
+([why](./users.md#a-phone-that-cannot-be-read)). The second section exists because a linked provider's own subject id is an online identifier (GDPR Art. 4(1)) and
 part of what an access request answers (Art. 15), yet it sits behind `select: false` and so is not
 in `profile`.
 

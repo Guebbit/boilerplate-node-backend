@@ -91,6 +91,12 @@ export interface UserRecord extends Omit<
     twoFactorMethods: TwoFactorMethodRecord[];
 
     /**
+     * A new authenticator app waiting for its confirm while the old one stays armed — see
+     * {@link PendingAuthenticator}. Absent when no replace is in progress.
+     */
+    pendingAuthenticator?: PendingAuthenticator;
+
+    /**
      * The step-up code mailed to an account with no password, while one is in flight — see
      * `account/services/reauth.ts`. Kept apart from `twoFactorMethods` because it is not a factor:
      * it is never armed, never challenges a login, and is gone the moment the code is spent.
@@ -102,6 +108,14 @@ export interface UserRecord extends Omit<
      * every place a code is typed. Written only by `reserveMfaAttempt` and `resetMfaAttempts`.
      */
     mfaFailures: number;
+
+    /**
+     * Wrong codes in a row across every window, counted only when a readable app or a live emailed
+     * code was compared. At the policy's ceiling the app and emailed codes stop and only a backup
+     * code works. A right code and nothing else clears it. Written by `countFactorMiss` and
+     * `resetMfaAttempts`.
+     */
+    mfaTotalFailures: number;
 
     /**
      * The session epoch: a token whose `auth_time` (floored to the second) is older than this is
@@ -225,6 +239,22 @@ export interface TwoFactorMethodRecord extends DeliveredCodeState {
 
     /** The RFC 6238 time step of the last code accepted by a device method — replay protection. */
     lastUsedStep?: number;
+}
+
+/**
+ * An authenticator app being swapped in. Kept apart from the armed `totp` entry so an abandoned
+ * replace leaves the old app working; the confirm swaps it in with one filtered write
+ * (`swapAuthenticator`).
+ */
+export interface PendingAuthenticator {
+    /** Its own id: the AAD its secret is encrypted under, and the id the armed entry takes over. */
+    _id: Types.ObjectId;
+
+    /** The encrypted secret, as an entry's `secret` — see `account/two-factor/totp.ts`. */
+    secret: string;
+
+    /** When the replace started: the confirm must come within ten minutes and after the last session epoch. */
+    startedAt: Date;
 }
 
 /**
@@ -511,8 +541,25 @@ export const userSchema = new Schema<UserDocument, UserModel>(
             select: false,
             default: []
         },
+        /**
+         * The authenticator app a replace is waiting to arm. `select: false` like `twoFactorMethods`:
+         * it holds an encrypted secret.
+         */
+        pendingAuthenticator: {
+            // The sub-schema's own `_id` is the AAD the secret is encrypted under.
+            type: new Schema({
+                secret: { type: String, required: true },
+                startedAt: { type: Date, required: true }
+            }),
+            select: false
+        },
         /* Wrong 2FA codes reserved in this window; `reserveMfaAttempt` is the only incrementer. */
         mfaFailures: {
+            type: Number,
+            default: 0
+        },
+        /* Wrong codes in a row over every window; `countFactorMiss` is the only incrementer. */
+        mfaTotalFailures: {
             type: Number,
             default: 0
         },
@@ -706,12 +753,14 @@ const WIRE_OMITTED_FIELDS = [
     'inactivityMinimisedAt',
     'deletedBy',
     'twoFactorMethods',
+    'pendingAuthenticator',
     'authenticatorEnabledAt',
     'twoFactorBackupCodes',
     'twoFactorBackupCodeSalt',
     'reauthCode',
     'oauthAccounts',
     'mfaFailures',
+    'mfaTotalFailures',
     'mfaLockedUntil',
     'tokensValidAfter',
     'previousEmail'

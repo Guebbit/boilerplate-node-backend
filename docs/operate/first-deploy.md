@@ -147,7 +147,8 @@ done
 - **Backups:** `mongo_backup_password` is the `backup` role's login
   ([Backups](backups.md#the-database-login)); `database` creates the account from it, so a bundled
   stack needs the file even with the `backup` profile off. `restic_password` encrypts the repository: keep
-  a copy off the host. The `backup` profile also mounts `restic_repository_env` (the repository's own
+  a copy off the host. The same goes for the key files: they are not in the backups, so
+  [keep their own copy](backups.md). The `backup` profile also mounts `restic_repository_env` (the repository's own
   login as `NAME=value` lines; create it empty with `: > clients/acme/secrets/restic_repository_env`).
 - **Media:** `media_secret_key` is the secret key of the image bucket's one key: the app, the workers and the
   backup read it as a file. Garage reads its own copy from the environment only, so put the same content in the

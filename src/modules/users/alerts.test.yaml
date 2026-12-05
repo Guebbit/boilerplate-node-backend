@@ -1,0 +1,24 @@
+# Cases for `users/alerts.yaml`: joined into docker/observability/prometheus.alert-rules.test.yaml by
+# `npm run regenerate`. Cases only: `rule_files` and the interval are the root's.
+tests:
+    - interval: 1m
+      input_series:
+          - series: users_phone_unreadable_total
+            values: 0 0 1 1 1
+      alert_rule_test:
+          - eval_time: 4m
+            alertname: UserPhoneUnreadable
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: A stored phone number could not be read
+                      description: 'users_phone_unreadable_total rose in the last 15 minutes: an encryption key was dropped from the ring, or a value was copied to another account. The account pages leave the phone out and a data export of that account fails. See docs/operate/key-rotation.md.'
+    - interval: 1m
+      input_series:
+          - series: users_phone_unreadable_total
+            values: 0x30
+      alert_rule_test:
+          - eval_time: 20m
+            alertname: UserPhoneUnreadable
+            exp_alerts: []

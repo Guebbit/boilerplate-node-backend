@@ -28,14 +28,17 @@
         },
         "two-factor": {
             "setup-not-started": "Start setup for this method before confirming a code.",
-            "wrong-code": "That code didn't work. Check it and try again.",
+            "wrong-code": "That code didn't work. Check it, or use another method or a backup code.",
             "code-required": "Enter a code from one of your armed methods, or a backup code, to change your second factors.",
             "not-enabled": "Two-factor authentication isn't enabled on this account.",
             "unknown-method": "That two-factor method isn't available on this deployment.",
             "not-delivered": "That method doesn't send codes — read it off your device instead.",
             "email-unverified": "Confirm your email address before using it as a second factor.",
             "resend-too-soon": "A code was just sent. Wait a moment before asking for another.",
-            "locked": "Too many wrong codes. Two-factor checks on this account are paused for a while; try again later.",
+            "locked": "Too many wrong codes. Wait {{minutes}} minutes, then try again.",
+            "factors-off": "Your authenticator app and emailed codes are switched off after too many wrong codes. Use a backup code.",
+            "email-already-armed": "Emailed codes are already on for this account. Remove them first if you want to set them up again.",
+            "setup-expired": "That setup has run out. Start again to get a new code.",
             "challenge-invalid": "This login attempt has expired. Please sign in again."
         },
         "sessions": {
@@ -150,9 +153,9 @@
                 "subject": "Your sign-in code",
                 "meta-title": "Sign-in code",
                 "greeting": "Hello, {{name}}!",
-                "intro": "Here is the code to finish signing in:",
+                "intro": "Here is your two-factor code:",
                 "expiry": "It stops working in {{minutes}} minutes.",
-                "ignore": "If you weren't signing in, ignore this email and change your password."
+                "ignore": "If you didn't ask for this code, ignore this email and change your password."
             },
             "email-change-notice": {
                 "subject": "Your email address is changing",
@@ -179,12 +182,21 @@
                 "body-unlinked": "{{provider}} was removed from your account as a way to sign in.",
                 "advice": "If this was not you, reset your password, then remove any sign-in method you do not recognise from your profile."
             },
+            "two-factor-backup-code-used": {
+                "subject": "A backup code was used on your account",
+                "meta-title": "Backup code used",
+                "greeting": "Hello, {{name}}!",
+                "body-sign-in": "A backup code was used to sign in to your account. Backup codes left: {{remaining}}.",
+                "body-recheck": "A backup code was used to confirm it's you on your account. Backup codes left: {{remaining}}.",
+                "advice": "If this was not you, change your password and sign out everywhere now, then replace your backup codes."
+            },
             "two-factor-locked": {
                 "subject": "Your two-factor checks are locked",
                 "meta-title": "Two-factor checks locked",
                 "greeting": "Hello, {{name}}!",
                 "body": "Too many wrong two-factor codes were entered on your account, so code checks are paused for {{minutes}} minutes.",
-                "advice": "If this was not you, someone knows your password: change it now. Resetting your password also lifts the lock."
+                "stopped": "Too many wrong codes were entered in a row, so your authenticator app and emailed codes are now switched off. Use a backup code to switch them back on.",
+                "advice": "If this was not you, someone knows your password: change it now. Resetting your password ends this wait."
             },
             "reauth-code": {
                 "subject": "Your confirmation code",

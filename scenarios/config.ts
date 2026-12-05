@@ -12,7 +12,7 @@
 import { defineConfig } from '@infrastructure/config/define';
 import { text } from '@infrastructure/config/fields';
 import { personas } from './personas-schema';
-import { MODULE_PERSONA_NAMES } from './persona-names.generated';
+import { MODULE_PERSONA_NAMES, PERSONA_NAMES } from './persona-names.generated';
 import type { PersonaName } from './personas-schema';
 
 /** The committed password of every account, from `shared/scenarios/personas.yaml`. */
@@ -74,31 +74,17 @@ export const seedPasswordsConfig = defineConfig({
 
 /**
  * Each account's password, by the name a journey asks for: the env override, else the committed
- * default. Spelled out because the variable names are the stable, documented part.
+ * default. Every account is read the same way, through the variable `passwordVariable` names for
+ * it, so a build with no module-declared account has no special empty record to type.
  */
 export const seedPasswords = (): Record<PersonaName, string> => {
     const config = seedPasswordsConfig();
-    // A module-declared account's variable, read back by the name `passwordVariable` made for it.
+    // Every account's variable, read back by the name `passwordVariable` made for it.
     const byVariable: Readonly<Record<ModulePasswordVariable, string>> = config;
-    return {
-        admin: config.NODE_SEED_ADMIN_PASSWORD,
-        user: config.NODE_SEED_USER_PASSWORD,
-        editor: config.NODE_SEED_EDITOR_PASSWORD,
-        moderator: config.NODE_SEED_MODERATOR_PASSWORD,
-        unverified: config.NODE_SEED_UNVERIFIED_PASSWORD,
-        twoFactor: config.NODE_SEED_TWO_FACTOR_PASSWORD,
-        pendingEmail: config.NODE_SEED_PENDING_EMAIL_PASSWORD,
-        banned: config.NODE_SEED_BANNED_PASSWORD,
-        secondUser: config.NODE_SEED_SECOND_USER_PASSWORD,
-        manager: config.NODE_SEED_MANAGER_PASSWORD,
-        support: config.NODE_SEED_SUPPORT_PASSWORD,
-        operator: config.NODE_SEED_OPERATOR_PASSWORD,
-        ...(Object.fromEntries(
-            moduleNames.map((name) => [name, byVariable[passwordVariable(name)]])
-            // `moduleNames` is every account the ones above are not, so every key of `PersonaName` is present.
-            // eslint-disable-next-line @typescript-eslint/no-generated-empty-object-type -- core generates no module personas, so this record is empty here
-        ) as Record<(typeof MODULE_PERSONA_NAMES)[number], string>)
-    };
+    return Object.fromEntries(
+        PERSONA_NAMES.map((name) => [name, byVariable[passwordVariable(name)]])
+        // `PERSONA_NAMES` lists every `PersonaName`, so every key of the record is present.
+    ) as Record<PersonaName, string>;
 };
 
 /**

@@ -14,7 +14,10 @@ import {
 } from '@infrastructure/security/reencrypt';
 import { AUTHENTICATABLE_FILTER } from './authenticatable';
 import {
+    ARMED_AUTHENTICATOR,
+    swapAuthenticatorPipeline,
     twoFactorWritePipeline,
+    type AuthenticatorSwap,
     type TwoFactorWrite,
     type TwoFactorWriteOutcome
 } from './two-factor-write';
@@ -28,7 +31,7 @@ import type {
     DeliveredCodeState
 } from './model';
 import { trusted } from 'mongoose';
-import type { UpdateQuery, QueryFilter, UpdateWriteOpResult, ClientSession } from 'mongoose';
+import type { UpdateQuery, QueryFilter, UpdateWriteOpResult, ClientSession, Types } from 'mongoose';
 import { fencedSave } from '@infrastructure/persistence/versioning';
 import { EXTERNAL_KEY_QUERY } from '@infrastructure/persistence/external-key-query';
 import {
@@ -47,7 +50,7 @@ import { DAY_MS } from '@domain-primitives/time';
  * keeping re-selection in one place instead of scattered `.select('+password')` calls.
  */
 const CREDENTIAL_FIELDS =
-    '+password +twoFactorMethods +twoFactorBackupCodes +twoFactorBackupCodeSalt +reauthCode +oauthAccounts +pendingEmail +previousEmail';
+    '+password +twoFactorMethods +pendingAuthenticator +twoFactorBackupCodes +twoFactorBackupCodeSalt +reauthCode +oauthAccounts +pendingEmail +previousEmail';
 
 /**
  * A user's last proof of life, as an aggregation `$expr`: `lastActiveAt` (stamped on every session
@@ -57,6 +60,48 @@ const CREDENTIAL_FIELDS =
  * this account used" is answered once rather than reimplemented per query and drifting.
  */
 const LAST_ACTIVE_EXPR = { $max: ['$lastActiveAt', '$lastApiKeyUseAt', '$createdAt'] };
+
+/** What decides when and for how long the wrong-code window locks — `account`'s call, passed on every reservation. */
+export interface MfaLockPolicy {
+    /** Reservations a window may hand out before it locks. */
+    maxFailures: number;
+    /** How long the first lock of a run lasts; each further one doubles it. */
+    lockMs: number;
+    /** The longest a lock may last. */
+    lockMaxMs: number;
+}
+
+/** The three fields a 2FA write is read back through: enough to learn its outcome with no second read. */
+interface StoredTwoFactorOutcome {
+    twoFactorEnabledAt?: Date;
+    twoFactorBackupCodeSalt?: string;
+    twoFactorBackupCodes?: string[];
+}
+
+/**
+ * Options of a 2FA pipeline write. `updatePipeline: true` is Mongoose's opt-in to an
+ * aggregation-pipeline update, `returnDocument: 'after'` gives the document as written, and
+ * `projection` keeps it to the three derived fields. `timestamps: false`: a factor's bookkeeping
+ * is not an edit of the account.
+ * https://mongoosejs.com/docs/api/model.html#Model.findOneAndUpdate()
+ */
+const writeOptions = (session?: ClientSession) => ({
+    timestamps: false,
+    updatePipeline: true,
+    returnDocument: 'after' as const,
+    projection: { twoFactorEnabledAt: 1, twoFactorBackupCodeSalt: 1, twoFactorBackupCodes: 1 },
+    session
+});
+
+/** A stored 2FA state as the outcome a caller reads, or `undefined` when the write matched nothing. */
+const outcomeOf = (stored: StoredTwoFactorOutcome | null): TwoFactorWriteOutcome | undefined =>
+    stored
+        ? {
+              enabledAt: stored.twoFactorEnabledAt,
+              backupCodeSalt: stored.twoFactorBackupCodeSalt,
+              backupCodeCount: stored.twoFactorBackupCodes?.length ?? 0
+          }
+        : undefined;
 
 /**
  * One day in milliseconds: the throttle of the activity stamp. Exported so the service that skips
@@ -188,10 +233,20 @@ export const userRepository: Repository<UserDocument, UserWire> & {
         session?: ClientSession
     ) => Promise<boolean>;
     unlinkOAuthAccount: (userId: string, provider: string) => Promise<boolean>;
-    reserveMfaAttempt: (id: string, maxFailures: number, lockMs: number) => Promise<MfaReservation>;
+    reserveMfaAttempt: (id: string, policy: MfaLockPolicy) => Promise<MfaReservation>;
+    countFactorMiss: (id: string) => Promise<number>;
     resetMfaAttempts: (id: string) => Promise<void>;
     bumpSessionEpoch: (id: string, at: Date, session?: ClientSession) => Promise<void>;
-    claimTotpStep: (id: string, method: string, step: number) => Promise<boolean>;
+    claimTotpStep: (id: string, entryId: string, step: number) => Promise<boolean>;
+    setPendingAuthenticator: (
+        id: string,
+        pending: { _id: Types.ObjectId; secret: string; startedAt: Date }
+    ) => Promise<boolean>;
+    swapAuthenticator: (
+        id: string,
+        swap: AuthenticatorSwap & { pendingId: string; notBefore: Date },
+        session?: ClientSession
+    ) => Promise<TwoFactorWriteOutcome | undefined>;
     spendBackupCode: (id: string, digest: string) => Promise<boolean>;
     spendDeliveredCode: (
         id: string,
@@ -209,7 +264,8 @@ export const userRepository: Repository<UserDocument, UserWire> & {
     armReauthCode: (id: string, state: DeliveredCodeState) => Promise<boolean>;
     writeTwoFactor: (
         id: string,
-        write: TwoFactorWrite
+        write: TwoFactorWrite,
+        session?: ClientSession
     ) => Promise<TwoFactorWriteOutcome | undefined>;
     writebackImage: ImageWriteback;
     touchLastActive: (id: string, now: Date) => Promise<void>;
@@ -462,12 +518,48 @@ export const userRepository: Repository<UserDocument, UserWire> & {
      * expired lock restarts the count from zero in the same write. A right code gives its
      * reservation back through `resetMfaAttempts`. `timestamps: false` — a guess is not an edit.
      *
+     * The lock's length doubles with each lock of the run, read off the stored running total:
+     * `min(lockMs × 2^(k−1), lockMaxMs)`, `k = max(1, ceil(total / maxFailures))`. It is computed
+     * here, in the same write, so two parallel reservations at the edge agree on it.
+     *
      * @param id - the account
-     * @param maxFailures - reservations a window may hand out before it locks
-     * @param lockMs - how long the lock lasts
+     * @param policy - reservations a window may hand out before it locks, and the first and longest lock
      */
-    reserveMfaAttempt: (id: string, maxFailures: number, lockMs: number) => {
+    reserveMfaAttempt: (id: string, { maxFailures, lockMs, lockMaxMs }: MfaLockPolicy) => {
         const now = new Date();
+        const lockLength = {
+            $min: [
+                lockMaxMs,
+                {
+                    $multiply: [
+                        lockMs,
+                        {
+                            $pow: [
+                                2,
+                                {
+                                    $subtract: [
+                                        {
+                                            $max: [
+                                                1,
+                                                {
+                                                    $ceil: {
+                                                        $divide: [
+                                                            { $ifNull: ['$mfaTotalFailures', 0] },
+                                                            maxFailures
+                                                        ]
+                                                    }
+                                                }
+                                            ]
+                                        },
+                                        1
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        };
         return (
             userModel
                 // https://mongoosejs.com/docs/api/model.html#Model.findOneAndUpdate()
@@ -499,7 +591,7 @@ export const userRepository: Repository<UserDocument, UserWire> & {
                                 mfaLockedUntil: {
                                     $cond: [
                                         { $gte: ['$mfaFailures', maxFailures] },
-                                        new Date(now.getTime() + lockMs),
+                                        { $add: [now, lockLength] },
                                         '$$REMOVE'
                                     ]
                                 }
@@ -526,13 +618,35 @@ export const userRepository: Repository<UserDocument, UserWire> & {
             .updateOne(
                 {
                     _id: toObjectId(id),
-                    $or: [{ mfaFailures: { $gt: 0 } }, { mfaLockedUntil: { $ne: null } }]
+                    $or: [
+                        { mfaFailures: { $gt: 0 } },
+                        { mfaTotalFailures: { $gt: 0 } },
+                        { mfaLockedUntil: { $ne: null } }
+                    ]
                 },
-                { $set: { mfaFailures: 0 }, $unset: { mfaLockedUntil: '' } },
+                { $set: { mfaFailures: 0, mfaTotalFailures: 0 }, $unset: { mfaLockedUntil: '' } },
                 { timestamps: false }
             )
             .exec()
             .then(() => undefined),
+
+    /**
+     * Count one wrong code in the running total, atomically. `timestamps: false` — a guess is not
+     * an edit.
+     *
+     * @param id - the account
+     * @returns the total after this miss (0 when the account is gone)
+     */
+    countFactorMiss: (id: string) =>
+        userModel
+            .findOneAndUpdate(
+                { _id: toObjectId(id) },
+                { $inc: { mfaTotalFailures: 1 } },
+                { returnDocument: 'after', timestamps: false, projection: { mfaTotalFailures: 1 } }
+            )
+            .lean<{ mfaTotalFailures?: number } | null>()
+            .exec()
+            .then((document) => document?.mfaTotalFailures ?? 0),
 
     /**
      * Move the account's session epoch forward to `at`: every token minted before it stops
@@ -556,19 +670,21 @@ export const userRepository: Repository<UserDocument, UserWire> & {
     /**
      * Claim a TOTP time step, atomically: only a step LATER than the last accepted one is taken,
      * so two concurrent requests carrying one code cannot both pass. `$elemMatch` keeps both
-     * conditions on the same method entry. `timestamps: false`.
+     * conditions on the same entry, found by its `_id`: a claim made against an app that was
+     * swapped out meanwhile finds nothing, and cannot mark the new one. `timestamps: false`.
      *
+     * @param entryId - the `_id` of the method entry the code was checked against
      * @param step - the RFC 6238 step the code matched
      * @returns whether THIS call took the step
      */
-    claimTotpStep: (id: string, method: string, step: number) =>
+    claimTotpStep: (id: string, entryId: string, step: number) =>
         userModel
             .updateOne(
                 {
                     _id: toObjectId(id),
                     twoFactorMethods: {
                         $elemMatch: {
-                            method,
+                            _id: toObjectId(entryId),
                             $or: [{ lastUsedStep: null }, { lastUsedStep: { $lt: step } }]
                         }
                     }
@@ -697,39 +813,85 @@ export const userRepository: Repository<UserDocument, UserWire> & {
      * @returns what the write left in the document (flag, stored code set), or `undefined` when
      *   the account is gone
      */
-    writeTwoFactor: (id: string, write: TwoFactorWrite) =>
+    writeTwoFactor: (id: string, write: TwoFactorWrite, session?: ClientSession) =>
         userModel
-            /**
-             * `updatePipeline: true` is Mongoose's opt-in to an aggregation-pipeline update:
-             * https://mongoosejs.com/docs/api/model.html#Model.updateOne()
-             * `returnDocument: 'after'` gives the document as written; `projection` keeps it to the
-             * three derived fields, so the caller learns the outcome without a second read.
-             */
-            .findOneAndUpdate({ _id: toObjectId(id) }, twoFactorWritePipeline(write), {
-                timestamps: false,
-                updatePipeline: true,
-                returnDocument: 'after',
-                projection: {
-                    twoFactorEnabledAt: 1,
-                    twoFactorBackupCodeSalt: 1,
-                    twoFactorBackupCodes: 1
-                }
-            })
-            .lean<{
-                twoFactorEnabledAt?: Date;
-                twoFactorBackupCodeSalt?: string;
-                twoFactorBackupCodes?: string[];
-            } | null>()
+            // `writeOptions`: the pipeline opt-in, and the read-back of the outcome in the same step.
+            .findOneAndUpdate(
+                { _id: toObjectId(id) },
+                twoFactorWritePipeline(write),
+                writeOptions(session)
+            )
+            .lean<StoredTwoFactorOutcome | null>()
             .exec()
-            .then((stored) =>
-                stored
-                    ? {
-                          enabledAt: stored.twoFactorEnabledAt,
-                          backupCodeSalt: stored.twoFactorBackupCodeSalt,
-                          backupCodeCount: stored.twoFactorBackupCodes?.length ?? 0
-                      }
-                    : undefined
-            ),
+            .then(outcomeOf),
+
+    /**
+     * Park a new authenticator secret beside the armed one, replacing an earlier pending one. A
+     * plain `$set`: the armed `totp` entry is not touched, so an abandoned replace changes nothing
+     * a sign-in reads. `timestamps: false`.
+     *
+     * @param id - the account
+     * @param pending - the encrypted secret, its own id (the AAD) and when the replace started
+     * @returns whether the account exists and still holds an armed authenticator app
+     */
+    setPendingAuthenticator: (
+        id: string,
+        pending: { _id: Types.ObjectId; secret: string; startedAt: Date }
+    ) =>
+        userModel
+            .updateOne(
+                // Only beside an armed app: one removed meanwhile leaves nothing to replace.
+                { _id: toObjectId(id), twoFactorMethods: ARMED_AUTHENTICATOR },
+                { $set: { pendingAuthenticator: pending } },
+                { timestamps: false }
+            )
+            .exec()
+            .then(({ matchedCount }) => matchedCount > 0),
+
+    /**
+     * Swap the pending authenticator in for the armed one, in ONE filtered write: it lands only
+     * while the pending entry is the one the caller verified (`pendingId`), started after
+     * `notBefore` (the ten-minute expiry) and not before the account's session epoch, and while an
+     * armed app still exists to be replaced. Anything else matches nothing, and nothing is written.
+     *
+     * @param id - the account
+     * @param swap - the pending id and the cut-offs the filter checks, then what the swap writes
+     * @param session - the caller's transaction, when the swap belongs to one
+     * @returns what the write left in the document, or `undefined` when the filter matched nothing
+     */
+    swapAuthenticator: (
+        id: string,
+        {
+            pendingId,
+            notBefore,
+            ...swap
+        }: AuthenticatorSwap & { pendingId: string; notBefore: Date },
+        session?: ClientSession
+    ) =>
+        userModel
+            .findOneAndUpdate(
+                {
+                    _id: toObjectId(id),
+                    twoFactorMethods: ARMED_AUTHENTICATOR,
+                    'pendingAuthenticator._id': toObjectId(pendingId),
+                    $expr: {
+                        $and: [
+                            { $gt: ['$pendingAuthenticator.startedAt', notBefore] },
+                            {
+                                $lte: [
+                                    { $ifNull: ['$tokensValidAfter', new Date(0)] },
+                                    '$pendingAuthenticator.startedAt'
+                                ]
+                            }
+                        ]
+                    }
+                },
+                swapAuthenticatorPipeline(swap),
+                writeOptions(session)
+            )
+            .lean<StoredTwoFactorOutcome | null>()
+            .exec()
+            .then(outcomeOf),
 
     /**
      * The image digest pipeline's writeback for the `users` collection — see `ImageTarget` in

@@ -8,6 +8,7 @@ export {
     availableTwoFactorMethods,
     orderedEntries,
     twoFactorMethod,
+    type FactorCheck,
     type MethodEligibility,
     type TwoFactorMethodHandler
 } from './registry';
@@ -30,7 +31,15 @@ export {
     type DeliveredCodeVerdict
 } from './delivered-codes';
 export { verifyDeliveredCode } from './delivered-code-verify';
-export { MFA_LOCK_MS, MFA_MAX_FAILURES } from './lockout';
+export { cleanTypedCode } from './typed-code';
+export {
+    MFA_LOCK_MAX_MS,
+    MFA_LOCK_MS,
+    MFA_LOCK_POLICY,
+    MFA_MAX_FAILURES,
+    MFA_MAX_TOTAL_FAILURES,
+    lockLengthMs
+} from './lockout';
 export {
     buildOtpauthUri,
     decryptTotpSecret,

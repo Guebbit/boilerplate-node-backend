@@ -22,9 +22,17 @@ export interface MethodEligibility {
 }
 
 /**
- * One second factor's behaviour. Handlers mutate the method entry they are handed and never
- * touch the database — persisting is the calling service's job, so that one save covers the
- * factor, the backup codes and the account flag together.
+ * What checking a code against one factor answered: it matched, it did not, or nothing was
+ * compared (an app secret the server cannot read, an emailed code that is gone or expired). Only a
+ * `missed` is a wrong guess: the running total counts those alone.
+ */
+export type FactorCheck = 'matched' | 'missed' | 'unread';
+
+/**
+ * One second factor's behaviour. Handlers mutate the method entry they are handed and
+ * persist nothing except their own conditional writes (TOTP's replay mark, a delivered code spent
+ * or counted) — the calling service persists the rest, so that one write covers the factor, the
+ * backup codes and the account flag together.
  */
 export interface TwoFactorMethodHandler {
     /** Wire name — what the contract carries and what the entry stores. */
@@ -57,7 +65,7 @@ export interface TwoFactorMethodHandler {
     ): Promise<TwoFactorSetup>;
 
     /** Check a typed code against this entry, advancing its replay guard or burning its code in flight. */
-    verify(user: UserDocument, entry: TwoFactorMethodRecord, code: string): Promise<boolean>;
+    verify(user: UserDocument, entry: TwoFactorMethodRecord, code: string): Promise<FactorCheck>;
 
     /** Deliver a fresh code. Present exactly when {@link delivers} is true. */
     send?(

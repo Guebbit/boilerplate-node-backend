@@ -28,12 +28,12 @@ flowchart LR
 | Service    | `/readyz` while it is down | A read                     | A write (signup) | The mail queued meanwhile            |
 | ---------- | -------------------------- | -------------------------- | ---------------- | ------------------------------------ |
 | `database` | 503                        | 503 in about 5 s           | 503 in about 5 s | none: nothing could be written       |
-| `cache`    | 200                        | 200 (the cache fails open) | 201              | sent: the cache is not on its path   |
-| `queue`    | 200                        | 200                        | 201              | held, then delivered on recovery     |
-| `limits`   | 200                        | 200                        | 201              | sent: the limiter is not on its path |
+| `cache`    | 200                        | 404 (the cache fails open) | 201              | sent: the cache is not on its path   |
+| `queue`    | 200                        | 404                        | 201              | held, then delivered on recovery     |
+| `limits`   | 200                        | 404                        | 201              | sent: the limiter is not on its path |
 
 - **The 5 s** is the server-selection limit the web process gives Mongo ([MongoDB and Mongoose](../understand/mongodb-mongoose.md)); the drill allows a second more for the round trip.
-- **The read** asks for a catalogue title nobody asked for before. An answer the response cache already holds would say nothing about the database.
+- **The read** asks for the messages of a language that does not exist (`GET /locales/qaa-x-drill<n>/messages`, a new tag each time). The 404 is the healthy answer: the database was asked and said no, and a 404 is never cached. With the database down it is a 503.
 - **`/readyz` stays 200** for the cache, the broker and the rate-limit Redis on purpose: it reads the Mongo connection only ([Health checks](./health-checks.md#liveness-and-readiness)).
 - **The mail** goes to a [mailpit](https://mailpit.axllent.org/) sink the drill adds to its own project. It never sends real mail.
 - **The broker** case shows the held job: the signup answers 201, the mail waits in the `jobs` collection, and a worker sends it once the broker is back ([When the broker is down](../understand/rabbitmq.md#when-the-broker-is-down)).

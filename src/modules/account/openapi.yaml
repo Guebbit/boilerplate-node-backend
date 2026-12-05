@@ -19,6 +19,7 @@ x-error-codes:
     EMAIL_CHANGE_ALREADY_PENDING: { status: 409, description: 'This address is already the pending one, and its link is on the way — `POST /account/email-change/resend` mails it again.' }
     EMAIL_CHANGE_TOO_SOON: { status: 429, description: 'An email change was already requested for this account in the last minute — carries `details.retryAfter`.' }
     EMAIL_VERIFY_RESEND_TOO_SOON: { status: 429, description: 'A verification email was already sent recently — carries `details.retryAfter`.' }
+    TWO_FACTOR_FACTORS_OFF: { status: 422, description: 'The running total of wrong codes switched the app and emailed codes off: only a backup code works until one is used.' }
     TWO_FACTOR_RESEND_TOO_SOON: { status: 429, description: 'A two-factor code was already sent recently — carries `details.retryAfter`.' }
 
 # This module's section of the account data export (`POST /account/export`): the bundler adds it
@@ -300,6 +301,7 @@ paths:
             operationId: reauth
             x-error-codes:
                 '401': [REAUTH_REQUIRED]
+                '422': [TWO_FACTOR_FACTORS_OFF]
                 '429': [TWO_FACTOR_RESEND_TOO_SOON]
             security:
                 - bearerAuth: []
@@ -352,7 +354,7 @@ paths:
         get:
             tags: [Auth]
             summary: Two-factor status
-            description: 'What second factors this account has armed, and what it could still add. `available` crosses a deployment fact with an account fact — a method this deployment cannot reach at all (no SMTP configured) is absent entirely, while one the account is not yet eligible for (an unverified email address) is listed with `enrollable: false`.'
+            description: 'What second factors this account has armed, and what it could still add. `available` crosses a deployment fact with an account fact — a method this deployment cannot reach at all (the mail transport cannot deliver) is absent entirely, while one the account is not yet eligible for (an unverified email address) is listed with `enrollable: false`.'
             operationId: getTwoFactorStatus
             security:
                 - bearerAuth: []
@@ -369,10 +371,11 @@ paths:
         post:
             tags: [Auth]
             summary: Start enrolling one second factor
-            description: Begins — or restarts — enrollment of one method. A device method answers with the secret to scan; a delivered method sends a code and answers with where it went. Nothing is armed until POST /account/2fa/methods/{method}/confirm proves the caller received it. Calling this again replaces whatever that method had pending, and disarms it if it was already confirmed. The FIRST factor an account arms needs only the fresh critical auth the route already demands. Once any factor is armed, every setup — a replace or a second method — also needs `code`, from an armed factor or an unused backup code, because a stolen-but-fresh session must not be able to swap the factor it would otherwise have to pass (OWASP MFA Cheat Sheet, "Changing MFA Factors"; NIST SP 800-63B). A caller whose only factor is delivered gets that code from POST /account/2fa/methods/{method}/send.
+            description: Begins — or restarts — enrollment of one method. A device method answers with the secret to scan; a delivered method sends a code and answers with where it went. Nothing is armed until POST /account/2fa/methods/{method}/confirm proves the caller received it. Calling this again replaces whatever that method had pending. Restarting an armed authenticator app keeps it armed — the new secret waits beside it and replaces it only once confirmed, within 10 minutes. An armed delivered method (email) cannot be replaced — it answers 422 before any code is checked. The FIRST factor an account arms needs only the fresh critical auth the route already demands. Once any factor is armed, every setup — a replace or a second method — also needs `code`, from an armed factor or an unused backup code, because a stolen-but-fresh session must not be able to swap the factor it would otherwise have to pass (OWASP MFA Cheat Sheet, "Changing MFA Factors"; NIST SP 800-63B). A caller whose only factor is delivered gets that code from POST /account/2fa/methods/{method}/send.
             operationId: setupTwoFactorMethod
             x-error-codes:
                 '401': [REAUTH_REQUIRED]
+                '422': [TWO_FACTOR_FACTORS_OFF]
             security:
                 - bearerAuth: []
             parameters:
@@ -401,7 +404,7 @@ paths:
         post:
             tags: [Auth]
             summary: Send a code to prove an armed factor
-            description: Delivers a fresh code for one ARMED delivered method to a signed-in caller, so an account whose only factor is delivered (email) can satisfy the code that removing, replacing or disabling a factor asks for without spending a backup code. Answers 422 for a method that is not armed or does not deliver, and 429 inside the per-code cooldown or once the account's hourly delivery budget is spent. Needs fresh critical auth, like the calls it serves.
+            description: Delivers a fresh code for one ARMED delivered method to a signed-in caller, so an account whose only factor is delivered (email) can satisfy the code that removing, replacing or disabling a factor asks for without spending a backup code. Also serves a delivered method whose enrolment is still pending while its code is live (the enrolment screen's resend) Answers 422 for a method that is not armed or pending or does not deliver, and for a pending code that has expired or been burned (start the setup again), and 429 inside the per-code cooldown or once the account's hourly delivery budget is spent. Needs fresh critical auth, like the calls it serves.
             operationId: sendTwoFactorMethodCode
             x-error-codes:
                 '401': [REAUTH_REQUIRED]
@@ -426,7 +429,7 @@ paths:
         post:
             tags: [Auth]
             summary: Arm one second factor
-            description: Arms the method pending from its setup call, against a code the caller has demonstrably received. Backup codes are minted here — but only by the FIRST factor an account arms, since they recover the account, not the method.
+            description: Arms the method pending from its setup call, against a code the caller has demonstrably received. For an authenticator app that replaces an armed one, the code is checked against the new secret, which must have been started within the last 10 minutes and after the account's last session cut-off; the swap ends every other session. Backup codes are returned when the account held none when the method was armed. They recover the account, not the method.
             operationId: confirmTwoFactorMethod
             x-error-codes:
                 '401': [REAUTH_REQUIRED]
@@ -442,7 +445,7 @@ paths:
                             $ref: '#/components/schemas/TwoFactorConfirmRequest'
             responses:
                 '200':
-                    description: The method is armed; backup codes if this was the first one
+                    description: The method is armed; backup codes are returned when the account held none
                     content:
                         application/json:
                             schema:
@@ -459,6 +462,7 @@ paths:
             operationId: disableTwoFactor
             x-error-codes:
                 '401': [REAUTH_REQUIRED]
+                '422': [TWO_FACTOR_FACTORS_OFF]
             security:
                 - bearerAuth: []
             requestBody:
@@ -489,6 +493,7 @@ paths:
             operationId: removeTwoFactorMethod
             x-error-codes:
                 '401': [REAUTH_REQUIRED]
+                '422': [TWO_FACTOR_FACTORS_OFF]
             security:
                 - bearerAuth: []
             parameters:
@@ -517,10 +522,11 @@ paths:
         post:
             tags: [Auth]
             summary: Regenerate backup codes
-            description: Mints a fresh set of ten one-time backup codes and discards whatever was left of the old set — the answer to burning through them with no way back in short of admin-assisted recovery. Requires a valid code from any armed method, or an unused backup code, on top of the route's own fresh-auth requirement, same reasoning as disabling a factor.
+            description: Mints a fresh set of ten one-time backup codes and discards whatever was left of the old set — the answer to burning through them. Requires a valid code from any armed method, or an unused backup code, on top of the route's own fresh-auth requirement, same reasoning as disabling a factor.
             operationId: regenerateBackupCodes
             x-error-codes:
                 '401': [REAUTH_REQUIRED]
+                '422': [TWO_FACTOR_FACTORS_OFF]
             security:
                 - bearerAuth: []
             requestBody:
@@ -867,6 +873,8 @@ paths:
             summary: Complete a two-factor login
             description: The second step of a login for an account with two-factor authentication enabled — submits the challenge from `POST /account/login` and a 6-digit code (or an unused backup code). On success, starts the session exactly as `POST /account/login` does for an account with no second factor, `transport` included. For an account inside the grace of its own deletion the second factor passing answers a `DeletionPending` claim check instead of a session, so two-factor is asked once and `POST /account/login/restore` finishes.
             operationId: loginTwoFactor
+            x-error-codes:
+                '422': [TWO_FACTOR_FACTORS_OFF]
             x-no-refresh: true
             security: []
             requestBody:
@@ -887,7 +895,8 @@ paths:
                 # as an expired challenge and send a caller back to /account/login for no reason.
                 '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
                 # `credentialLimiters` and `mfaChallengeLimiter` both sit in front of this route —
-                # see routes.ts.
+                # see routes.ts. The per-account lock answers 429 too: from the tenth wrong code in a
+                # window, with the wait in `retryAfter`.
                 '429': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/TooManyRequests' }
 
     /account/login/2fa/send:
@@ -1363,7 +1372,7 @@ components:
                     type: string
                     format: date-time
                 profile:
-                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Account'
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/AccountExportProfile'
 
         AccountExport:
             type: object
@@ -1641,7 +1650,11 @@ components:
                 backupCodesRemaining:
                     type: integer
                     minimum: 0
-                    description: How many unused backup codes are left. Zero with `enabled` true is the state worth warning about — a lost device then means admin-assisted recovery.
+                    description: How many unused backup codes are left. Zero with `enabled` true is the state worth warning about — without backup codes a lost device may lock the person out.
+                factorsOff:
+                    type: boolean
+                    enum: [true]
+                    description: Present, and true, only while too many wrong codes in a row have switched the authenticator app and emailed codes off. Only a backup code works until one is used, and it switches them back on. Absent otherwise.
 
         TwoFactorSetup:
             type: object
@@ -1746,7 +1759,7 @@ components:
                     type: array
                     items:
                         type: string
-                    description: One-time recovery codes, in the clear, shown exactly once and never retrievable again. Present ONLY when this was the first factor the account armed — they recover the account, not the method, so a second factor mints none.
+                    description: One-time recovery codes, in the clear, shown exactly once and never retrievable again. Present ONLY when the account held none when the method was armed — they recover the account, not the method, so a method armed beside existing codes mints none.
                 backupCodesRemaining:
                     type: integer
                     minimum: 0

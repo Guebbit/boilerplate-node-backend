@@ -317,6 +317,36 @@ describe('readInput', () => {
             ).toEqual({ active: 'not-a-boolean', categories: 42 });
         });
 
+        it('decodes a multipart JSON field, keeping a decoded null or 0', () => {
+            const request = makeRequest({
+                body: { nested: '{"a":[1,2]}', none: 'null', zero: '0' },
+                contentType: FORM_TYPE
+            });
+
+            expect(
+                readInput(request, { surface: 'search', jsonFields: ['nested', 'none', 'zero'] })
+            ).toEqual({ nested: { a: [1, 2] }, none: null, zero: 0 });
+        });
+
+        it('leaves a multipart JSON field that is not JSON as the string it was', () => {
+            const request = makeRequest({ body: { nested: '{oops' }, contentType: FORM_TYPE });
+
+            expect(readInput(request, { surface: 'search', jsonFields: ['nested'] }).nested).toBe(
+                '{oops'
+            );
+        });
+
+        it('leaves the object of a JSON body in a JSON field untouched', () => {
+            const request = makeRequest({
+                body: { nested: { a: 1 }, text: '{"a":1}' },
+                contentType: JSON_TYPE
+            });
+
+            expect(
+                readInput(request, { surface: 'search', jsonFields: ['nested', 'text'] })
+            ).toEqual({ nested: { a: 1 }, text: '{"a":1}' });
+        });
+
         /**
          * express answers `null`, not `false`, when the request carries no body — a distinction
          * that has to be flattened, or a body-less request would be treated as a form.

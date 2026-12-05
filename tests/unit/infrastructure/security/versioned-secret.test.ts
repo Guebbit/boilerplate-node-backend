@@ -111,17 +111,34 @@ describe('parseVersionedKeyRing', () => {
         expect(parseVersionedKeyRing(undefined)).toEqual([]);
     });
 
-    it('defaults a bare, unversioned value to v1 — an existing single-key deployment needs no env change', () => {
-        expect(parseVersionedKeyRing('plain-secret')).toEqual([
-            { version: 'v1', key: 'plain-secret' }
-        ]);
+    it('labels each key by its own fingerprint: stable for one key, different between two, never holding a colon', () => {
+        const [first] = parseVersionedKeyRing('plain-secret');
+        const [again, other] = parseVersionedKeyRing('plain-secret,another-secret');
+
+        expect(first).toEqual({ version: again.version, key: 'plain-secret' });
+        expect(other.version).not.toBe(again.version);
+        expect(first.version).toMatch(/^[\da-f]{16}$/);
     });
 
-    it('parses an explicit ring, newest first', () => {
-        expect(parseVersionedKeyRing('v2:new-secret,v1:old-secret')).toEqual([
-            { version: 'v2', key: 'new-secret' },
-            { version: 'v1', key: 'old-secret' }
-        ]);
+    it('reads the ring newest first, without a written label', () => {
+        const ring = parseVersionedKeyRing('new-secret,old-secret');
+
+        expect(ring.map((entry) => entry.key)).toEqual(['new-secret', 'old-secret']);
+    });
+
+    it('ignores a written name: prefix, so a key reads the same with or without it', () => {
+        expect(parseVersionedKeyRing('v2:new-secret,v1:old-secret')).toEqual(
+            parseVersionedKeyRing('new-secret,old-secret')
+        );
+    });
+
+    it('opens the rows of two keys the operator wrote with the same prefix (they no longer collide)', () => {
+        const ring = parseVersionedKeyRing('v1:new-secret,v1:old-secret');
+        const oldOnly = parseVersionedKeyRing('old-secret');
+        const written = encryptVersionedSecret('written-by-old', oldOnly, BIND);
+
+        expect(decryptVersionedSecret(written, ring, BIND, 'test')).toBe('written-by-old');
+        expect(keyVersionOf(encryptVersionedSecret('x', ring, BIND))).toBe(ring[0].version);
     });
 
     it('refuses a ciphertext moved to another row or field (different AAD)', () => {

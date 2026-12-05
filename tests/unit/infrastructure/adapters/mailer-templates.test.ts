@@ -28,6 +28,7 @@ import {
     signInMethodChangedEmail,
     twoFactorChangedEmail,
     twoFactorLockedEmail,
+    twoFactorBackupCodeUsedEmail,
     exportFailedEmail,
     exportReadyEmail
 } from '@modules/account/emails';
@@ -98,6 +99,12 @@ const contentFor = (locale: string): Record<string, EmailContent> => ({
     'account.two-factor-changed': twoFactorChangedEmail(locale, 'Ada', 'enrolled', 'email'),
     'account.sign-in-method-changed': signInMethodChangedEmail(locale, 'Ada', 'linked', 'google'),
     'account.two-factor-locked': twoFactorLockedEmail(locale, 'Ada', 15),
+    'account.two-factor-backup-code-used': twoFactorBackupCodeUsedEmail(
+        locale,
+        'Ada',
+        7,
+        'sign-in'
+    ),
     'api-keys.minted': apiKeyMintedEmail(locale, 'ci', 'sk_abcd1234', 'October 13, 2026'),
     'api-keys.revoked': apiKeysRevokedEmail(locale, 'logout-all', ['ci (sk_abcd1234)']),
     'account.export-failed': exportFailedEmail(locale, 'Ada'),

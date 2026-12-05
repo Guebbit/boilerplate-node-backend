@@ -12,6 +12,7 @@ import {
     registerModules,
     resolveTranslatables,
     resolvePersonalDataSections,
+    resolveAccountViews,
     resolvePersonalDataMinimisers,
     resolvePublicEvents,
     resolveStaffReadPurposes,
@@ -189,6 +190,28 @@ describe('resolvePersonalDataSections', () => {
             { section: 'profile', collect: profile },
             { section: 'sessions', collect: sessions }
         ]);
+    });
+});
+
+/**
+ * `resolveAccountViews` — one list in declaration order; a module with no `accountView` adds
+ * nothing.
+ */
+describe('resolveAccountViews', () => {
+    it('lists every module’s part in declaration order and skips a module with none', () => {
+        const first = jest.fn(() => Promise.resolve({}));
+        const second = jest.fn(() => Promise.resolve({}));
+        const modules: AppModule[] = [
+            { name: 'first', accountView: first, personalData: 'none' },
+            { name: 'headless', personalData: 'none' },
+            { name: 'second', accountView: second, personalData: 'none' }
+        ];
+
+        expect(resolveAccountViews(modules)).toEqual([first, second]);
+    });
+
+    it('is an empty list when no module adds a part', () => {
+        expect(resolveAccountViews([{ name: 'headless', personalData: 'none' }])).toEqual([]);
     });
 });
 

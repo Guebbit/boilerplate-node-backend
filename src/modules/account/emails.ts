@@ -281,6 +281,36 @@ export const twoFactorChangedEmail = (
     });
 };
 
+/** Where a backup code was used, for {@link twoFactorBackupCodeUsedEmail}. */
+export type BackupCodeUse = 'sign-in' | 'recheck';
+
+/**
+ * Backup-code use notice: sent when a backup code signs someone in, or confirms it is them for a
+ * guarded action. The codes are the way back into the account, so spending one is worth telling
+ * the owner, with how many are left. Not sent for the actions that already mail (regenerating,
+ * removing or turning 2FA off). Carries no link that acts.
+ *
+ * @param remaining - the backup codes left after this one
+ * @param use - whether it was a sign-in or a re-check
+ */
+export const twoFactorBackupCodeUsedEmail = (
+    locale: string,
+    name: string,
+    remaining: number,
+    use: BackupCodeUse
+): EmailContent => {
+    return accountMail({
+        template: 'account.two-factor-backup-code-used',
+        locale,
+        name,
+        body: (t) => ({
+            body: t(`account.email.two-factor-backup-code-used.body-${use}`, { remaining }),
+            advice: t('account.email.two-factor-backup-code-used.advice')
+        }),
+        security: true
+    });
+};
+
 /** What happened to the account's sign-in providers, for {@link signInMethodChangedEmail}. */
 export type SignInMethodChange = 'linked' | 'unlinked';
 
@@ -318,18 +348,24 @@ export const signInMethodChangedEmail = (
  * Carries no link that acts.
  *
  * @param minutes - how long the lock lasts, so the copy and the server never disagree
+ * @param stopped - whether the running total just reached its ceiling, so the app and emailed codes
+ *   are off until a backup code is used
  */
 export const twoFactorLockedEmail = (
     locale: string,
     name: string,
-    minutes: number
+    minutes: number,
+    stopped = false
 ): EmailContent => {
     return accountMail({
         template: 'account.two-factor-locked',
         locale,
         name,
         body: (t) => ({
-            body: t('account.email.two-factor-locked.body', { minutes }),
+            body: [
+                t('account.email.two-factor-locked.body', { minutes }),
+                ...(stopped ? [t('account.email.two-factor-locked.stopped')] : [])
+            ].join(' '),
             advice: t('account.email.two-factor-locked.advice')
         }),
         security: true

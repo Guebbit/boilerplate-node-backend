@@ -5,9 +5,10 @@
  * lets them write in turn: the shape of two requests in flight.
  */
 import { setupTestDb } from '@tests/setup-test-db';
-import { createUser } from '@modules/users/tests/factories';
+import { createUser, userRepository } from '@modules/users/tests/factories';
 import { accountUserService } from '../../friends/account';
 import { versionOf } from '@infrastructure/persistence/versioning';
+import { Types } from 'mongoose';
 import type { TwoFactorMethodRecord, UserDocument } from '../../model';
 
 setupTestDb();
@@ -60,11 +61,13 @@ describe('persistTwoFactorMethods', () => {
         });
         const slow = await load(id);
 
+        const totpId = String(entryOf(slow, 'totp')._id);
+
         // This request accepts step 11 …
-        expect(await accountUserService.claimTotpStep(id, 'totp', 11)).toBe(true);
+        expect(await accountUserService.claimTotpStep(id, totpId, 11)).toBe(true);
         entryOf(slow, 'totp').lastUsedStep = 11;
         // … and a faster one accepts step 12 before this one gets to write.
-        expect(await accountUserService.claimTotpStep(id, 'totp', 12)).toBe(true);
+        expect(await accountUserService.claimTotpStep(id, totpId, 12)).toBe(true);
 
         await accountUserService.persistTwoFactorMethods(slow);
 
@@ -394,5 +397,136 @@ describe('the armed flag and the first backup-code set', () => {
 
         expect(await flagOf(id)).toBeUndefined();
         expect(await codesOf(id)).toEqual(['digest-a', 'digest-b', 'digest-c']);
+    });
+});
+
+/** The write a swap asks for, with the cut-offs of a ten-minute-old window. */
+const swapFor = (pendingId: Types.ObjectId, overrides: { notBefore?: Date } = {}) => ({
+    pendingId: String(pendingId),
+    notBefore: new Date(Date.now() - 600_000),
+    step: 42,
+    epoch: new Date(),
+    ...overrides
+});
+
+/** An armed account with a replace waiting, started `ageMs` ago. */
+const withPending = async (ageMs = 1000) => {
+    const { id } = await createUser({
+        twoFactorEnabledAt: new Date().toISOString(),
+        twoFactorMethods: ARMED
+    });
+    const pendingId = new Types.ObjectId();
+    const user = await load(id);
+    await accountUserService.setPendingAuthenticator(
+        user,
+        { _id: pendingId, secret: 'new-ciphertext' },
+        new Date(Date.now() - ageMs)
+    );
+    return { id, pendingId, user: await load(id) };
+};
+
+describe('setPendingAuthenticator', () => {
+    it('parks nothing beside an app that was removed meanwhile', async () => {
+        const { id, user } = await withPending();
+        await userRepository.updateMany(
+            { _id: id },
+            {
+                $unset: { pendingAuthenticator: '' },
+                $pull: { twoFactorMethods: { method: 'totp' } }
+            }
+        );
+
+        await expect(
+            accountUserService.setPendingAuthenticator(
+                user,
+                { _id: new Types.ObjectId(), secret: 'x' },
+                new Date()
+            )
+        ).rejects.toThrow();
+        const after = await load(id);
+        expect(after.pendingAuthenticator).toBeUndefined();
+    });
+});
+
+describe('swapAuthenticator', () => {
+    it('replaces the armed app with the pending one: its id, its secret, the matched step', async () => {
+        const { id, pendingId, user } = await withPending();
+
+        const outcome = await accountUserService.swapAuthenticator(user, swapFor(pendingId));
+
+        expect(outcome?.enabledAt).toEqual(expect.any(Date));
+        const after = await load(id);
+        const app = entryOf(after, 'totp');
+        expect(app).toMatchObject({ secret: 'new-ciphertext', lastUsedStep: 42 });
+        expect(String(app._id)).toBe(String(pendingId));
+        expect(after.pendingAuthenticator).toBeUndefined();
+        expect(after.tokensValidAfter).toEqual(expect.any(Date));
+        // The other factor is untouched.
+        expect(entryOf(after, 'email').codeHash).toBe('digest');
+    });
+
+    it('writes nothing for a pending id that is not the one waiting', async () => {
+        const { id, user } = await withPending();
+
+        const outcome = await accountUserService.swapAuthenticator(
+            user,
+            swapFor(new Types.ObjectId())
+        );
+
+        expect(outcome).toBeUndefined();
+        expect(entryOf(await load(id), 'totp').secret).toBe('ciphertext');
+    });
+
+    it('writes nothing for a pending secret older than the cut-off', async () => {
+        const { id, pendingId, user } = await withPending(11 * 60_000);
+
+        const outcome = await accountUserService.swapAuthenticator(user, swapFor(pendingId));
+
+        expect(outcome).toBeUndefined();
+        expect(entryOf(await load(id), 'totp').secret).toBe('ciphertext');
+    });
+
+    it('swaps a pending secret just under the cut-off', async () => {
+        const { id, pendingId, user } = await withPending(10 * 60_000 - 5000);
+
+        const outcome = await accountUserService.swapAuthenticator(user, swapFor(pendingId));
+
+        expect(outcome).toBeDefined();
+        const after = await load(id);
+        expect(String(entryOf(after, 'totp')._id)).toBe(String(pendingId));
+    });
+
+    it('arms nothing when the app was removed after the replace started', async () => {
+        const { id, pendingId, user } = await withPending();
+        await userRepository.updateMany(
+            { _id: id },
+            { $pull: { twoFactorMethods: { method: 'totp' } } }
+        );
+
+        const outcome = await accountUserService.swapAuthenticator(user, swapFor(pendingId));
+
+        expect(outcome).toBeUndefined();
+        const after = await load(id);
+        expect(after.twoFactorMethods.some((entry) => entry.method === 'totp')).toBe(false);
+        expect(after.pendingAuthenticator).toBeDefined();
+    });
+
+    it('writes nothing for a pending secret started before the session epoch', async () => {
+        const { id, pendingId, user } = await withPending();
+        await accountUserService.bumpSessionEpoch(id, new Date(Date.now() + 60_000));
+
+        const outcome = await accountUserService.swapAuthenticator(user, swapFor(pendingId));
+
+        expect(outcome).toBeUndefined();
+        expect(entryOf(await load(id), 'totp').secret).toBe('ciphertext');
+    });
+
+    it('lets a stale claim on the swapped-out entry mark nothing on the new one', async () => {
+        const { id, pendingId, user } = await withPending();
+        const oldId = String(entryOf(user, 'totp')._id);
+        await accountUserService.swapAuthenticator(user, swapFor(pendingId));
+
+        expect(await accountUserService.claimTotpStep(id, oldId, 99)).toBe(false);
+        expect(await field(id, 'totp', 'lastUsedStep')).toBe(42);
     });
 });

@@ -17,7 +17,7 @@ import { AMR, withProofs } from '../domain/session-proof';
 
 /**
  * POST /account/2fa/methods/{method}/confirm — arms the pending method against a code the caller
- * has demonstrably received, and returns backup codes if this was the account's first factor.
+ * has demonstrably received, and returns backup codes when the account held none when the method was armed.
  */
 export const post2faConfirm = (
     request: Request<{ method: string }, unknown, TwoFactorConfirmRequest>,
