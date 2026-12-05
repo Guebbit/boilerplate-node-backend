@@ -67,20 +67,30 @@ export const list = (
         )
         .then(({ items, meta }) => {
             const standing = standingOn(context.caller);
-            // One read for the page: which of its subscriptions are switched on.
-            return webhookSubscriptionRepository
-                .findEnabledIdsAmong([...new Set(items.map((row) => subscriptionIdOf(row)))])
-                .then((enabled) => ({
-                    items: items.map((row) => ({
+            // Two reads for the page: which of its subscriptions are switched on, and the subject of
+            // each row whose event the caller may read.
+            return Promise.all([
+                webhookSubscriptionRepository.findEnabledIdsAmong([
+                    ...new Set(items.map((row) => subscriptionIdOf(row)))
+                ]),
+                webhookDeliveryRepository.subjectIdsOf(
+                    items.filter((row) => standing.reads([row.eventType])).map((row) => row.id)
+                )
+            ]).then(([enabled, subjects]) => ({
+                items: items.map((row) => {
+                    const subjectId = subjects.get(row.id);
+                    return {
                         ...row,
+                        ...(subjectId ? { subjectId } : {}),
                         actions: deliveryActions(
                             enabled.has(subscriptionIdOf(row)),
                             row.eventType,
                             standing
                         )
-                    })),
-                    meta
-                }));
+                    };
+                }),
+                meta
+            }));
         });
 
 /**
@@ -99,18 +109,20 @@ export const get = (
 
         return webhookSubscriptionRepository
             .findEnabledIdsAmong([subscriptionIdOf(delivery)])
-            .then((enabled) =>
-                generateSuccess(
+            .then((enabled) => {
+                const standing = standingOn(context.caller);
+                return generateSuccess(
                     presentWebhookDelivery(
                         delivery,
                         deliveryActions(
                             enabled.has(subscriptionIdOf(delivery)),
                             delivery.eventType,
-                            standingOn(context.caller)
-                        )
+                            standing
+                        ),
+                        standing.reads([delivery.eventType])
                     )
-                )
-            );
+                );
+            });
     });
 
 /** The 409 both "somebody else holds the lease" cases below answer with. */
@@ -195,7 +207,9 @@ export const replay = async (
                 enabled.has(String(updated.subscriptionId)),
                 updated.eventType,
                 standingOn(context.caller)
-            )
+            ),
+            // Replay refused a caller who may not read this event above.
+            true
         )
     );
 };

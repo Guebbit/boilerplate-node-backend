@@ -15,7 +15,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { onDomainEvent, type DomainEventName } from '@kernel/events';
+import { onDomainEvent, type DomainEventMeta, type DomainEventName } from '@kernel/events';
 import type { PublicEventProjection, PublicEventTarget } from '@kernel/registry';
 import { logger } from '@infrastructure/adapters/logger';
 import { isDuplicateKey } from '@infrastructure/persistence/mongo-errors';
@@ -30,11 +30,14 @@ import { enqueueDeliveryAttempt } from './enqueue';
  * Idempotent on `(subscriptionId, eventId)`: the outbox relay is at-least-once, so the same event
  * can arrive twice, and the unique index turns the second arrival into `null` — "this
  * subscription already has its row" — instead of a duplicate delivery.
+ *
+ * `subjectId` is the record the event is ordered by; a plain emit has none, so the key is left out.
  */
 const createDeliveryRow = (
     subscription: WebhookSubscriptionDocument,
     event: PublicEventProjection,
-    eventId: string
+    eventId: string,
+    subjectId?: string
 ): Promise<WebhookDeliveryDocument | null> =>
     webhookDeliveryRepository
         .create({
@@ -42,6 +45,7 @@ const createDeliveryRow = (
             subscriptionId: subscription._id,
             eventId,
             eventType: event.eventType,
+            ...(subjectId ? { subjectId } : {}),
             payload: event.data,
             attempt: 1,
             status: 'pending',
@@ -62,9 +66,10 @@ const createDeliveryRow = (
 const deliverToOne = (
     subscription: WebhookSubscriptionDocument,
     event: PublicEventProjection,
-    eventId: string
+    eventId: string,
+    subjectId?: string
 ): Promise<void> =>
-    createDeliveryRow(subscription, event, eventId).then((delivery) =>
+    createDeliveryRow(subscription, event, eventId, subjectId).then((delivery) =>
         delivery ? enqueueDeliveryAttempt(delivery).then(() => undefined) : undefined
     );
 
@@ -75,19 +80,22 @@ const deliverToOne = (
  *
  * `eventId` is the outbox row's id when the event came through the outbox, so a redelivered event
  * keeps its id and `createDeliveryRow` recognises it; a plain in-process emit has none and gets a
- * fresh one.
+ * fresh one. `aggregateId` is stored on every row as its `subjectId`, so the log can open the record.
  *
  * Every matching subscription is attempted even when one fails (`allSettled`), and the failures
  * are then thrown together: the event bus reports `false` and the outbox retries, while the
  * subscriptions that already have their row are skipped on that retry.
  */
-const fanOut = (event: PublicEventProjection, eventId: string = randomUUID()): Promise<void> =>
+const fanOut = (
+    event: PublicEventProjection,
+    { eventId = randomUUID(), aggregateId }: DomainEventMeta
+): Promise<void> =>
     webhookSubscriptionRepository.findEnabled().then((subscriptions) => {
         const matches = subscriptions.filter((subscription) =>
             matchesEventFilter(event.eventType, subscription.eventTypes)
         );
         return Promise.allSettled(
-            matches.map((subscription) => deliverToOne(subscription, event, eventId))
+            matches.map((subscription) => deliverToOne(subscription, event, eventId, aggregateId))
         ).then((outcomes) => {
             const failures = outcomes.filter((outcome) => outcome.status === 'rejected');
             if (failures.length === 0) return;
@@ -123,7 +131,7 @@ const subscribeToTarget = (domainEventName: string, target: PublicEventTarget): 
     // The registry is keyed by plain strings; an event name no module emits simply never fires.
     onDomainEvent(domainEventName as DomainEventName, (payload, meta) => {
         const publicEvent = toPublicEvent(payload);
-        return publicEvent ? fanOut(publicEvent, meta.eventId) : undefined;
+        return publicEvent ? fanOut(publicEvent, meta) : undefined;
     });
 };
 

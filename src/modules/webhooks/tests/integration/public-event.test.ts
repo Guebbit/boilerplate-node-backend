@@ -9,8 +9,9 @@
 import { setupTestDb } from '@tests/setup-test-db';
 import { callerAs } from '@tests/callers';
 import { create, update } from '../../services/subscriptions';
+import { list as listDeliveries } from '../../services/deliveries';
 import { listWebhookEventCatalog, registerWebhookCatalog } from '../../services/catalog';
-import { webhookSubscriptionRepository } from '../../repository';
+import { webhookDeliveryRepository, webhookSubscriptionRepository } from '../../repository';
 
 setupTestDb();
 
@@ -44,6 +45,30 @@ describe('a public event', () => {
         );
 
         expect(result).toMatchObject({ success: true, status: 201 });
+    });
+
+    it('names its subject to a manager, who may read it', async () => {
+        const created = await create(
+            { url: 'https://hooks.example.com/a', eventTypes: ['note.published'] },
+            asManager
+        );
+        if (!created.success || !created.data) throw new Error('setup failed: create was refused');
+        const { subscription } = created.data;
+        await webhookDeliveryRepository.create({
+            tenant: subscription.tenant,
+            subscriptionId: subscription._id,
+            eventId: 'evt-note',
+            eventType: 'note.published',
+            subjectId: 'note-3',
+            payload: { noteId: 'note-3' },
+            attempt: 1,
+            status: 'pending',
+            nextAttemptAt: new Date()
+        });
+
+        const page = await listDeliveries(asManager, {});
+
+        expect(page.items[0]).toMatchObject({ subjectId: 'note-3' });
     });
 
     it('does not let a manager narrow an admin’s `*` stream and redirect it in one call', async () => {

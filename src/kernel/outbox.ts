@@ -279,7 +279,8 @@ const dispatch = (row: OutboxRow): Promise<string | undefined> => {
         return Promise.resolve(`payload fails its schema: ${parsed.error.message}`);
 
     return emitDomainEvent<DomainEventName>(row.name, parsed.data, {
-        eventId: String(row._id)
+        eventId: String(row._id),
+        aggregateId: row.aggregateId
     }).then(
         (settled) => (settled ? undefined : 'a consumer failed'),
         (error: unknown) => extractErrorMessage(error, String(error))

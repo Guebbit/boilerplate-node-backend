@@ -68,6 +68,8 @@ describe('payment.succeeded through the outbox', () => {
         expect(deliveries).toHaveLength(1);
         expect(deliveries[0]).toMatchObject({ eventType: 'payment.succeeded' });
         expect(deliveries[0].payload).toMatchObject({ orderId: String(order._id) });
+        // A payment is ordered by its ORDER, so that is the record the log opens.
+        expect(deliveries[0].subjectId).toBe(String(order._id));
     });
 
     it('a duplicate publish of the same event creates no second delivery', async () => {

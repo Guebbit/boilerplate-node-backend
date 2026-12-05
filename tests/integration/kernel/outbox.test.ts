@@ -44,14 +44,14 @@ const EVENT = 'note.published' as const;
 const payload = (n: number) => ({ noteId: 'n-1', userId: String(n), title: 'A note' });
 
 /** Every delivery a subscriber saw: the payload's `n` and the stable event id. */
-let seen: { n: number; eventId?: string }[];
+let seen: { n: number; eventId?: string; aggregateId?: string }[];
 
 /** Record every delivery, and optionally throw for the ones `failWhen` names. */
 const subscribe = (failWhen: (n: number) => boolean = () => false): void => {
     onDomainEvent(EVENT, ({ userId }, meta: DomainEventMeta) => {
         const n = Number(userId);
         if (failWhen(n)) throw new Error('consumer down');
-        seen.push({ n, eventId: meta.eventId });
+        seen.push({ n, eventId: meta.eventId, aggregateId: meta.aggregateId });
     });
 };
 
@@ -115,7 +115,7 @@ describe('relayOutbox', () => {
         jest.restoreAllMocks();
     });
 
-    it('delivers a committed event once, with the row id as its stable event id', async () => {
+    it('delivers a committed event once, with the row id as its stable event id and its aggregate', async () => {
         subscribe();
         await write(1);
 
@@ -125,7 +125,7 @@ describe('relayOutbox', () => {
         const row = await outboxEventModel.findOne().lean();
         expect(row?.status).toBe('published');
         expect(row?.publishedAt).toBeInstanceOf(Date);
-        expect(seen).toEqual([{ n: 1, eventId: String(row?._id) }]);
+        expect(seen).toEqual([{ n: 1, eventId: String(row?._id), aggregateId: 'agg-1' }]);
         // Published rows are not delivered again.
         expect(await relayOutbox()).toMatchObject({ published: 0 });
     });

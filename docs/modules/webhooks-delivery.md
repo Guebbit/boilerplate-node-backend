@@ -32,7 +32,8 @@ flowchart LR
 relay is at-least-once, so the subscriber can see one event twice. It keeps the outbox row's id as
 the delivery's `eventId`, and a unique `(subscriptionId, eventId)` index makes the second arrival a
 no-op. A failed fan-out throws, so the relay retries it; subscriptions that already have their row
-are skipped. Every event announced inside a transaction travels this way (`GET /webhooks/events` lists the events a deployment emits). `user.erased` and `user.updated` ride the transaction of the write they announce the same way.
+are skipped. The row also keeps the outbox row's aggregate as its `subjectId`: the record the event is
+ordered by (the note, the user, or the order for an order, payment, return or shipment event). Every event announced inside a transaction travels this way (`GET /webhooks/events` lists the events a deployment emits). `user.erased` and `user.updated` ride the transaction of the write they announce the same way.
 
 The queued message itself carries only `{ deliveryId }` — a Claim Check, not a copy of the
 delivery. The row is the payload's only source of truth once the consumer claims it, which is what

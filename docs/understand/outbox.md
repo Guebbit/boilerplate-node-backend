@@ -30,8 +30,8 @@ sequenceDiagram
     Svc-)Relay: nudgeOutbox() — fast path
     Note over Relay: sweep:outbox every minute — backstop
     Relay->>DB: claim row (lockedUntil lease; re-checks nextAttemptAt)
-    Relay->>Bus: emitDomainEvent(name, payload, eventId)
-    Bus->>Sub: handler(payload, meta.eventId)
+    Relay->>Bus: emitDomainEvent(name, payload, eventId + aggregateId)
+    Bus->>Sub: handler(payload, meta)
     alt every handler returned
         Relay->>DB: status = published
     else a handler threw
@@ -47,7 +47,7 @@ sequenceDiagram
 | Atomic with the write | `enqueueOutboxEvent(name, payload, aggregateId, session)` — the session is required                                  |
 | At-least-once         | A row is `published` only after every consumer returned. A crash in between redelivers it                            |
 | One writer per claim  | Each claim carries a random `leaseToken`; a result write must match it, so a relay whose lease lapsed writes nothing |
-| Idempotent consumers  | Every delivery of one event carries the same `meta.eventId` (the row's id)                                           |
+| Idempotent consumers  | Every delivery of one event carries the same `meta.eventId` (the row's id) and `meta.aggregateId`                    |
 | Ordered per aggregate | The oldest unpublished row of an aggregate blocks its later rows                                                     |
 | Retries with backoff  | 5s, doubling, capped at 1h                                                                                           |
 | Poison handling       | After the last attempt the row is `dead`: metric, alert, log — and it stops blocking                                 |
@@ -59,14 +59,14 @@ does: a unique `(subscriptionId, eventId)` index turns a redelivered fan-out int
 
 ## Where the code is
 
-| Piece                                     | File                                                 |
-| ----------------------------------------- | ---------------------------------------------------- |
-| Model, `enqueueOutboxEvent`, relay, nudge | `src/kernel/outbox.ts`                               |
-| `meta.eventId` on the bus                 | `src/kernel/events.ts` (`DomainEventMeta`)           |
-| Backstop relay, every minute              | `sweep:outbox` (`npm run job sweep:outbox`)          |
-| Counters                                  | `src/infrastructure/observability/metrics-outbox.ts` |
-| One write + its event, atomically         | `announceInTransaction` in `src/kernel/outbox.ts`    |
-| …inside a transaction the caller owns     | `announceWithin` in `src/kernel/outbox.ts`           |
+| Piece                                         | File                                                 |
+| --------------------------------------------- | ---------------------------------------------------- |
+| Model, `enqueueOutboxEvent`, relay, nudge     | `src/kernel/outbox.ts`                               |
+| `meta.eventId`, `meta.aggregateId` on the bus | `src/kernel/events.ts` (`DomainEventMeta`)           |
+| Backstop relay, every minute                  | `sweep:outbox` (`npm run job sweep:outbox`)          |
+| Counters                                      | `src/infrastructure/observability/metrics-outbox.ts` |
+| One write + its event, atomically             | `announceInTransaction` in `src/kernel/outbox.ts`    |
+| …inside a transaction the caller owns         | `announceWithin` in `src/kernel/outbox.ts`           |
 
 Which file announces which event is its call site: `announceInTransaction` and `announceWithin` are called
 where the fact is written, and the event names and payloads are in each module's `asyncapi.domain-events.yaml`. Search for the

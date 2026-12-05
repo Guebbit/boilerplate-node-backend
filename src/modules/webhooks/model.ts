@@ -201,6 +201,11 @@ export interface WebhookDeliveryDocument extends Document {
     subscriptionId: Types.ObjectId;
     eventId: string;
     eventType: string;
+    /**
+     * The record the event is ordered by (the outbox row's aggregate). Shown per row, only to who
+     * may read the event; absent on rows made before it and on a plain in-process emit.
+     */
+    subjectId?: string;
     payload: Record<string, unknown>;
     attempt: number;
     status: WebhookDeliveryStatus;
@@ -254,6 +259,7 @@ export const webhookDeliverySchema = new Schema<WebhookDeliveryDocument, Webhook
             type: String,
             required: true
         },
+        subjectId: { type: String },
         payload: {
             type: Schema.Types.Mixed,
             required: true
@@ -336,7 +342,7 @@ webhookDeliverySchema.index(
  * response shape carries no field for it.
  */
 export const applyWebhookDeliveryTransform = applySerialization(webhookDeliverySchema, {
-    omit: ['tenant', 'payload', 'leaseToken', 'leaseExpiresAt']
+    omit: ['tenant', 'payload', 'subjectId', 'leaseToken', 'leaseExpiresAt']
 });
 
 /** Delivery model entrypoint. Collection name `webhookdeliveries`. */

@@ -223,6 +223,24 @@ const findDeliveryByIdInTenant = (
     webhookDeliveryModel.findOne({ _id: toObjectId(id), tenant }).exec();
 
 /**
+ * The `subjectId` of each delivery among `ids`, one read. A row without one is left out of the map.
+ * The model's serializer `omit`s the field, so a page's rows never carry it: this is the one door.
+ */
+const subjectIdsOf = (ids: string[]): Promise<Map<string, string>> =>
+    webhookDeliveryModel
+        .find({ _id: { $in: ids.map((id) => toObjectId(id)) } }, { subjectId: 1 })
+        .lean()
+        .exec()
+        .then(
+            (rows) =>
+                new Map(
+                    rows.flatMap((row) =>
+                        row.subjectId ? [[String(row._id), row.subjectId] as const] : []
+                    )
+                )
+        );
+
+/**
  * Well above `transport/webhook-delivery.ts#DEFAULT_TIMEOUT_MS` (10s) — enough slack for the DB
  * round trip and a GC pause, not so much that a worker that genuinely crashed mid-attempt strands
  * its row for long before the sweep's stranded-lease read picks it up again.
@@ -354,11 +372,13 @@ export const webhookDeliveryRepository: Repository<WebhookDeliveryDocument, Webh
     applyOutcome: typeof applyOutcome;
     findDue: typeof findDue;
     findByIdInTenant: typeof findDeliveryByIdInTenant;
+    subjectIdsOf: typeof subjectIdsOf;
 } = {
     ...deliveryBase,
     claimPending,
     claimForReplay,
     applyOutcome,
     findDue,
-    findByIdInTenant: findDeliveryByIdInTenant
+    findByIdInTenant: findDeliveryByIdInTenant,
+    subjectIdsOf
 };

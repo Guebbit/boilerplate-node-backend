@@ -219,6 +219,8 @@ Subscriptions, the secret ring and the delivery log all have an admin screen in 
 endpoints. "Usable via any HTTP client" is true too (nothing here requires the UI). See that repo's `docs/modules/webhooks.md` for the client side, including why
 `createSecret`'s response never gets cached client-side.
 
+The log names the record each event is about: a delivery carries an optional `subjectId`, the record the event is ordered by (the note or the user itself; the order for an order, payment, return or shipment event), so the screen can open it. It is shown only to a caller who may read the event, as replay is, and it is absent on rows made before the field and on a plain in-process emit.
+
 Delivery payloads carry ids, amounts (decimal strings at the currency's own places, `"19.90"` EUR, `"1000"` JPY, like every API amount) and the return `reason` code, never a return's free text
 (`note`, `declineMessage`). Delivery rows are kept `NODE_WEBHOOK_DELIVERY_RETENTION_DAYS` (30) days.
 
