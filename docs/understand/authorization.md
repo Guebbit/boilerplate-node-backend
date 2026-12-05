@@ -136,7 +136,7 @@ signed-in row. This is what a route guard and a listing actually answer.
 | `admin`      | RDISPLAYCUD | RU   | RCUBAND | ASSIGN | R          | RCUD     | RCD      | —             | RCUDDISPLAYADMIN |
 | `operator`   | —           | —    | —       | —      | —          | —        | —        | R             | —                |
 
-UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `x` checkout · `s` sweep · `o` override · — nothing
+UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `display` `ban` `assign` `admin` written out in full · — nothing
 
 Read down a column to see who touches one part of the app; read across a row to see one
 person’s whole job. `operator` is the only row outside the tenant entirely: it runs the

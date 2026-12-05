@@ -12,8 +12,8 @@ What a new module copies, what it owns and how it declares itself.
 `src/modules/notes` is this template in code: the module to copy when you start a new domain, and the
 anchor of the core tests, so it SHOULD stay standalone (no module depends on it, it depends on none)
 and its shape SHOULD NOT change lightly. It is also a real `core` module with
-[its own page](../modules/notes.md), so `npm run demo:remove` leaves it standing unless
-`--modules notes` names it. It imports no other module.
+[its own page](../modules/notes.md), so every tier carries it, until you
+delete it by hand. It imports no other module.
 
 The table above lists what a module MAY have; this is the same shape as one block, with the
 question that decides each optional row attached to it directly, and the house rule each row is

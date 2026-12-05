@@ -3,7 +3,7 @@
  * What `account` adds to the sweeps' world: a live session of the account the sweep runs as, for
  * `{sessionId}` and every `/account/sessions` path.
  *
- * @see docs/build/module-removal.md#what-demo-remove-does-about-the-residue
+ * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import { randomUUID } from 'node:crypto';
 import type { SpecWorldContribution } from '@tests/spec-world';

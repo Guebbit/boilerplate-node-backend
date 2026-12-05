@@ -1,4 +1,3 @@
-// requires-any-module
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveJobs } from '@kernel/registry';

@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * Every module's `rawBodyPaths` must resolve to a route actually mounted on that module's own
  * router. `app/security.ts` composes these into the JSON parser's raw-body allowlist by string

@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * `infrastructure`'s shared scalars still match every operation in the contract.
  *
@@ -93,8 +92,8 @@ describe('contract scalars', () => {
         );
 
         /**
-         * Dozens of fields carry the shared `Id` even after `demo:remove` has taken the shop's
-         * schemas away (87 then); a pattern that moved in the contract leaves none carrying this one.
+         * Dozens of fields carry the shared `Id` even on a tier without the shop's
+         * schemas (87 then); a pattern that moved in the contract leaves none carrying this one.
          */
         expect(ids.length).toBeGreaterThan(50);
     });

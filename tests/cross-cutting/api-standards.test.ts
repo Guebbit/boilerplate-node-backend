@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * The REST standards the contract and the module layout state in prose, held as checks so the
  * next module cannot stop halfway through them.

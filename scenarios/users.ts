@@ -177,7 +177,7 @@ const SEED_CUSTOMER_EMAILS = Object.fromEntries(
 
 /**
  * The generated customer base — verified, ACTIVE accounts, alternating consent and avatar (the
- * avatar is what `demo:remove` takes out, with the seed images).
+ * avatar is what the core tiers drop, with the seed images).
  *
  * None is seeded banned: a ban is made through `PATCH /users/{id}`, so the audit trail records
  * the ban actually happening instead of a row asserting that it did.

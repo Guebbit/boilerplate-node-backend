@@ -19,8 +19,8 @@
  * equivalent of Postgres row-level security, checked from outside. Rows of staff and API keys are
  * out of scope: a module copied from `notes` inherits a staff-only rule no sweep covers.
  *
- * No module imports: `demo:remove` strips the shop, and this file must survive it. `module` says
- * whose route it is, so a stripped checkout drops the entry instead of failing the check.
+ * No module imports: a tier without the shop carries this file too. `module` says
+ * whose route it is, so a checkout without the module drops the entry instead of failing the check.
  */
 
 /** One classified id. */

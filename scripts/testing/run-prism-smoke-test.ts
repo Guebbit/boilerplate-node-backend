@@ -19,7 +19,7 @@ const PORT = Number(process.env.PRISM_PORT ?? 4010);
 
 /**
  * The one route the smoke test asks for — any 2xx proves prism parsed the spec and served it. `/`
- * belongs to no module, so it survives `demo:remove`, and it is the one route whose body prism
+ * belongs to no module, so it is on every tier, and it is the one route whose body prism
  * generates from a `$ref`'d schema, which is what this test claims to prove.
  */
 const PROBE = process.env.PRISM_PROBE ?? '/';

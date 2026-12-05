@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * The two shared artefacts are internally consistent, and every preset role is expressible.
  *

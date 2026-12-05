@@ -85,7 +85,7 @@ x-personal-data:
 
 `scripts/contracts/personal-data-assembly.ts` reads those off disk and adds one property per section
 to the staged stub, rewriting each in-file `$ref` to point at the declaring module. A module that is
-deleted takes its section with it, so `demo:remove` has no export list to edit.
+deleted takes its section with it, so there is no export list to edit.
 
 To rebuild one document while iterating, name it: `npm run contracts:bundle -- openapi`. The
 ordering lives inside `scripts/contracts/build-bundles.ts` rather than as an `&&` chain in `package.json`,

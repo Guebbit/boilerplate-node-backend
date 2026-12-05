@@ -122,7 +122,7 @@ three: an edge no import backed would be rejected as stale.
 ## Every module
 
 Grouped by tier (the `tier:` tag in each module's own `module.yaml`): the **core** every
-deployment keeps, then the **demo shop** that `npm run demo:remove` deletes. Which of the two a
+deployment keeps, then the **demo shop**, which the core tiers do not carry. Which of the two a
 module is, is an enforced fact rather than a label —
 [Core and shop](../understand/strategic-ddd.md#4a-core-and-shop). The subdomain each one
 belongs to (core, supporting, generic) is the colouring of the map above, and is defined in

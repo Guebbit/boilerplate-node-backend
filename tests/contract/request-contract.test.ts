@@ -42,7 +42,7 @@ setupTestDb();
 
 /**
  * The table rows a module owns, kept only where that module is deployed: a checkout without it
- * (`demo:remove`) names no operation it lacks, and the tables stay exact for what remains.
+ * names no operation it lacks, and the tables stay exact for what remains.
  * @param module - the folder name under `src/modules/`
  * @param rows - the entries (a record's) that belong to it
  */
@@ -204,7 +204,7 @@ describe('invalid query parameters (contract-derived)', () => {
         }
     );
 
-    /** Every operation the deployed modules declare: a `demo:remove` checkout lacks some reads. */
+    /** Every operation the deployed modules declare: a checkout without the shop lacks some reads. */
     const OPERATION_KEYS = new Set(
         listOperations().map((operation) => `${operation.method.toUpperCase()} ${operation.path}`)
     );

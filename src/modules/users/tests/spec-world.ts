@@ -3,7 +3,7 @@
  * What `users` adds to the sweeps' world: a second account for `{userId}`-style segments, distinct
  * from the owner the sweep runs as.
  *
- * @see docs/build/module-removal.md#what-demo-remove-does-about-the-residue
+ * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import type { SpecWorldContribution } from '@tests/spec-world';
 import { createUser } from './factories';

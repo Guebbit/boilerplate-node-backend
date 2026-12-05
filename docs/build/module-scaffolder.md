@@ -25,14 +25,14 @@ npm run scaffold:module -- categories --entity Category --tier shop --summary "P
 npm run scaffold:module -- audits-lite --no-audit
 ```
 
-| Option             | Default                | Meaning                                                             |
-| ------------------ | ---------------------- | ------------------------------------------------------------------- |
-| `<name>`           | required               | Folder name: lower-case letters and single hyphens. No digits.      |
-| `--entity <Name>`  | naive singular of name | The record's type name. Use it when `-ies`/`-s` gets the noun wrong |
-| `--tier <tier>`    | `core`                 | `shop` marks the demo shop's own module, which `demo:remove` takes  |
-| `--summary <text>` | a TODO sentence        | The line in the docs index and sidebar                              |
-| `--no-audit`       | audits                 | No `audit.ts`, no `rules.yaml`, no audit calls in the service       |
-| `--no-regenerate`  | regenerates            | Write the files and stop before `regenerate --no-sync`              |
+| Option             | Default                | Meaning                                                                    |
+| ------------------ | ---------------------- | -------------------------------------------------------------------------- |
+| `<name>`           | required               | Folder name: lower-case letters and single hyphens. No digits.             |
+| `--entity <Name>`  | naive singular of name | The record's type name. Use it when `-ies`/`-s` gets the noun wrong        |
+| `--tier <tier>`    | `core`                 | `shop` marks the demo shop's own module, which the core tiers do not carry |
+| `--summary <text>` | a TODO sentence        | The line in the docs index and sidebar                                     |
+| `--no-audit`       | audits                 | No `audit.ts`, no `rules.yaml`, no audit calls in the service              |
+| `--no-regenerate`  | regenerates            | Write the files and stop before `regenerate --no-sync`                     |
 
 2. Read what it generated, then do the central edits: [the central edits](#the-central-edits).
 3. `npm run check`.

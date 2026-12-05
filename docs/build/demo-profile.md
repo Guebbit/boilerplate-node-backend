@@ -252,14 +252,14 @@ Nothing central lists the scenarios. Each file declares what it is, and `npm run
 
 ```mermaid
 flowchart LR
-    Strip["demo:remove<br/>deletes files only"] --> Gone["a removed module's<br/>scenarios/&lt;module&gt;.ts ..."]
+    Strip["deleting a module<br/>deletes files only"] --> Gone["a removed module's<br/>scenarios/&lt;module&gt;.ts ..."]
     Gone --> Gen["npm run regenerate"]
     Gen --> Reg["module-fixtures.generated.ts<br/>scenarios.generated.ts<br/>modules.generated.ts<br/>levers.generated.ts"]
     Reg --> Index["scenarios/index.ts<br/>SCENARIOS = furnished + blank"]
     Index --> Default["DEFAULT_SCENARIO<br/>furnished, else blank"]
 ```
 
-So the strip only deletes. `DEFAULT_SCENARIO` is derived: `furnished` while it is
+So a removal only deletes. `DEFAULT_SCENARIO` is derived: `furnished` while it is
 registered, then `blank`, because a default that names a scenario that no longer
 exists would be a lie. `furnished` is the access model and every present module's fixtures, so the default always
 seeds every present module's fixtures (the `notes` rows and the webhook subscription included).

@@ -18,7 +18,7 @@ export const MODULES_ROOT = path.join(REPO_ROOT, 'src', 'modules');
 
 /**
  * Whether a module's folder is in this checkout. A test that names an exact expected set of
- * things a module owns filters that set through this, so deleting the module (`demo:remove`)
+ * things a module owns filters that set through this, so deleting the module
  * shrinks the expectation instead of failing it — the sweep is still exact for what remains.
  * @param moduleName - the folder name under `src/modules/`
  */

@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * The cases the PHP twin must answer identically — `shared/cases/authorization.cases.yaml`, run
  * against this repository's own evaluator.

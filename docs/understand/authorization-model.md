@@ -124,11 +124,11 @@ installation has and the sets no module owns; a module's own `authorization-role
 and `npm run regenerate` writes the result to `shared/rules/authorization-roles.yaml`: flat lists,
 no inheritance, the same bytes in the PHP twin. A module's file may hold:
 
-| Key         | What it says                                                                                                                                                                                                  |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `roles:`    | A role the module introduces (`after:` names the role it follows in the picker; it is not written out)                                                                                                        |
-| `grants:`   | Sets it adds to an existing role or audience. Only sets the module's own `authorization.yaml` declares; write each list as a block list (`- Name`, one per line), because `demo:remove` edits it line by line |
-| `describe:` | A title and a description for a role or an audience; words only, never a set                                                                                                                                  |
+| Key         | What it says                                                                                                                                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `roles:`    | A role the module introduces (`after:` names the role it follows in the picker; it is not written out)                                                                                                    |
+| `grants:`   | Sets it adds to an existing role or audience. Only sets the module's own `authorization.yaml` declares; write each list as a block list (`- Name`, one per line), because a removal edits it line by line |
+| `describe:` | A title and a description for a role or an audience; words only, never a set                                                                                                                              |
 
 A grant to `admin` reaches `system`, which holds the same list. The build refuses a grant to a role
 nobody declares, a role declared twice, a set granted to one role twice, and a grant to `system`. A

@@ -5,8 +5,8 @@
  * plain 404, not a crash or a 405.
  *
  * Driven by mocking the registry (`src/modules.ts`) rather than deleting modules, so it holds in
- * every build: the full one proves the kernel does not lean on a module, and a build stripped of
- * every module (`npm run demo:remove -- --modules <all>`) runs the same file unchanged.
+ * every build: the full one proves the kernel does not lean on a module, and a build with
+ * every module deleted runs the same file unchanged.
  *
  * @see docs/understand/modules.md#adding-and-removing-a-domain
  */

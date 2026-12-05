@@ -1,4 +1,3 @@
-// requires-any-module
 /**
  * Every document is exactly what it says it is built from. Two kinds, asked different things.
  *
