@@ -12,7 +12,9 @@ import { observePort } from '@tests/ports';
 import { asReject, asSuccess } from '@tests/response';
 import { callerContextAs, testCallerContext } from '@tests/callers';
 import { MISSING_ID } from '@tests/ids';
+import { asStub } from '@tests/stub';
 import { markDomainEventsWired, onDomainEvent, resetDomainEvents } from '@kernel/events';
+import { registerTranslationPort, type TranslationPort } from '@kernel/translation';
 import { outboxEventModel, settleOutboxNudges } from '@kernel/outbox';
 import { NoteStatus } from '@types';
 import * as auditPort from '@infrastructure/observability/audit';
@@ -30,6 +32,17 @@ import { createNote, fieldOf } from '../factories';
 jest.mock('@infrastructure/observability/audit', () =>
     jest.requireActual<typeof import('@tests/ports')>('@tests/ports').auditPortMock()
 );
+/* Only the filesystem-touching `remove` is stubbed; `applyImageWriteback` is a pure mutation. */
+jest.mock('@infrastructure/adapters/image-store', () => ({
+    ...jest.requireActual('@infrastructure/adapters/image-store'),
+    imageStore: { remove: jest.fn().mockResolvedValue(true) }
+}));
+
+/** The mocked image store, so a case can assert what was removed. */
+const { imageStore } = jest.requireMock<{ imageStore: { remove: jest.Mock } }>(
+    '@infrastructure/adapters/image-store'
+);
+
 jest.mock('@infrastructure/observability/analytics', () => ({
     __esModule: true,
     ...jest.requireActual('@infrastructure/observability/analytics'),
@@ -40,6 +53,7 @@ setupTestDb();
 
 afterEach(() => {
     resetDomainEvents();
+    registerTranslationPort(undefined);
     jest.clearAllMocks();
 });
 
@@ -596,6 +610,36 @@ describe('removeById', () => {
         asSuccess(await noteService.removeById(String(mine._id), context));
 
         expect(await noteRepository.findById(String(mine._id))).toBeNull();
+    });
+
+    it('deletes the note and its cover when no translation port is registered', async () => {
+        const { user, context } = aCustomer();
+        const mine = await createNote({ userId: user.id });
+        mine.imageUrl = '/images/cover.jpg';
+        await noteRepository.save(mine);
+
+        asSuccess(await noteService.removeById(String(mine._id), context));
+
+        expect(await noteRepository.findById(String(mine._id))).toBeNull();
+        expect(imageStore.remove).toHaveBeenCalledWith('/images/cover.jpg');
+    });
+
+    it('keeps the note, its cover and its audit row when the translated titles cannot be removed', async () => {
+        const { user, context } = aCustomer();
+        const mine = await createNote({ userId: user.id });
+        mine.imageUrl = '/images/cover.jpg';
+        await noteRepository.save(mine);
+        const removeAll = jest.fn().mockRejectedValue(new Error('down'));
+        registerTranslationPort(asStub<TranslationPort>({ removeAll }));
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+
+        await expect(noteService.removeById(String(mine._id), context)).rejects.toThrow('down');
+
+        // The third argument is the delete's transaction: the note and its titles go together or not at all.
+        expect(removeAll).toHaveBeenCalledWith('note', [String(mine._id)], expect.anything());
+        expect(await noteRepository.findById(String(mine._id))).not.toBeNull();
+        expect(imageStore.remove).not.toHaveBeenCalled();
+        expect(auditSpy).not.toHaveBeenCalled();
     });
 
     it('answers 404 for someone else’s, and keeps it', async () => {

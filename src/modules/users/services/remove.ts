@@ -15,6 +15,7 @@ import { imageStore } from '@infrastructure/adapters/image-store';
 import { withTransaction } from '@infrastructure/runtime/database';
 import { announceInTransaction, enqueueOutboxEvent, nudgeOutbox } from '@kernel/outbox';
 import { recordAudit } from '@infrastructure/observability/audit';
+import { deleteJobsMentioning } from '@infrastructure/persistence/job-store';
 import type { CallerContext } from '@types';
 import { logger } from '@infrastructure/adapters/logger';
 import type { AfterErase } from '@kernel/registry';
@@ -27,7 +28,6 @@ import { USER_DELETION_CANCELED, USER_ERASED } from '../events';
 import { markSessionsEnded } from './credentials';
 import { withClearedAccount } from './cleared-account';
 import { addressesOf, erasureSubjectOf } from './personal-data-subject';
-import { removeHeldJobs } from './held-jobs';
 
 /**
  * Runs every registered `personalData.erase` hook and then deletes the user document
@@ -53,8 +53,7 @@ const runErasureCascade = async (
         if (afterErase) deferred.push(afterErase);
     }
     // Jobs held while the broker was down keep an address, never an id: no eraser can find them.
-    const heldJobs = await removeHeldJobs(addressesOf(subject), session);
-    deferred.push(heldJobs.discardAttachments);
+    await deleteJobsMentioning(addressesOf(subject), session);
     await userRepository.deleteOne(user, session);
     /**
      * Committed with the erasure, so the third-party deletion exists exactly when the erasure
@@ -246,7 +245,7 @@ export const restoreById = (
                 action: usersAuditActions.ADMIN_USER_RESTORED,
                 outcome: 'success',
                 targetType: 'user',
-                targetId: id
+                targetId: user.id
             });
             return generateSuccess(saved, 200);
         });

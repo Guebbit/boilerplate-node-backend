@@ -29,7 +29,7 @@ import { observePort } from '@tests/ports';
 import { withTransaction } from '@infrastructure/runtime/database';
 import { testCallerContext, callerContextAs } from '@tests/callers';
 import { accessAuditActions } from '../../audit';
-import { seedMembership } from '../factories';
+import { membershipModel, seedMembership } from '../factories';
 
 /* Replaced, not spied on — see `tests/support/ports.ts` for why. */
 jest.mock('@infrastructure/observability/audit', () =>
@@ -58,7 +58,7 @@ describe('membership across tenants', () => {
         const south = await accessService.ensureTenant('south', 'South Shop');
 
         await seedMembership('person-1', String(north._id), 'tenant', 'admin');
-        await seedMembership('person-1', String(south._id), 'tenant', 'warehouse');
+        await seedMembership('person-1', String(south._id), 'tenant', 'editor');
 
         const held = await accessService.membershipsOf('person-1');
 
@@ -68,7 +68,7 @@ describe('membership across tenants', () => {
                 .toSorted((a, b) => a.role.localeCompare(b.role))
         ).toEqual([
             { tenantId: String(north._id), role: 'admin' },
-            { tenantId: String(south._id), role: 'warehouse' }
+            { tenantId: String(south._id), role: 'editor' }
         ]);
     });
 
@@ -598,5 +598,53 @@ describe('membersHolding', () => {
         const members = await accessService.membersHolding(shop, ['UserBanning']);
 
         expect(members).not.toContain('elsewhere-1');
+    });
+});
+
+describe('a user id in either spelling', () => {
+    /** A real hex id with letters in it, and the same id typed in capitals. */
+    const LOWER = 'a1b2c3d4e5f6a7b8c9d0e1f2';
+    const TYPED = LOWER.toUpperCase();
+
+    it('is stored in the lower-case spelling, one row for both', async () => {
+        await seedMembership(TYPED, DEPLOYMENT_TENANT_ID, 'tenant', 'support');
+        await seedMembership(LOWER, DEPLOYMENT_TENANT_ID, 'tenant', 'support');
+
+        const rows = await membershipModel.find().lean();
+
+        expect(TYPED).not.toBe(LOWER);
+        expect(rows.map((row) => row.userId)).toEqual([LOWER]);
+        const found = await membershipRepository.findByUserId(LOWER);
+        expect(found.map((row) => row.userId)).toEqual([LOWER]);
+    });
+
+    it('is found by either spelling, one at a time and in a batch', async () => {
+        await seedMembership(LOWER, DEPLOYMENT_TENANT_ID, 'tenant', 'support');
+
+        expect(await accessService.rolesOf(TYPED, DEPLOYMENT_TENANT_ID)).toEqual({
+            tenant: 'support',
+            platform: null
+        });
+        expect(await accessService.holdsStaffRole(TYPED)).toBe(true);
+        expect(await accessService.staffHoldersAmong([TYPED])).toEqual(new Set([LOWER]));
+        const batch = await accessService.rolesOfMany([TYPED], DEPLOYMENT_TENANT_ID);
+        expect(batch.get(LOWER)).toBe('support');
+    });
+
+    it('is taken away by either spelling', async () => {
+        await seedMembership(LOWER, DEPLOYMENT_TENANT_ID, 'tenant', 'support');
+        await accessService.revokeRole(
+            TYPED,
+            DEPLOYMENT_TENANT_ID,
+            'tenant',
+            callerContextAs('admin')
+        );
+        const afterRevoke = await accessService.membershipsOf(LOWER);
+        await seedMembership(LOWER, DEPLOYMENT_TENANT_ID, 'tenant', 'support');
+
+        await withTransaction((session) => accessService.eraseMemberships(TYPED, session));
+
+        expect(afterRevoke).toEqual([]);
+        expect(await accessService.membershipsOf(LOWER)).toEqual([]);
     });
 });

@@ -142,7 +142,7 @@ const emailTwoFactor = (): Pick<
 });
 
 /**
- * The test-critical accounts — all 13 of `personas.yaml`, in its order. Used by the `blank`
+ * The test-critical accounts — every account of `personas.yaml`, in its order. Used by the `blank`
  * scenario ({@link seedNamedUsersCollection}) to seed exactly these and none of the filler
  * customer base below — `blank` has no shop for a customer to shop in.
  */
@@ -219,7 +219,7 @@ const seedUsersCollection = (): Promise<SeedOutcome[]> =>
     Promise.all(userFixtures.map((user) => insertIfAbsent(userRepository, user)));
 
 /**
- * Seed only the 13 named accounts — `blank`'s contribution to `users`. Called by
+ * Seed only the named accounts — `blank`'s contribution to `users`. Called by
  * `scenarios/blank.ts`'s `seedBlank`, never by `scenarios/apply.ts`.
  */
 export const seedNamedUsersCollection = (): Promise<SeedOutcome[]> =>

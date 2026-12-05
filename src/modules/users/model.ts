@@ -376,8 +376,8 @@ export const userSchema = new Schema<UserDocument, UserModel>(
             type: String
         },
         /**
-         * "Never asked" and "denied" are the same answer for the gate — it is opt-in, so only
-         * `true` captures. Read off `AuthContext` (threaded through `resolve()` in
+         * Three answers: `true`, `false` (an explicit no, which never captures) and unset (never
+         * asked, which captures only where consent is not required). Read off `AuthContext` (threaded through `resolve()` in
          * `account/module.ts`), never the document directly. No default: `analyticsConsentAt`
          * says whether the choice was ever made, and an unmade one has no value to restate.
          */
@@ -669,9 +669,10 @@ userSchema.index(
     { name: 'users_purge_at', partialFilterExpression: { purgeAt: { $exists: true } } }
 );
 /**
- * `deletedAt` is deliberately not indexed — nothing searches on it. The admin listing filters
- * `active` instead, and the one login query that mentions it also matches on the near-unique,
- * indexed `email`.
+ * `deletedAt` is deliberately not indexed. The admin listing filters `active` instead, and the one
+ * login query that mentions it also matches on the near-unique, indexed `email`. The reads that
+ * filter on it alone or with other unindexed fields (the reaper's stages, the overview's count of
+ * live accounts) scan the collection, and run rarely: a scheduled job, a page opened by hand.
  */
 
 /**

@@ -1,4 +1,3 @@
-// requires-module: users
 /**
  * A malformed id: one answer per position.
  *
@@ -11,7 +10,12 @@ import { z } from 'zod';
 import { asStub } from '@tests/stub';
 import type { Request, Response } from 'express';
 import { t } from '@infrastructure/i18n';
-import { CONTRACT_ID_PATTERN, malformedIdIssues, requireId } from '@infrastructure/http/ids';
+import {
+    CONTRACT_ID_PATTERN,
+    malformedIdIssues,
+    requireId,
+    withStoredIds
+} from '@infrastructure/http/ids';
 import { parseBody } from '@infrastructure/http/controller';
 
 /** A valid 24-hex ObjectId, used wherever the format has to pass. */
@@ -69,6 +73,19 @@ describe('requireId', () => {
         expect(sent.status).toBeUndefined();
     });
 
+    it('returns a path id typed in capitals in its stored, lower-case spelling', () => {
+        const { response, sent } = makeResponse();
+        // A letterless id would pass untouched and prove nothing.
+        expect(OBJECT_ID.toUpperCase()).not.toBe(OBJECT_ID);
+
+        const id = requireId(makeRequest({ params: { id: OBJECT_ID.toUpperCase() } }), response, {
+            notFound: 'notes.not-found'
+        });
+
+        expect(id).toBe(OBJECT_ID);
+        expect(sent.status).toBeUndefined();
+    });
+
     it('answers a malformed PATH id with the 404 and copy an unknown id gets', () => {
         const { response, sent } = makeResponse();
 
@@ -116,9 +133,9 @@ describe('requireId', () => {
     it('answers a malformed BODY id with a 422 naming the field, never a 404', () => {
         const { response, sent } = makeResponse();
 
-        const id = requireId(makeRequest({ body: { key: 'abc' } }), response, {
+        const id = requireId(makeRequest({ body: { title: 'abc' } }), response, {
             notFound: 'notes.not-found',
-            name: 'key',
+            name: 'title',
             surface: 'write'
         });
 
@@ -128,9 +145,9 @@ describe('requireId', () => {
             {
                 code: 'VALIDATION_ERROR',
                 message: t('validation.invalid-format', {
-                    attribute: t('validation.attributes.key')
+                    attribute: t('validation.attributes.title')
                 }),
-                details: { field: 'key' }
+                details: { field: 'title' }
             }
         ]);
     });
@@ -139,7 +156,7 @@ describe('requireId', () => {
         const { response, sent } = makeResponse();
 
         requireId(makeRequest({ query: { id: 'abc' } }), response, {
-            notFound: 'users.not-found',
+            notFound: 'notes.not-found',
             surface: 'delete'
         });
 
@@ -151,7 +168,7 @@ describe('requireId', () => {
         const { response, sent } = makeResponse();
 
         requireId(makeRequest({ body: {} }), response, {
-            notFound: 'users.not-found',
+            notFound: 'notes.not-found',
             surface: 'delete'
         });
 
@@ -183,7 +200,7 @@ describe('requireId', () => {
 
 describe('malformedIdIssues', () => {
     const schema = z.strictObject({
-        key: idSchema().optional(),
+        title: idSchema().optional(),
         quantity: z.number(),
         id: z.array(idSchema()).optional(),
         items: z.array(z.strictObject({ productId: idSchema(), quantity: z.number() })).optional(),
@@ -202,7 +219,7 @@ describe('malformedIdIssues', () => {
     it('flags nothing when every id is an ObjectId', () => {
         expect(
             flaggedFields({
-                key: OBJECT_ID,
+                title: OBJECT_ID,
                 id: [OBJECT_ID, OBJECT_ID],
                 items: [{ productId: OBJECT_ID, quantity: 1 }],
                 address: { id: OBJECT_ID },
@@ -214,7 +231,7 @@ describe('malformedIdIssues', () => {
     it('flags a scalar, an array element, a nested object and a piped field by their dotted path', () => {
         expect(
             flaggedFields({
-                key: CONTRACT_VALID_NOT_AN_OBJECT_ID,
+                title: CONTRACT_VALID_NOT_AN_OBJECT_ID,
                 id: [OBJECT_ID, 'abc', 'def'],
                 items: [
                     { productId: OBJECT_ID, quantity: 1 },
@@ -223,7 +240,7 @@ describe('malformedIdIssues', () => {
                 address: { id: 'abc' },
                 filter: 'abc'
             })
-        ).toEqual(['address.id', 'filter', 'id.1', 'id.2', 'items.1.productId', 'key']);
+        ).toEqual(['address.id', 'filter', 'id.1', 'id.2', 'items.1.productId', 'title']);
     });
 
     it('never reads a field that is not an id', () => {
@@ -231,21 +248,23 @@ describe('malformedIdIssues', () => {
     });
 
     it('leaves a missing, null or mistyped id to the schema', () => {
-        expect(flaggedFields({ address: { id: null }, key: 7, items: 'nope' })).toEqual([]);
+        expect(flaggedFields({ address: { id: null }, title: 7, items: 'nope' })).toEqual([]);
     });
 
     it('does not report a field the schema already refused', () => {
-        expect(flaggedFields({ key: 'abc', filter: 'abc' }, new Set(['key']))).toEqual(['filter']);
+        expect(flaggedFields({ title: 'abc', filter: 'abc' }, new Set(['title']))).toEqual([
+            'filter'
+        ]);
     });
 
     it('answers VALIDATION_ERROR with the field and the format copy', () => {
-        expect(malformedIdIssues(schema, { key: 'abc' })).toEqual([
+        expect(malformedIdIssues(schema, { title: 'abc' })).toEqual([
             {
                 code: 'VALIDATION_ERROR',
                 message: t('validation.invalid-format', {
-                    attribute: t('validation.attributes.key')
+                    attribute: t('validation.attributes.title')
                 }),
-                details: { field: 'key' }
+                details: { field: 'title' }
             }
         ]);
     });
@@ -276,6 +295,10 @@ describe('malformedIdIssues', () => {
         expect(malformedIdIssues(plain, { productId: 'abc' })).toEqual([]);
     });
 });
+
+/** Parses `body` against `wanted` and returns what the caller would read. */
+const parsedAs = <TSchema extends z.ZodType>(wanted: TSchema, body: unknown) =>
+    parseBody(wanted, body, makeResponse().response);
 
 describe('parseBody with id fields', () => {
     const schema = z.strictObject({ productId: idSchema(), quantity: z.number().int().min(1) });
@@ -317,5 +340,120 @@ describe('parseBody with id fields', () => {
         parseBody(schema, { productId: '!', quantity: 1 }, response);
 
         expect(errorsOf(sent).map((error) => error.details)).toEqual([{ field: 'productId' }]);
+    });
+
+    describe('an id typed in capitals', () => {
+        const CAPITALS = OBJECT_ID.toUpperCase();
+
+        it('is typed with letters that differ from the stored ones', () => {
+            expect(CAPITALS).not.toBe(OBJECT_ID);
+        });
+
+        it('comes back lower-case from a scalar field', () => {
+            expect(parsedAs(schema, { productId: CAPITALS, quantity: 2 })).toEqual({
+                productId: OBJECT_ID,
+                quantity: 2
+            });
+        });
+
+        it('comes back lower-case from an array element and from an array of objects', () => {
+            const lists = z.strictObject({
+                id: z.array(idSchema()),
+                items: z.array(z.strictObject({ productId: idSchema(), quantity: z.number() }))
+            });
+
+            expect(
+                parsedAs(lists, {
+                    id: [CAPITALS, OBJECT_ID],
+                    items: [{ productId: CAPITALS, quantity: 1 }]
+                })
+            ).toEqual({
+                id: [OBJECT_ID, OBJECT_ID],
+                items: [{ productId: OBJECT_ID, quantity: 1 }]
+            });
+        });
+
+        it('comes back lower-case from a nested object and an optional field', () => {
+            const nested = z.strictObject({
+                lines: z.strictObject({ productId: idSchema() }),
+                orderId: idSchema().optional()
+            });
+
+            expect(parsedAs(nested, { lines: { productId: CAPITALS }, orderId: CAPITALS })).toEqual(
+                { lines: { productId: OBJECT_ID }, orderId: OBJECT_ID }
+            );
+        });
+
+        it('comes back lower-case from a piped field, a union and an intersection', () => {
+            const wrapped = z.strictObject({
+                piped: idSchema().transform((value) => value),
+                either: z.union([idSchema(), z.number()]),
+                both: z.intersection(
+                    z.strictObject({ a: idSchema() }),
+                    z.strictObject({ b: z.number() })
+                )
+            });
+
+            expect(
+                parsedAs(wrapped, {
+                    piped: CAPITALS,
+                    either: CAPITALS,
+                    both: { a: CAPITALS, b: 1 }
+                })
+            ).toEqual({ piped: OBJECT_ID, either: OBJECT_ID, both: { a: OBJECT_ID, b: 1 } });
+        });
+
+        it('leaves a 24-hex string that is not an id field as typed', () => {
+            const plain = z.strictObject({ productId: idSchema(), trackingCode: z.string() });
+
+            expect(parsedAs(plain, { productId: CAPITALS, trackingCode: CAPITALS })).toEqual({
+                productId: OBJECT_ID,
+                trackingCode: CAPITALS
+            });
+        });
+
+        it('adds no key for an id the request does not carry', () => {
+            const optional = z.strictObject({
+                orderId: idSchema().optional(),
+                quantity: z.number()
+            });
+
+            expect(parsedAs(optional, { quantity: 1 })).toEqual({ quantity: 1 });
+        });
+    });
+});
+
+describe('withStoredIds', () => {
+    /** Freezes `value` and everything under it, so a write anywhere throws in strict mode. */
+    const deepFreeze = <T>(value: T): T => {
+        if (typeof value === 'object' && value !== null) {
+            for (const inner of Object.values(value)) deepFreeze(inner);
+            Object.freeze(value);
+        }
+        return value;
+    };
+
+    it('answers a copy in lower-case and leaves the frozen original as it was typed', () => {
+        const schema = z.strictObject({
+            userId: idSchema(),
+            ids: z.array(idSchema()),
+            items: z.array(z.strictObject({ productId: idSchema(), quantity: z.number() }))
+        });
+        const capitals = OBJECT_ID.toUpperCase();
+        const typed = deepFreeze({
+            userId: capitals,
+            ids: [capitals],
+            items: [{ productId: capitals, quantity: 1 }]
+        });
+
+        const stored = withStoredIds(schema, typed);
+
+        expect(stored).toEqual({
+            userId: OBJECT_ID,
+            ids: [OBJECT_ID],
+            items: [{ productId: OBJECT_ID, quantity: 1 }]
+        });
+        expect(typed.userId).toBe(capitals);
+        expect(typed.items[0].productId).toBe(capitals);
     });
 });

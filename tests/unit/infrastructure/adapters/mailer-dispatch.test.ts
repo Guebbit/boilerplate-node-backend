@@ -18,10 +18,6 @@
  */
 import type { EmailJobPayload } from '@types';
 import type { Data } from 'ejs';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { fileExists } from '@tests/file-sandbox';
 
 /** Stands in for the SMTP send; the cases assert how it was called. */
 const sendMailMock = jest.fn().mockResolvedValue({ messageId: 'smtp-1' });
@@ -68,8 +64,6 @@ jest.mock('@infrastructure/adapters/logger', () => ({
 }));
 
 import { enqueueEmail } from '@infrastructure/adapters/mailer';
-import { spoolAttachment } from '@infrastructure/adapters/mail-spool';
-import { setEnvironment } from '@tests/environment';
 
 /** A minimal mail request. */
 const REQUEST: EmailJobPayload['request'] = {
@@ -97,18 +91,9 @@ const DATA: Data = {
     footer: 'Sent by our team.'
 };
 
-/** Temp directory the mail spool writes to; removed after each case. */
-let spoolRoot: string;
-
-beforeEach(async () => {
+beforeEach(() => {
     jest.clearAllMocks();
     sendMailMock.mockResolvedValue({ messageId: 'smtp-1' });
-    spoolRoot = await mkdtemp(path.join(tmpdir(), 'mailer-dispatch-test-'));
-    setEnvironment({ NODE_MAIL_SPOOL_PATH: spoolRoot });
-});
-
-afterEach(async () => {
-    await rm(spoolRoot, { recursive: true, force: true });
 });
 
 describe('enqueueEmail — path 1: the job was published', () => {
@@ -225,6 +210,16 @@ describe('enqueueEmail — path 2: no broker is configured, so the answer is inl
          */
         await expect(enqueueEmail(REQUEST, TEMPLATE, DATA)).resolves.toBeUndefined();
     });
+
+    it('logs and still resolves when the inline send itself rejects', async () => {
+        sendMailMock.mockRejectedValueOnce(new Error('smtp refused'));
+
+        await expect(enqueueEmail(REQUEST, TEMPLATE, DATA)).resolves.toBeUndefined();
+
+        expect(loggerMock.error).toHaveBeenCalledWith(
+            expect.objectContaining({ template: TEMPLATE, email: REQUEST.to })
+        );
+    });
 });
 
 /**
@@ -266,54 +261,5 @@ describe('enqueueEmail — the paths are mutually exclusive', () => {
         const sentInline = sendMailMock.mock.calls.length;
 
         expect(enqueued + sentInline).toBe(1);
-    });
-});
-
-/**
- * `sendInline` — every path above that actually sends now discards through it, since neither has
- * a retry chain behind it: no broker, or a publish that already failed. `sendTemplatedEmail()`
- * itself never discards any more — see `mailer-attachments.test.ts` and `email.worker.test.ts` for
- * the queued path, which has one.
- */
-describe('enqueueEmail — the inline paths discard their own attachment', () => {
-    it('discards it once the inline fallback settles', async () => {
-        dispatchJobMock.mockResolvedValue('inline');
-        const key = await spoolAttachment(Buffer.from('x'), 'pdf');
-
-        await enqueueEmail(
-            { ...REQUEST, attachments: [{ filename: 'x.pdf', key }] },
-            TEMPLATE,
-            DATA
-        );
-
-        await expect(fileExists(path.join(spoolRoot, key))).resolves.toBe(false);
-    });
-
-    it('discards it, logs, and still resolves when the inline send itself rejects', async () => {
-        dispatchJobMock.mockResolvedValue('inline');
-        sendMailMock.mockRejectedValueOnce(new Error('smtp refused'));
-        const key = await spoolAttachment(Buffer.from('x'), 'pdf');
-
-        await expect(
-            enqueueEmail({ ...REQUEST, attachments: [{ filename: 'x.pdf', key }] }, TEMPLATE, DATA)
-        ).resolves.toBeUndefined();
-
-        await expect(fileExists(path.join(spoolRoot, key))).resolves.toBe(false);
-        expect(loggerMock.error).toHaveBeenCalledWith(
-            expect.objectContaining({ template: TEMPLATE, email: REQUEST.to })
-        );
-    });
-
-    it('never touches it on the queued path, which has a retry chain ahead of it', async () => {
-        dispatchJobMock.mockResolvedValue('published');
-        const key = await spoolAttachment(Buffer.from('x'), 'pdf');
-
-        await enqueueEmail(
-            { ...REQUEST, attachments: [{ filename: 'x.pdf', key }] },
-            TEMPLATE,
-            DATA
-        );
-
-        await expect(fileExists(path.join(spoolRoot, key))).resolves.toBe(true);
     });
 });

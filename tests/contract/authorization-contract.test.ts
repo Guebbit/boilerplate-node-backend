@@ -106,7 +106,7 @@ describe('every guarded route agrees with the role file, for every tenant person
             for (const role of TENANT_PERSONAS) {
                 /**
                  * The same question `requirePermissionGuard` asks of the caller it resolves — a
-                 * tenant-scope role never holds a `platform.` key, so a platform route's answer is
+                 * tenant-scope role never holds a platform-scope rule, so a platform route's answer is
                  * "false" for every one of these, and the loop asserts 403 across the board.
                  */
                 const caller = callerAs(role);

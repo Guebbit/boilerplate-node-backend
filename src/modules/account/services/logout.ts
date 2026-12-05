@@ -108,6 +108,7 @@ export const logoutCurrentSession = (
  * Log the account out everywhere: every session goes and the session epoch moves, so access
  * tokens already handed out die too. The caller is signed out as well, deliberately.
  * The audit row carries the real outcome, and a failed revocation is a refusal, never a 200.
+ * The usage event is sent only on success: a refusal is a logout not confirmed, so it is not counted.
  */
 export const logoutEverywhere = (
     userId: string,
@@ -142,10 +143,11 @@ export const logoutEverywhere = (
              * Same name as the single-session logout, told apart by `scope`: one funnel counts
              * logouts, and splitting it across two names would make every rate built on it wrong.
              */
-            emitAnalyticsEvent({
-                ...buildAnalyticsBase(context),
-                event: accountAnalyticsEvents.USER_LOGGED_OUT,
-                properties: { scope: 'everywhere' }
-            });
+            if (result.success)
+                emitAnalyticsEvent({
+                    ...buildAnalyticsBase(context),
+                    event: accountAnalyticsEvents.USER_LOGGED_OUT,
+                    properties: { scope: 'everywhere' }
+                });
             return result;
         });

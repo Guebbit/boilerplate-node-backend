@@ -49,6 +49,13 @@ export interface TenantDocument extends Document {
  * that scope.
  */
 export interface MembershipDocument extends Document {
+    /**
+     * The person, in the stored (lower-case) spelling of their id: an id typed in capitals is the
+     * same account, and a string comparison would miss it. Mongoose runs the same setter on query
+     * filters, `$in` and an upsert's filter (not on a regular expression), so every read and write
+     * lands on one spelling.
+     * https://mongoosejs.com/docs/api/schemastring.html#SchemaString.prototype.lowercase()
+     */
     userId: string;
     tenantId: string | null;
     role: string;
@@ -69,7 +76,7 @@ const tenantSchema = new Schema<TenantDocument>(
 /** The membership schema backing {@link MembershipDocument}. */
 const membershipSchema = new Schema<MembershipDocument>(
     {
-        userId: { type: String, required: true },
+        userId: { type: String, required: true, lowercase: true },
         tenantId: { type: String, default: null },
         role: { type: String, required: true, lowercase: true, trim: true },
         scope: { type: String, required: true, enum: [...AUTHORIZATION_SCOPES] }

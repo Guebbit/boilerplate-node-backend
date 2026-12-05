@@ -758,7 +758,8 @@ describe('callerContextOf', () => {
         expect(context.userAgent).toBeUndefined();
         expect(context.host).toBeUndefined();
         expect(context.requestId).toBeUndefined();
-        expect(context.analyticsConsent).toBe(false);
+        // No header, no stored answer: never asked, which is not a no.
+        expect(context.analyticsConsent).toBeUndefined();
         // Same reasoning as `caller` above: nothing was resolved, so there is no name either.
         expect(context.actorRoleName).toBeUndefined();
     });
@@ -772,11 +773,11 @@ describe('callerContextOf', () => {
             callerContextOf(makeCallerRequest({ headers: { 'analytics-consent': 'false' } }))
                 .analyticsConsent
         ).toBe(false);
-        // Anything unrecognised is `false`, matching an absent header.
+        // Anything unrecognised reads as not asked, matching an absent header.
         expect(
             callerContextOf(makeCallerRequest({ headers: { 'analytics-consent': 'maybe' } }))
                 .analyticsConsent
-        ).toBe(false);
+        ).toBeUndefined();
     });
 
     it('prefers the stored consent over the header once the account has granted it', () => {

@@ -745,13 +745,40 @@ describe('emitAnalyticsEvent — consent gate', () => {
         clientIp: '203.0.113.9'
     };
 
-    it('captures in full when the gate is off, regardless of consent', () => {
+    it('with the gate off, drops an explicit no', () => {
         setEnvironment({ NODE_ANALYTICS_REQUIRE_CONSENT: 'false' });
         configureUmami();
 
         emitAnalyticsEvent({ ...baseEvent, analyticsConsent: false });
 
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('with the gate off, captures a caller who was never asked', () => {
+        setEnvironment({ NODE_ANALYTICS_REQUIRE_CONSENT: 'false' });
+        configureUmami();
+
+        emitAnalyticsEvent({ ...baseEvent, analyticsConsent: undefined });
+
         expect(sentRequest().body.payload.name).toBe('note_published');
+    });
+
+    it('with the gate off, captures a yes', () => {
+        setEnvironment({ NODE_ANALYTICS_REQUIRE_CONSENT: 'false' });
+        configureUmami();
+
+        emitAnalyticsEvent({ ...baseEvent, analyticsConsent: true });
+
+        expect(sentRequest().body.payload.name).toBe('note_published');
+    });
+
+    it('with the gate on, drops a caller who was never asked', () => {
+        setEnvironment({ NODE_ANALYTICS_REQUIRE_CONSENT: 'true' });
+        configureUmami();
+
+        emitAnalyticsEvent({ ...baseEvent, analyticsConsent: undefined });
+
+        expect(fetch).not.toHaveBeenCalled();
     });
 
     it('captures in full when consent is granted', () => {

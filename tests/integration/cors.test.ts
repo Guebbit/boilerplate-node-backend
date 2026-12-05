@@ -14,7 +14,7 @@
  *
  * @see docs/understand/security.md#security-properties-provided
  */
-import { api } from '@tests/http';
+import { api } from '@tests/api';
 import { setupTestDb } from '@tests/setup-test-db';
 
 setupTestDb();
@@ -75,16 +75,16 @@ describe('CORS', () => {
 
     /**
      * The property from the file header, pinned on an endpoint that answers a deliberate status
-     * of its own. `POST /account/login` with a wrong password must still answer that rejection
-     * rather than a generic server fault, whatever the request's origin header says.
+     * of its own: `POST /notes` with no sign-in answers 401, never a generic server fault,
+     * whatever the request's origin header says.
      */
     it('does not turn a disallowed origin into a server error on a real endpoint', async () => {
         const response = await api()
-            .post('/account/login')
+            .post('/notes')
             .set('Origin', DISALLOWED_ORIGIN)
-            .send({ email: 'nobody@example.com', password: 'wrong-password-here' });
+            .send({ title: 'A', body: 'B' });
 
-        expect(response.status).toBeLessThan(500);
+        expect(response.status).toBe(401);
         expect(response.headers['access-control-allow-origin']).toBeUndefined();
     });
 
@@ -111,7 +111,7 @@ describe('CORS', () => {
      */
     it('answers a disallowed preflight without the allow header, and without erroring', async () => {
         const response = await api()
-            .options('/account/login')
+            .options('/notes')
             .set('Origin', DISALLOWED_ORIGIN)
             .set('Access-Control-Request-Method', 'POST');
 
@@ -128,7 +128,7 @@ describe('CORS', () => {
      */
     it('allows the antibot, analytics-consent and passive-session headers through preflight', async () => {
         const response = await api()
-            .options('/account/login')
+            .options('/notes')
             .set('Origin', ALLOWED_ORIGIN)
             .set('Access-Control-Request-Method', 'POST')
             .set(
@@ -152,7 +152,7 @@ describe('CORS', () => {
      */
     it('lets a browser send If-Match and read ETag', async () => {
         const preflight = await api()
-            .options('/users/507f1f77bcf86cd799439011')
+            .options('/notes/507f1f77bcf86cd799439011')
             .set('Origin', ALLOWED_ORIGIN)
             .set('Access-Control-Request-Method', 'PATCH')
             .set('Access-Control-Request-Headers', 'if-match');

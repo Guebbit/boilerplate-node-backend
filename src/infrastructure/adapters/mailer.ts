@@ -10,7 +10,6 @@
  * EJS = the HTML templating engine used for email bodies. `Data` is its type for the
  * variables interpolated into a template (`<%= user.name %>`).
  */
-import { readFile } from 'node:fs/promises';
 import ejs, { type Data } from 'ejs';
 /**
  * nodemailer: `SendMailOptions` is `sendMail`'s own envelope shape — https://nodemailer.com/message/
@@ -27,7 +26,6 @@ import type { EmailJobPayload } from '@types';
 import { logger } from '@infrastructure/adapters/logger';
 import { mailConfig, supportEmail } from '@infrastructure/adapters/config';
 import { resolveMailTransport } from '@infrastructure/adapters/mail-transports';
-import { resolveSpooled, discardSpooled } from '@infrastructure/adapters/mail-spool';
 import { withSpan } from '@infrastructure/observability/tracer';
 /**
  * The queue name comes from the adapter, not from the worker that drains it: producer and
@@ -48,105 +46,66 @@ export {
     registeredTemplateNames
 } from '@infrastructure/adapters/template-registry';
 
-/** What `resolveAttachments` turns one spooled attachment into: its bytes, never a path. */
-interface ResolvedAttachment {
-    filename: string;
-    content: Buffer;
-}
-
-/**
- * Resolves a request's `{ filename, key }` attachments off the mail spool into nodemailer's
- * `{ filename, content }` shape, reading each file here.
- *
- * Each key is resolved inside the spool root — one that fails to resolve (malformed; should not
- * happen, since only `spoolAttachment` ever mints one) is logged and dropped.
- *
- * `content` is a Buffer, not a `path`: the transports run with `disableFileAccess`, which refuses
- * every `path`. Not a stream either — a retried send would leak one open file per attempt.
- *
- * @param attachments - a request's own `attachments`, absent for one that names none
- */
-const resolveAttachments = (
-    attachments: EmailJobPayload['request']['attachments'] = []
-): Promise<ResolvedAttachment[]> =>
-    Promise.all(
-        attachments.map(({ filename, key }) => {
-            const target = resolveSpooled(key);
-            if (target) return readFile(target).then((content) => [{ filename, content }]);
-            // Stryker disable all
-            logger.warn({
-                message: 'Email attachment named an unresolvable spool key, skipping it.',
-                key
-            });
-            // Stryker restore all
-            return Promise.resolve([]);
-        })
-    ).then((resolved) => resolved.flat());
-
 /**
  * Renders one email into the complete envelope nodemailer takes: the EJS template becomes the HTML
- * body, the sender is the configured one, and the spooled attachments resolve to their bytes.
+ * body and the sender is the configured one.
  *
  * The message is built from NAMED fields, never by spreading the job's request: a forged job
  * cannot add `from`, `cc`, `bcc`, `headers`, `list`, `envelope` or anything else nodemailer reads.
  *
- * @param envelope - the request without its attachments
- * @param attachments - the request's `{ filename, key }` spool references
+ * @param request - the job's request; only its named fields are read
  * @param templateName - the outbox name, without extension
  * @param data - variables interpolated into the EJS template
  */
 const renderMessage = (
-    envelope: Omit<EmailJobPayload['request'], 'attachments'>,
-    attachments: EmailJobPayload['request']['attachments'],
+    request: EmailJobPayload['request'],
     templateName: string,
     data: Data
 ): Promise<SendMailOptions> =>
-    Promise.all([
-        /**
-         * `renderFile` reads the template from disk and returns the interpolated HTML.
-         * EJS caches compiled templates internally, so repeat sends skip recompilation.
-         */
-        /**
-         * `data` is the WHOLE render context — no `t`, no locale lookup, nothing
-         * ambient. Every string a template prints was translated by the producer while
-         * the request that asked for the email was still alive, so this function (and
-         * the worker that calls it, possibly in another process, hours later) does not
-         * need to know what a locale is.
-         */
-        /**
-         * `root: process.cwd()` — a template's own `/shared/templates/layouts/...`
-         * include is root-relative (EJS: a leading `/` resolves against `root`, not
-         * against the including file's own directory), so this stays correct however
-         * deep under `src/modules/<name>/templates` the file itself now lives.
-         * https://ejs.co/#docs (Includes)
-         */
-        ejs.renderFile(templateFile(templateName), { ...data }, { root: process.cwd() }),
-        resolveAttachments(attachments)
-    ]).then(([html, resolvedAttachments]) => ({
-        // Always the configured sender: the job's own `from` is never read.
-        from: mailConfig().NODE_SMTP_SENDER,
-        to: envelope.to,
-        subject: envelope.subject,
-        text: envelope.text,
-        /**
-         * nodemailer `replyTo`: sets the Reply-To header — https://nodemailer.com/message/
-         * A mail that names none gets the support address, so a customer's reply reaches a person
-         * (the sender is a `noreply@` by default). `noReplyTo` sends none: a mail whose replies
-         * must reach nobody.
-         */
-        ...(envelope.noReplyTo ? {} : { replyTo: envelope.replyTo ?? supportEmail() }),
-        /**
-         * nodemailer `messageId`, `inReplyTo` and `references`: the thread headers.
-         * `References` repeats the one parent, which is all a two-mail thread needs.
-         */
-        ...(envelope.messageId === undefined ? {} : { messageId: envelope.messageId }),
-        ...(envelope.inReplyTo === undefined
-            ? {}
-            : { inReplyTo: envelope.inReplyTo, references: envelope.inReplyTo }),
-        // A producer that supplied its own HTML keeps it; otherwise the rendered template.
-        html: envelope.html ?? html,
-        ...(resolvedAttachments.length > 0 ? { attachments: resolvedAttachments } : {})
-    }));
+    /**
+     * `renderFile` reads the template from disk and returns the interpolated HTML.
+     * EJS caches compiled templates internally, so repeat sends skip recompilation.
+     */
+    /**
+     * `data` is the WHOLE render context — no `t`, no locale lookup, nothing
+     * ambient. Every string a template prints was translated by the producer while
+     * the request that asked for the email was still alive, so this function (and
+     * the worker that calls it, possibly in another process, hours later) does not
+     * need to know what a locale is.
+     */
+    /**
+     * `root: process.cwd()` — a template's own `/shared/templates/layouts/...`
+     * include is root-relative (EJS: a leading `/` resolves against `root`, not
+     * against the including file's own directory), so this stays correct however
+     * deep under `src/modules/<name>/templates` the file itself now lives.
+     * https://ejs.co/#docs (Includes)
+     */
+    ejs
+        .renderFile(templateFile(templateName), { ...data }, { root: process.cwd() })
+        .then((html) => ({
+            // Always the configured sender: the job's own `from` is never read.
+            from: mailConfig().NODE_SMTP_SENDER,
+            to: request.to,
+            subject: request.subject,
+            text: request.text,
+            /**
+             * nodemailer `replyTo`: sets the Reply-To header — https://nodemailer.com/message/
+             * A mail that names none gets the support address, so a customer's reply reaches a person
+             * (the sender is a `noreply@` by default). `noReplyTo` sends none: a mail whose replies
+             * must reach nobody.
+             */
+            ...(request.noReplyTo ? {} : { replyTo: request.replyTo ?? supportEmail() }),
+            /**
+             * nodemailer `messageId`, `inReplyTo` and `references`: the thread headers.
+             * `References` repeats the one parent, which is all a two-mail thread needs.
+             */
+            ...(request.messageId === undefined ? {} : { messageId: request.messageId }),
+            ...(request.inReplyTo === undefined
+                ? {}
+                : { inReplyTo: request.inReplyTo, references: request.inReplyTo }),
+            // A producer that supplied its own HTML keeps it; otherwise the rendered template.
+            html: request.html ?? html
+        }));
 
 /**
  * Send an email through the configured transport for the requested template and options.
@@ -155,12 +114,7 @@ const renderMessage = (
  * message. Prefer `enqueueEmail` below on request paths, so a slow SMTP server can't stretch
  * out an HTTP response.
  *
- * Never discards a spooled attachment itself: this may be one attempt of several behind a queued
- * job's retry chain, and deleting the file here would leave every later attempt resolving a key
- * that no longer exists — see `email.worker.ts#discardJobAttachments` and `enqueueEmail`'s inline
- * path for the two callers who actually know a job is finished with its attachment.
- *
- * @param request - nodemailer envelope (to, subject, attachments, ...). `from` and `html`
+ * @param request - nodemailer envelope (to, subject, ...). `from` and `html`
  *                  are filled in here, but anything passed in overrides them.
  * @param templateName - the outbox name, without extension — see {@link EmailContent.template}
  * @param data - variables interpolated into the EJS template
@@ -172,8 +126,6 @@ export const sendTemplatedEmail = (
     templateName: string,
     data: Data
 ): Promise<void> => {
-    const { attachments, ...envelope } = request;
-
     // Wrap the entire email operation in an OTel span to track latency and failures.
     return withSpan('email.send', (span) => {
         /**
@@ -203,7 +155,7 @@ export const sendTemplatedEmail = (
                         request,
                         templateName,
                         data,
-                        render: () => renderMessage(envelope, attachments, templateName, data)
+                        render: () => renderMessage(request, templateName, data)
                     })
                 )
                 .then((info) => {
@@ -244,25 +196,6 @@ export interface EmailContent {
 }
 
 /**
- * Sends via `sendTemplatedEmail()`, then discards every spooled attachment once the send settles —
- * success or failure. Safe here, unlike inside `sendTemplatedEmail()` itself: this is
- * `enqueueEmail`'s inline path, with no retry chain behind it either way, so there is no later
- * attempt that would find the attachment already gone.
- */
-const sendInline = (
-    request: EmailJobPayload['request'],
-    templateName: string,
-    data: Data
-): Promise<void> =>
-    sendTemplatedEmail(request, templateName, data)
-        .then(() => undefined)
-        .finally(() =>
-            Promise.all((request.attachments ?? []).map(({ key }) => discardSpooled(key))).then(
-                () => undefined
-            )
-        );
-
-/**
  * Queue-aware email dispatch — the function controllers should call. The job goes to the broker;
  * with the broker configured but down it is held in the durable fallback queue, and a worker sends
  * it; with no broker configured at all it is sent inline, at the cost of request latency. Never
@@ -274,10 +207,7 @@ const sendInline = (
  *
  * @param request - the envelope, typed as the AsyncAPI contract's shape rather than Nodemailer's.
  *   Every field in it survives `JSON.stringify`, which is what makes the queued and inline paths
- *   the same call. Nodemailer's full `SendMailOptions` does not: `attachments: [{ content: Buffer }]`
- *   arrives as `{"type":"Buffer","data":[…]}`, so a wider type would work in dev (broker off) and
- *   silently corrupt in production. `request.attachments` carries a storage key instead —
- *   `{ filename, key }`, resolved against the mail spool by `resolveAttachments()`, never bytes.
+ *   the same call.
  * @param templateName - the mail's name, without an extension
  * @param data - everything the template prints, already translated
  * @param options - `urgent`: the mail a person is sitting on a screen waiting for (a link or code
@@ -310,7 +240,7 @@ export const enqueueEmail = (
     }).then((outcome) => {
         if (outcome === 'inline') {
             // No broker configured: send directly.
-            return sendInline(request, templateName, data);
+            return sendTemplatedEmail(request, templateName, data);
         }
         // `debug` level: enqueueing is routine, and the worker logs the actual delivery.
         // Stryker disable all

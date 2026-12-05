@@ -105,13 +105,15 @@ describe('webhookDeliverySchema', () => {
          * `responseCode`/`durationMs`/`error`/`nextAttemptAt` all mean something specific by their
          * absence (never attempted, no retry scheduled) — a `default` on any would misreport a row
          * that has not been through `attemptDelivery` yet. `leaseToken`/`leaseExpiresAt` the same:
-         * absent means never claimed, not "claimed by nobody in particular".
+         * absent means never claimed, not "claimed by nobody in particular". `subjectId` is absent
+         * on a row made before the field and on a plain emit: absence means "no record to open".
          */
         for (const path of [
             'responseCode',
             'durationMs',
             'error',
             'nextAttemptAt',
+            'subjectId',
             'leaseToken',
             'leaseExpiresAt'
         ])

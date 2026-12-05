@@ -49,11 +49,11 @@ idea has the rest.
 
 ## `access`
 
-| Term           | What it means here                                                                                                                                          |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Tenant**     | The shop (or the platform) a role is held in. A membership is always one person, one tenant, one role.                                                      |
-| **Membership** | The stored ASSIGNMENT of a role to a user in a tenant. A role's own permissions are never stored — they live in `shared/rules/authorization-roles.yaml`.    |
-| **Audience**   | `guest`, `unverified` or `customer`: what a request is before any staff role is added, computed from the session and `verifiedAt`, never stored or granted. |
+| Term           | What it means here                                                                                                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tenant**     | The shop (or the platform) a role is held in. A membership is always one person, one tenant, one role.                                                                                          |
+| **Membership** | The stored ASSIGNMENT of a role to a user in a tenant. A role's own permissions are never stored — they live in `shared/rules/authorization-roles.yaml`, assembled from each module's own file. |
+| **Audience**   | `guest`, `unverified` or `customer`: what a request is before any staff role is added, computed from the session and `verifiedAt`, never stored or granted.                                     |
 
 ## `addresses`
 
@@ -157,12 +157,12 @@ idea has the rest.
 
 ## `observability`
 
-| Term         | What it means here                                                                                    |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| **Health**   | Whether the process can serve. A liveness answer, not a correctness one.                              |
-| **Overview** | The numbers a human reads. Assembled from `infrastructure/observability`, owned by nobody.            |
-| **Stream**   | The live SSE feed of those numbers. Cookie-authenticated, because an EventSource cannot set a header. |
-| **Scrape**   | The Prometheus endpoint. Static credential, because the caller is a machine with no session.          |
+| Term         | What it means here                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Health**   | Whether the process can serve. A liveness answer, not a correctness one.                                                                    |
+| **Overview** | The numbers a human reads. The counters are assembled from `infrastructure/observability`, owned by nobody; each total is its module's own. |
+| **Stream**   | The live SSE feed of those numbers. Cookie-authenticated, because an EventSource cannot set a header.                                       |
+| **Scrape**   | The Prometheus endpoint. Static credential, because the caller is a machine with no session.                                                |
 
 ## `orders`
 
@@ -213,14 +213,14 @@ idea has the rest.
 
 ## `webhooks`
 
-| Term             | What it means here                                                                                                                                                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Subscription** | One endpoint, owned by whoever configured it, listening for a set of event types. The unit an auto-disable acts on.                                                                                                       |
-| **Delivery**     | One attempt to POST one event to one subscription. Tracked through `pending` → `in_flight` → `succeeded`/`exhausted`.                                                                                                     |
-| **Lease**        | A visibility timeout on an `in_flight` delivery (`leaseExpiresAt` + a claim token) — only the holder may write the outcome, and an expired lease is picked up again, so a crash mid-delivery cannot strand a row forever. |
-| **Ladder**       | The five-step retry schedule (5s, 5m, 30m, 2h, 10h) a failing subscription climbs — about a subscriber being down, distinct from the broker's own short-lived job retries.                                                |
-| **Auto-disable** | What happens after `WEBHOOK_MAX_CONSECUTIVE_FAILURES` (5) consecutive exhausted chains — the subscription turns off and its owner is emailed.                                                                             |
-| **Envelope**     | The Standard Webhooks body shape, `{ type, timestamp, data }` — `type` is what lets a receiver subscribed to two event types on the same signal tell them apart.                                                          |
+| Term             | What it means here                                                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Subscription** | One endpoint, owned by whoever configured it, listening for a set of event types. The unit an auto-disable acts on.                                                                                                                                          |
+| **Delivery**     | One attempt to POST one event to one subscription. Tracked through `pending` → `in_flight` → `succeeded`/`exhausted`.                                                                                                                                        |
+| **Lease**        | A visibility timeout on an `in_flight` delivery (`leaseExpiresAt` + a claim token) — only the holder may write the outcome, and an expired lease is picked up again, so a crash mid-delivery cannot strand a row forever.                                    |
+| **Ladder**       | The five-step retry schedule (5s, 5m, 30m, 2h, 10h) a failing subscription climbs — about a subscriber being down, distinct from the broker's own short-lived job retries.                                                                                   |
+| **Auto-disable** | What happens after `WEBHOOK_MAX_CONSECUTIVE_FAILURES` (5) exhausted chains in a row over at least three days (`WEBHOOK_MIN_FAILING_MS`): the subscription turns off, an audit row is written and `webhook.subscription_auto_disabled` is announced. No mail. |
+| **Envelope**     | The Standard Webhooks body shape, `{ type, timestamp, data }` — `type` is what lets a receiver subscribed to two event types on the same signal tell them apart.                                                                                             |
 
 ## `wishlist`
 

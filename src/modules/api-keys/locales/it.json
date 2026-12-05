@@ -1,6 +1,7 @@
 {
     "api-keys": {
-        "permission-not-mintable": "Uno o più permessi richiesti non sono nella tua disponibilità.",
+        "permission-not-mintable": "Uno o più permessi richiesti non possono essere dati a una chiave, o non sono nella tua disponibilità.",
+        "expiry-past": "La data di fine deve essere nel futuro.",
         "expiry-too-far": "Una credenziale può scadere al massimo tra un anno.",
         "email-minted": {
             "subject": "È stata creata una chiave API sul tuo account",

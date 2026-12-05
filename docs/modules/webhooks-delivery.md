@@ -22,7 +22,7 @@ flowchart LR
     HTTP -->|2xx| OK["status: succeeded"]
     HTTP -->|fail, attempts left| BACK["status: pending<br/>nextAttemptAt scheduled"]
     HTTP -->|fail, exhausted| DIS{"5+ chains in a row,<br/>AND failing 3+ days?"}
-    DIS -->|yes| OFF["subscription disabled<br/>+ staff told"]
+    DIS -->|yes| OFF["subscription disabled<br/>+ event announced"]
     DIS -->|no| DONE["status: exhausted"]
     BACK -.->|sweep, per minute<br/>publishes, does not claim| Q
     BACK -.->|sweep with no broker,<br/>or worker while it is down<br/>claims and sends itself| CLAIM
@@ -32,20 +32,20 @@ flowchart LR
 relay is at-least-once, so the subscriber can see one event twice. It keeps the outbox row's id as
 the delivery's `eventId`, and a unique `(subscriptionId, eventId)` index makes the second arrival a
 no-op. A failed fan-out throws, so the relay retries it; subscriptions that already have their row
-are skipped. Every event announced inside a transaction travels this way (`GET /webhooks/events` lists the events a deployment emits). `user.erased` and `user.updated` ride the transaction of the write they announce the same way.
+are skipped. The row also keeps the outbox row's aggregate as its `subjectId`: the record the event is
+ordered by (the note, the user, or the order for an order, payment, return or shipment event). Every event announced inside a transaction travels this way (`GET /webhooks/events` lists the events a deployment emits). `user.erased` and `user.updated` ride the transaction of the write they announce the same way.
 
 The queued message itself carries only `{ deliveryId }` — a Claim Check, not a copy of the
 delivery. The row is the payload's only source of truth once the consumer claims it, which is what
 keeps a replay's own `attempt` count (or any other field that changes after the message was
 published) from ever going stale inside the queue.
 
-**Staff who manage webhooks hear about an endpoint; operators hear a fleet-wide signal, never a per-endpoint one.**
+**An auto-disable is announced inside the app; operators hear a fleet-wide signal, never a per-endpoint one.**
 Once a subscription auto-disables, `services/attempt.ts#announceAutoDisable` audits it and emits
-`webhook.subscription_auto_disabled` (internal: no webhook, only a backend-only `domain-events` channel). `notifications` turns that
-into a work notice in the bell of every member whose role lists `WebhookManagement`, and every
-administrator (how). No mail: a dead endpoint is worth
-a look, not an interruption. The notice replaces the old mail to whoever created the subscription;
-`ownerUserId` stays as the record of who configured the integration (a pointer, forgotten on erasure).
+`webhook.subscription_auto_disabled` (internal: no webhook, only a backend-only `domain-events` channel). A subscriber may turn that
+into a work notice for the staff who manage webhooks; without one, staff still find it through the
+`autoDisabled` list filter and the audit entry. No mail: a dead endpoint is worth a look, not an
+interruption. `ownerUserId` stays as the record of who configured the integration (a pointer, forgotten on erasure).
 
 This is deliberately a DIFFERENT channel from what operators hear. A failed delivery never parks —
 it reschedules on its own row, and the sweep republishes — so `QueueJobsParked` never fires for a

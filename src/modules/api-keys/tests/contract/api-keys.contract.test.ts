@@ -142,6 +142,21 @@ describe('GET /api-keys/:id', () => {
 });
 
 describe('POST /api-keys', () => {
+    it("mints with the contract's own example permission, and that key reads the users", async () => {
+        const { bearer } = await authenticateAsRole('admin');
+
+        const minted = await api()
+            .post('/api-keys')
+            .set('Authorization', bearer)
+            .send({ name: 'the example', permissions: ['read:User'], expiresAt: IN_A_WEEK() });
+        const read = await api()
+            .get('/users')
+            .set('Authorization', `Bearer ${String(minted.body.secret)}`);
+
+        expect(minted.status).toBe(201);
+        expect(read.status).toBe(200);
+    });
+
     it('mints a credential and returns its one-time secret', async () => {
         const { bearer } = await authenticateAsRole('admin');
 
@@ -236,6 +251,25 @@ describe('POST /api-keys', () => {
             .send({ name: 'forever', permissions: ['read:WebhookSubscription'] });
 
         expect(response.status).toBe(422);
+    });
+
+    it('422s an end date that is already past, on the field', async () => {
+        const { bearer } = await authenticateAsRole('admin');
+
+        const response = await api()
+            .post('/api-keys')
+            .set('Authorization', bearer)
+            .send({
+                name: 'dead on arrival',
+                permissions: ['read:WebhookSubscription'],
+                expiresAt: ahead(-1)
+            });
+
+        expect(response.status).toBe(422);
+        expect(response.body.errors[0]).toMatchObject({
+            code: 'VALIDATION_ERROR',
+            details: { field: 'expiresAt' }
+        });
     });
 
     it('422s an expiry more than a year ahead, and accepts one a little under', async () => {

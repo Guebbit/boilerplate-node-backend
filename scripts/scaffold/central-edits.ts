@@ -1,20 +1,18 @@
 /**
  * @module
  * The edits a new module still makes OUTSIDE its own folder, as pure text transforms. Today that
- * is three files, and each is here because something reads a hand-kept list:
+ * is two files, and each is here because something reads a hand-kept list:
  *
  * | file                                            | when                  | why a module is named there                  |
  * | ----------------------------------------------- | --------------------- | -------------------------------------------- |
  * | `src/modules.ts`                                | always                | the registry: import, array, `ModuleName`    |
- * | `shared/rules/authorization-roles.yaml`               | the module has a set  | admin (and so system) lists every set by name |
- * | `shared/cases/authorization.cases.yaml`         | the module has a set  | its fixture copy of the admin list           |
  * | `tests/cross-cutting/replace-patch-parity.test.ts` | a Replace/Update pair | the exact set of PUT/PATCH pairs          |
  *
  * Each transform throws when its anchor is gone, so a file that changed shape refuses the
  * scaffold before anything is written instead of being silently skipped.
  */
 
-import { permissionSetName, type ModuleNames } from './names';
+import type { ModuleNames } from './names';
 import { registerModule } from './registry';
 
 /** One edit to an existing file. */
@@ -24,31 +22,6 @@ export interface CentralEdit {
     /** The file's new text, given its current text. */
     apply: (source: string) => string;
 }
-
-/**
- * Append list items to the block that follows an anchor line, ending at the first blank line.
- * @param source - the file text
- * @param anchor - a substring of the line that opens the list
- * @param items - the entries to append, without the dash
- * @returns the edited text
- * @throws {Error} when the anchor is missing
- */
-const appendToList = (source: string, anchor: string, items: readonly string[]): string => {
-    const lines = source.split('\n');
-    const opens = lines.findIndex((line) => line.includes(anchor));
-    if (opens === -1) throw new Error(`anchor "${anchor}" not found`);
-
-    const blank = lines.findIndex((line, index) => index > opens && line.trim() === '');
-    const end = blank === -1 ? lines.length : blank;
-    const last = lines[end - 1];
-    const indent = /^\s*/.exec(last)?.[0] ?? '';
-
-    return [
-        ...lines.slice(0, end),
-        ...items.map((item) => `${indent}- ${item}`),
-        ...lines.slice(end)
-    ].join('\n');
-};
 
 /**
  * The entity a parity-table row names.
@@ -91,10 +64,6 @@ const addParityEntry = (source: string, names: ModuleNames): string => {
  */
 export const centralEdits = (names: ModuleNames): CentralEdit[] => [
     { path: 'src/modules.ts', apply: (source) => registerModule(source, names) },
-    {
-        path: 'shared/rules/authorization-roles.yaml',
-        apply: (source) => appendToList(source, 'sets: &admin_sets', [permissionSetName(names)])
-    },
     {
         path: 'tests/cross-cutting/replace-patch-parity.test.ts',
         apply: (source) => addParityEntry(source, names)

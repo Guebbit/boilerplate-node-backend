@@ -2,7 +2,7 @@
 # End-to-end proof of the backup system, with plain `docker run` (no compose, no host ports):
 #   1. a real replica-set Mongo, started the way compose.production.yaml starts `database`
 #      (keyFile, TLS, the `backup` role created by docker/mongo-init.js), seeded with data
-#   2. the backup image backs it up into a local-disk repository: dump, counts, files; the images come
+#   2. the backup image backs it up into a local-disk repository: dump, counts, the images; they come
 #      from a real Garage bucket, mirrored by rclone, and the drill loads them into a throwaway one
 #   3. a second run after a small change: restic deduplicates (the second run stores little)
 #   4. the restore drill restores into a throwaway Mongo and compares the counts
@@ -70,7 +70,7 @@ backup_image() {
         -v "$TMP/secrets/mongo_backup_password:/run/secrets/mongo_backup_password:ro" \
         -v "$TMP/secrets/backup_heartbeat_token:/run/secrets/backup_heartbeat_token:ro" \
         -v "$TMP/secrets/media_secret_key:/run/secrets/media_secret_key:ro" \
-        -v "$ID-ca:/ca-dir:ro" -v "$ID-storage:/data/storage:ro" \
+        -v "$ID-ca:/ca-dir:ro" \
         -v "$ID-cache:/cache" -v "$ID-repo:/repo" -v "$ID-media-mirror:/media-mirror" \
         -e BACKUP_MEDIA_ENDPOINT=http://media:3900 -e BACKUP_MEDIA_ACCESS_KEY_ID="$MEDIA_KEY_ID" \
         -e BACKUP_HOST=drill -e BACKUP_REPOSITORY="${BACKUP_REPOSITORY:-/repo}" \
@@ -114,7 +114,7 @@ printf '%s\n' drill-token >"$TMP/secrets/backup_heartbeat_token"
 chmod 0644 "$TMP/secrets/backup_heartbeat_token"
 chmod 0755 "$TMP" "$TMP/secrets"
 docker network create --internal --label "$ID" "$NET" >/dev/null
-for v in mongo-data keyfile ca repo cache media-mirror storage; do volume "$ID-$v"; done
+for v in mongo-data keyfile ca repo cache media-mirror; do volume "$ID-$v"; done
 
 step "a replica-set Mongo, as compose.production.yaml starts it"
 run -d --name "$ID-database" --network "$NET" --network-alias database \
@@ -152,7 +152,7 @@ run -d --name "$ID-media" --network "$NET" --network-alias media --read-only --c
     "$MEDIA_IMAGE" /garage server --single-node --default-bucket >/dev/null
 wait_for_garage "$ID-media"
 
-step "seed: three collections, an upload, a queued mail"
+step "seed: three collections and an upload"
 seed='
     const words = () => Array.from({ length: 40 }, () => Math.random().toString(36).slice(2)).join(" ");
     const target = db.getSiblingDB("api");
@@ -163,11 +163,6 @@ seed='
     print("seeded " + ["users", "orders", "products"].map((n) => n + "=" + target.getCollection(n).countDocuments()).join(" "));
 '
 mongosh_root "$seed"
-run --rm --user 0 --entrypoint bash -v "$ID-storage:/s" "$IMAGE" -c '
-    mkdir -p /s/mail-spool /s/documents
-    echo "queued mail" > /s/mail-spool/1.eml
-    echo "regenerable" > /s/documents/invoice.pdf
-    chown -R 1000:1000 /s'
 # The image goes into the bucket the way the app puts one there: over the S3 API, under `images/`.
 head -c 2000000 /dev/urandom >"$TMP/photo.jpg"
 chmod 0644 "$TMP/photo.jpg"
@@ -287,7 +282,7 @@ run -d --name "$ID-scheduled" --network "$NET" --user 1000:1000 --read-only --ca
     -v "$TMP/secrets/restic_password:/run/secrets/restic_password:ro" \
     -v "$TMP/secrets/mongo_backup_password:/run/secrets/mongo_backup_password:ro" \
     -v "$TMP/secrets/media_secret_key:/run/secrets/media_secret_key:ro" \
-    -v "$ID-ca:/ca-dir:ro" -v "$ID-storage:/data/storage:ro" \
+    -v "$ID-ca:/ca-dir:ro" \
     -v "$ID-cache:/cache" -v "$ID-repo:/repo" -v "$ID-media-mirror:/media-mirror" \
     -e BACKUP_MEDIA_ENDPOINT=http://media:3900 -e BACKUP_MEDIA_ACCESS_KEY_ID="$MEDIA_KEY_ID" \
     -e BACKUP_HOST=drill -e BACKUP_REPOSITORY=/repo -e 'BACKUP_SCHEDULE=* * * * *' "$IMAGE" >/dev/null

@@ -22,7 +22,7 @@ What differs from dev, how to put TLS in front, where uploads live, and the firs
 | One app process, hot reloaded (`dev:docker`)            | The image runs `src/main.ts`: one process per container, always; scale with orchestrator replicas                                        |
 | Runs as whatever user starts compose                    | Runs as the non-root `node` user inside the image, `read_only` root filesystem, all Linux capabilities dropped                           |
 | Mongo is a single-member replica set with no auth       | Mongo is a single-node replica set (`rs0`), a scoped `readWrite` app user behind a root account, both Redis instances require a password |
-| Images in a throwaway `media` bucket, behind the `edge` | Images in the `media` bucket (`media-data` volume); `storage` and `quarantine` are named volumes — `storage` also holds the mail spool   |
+| Images in a throwaway `media` bucket, behind the `edge` | Images in the `media` bucket (`media-data` volume); `storage` and `quarantine` are named volumes — `storage` also holds the invoice PDFs |
 
 There is no in-container process fork, on purpose: scale with an orchestrator's replicas instead, so
 one thing decides how many processes are live, not two layers of process management fighting a

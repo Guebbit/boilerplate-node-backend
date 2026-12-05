@@ -1,8 +1,5 @@
 {
     "notes": {
-        "created": "Nota creata.",
-        "updated": "Nota aggiornata.",
-        "deleted": "Nota eliminata.",
         "not-found": "Nota non trovata.",
         "cover-missing": "Invia l'immagine nel campo imageUpload.",
         "not-publishable": "Una nota non può essere pubblicata da {{status}}: solo una bozza può.",

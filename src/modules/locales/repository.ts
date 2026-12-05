@@ -546,8 +546,8 @@ const resolveEntityFields = (
 
 /**
  * Every entity whose translated `fields` match a search pattern, in the caller's locale chain —
- * the query free-text search unions with a product's own (fallback-language) match, so searching
- * in Italian finds a product whose Italian row is the only place the word appears.
+ * the query free-text search unions with an entity's own (fallback-language) match, so searching
+ * in Italian finds an entity whose Italian row is the only place the word appears.
  *
  * `pattern` arrives already built — `toSearchPattern` from `@infrastructure/persistence/search`,
  * the same escaping every other free-text filter in the app uses — so this file never touches raw
@@ -668,19 +668,20 @@ const removeEntityLocale = (
         .then(() => undefined);
 
 /**
- * Delete every locale's row for one entity — a product's HARD delete taking its translations with
- * it, in the same operation. Backs the `kernel/translation.ts` translation port's `removeAll`.
+ * Delete every locale's row of these entities — an owner's hard delete or erasure taking its
+ * translations with it, in the same operation. Backs the `kernel/translation.ts` translation
+ * port's `removeAll`.
  *
  * @param session - joins the delete to the caller's transaction; omitted, it stands alone
  * @returns how many rows were removed
  */
 const removeEntityTranslations = (
     entityType: string,
-    entityId: string,
+    entityIds: readonly string[],
     session?: ClientSession
 ): Promise<number> =>
     translationModel
-        .deleteMany({ entityType, entityId })
+        .deleteMany({ entityType, entityId: { $in: [...entityIds] } })
         .session(session ?? null)
         .exec()
         .then(({ deletedCount }) => deletedCount);
@@ -796,7 +797,11 @@ export const translationRepository: Repository<TranslationDocument, Translation>
         locale: string,
         session?: ClientSession
     ) => Promise<void>;
-    removeEntityTranslations: (entityType: string, entityId: string) => Promise<number>;
+    removeEntityTranslations: (
+        entityType: string,
+        entityIds: readonly string[],
+        session?: ClientSession
+    ) => Promise<number>;
     forgetTranslator: (userId: string, session: ClientSession) => Promise<void>;
 } = {
     ...translationBase,

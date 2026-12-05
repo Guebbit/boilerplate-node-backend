@@ -57,6 +57,7 @@ const findAnyByPrefix = (publicPrefix: string): Promise<ApiKeyDocument | null> =
  * Stamp `lastUsedAt` — fire-and-forget from the credential-resolve path, never awaited there: a
  * request authenticating with a key must not pay for this write's latency, and a lost update
  * (a crash between resolve and this landing) costs nothing more than a stale "last used" reading.
+ * Always writes: the resolver, which has the loaded key, decides how often to call it.
  */
 const touchLastUsed = (id: string): Promise<void> =>
     apiKeyModel

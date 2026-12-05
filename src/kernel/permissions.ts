@@ -571,9 +571,8 @@ const SYSTEM_ACTOR_ID = 'system';
 
 /**
  * Assemble a `Caller` from its raw fields, `unrestricted` computed rather than trusted —
- * the one shape `callerInScope`'s two branches below, and `api-keys/module.ts`'s two
- * credential-resolution paths (the mint-time floor, then every check afterwards), each built
- * separately before this.
+ * the one shape `callerInScope`'s two branches below build, and `api-keys/services/resolver.ts`
+ * builds for a key on every use.
  *
  * @param id - who they are, `null`/`undefined` for a stranger
  * @param tenantId - the shop this caller acts in, or `null` for a platform caller
@@ -732,8 +731,7 @@ export const SYSTEM_ACTOR: AuthContext = {
     amr: [],
     twoFactorArmed: false,
     authenticatorArmed: false,
-    verified: true,
-    analyticsConsent: false
+    verified: true
 };
 
 /**
@@ -762,7 +760,8 @@ export const isSystemActor = (caller: AuthContext | undefined): boolean =>
  */
 export const systemCallerContext = (subject: PermissionSubject): CallerContext => ({
     caller: callerForSubject(SYSTEM_ACTOR, subject),
-    analyticsConsent: false
+    // Nobody answered: a job is not a person who said no (a lost order's event emits from here).
+    analyticsConsent: undefined
 });
 
 /**

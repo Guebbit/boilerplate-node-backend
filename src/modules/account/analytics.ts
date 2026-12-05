@@ -3,8 +3,9 @@
  * The analytics event names this module emits. Signup and login anchor the funnel other rates
  * are measured against, declared by augmenting the analytics port's name map (as `./audit.ts`
  * does for audit actions) so the catalogue grows with the modules that own their names. Naming
- * rule: these names stay here only, since the paired frontend
- * emits no custom events of its own and every name keeps exactly one emitter.
+ * rule: these names stay here only: the frontend sends only its own browser events, listed in its
+ * `boilerplate-vue-frontend/docs/operate/umami.md`, and never these names; every name keeps exactly
+ * one emitter.
  *
  * @see docs/understand/analytics.md#naming
  */
@@ -16,7 +17,8 @@ export const accountAnalyticsEvents = {
     USER_LOGGED_IN: 'user_logged_in',
     /**
      * Emitted server-side, not by the client: both logout routes are real requests this API
-     * answers, so it can report the one that succeeded rather than the one that was attempted.
+     * answers. Log-out-everywhere reports only a success; a single logout always reports, with
+     * no cookie to revoke too.
      */
     USER_LOGGED_OUT: 'user_logged_out',
     USER_PROFILE_VIEWED: 'user_profile_viewed',

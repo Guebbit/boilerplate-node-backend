@@ -344,6 +344,68 @@ describe.each(DELETABLE)('conditional DELETE on $name', (resource) => {
     });
 });
 
+describe.each(['a user', 'a webhook subscription'])(
+    'a path id typed in capitals on %s is the same row for If-Match',
+    (name) => {
+        /** Seeds the row, reads its tag, lets someone else edit, and returns the capitals path. */
+        const staleInCapitals = async () => {
+            const resource = resourceNamed(name);
+            const { path, readPath, bearer, id } = await resource.seed();
+            const tag = etagOf(await api().get(readPath).set('Authorization', bearer));
+            await api().patch(path).set('Authorization', bearer).send(resource.edit(1)).expect(200);
+            // A letterless id would pass untouched and prove nothing.
+            expect(id.toUpperCase()).not.toBe(id);
+
+            return { resource, typed: path.replace(id, () => id.toUpperCase()), bearer, tag, id };
+        };
+
+        it('answers 412 to a stale PATCH and keeps the row', async () => {
+            const { resource, typed, bearer, tag, id } = await staleInCapitals();
+
+            const stale = await api()
+                .patch(typed)
+                .set('Authorization', bearer)
+                .set('If-Match', tag)
+                .send(resource.edit(2));
+
+            expect(stale.status).toBe(412);
+            expect(stale.body.errors[0].code).toBe('PRECONDITION_FAILED');
+            expect(await resource.stored(id)).toBe(resource.expected(1));
+        });
+
+        it('answers 412 to a stale DELETE and keeps the row', async () => {
+            const { resource, typed, bearer, tag, id } = await staleInCapitals();
+
+            const stale = await api()
+                .delete(`${typed}${resource.deleteQuery ?? '?hardDelete=true'}`)
+                .set('Authorization', bearer)
+                .set('If-Match', tag);
+
+            expect(stale.status).toBe(412);
+            expect(await resource.stored(id)).toBe(resource.expected(1));
+        });
+    }
+);
+
+describe('a user PUT with the path id typed in capitals', () => {
+    it('answers 412 to a stale tag and keeps the row', async () => {
+        const resource = resourceNamed('a user');
+        const { path, readPath, bearer, id } = await resource.seed();
+        const tag = etagOf(await api().get(readPath).set('Authorization', bearer));
+        await api().patch(path).set('Authorization', bearer).send(resource.edit(1)).expect(200);
+        expect(id.toUpperCase()).not.toBe(id);
+
+        const stale = await api()
+            .put(`/users/${id.toUpperCase()}`)
+            .set('Authorization', bearer)
+            .set('If-Match', tag)
+            .send(resource.edit(2));
+
+        expect(stale.status).toBe(412);
+        expect(await resource.stored(id)).toBe(resource.expected(1));
+    });
+});
+
 describe('a user whose role is handed out at the door', () => {
     it('moves the ETag, so an edit holding the old tag is refused', async () => {
         const { bearer } = await authenticateAs('admin');

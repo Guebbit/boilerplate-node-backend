@@ -10,6 +10,7 @@
  *
  * @see docs/understand/authorization.md#protecting-people
  */
+import '@tests/contract';
 import { api, authenticateAsRole } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { credentialHolding, credentialOf } from '@tests/credentials';
@@ -56,8 +57,17 @@ const send = (bearer: string, { method, url, body }: ProtectionRequest) => {
     );
 };
 
-/** Runs one row as one role against every kind of account. */
-const runRow = async (row: ProtectionRow, callerRole: string) => {
+/** The row's request with the account's id in the URL spelled in capitals. */
+const inCapitalsOf = (request: ProtectionRequest, owner: Owner): ProtectionRequest => {
+    const typed = owner.user.id.toUpperCase();
+    // A letterless id would pass untouched and prove nothing.
+    expect(typed).not.toBe(owner.user.id);
+
+    return { ...request, url: request.url.replace(owner.user.id, () => typed) };
+};
+
+/** Runs one row as one role against every kind of account, the id typed in capitals or as stored. */
+const runRow = async (row: ProtectionRow, callerRole: string, inCapitals = false) => {
     const caller = await authenticateAsRole(callerRole);
     const mayManage = managesRoles(callerRole);
     const owners: { kind: string; owner: Owner; expected: string }[] = [
@@ -89,8 +99,12 @@ const runRow = async (row: ProtectionRow, callerRole: string) => {
     ];
 
     const outcomes: Record<string, string> = {};
-    for (const { kind, owner } of owners)
-        outcomes[kind] = outcomeOf(await send(caller.bearer, row.prepare(owner)));
+    for (const { kind, owner } of owners) {
+        const request = row.prepare(owner);
+        outcomes[kind] = outcomeOf(
+            await send(caller.bearer, inCapitals ? inCapitalsOf(request, owner) : request)
+        );
+    }
 
     expect(outcomes).toEqual(
         Object.fromEntries(owners.map(({ kind, expected }) => [kind, expected]))
@@ -109,6 +123,14 @@ describe('the protection of staff accounts, row by row', () => {
             it.each(holders)('as %s: only a role manager reaches a staff account', async (role) => {
                 await runRow(row, role);
             });
+
+            // A role manager passes in both spellings, so only the others show the spelling matters.
+            it.each(holders.filter((role) => !managesRoles(role)))(
+                'as %s: the same account id typed in capitals is the same account',
+                async (role) => {
+                    await runRow(row, role, true);
+                }
+            );
 
             it('refuses a customer by the key, never by the protection', async () => {
                 const caller = await authenticateAsRole('customer');
@@ -147,23 +169,51 @@ describe('an API key holds exactly the keys it was minted with', () => {
     });
 
     // A key carries its minter's id: it must not be taken for the minter, whatever it holds.
-    it.each(PROTECTION_ROWS.filter((row) => KEY_MINTABLE.has(row.key)))(
-        'is refused its own minter on $route',
-        async (row) => {
-            const secret = await credentialHolding([row.key]);
-            const resolved = await credentialOf(secret);
-            const minterId = resolved?.caller.id;
-            const minter = await userRepository.findById(minterId ?? '');
-            if (!minter) throw new Error('the key resolved to no minter');
+    it.each(
+        PROTECTION_ROWS.flatMap((row) =>
+            KEY_MINTABLE.has(row.key)
+                ? [
+                      { route: row.route, row, inCapitals: false },
+                      {
+                          route: `${row.route}, the minter's id typed in capitals`,
+                          row,
+                          inCapitals: true
+                      }
+                  ]
+                : []
+        )
+    )('is refused its own minter on $route', async ({ row, inCapitals }) => {
+        const secret = await credentialHolding([row.key]);
+        const resolved = await credentialOf(secret);
+        const minterId = resolved?.caller.id;
+        const minter = await userRepository.findById(minterId ?? '');
+        if (!minter) throw new Error('the key resolved to no minter');
 
-            const response = await send(
-                `Bearer ${secret}`,
-                row.prepare({ user: minter, role: 'admin' })
-            );
+        const owner = { user: minter, role: 'admin' };
+        const request = row.prepare(owner);
+        const response = await send(
+            `Bearer ${secret}`,
+            inCapitals ? inCapitalsOf(request, owner) : request
+        );
 
-            expect(outcomeOf(response)).toBe('ROLE_MANAGEMENT_REQUIRED');
-        }
-    );
+        expect(outcomeOf(response)).toBe('ROLE_MANAGEMENT_REQUIRED');
+    });
+
+    it('is refused an administrator whose id is typed in capitals', async () => {
+        const secret = await credentialHolding(['ban:User']);
+        const admin = await createOwner('owner-admin', 'admin');
+        const typed = admin.user.id.toUpperCase();
+        expect(typed).not.toBe(admin.user.id);
+
+        const response = await api()
+            .post(`/users/${typed}/deactivate`)
+            .set('Authorization', `Bearer ${secret}`)
+            .set('Idempotency-Key', 'protect-capitals-deactivate');
+
+        expect(outcomeOf(response)).toBe('ROLE_MANAGEMENT_REQUIRED');
+        const after = await userRepository.findById(admin.user.id);
+        expect(after?.active).toBe(true);
+    });
 
     it('cannot be minted with role management, so no key ever reaches a staff account', async () => {
         await expect(credentialHolding(['update:User', 'assign:Role'])).rejects.toThrow(

@@ -54,11 +54,11 @@ Every rule this module declares and who holds it, role by role. The rule is what
 
 <!-- permissions:start -->
 
-| Rule            | Set                | `guest` | `unverified` | `customer` | `manager` | `warehouse` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                                                                    |
-| --------------- | ------------------ | ------- | ------------ | ---------- | --------- | ----------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `read:ApiKey`   | `ApiKeyDisplay`    | —       | —            | —          | —         | —           | —         | —        | —           | ✅      | —          | —          | List this shop's machine-to-machine credentials. Never returns a key's secret.                                          |
-| `create:ApiKey` | `ApiKeyManagement` | —       | —            | —          | —         | —           | —         | —        | —           | ✅ ⚡c  | —          | —          | Mint a credential. Carries its own floor on top of this key: a credential can never hold a permission the minter lacks. |
-| `delete:ApiKey` | `ApiKeyManagement` | —       | —            | —          | —         | —           | —         | —        | —           | ✅      | —          | —          | Revoke a credential. Soft and immediate; the row stays readable.                                                        |
+| Rule            | Set                | `guest` | `unverified` | `customer` | `manager` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                                                                    |
+| --------------- | ------------------ | ------- | ------------ | ---------- | --------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `read:ApiKey`   | `ApiKeyDisplay`    | —       | —            | —          | —         | —         | —        | —           | ✅      | —          | —          | List this shop's machine-to-machine credentials. Never returns a key's secret.                                          |
+| `create:ApiKey` | `ApiKeyManagement` | —       | —            | —          | —         | —         | —        | —           | ✅ ⚡c  | —          | —          | Mint a credential. Carries its own floor on top of this key: a credential can never hold a permission the minter lacks. |
+| `delete:ApiKey` | `ApiKeyManagement` | —       | —            | —          | —         | —         | —        | —           | ✅      | —          | —          | Revoke a credential. Soft and immediate; the row stays readable.                                                        |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
 Credential: ✅ when an API key can be minted with the rule. Generated from the rules and sets in
@@ -86,15 +86,16 @@ secret.
 on every single use (`services/resolver.ts`, the `CredentialResolver` that `module.ts` registers, re-deriving the minter's CURRENT
 permissions and intersecting them against the key's stored snapshot). The second floor is the one
 that matters after the fact: demote the person who minted a key and every key they ever minted shrinks;
-ban, soft-delete or erase them and every key is refused like a revoked one, and an unban or a
-restore brings the key back — without the credential document itself ever being touched.
+ban, soft-delete or erase them and every key is refused as `suspended` (a line and a counter in the
+trail, never the stored row a revoked key leaves), and an unban or a restore brings the key back —
+without the credential document itself ever being touched.
 
 **A key that does not resolve is refused, not demoted to anonymous.** An `sk_...` token that is
-unknown, revoked, expired, malformed or whose minter is gone gets `401` with
+unknown, revoked, expired, malformed or whose minter is gone or suspended gets `401` with
 `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750 §3.1) on every route behind `getAuth`,
 public ones included — a caller who presents a credential is told it failed, as GitHub and Stripe
-do. A fake `Bearer sk_` header therefore buys nothing. An expired session bearer is different: it
-still browses as anonymous, because the SPA sends whatever it holds.
+do. A fake `Bearer sk_` header therefore buys nothing. An expired session bearer is refused the same way, 401
+`invalid_token`, unless the operation is `security: []`, which takes no sign-in and so browses as anonymous.
 
 A route that never reads a caller does not run `getAuth`, so it never looks at the header: a bad key
 there is ignored, not refused, and a good one is not recognised either (no `lastUsedAt` stamp, no
@@ -102,8 +103,9 @@ refund from the address budget). And a key that cannot be checked at all — the
 the resolver failed in a way nobody expected — is not refused as invalid either: the request goes to
 the error handler (`503` or `500`), never to anonymous.
 
-**A key use counts as activity.** Each use stamps the key's own `lastUsedAt` and, at most once a
-day, the minter's `lastApiKeyUseAt` through the `users` service. The inactivity job reads that, so
+**A key use counts as activity.** A use stamps the key's own `lastUsedAt` at most once a minute and,
+at most once a day, the minter's `lastApiKeyUseAt` through the `users` service; both are compared
+with the stamps already loaded for the request, so a throttled use costs no write and no query. The inactivity job reads that, so
 an account driven only through its keys is never minimised or reaped as idle
 ([inactive accounts](../understand/data-retention.md#inactive-accounts-minimise-don-t-delete)).
 
@@ -125,7 +127,7 @@ flowchart LR
 flowchart LR
     M["POST /api-keys"] --> F{"fresh critical session?"}
     F -->|no| R["401 REAUTH_REQUIRED"]
-    F -->|yes| E{"expiresAt ≤ 1 year ahead?"}
+    F -->|yes| E{"expiresAt in the future and ≤ 1 year ahead?"}
     E -->|no| U["422"]
     E -->|yes| K["key minted · minter mailed"]
     L["logout everywhere /<br/>password reset /<br/>email change undone"] --> T["one transaction:<br/>epoch + credential + outbox row"]
@@ -145,17 +147,18 @@ a person with none live gets neither audit row nor mail), so a redelivery does n
   re-authenticate), and so is one marked `credential: false` in the shared keys file — a rule whose
   routes are session-only, such as `read:Stats` or the key list itself, which would hold nothing
   while looking like it holds something.
-- **Every key expires**, at most one year out. A key that never expires never gets rotated.
+- **Every key expires**: a date in the future, at most one year out. A key that never expires never gets rotated.
   The list publishes the latest date a mint accepts as `maxExpiresAt`, so a form bounds its date
   picker from the server instead of copying the rule.
 - **The list says what each key is doing.** `status` is `revoked`, `expired`, `suspended` or `active`,
   checked in that order. `suspended` is a minter who cannot sign in (banned, soft-deleted, erased):
   the key gets a 401 until they can again, which a client cannot tell from `revokedAt`/`expiresAt`.
+  The 401 is recorded as `suspended`: a log line naming the key and a counter, no stored row.
   The server looks each distinct minter up once per page.
 - **Every key says whether the caller may revoke it.** `actions.revoke` is true when the caller holds
   `delete:ApiKey` and the key is not revoked yet (`services/actions.ts`). The personal-data export
   carries `ExportApiKey` instead: `actions` is per caller and never leaves in an export.
-- **The minter is mailed** when a key is created, and again — with the list — when logout-everywhere,
+- **The minter is mailed** when a key is created (the mail gives the end as date, time and UTC), and again — with the list — when logout-everywhere,
   a password reset or an email-change undo ("this wasn't me") revoked them. These are the causes whose row in `REVOCATION` (`account/domain/revocation.ts`) announces; the list is derived there, not restated. `account` only announces the event; this module owns what it
   means for keys. An ordinary password change, where the owner typed the current password, leaves
   keys alone.
@@ -180,8 +183,8 @@ stated would be scope nobody asked for.
 ::: tip What deleting this module actually costs
 Every ingredient it is built from — `kernel/authentication.ts`'s `CredentialResolver` port,
 `hashToken` (`@infrastructure/security`), the permission model — is still there and still used by whatever remains. Deleting
-`api-keys` simply means no build serves `sk_...` tokens: `resolveCredential` resolves `undefined`
-for one instead of throwing, exactly like a build with no `account` has no JWTs to verify.
+`api-keys` simply means no build serves `sk_...` tokens: `resolveCredential` answers a `malformed`
+miss for one instead of throwing, exactly like a build with no `account` has no JWTs to verify.
 :::
 
 ## Managing it
@@ -190,10 +193,18 @@ for one instead of throwing, exactly like a build with no `account` has no JWTs 
 fellow administrator's included: revoking only takes access away, so the
 [protection of staff accounts](../understand/authorization.md#protecting-people) has nothing to guard.
 
+**A revoke does not undo what the key made.** A webhook subscription it created keeps running,
+because it belongs to the shop (see [webhooks](./webhooks.md)). What the key did is found with
+`GET /audit?credential=sk_<publicPrefix>` ([audit-logs](./audit-logs.md)), for as long as the
+retention window keeps the rows.
+
 Minting, listing and revoking a credential have an admin screen in the paired
-`boilerplate-vue-frontend` — `api-keys` there, its own two routes over this module's three
+`boilerplate-vue-frontend` — `api-keys` there, its own two routes over this module's four
 endpoints. Nothing here requires the UI: any HTTP client works. See that repo's `docs/modules/api-keys.md` for the client side, including why the
 permissions field is free text rather than a picker.
+
+**One person's keys share one retry memory.** An `Idempotency-Key` belongs to the account, so two programs whose keys one person minted must not
+send the same one: [Which id to send](../understand/idempotency.md#which-id).
 
 ## Read next
 

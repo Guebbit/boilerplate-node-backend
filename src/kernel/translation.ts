@@ -1,16 +1,16 @@
 /**
  * @module
  * The translation port: how a read path resolves user-authored content — a product's title, a
- * category's description — into a caller's language, and how a HARD delete of that content takes
- * its translation rows with it. Registered by `modules/locales` the same way `kernel/authentication.ts`'s
+ * category's description — into a caller's language, and how an owner's hard delete or erasure
+ * takes its translation rows with it. Registered by `modules/locales` the same way `kernel/authentication.ts`'s
  * `AuthResolver` is registered by `account` — the kernel declares the hook, the module answers, so
  * a decorator over `createRepository` can depend on it without importing `src/modules/*` and
  * risking a cycle.
  *
  * `removeAll` is the only removal shape here: a `null` in a PATCH and a language's own delete
  * cascade are both driven from inside `modules/locales` itself, against its own repository — this
- * port exists only for the direction nothing else can reach, a product's hard delete asking its
- * translations to go with it.
+ * port exists only for the direction nothing else can reach, an owner's hard delete or erasure asking
+ * its translations to go with it.
  *
  * `localeCandidatesFor` — pure locale-chain maths, no port, no registration — stays in
  * `@infrastructure/i18n`, next to `getFallbackLocale`.
@@ -67,9 +67,9 @@ export interface TranslationPort {
     /**
      * Resolves a batch of entities' translated fields in one locale-aware query.
      *
-     * `localeCandidates` is the full fallback chain the caller already computed — see
-     * {@link localeCandidatesFor} — never a single locale, so an implementation can satisfy a
-     * whole page with one indexed query instead of one per candidate. The fields returned for
+     * `localeCandidates` is the caller's own chain — see {@link localeCandidatesFor} — so an
+     * implementation can satisfy a whole page with one indexed query instead of one per candidate.
+     * A single tag asks for that language alone. The fields returned for
      * each entity are already merged in that candidate order, most specific field wins.
      *
      * `draftTag` joins the served languages for this one call: a staff draft preview reading a
@@ -85,20 +85,24 @@ export interface TranslationPort {
     ) => Promise<Map<string, TranslatedFields>>;
 
     /**
-     * Removes every locale's row for one entity — a product's HARD delete taking its translations
-     * with it, in the same operation. Never called for a soft delete: that flip is a restore
-     * candidate, and a restored product with no translated name is the bug this port exists to
-     * prevent.
+     * Removes every locale's row of these entities — an owner's HARD delete or erasure taking its
+     * translations with it, in the same operation. Never called for a soft delete: that flip is a
+     * restore candidate, and a restored product with no translated name is the bug this port
+     * exists to prevent.
      *
      * @param session - joins the removal to the caller's transaction; omitted, it stands alone
      * @returns how many rows were removed
      */
-    removeAll: (entityType: string, entityId: string, session?: ClientSession) => Promise<number>;
+    removeAll: (
+        entityType: string,
+        entityIds: readonly string[],
+        session?: ClientSession
+    ) => Promise<number>;
 
     /**
      * Every entity whose translated fields match a search pattern, in the caller's locale chain —
      * what a free-text search unions with an entity's own (fallback-language) match, so searching
-     * in Italian finds a product whose Italian row is the only place the word appears.
+     * in Italian finds an entity whose Italian row is the only place the word appears.
      *
      * `pattern` arrives already regex-escaped from the caller, so an implementation never touches
      * raw caller input.
@@ -117,7 +121,7 @@ export interface TranslationPort {
 
     /**
      * Whether this caller may read a draft language's entity text: the same rule as the draft
-     * dictionary, so whoever sees a draft's interface strings sees its product text. The kernel
+     * dictionary, so whoever sees a draft's interface strings sees its translated text. The kernel
      * names no subject, so the answer comes from the module that owns languages.
      */
     canPreviewDrafts: (caller: Caller | undefined) => boolean;
@@ -214,15 +218,17 @@ export const resolveTranslations = (
         : translationPort.resolve(entityType, entityIds, localeCandidates, draftTag);
 
 /**
- * The hard-delete path's entry point. A no-op — zero removed, no query — when nothing is
- * registered, for the same reason {@link resolveTranslations} is.
+ * The hard-delete and erasure path's entry point. A no-op — zero removed, no query — when nothing
+ * is registered or the list is empty, for the same reason {@link resolveTranslations} is.
  */
 export const removeTranslations = (
     entityType: string,
-    entityId: string,
+    entityIds: readonly string[],
     session?: ClientSession
 ): Promise<number> =>
-    translationPort ? translationPort.removeAll(entityType, entityId, session) : Promise.resolve(0);
+    !translationPort || entityIds.length === 0
+        ? Promise.resolve(0)
+        : translationPort.removeAll(entityType, entityIds, session);
 
 /**
  * The search path's entry point. An empty list — never a query — when nothing is registered, for

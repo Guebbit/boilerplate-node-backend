@@ -24,7 +24,7 @@ restores the latest one, for real, with one command; CI runs the same thing on e
 flowchart LR
     subgraph stack["one client stack"]
         DB[("database<br/>replica set of one")]
-        Files[("media bucket +<br/>mail spool<br/>read-only")]
+        Files[("media bucket<br/>read-only")]
         B["backup container<br/>supercronic"]
         DB -->|"mongodump --oplog<br/>the backup role"| B
         Files --> B
@@ -75,7 +75,7 @@ and every backup is unreadable.
    (`done dumping api.users (4100 documents)`). They are saved as a tiny snapshot of the same run
    (tagged `counts`), for a restore to compare against.
 3. **The files.** The media bucket (mirrored first into the `backup-media` volume with `rclone sync`, which only
-   reads it), the mail spool, as plain files. The rendered PDFs are left out: regenerable.
+   reads it), as plain files. The rendered PDFs are left out: regenerable.
 4. **Forget.** `restic forget` per the keep knobs, unless `BACKUP_PRUNE=false`. With `BACKUP_PRUNE=false` (an append-only
    repository) the client skips it, and [the second machine's upkeep](./backup-server.md#the-upkeep) prunes.
 5. **The heartbeat.** Green when all of it worked, red with the reason when any step failed.
@@ -161,7 +161,7 @@ No size cap exists in restic. The keep knobs bound the number of snapshots, and 
 data is stored once, the repository grows with what _changed_, not with how often you back up.
 
 **An external database** (`bundled` profile off): the provider backs it up. Set `BACKUP_DATABASE=false`:
-the dump is skipped, the images and mail spool are still backed up.
+the dump is skipped, the images are still backed up.
 
 ### 2 · The second machine {#the-second-machine}
 
@@ -214,9 +214,11 @@ How to restore the database and the images: [Restoring](./backups-restoring.md#r
 
 A restore can resurrect erased data; re-apply the erasures: [Restoring](./backups-restoring.md#erasures-after-a-restore).
 
-## Uploaded images and the mail spool
+## Uploaded images
 
-The images and the mail spool are not in the database dump: [Restoring](./backups-restoring.md#uploaded-images-and-the-mail-spool).
+The images are not in the database dump: [Restoring](./backups-restoring.md#uploaded-images).
+
+The files snapshot no longer includes `/data/storage/mail-spool`, so restic starts a new group for it (`forget --group-by host,paths`) and never trims the old one. A deployment that ran an earlier release deletes the old group's snapshots by hand with `restic forget`.
 
 ## The tools
 

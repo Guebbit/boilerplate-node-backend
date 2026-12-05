@@ -18,7 +18,6 @@ import {
     SEED_EDITOR_ID,
     SEED_MODERATOR_ID,
     SEED_MANAGER_ID,
-    SEED_WAREHOUSE_ID,
     SEED_SUPPORT_ID,
     SEED_OPERATOR_ID
 } from '@scenarios/accounts';
@@ -72,11 +71,11 @@ describe('the seeded model', () => {
         await seedAccessModel();
 
         const shopRoles = await Promise.all(
-            [SEED_MANAGER_ID, SEED_WAREHOUSE_ID, SEED_SUPPORT_ID].map((id) =>
+            [SEED_MANAGER_ID, SEED_SUPPORT_ID].map((id) =>
                 accessService.membershipIn(id, DEPLOYMENT_TENANT_ID, 'tenant')
             )
         );
-        expect(shopRoles.map((one) => one?.role)).toEqual(['manager', 'warehouse', 'support']);
+        expect(shopRoles.map((one) => one?.role)).toEqual(['manager', 'support']);
 
         // A pure platform operator holds no shop's keys — that is what separates it from the admin.
         const operatorMemberships = await accessService.membershipsOf(SEED_OPERATOR_ID);

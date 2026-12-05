@@ -53,9 +53,9 @@ Every rule this module declares and who holds it, role by role. The rule is what
 
 <!-- permissions:start -->
 
-| Rule          | Set              | `guest` | `unverified` | `customer` | `manager` | `warehouse` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                                                                              |
-| ------------- | ---------------- | ------- | ------------ | ---------- | --------- | ----------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `assign:Role` | `RoleManagement` | —       | —            | —          | —         | —           | —         | —        | —           | ✅ ⚡c  | —          | —          | Hand a staff role to an account or take it away, and change an account that holds one — edit, ban, erase. Held by administrators. |
+| Rule          | Set              | `guest` | `unverified` | `customer` | `manager` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                                                                              |
+| ------------- | ---------------- | ------- | ------------ | ---------- | --------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `assign:Role` | `RoleManagement` | —       | —            | —          | —         | —         | —        | —           | ✅ ⚡c  | —          | —          | Hand a staff role to an account or take it away, and change an account that holds one — edit, ban, erase. Held by administrators. |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
 Credential: ✅ when an API key can be minted with the rule. Generated from the rules and sets in
@@ -84,8 +84,8 @@ case here: `mounts` is optional on the manifest (see
 omits both.
 
 ::: tip Roles are data, permissions are code
-A role's PERMISSIONS live in `shared/rules/authorization-roles.yaml` alone — the same file the PHP twin
-reads byte-for-byte — never in this module's own collection. What this module stores is the other
+A role's PERMISSIONS live in `shared/rules/authorization-roles.yaml` — assembled from the root file and each
+module's own `authorization-roles.yaml`, the same result the PHP twin reads byte-for-byte — never in this module's own collection. What this module stores is the other
 half: WHO holds a role, in which shop, at which scope. `assignRole` validates a name against the
 presets before writing a membership, so a role that exists nowhere can never be silently assigned;
 `isUnrestrictedRole` (`@kernel/permissions`) asks those same presets whether a held name counts as

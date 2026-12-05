@@ -9,7 +9,7 @@
 import { setupTestDb } from '@tests/setup-test-db';
 import { callerAs } from '@tests/callers';
 import { create, createSecret, list, update } from '../../services/subscriptions';
-import { replay } from '../../services/deliveries';
+import { get, list as listDeliveries, replay } from '../../services/deliveries';
 import { processDeliveryJob } from '../../services/attempt';
 import { registerWebhookCatalog } from '../../services/catalog';
 import { webhookDeliveryRepository, webhookSubscriptionRepository } from '../../repository';
@@ -111,16 +111,18 @@ describe('createSecret', () => {
     });
 });
 
-/** A stored delivery of `eventType` on `subscription`. */
+/** A stored delivery of `eventType` on `subscription`, about `subjectId` when one is named. */
 const deliveryOf = (
     subscription: Awaited<ReturnType<typeof adminSubscription>>,
-    eventType: string
+    eventType: string,
+    subjectId?: string
 ) =>
     webhookDeliveryRepository.create({
         tenant: subscription.tenant,
         subscriptionId: subscription._id,
         eventId: `evt-${eventType}`,
         eventType,
+        ...(subjectId ? { subjectId } : {}),
         payload: { userId: 'u1' },
         attempt: 1,
         status: 'pending',
@@ -137,6 +139,30 @@ describe('a delivery', () => {
         expect(codeOf(result)).toBe('WEBHOOK_EVENT_READ_REQUIRED');
         const row = await webhookDeliveryRepository.findById(String(delivery._id));
         expect(row?.status).toBe('pending');
+    });
+
+    it('names its subject to a caller who may read the event, in the list and on its own', async () => {
+        const subscription = await adminSubscription(['*']);
+        const delivery = await deliveryOf(subscription, 'user.updated', 'user-9');
+
+        const page = await listDeliveries(asAdmin, {});
+        const single = await get(String(delivery._id), asAdmin);
+
+        expect(page.items[0]).toMatchObject({ subjectId: 'user-9' });
+        expect(single).toMatchObject({ success: true, data: { subjectId: 'user-9' } });
+    });
+
+    it('keeps its subject from a caller who may not read the event, in the list and on its own', async () => {
+        const subscription = await adminSubscription(['*']);
+        const delivery = await deliveryOf(subscription, 'user.updated', 'user-9');
+
+        const page = await listDeliveries(asManager, {});
+        const single = await get(String(delivery._id), asManager);
+
+        expect(page.items).toHaveLength(1);
+        expect(page.items[0]).not.toHaveProperty('subjectId');
+        expect(single).toMatchObject({ success: true });
+        expect(single.success && single.data).not.toHaveProperty('subjectId');
     });
 
     it('is abandoned, not sent, once the subscription no longer names its event', async () => {

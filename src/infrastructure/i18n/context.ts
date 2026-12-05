@@ -25,7 +25,7 @@ export interface LocaleContext {
     /** `t` already bound to `locale`. */
     t: TFunction;
     /**
-     * Set only by a staff draft preview: `locale` is a switched-off language the product text may
+     * Set only by a staff draft preview: `locale` is a switched-off language the translated text may
      * be read in. Nothing else sets it, so a worker or a snapshot can never preview.
      */
     preview?: true;
@@ -51,7 +51,7 @@ export const translator = (locale: string): TFunction =>
 /**
  * Binds a `t` to one language without touching the global instance.
  *
- * The context's `locale` is what product text is read in and what `Content-Language` says, so a
+ * The context's `locale` is what translated text is read in and what `Content-Language` says, so a
  * language that is not served (unregistered, or switched off — also later, for a saved user
  * language) never becomes one: it is the fallback language instead. A regional tag follows its
  * base language, and a served language without a dictionary file keeps its own `locale`, and only

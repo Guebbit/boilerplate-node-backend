@@ -38,11 +38,13 @@ flowchart TD
   (`src/infrastructure/http/ids.ts`) is the one check, called by every shared controller factory and
   by every hand-written controller with an id in its path, before the database is asked. It takes
   the module's own not-found copy, which is what makes the two answers byte-identical.
+  A well-formed id comes back in its stored, lower-case spelling, so `/users/65DC…` and `/users/65dc…` are
+  one record to every check after it.
 - **Field → 422 naming the field.** A body or query value is an argument, and a bad argument is a
   validation error that says which one. `parseBody` walks the request schema for the contract's `Id`
   fields (found by the shared pattern) and refuses each that is not an ObjectId, in the same list
   as every other bad field — so a body with a bad `quantity` and a bad `items.1.productId` reports
-  both.
+  both. A well-formed id comes back from `parseBody` in its stored, lower-case spelling.
 - **The contract's `Id`** is `minLength: 1`, `maxLength: 64`, `pattern: '^[0-9A-Za-z_-]+$'`: a
   storage-neutral bound (OWASP API4:2023, bound every string input) that fits an ObjectId, a ULID
   and a UUID, so the paired twin and the frontend's response validation keep working. The ObjectId

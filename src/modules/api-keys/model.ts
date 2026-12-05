@@ -72,7 +72,7 @@ export const apiKeySchema = new Schema<ApiKeyDocument, ApiKeyModel>(
         lastUsedAt: {
             type: Date
         },
-        // Every credential expires: required at mint, bounded to a year by the service.
+        // Every credential expires: required at mint, and kept between now and a year ahead by the service.
         expiresAt: {
             type: Date,
             required: true

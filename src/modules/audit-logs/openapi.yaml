@@ -60,12 +60,22 @@ paths:
                   in: query
                   schema: { type: string, maxLength: 64 }
                   description: Filter by the id of the person whose data the row is about (`subjectId`), which is how "who looked at this person's data" is answered. Only staff reads of a person's record carry one.
+                - name: credential
+                  in: query
+                  schema: { type: string, maxLength: 32 }
+                  description: "Filter by the API key behind the entry: its public name, e.g. `sk_a1b2c3d4`. A key made something that outlives it (a webhook) is found this way. Entries are kept for the retention period."
                 - name: since
                   in: query
                   schema:
                       type: string
                       format: date-time
                   description: Return events strictly after this ISO-8601 timestamp — an exclusive bound
+                - name: until
+                  in: query
+                  schema:
+                      type: string
+                      format: date-time
+                  description: Return events up to and including this ISO-8601 timestamp — an inclusive bound, so a window that ends at T and one `since` T share no event and miss none
                 - name: flag
                   in: query
                   required: false
@@ -82,6 +92,32 @@ paths:
                                 $ref: '#/components/schemas/AuditEntriesResponse'
                 '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
                 '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+
+    /account/consultations:
+        get:
+            tags: [Account]
+            summary: Who opened my data
+            description: |
+                The caller's own consultations list, the same data as the `consultations` section of
+                the account export, paged and newest first: when staff opened a record about the
+                caller, what kind of record and why. Never the staff member (CJEU C-579/21).
+                It covers the last `windowDays` days, because the audit trail is kept that long and
+                no longer.
+            operationId: listAccountConsultations
+            security:
+                - bearerAuth: []
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageParam'
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageSizeParam'
+            responses:
+                '200':
+                    description: One page of consultations, newest first
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AuditConsultationsPage'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
                 '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
 
 components:
@@ -106,7 +142,7 @@ components:
                 actorCredentialId:
                     {
                         type: string,
-                        description: 'The API key the action was done with. Absent when a person did it themselves.'
+                        description: 'The API key the action was done with, or, on a refused key, the key that was presented (only when its secret was right). Absent when a person did it themselves.'
                     }
                 actorRole:
                     type: string
@@ -194,6 +230,22 @@ components:
                 targetType: { type: string, description: 'The kind of record opened, e.g. order.' }
                 targetId: { type: string, description: 'The record opened.' }
                 purpose: { type: string, description: 'Why staff open this kind of record, e.g. handling your order.' }
+
+        AuditConsultationsPage:
+            type: object
+            additionalProperties: false
+            required: [windowDays, items, meta]
+            description: One page of the caller's consultations, with the window they cover.
+            properties:
+                windowDays:
+                    type: integer
+                    minimum: 1
+                    description: How many days back the list reaches (`NODE_AUDIT_RETENTION_DAYS`).
+                items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditConsultation' }
+                meta:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/PaginationMeta'
 
         AuditEntriesResponse:
             type: object

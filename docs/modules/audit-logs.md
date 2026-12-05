@@ -46,9 +46,9 @@ Every rule this module declares and who holds it, role by role. The rule is what
 
 <!-- permissions:start -->
 
-| Rule            | Set            | `guest` | `unverified` | `customer` | `manager` | `warehouse` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                      |
-| --------------- | -------------- | ------- | ------------ | ---------- | --------- | ----------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | ------------------------------------------------------------------------- |
-| `read:AuditLog` | `AuditDisplay` | —       | —            | —          | —         | —           | —         | —        | —           | ✅      | —          | ✅         | Read the audit trail. There is no write key — nothing edits an audit row. |
+| Rule            | Set            | `guest` | `unverified` | `customer` | `manager` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                      |
+| --------------- | -------------- | ------- | ------------ | ---------- | --------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | ------------------------------------------------------------------------- |
+| `read:AuditLog` | `AuditDisplay` | —       | —            | —          | —         | —         | —        | —           | ✅      | —          | ✅         | Read the audit trail. There is no write key — nothing edits an audit row. |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
 Credential: ✅ when an API key can be minted with the rule. Generated from the rules and sets in
@@ -59,7 +59,7 @@ evaluator — [Authorization](../understand/authorization.md) explains the model
 
 ## The story
 
-**One collection, two readers, and neither is this module's own write path.** The write side is headless — see the tip below. The read side has two doors.
+**One collection, three readers, and none is this module's own write path.** The write side is headless — see the tip below. The read side has three doors: the operator's, the shop's staff, and the person's own (`GET /account/consultations`, below).
 [`observability`](./observability.md)'s `GET /observability/audit` is gated on
 `read:ObservabilitySnapshot` — a key only the platform operator holds, and therefore useless to a
 shop's own staff.
@@ -90,7 +90,9 @@ Retention is a database fact, not a cron job: `expireAfterSeconds` on `timestamp
 `NODE_AUDIT_RETENTION_DAYS` days (180 by default), enforced by Mongo. Mongo will not change an
 existing TTL index's window in place: a new value fails the boot until `npm run db:sync` rebuilds
 the index. The compound indexes are the questions anyone asks of a trail — everything one actor
-did, everyone who did one thing, what happened to one row, and whose data a row was about.
+did, everyone who did one thing, what happened to one row, whose data a row was about, and what one
+API key did. The key's index also carries `_id`, the tiebreak of the search's sort, so a busy key's
+page is read in index order; the other four do not and sort what they match.
 
 Field names are `camelCase` in the event, in Mongo and in the API, like every other collection. The
 log line is the one place they change: the Winston formatter renames them to OpenTelemetry
@@ -98,16 +100,29 @@ semantic-convention names (`actorUserId` becomes `user.id`) on the way out. See
 [Winston](../operate/winston.md#field-names-in-the-log-line).
 
 One row shape, `AuditEntryItem`, answers every read: `GET /audit`, `GET /observability/audit` and the
-account export. `actorCredentialId` names the API key when a credential did the action, and is absent
-when a person did. `subjectId` names the person whose data the row is about, when that is not the
+account export. `actorCredentialId` names the API key when a credential did the action, or, on a refusal, the key
+that was presented (only when its secret was right: a revoked or suspended key, never a forged
+one); it is absent when a person did. `subjectId` names the person whose data the row is about, when that is not the
 actor: a staff read of someone's record sets it, and `GET /audit?subject=<id>` is the staff-side
-answer to "who looked at this person's data".
+answer to "who looked at this person's data". `GET /audit?credential=sk_a1b2c3d4` is the answer to
+"what did this key do": the key's public name, matched verbatim, old rows included. It is how
+something a key made that outlives it, such as a webhook, is traced after the key is revoked. Only
+what is recorded is there: entries are kept for the retention period and ordinary reads are not
+recorded, so an empty answer does not prove a key was harmless.
+
+`since` and `until` bound a read to the window `(since, until]`: `since` is exclusive, `until`
+inclusive, both date-time. The two tile: `until=T`, then `since=T`, reads every row once and none
+twice, so a poller that pages by "the newest I have" and a report that cuts the log into days
+agree on the row at the bound. An `until` before the `since` is an empty page, as `createdFrom`
+after `createdTo` is.
 
 ## The person can see who looked {#the-person-can-see-who-looked}
 
 A staff member opening someone else's record writes `admin.<resource>.viewed` with the person's id
 as `subjectId` (`src/kernel/staff-read.ts`). The person's own data export then carries a
-`consultations` section: when, which kind of record, and why. Never the staff member: the EU court
+`consultations` section: when, which kind of record, and why. The same list is a screen on the person's
+own profile, `GET /account/consultations`: paged, newest first, same fields, same window, and the id
+comes from the session. Never the staff member: the EU court
 (C-579/21, Art. 15) gives a person the dates and purposes of each consultation, not the employee's name.
 
 ```mermaid
@@ -116,6 +131,7 @@ flowchart LR
     W --> A[("auditlogs")]
     A -->|"subjectId + a staff-read action,<br/>inside the window"| C["consultations section<br/><i>date, record kind, purpose</i>"]
     C --> E["the person's data export"]
+    A -->|"same filter, paged"| P["GET /account/consultations<br/><i>the person's profile</i>"]
 ```
 
 - **Purpose** comes from the modules: each one declares `staffReadPurposes` on its manifest
@@ -152,8 +168,8 @@ holding the worker's event loop open.
 ## The pipeline
 
 The gap in the middle is the design on the write side. No call site imports this module; it
-installs a sink and the infrastructure finds it. The read side is unremarkable by comparison — two
-ordinary routes, in two different modules, over one collection.
+installs a sink and the infrastructure finds it. The read side is unremarkable by comparison — three
+ordinary routes over one collection.
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 55}}}%%
@@ -187,7 +203,7 @@ and holding no shop key was never meant to include reading a shop's customers.
 The feed shows no 401s either: a request with no credential, or a stale one, is logged as
 `security.unauthorized` and never stored ([Audit events](#a-line-with-or-without-a-row)).
 
-The stored row's `metadata` is credential-scrubbed before it is written (a `password` or `token` key becomes `[REDACTED]`), exactly as the log line's is; `ip` stays raw in the row on purpose.
+The stored row's `metadata` is credential-scrubbed before it is written (a `password` or `token` key becomes `[REDACTED]`, and an API key's or session id's shape loses its secret part, as in a `route` that names one), exactly as the log line's is; `ip` stays raw in the row on purpose.
 
 ## What an update records
 
@@ -209,6 +225,8 @@ Which fields of which action go in which column is the `valued` / `named` argume
 
 `admin.translation.updated` already lists the locales it upserted and deleted; the text itself is
 free text and stays out.
+
+`actor`, `target` and `subject` take an id in either case.
 
 `GET /audit` also filters on `flag` (`?flag=<name>` keeps the entries whose `metadata.<name>` is `true`).
 The names are `AuditFlag` in the contract, and this module defines none: a module that writes a
@@ -242,18 +260,24 @@ empty enum). See [extending another module's contract](../build/contract-fragmen
 a row. `recordAuditLine` writes the **line only**. A refusal goes one way or the other by who can
 cause it and how often:
 
-| Refusal                                                              | Line | Row | Counter                        |
-| -------------------------------------------------------------------- | ---- | --- | ------------------------------ |
-| A forged or malformed token, a revoked `sk_` key (an attack)         | yes  | yes | `security_events_total`        |
-| A stale credential: expired, revoked or idle session, an expired key | yes  | no  | `auth_stale_credentials_total` |
-| A request with no credential on a protected route                    | yes  | no  | —                              |
-| A permission refused, a step-up demanded (`security.forbidden`, …)   | yes  | yes | —                              |
+| Refusal                                                                                        | Line | Row              | Counter                        |
+| ---------------------------------------------------------------------------------------------- | ---- | ---------------- | ------------------------------ |
+| A forged or malformed token, a revoked `sk_` key (an attack)                                   | yes  | yes              | `security_events_total`        |
+| A stale credential: expired, revoked or idle session, an expired key, a suspended minter's key | yes  | no               | `auth_stale_credentials_total` |
+| A request with no credential on a protected route                                              | yes  | no               | —                              |
+| A permission refused, a step-up demanded (`security.forbidden`, …)                             | yes  | yes              | —                              |
+| A key over its own limit (`security.rate_limit_hit`, budget `api-key`)                         | yes  | first per window | `rate_limit_refusals_total`    |
+
+A key over its limit is refused on every request until its window ends, so only the first refusal
+per key and window is stored (`audited: first`); the rest are lines, and all of them are counted.
+The credential budgets (login, signup, reset, MFA) store every refusal. Under a Redis outage each
+process counts alone, so a window can hold a row per process, or lines and no row if a reply is lost.
 
 The line-only ones are `security.unauthorized`, with `metadata.reason` saying which: `not_authenticated`,
-or the resolver's own (`expired`, `revoked`, `idle`) beside `metadata.kind`
+or the resolver's own (`expired`, `revoked`, `idle`, `suspended`) beside `metadata.kind`
 (`session` or `api_key`). Each carries the route, the method and the address (as every audit line
-carries it, under `NODE_LOG_PERSONAL_FIELDS`) and never the credential: `redactCredentials` scrubs the metadata, and the
-token is not put in it to begin with. A row for each would be a write the caller chooses to make
+carries it, under `NODE_LOG_PERSONAL_FIELDS`) and never the credential: `redactCredentials` scrubs the metadata (a key in the
+route keeps its public name, `sk_a1b2c3d4_[REDACTED]`), and the token is not put in it to begin with. A row for each would be a write the caller chooses to make
 at any rate, and a customer's expired tab sends one every few minutes. One request
 logs one line: the 401 that follows a refused credential does not log it again.
 

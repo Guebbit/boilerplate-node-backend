@@ -58,7 +58,7 @@ export const activate = (
                 action: usersAuditActions.ADMIN_USER_UNBANNED,
                 outcome: 'success',
                 targetType: 'user',
-                targetId: id
+                targetId: user.id
             });
             return generateSuccess(saved, 200);
         });
@@ -107,7 +107,7 @@ export const deactivate = (
                 action: usersAuditActions.ADMIN_USER_BANNED,
                 outcome: 'success',
                 targetType: 'user',
-                targetId: id
+                targetId: user.id
             });
             /**
              * Deactivation is a product event as well as an administrative one: it is what a churn

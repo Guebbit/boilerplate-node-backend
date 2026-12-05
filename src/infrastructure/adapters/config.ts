@@ -83,15 +83,6 @@ export const supportEmail = (): string => {
 /** The mail slice's parsed values: what a transport is asked about itself. */
 export type MailConfig = ReturnType<typeof mailConfig>;
 
-/** Where a spooled attachment waits. */
-export const mailFilesConfig = defineConfig({
-    name: 'mail-files',
-    shape: {
-        NODE_MAIL_SPOOL_PATH: text({ default: path.join('tmp', 'storage', 'mail-spool') }),
-        NODE_MAIL_SPOOL_RETENTION_HOURS: int({ default: 1, min: 1 })
-    }
-});
-
 /** RabbitMQ: the connection, and the retry policy every queue inherits. */
 export const queueConfig = defineConfig({
     name: 'queue',

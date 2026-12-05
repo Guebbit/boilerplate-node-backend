@@ -25,15 +25,12 @@ interface MetricSample {
 /**
  * Read a domain counter's samples by metric NAME rather than by importing the counter.
  *
- * This is what keeps the dashboard from depending on the domains it reports on. The counters
- * belong to `account`, `cart`, `inventory` and `orders` now; importing them would couple this
- * module to four domains and make deleting any of them a compile error here — in the one place
- * whose whole job is to survive them.
+ * This is what keeps the dashboard from depending on the domains it reports on. The sign-in
+ * counters belong to `account`; importing them would couple this module to a domain and make
+ * deleting it a compile error here — in the one place whose whole job is to survive it.
  *
  * An absent metric is a normal state, not an error: it means the module that owns it is not in
- * this build, and the overview reports zero for that row. The one exception is the whole
- * `business` block, which `openapi.yaml` makes optional: it is left out when none of its counters
- * exist, see {@link SHOP_METRIC_NAMES}.
+ * this build, and the overview reports zero for that row.
  */
 const readCounter = (name: string): Promise<(MetricSample & { metricName?: string })[]> => {
     const metric = metricsRegistry.getSingleMetric(name);
@@ -48,21 +45,6 @@ const readCounter = (name: string): Promise<(MetricSample & { metricName?: strin
             (result as { values?: (MetricSample & { metricName?: string })[] }).values ?? []
     );
 };
-
-/**
- * The counters and gauges behind the `business` block, all owned by shop modules. When none is
- * registered the build has no shop, and the block is omitted rather than reported as zeros.
- */
-const SHOP_METRIC_NAMES = [
-    'cart_checkout_total',
-    'order_created_total',
-    'products_low_stock_total',
-    'inventory_reserved_units_total'
-] as const;
-
-/** Whether any shop module registered a metric this overview reads. */
-const hasShopMetrics = (): boolean =>
-    SHOP_METRIC_NAMES.some((name) => metricsRegistry.getSingleMetric(name) !== undefined);
 
 /**
  * The `_count` rows of a histogram's samples: one per label combination, each the number of
@@ -82,7 +64,7 @@ const sumByLabels = (values: MetricSample[], filter: Record<string, string>): nu
 /**
  * GET /observability/metrics/overview
  * The overview's sections: HTTP request counters and latency percentiles, in-flight requests, and
- * the domain counters read by name (login, signup and, when present, the shop's `business` block).
+ * the domain counters read by name (login and signup), and the totals other modules add.
  */
 export const getObservabilityMetricsOverview = (_request: Request, response: Response) =>
     Promise.all([
@@ -91,15 +73,8 @@ export const getObservabilityMetricsOverview = (_request: Request, response: Res
         getLatencyPercentiles(),
         readCounter('auth_login_total'),
         readCounter('auth_signup_total'),
-        readCounter('cart_checkout_total'),
-        readCounter('order_created_total'),
-        /**
-         * Gauges, but read identically: `collect` recounts at scrape time, and an absent metric
-         * (inventory module deleted) reads as zero like every other row here.
-         */
-        readCounter('products_low_stock_total'),
-        readCounter('inventory_reserved_units_total'),
-        readCounter('db_client_operation_duration_seconds')
+        readCounter('db_client_operation_duration_seconds'),
+        observabilityService.readFigures()
     ])
         .then(
             ([
@@ -108,11 +83,8 @@ export const getObservabilityMetricsOverview = (_request: Request, response: Res
                 latency,
                 loginValues,
                 signupValues,
-                checkoutValues,
-                orderValues,
-                lowStockValues,
-                reservedValues,
-                databaseCommandValues
+                databaseCommandValues,
+                figures
             ]) => {
                 const snapshot = observabilityService.processSnapshot();
                 const databaseCommands = histogramCounts(databaseCommandValues);
@@ -131,14 +103,8 @@ export const getObservabilityMetricsOverview = (_request: Request, response: Res
                         loginFailure: sumByLabels(loginValues, { status: 'failure' }),
                         signupSuccess: sumByLabels(signupValues, { status: 'success' })
                     },
-                    ...(hasShopMetrics() && {
-                        business: {
-                            checkoutSuccess: sumByLabels(checkoutValues, { status: 'success' }),
-                            ordersCreated: sumMetricValues(orderValues),
-                            lowStockProducts: sumMetricValues(lowStockValues),
-                            reservedUnits: sumMetricValues(reservedValues)
-                        }
-                    }),
+                    // Absent, never `[]`, when no module adds a total.
+                    ...(figures && { figures }),
                     database: {
                         queriesTotal: sumMetricValues(databaseCommands),
                         errorsTotal: sumMetricValues(

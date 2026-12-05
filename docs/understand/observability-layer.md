@@ -48,6 +48,9 @@ flowchart LR
    `get-observability-metrics-overview.ts` calls `metricsRegistry.getSingleMetric('auth_login_total')`
    and reports zero when the metric is absent. That is the single most important line in the module:
    it is why the one component whose job is to report on every domain imports **none** of them.
+   The totals that are not counters reach it the other way round: each module declares its own
+   (`AppModule.figures`) and the overview collects them at boot, so neither direction imports a
+   domain. See [What other modules add to the overview](../modules/observability.md#overview-figures).
 
 3. **Audit fails open, deliberately, in two layers.** The log line is the compliance record and goes
    out first; the queryable Mongo row is a convenience the sink adds, fire-and-forget, swallowing its

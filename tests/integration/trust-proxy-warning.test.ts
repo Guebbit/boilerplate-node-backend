@@ -10,7 +10,7 @@
  * @see docs/understand/security.md#trust-proxy-and-the-two-ways-to-get-it-wrong
  */
 import { logger } from '@infrastructure/adapters/logger';
-import { api } from '@tests/http';
+import { api } from '@tests/api';
 
 describe('a forwarded address while trust proxy is off', () => {
     it('is reported through the app logger, once, naming the header', async () => {

@@ -10,8 +10,10 @@
  * every lookup leaves out.
  */
 
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { setupTestDb } from '@tests/setup-test-db';
+import { observePort } from '@tests/ports';
+import { testCallerContext } from '@tests/callers';
 import { createNote, readNote, saveNote } from '@modules/notes/tests/factories';
 import {
     deriveSourceDigest,
@@ -21,8 +23,15 @@ import {
 import { givenLocale } from '@modules/locales/tests/factories';
 import { localeModel } from '@modules/locales/model';
 import { localeService } from '@modules/locales/services';
+import { localeAuditActions } from '@modules/locales/audit';
 import { resolveTranslatables } from '@kernel/registry';
+import * as auditPort from '@infrastructure/observability/audit';
 import { enabledModules } from '../../../../modules';
+
+/* The audit port is replaced, not spied on — see `tests/support/ports.ts`. */
+jest.mock('@infrastructure/observability/audit', () =>
+    jest.requireActual<typeof import('@tests/ports')>('@tests/ports').auditPortMock()
+);
 
 setupTestDb();
 
@@ -212,6 +221,59 @@ describe('updateEntityTranslations', () => {
         expect(await translationRepository.findEntityTranslations('note', id)).toEqual([]);
         localeService.setTranslatables(real);
     });
+
+    /**
+     * The owner goes between the `revisionOf` check and the stamp. The delete runs WITHOUT the
+     * save's session, so it commits first: a delete inside the transaction would not be the race.
+     */
+    it.each([
+        ['PATCH', localeService.updateEntityTranslations],
+        ['PUT', localeService.replaceEntityTranslations]
+    ])(
+        'writes no row and answers 404 when the owner goes while a %s is saving',
+        async (_method, save) => {
+            const entity = await createEntity();
+            const id = String(entity._id);
+            await givenLocale('it');
+            const real = resolveTranslatables(enabledModules);
+            const realNote = real.note;
+            if (!realNote) throw new Error('the note translatable target is not registered');
+            try {
+                localeService.setTranslatables({
+                    ...real,
+                    note: {
+                        ...realNote,
+                        markEdited: (entityId, session) =>
+                            entity.deleteOne().then(() => realNote.markEdited(entityId, session))
+                    }
+                });
+                const auditSpy = observePort(auditPort.emitAuditEvent);
+
+                const result = await save(
+                    'note',
+                    id,
+                    { it: { fields: { title: 'Cuccia' } } },
+                    testCallerContext
+                );
+
+                // First: the 404 alone proves nothing, `getEntityTranslations` answers it for a gone owner anyway.
+                expect(
+                    await mongoose.connection
+                        .collection('translations')
+                        .countDocuments({ entityId: id })
+                ).toBe(0);
+                expect(result.success).toBe(false);
+                expect(result.status).toBe(404);
+                expect(auditSpy).not.toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        action: localeAuditActions.ADMIN_TRANSLATION_UPDATED
+                    })
+                );
+            } finally {
+                localeService.setTranslatables(real);
+            }
+        }
+    );
 
     it('drafts content in a locale that is not active, and the editor lists it', async () => {
         const entity = await createEntity();

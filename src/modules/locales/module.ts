@@ -48,8 +48,8 @@ const onRegistered = (modules: readonly AppModule[]): void => {
 
     /**
      * This module's implementation of the translation port — `resolve` is what a read-path
-     * decorator batches a page against, `removeAll` is what a product's HARD delete calls to take
-     * its translations with it in the same operation, `search` is what a free-text search unions
+     * decorator batches a page against, `removeAll` is what an owner's hard delete or erasure calls
+     * to take its translations with it in the same operation, `search` is what a free-text search unions
      * with an entity's own (fallback-language) match, `plan`/`write` are what a caller with its
      * own entity to write (`productService.create`/`updateById`) validates and applies the
      * translations half of its request through, and `readAll` is what that same caller's admin
@@ -65,7 +65,7 @@ const onRegistered = (modules: readonly AppModule[]): void => {
             translationRepository
                 .findEntityTranslations(entityType, entityId)
                 .then((rows) => new Map(rows.map((row) => [row.locale, row.fields]))),
-        // The draft dictionary's own predicate: who sees a draft's strings sees its product text.
+        // The draft dictionary's own predicate: who sees a draft's strings sees its translated text.
         canPreviewDrafts: (caller) => !hasAnonymousReadScope(localeService.callerScope, caller),
         readServed: (entityType, entityId) =>
             translationRepository
@@ -101,9 +101,9 @@ export default {
     /**
      * `translatedBy` is staff attribution on a `update:Translation` action — the caller's own
      * user id, a pointer rather than a copy of anything (`services/translations.ts` sets it from
-     * `context?.caller.id`). Not an end-customer's own data either way — nothing here is ever
-     * reachable by a `POST /account/export` subject. The pointer is forgotten when that account
-     * is erased; `collect` resolves nothing, so the section appears in no export.
+     * `context?.caller.id`). Not an end-customer's own data either way. A note's served titles
+     * reach its owner's export through `notes`, without this pointer. The pointer is forgotten
+     * when that account is erased; `collect` resolves nothing, so the section appears in no export.
      */
     personalData: [
         {

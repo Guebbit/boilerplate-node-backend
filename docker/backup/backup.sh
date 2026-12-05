@@ -2,7 +2,7 @@
 # One backup run, in order:
 #   1. the database dump streamed into restic (no gzip: restic deduplicates raw bytes)
 #   2. the per-collection counts the dump reported, as a tiny snapshot of the same run
-#   3. the media bucket (mirrored first) and the mail spool, as plain files
+#   3. the media bucket (mirrored first), as plain files
 #   4. `restic forget` per the keep knobs (skipped when BACKUP_PRUNE=false)
 # then the heartbeat goes green, or red with the reason. Run by supercronic on BACKUP_SCHEDULE.
 # Design and failure behaviour: docs/operate/backups.md#one-run
@@ -43,8 +43,7 @@ backup_database() {
 
 # Step 3: durable files. The images live in the media bucket, so they are mirrored into
 # `MEDIA_MIRROR_DIR` first (`rclone sync` also drops what the bucket no longer has) and the folder is
-# backed up with the rest. The mail spool is the one directory of `storage` worth keeping; the
-# rendered PDFs there are regenerable.
+# backed up with the rest.
 # https://rclone.org/commands/rclone_sync/
 backup_files() {
     local paths=()
@@ -54,7 +53,6 @@ backup_files() {
             sync ":s3:$MEDIA_BUCKET" "$MEDIA_MIRROR_DIR"
         paths+=("$MEDIA_MIRROR_DIR")
     fi
-    [ -d "$MAIL_SPOOL_DIR" ] && paths+=("$MAIL_SPOOL_DIR")
     [ "${#paths[@]}" -gt 0 ] || { log "no files to back up"; return 0; }
     restic_run backup --host "$BACKUP_HOST" --tag files --tag "run:$RUN_ID" "${paths[@]}"
 }

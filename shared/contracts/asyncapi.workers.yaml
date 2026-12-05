@@ -102,7 +102,7 @@ operations:
             The consumer acknowledges only after the transport accepts the message, so a worker
             that dies mid-send returns the job to the queue rather than losing it. A rendering
             failure is retried like any other error, up to `NODE_QUEUE_MAX_ATTEMPTS`, then parked
-            in the dead queue. The render reads the template and the spooled attachments from
+            in the dead queue. The render reads the template from
             disk, and a name the running worker has not yet registered (a deploy in progress) can
             still resolve, so a failure is not provably permanent. The cap keeps a broken template
             from starving the queue, and no mail is sent before the render succeeds.
@@ -197,30 +197,6 @@ components:
                             description: >-
                                 The `Message-ID` of the mail this one answers, set as `In-Reply-To`
                                 and `References` so a mail client files it in the same thread.
-                        attachments:
-                            type: array
-                            description: >-
-                                Claim Check tasks, never bytes: each names a file the producer
-                                already wrote to the mail spool (`mail-spool.ts`). The consumer
-                                resolves `key` inside the spool root and sends nothing it cannot
-                                resolve, closing off the arbitrary-file-read a producer-chosen path
-                                would otherwise open.
-                            items:
-                                title: EmailAttachment
-                                type: object
-                                required:
-                                    - filename
-                                    - key
-                                properties:
-                                    filename:
-                                        type: string
-                                        description: The filename the recipient sees.
-                                    key:
-                                        type: string
-                                        description: >-
-                                            The opaque key `spoolAttachment` returned. Never a
-                                            filesystem path.
-                                additionalProperties: false
                     additionalProperties: false
                 from:
                     type: string

@@ -149,6 +149,7 @@ account, ends its sessions (revocation cause `deletion-scheduled`), mails a rest
 `202 {requestedAt, purgeAt}`. `purgeAt` is `min(requestedAt + NODE_ACCOUNT_DELETION_GRACE_DAYS,
 one calendar month later)`: the reasoning, the GDPR clock and the table of what a locked account
 loses are in [the retention page](../understand/data-retention.md#self-deletion-a-grace-under-one-month).
+The mail names the date, the time and UTC (`purgeAt` is usually not midnight); the screens print the reader's own time with its zone.
 
 | Way back        | Route                                        | Proof                                                               |
 | --------------- | -------------------------------------------- | ------------------------------------------------------------------- |
@@ -160,7 +161,8 @@ The purge is `reap:scheduled-deletions` (hourly, leased). Per due account it cop
 name, runs `eraseScheduledDeletion` (the whole erase cascade), then mails the goodbye and records
 `auth.account_delete.completed`. Audit: `.scheduled`, `.canceled` (`metadata.via` is `link`,
 `sign-in` or `staff`), `.completed`. Metric `auth_account_delete_total{status}`; analytics
-`account_deletion_scheduled` and `account_restored` (the purge fires nothing).
+`account_deletion_scheduled` and `account_restored` (the purge fires nothing; `account_restored`
+follows the account's stored answer, since a restore carries no session).
 
 ## Data export {#data-export}
 

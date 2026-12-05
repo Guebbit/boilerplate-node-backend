@@ -40,8 +40,8 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
 
 1. **Stop every process that touches the database, by name.** `docker compose stop app worker worker-heavy cron backup`.
    Leave the rest of the stack running (the database, the broker, Redis, monitoring). They stay stopped until step 5.
-2. **Restore the database**, then the files: the images back into the bucket and `storage/mail-spool` (see
-   [step 2 below](#uploaded-images-and-the-mail-spool)).
+2. **Restore the database**, then the files: the images back into the bucket (see
+   [step 2 below](#uploaded-images)).
 3. **Put the newest erasure ledger back.** The restored copy only knows erasures from before the snapshot.
     - **The live database still answers:** copy its `erasureledgers` collection over the restored one
       (`mongodump --collection erasureledgers`, then `mongorestore --nsInclude="<db>.erasureledgers" --drop`).
@@ -71,7 +71,7 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
     while any account could not be erased.
 
     It also deletes the **held jobs** that still name an erased account's address (a mail waits in `jobs`
-    while the broker is down, and a dead one keeps its payload for 7 days), spooled attachments included. It
+    while the broker is down, and a dead one keeps its payload for 7 days). It
     does this twice: inside each erasure, and once more at the end, because re-sending the restored outbox
     rows can hold a new job for an address that was just erased. The log row lists the ids of the jobs removed
     (`heldJobsRemoved`), never the addresses. If it fails in the final sweep (the account is then listed under
@@ -208,13 +208,12 @@ survives, write it in the incident log, as the
 [Art. 33 runbook](../understand/data-protection.md#breach-runbook-art-33-—-72-hours) already asks: the erasures that
 could not be re-applied, and why.
 
-### 2 · Uploaded images and the mail spool {#uploaded-images-and-the-mail-spool}
+### 2 · Uploaded images {#uploaded-images}
 
-The dump covers the database only. Two places hold durable state of their own: the media bucket
-(uploaded images) and the `mail-spool/` directory of `storage` (queued outbound mail a restart must
-not lose). A restore that skips them brings back rows pointing at files that no longer exist. The
-backup container mounts `storage` read-only, and mirrors the bucket with `rclone sync` into its own
-`backup-media` volume before each files snapshot; restic backs both up as plain files. The mirror is
+The dump covers the database only. One place holds durable state of its own: the media bucket
+(uploaded images). A restore that skips it brings back rows pointing at files that no longer exist. The
+backup container mirrors the bucket with `rclone sync` into its own
+`backup-media` volume before each files snapshot; restic backs it up as plain files. The mirror is
 incremental, so a run copies only what changed. The bucket is only read, never written.
 
 **`storage/documents/` is deliberately left out.** It holds rendered invoice and credit-note PDFs, a
@@ -235,11 +234,9 @@ docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -
 The same `rclone sync` is what the [restore drill](./backups-restore-drill.md) does into a throwaway bucket. On a new
 host the bucket starts empty and `setup` (the next deploy) switches its website back on.
 
-**Moving to a new host:** bring the stack up, put the images back as above, and restore `storage/mail-spool` from the
-same snapshot (`restic restore latest --tag files --target <dir>`, then copy it into the `storage` volume) before the new
+**Moving to a new host:** bring the stack up, put the images back as above before the new
 stack serves traffic.
-Skipping this looks fine until a customer clicks a broken image or the reaper finds no mail queued
-that a customer swears was sent.
+Skipping this looks fine until a customer clicks a broken image.
 
 ## Read next
 

@@ -9,7 +9,10 @@
 export const apiKeysAuditActions = {
     ADMIN_API_KEY_MINTED: 'admin.api_key.minted',
     ADMIN_API_KEY_REVOKED: 'admin.api_key.revoked',
-    /** Every credential a person minted was revoked because their account may be compromised. */
+    /**
+     * Every credential a person minted was revoked because their account may be compromised, or a
+     * staff member's last authenticator app was removed (`metadata.reason` says which).
+     */
     SYSTEM_API_KEYS_REVOKED_ON_COMPROMISE: 'system.api_keys.revoked_on_compromise'
 } as const;
 

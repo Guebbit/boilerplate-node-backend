@@ -164,25 +164,19 @@ Subscription CRUD (`/webhooks/subscriptions`, including secret rotation), the de
 
 > The domain behind these routes: [`api-keys`](../modules/api-keys.md) · routes and middleware: `src/modules/api-keys/routes.ts`
 
-Mint, list and revoke machine credentials (`/api-keys`), each behind `read:ApiKey`, `create:ApiKey` or `delete:ApiKey`. Only a digest of the token is stored.
+Mint, list, read one and revoke machine credentials (`/api-keys`), each behind `read:ApiKey`, `create:ApiKey` or `delete:ApiKey`. Only a digest of the token is stored.
 
 ## Audit
 
-> The domain behind these routes: [`audit-logs`](../modules/audit-logs.md) · routes and middleware: `src/modules/audit-logs/routes.ts`
+> The domain behind these routes: [`audit-logs`](../modules/audit-logs.md) · routes and middleware: `src/modules/audit-logs/routes.ts`, `src/modules/audit-logs/account-routes.ts`
 
-One read, `GET /audit`, behind `read:AuditLog` — the queryable trail, kept for the window its TTL index enforces.
+Two reads. `GET /audit`, behind `read:AuditLog`, is the queryable trail, kept for the window its TTL index enforces. `GET /account/consultations` (mounted at `/account`) is the caller's own list of when staff opened their data: a session only, no API key.
 
 ## Antibot
 
 > The domain behind these routes: [`antibot`](../modules/antibot.md) · routes and middleware: `src/modules/antibot/routes.ts`
 
 `antibot` on `GET /config` says which human-challenge provider is active; `GET /antibot/challenge` issues the work a self-hosted provider asks for.
-
-## Analytics
-
-> The domain behind these routes: `analytics` · routes and middleware: `src/modules/analytics/routes.ts`
-
-`POST /analytics/events` takes one browsing event (`product_viewed`, `products_searched`) from a page whose visitor accepted analytics, and answers `204` whether or not it was recorded.
 
 ## Shop
 

@@ -33,6 +33,10 @@ export interface DomainEventMeta {
      * which has no redelivery to dedupe.
      */
     eventId?: string;
+    /**
+     * The record the event is ordered by, the outbox row's `aggregateId`. Absent for a plain emit.
+     */
+    aggregateId?: string;
 }
 
 /** A subscriber for one event name, narrowed to that event's own payload type. */

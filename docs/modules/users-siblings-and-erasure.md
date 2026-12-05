@@ -87,8 +87,7 @@ outbox row per erasure, inside the same transaction.
 After the module hooks, the cascade runs one step of its own: it deletes the **held jobs** (`jobs`, the
 fallback queue used while the broker is down) that mention any of the subject's addresses, of every status
 including `dead`. A mail job carries an address and no user id, so no module hook can find it, and the match is
-on the whole payload (`to`, `replyTo`, the template data), with addresses compared normalised. Each deleted mail
-job's spooled attachment file is removed by an `AfterErase` step, once the transaction has committed.
+on the whole payload (`to`, `replyTo`, the template data), with addresses compared normalised.
 `ops:reapply-erasures` repeats the sweep once at its end, for jobs the restore's own outbox re-send created
 ([the runbook](../operate/backups-restoring.md#erasures-after-a-restore)).
 

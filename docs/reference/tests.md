@@ -204,7 +204,7 @@ A new module is covered the day it is added, without anyone writing a test for i
 
 | Theme                              | What the files hold                                                                                                |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Contract and spec agreement        | Bundles, error declarations, responses never null, search parity, replace/patch parity, scalars, browser events    |
+| Contract and spec agreement        | Bundles, error declarations, responses never null, search parity, replace/patch parity, scalars                    |
 | Authorization and identity         | Permission vocabulary and conditions, guarded routes, stale bearer on open operations, step-up, api-key security   |
 | Security conformance               | Security headers, request headers, cookies, rate-limit keys and budgets, SSRF, crypto, credential fields           |
 | Shared rules and conformance cases | Money, outbox backoff, normalise email, log redaction, env booleans, permission-model version                      |
@@ -317,10 +317,10 @@ Not in `npm test`: `npm run test:storage`, in `complete:manual` and the `storage
 
 No assertions live here. These are what the suites are built from.
 
-| Folder                    | What lives here                                                                                                                                                                                           |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/support/`          | Jest's bootstrap (global setup/teardown, per-worker setup, the environment and its resets), the in-memory Mongo, the HTTP harness, the file sandbox, fail-on-warning, and the helpers every suite imports |
-| `tests/support/fixtures/` | Localhost TLS certificate and key for the tests that need HTTPS                                                                                                                                           |
+| Folder                    | What lives here                                                                                                                                                                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tests/support/`          | Jest's bootstrap (global setup/teardown, per-worker setup, the environment and its resets), the in-memory Mongo, the HTTP harness (`tests/support/api.ts` the bare app, `http.ts` its sign-in helpers), the file sandbox, fail-on-warning, and the helpers every suite imports |
+| `tests/support/fixtures/` | Localhost TLS certificate and key for the tests that need HTTPS                                                                                                                                                                                                                |
 
 `ls tests/support` is the list: each file's own `@module` header says what it is.
 
@@ -357,7 +357,6 @@ places, and each defaults to a real directory:
 | `NODE_PUBLIC_PATH`               | `public/` — uploads, thumbnails     | `tmp/test/files/<pid>/<test file>/public`     |
 | `NODE_QUARANTINE_PATH`           | `tmp/quarantine/`                   | `tmp/test/files/<pid>/<test file>/quarantine` |
 | `NODE_UPLOAD_STAGING_PATH`       | `<system temp>/node-api-uploads/`   | `tmp/test/files/<pid>/<test file>/uploads`    |
-| `NODE_MAIL_SPOOL_PATH`           | the mail spool                      | `tmp/test/files/<pid>/<test file>/mail-spool` |
 | `NODE_DOCUMENT_STORE_PATH`       | stored invoice and credit-note PDFs | `tmp/test/files/<pid>/<test file>/documents`  |
 | `NODE_ACCOUNT_EXPORT_STORE_PATH` | built account exports               | `tmp/test/files/<pid>/<test file>/exports`    |
 

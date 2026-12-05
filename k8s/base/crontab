@@ -17,8 +17,6 @@
 0 2 * * * cd /app && node --import tsx scripts/ops/run-job.ts reap:quarantine
 # Deletes a stored image or thumbnail no document names, once it is over an hour old.
 3 2 * * * cd /app && node --import tsx scripts/ops/run-job.ts reap:orphaned-images
-# Deletes a spooled email attachment older than its retention window — a mail job died mid-flight.
-30 2 * * * cd /app && node --import tsx scripts/ops/run-job.ts reap:mail-spool
 # Publishes every due outbox event — the backstop for the writer's own after-commit nudge.
 * * * * * cd /app && node --import tsx scripts/ops/run-job.ts sweep:outbox
 # Minimises an account inactive past NODE_INACTIVE_MINIMISE_DAYS; with deletion turned on, warns, then soft-, then hard-deletes one inactive past NODE_INACTIVE_ACCOUNT_DAYS.

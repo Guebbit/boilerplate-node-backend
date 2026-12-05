@@ -5,7 +5,7 @@
  * `./delete-locale.ts`.
  *
  * Registering a language switched on makes it servable at once: the request right after is
- * negotiated against the new list, product text and search follow, and the API's own messages fall
+ * negotiated against the new list, translated text and search follow, and the API's own messages fall
  * back to the default language until a dictionary file is deployed for it.
  */
 

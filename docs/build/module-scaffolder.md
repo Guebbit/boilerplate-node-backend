@@ -56,24 +56,22 @@ flowchart LR
     C["scaffold:module -- name"] --> P["plan<br/><i>pure: names + templates</i>"]
     P --> R{"refuse?<br/><i>folder, docs page, registry line,<br/>or a schema name already taken</i>"}
     R -->|yes| X["exit 1, nothing written"]
-    R -->|no| M["src/modules/&lt;name&gt;/<br/><i>module.yaml · module.ts · index.ts<br/>model · repository · presenter<br/>services/ · domain/ · routes · controllers/ · factories<br/>openapi.yaml · authorization.yaml · audit.ts<br/>tests/unit · tests/integration · tests/contract</i>"]
+    R -->|no| M["src/modules/&lt;name&gt;/<br/><i>module.yaml · module.ts · index.ts<br/>model · repository · presenter<br/>services/ · domain/ · routes · controllers/ · factories<br/>openapi.yaml · authorization.yaml · authorization-roles.yaml · audit.ts<br/>tests/unit · tests/integration · tests/contract</i>"]
     R -->|no| D["docs/modules/&lt;name&gt;.md<br/><i>graph markers included</i>"]
     R -->|no| E["central edits"]
     E --> E1["src/modules.ts"]
-    E --> E2["shared/rules/authorization-roles.yaml<br/><i>admin holds every key by name</i>"]
-    E --> E3["tests/cross-cutting/<br/>replace-patch-parity.test.ts"]
+    E --> E2["tests/cross-cutting/<br/>replace-patch-parity.test.ts"]
     M --> G["regenerate --no-sync<br/><i>bundles the fragment, generates the types</i>"]
     D --> G
     E1 --> G
     E2 --> G
-    E3 --> G
     G --> O["prints the decisions left to you"]
 
     classDef own fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef shared fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef stop fill:#fee2e2,stroke:#b91c1c,color:#111827;
     class M,D own;
-    class E1,E2,E3 shared;
+    class E1,E2 shared;
     class X stop;
 ```
 
@@ -85,12 +83,12 @@ instead of leaving a half-written module.
 
 [The lifecycle page](module-lifecycle.md) promises one registration. That holds for
 routing, seeding, i18n, contracts and the docs index. One registration (`src/modules.ts`) is
-always needed. Two hand-kept lists also name a module, each only when it applies, each edited by
-the scaffolder, and each a candidate for deletion rather than for more tooling:
+always needed. One hand-kept list also names a module, only when it applies, edited by the
+scaffolder, and a candidate for deletion rather than for more tooling. The grant of the module's set
+to `admin` is not one: it is the module's own `authorization-roles.yaml`, written with the folder.
 
 | File                                               | When                  | Why the module is named there                                                        |
 | -------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------ |
-| `shared/rules/authorization-roles.yaml`            | the module has a set  | `admin` lists every tenant key by name; `system` aliases that list                   |
 | `tests/cross-cutting/replace-patch-parity.test.ts` | a Replace/Update pair | the exact set of PUT/PATCH pairs, so a renamed schema cannot empty the sweep quietly |
 
 ## What it does not decide

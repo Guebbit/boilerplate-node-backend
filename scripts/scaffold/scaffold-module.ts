@@ -19,7 +19,7 @@ import { REPO_ROOT } from '../modules-on-disk';
 /** The decisions the scaffolder cannot make for the author, printed after a successful run. */
 const OPEN_DECISIONS = [
     'personalData is "none": change it if a record names a person (module.ts).',
-    'Roles: only admin lists the new set; grant it in shared/rules/authorization-roles.yaml.',
+    "Roles: only admin holds the new set; grant it to other roles in the module's authorization-roles.yaml.",
     'Rate limits: none declared; add a budget for any public or expensive route.',
     'Fill in the TODOs in module.yaml, module.ts and docs/modules/<name>.md.'
 ];

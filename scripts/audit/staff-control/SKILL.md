@@ -61,7 +61,7 @@ Find them in the code; do not assume this list is complete or current. Start fro
   staff doors in its `routes.ts` with their permissions.
 - `notifications`: the inbox and `staff-routing.ts` (who is told, how).
 - `audit-logs`: what is written, and what staff can filter.
-- Prometheus: the rules in `docker/observability/prometheus.alert-rules.yaml`, and which log lines or
+- Prometheus: the rules in `docker/observability/prometheus.alert-rules.root.yaml` and each module's `alerts.yaml`, and which log lines or
   metrics they watch.
 - The staff guide entries under `docs/` for each of the above.
 

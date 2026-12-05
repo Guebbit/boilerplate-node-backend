@@ -33,7 +33,10 @@ stays `application/json` rather than `application/vnd.api+json` (Zalando #172: u
 types). Borrowing one idea from a specification does not oblige a service to follow the rest.
 
 Ties always end on the id, so page 2 never repeats or skips a row of page 1. Text fields compare
-case-insensitively (`Apple` before `banana`).
+case-insensitively (`Apple` before `banana`). A list ordered by a text field (a chosen sort, or a
+fixed text order such as locale entries) also ignores case in a text filter matched whole, and in
+its total. Under any other order a text filter matched whole is compared as written, unless its
+field has its own rule.
 
 ## Who can be sorted, by what
 
@@ -71,7 +74,7 @@ flowchart LR
     D --> S
     S --> Z["Zod schema from the contract<br/>enum refuses unknown tokens: 422"]
     Z --> R["repository.search<br/>resolveSort through searchable.sortable"]
-    R --> M["Mongo sort + id tiebreak<br/>collation strength 2"]
+    R --> M["Mongo sort + id tiebreak<br/>a text column: collation strength 2,<br/>page and count alike"]
 ```
 
 ## Adding a sortable field

@@ -86,6 +86,16 @@ describe('a scheduled self-deletion that has run', () => {
             user.id,
             undefined
         );
+        // The owner's own text in another language, no staff pointer: the note's id alone names it.
+        await translationRepository.upsertEntityLocale(
+            'note',
+            String(note._id),
+            'it',
+            { title: 'Esempio' },
+            TranslationOrigin.human,
+            undefined,
+            undefined
+        );
         /**
          * The seeds landed: every home below names the account before the purge, so an empty
          * answer afterwards means the cascade worked, not that nothing was ever written.
@@ -113,7 +123,7 @@ describe('a scheduled self-deletion that has run', () => {
 
         expect(purged.purged).toBe(1);
         expect(await userRepository.findById(user.id)).toBeNull();
-        const named = await collectionsNaming([user.id.toLowerCase(), email]);
+        const named = await collectionsNaming([user.id.toLowerCase(), email, String(note._id)]);
         expect(named.filter((name) => !(name in KEPT_BY_LAW))).toEqual([]);
     });
 });

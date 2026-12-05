@@ -58,8 +58,11 @@ const CREDENTIAL_FIELDS =
  */
 const LAST_ACTIVE_EXPR = { $max: ['$lastActiveAt', '$lastApiKeyUseAt', '$createdAt'] };
 
-/** One day in milliseconds: the throttle of the activity stamp. */
-const ACTIVITY_THROTTLE_MS = DAY_MS;
+/**
+ * One day in milliseconds: the throttle of the activity stamp. Exported so the service that skips
+ * the query for an already-loaded stamp (`touchApiKeyUse`) reads the same number.
+ */
+export const ACTIVITY_THROTTLE_MS = DAY_MS;
 
 /**
  * Whether the reaper has not yet warned an account for its CURRENT stretch of inactivity: never

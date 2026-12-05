@@ -101,6 +101,13 @@ interface QueryFixture {
 /** A valid query per list route, for routes whose filters need a real value. */
 const QUERY_FIXTURES: Partial<Record<string, QueryFixture>> = {
     'GET /audit': { request: adminQuery('/audit') },
+    // A person's own list: a signed-in customer asks, never staff.
+    'GET /account/consultations': {
+        request: async (query) => {
+            const { bearer } = await authenticateAs('user');
+            return api().get(`/account/consultations?${query}`).set('Authorization', bearer);
+        }
+    },
     'DELETE /notifications': {
         request: async (query) => {
             const { bearer } = await authenticateAs('admin');
@@ -310,7 +317,6 @@ const STRICT_2XX = new Set([
         'updateAccount'
     ]),
     ...idsOwnedBy('addresses', ['createAddress', 'replaceAddress', 'updateAddress']),
-    ...idsOwnedBy('analytics', ['createAnalyticsEvent']),
     ...idsOwnedBy('api-keys', ['createApiKey']),
     ...idsOwnedBy('cart', ['addCartItem', 'mergeCart']),
     ...idsOwnedBy('inventory', ['adjustStock', 'receiveStock', 'updateInventoryLevel']),
@@ -510,7 +516,13 @@ const FIELD_OVERRIDES: Record<string, Record<string, FieldOverride>> = {
          */
         loginTwoFactor: { challenge: () => randomUUID() }
     }),
-    ...ownedBy('api-keys', { createApiKey: { permissions: () => ['read:User'] } }),
+    // The generated end date is a constant in the past; a mint refuses that, so the legal body ends a week out.
+    ...ownedBy('api-keys', {
+        createApiKey: {
+            permissions: () => ['read:User'],
+            expiresAt: () => new Date(Date.now() + 7 * 86_400_000).toISOString()
+        }
+    }),
     // An event name is legal only if the catalogue lists it, which the schema cannot say: `*` always is.
     ...ownedBy('webhooks', {
         createWebhookSubscription: { eventTypes: () => ['*'] },

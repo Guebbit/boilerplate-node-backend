@@ -1,10 +1,10 @@
 /**
  * @module
- * Staff preview of a draft language's product text.
+ * Staff preview of a draft language's translated text.
  *
  * Trigger:  the caller's FIRST `Accept-Language` choice is a switched-off language, and the
  *           caller may read drafts (`display:Locale`, asked through the translation port).
- * Effect:   the request is re-bound to that language, so the product reads resolve its text over
+ * Effect:   the request is re-bound to that language, so the reads resolve its text over
  *           the normal live chain, field by field. The answer is `private, no-store`.
  * Others:   anyone else keeps the live pick `locale.ts` already made, never an error.
  *

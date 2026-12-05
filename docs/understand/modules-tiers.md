@@ -85,7 +85,7 @@ not an oversight — the table below is what earns each file its place, module s
 | `outbox.ts`                     | the transactional outbox: an event written with the state change it announces, published after by a relay           |
 | `staff-read.ts`                 | the audit entry for staff reading someone else's record, shared by every module's detail reads                      |
 | `translation.ts`                | the hook `modules/locales` answers, so a decorator can resolve content without importing `src/modules/*`            |
-| `middlewares/locale-preview.ts` | the staff preview of a draft language's product text, needing the caller the auth socket resolved                   |
+| `middlewares/locale-preview.ts` | the staff preview of a draft language's translated text, needing the caller the auth socket resolved                |
 | `*.generated.ts`                | `outbox.generated.ts` and `step-up.generated.ts`, written from the shared rules ([shared rules](./shared-rules.md)) |
 
 The seed accounts' ids and credentials — the two demo identities `users`, `orders`, `cart` and

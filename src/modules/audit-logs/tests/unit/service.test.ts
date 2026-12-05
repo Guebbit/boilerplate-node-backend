@@ -32,9 +32,12 @@ jest.mock('@modules/audit-logs/repository', () => ({
         search: jest.fn(),
         /**
          * The real fragment builder, not a stub: what the service must be shown to do is hand
-         * `since` to `scope`, and a stubbed one would pass whether it did or not.
+         * `since` and `until` to `scope`, and a stubbed one would pass whether it did or not.
          */
-        sinceScope: (since?: Date) => (since ? { timestamp: { $gt: since } } : {}),
+        windowScope: (since?: Date, until?: Date) =>
+            since || until
+                ? { timestamp: { ...(since && { $gt: since }), ...(until && { $lte: until }) } }
+                : {},
         flagScope: (flag?: string) => (flag ? { [`metadata.${flag}`]: true } : {})
     }
 }));
@@ -195,6 +198,33 @@ describe('auditLogService.search', () => {
         expect(mockedRepository.search).toHaveBeenCalledWith(
             { since },
             { timestamp: { $gt: since } },
+            { timestamp: -1, _id: -1 }
+        );
+    });
+
+    it('hands `until` to the scope as an inclusive bound', async () => {
+        mockedRepository.search.mockResolvedValue(emptyPage);
+        const until = new Date('2026-08-02T10:00:00.000Z');
+
+        await auditLogService.search({ until });
+
+        expect(mockedRepository.search).toHaveBeenCalledWith(
+            { until },
+            { timestamp: { $lte: until } },
+            { timestamp: -1, _id: -1 }
+        );
+    });
+
+    it('hands both bounds to the scope as ONE timestamp object', async () => {
+        mockedRepository.search.mockResolvedValue(emptyPage);
+        const since = new Date('2026-08-01T10:00:00.000Z');
+        const until = new Date('2026-08-02T10:00:00.000Z');
+
+        await auditLogService.search({ since, until });
+
+        expect(mockedRepository.search).toHaveBeenCalledWith(
+            { since, until },
+            { timestamp: { $gt: since, $lte: until } },
             { timestamp: -1, _id: -1 }
         );
     });

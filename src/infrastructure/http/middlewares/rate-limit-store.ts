@@ -17,7 +17,6 @@ import {
     type Options,
     type Store
 } from 'express-rate-limit';
-import type { RateLimitBudget } from '@types';
 import { RedisStore } from 'rate-limit-redis';
 import { logger } from '@infrastructure/adapters/logger';
 import { drainMatchingKeys } from '@infrastructure/adapters/cache';
@@ -116,34 +115,24 @@ const lazyRedisStore = (namespace: string, url: string): SyncInitStore => {
 };
 
 /**
- * A store that answers from `primary` while Redis works, and from somewhere safe while it does not.
- *
- * Failure policy, per budget (`RateLimitBudget.onStoreError`):
- *   memory: the budget counts in this process (a `MemoryStore`), so a limit still holds, per worker.
- *   pass:   the call rejects, and `passOnStoreError` lets the request through unbudgeted.
- * A security control fails SECURE (OWASP A10:2025), so `memory` is the default and `pass` is
- * reserved for the browsing brake. https://top10.owasp.org/2025/A10_2025-Mishandling_of_Exceptional_Conditions/
+ * A store that answers from `primary` while Redis works, and from a `MemoryStore` while it does
+ * not: the budget counts in this process, so a limit still holds, per worker. A security control
+ * fails SECURE (OWASP A10:2025), for every budget alike.
+ * https://top10.owasp.org/2025/A10_2025-Mishandling_of_Exceptional_Conditions/
  *
  * The breaker keeps an outage from costing every request the connect timeout.
  *
  * @param namespace - the budget, for the fallback counter's label
  * @param primary - the Redis-backed store
- * @param onStoreError - what this budget does while Redis is unavailable
  */
-const failoverStore = (
-    namespace: string,
-    primary: SyncInitStore,
-    onStoreError: NonNullable<RateLimitBudget['onStoreError']>
-): SyncInitStore => {
+const failoverStore = (namespace: string, primary: SyncInitStore): SyncInitStore => {
     const fallback = new MemoryStore();
     // Zero from startup, so the `increase()` alert sees the first fallback after a restart.
     rateLimitStoreFallbackTotal.inc({ namespace }, 0);
 
-    /** Serve one operation without Redis, per the budget's policy. */
+    /** Serve one operation from this process's memory. */
     const withoutRedis = <T>(use: (store: Store) => T | Promise<T>): Promise<T> => {
         rateLimitStoreFallbackTotal.inc({ namespace });
-        if (onStoreError === 'pass')
-            return Promise.reject(new Error('The limits Redis is unavailable.'));
         return Promise.resolve(use(fallback));
     };
 
@@ -198,12 +187,8 @@ export const resetMemoryRateLimitCounters = async (): Promise<void> => {
  * an in-process one otherwise. Split out so the escalating wrapper below can build several.
  *
  * @param namespace - the counter's key prefix
- * @param onStoreError - what the budget does while the `limits` Redis is unavailable
  */
-const plainStore = (
-    namespace: string,
-    onStoreError: NonNullable<RateLimitBudget['onStoreError']>
-): SyncInitStore => {
+const plainStore = (namespace: string): SyncInitStore => {
     const url = limitsRedisUrl();
 
     if (!url) {
@@ -212,7 +197,7 @@ const plainStore = (
         return memory;
     }
 
-    return failoverStore(namespace, lazyRedisStore(namespace, url), onStoreError);
+    return failoverStore(namespace, lazyRedisStore(namespace, url));
 };
 
 /**
@@ -249,18 +234,13 @@ export interface Escalation {
  * fallback work for each level exactly as they do for a flat budget.
  *
  * @param namespace - the budget, prefixing every level's keys
- * @param onStoreError - what the budget does while the `limits` Redis is unavailable
  * @param escalation - the cap and the number of doublings
  */
-const escalatingStore = (
-    namespace: string,
-    onStoreError: NonNullable<RateLimitBudget['onStoreError']>,
-    escalation: Escalation
-): SyncInitStore => {
+const escalatingStore = (namespace: string, escalation: Escalation): SyncInitStore => {
     const levels = Array.from({ length: escalation.doublings + 1 }, (_unused, level) =>
-        plainStore(`${namespace}:x${String(level)}`, onStoreError)
+        plainStore(`${namespace}:x${String(level)}`)
     );
-    const strikes = plainStore(`${namespace}:strikes`, onStoreError);
+    const strikes = plainStore(`${namespace}:strikes`);
     /** The level a key is currently locked at, if any: its count has passed the cap. */
     const lockedLevel = async (key: string): Promise<number | undefined> => {
         for (const [level, store] of [...levels.entries()].toReversed())
@@ -310,20 +290,13 @@ const escalatingStore = (
  *
  * @param namespace - which budget these counters belong to, so two limiters sharing one Redis
  *  cannot spend each other's allowance
- * @param onStoreError - what the budget does while the `limits` Redis is unavailable
  * @param escalation - when given, repeated lockouts of one key double in length — see
  *  {@link escalatingStore}
  * @returns a Redis-backed store with a safe fallback when a `limits` URL is configured, an
  *  in-process one otherwise
  */
-export const rateLimitStore = (
-    namespace: string,
-    onStoreError: NonNullable<RateLimitBudget['onStoreError']> = 'memory',
-    escalation?: Escalation
-): SyncInitStore => {
-    const store = escalation
-        ? escalatingStore(namespace, onStoreError, escalation)
-        : plainStore(namespace, onStoreError);
+export const rateLimitStore = (namespace: string, escalation?: Escalation): SyncInitStore => {
+    const store = escalation ? escalatingStore(namespace, escalation) : plainStore(namespace);
     /**
      * `express-rate-limit`'s double-count check (`ERR_ERL_DOUBLE_COUNT`) tells two stores apart by
      * `store.prefix`, falling back to the class name. Our wrappers are plain objects, so without a

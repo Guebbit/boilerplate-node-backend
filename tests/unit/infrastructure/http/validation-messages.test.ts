@@ -1,4 +1,3 @@
-// requires-module: users
 /**
  * @module
  * `src/infrastructure/http/validation-messages.ts` — Zod's global error map.
@@ -48,8 +47,8 @@ beforeAll(() => {
 
 describe('a missing field versus a wrongly-typed one', () => {
     it('names an absent field as required, with its label', () => {
-        expect(messageOf(field('email', z.string()), {})).toBe(
-            render('required', { attribute: copy.attributes.email })
+        expect(messageOf(field('text', z.string()), {})).toBe(
+            render('required', { attribute: copy.attributes.text })
         );
     });
 
@@ -68,25 +67,25 @@ describe('a missing field versus a wrongly-typed one', () => {
     });
 
     it('does not answer "required" for a value that is present but null', () => {
-        expect(messageOf(field('name', z.string()), { name: null })).not.toBe(
-            render('required', { attribute: copy.attributes.name })
+        expect(messageOf(field('title', z.string()), { title: null })).not.toBe(
+            render('required', { attribute: copy.attributes.title })
         );
     });
 });
 
 describe('the label of the field', () => {
     it('uses the innermost labelled segment and skips indexes', () => {
-        const schema = z.object({ entries: z.array(z.object({ pageSize: z.number() })) });
+        const schema = z.object({ status: z.array(z.object({ pageSize: z.number() })) });
 
-        expect(messageOf(schema, { entries: [{ pageSize: 'x' }] })).toContain(
+        expect(messageOf(schema, { status: [{ pageSize: 'x' }] })).toContain(
             copy.attributes.pageSize
         );
     });
 
     it('skips an unlabelled segment and falls back to the one above it', () => {
-        const schema = z.object({ fields: z.record(z.string(), z.string().min(1)) });
+        const schema = z.object({ body: z.record(z.string(), z.string().min(1)) });
 
-        expect(messageOf(schema, { fields: { zz: '' } })).toContain(copy.attributes.fields);
+        expect(messageOf(schema, { body: { zz: '' } })).toContain(copy.attributes.body);
     });
 
     it('falls back to the neutral phrase when nothing on the path is labelled', () => {
@@ -97,11 +96,11 @@ describe('the label of the field', () => {
 
     it('answers in the language of the request', () => {
         const italian = readLocaleDictionary('it') as typeof dictionary;
-        const message = runWithLocale('it', () => messageOf(field('email', z.string()), {}));
+        const message = runWithLocale('it', () => messageOf(field('text', z.string()), {}));
 
         expect(message).toBe(
             translator('it')('validation.required', {
-                attribute: italian.validation.attributes.email
+                attribute: italian.validation.attributes.text
             })
         );
     });
@@ -109,26 +108,26 @@ describe('the label of the field', () => {
 
 describe('size constraints carry the unit they measure', () => {
     it('measures a short string in characters', () => {
-        expect(messageOf(field('name', z.string().min(3)), { name: 'ab' })).toBe(
-            render('too-small-string', { attribute: copy.attributes.name, minimum: '3' })
+        expect(messageOf(field('title', z.string().min(3)), { title: 'ab' })).toBe(
+            render('too-small-string', { attribute: copy.attributes.title, minimum: '3' })
         );
     });
 
     it('answers "must not be empty" for a one-character minimum', () => {
-        expect(messageOf(field('name', z.string().min(1)), { name: '' })).toBe(
-            render('filled', { attribute: copy.attributes.name })
+        expect(messageOf(field('title', z.string().min(1)), { title: '' })).toBe(
+            render('filled', { attribute: copy.attributes.title })
         );
     });
 
     it('measures a long string in characters', () => {
-        expect(messageOf(field('name', z.string().max(2)), { name: 'abc' })).toBe(
-            render('too-big-string', { attribute: copy.attributes.name, maximum: '2' })
+        expect(messageOf(field('title', z.string().max(2)), { title: 'abc' })).toBe(
+            render('too-big-string', { attribute: copy.attributes.title, maximum: '2' })
         );
     });
 
     it('does not pluralise a one-character ceiling', () => {
-        expect(messageOf(field('name', z.string().max(1)), { name: 'ab' })).toBe(
-            render('too-big-string-one', { attribute: copy.attributes.name })
+        expect(messageOf(field('title', z.string().max(1)), { title: 'ab' })).toBe(
+            render('too-big-string-one', { attribute: copy.attributes.title })
         );
     });
 
@@ -139,9 +138,9 @@ describe('size constraints carry the unit they measure', () => {
     });
 
     it('says "greater than" for an exclusive minimum, not "at least"', () => {
-        expect(messageOf(field('value', z.number().gt(0)), { value: 0 })).toBe(
+        expect(messageOf(field('sort', z.number().gt(0)), { sort: 0 })).toBe(
             render('too-small-number-exclusive', {
-                attribute: copy.attributes.value,
+                attribute: copy.attributes.sort,
                 minimum: '0'
             })
         );
@@ -160,37 +159,37 @@ describe('size constraints carry the unit they measure', () => {
     });
 
     it('measures a short array in items', () => {
-        expect(
-            messageOf(field('permissions', z.array(z.string()).min(2)), { permissions: ['a'] })
-        ).toBe(render('too-small-items', { attribute: copy.attributes.permissions, minimum: '2' }));
+        expect(messageOf(field('sort', z.array(z.string()).min(2)), { sort: ['a'] })).toBe(
+            render('too-small-items', { attribute: copy.attributes.sort, minimum: '2' })
+        );
     });
 
     it('does not pluralise a one-item minimum', () => {
-        expect(
-            messageOf(field('permissions', z.array(z.string()).min(1)), { permissions: [] })
-        ).toBe(render('too-small-items-one', { attribute: copy.attributes.permissions }));
+        expect(messageOf(field('sort', z.array(z.string()).min(1)), { sort: [] })).toBe(
+            render('too-small-items-one', { attribute: copy.attributes.sort })
+        );
     });
 
     it('measures a long array in items', () => {
         expect(
-            messageOf(field('permissions', z.array(z.string()).max(2)), {
-                permissions: ['a', 'b', 'c']
+            messageOf(field('sort', z.array(z.string()).max(2)), {
+                sort: ['a', 'b', 'c']
             })
-        ).toBe(render('too-big-items', { attribute: copy.attributes.permissions, maximum: '2' }));
+        ).toBe(render('too-big-items', { attribute: copy.attributes.sort, maximum: '2' }));
     });
 
     it('does not pluralise a one-item ceiling', () => {
-        expect(
-            messageOf(field('permissions', z.array(z.string()).max(1)), { permissions: ['a', 'b'] })
-        ).toBe(render('too-big-items-one', { attribute: copy.attributes.permissions }));
+        expect(messageOf(field('sort', z.array(z.string()).max(1)), { sort: ['a', 'b'] })).toBe(
+            render('too-big-items-one', { attribute: copy.attributes.sort })
+        );
     });
 
     it('measures a set in items, not characters', () => {
         expect(
-            messageOf(field('permissions', z.set(z.string()).min(2)), {
-                permissions: new Set(['a'])
+            messageOf(field('sort', z.set(z.string()).min(2)), {
+                sort: new Set(['a'])
             })
-        ).toBe(render('too-small-items', { attribute: copy.attributes.permissions, minimum: '2' }));
+        ).toBe(render('too-small-items', { attribute: copy.attributes.sort, minimum: '2' }));
     });
 });
 
@@ -203,23 +202,23 @@ describe('formats worth their own sentence', () => {
         ['date', z.iso.date(), 'not-a-date'],
         ['time', z.iso.time(), 'not-a-time']
     ])('answers the %s sentence', (format, schema, value) => {
-        expect(messageOf(field('value', schema), { value })).toBe(
-            render(`format-${format}`, { attribute: copy.attributes.value })
+        expect(messageOf(field('sort', schema), { sort: value })).toBe(
+            render(`format-${format}`, { attribute: copy.attributes.sort })
         );
     });
 
     /** An unnamed format — a bare regex — falls to the generic sentence, never to a missing key. */
     it('answers the generic format sentence for an unnamed format', () => {
-        expect(messageOf(field('code', z.string().regex(/^\d+$/)), { code: 'abc' })).toBe(
-            render('invalid-format', { attribute: copy.attributes.code })
+        expect(messageOf(field('text', z.string().regex(/^\d+$/)), { text: 'abc' })).toBe(
+            render('invalid-format', { attribute: copy.attributes.text })
         );
     });
 });
 
 describe('the remaining named constraints', () => {
     it('names the divisor a value had to be a multiple of', () => {
-        expect(messageOf(field('value', z.number().multipleOf(5)), { value: 7 })).toBe(
-            render('not-multiple-of', { attribute: copy.attributes.value, divisor: '5' })
+        expect(messageOf(field('sort', z.number().multipleOf(5)), { sort: 7 })).toBe(
+            render('not-multiple-of', { attribute: copy.attributes.sort, divisor: '5' })
         );
     });
 
@@ -244,31 +243,31 @@ describe('nothing falls through to Zod English', () => {
         expect(
             messageOf(
                 field(
-                    'name',
+                    'title',
                     z.string().refine(() => false)
                 ),
-                { name: 'anything' }
+                { title: 'anything' }
             )
-        ).toBe(render('invalid', { attribute: copy.attributes.name }));
+        ).toBe(render('invalid', { attribute: copy.attributes.title }));
     });
 
     it('answers a translated sentence for a union that matched nothing', () => {
-        const schema = field('value', z.union([z.literal('a'), z.literal('b')]));
+        const schema = field('sort', z.union([z.literal('a'), z.literal('b')]));
 
-        expect(messageOf(schema, { value: 'c' })).not.toMatch(/Invalid input/);
+        expect(messageOf(schema, { sort: 'c' })).not.toMatch(/Invalid input/);
     });
 
     it('translates every issue of a multi-error parse', () => {
         const schema = z.object({
-            name: z.string().min(3),
+            title: z.string().min(3),
             page: z.number().max(10),
-            email: z.email()
+            text: z.email()
         });
 
-        expect(messagesOf(schema, { name: 'a', page: 99, email: 'nope' })).toEqual([
-            render('too-small-string', { attribute: copy.attributes.name, minimum: '3' }),
+        expect(messagesOf(schema, { title: 'a', page: 99, text: 'nope' })).toEqual([
+            render('too-small-string', { attribute: copy.attributes.title, minimum: '3' }),
             render('too-big-number', { attribute: copy.attributes.page, maximum: '10' }),
-            render('format-email', { attribute: copy.attributes.email })
+            render('format-email', { attribute: copy.attributes.text })
         ]);
     });
 });

@@ -619,6 +619,7 @@ describe('logoutEverywhere', () => {
 
         await accountService.logoutEverywhere(String(user._id), testCallerContext);
 
+        expect(analyticsSpy).toHaveBeenCalledTimes(1);
         expect(analyticsSpy).toHaveBeenCalledWith(
             expect.objectContaining({
                 event: accountAnalyticsEvents.USER_LOGGED_OUT,

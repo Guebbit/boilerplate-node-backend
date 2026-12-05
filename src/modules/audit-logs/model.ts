@@ -78,8 +78,9 @@ export const auditLogSchema = new Schema<AuditLogDocument, AuditLogModel>(
             required: true
         },
         /**
-         * The api-key's public prefix when a credential acted, so a stored row can say "done with a
-         * key" as well as the log line. Optional: a person acting directly has none.
+         * The api-key's public prefix when a credential acted, or, on a refusal, the key that was
+         * presented (only when its secret was right), so a stored row can say "done with a key" as
+         * well as the log line. Optional: a person acting directly has none.
          */
         actorCredentialId: {
             type: String
@@ -171,7 +172,7 @@ export const auditLogSchema = new Schema<AuditLogDocument, AuditLogModel>(
 );
 
 /**
- * Indexes matching the four filtered ways the endpoints are queried. All four are compound with
+ * Indexes matching the five filtered ways the endpoints are queried. All five are compound with
  * `timestamp: -1` because every query sorts newest-first — a plain `{ actorUserId: 1 }` index
  * would find the matching entries and then sort them in memory, which is the shape that falls
  * over first as the collection grows.
@@ -195,6 +196,14 @@ auditLogSchema.index({ targetId: 1, timestamp: -1 });
 
 // "Who looked at this person's data" — `GET /audit`'s `subject` filter and the account export.
 auditLogSchema.index({ subjectId: 1, timestamp: -1 });
+
+/**
+ * "What this key did" — `GET /audit`'s `credential` filter.
+ * Carries `_id` because the search sorts on `{ timestamp: -1, _id: -1 }` (`AUDIT_SORT`): with it
+ * a page is read in index order, with no in-memory sort of a busy key's whole retention window.
+ * The four indexes above lack it and still sort; they are not rebuilt here.
+ */
+auditLogSchema.index({ actorCredentialId: 1, timestamp: -1, _id: -1 });
 
 /**
  * TTL index — Mongo deletes entries older than the retention window on its own.

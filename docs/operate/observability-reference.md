@@ -160,7 +160,7 @@ Repo file: [`docker/observability/otel-collector.config.yaml`](https://github.co
 - **View traces:** [Grafana](./grafana.md) → Explore → [Tempo](./tempo.md) → query `service.name="api"`. See [TraceQL](https://grafana.com/docs/tempo/latest/traceql/) for advanced queries.
 - **Query metrics:** Grafana Explore ([Prometheus](./prometheus.md)) or `http://localhost:9090` with `up{job="api"}`. See [PromQL basics](https://prometheus.io/docs/prometheus/latest/querying/basics/) for query syntax.
 - **Filter logs:** Grafana Explore ([Loki](./loki.md)) with `{job="docker"} |= "error"`. See [LogQL](https://grafana.com/docs/loki/latest/query/) for query syntax.
-- **Create alerts:** add/modify rules in [`prometheus.alert-rules.yaml`](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docker/observability/prometheus.alert-rules.yaml), then reload/restart [Prometheus](./prometheus.md) and verify in Alertmanager UI (`http://localhost:9093`).
+- **Create alerts:** add/modify rules in [`prometheus.alert-rules.root.yaml`](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docker/observability/prometheus.alert-rules.root.yaml) or in a module's own `alerts.yaml`, run `npm run regenerate`, then reload/restart [Prometheus](./prometheus.md) and verify in Alertmanager UI (`http://localhost:9093`).
 
 ## FAQ / troubleshooting
 

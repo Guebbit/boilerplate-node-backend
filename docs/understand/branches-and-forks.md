@@ -30,7 +30,7 @@ flowchart LR
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `boilerplate-node-backend`      | The framework only: kernel, infrastructure, app, and the `notes` module. No feature module, login included.                     |
 | `boilerplate-node-backend-core` | The empty tier plus ten modules: site, access, account, users, api-keys, antibot, locales, webhooks, audit-logs, observability. |
-| `<name>-backend`                | Core plus everything else: the shop, tasks, notifications, analytics, the Zammad help desk. It keeps today's history.           |
+| `<name>-backend`                | Core plus everything else: the shop, tasks, notifications, the Zammad help desk. It keeps today's history.                      |
 
 The shop's name, `<name>`, is not chosen yet. The frontend follows the same pattern: `boilerplate-vue-frontend`,
 `boilerplate-vue-frontend-core` and `<name>-frontend`.

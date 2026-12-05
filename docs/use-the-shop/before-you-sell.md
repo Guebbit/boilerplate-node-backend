@@ -14,6 +14,8 @@ The shipped Terms and Privacy pages carry **no legal wording**. Each opens with 
 text is missing and a checklist of the sections the real text must cover. The real text goes in
 every language you sell in, and the terms version is raised in the same release. Ask your developer;
 the steps are in the frontend's install guide.
+
+[Legal text needed: what this page says about the Privacy statements the shop ships, and how they differ from the Terms. Provided by the user.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
 :::
 
 This page is for someone opening a real shop on top of the demo. It lists what the software cannot

@@ -86,6 +86,11 @@ export default {
      */
     imageTargets: { users: { writeback: userRepository.writebackImage } },
     staffReadPurposes: { [usersAuditActions.ADMIN_USER_VIEWED]: 'handling your account' },
+    /**
+     * Live accounts: not soft-deleted. Deactivated and unverified ones count; one whose owner
+     * scheduled its deletion does not, since that stamps `deletedAt`. A bare total, no one's data.
+     */
+    figures: { total: () => userRepository.count({ deletedAt: null }) },
     personalData: [
         /**
          * `null` when the subject's own row is gone — `account`'s assembly answers 404 for

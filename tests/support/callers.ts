@@ -1,8 +1,8 @@
 /**
  * The callers a test acts as, by ROLE rather than by flag.
  *
- * By ROLE, because that is what the model decides from and what a reader needs to see. A warehouse
- * operator and a support agent differ in every rule that matters and in no flag at all, so a test
+ * By ROLE, because that is what the model decides from and what a reader needs to see. A manager
+ * and a support agent differ in every rule that matters and in no flag at all, so a test
  * naming the flag proves nothing about the rule that separates them.
  *
  * Each factory returns a full `AuthContext` because that is what services take — the identity
@@ -33,7 +33,7 @@ const identity = (id: string) => ({
 /**
  * Someone acting in the shop, as the named persona.
  *
- * @param role - a staff role (`manager`, `warehouse`, `support`, `editor`, `moderator`, `admin`)
+ * @param role - a staff role (`manager`, `support`, `editor`, `moderator`, `admin`, or one a module declares)
  * or an audience (`customer`, `unverified`), which holds no stored role at all. Every persona but
  * `unverified` has a proven address, so a staff member is also a customer.
  */
@@ -54,9 +54,6 @@ export const asAdmin = (id = 'test-admin'): AuthContext => asRole('admin', id);
 
 /** Runs the shop: catalogue, orders, locales. Reads stock without moving it. */
 export const asManager = (id = 'test-manager'): AuthContext => asRole('manager', id);
-
-/** Moves stock and advances consignments. Cannot change a price. */
-export const asWarehouse = (id = 'test-warehouse'): AuthContext => asRole('warehouse', id);
 
 /** Handles messages and accounts. May update an account, never erase one. */
 export const asSupport = (id = 'test-support'): AuthContext => asRole('support', id);

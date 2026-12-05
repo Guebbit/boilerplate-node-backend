@@ -16,7 +16,7 @@ import {
     type ResponseReject
 } from './response';
 import { rejectDatabaseError } from './errors';
-import { malformedIdIssues } from './ids';
+import { malformedIdIssues, withStoredIds } from './ids';
 
 /**
  * The operation name printed in a stack trace, an audit/log line and the generated
@@ -116,7 +116,8 @@ export const catchAs =
  * @param schema - the generated Zod schema for this operation's body
  * @param body - `request.body`
  * @param response - the express response, used only on failure
- * @returns the parsed body, or `undefined` when 422 has already been sent
+ * @returns the parsed body, or `undefined` when 422 has already been sent; an id in it comes back
+ *   in its stored, lower-case spelling
  */
 export const parseBody = <TSchema extends ZodType>(
     schema: TSchema,
@@ -128,7 +129,8 @@ export const parseBody = <TSchema extends ZodType>(
     const flagged = new Set(refusals.map((item) => String(item.details?.field)));
     const malformedIds = malformedIdIssues(schema, body, flagged);
 
-    if (parseResult.success && malformedIds.length === 0) return parseResult.data;
+    if (parseResult.success && malformedIds.length === 0)
+        return withStoredIds(schema, parseResult.data);
 
     rejectResponse(response, 422, [...refusals, ...malformedIds]);
     return undefined;

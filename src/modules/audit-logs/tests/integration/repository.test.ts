@@ -42,11 +42,14 @@ const makeEntry = (overrides: Partial<AuditEntry> = {}): Partial<AuditLogDocumen
  */
 /**
  * The repository exposes the BASE `search` — the same three arguments every other collection
- * takes. `since` and the sort are policy the service applies, so they are passed explicitly here
+ * takes. `since`, `until` and the sort are policy the service applies, so they are passed explicitly here
  * rather than assumed.
  */
-const search = (filters: Parameters<typeof auditLogRepository.search>[0] = {}, since?: Date) =>
-    auditLogRepository.search(filters, auditLogRepository.sinceScope(since), AUDIT_SORT);
+const search = (
+    filters: Parameters<typeof auditLogRepository.search>[0] = {},
+    since?: Date,
+    until?: Date
+) => auditLogRepository.search(filters, auditLogRepository.windowScope(since, until), AUDIT_SORT);
 
 describe('auditLogRepository', () => {
     describe('create', () => {
@@ -146,6 +149,92 @@ describe('auditLogRepository', () => {
             expect(items[0].action).toBe(coreAuditActions.SECURITY_FORBIDDEN);
         });
 
+        describe('an id typed in capitals', () => {
+            const ID = '65dc8a99604c307b702b5ccc';
+            const CAPITALS = ID.toUpperCase();
+
+            beforeEach(async () => {
+                // Written from stored ids, as every writer does.
+                await auditLogRepository.create(
+                    makeEntry({
+                        actorUserId: ID,
+                        targetType: 'user',
+                        targetId: ID,
+                        subjectId: ID,
+                        timestamp: new Date('2026-08-07T10:00:00.000Z')
+                    })
+                );
+            });
+
+            it.each(['actor', 'target', 'subject'] as const)(
+                'finds the row through `%s`, also with spaces around it',
+                async (filter) => {
+                    expect(CAPITALS).not.toBe(ID);
+                    // The control: the stored spelling finds the row, so a miss below is the case.
+                    const control = await search({ [filter]: ID });
+                    expect(control.meta.totalItems).toBe(1);
+
+                    const typed = await search({ [filter]: CAPITALS });
+                    const spaced = await search({ [filter]: `  ${CAPITALS} ` });
+
+                    expect(typed.meta.totalItems).toBe(1);
+                    expect(spaced.meta.totalItems).toBe(1);
+                }
+            );
+
+            it('does not lower-case text that is not an id: the page and the count keep its case', async () => {
+                const own = await search({ target: 'target-9' });
+                const other = await search({ target: 'Target-9' });
+
+                expect(own.meta.totalItems).toBe(1);
+                expect(other.meta.totalItems).toBe(0);
+                expect(other.items).toEqual([]);
+            });
+        });
+
+        describe('credential', () => {
+            beforeEach(async () => {
+                await auditLogRepository.create(
+                    makeEntry({
+                        actorCredentialId: 'sk_a1b2c3d4',
+                        action: coreAuditActions.SECURITY_FORBIDDEN,
+                        timestamp: new Date('2026-08-04T10:00:00.000Z')
+                    })
+                );
+                await auditLogRepository.create(
+                    makeEntry({
+                        actorCredentialId: 'sk_a1b2c3d4',
+                        action: coreAuditActions.SECURITY_RATE_LIMIT_HIT,
+                        timestamp: new Date('2026-08-05T10:00:00.000Z')
+                    })
+                );
+                // One character longer: a prefix match on `sk_a1b2c3d4` would wrongly take it.
+                await auditLogRepository.create(
+                    makeEntry({
+                        actorCredentialId: 'sk_a1b2c3d45',
+                        timestamp: new Date('2026-08-06T10:00:00.000Z')
+                    })
+                );
+            });
+
+            it('matches the key verbatim, never by prefix, and never a row without one', async () => {
+                const { items, meta } = await search({ credential: 'sk_a1b2c3d4' });
+
+                expect(meta.totalItems).toBe(2);
+                expect(items.every((item) => item.actorCredentialId === 'sk_a1b2c3d4')).toBe(true);
+            });
+
+            it('combines with another filter', async () => {
+                const { items, meta } = await search({
+                    credential: 'sk_a1b2c3d4',
+                    action: coreAuditActions.SECURITY_RATE_LIMIT_HIT
+                });
+
+                expect(meta.totalItems).toBe(1);
+                expect(items[0]?.action).toBe(coreAuditActions.SECURITY_RATE_LIMIT_HIT);
+            });
+        });
+
         it('applies `since` as an exclusive lower bound on timestamp', async () => {
             /**
              * Exactly the second entry's own timestamp — it must be excluded, matching the `>`
@@ -166,6 +255,48 @@ describe('auditLogRepository', () => {
             const { meta } = await search({}, new Date('2026-07-01T00:00:00.000Z'));
 
             expect(meta.totalItems).toBe(3);
+        });
+
+        it('applies `until` as an inclusive upper bound on timestamp', async () => {
+            // Exactly the second entry's own timestamp: `$lte` keeps it, `$lt` would lose it.
+            const { items, meta } = await search(
+                {},
+                undefined,
+                new Date('2026-08-02T10:00:00.000Z')
+            );
+
+            expect(meta.totalItems).toBe(2);
+            expect(items.map((item) => item.action)).toContain(
+                coreAuditActions.SECURITY_RATE_LIMIT_HIT
+            );
+        });
+
+        it('leaves out the row one millisecond after `until`', async () => {
+            const { meta } = await search({}, undefined, new Date('2026-08-02T09:59:59.999Z'));
+
+            expect(meta.totalItems).toBe(1);
+        });
+
+        it('keeps only the middle row when `since` and `until` meet on both of its sides', async () => {
+            const { items, meta } = await search(
+                {},
+                new Date('2026-08-01T10:00:00.000Z'),
+                new Date('2026-08-02T10:00:00.000Z')
+            );
+
+            expect(meta.totalItems).toBe(1);
+            expect(items[0].action).toBe(coreAuditActions.SECURITY_RATE_LIMIT_HIT);
+        });
+
+        it('reads every row once across two windows that meet at T', async () => {
+            const meeting = new Date('2026-08-02T10:00:00.000Z');
+
+            const older = await search({}, undefined, meeting);
+            const newer = await search({}, meeting);
+
+            const seen = [...older.items, ...newer.items].map((item) => item.timestamp);
+            expect(seen).toHaveLength(3);
+            expect(new Set(seen).size).toBe(3);
         });
 
         it('combines filters rather than replacing them', async () => {
@@ -454,6 +585,102 @@ describe('the rows that name a person', () => {
             'targetType',
             'timestamp'
         ]);
+    });
+
+    it('pages the same consultations: one page, the total, newest first, the oldest on the last page', async () => {
+        for (const [targetId, days] of [
+            ['a', 1],
+            ['b', 2],
+            ['c', 3]
+        ] as const)
+            await auditLogRepository.create(read({ targetId, timestamp: daysAgo(days) }));
+        await auditLogRepository.create(read({ targetId: 'out', timestamp: daysAgo(200) }));
+        await auditLogRepository.create(read({ subjectId: 'luisa', targetId: 'other-person' }));
+
+        const first = await auditLogRepository.consultationsPage(
+            'mario',
+            ['security.forbidden'],
+            daysAgo(180),
+            { page: 1, pageSize: 2 }
+        );
+        const last = await auditLogRepository.consultationsPage(
+            'mario',
+            ['security.forbidden'],
+            daysAgo(180),
+            { page: 2, pageSize: 2 }
+        );
+
+        expect(first.rows.map((row) => row.targetId)).toEqual(['a', 'b']);
+        expect(first.meta).toEqual({ page: 1, pageSize: 2, totalItems: 3, totalPages: 2 });
+        expect(last.rows.map((row) => row.targetId)).toEqual(['c']);
+        expect(Object.keys(first.rows[0] ?? {}).toSorted()).toEqual([
+            'action',
+            'targetId',
+            'targetType',
+            'timestamp'
+        ]);
+    });
+
+    it('keeps an equal timestamp in one stable order across pages', async () => {
+        const same = daysAgo(1);
+        for (const targetId of ['t1', 't2', 't3'])
+            await auditLogRepository.create(read({ targetId, timestamp: same }));
+
+        const seen: string[] = [];
+        for (const page of [1, 2, 3]) {
+            const answer = await auditLogRepository.consultationsPage(
+                'mario',
+                ['security.forbidden'],
+                daysAgo(180),
+                { page, pageSize: 1 }
+            );
+            seen.push(...answer.rows.map((row) => row.targetId));
+        }
+
+        expect(seen.toSorted()).toEqual(['t1', 't2', 't3']);
+    });
+});
+
+describe('auditLogService.listConsultationsOf', () => {
+    beforeAll(() => {
+        setStaffReadPurposes({ [coreAuditActions.SECURITY_FORBIDDEN]: 'handling a refusal' });
+    });
+
+    afterAll(() => {
+        setStaffReadPurposes({});
+    });
+
+    it('answers the window, a purpose per entry and the page meta, never an actor', async () => {
+        await auditLogRepository.create({
+            ...makeEntry({ actorUserId: 'staff-1', timestamp: new Date() }),
+            action: coreAuditActions.SECURITY_FORBIDDEN,
+            targetType: 'session',
+            targetId: 's-7',
+            subjectId: 'mario'
+        });
+
+        const answer = await auditLogService.listConsultationsOf('mario', {});
+
+        expect(answer).toEqual({
+            windowDays: auditLogsConfig().NODE_AUDIT_RETENTION_DAYS,
+            items: [
+                {
+                    timestamp: expect.any(String) as string,
+                    targetType: 'session',
+                    targetId: 's-7',
+                    purpose: 'handling a refusal'
+                }
+            ],
+            meta: expect.objectContaining({ page: 1, totalItems: 1 }) as unknown
+        });
+        expect(JSON.stringify(answer)).not.toContain('staff-1');
+    });
+
+    it('answers an empty page, with its window, for a person nobody looked up', async () => {
+        const answer = await auditLogService.listConsultationsOf('nobody', {});
+
+        expect(answer.items).toEqual([]);
+        expect(answer.meta.totalItems).toBe(0);
     });
 });
 

@@ -7,8 +7,16 @@
 #                 address AS HASHED: lowercased, without the port. The mask itself is code in each
 #                 backend; these rows are what pins it.
 # kind `traceUrl`: a request target as a span would record it; `expect` is the target a span may carry.
-#                 A listed secret's value becomes `REDACTED` (no brackets: the OTel `url.query` marker); an email or IP address in the value of
-#                 ANY other parameter becomes its digest (`{hash:X}`, as in kind `message`).
+#                 A listed secret's value becomes `REDACTED` (no brackets: the OTel `url.query` marker). So does the
+#                 value of a parameter whose name is in `sensitiveFields` or holds a `sensitiveKeyFragments` entry.
+#                 An email or IP address in the value of ANY other parameter becomes its digest (`{hash:X}`, as in
+#                 kind `message`).
+#
+# A credential's SHAPE is hidden in kinds `message` and `traceUrl`, wherever it sits (a path, a name, a
+# value, a sentence): `sk_` + 8 characters + `_` + 43 or more of `[A-Za-z0-9_-]` (an API key), or `ses_` +
+# 43 or more of them (a session id). The secret part becomes the marker; the prefix stays, so the public
+# name of a key is still readable. `[REDACTED]` in a message, `REDACTED` in a traceUrl. No word boundary:
+# a shape glued to other text is hidden too. Shorter text is left alone.
 cases:
     - name: a plain password key is redacted
       kind: key
@@ -202,3 +210,71 @@ cases:
       kind: traceUrl
       input: '/orders?from=203.0.113.9'
       expect: '/orders?from={hash:203.0.113.9}'
+    - name: an API key in a message loses its secret and keeps its public name
+      kind: message
+      input: 'key sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA refused'
+      expect: 'key sk_a1b2c3d4_[REDACTED] refused'
+    - name: a session id in a message loses its secret
+      kind: message
+      input: 'session ses_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA expired'
+      expect: 'session ses_[REDACTED] expired'
+    - name: two credentials in one message are both hidden
+      kind: message
+      input: 'sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA and ses_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+      expect: 'sk_a1b2c3d4_[REDACTED] and ses_[REDACTED]'
+    - name: a secret one character short of a key's is left alone
+      kind: message
+      input: 'sk_a1b2c3d4_BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB'
+      expect: 'sk_a1b2c3d4_BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB'
+    - name: a key's public name alone is left alone
+      kind: message
+      input: 'revoke sk_a1b2c3d4 now'
+      expect: 'revoke sk_a1b2c3d4 now'
+    - name: a provider's short key is left alone
+      kind: message
+      input: 'sk_test_abc123'
+      expect: 'sk_test_abc123'
+    - name: a word ending in ses_ before a UUID is left alone
+      kind: message
+      input: 'addresses_123e4567-e89b-12d3-a456-426614174000'
+      expect: 'addresses_123e4567-e89b-12d3-a456-426614174000'
+    - name: a key under a sensitive parameter name is hidden whole
+      kind: traceUrl
+      input: '/orders?api_key=sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+      expect: '/orders?api_key=REDACTED'
+    - name: an access token and a token in the query are hidden
+      kind: traceUrl
+      input: '/orders?access_token=x&token=y'
+      expect: '/orders?access_token=REDACTED&token=REDACTED'
+    - name: a kebab-case sensitive name is hidden like its camelCase spelling
+      kind: traceUrl
+      input: '/orders?x-api-key=x'
+      expect: '/orders?x-api-key=REDACTED'
+    - name: a key under a parameter nobody listed loses its secret
+      kind: traceUrl
+      input: '/orders?ref=sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+      expect: '/orders?ref=sk_a1b2c3d4_REDACTED'
+    - name: a key used as the parameter name loses its secret
+      kind: traceUrl
+      input: '/orders?sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+      expect: '/orders?sk_a1b2c3d4_REDACTED'
+    - name: a key used as the parameter name keeps its value position
+      kind: traceUrl
+      input: '/orders?sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=1'
+      expect: '/orders?sk_a1b2c3d4_REDACTED=1'
+    - name: a key in the path is hidden
+      kind: traceUrl
+      input: '/users/sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+      expect: '/users/sk_a1b2c3d4_REDACTED'
+    - name: a key in the path is hidden and the query stays
+      kind: traceUrl
+      input: '/users/sk_a1b2c3d4_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA?page=2'
+      expect: '/users/sk_a1b2c3d4_REDACTED?page=2'
+    - name: a session id in the path is hidden
+      kind: traceUrl
+      input: '/sessions/ses_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+      expect: '/sessions/ses_REDACTED'
+    - name: a parameter with an ordinary name is left alone
+      kind: traceUrl
+      input: '/products?tag=x'
+      expect: '/products?tag=x'

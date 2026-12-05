@@ -289,13 +289,24 @@ describe('API-key use counts as activity', () => {
         const user = await createUser({ email: 'throttle@reaper.test', username: 'throttle' });
         const first = new Date('2026-01-01T10:00:00Z');
 
-        await userService.touchApiKeyUse(user.id, first);
-        await userService.touchApiKeyUse(user.id, new Date('2026-01-01T20:00:00Z'));
+        await userService.touchApiKeyUse(user.id, undefined, first);
+        await userService.touchApiKeyUse(user.id, undefined, new Date('2026-01-01T20:00:00Z'));
         const afterTwo = await userModel.findById(user.id).lean().exec();
-        await userService.touchApiKeyUse(user.id, new Date('2026-01-02T11:00:00Z'));
+        await userService.touchApiKeyUse(user.id, undefined, new Date('2026-01-02T11:00:00Z'));
         const afterDay = await userModel.findById(user.id).lean().exec();
 
         expect(afterTwo?.lastApiKeyUseAt).toEqual(first);
         expect(afterDay?.lastApiKeyUseAt).toEqual(new Date('2026-01-02T11:00:00Z'));
+    });
+
+    it('skips the write when the stamp it was handed is inside the day', async () => {
+        const user = await createUser({ email: 'handed@reaper.test', username: 'handed' });
+        const handed = new Date('2026-01-01T10:00:00Z');
+
+        // The stored stamp is absent: only the handed one can have kept the query away.
+        await userService.touchApiKeyUse(user.id, handed, new Date('2026-01-01T20:00:00Z'));
+        const stored = await userModel.findById(user.id).lean().exec();
+
+        expect(stored?.lastApiKeyUseAt).toBeUndefined();
     });
 });

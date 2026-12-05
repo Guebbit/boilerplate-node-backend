@@ -126,7 +126,7 @@ same route. Which brings the actual finding:
     code keys on the address is a documented defence that does not exist.
 
 - **A charged budget that declares `escalation`.** `chargeBudget` ignores it
-  (`chargedStoreOf` reads only namespace, `onStoreError` and window), so the escalation is silently
+  (`chargedStoreOf` reads only namespace and window), so the escalation is silently
   lost.
 
 ### 4 — classify

@@ -11,10 +11,7 @@
  * optional, because `getCacheValue` resolves `undefined` on any failure and the request is
  * treated as a cache miss.
  */
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import request from 'supertest';
-import { createApp } from '../../src/app';
+import type request from 'supertest';
 import { cookieValue, setCookie } from './cookies';
 import { freezeDate, advanceDate } from './clock';
 import { reauthWindowSeconds } from '@kernel/config';
@@ -22,24 +19,9 @@ import { createUser, createAdminUser, PLAIN_PASSWORD } from '@modules/users/test
 import { armStaffAuthenticator, withLoginCode } from './authenticator';
 import type { UserDocument } from '@modules/users';
 
-/** The one instance every test in this process shares — see this file's own docblock. */
-const { app } = createApp();
+import { api } from './api';
 
-/** A fresh supertest agent against the app, for one request. */
-export const api = () => request(app);
-
-/**
- * The same app on a real listening socket, for a test that must keep a response open (a live
- * stream) and read it from a plain `node:http` client. The caller closes it, with
- * `closeAllConnections()` first if streams are still held.
- */
-export const listen = (): Promise<{ server: Server; port: number }> =>
-    new Promise((resolve) => {
-        // Port 0: the OS picks a free one.
-        const server = createServer(app).listen(0, () => {
-            resolve({ server, port: (server.address() as AddressInfo).port });
-        });
-    });
+export { api, listen } from './api';
 
 /** What every `authenticateAs*` helper resolves to — the account and its bearer token. */
 interface AuthenticatedTestUser {
@@ -72,9 +54,8 @@ export const authenticateAs = async (
 };
 
 /**
- * Creates a user seeded with an arbitrary TENANT role name — `manager`, `warehouse`, `support`,
- * `editor`, `moderator`, `customer` — and logs it in the same way
- * {@link authenticateAs} does. Separate from it rather than a third accepted value there: those
+ * Creates a user seeded with an arbitrary TENANT role name (`manager`, `support`, …) — and logs it in the same
+ * way {@link authenticateAs} does. Separate from it rather than a third accepted value there: those
  * two are the two accounts most tests reach for by NAME, while this one exists for the contract
  * sweep that has to drive every preset role through the HTTP surface — granted through
  * `createUser`'s own `role` parameter, which writes the membership `rolesOf` actually reads.

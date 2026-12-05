@@ -16,9 +16,13 @@ import { setCookie } from '@tests/cookies';
 import { createAdminUser, createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 import { connection } from '@infrastructure/runtime/database';
 import { leaseModel } from '@infrastructure/persistence/lease';
+import { outboxEventModel } from '@kernel/outbox';
 import { currentEnvironment } from '@infrastructure/config/store';
 import { eventually } from '@tests/eventually';
-import { isDeployed } from '@tests/paths';
+import { auditLogService } from '@modules/audit-logs';
+import { resolveFigures } from '@kernel/registry';
+import { enabledModules } from '../../../../modules';
+import { setFigures } from '../../services/figures';
 
 setupTestDb();
 
@@ -147,6 +151,31 @@ describe('GET /observability/health', () => {
         expect(job.lastSuccessAt).toBe(lastSuccessAt.toISOString());
         expect(job.lastError).toBe('temporary outage');
     });
+
+    it('counts the outbox rows still waiting and the rows parked, through `outbox`', async () => {
+        /**
+         * A pending and a dead row, written the way the relay leaves them: a hard-coded
+         * `{ pending: 0, dead: 0 }` would pass the empty-collection cases, and only two different
+         * numbers tell a swapped pair of counts from a right one.
+         */
+        const row = {
+            name: 'note.published',
+            payload: {},
+            aggregateId: 'agg-1',
+            // An hour ahead: a relay that runs meanwhile can never pick the pending row up.
+            nextAttemptAt: new Date(Date.now() + 60 * 60 * 1000)
+        };
+        await outboxEventModel.create([
+            { ...row, status: 'pending' },
+            { ...row, status: 'dead', lastError: 'consumer down' },
+            { ...row, status: 'dead', lastError: 'consumer down' }
+        ]);
+
+        const { bearer } = await authenticateAs('admin');
+        const response = await api().get('/observability/health').set('Authorization', bearer);
+
+        expect(response.body.outbox).toEqual({ pending: 1, dead: 2 });
+    });
 });
 
 describe('GET /observability/metrics/overview', () => {
@@ -175,14 +204,57 @@ describe('GET /observability/metrics/overview', () => {
 
         expect(typeof response.body.http.totalRequests).toBe('number');
         /**
-         * `auth.*` and `business.*` are the rows read out of counters `account`, `cart` and
-         * `orders` own. In this suite nothing has checked out, so `checkoutSuccess` is a zero the
-         * overview REPORTS rather than a key it omits — the difference between a dashboard that
-         * survives a deleted module and one that 500s on it.
+         * `auth.*` is read out of counters `account` owns, by name. This suite has signed in, so
+         * `loginSuccess` is a real count, not the zero an unread counter would give.
          */
         expect(response.body.auth.loginSuccess).toBeGreaterThan(0);
-        // With no shop module the `business` block is left out, since nothing registered its counters.
-        expect(response.body.business?.checkoutSuccess).toBe(isDeployed('cart') ? 0 : undefined);
+    });
+
+    describe('the totals other modules add', () => {
+        /** Every module in this build declares its own, so the answer is whatever they declare. */
+        const declared = Object.keys(resolveFigures(enabledModules));
+
+        afterEach(() => setFigures(resolveFigures(enabledModules)));
+
+        it('answers each declared figure, in order, and no `business` block', async () => {
+            const { bearer } = await authenticateAs('admin');
+
+            const response = await api()
+                .get('/observability/metrics/overview')
+                .set('Authorization', bearer);
+
+            expect(response.status).toBe(200);
+            expect(response.body).not.toHaveProperty('business');
+            // No module adds a total: the member is absent, never `[]`.
+            const answered = response.body.figures as { key: string; value?: number }[] | undefined;
+            expect(answered?.map(({ key }) => key)).toEqual(
+                declared.length > 0 ? declared : undefined
+            );
+            for (const figure of answered ?? []) expect(typeof figure.value).toBe('number');
+        });
+
+        it('answers a figure that cannot be read as its key alone, and keeps answering', async () => {
+            setFigures(
+                resolveFigures([
+                    {
+                        name: 'broken',
+                        figures: {
+                            total: () => Promise.reject(new Error('mongod killed the query'))
+                        },
+                        personalData: 'none'
+                    }
+                ])
+            );
+            const { bearer } = await authenticateAs('admin');
+
+            const response = await api()
+                .get('/observability/metrics/overview')
+                .set('Authorization', bearer);
+
+            expect(response.status).toBe(200);
+            expect(response.body.figures).toEqual([{ key: 'broken.total' }]);
+            expect(typeof response.body.http.totalRequests).toBe('number');
+        });
     });
 });
 
@@ -241,6 +313,49 @@ describe('GET /observability/audit', () => {
 
         const response = await api()
             .get('/observability/audit?since=yesterday')
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(422);
+    });
+
+    it('narrows to the older incident when `until` is given', async () => {
+        const { bearer } = await authenticateAs('admin');
+        const incident = {
+            actorUserId: 'user-1',
+            actorRole: 'user' as const,
+            actorScope: 'tenant' as const,
+            action: 'security.forbidden' as const,
+            outcome: 'failure' as const,
+            level: 'warn' as const
+        };
+        // Instants from now, never fixed dates: the TTL index drops a row older than the retention.
+        const hour = 60 * 60 * 1000;
+        const older = new Date(Date.now() - 3 * hour);
+        const until = new Date(Date.now() - 2 * hour);
+        auditLogService.record({ ...incident, timestamp: older });
+        auditLogService.record({ ...incident, timestamp: new Date(Date.now() - hour) });
+        // The sink is fire-and-forget: wait until both rows are readable before narrowing.
+        await eventually(() =>
+            api()
+                .get('/observability/audit?action=security.forbidden')
+                .set('Authorization', bearer)
+                .then((response) => response.body?.items?.length >= 2)
+        );
+
+        const response = await api()
+            .get(`/observability/audit?action=security.forbidden&until=${until.toISOString()}`)
+            .set('Authorization', bearer);
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toHaveLength(1);
+        expect(response.body.items[0].timestamp).toBe(older.toISOString());
+    });
+
+    it('422s an unparseable `until`', async () => {
+        const { bearer } = await authenticateAs('admin');
+
+        const response = await api()
+            .get('/observability/audit?until=yesterday')
             .set('Authorization', bearer);
 
         expect(response.status).toBe(422);

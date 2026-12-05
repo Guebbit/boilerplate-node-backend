@@ -62,11 +62,11 @@ it decides what to render, never what is allowed, and every request is re-evalua
 This is the CanCan model as [Solidus](https://github.com/solidusio/solidus) uses it, three layers
 and no more:
 
-| Layer              | What it is                                                         | Example                            | Declared in                              |
-| ------------------ | ------------------------------------------------------------------ | ---------------------------------- | ---------------------------------------- |
-| **Rule**           | one `action` on one `subject`, optionally narrowed by conditions   | `display:Order`, `create:Refund`   | the owning module's `authorization.yaml` |
-| **Permission set** | a named bundle of rules, per module                                | `OrderDisplay`, `PaymentRefunding` | the same file, beside its rules          |
-| **Role**           | a list of sets, nothing else: no level, no rank, no inherited bits | `support`, `moderator`             | `shared/rules/authorization-roles.yaml`  |
+| Layer              | What it is                                                         | Example                            | Declared in                                                                              |
+| ------------------ | ------------------------------------------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Rule**           | one `action` on one `subject`, optionally narrowed by conditions   | `display:Order`, `create:Refund`   | the owning module's `authorization.yaml`                                                 |
+| **Permission set** | a named bundle of rules, per module                                | `OrderDisplay`, `PaymentRefunding` | the same file, beside its rules                                                          |
+| **Role**           | a list of sets, nothing else: no level, no rank, no inherited bits | `support`, `moderator`             | `shared/rules/authorization-roles.root.yaml` and the modules' `authorization-roles.yaml` |
 
 A rule's id is `<action>:<subject>` and no two rules share one. A guard asks for an action on a
 subject, `requirePermission('display', 'Order')`; it never names a set or a role, and a route
@@ -91,7 +91,7 @@ the staff door of the inbox.
 **There is no wildcard of any kind.** No `manage`, no `all`. `admin` lists every declared tenant
 set **by name** (bar the ones every signed-in account already gets from its
 [audience](./authorization.md#everyone-is-a-customer-first)), spelled out in `shared/rules/authorization-roles.yaml` like
-every other role, so a set a new module needs is a line added to that file. The conformance suite
+every other role, so a set a new module needs is one line in the module's own `authorization-roles.yaml`. The conformance suite
 refuses a declared rule the list omits. See the file's own header note for why.
 
 **A subject needs a concrete rule for every action a route asks about.** Every action a route can
@@ -112,10 +112,30 @@ unrepresentable rather than discouraged.
 Three supporting rules: ids are stored in credentials, so an action and a subject are **stable**
 (renaming one is a migration); a **module declares its own rules and sets**, so deleting a module
 deletes them; and **roles are data, permissions are code** — a role's sets live in
-`shared/rules/authorization-roles.yaml` alone, the one definition every deployment and the PHP twin share,
+`shared/rules/authorization-roles.yaml` alone (assembled from the root file and each module's own, see [below](#a-module-adds-to-the-roles)), the one definition every deployment and the PHP twin share,
 and a deployment may never invent a rule, because a rule nothing checks grants nothing while looking
 like it grants something. A role's ASSIGNMENT — who holds it, where — is the one thing the database
 stores; see [Where it lives](./authorization.md#where-it-lives).
+
+### A module adds to the roles
+
+The roles file is generated. `shared/rules/authorization-roles.root.yaml` holds the roles that every
+installation has and the sets no module owns; a module's own `authorization-roles.yaml` adds to it,
+and `npm run regenerate` writes the result to `shared/rules/authorization-roles.yaml`: flat lists,
+no inheritance, the same bytes in the PHP twin. A module's file may hold:
+
+| Key         | What it says                                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `roles:`    | A role the module introduces (`after:` names the role it follows in the picker; it is not written out)                                                                                                        |
+| `grants:`   | Sets it adds to an existing role or audience. Only sets the module's own `authorization.yaml` declares; write each list as a block list (`- Name`, one per line), because `demo:remove` edits it line by line |
+| `describe:` | A title and a description for a role or an audience; words only, never a set                                                                                                                                  |
+
+A grant to `admin` reaches `system`, which holds the same list. The build refuses a grant to a role
+nobody declares, a role declared twice, a set granted to one role twice, and a grant to `system`. A
+module that is deleted takes its own grants and its own roles with it. One thing can outlive it: a
+role a module declares may list a set of another module (`shop`'s `warehouse` holds `NoteAuthoring`,
+which `notes` declares). Deleting `notes` by hand leaves that line behind and the boot stops on the
+unknown set; `npm run demo:remove` clears it from the surviving files.
 
 ## Read next
 

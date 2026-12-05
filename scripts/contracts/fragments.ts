@@ -3,14 +3,16 @@
  * Reading a module's own contract fragments off disk — the one door the build steps use, instead of
  * each declaring a throwaway type for the three keys it happens to look at.
  *
- * Two shapes, because there are two kinds of fragment: a module's `openapi.yaml` and its
- * `authorization.yaml`. Both take a root or a file, never a cache: tests feed scratch trees, and a
- * module-keyed cache would answer for the wrong one.
+ * Three shapes, because there are three kinds of fragment: a module's `openapi.yaml`, its
+ * `authorization.yaml` and its `authorization-roles.yaml`. Each reader takes a file (one also takes
+ * a root), never a cache: tests feed scratch trees, and a module-keyed cache would answer for the
+ * wrong one.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { parse as parseYaml } from 'yaml';
+import { parse as parseYaml, parseDocument, type Document } from 'yaml';
+import { z } from 'zod';
 
 /** One entry of a fragment's top-level `tags:`. */
 export interface DeclaredTag {
@@ -97,6 +99,8 @@ export interface AuthorizationSet {
 
 /** An `authorization.yaml`, as far as the build steps look. */
 export interface AuthorizationFragment {
+    /** The verbs this module declares itself (`checkout`, `sweep`); the shared root file keeps the general ones. */
+    actions: string[];
     /** Every rule the file declares. */
     rules: AuthorizationRule[];
     /** Every permission set the file declares. */
@@ -107,11 +111,57 @@ export interface AuthorizationFragment {
  * Read an `authorization.yaml`-shaped file.
  *
  * @param file - the file's path
- * @returns its rules and sets; none when the file is absent, and no sets when it declares none
+ * @returns its actions, rules and sets; none when the file is absent, and none of a kind it does not declare
  */
 export const readAuthorizationFragment = (file: string): AuthorizationFragment => {
-    if (!existsSync(file)) return { rules: [], sets: [] };
+    if (!existsSync(file)) return { actions: [], rules: [], sets: [] };
     // `yaml`'s YAML 1.2 loader; the `as` narrows its `any` to the shape every fragment has.
     const parsed = parseYaml(readFileSync(file, 'utf8')) as Partial<AuthorizationFragment>;
-    return { rules: parsed.rules ?? [], sets: parsed.sets ?? [] };
+    return { actions: parsed.actions ?? [], rules: parsed.rules ?? [], sets: parsed.sets ?? [] };
+};
+
+/** A role a module declares: the root file's role shape, plus the role it follows in the picker. */
+const roleDeclarationSchema = z.strictObject({
+    name: z.string().min(1),
+    scope: z.enum(['tenant', 'platform']),
+    title: z.string(),
+    description: z.string(),
+    assignable: z.boolean().optional(),
+    sets: z.array(z.string()),
+    after: z.string().min(1)
+});
+
+/**
+ * An `authorization-roles.yaml`. Strict, and `describe:` takes words only: a module can never
+ * hand out a set through the one door that is meant to carry a title.
+ */
+const authorizationRolesFragmentSchema = z.strictObject({
+    roles: z.array(roleDeclarationSchema).default([]),
+    grants: z.record(z.string(), z.array(z.string())).default({}),
+    describe: z
+        .record(z.string(), z.strictObject({ title: z.string(), description: z.string() }))
+        .default({})
+});
+
+/** What a module's `authorization-roles.yaml` declares, once it passed the schema. */
+export type AuthorizationRolesFragment = z.output<typeof authorizationRolesFragmentSchema>;
+
+/**
+ * Read a module's `authorization-roles.yaml` twice: as data to check, and as a document whose
+ * nodes (comments included) the roles bundle moves into the root file.
+ *
+ * @param file - the file's path
+ * @returns the validated data and the document it came from
+ * @throws {Error} naming the file when the YAML or its shape is wrong
+ */
+export const readAuthorizationRolesFragment = (
+    file: string
+): { data: AuthorizationRolesFragment; document: Document.Parsed } => {
+    const document = parseDocument(readFileSync(file, 'utf8'));
+    if (document.errors.length > 0)
+        throw new Error(`[authorization-roles] ${file}: ${document.errors[0].message}`);
+    const result = authorizationRolesFragmentSchema.safeParse(document.toJS());
+    if (!result.success)
+        throw new Error(`[authorization-roles] ${file}:\n${z.prettifyError(result.error)}`);
+    return { data: result.data, document };
 };

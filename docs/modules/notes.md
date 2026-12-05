@@ -39,14 +39,14 @@ Every rule this module declares and who holds it, role by role. The rule is what
 
 <!-- permissions:start -->
 
-| Rule           | Set                             | `guest` | `unverified` | `customer` | `manager` | `warehouse` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                              |
-| -------------- | ------------------------------- | ------- | ------------ | ---------- | --------- | ----------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | --------------------------------------------------------------------------------- |
-| `read:Note`    | `NoteAuthoring`                 | —       | —            | —          | ✅ own    | ✅ own      | ✅ own    | ✅ own   | ✅ own      | ✅ own  | —          | —          | Read the caller's own notes, drafts included.                                     |
-| `create:Note`  | `NoteAuthoring`                 | —       | —            | —          | ✅        | ✅          | ✅        | ✅       | ✅          | ✅      | —          | —          | Write a new note of one's own.                                                    |
-| `update:Note`  | `NoteAuthoring`                 | —       | —            | —          | ✅ own    | ✅ own      | ✅ own    | ✅ own   | ✅ own      | ✅ own  | —          | —          | Edit the caller's own notes, and move them through draft, published and archived. |
-| `delete:Note`  | `NoteAuthoring`                 | —       | —            | —          | ✅ own    | ✅ own      | ✅ own    | ✅ own   | ✅ own      | ✅ own  | —          | —          | Remove the caller's own notes.                                                    |
-| `display:Note` | `NoteDisplay`, `NoteManagement` | —       | —            | —          | —         | —           | —         | —        | ✅          | ✅      | —          | —          | Read every note, whoever owns it.                                                 |
-| `admin:Note`   | `NoteManagement`                | —       | —            | —          | —         | —           | —         | —        | —           | ✅      | —          | —          | Edit or remove any note, whoever owns it.                                         |
+| Rule           | Set                             | `guest` | `unverified` | `customer` | `manager` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                              |
+| -------------- | ------------------------------- | ------- | ------------ | ---------- | --------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | --------------------------------------------------------------------------------- |
+| `read:Note`    | `NoteAuthoring`                 | —       | —            | —          | ✅ own    | ✅ own    | ✅ own   | ✅ own      | ✅ own  | —          | —          | Read the caller's own notes, drafts included.                                     |
+| `create:Note`  | `NoteAuthoring`                 | —       | —            | —          | ✅        | ✅        | ✅       | ✅          | ✅      | —          | —          | Write a new note of one's own.                                                    |
+| `update:Note`  | `NoteAuthoring`                 | —       | —            | —          | ✅ own    | ✅ own    | ✅ own   | ✅ own      | ✅ own  | —          | —          | Edit the caller's own notes, and move them through draft, published and archived. |
+| `delete:Note`  | `NoteAuthoring`                 | —       | —            | —          | ✅ own    | ✅ own    | ✅ own   | ✅ own      | ✅ own  | —          | —          | Remove the caller's own notes.                                                    |
+| `display:Note` | `NoteDisplay`, `NoteManagement` | —       | —            | —          | —         | —         | —        | ✅          | ✅      | —          | —          | Read every note, whoever owns it.                                                 |
+| `admin:Note`   | `NoteManagement`                | —       | —            | —          | —         | —         | —        | —           | ✅      | —          | —          | Edit or remove any note, whoever owns it.                                         |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
 Credential: ✅ when an API key can be minted with the rule. Generated from the rules and sets in
@@ -57,15 +57,15 @@ evaluator — [Authorization](../understand/authorization.md) explains the model
 
 ## Routes
 
-| Route                                          | What it does                                                     |
-| ---------------------------------------------- | ---------------------------------------------------------------- |
-| `GET /notes/{id}`                              | Read one note. Open: a published note is anyone's.               |
-| `GET /notes`, `POST /notes/search`             | The caller's notes, filtered. Staff with `display` see them all. |
-| `POST /notes`                                  | Create a note. Rate-limited, and takes an `Idempotency-Key`.     |
-| `PUT /notes/{id}`, `PATCH /notes/{id}`         | Replace a note, or change the fields sent.                       |
-| `POST /notes/{id}/publish\|archive\|unarchive` | One door per lifecycle event.                                    |
-| `PUT /notes/{id}/cover`                        | Set the cover image.                                             |
-| `DELETE /notes/{id}`                           | Remove a note.                                                   |
+| Route                                          | What it does                                                                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `GET /notes/{id}`                              | Read one note. Open: a published note is anyone's.                                                                     |
+| `GET /notes`, `POST /notes/search`             | The caller's notes, filtered; `text` also finds the title in the caller's language. Staff with `display` see them all. |
+| `POST /notes`                                  | Create a note. Rate-limited, and takes an `Idempotency-Key`.                                                           |
+| `PUT /notes/{id}`, `PATCH /notes/{id}`         | Replace a note, or change the fields sent.                                                                             |
+| `POST /notes/{id}/publish\|archive\|unarchive` | One door per lifecycle event.                                                                                          |
+| `PUT /notes/{id}/cover`                        | Set the cover image.                                                                                                   |
+| `DELETE /notes/{id}`                           | Remove a note.                                                                                                         |
 
 The contract is `src/modules/notes/openapi.yaml`; the response carries an `actions` object saying
 which of the three lifecycle doors the caller may use on that note right now.
@@ -75,6 +75,15 @@ which of the three lifecycle doors the caller may use on that note right now.
 Publishing a note emits `note.published`. `webhooks` forwards it to subscribers as a public event,
 through the module's `publicEvents` entry; the payload there is `{ noteId, title }`. Nothing else in
 the app listens.
+
+## Personal data
+
+- **An export** lists the person's own notes, drafts and archived included. As a courtesy, each note also carries its title in the other languages the site is served in; a language switched off is not in it, nor is who translated.
+- **A delete** (`DELETE /notes/{id}`) takes the note and its translated titles in one transaction: both go or neither does. The
+  cover image is a file, so it goes after the commit, then the audit row.
+- **An erasure** (the account's hard delete) takes every note of the person and their translated titles in the erasure's transaction,
+  through `@kernel/translation`. The covers go after the commit, only for the notes that had one.
+- Without `locales` there are no translated titles: the note is exported, deleted and erased the same.
 
 ## Mails {#mails}
 

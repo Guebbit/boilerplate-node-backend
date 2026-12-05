@@ -501,9 +501,10 @@ describe('the translations collection', () => {
 describe('removeEntityTranslations', () => {
     /**
      * `entityType: 'widget'` on purpose — no `widget` module exists. `removeEntityTranslations`
-     * is the kernel translation port's `removeAll`, called by ANY module's hard delete
-     * (`products/services/remove.ts`'s `remove`, today); this collection's own cascade guarantee holds
-     * for a caller this module has never heard of, which a real product would not prove.
+     * is the kernel translation port's `removeAll`, called by ANY module's hard delete or
+     * erasure (`products/services/remove.ts`'s `remove`, notes' delete and `erase`); this
+     * collection's own cascade guarantee holds for a caller this module has never heard of,
+     * which a real product would not prove.
      */
     it('removes every locale row for the entity, and reports how many', async () => {
         await translationRepository.upsertEntityLocale(
@@ -525,7 +526,7 @@ describe('removeEntityTranslations', () => {
             'digest'
         );
 
-        const removed = await translationRepository.removeEntityTranslations('widget', 'w1');
+        const removed = await translationRepository.removeEntityTranslations('widget', ['w1']);
 
         expect(removed).toBe(2);
         expect(await translationRepository.findEntityTranslations('widget', 'w1')).toEqual([]);
@@ -551,15 +552,52 @@ describe('removeEntityTranslations', () => {
             undefined
         );
 
-        await translationRepository.removeEntityTranslations('widget', 'w1');
+        await translationRepository.removeEntityTranslations('widget', ['w1']);
 
         expect(await translationRepository.findEntityTranslations('widget', 'w2')).toHaveLength(1);
     });
 
     it('reports zero for an entity with no rows', async () => {
         await expect(
-            translationRepository.removeEntityTranslations('widget', 'none')
+            translationRepository.removeEntityTranslations('widget', ['none'])
         ).resolves.toBe(0);
+    });
+
+    it('removes the rows of several entities in one call', async () => {
+        for (const id of ['w1', 'w2', 'w3'])
+            await translationRepository.upsertEntityLocale(
+                'widget',
+                id,
+                'it',
+                { title: id },
+                'human',
+                undefined,
+                undefined
+            );
+
+        const removed = await translationRepository.removeEntityTranslations('widget', [
+            'w1',
+            'w2'
+        ]);
+
+        expect(removed).toBe(2);
+        expect(await translationRepository.findEntityTranslations('widget', 'w3')).toHaveLength(1);
+    });
+
+    it('removes nothing for an empty list', async () => {
+        await translationRepository.upsertEntityLocale(
+            'widget',
+            'w1',
+            'it',
+            { title: 'Kept' },
+            'human',
+            undefined,
+            undefined
+        );
+
+        await expect(translationRepository.removeEntityTranslations('widget', [])).resolves.toBe(0);
+
+        expect(await translationRepository.findEntityTranslations('widget', 'w1')).toHaveLength(1);
     });
 });
 

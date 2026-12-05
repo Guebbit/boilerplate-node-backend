@@ -59,7 +59,7 @@ const TIER_HEADINGS: readonly {
     {
         tier: 'shop',
         heading: 'Demo shop',
-        blurb: 'The pet-supply e-commerce domain this boilerplate demos itself with, and the staff-work, notification and analytics modules that serve it. Nothing in the core may depend on it, and `npm run demo:remove` deletes it.'
+        blurb: 'The pet-supply e-commerce domain this boilerplate demos itself with, and the staff-work and notification modules that serve it. Nothing in the core may depend on it, and `npm run demo:remove` deletes it.'
     }
 ];
 

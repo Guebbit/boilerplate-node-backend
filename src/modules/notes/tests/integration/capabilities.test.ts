@@ -10,7 +10,10 @@ import { observePort } from '@tests/ports';
 import { asReject, asSuccess } from '@tests/response';
 import { callerContextAs } from '@tests/callers';
 import { MISSING_ID } from '@tests/ids';
+import { asStub } from '@tests/stub';
 import { withTransaction } from '@infrastructure/runtime/database';
+import { registerTranslationPort, type TranslationPort } from '@kernel/translation';
+import { getFallbackLocale, resetServedLanguages, setServedLanguages } from '@infrastructure/i18n';
 import { logger } from '@infrastructure/adapters/logger';
 import { NoteStatus } from '@types';
 import * as auditPort from '@infrastructure/observability/audit';
@@ -38,6 +41,8 @@ jest.mock('@infrastructure/observability/audit', () =>
 setupTestDb();
 
 afterEach(() => {
+    registerTranslationPort(undefined);
+    resetServedLanguages();
     jest.clearAllMocks();
 });
 
@@ -145,6 +150,90 @@ describe('personal data', () => {
         expect(exported.map((note) => note.title).toSorted()).toEqual(['Draft', 'Out']);
     });
 
+    it('carries a note’s titles in the other served languages, one language per read, and only where one is stored', async () => {
+        const subject = someone();
+        const other = someone();
+        const translated = await createNote({ userId: subject.id, title: 'Blue mug' });
+        const plain = await createNote({ userId: subject.id, title: 'Black cat' });
+        await createNote({ userId: other.id, title: 'Not yours' });
+        const resolve = jest.fn((_type: string, _ids: string[], chain: string[]) =>
+            Promise.resolve(
+                new Map(
+                    chain[0] === 'it'
+                        ? [[String(translated._id), { title: 'Tazza blu' }]]
+                        : chain[0] === 'de'
+                          ? [[String(translated._id), { body: 'Text without a title' }]]
+                          : []
+                )
+            )
+        );
+        registerTranslationPort(asStub<TranslationPort>({ resolve }));
+        setServedLanguages(['it', 'de'], []);
+
+        const exported = await collectPersonalData({
+            userId: subject.id,
+            email: subject.email,
+            emailVerified: true
+        });
+
+        const byTitle = (title: string) => exported.find((note) => note.title === title);
+        expect(byTitle('Blue mug')?.translations).toEqual({ it: { title: 'Tazza blu' } });
+        expect(byTitle('Black cat')).not.toHaveProperty('translations');
+        const asked = resolve.mock.calls.map((call) => call[2]);
+        expect(asked.every((chain) => chain.length === 1)).toBe(true);
+        expect(resolve.mock.calls.every(([type, ids]) => type === 'note' && ids.length === 2)).toBe(
+            true
+        );
+        expect(asked.flat()).toEqual(expect.arrayContaining(['it', 'de']));
+        expect(asked.flat()).not.toContain(getFallbackLocale());
+        const idsAsked = resolve.mock.calls.flatMap(([, ids]) => ids);
+        expect(new Set(idsAsked)).toEqual(new Set([String(translated._id), String(plain._id)]));
+    });
+
+    it('carries no translations key when nothing is registered to read them', async () => {
+        const subject = someone();
+        await createNote({ userId: subject.id, title: 'Blue mug' });
+        setServedLanguages(['it'], []);
+
+        const exported = await collectPersonalData({
+            userId: subject.id,
+            email: subject.email,
+            emailVerified: true
+        });
+
+        expect(exported).toHaveLength(1);
+        expect(exported[0]).not.toHaveProperty('translations');
+    });
+
+    it('reads the titles of every page of a long list, not only the first', async () => {
+        const subject = someone();
+        await Promise.all(
+            Array.from({ length: 101 }, (_, index) =>
+                createNote({ userId: subject.id, title: `Note ${String(index)}` })
+            )
+        );
+        const resolve = jest.fn((_type: string, ids: string[], chain: string[]) =>
+            Promise.resolve(
+                new Map(chain[0] === 'it' ? ids.map((id) => [id, { title: `Titolo ${id}` }]) : [])
+            )
+        );
+        registerTranslationPort(asStub<TranslationPort>({ resolve }));
+        setServedLanguages(['it'], []);
+
+        const exported = await collectPersonalData({
+            userId: subject.id,
+            email: subject.email,
+            emailVerified: true
+        });
+
+        expect(exported).toHaveLength(101);
+        expect(exported.every((note) => note.translations?.it?.title === `Titolo ${note.id}`)).toBe(
+            true
+        );
+        // One page of 100, then one of 1: two reads for the one language.
+        expect(resolve.mock.calls.filter((call) => call[2][0] === 'it')).toHaveLength(2);
+    });
+
     it('exports an empty list, not nothing, for a subject with no notes', async () => {
         const subject = someone();
 
@@ -163,13 +252,24 @@ describe('personal data', () => {
         const withCover = await createNote({ userId: subject.id });
         withCover.imageUrl = '/images/cover.jpg';
         await noteRepository.save(withCover);
-        await createNote({ userId: subject.id });
+        const withoutCover = await createNote({ userId: subject.id });
         const kept = await createNote({ userId: other.id });
+        const removeAll = jest.fn().mockResolvedValue(0);
+        registerTranslationPort(asStub<TranslationPort>({ removeAll }));
 
         const afterErase = await withTransaction((session) => eraseForUser(subject.id, session));
 
         expect(await noteRepository.count({ userId: new Types.ObjectId(subject.id) })).toBe(0);
         expect(await noteRepository.findById(String(kept._id))).not.toBeNull();
+        // Both of the subject's notes, the one with no cover too, and the erasure's session; never `other`'s.
+        expect(removeAll).toHaveBeenCalledTimes(1);
+        expect(removeAll).toHaveBeenCalledWith(
+            'note',
+            expect.arrayContaining([String(withCover._id), String(withoutCover._id)]),
+            expect.anything()
+        );
+        expect(removeAll.mock.calls[0]?.[1]).toHaveLength(2);
+        expect(removeAll.mock.calls[0]?.[1]).not.toContain(String(kept._id));
         // The rows are gone with the transaction; the files are not touched until the step runs.
         expect(imageStore.remove).not.toHaveBeenCalled();
         await afterErase();
@@ -203,10 +303,14 @@ describe('the writes `locales` makes on this collection', () => {
         const before = await fieldOf(String(mine._id), 'updatedAt');
         await new Promise((resolve) => setTimeout(resolve, 5));
 
-        await noteRepository.translatable.markEdited(String(mine._id));
+        expect(await noteRepository.translatable.markEdited(String(mine._id))).toBe(true);
 
         const after = await fieldOf(String(mine._id), 'updatedAt');
         expect(after?.getTime()).toBeGreaterThan(before?.getTime() ?? Infinity);
+    });
+
+    it('says the owner is gone when a note has no row to stamp', async () => {
+        expect(await noteRepository.translatable.markEdited(MISSING_ID)).toBe(false);
     });
 });
 

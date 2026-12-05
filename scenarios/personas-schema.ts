@@ -1,6 +1,6 @@
 /**
  * @module
- * The schema of `shared/scenarios/personas.yaml`, and the one place that reads the file: the 13
+ * The schema of `shared/scenarios/personas.yaml`, and the one place that reads the file: the
  * demo login accounts, by the name the paired frontend's journeys use.
  *
  * Lives here, not under `src/infrastructure/`: infrastructure must not import `scenarios/`.
@@ -9,25 +9,12 @@
 
 import { z } from 'zod';
 import { loadSharedRules } from '../src/infrastructure/config/shared-rules/load';
+import { PERSONA_NAMES } from './persona-names.generated';
 
-/** The names a journey asks for. Order is the order the accounts are seeded in. */
-export const PERSONA_NAMES = [
-    'admin',
-    'user',
-    'editor',
-    'moderator',
-    'unverified',
-    'twoFactor',
-    'pendingEmail',
-    'banned',
-    'secondUser',
-    'manager',
-    'warehouse',
-    'support',
-    'operator'
-] as const;
+// The names a journey asks for, in the order the accounts are seeded in; written by `npm run regenerate` from the merged file.
+export { PERSONA_NAMES } from './persona-names.generated';
 
-/** One of the 13 account names. */
+/** One of the account names. */
 export type PersonaName = (typeof PERSONA_NAMES)[number];
 
 /** What an account starts as; see the file's own header for each flag. */

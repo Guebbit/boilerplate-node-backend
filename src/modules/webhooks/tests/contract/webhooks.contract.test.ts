@@ -587,6 +587,7 @@ describe('GET /webhooks/deliveries', () => {
                 subscriptionId: new Types.ObjectId(subscriptionId),
                 eventId: `evt_${subscriptionId}`,
                 eventType: 'user.updated',
+                subjectId: `subject_${subscriptionId}`,
                 payload: {},
                 attempt: 1,
                 status: 'exhausted'
@@ -603,6 +604,10 @@ describe('GET /webhooks/deliveries', () => {
             ).map((row) => [row.subscriptionId, row.actions.replay])
         );
         expect(replayBySubscription).toEqual({ [live]: true, [paused]: false });
+        // The admin reads `user.updated`, so each row names the record it is about.
+        expect(
+            (response.body.items as { subjectId: string }[]).map((row) => row.subjectId).toSorted()
+        ).toEqual([`subject_${live}`, `subject_${paused}`].toSorted());
     });
 
     it('422s an unrecognised status filter', async () => {
@@ -623,6 +628,7 @@ const fileDelivery = (tenant: string, subscriptionId: string) =>
         subscriptionId: new Types.ObjectId(subscriptionId),
         eventId: `evt_item_${subscriptionId}`,
         eventType: 'user.updated',
+        subjectId: `subject_${subscriptionId}`,
         payload: {},
         attempt: 1,
         status: 'exhausted'
@@ -643,6 +649,7 @@ describe('GET /webhooks/deliveries/:id', () => {
         expect(response.body).toMatchObject({
             id: String(delivery._id),
             status: 'exhausted',
+            subjectId: `subject_${id}`,
             actions: { replay: true }
         });
     });
@@ -686,6 +693,7 @@ describe('POST /webhooks/deliveries/:id/replay', () => {
             subscriptionId: new Types.ObjectId(created.body.id as string),
             eventId: 'evt_contract_replay',
             eventType: 'user.updated',
+            subjectId: 'subject_replayed',
             payload: { orderId: 'order_1' },
             attempt: 1,
             status: 'exhausted',
@@ -699,6 +707,7 @@ describe('POST /webhooks/deliveries/:id/replay', () => {
         expect(response.status).toBe(200);
         expect(response.body.id).toBe(String(delivery._id));
         expect(response.body.attempt).toBeGreaterThan(1);
+        expect(response.body.subjectId).toBe('subject_replayed');
         expect(response.body.actions).toEqual({ replay: true });
     });
 

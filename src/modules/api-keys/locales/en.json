@@ -1,6 +1,7 @@
 {
     "api-keys": {
-        "permission-not-mintable": "One or more requested permissions are not yours to grant.",
+        "permission-not-mintable": "One or more requested permissions cannot be given to a key, or are not yours to grant.",
+        "expiry-past": "The end date must be in the future.",
         "expiry-too-far": "A credential may expire at most one year from now.",
         "email-minted": {
             "subject": "An API key was created on your account",

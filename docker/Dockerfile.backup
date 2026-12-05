@@ -114,7 +114,7 @@ RUN chmod 0755 /usr/local/lib/backup/*.sh \
     && ln -s /usr/local/lib/backup/restore-drill.sh /usr/local/bin/backup-restore-drill \
     && ln -s /usr/local/lib/backup/server-maintenance.sh /usr/local/bin/backup-server-maintenance
 
-# Same uid as the app's `node` user (1000), so the read-only mail-spool mount and the media mirror are
+# Same uid as the app's `node` user (1000), so the media mirror is
 # readable whatever mode the app wrote them with. restic's cache lives in /cache, a local-disk
 # repository in /repo and the media bucket's mirror in /media-mirror; all three are volumes, and an empty volume takes the ownership set here.
 # Ubuntu 26.04 ships a `ubuntu` user at uid 1000 (removed so the id is free) and a system `backup` user (hence the name).

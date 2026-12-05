@@ -67,7 +67,7 @@ paths:
                 key list itself), which would grant nothing while looking like it grants something.
 
                 Minting needs a critically fresh session (`401 REAUTH_REQUIRED`): a key outlives the
-                session that made it. `expiresAt` is required and at most one year ahead, or the
+                session that made it. `expiresAt` is required, in the future and at most one year ahead, or the
                 request is refused with 422. The minter is mailed that a key was created, and every
                 key a person minted is revoked (and listed to them by mail) when they log out
                 everywhere, reset their password or report an email change as not theirs. The keys a staff
@@ -174,7 +174,7 @@ components:
                     type: array
                     items: { type: string }
                     minItems: 1
-                    description: The permission rules this credential was minted with, each spelled `<action>:<Subject>` (`display:Note`). Re-floored against the minter's CURRENT permissions on every request; this is the snapshot taken at mint time.
+                    description: The permission rules this credential was minted with, each spelled `<action>:<Subject>` (`read:User`). Re-floored against the minter's CURRENT permissions on every request; this is the snapshot taken at mint time.
                 lastUsedAt:
                     type: string
                     format: date-time
@@ -292,11 +292,11 @@ components:
                     type: array
                     items: { type: string, maxLength: 100 }
                     minItems: 1
-                    description: The permission rules to mint this credential with, each spelled `<action>:<Subject>` (`read:Note`). Must be a subset of the caller's own current permissions, or the request is refused with 422.
+                    description: The permission rules to mint this credential with, each spelled `<action>:<Subject>` (`read:User`). Each must be one of the caller's own current permissions and one a credential can use, or the request is refused with 422.
                 expiresAt:
                     type: string
                     format: date-time
-                    description: Required, and at most one year from now (422 beyond it). Once past, the credential is refused exactly like a revoked one.
+                    description: Required, in the future, and at most one year from now (422 otherwise). Once past, the credential is refused exactly like a revoked one.
 
         ApiKeysResponse:
             type: object

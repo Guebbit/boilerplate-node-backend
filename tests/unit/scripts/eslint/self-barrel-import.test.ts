@@ -1,4 +1,3 @@
-// requires-module: users
 /**
  * `eslint.config.ts`'s "a module does not import its own barrel" `boundaries/dependencies` policy,
  * checked LIVE against the real flat config.
@@ -10,7 +9,7 @@
  *           `jiti` to read `eslint.config.ts`, which does not resolve inside a jest worker (the
  *           reason `apply.test.ts` shells out to `scenarios/apply.ts`). `npm run lint` is a
  *           subprocess too.
- * Real file: briefly under `src/modules/users/`. `parserOptions.project` resolves against the
+ * Real file: briefly under `src/modules/notes/`. `parserOptions.project` resolves against the
  *           physical TypeScript program, so a virtual path fails to parse before the boundaries
  *           rule runs. The probe is written and removed around the one run that needs it.
  */
@@ -24,7 +23,7 @@ import { REPO_ROOT } from '@tests/paths';
 const ESLINT_BIN = path.join(REPO_ROOT, 'node_modules', '.bin', 'eslint');
 
 /** Path of the probe file the case writes. */
-const PROBE_PATH = path.join(REPO_ROOT, `src/modules/users/__self-barrel-probe-${randomUUID()}.ts`);
+const PROBE_PATH = path.join(REPO_ROOT, `src/modules/notes/__self-barrel-probe-${randomUUID()}.ts`);
 
 /** The probe file path, relative to the repo root, as eslint reports it. */
 const PROBE_RELATIVE = path.relative(REPO_ROOT, PROBE_PATH);
@@ -56,7 +55,7 @@ describe('a module cannot import its own barrel', () => {
     it('is refused by boundaries/dependencies, not silently allowed', async () => {
         writeFileSync(
             PROBE_PATH,
-            "import { userService } from '@modules/users';\nvoid userService;\n"
+            "import { noteService } from '@modules/notes';\nvoid noteService;\n"
         );
 
         const messages = await lintProbe();

@@ -1,4 +1,3 @@
-// requires-module: account
 import mongoose from 'mongoose';
 import type { ClientSession } from 'mongoose';
 import { setupTestDb } from '@tests/setup-test-db';
@@ -18,6 +17,7 @@ import {
     enqueueOutboxEvent,
     nudgeOutbox,
     OUTBOX_EVENT_DEAD,
+    outboxCounts,
     outboxEventModel,
     relayOutbox,
     settleOutboxNudges
@@ -38,20 +38,20 @@ setupTestDb();
  * A real contracted event stands in for the test's own: the relay refuses a name the `domain-events`
  * contract does not declare. `n` rides in `userId`, which the subscribers read back.
  */
-const EVENT = 'account.sessions_revoked' as const;
+const EVENT = 'note.published' as const;
 
 /** The payload carrying `n`. */
-const payload = (n: number) => ({ userId: String(n), reason: 'logout-all' as const });
+const payload = (n: number) => ({ noteId: 'n-1', userId: String(n), title: 'A note' });
 
 /** Every delivery a subscriber saw: the payload's `n` and the stable event id. */
-let seen: { n: number; eventId?: string }[];
+let seen: { n: number; eventId?: string; aggregateId?: string }[];
 
 /** Record every delivery, and optionally throw for the ones `failWhen` names. */
 const subscribe = (failWhen: (n: number) => boolean = () => false): void => {
     onDomainEvent(EVENT, ({ userId }, meta: DomainEventMeta) => {
         const n = Number(userId);
         if (failWhen(n)) throw new Error('consumer down');
-        seen.push({ n, eventId: meta.eventId });
+        seen.push({ n, eventId: meta.eventId, aggregateId: meta.aggregateId });
     });
 };
 
@@ -115,7 +115,7 @@ describe('relayOutbox', () => {
         jest.restoreAllMocks();
     });
 
-    it('delivers a committed event once, with the row id as its stable event id', async () => {
+    it('delivers a committed event once, with the row id as its stable event id and its aggregate', async () => {
         subscribe();
         await write(1);
 
@@ -125,7 +125,7 @@ describe('relayOutbox', () => {
         const row = await outboxEventModel.findOne().lean();
         expect(row?.status).toBe('published');
         expect(row?.publishedAt).toBeInstanceOf(Date);
-        expect(seen).toEqual([{ n: 1, eventId: String(row?._id) }]);
+        expect(seen).toEqual([{ n: 1, eventId: String(row?._id), aggregateId: 'agg-1' }]);
         // Published rows are not delivered again.
         expect(await relayOutbox()).toMatchObject({ published: 0 });
     });
@@ -246,11 +246,7 @@ describe('relayOutbox', () => {
             'an event name the contract does not declare',
             { name: 'no.such_event', payload: payload(1) }
         ],
-        ['a payload missing a required field', { name: EVENT, payload: { userId: '1' } }],
-        [
-            'a payload with a value outside its enum',
-            { name: EVENT, payload: { ...payload(1), reason: 'because' } }
-        ]
+        ['a payload missing a required field', { name: EVENT, payload: { userId: '1' } }]
     ])('retries %s, then parks it dead, and no consumer runs', async (_title, row) => {
         await withEnvironmentOverrides({ NODE_OUTBOX_MAX_ATTEMPTS: '2' }, async () => {
             subscribe();
@@ -595,6 +591,29 @@ describe('nudgeOutbox', () => {
         await settleOutboxNudges();
 
         expect(seen.map(({ n }) => n)).toEqual([1, 2]);
+    });
+});
+
+describe('outboxCounts', () => {
+    it('counts the rows waiting and the rows parked, and no published one', async () => {
+        const row = {
+            name: EVENT,
+            payload: payload(1),
+            aggregateId: 'agg-1',
+            nextAttemptAt: new Date(0)
+        };
+        await outboxEventModel.create([
+            { ...row, status: 'pending' },
+            { ...row, status: 'pending' },
+            { ...row, status: 'published', publishedAt: new Date() },
+            { ...row, status: 'dead' }
+        ]);
+
+        await expect(outboxCounts()).resolves.toEqual({ pending: 2, dead: 1 });
+    });
+
+    it('is zero for both when the outbox is empty', async () => {
+        await expect(outboxCounts()).resolves.toEqual({ pending: 0, dead: 0 });
     });
 });
 

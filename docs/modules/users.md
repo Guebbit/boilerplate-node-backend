@@ -51,13 +51,13 @@ Every rule this module declares and who holds it, role by role. The rule is what
 
 <!-- permissions:start -->
 
-| Rule          | Set            | `guest` | `unverified` | `customer` | `manager` | `warehouse` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                                                                                                    |
-| ------------- | -------------- | ------- | ------------ | ---------- | --------- | ----------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read:User`   | `UserDisplay`  | —       | —            | —          | —         | —           | ✅        | —        | ✅          | ✅      | —          | ✅         | Read other people's accounts. Reading your own is `account`, not a key.                                                                                 |
-| `create:User` | `UserCreation` | —       | —            | —          | —         | —           | —         | —        | ✅          | ✅      | —          | ✅         | Create an account for someone else.                                                                                                                     |
-| `update:User` | `UserEditing`  | —       | —            | —          | —         | —           | ✅        | —        | ✅          | ✅      | —          | ✅         | Change someone else's profile: username, image, locale, phone, website. Never a credential, never `active`, and never the role (that is `assign:Role`). |
-| `ban:User`    | `UserBanning`  | —       | —            | —          | —         | —           | —         | —        | ✅          | ✅      | —          | ✅         | Deactivate someone else's account, or lift the deactivation.                                                                                            |
-| `delete:User` | `UserErasure`  | —       | —            | —          | —         | —           | —         | —        | ✅ ⚡c      | ✅ ⚡c  | —          | —          | Erase someone else's account.                                                                                                                           |
+| Rule          | Set            | `guest` | `unverified` | `customer` | `manager` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                                                                                                    |
+| ------------- | -------------- | ------- | ------------ | ---------- | --------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read:User`   | `UserDisplay`  | —       | —            | —          | —         | ✅        | —        | ✅          | ✅      | —          | ✅         | Read other people's accounts. Reading your own is `account`, not a key.                                                                                 |
+| `create:User` | `UserCreation` | —       | —            | —          | —         | —         | —        | ✅          | ✅      | —          | ✅         | Create an account for someone else.                                                                                                                     |
+| `update:User` | `UserEditing`  | —       | —            | —          | —         | ✅        | —        | ✅          | ✅      | —          | ✅         | Change someone else's profile: username, image, locale, phone, website. Never a credential, never `active`, and never the role (that is `assign:Role`). |
+| `ban:User`    | `UserBanning`  | —       | —            | —          | —         | —         | —        | ✅          | ✅      | —          | ✅         | Deactivate someone else's account, or lift the deactivation.                                                                                            |
+| `delete:User` | `UserErasure`  | —       | —            | —          | —         | —         | —        | ✅ ⚡c      | ✅ ⚡c  | —          | —          | Erase someone else's account.                                                                                                                           |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
 Credential: ✅ when an API key can be minted with the rule. Generated from the rules and sets in
@@ -98,6 +98,10 @@ list is checked on every regenerate, so it is never repeated by hand here.
 
 One collection, two services over it: `/users` (admin) and `/account` (signup, login, reset) both
 write through a service, never the collection directly (`userService`, and `accountUserService` for `account`).
+
+One read leaves the module for a page: `users.total`, the live accounts (not soft-deleted) the observability overview shows,
+declared in the manifest and counted here. `deletedAt` is not indexed, so it scans the collection, only when that page is opened.
+See [What other modules add to the overview](./observability.md#overview-figures).
 
 `PUT /users/{id}` replaces the record (a field left out reverts to its default); `PATCH /users/{id}`
 merges (a field left out keeps its current value). Neither carries the role: that has its own door

@@ -35,9 +35,10 @@ export interface TranslatableColumns {
      * Fenced on the request's `If-Match` when one names this row: nothing matched means the
      * owner's version moved since the caller read it.
      *
+     * @returns whether the row is there; `false` means the owner is gone, so nothing may be written for it
      * @throws {PreconditionFailedError} when the open precondition no longer matches
      */
-    markEdited: (entityId: string, session?: ClientSession) => Promise<void>;
+    markEdited: (entityId: string, session?: ClientSession) => Promise<boolean>;
 }
 
 /**
@@ -96,6 +97,7 @@ export const translatableColumnsOf = <TDocument extends Document>(
             .then(({ matchedCount }) => {
                 if (matchedCount === 0 && Object.keys(fence).length > 0)
                     throw new PreconditionFailedError();
+                return matchedCount > 0;
             });
     }
 });

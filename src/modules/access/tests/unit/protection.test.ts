@@ -7,7 +7,7 @@
  */
 
 import { callerContextAs, testCallerContext } from '@tests/callers';
-import { systemCallerContext } from '@kernel/permissions';
+import { PRESET_ROLES, systemCallerContext } from '@kernel/permissions';
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { accessService } from '../../services';
 import { mayChangeAccount } from '../../domain';
@@ -68,14 +68,15 @@ beforeEach(() => {
 });
 
 describe('holdsStaffRole', () => {
-    it.each(['manager', 'warehouse', 'support', 'editor', 'moderator', 'admin'])(
-        'reads a %s as holding a staff role',
-        async (role) => {
-            hold('owner', role);
+    it.each(
+        PRESET_ROLES.filter((role) => role.scope === 'tenant' && role.assignable !== false).map(
+            (role) => role.name
+        )
+    )('reads a %s as holding a staff role', async (role) => {
+        hold('owner', role);
 
-            expect(await accessService.holdsStaffRole('owner')).toBe(true);
-        }
-    );
+        expect(await accessService.holdsStaffRole('owner')).toBe(true);
+    });
 
     it('reads the platform operator, holding no shop role at all, as holding one', async () => {
         hold('owner', null, 'operator');

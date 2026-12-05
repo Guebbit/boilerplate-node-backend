@@ -115,6 +115,7 @@ const declarationFiles = (names: ModuleNames, options: ScaffoldOptions): Planned
     return [
         { path: `${root}/openapi.yaml`, content: openapiFragment(names, options.tier) },
         { path: `${root}/authorization.yaml`, content: code.authorizationYaml(names) },
+        { path: `${root}/authorization-roles.yaml`, content: code.authorizationRolesYaml(names) },
         ...(options.audit ? auditFiles(names) : [])
     ];
 };

@@ -1,6 +1,6 @@
 # Every permission rule and permission set that exists. Generated — `npm run regenerate`
 # splices this file from one fragment per owning module (`src/modules/<name>/authorization.yaml`)
-# plus this root residual for the app-level `core` rules. A rule or a set is introduced in its
+# plus this root residual for the app-level `core` rules. A verb, a rule or a set is introduced in its
 # owning fragment, never in the bundle directly; `--check` (wired into `complete`) fails the build
 # if the bundle drifts from them.
 #
@@ -39,26 +39,13 @@ version: 1
 # is not a declared action, since there is no wildcard of any kind, per-family or scope-wide —
 # see the note at the foot of this file for why — so `manage` names nothing here.
 #
-# `write` is deliberately absent. It collapses create, update and delete into one rule, and the
-# shop needs them apart: a support agent may update a user and may not delete one, a warehouse
-# operator may adjust stock and may not delete a product.
+# `write` is deliberately absent. It collapses create, update and delete into one rule, and an
+# application needs them apart: a support agent may update a user and may not delete one.
 #
-# `checkout`, `sweep`, `override`, `start`, `receive`, `ban`, `export` and `assign` are additions beyond
-# CASL's own CRUD vocabulary, and all follow the same rule: a verb is added only when CRUD cannot say
-# the thing, never when CRUD is merely inconvenient, and the reason is recorded on the rule itself.
-#   - `checkout` is `checkout:Cart`'s action. CRUD has no verb for "spend the basket": `create` on
-#     `Cart` would have said nothing about what changed.
-#   - `sweep` clears expired reservation holds on a schedule: no noun it creates, no row whose
-#     update names the action.
-#   - `override` skips the normal lifecycle gate to force a delivery move or correct a status by
-#     hand, with a recorded reason — `update` would hide that this write bypasses the ordinary rule.
-#   - `start` moves a paid order into `processing`. No shipment exists yet, and it is a narrower
-#     grant than `update:Order`, which lets an admin rewrite the order outright.
-#   - `receive` records that returned goods arrived, which puts the units back on sale and pays the
-#     customer back — `update` on `Return` is the decision to approve it, a narrower hand.
+# `ban`, `assign`, `display` and `admin` are additions beyond CASL's own CRUD vocabulary, and all
+# follow the same rule: a verb is added only when CRUD cannot say the thing, never when CRUD is
+# merely inconvenient, and the reason is recorded on the rule itself.
 #   - `ban` locks a person out, a wider hand than correcting their profile.
-#   - `export` takes every customer's order out of the application as a file, a wider hand than
-#     reading them one at a time. Shopify keeps a separate Export permission for the same reason.
 #   - `assign` hands a staff role to an account or takes it away, and is what lets someone change
 #     an account that already holds one. No `Role` row is written (roles are data in a file), so no
 #     CRUD verb says it. Solidus names the same thing `RoleManagement`.
@@ -67,20 +54,16 @@ version: 1
 #     whose `update` and `delete` are own-rows. They exist so a staff door cannot be opened by the
 #     rule every signed-in account holds. A subject with no own-rows rule keeps plain `read`.
 #
-# THIS LIST IS THE ONE HOME of the vocabulary: `npm run gen:api` turns it into
-# `api.generated/permission-vocabulary.ts` (and the frontend's copy), so no code types it a second time.
+# THIS LIST, PLUS EACH MODULE'S OWN `actions:` in its `authorization.yaml`, is the one home of the
+# vocabulary: `npm run regenerate` joins them at the marker below, and `npm run gen:api` turns the
+# result into `api.generated/permission-vocabulary.ts` (and the frontend's copy), so no code types it a
+# second time.
 actions:
     - read
     - create
     - update
     - delete
-    - checkout
-    - sweep
-    - override
-    - start
-    - receive
     - ban
-    - export
     - assign
     - display
     - admin

@@ -78,7 +78,7 @@ the jobs the modules declare — one runner, `scripts/ops/run-job.ts`, via `scri
 summary, the function that does the work, and an optional lease. Every job boots like the app
 (event subscriptions, translations, mail templates, the admin's copy overlay) and settles the
 outbox nudges it caused before it returns, inside its lease; only a `connectFirst: false` job
-(a filesystem reaper with no Mongo, so no mail) skips the boot. The name, schedule and summary are data, in the owner's `module.yaml`
+(a filesystem reaper with no Mongo, so no mail) skips the boot. The name, schedule, summary and `staleAfter` are data, in the owner's `module.yaml`
 `jobs:` block (`shared/rules/jobs.yaml` for the kernel's), generated into `jobs.generated.ts`
 beside `jobs.ts`, which adds the rest. `npm run regenerate` writes the two things derived from it —
 `docker/crontab`, its copy `k8s/base/crontab` (the Kubernetes `cron` Deployment's ConfigMap) and the table below — and `npm run check` fails `complete` when either has
@@ -94,7 +94,6 @@ its own supercronic, so the backup secrets stay out of the `cron` container. See
 | -------------------------------------- | -------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run job reap:quarantine`          | 02:00 nightly  | No     | Deletes quarantined upload files past their retention window.                                                                                                               |
 | `npm run job reap:orphaned-images`     | 02:03 nightly  | No     | Deletes a stored image or thumbnail no document names, once it is over an hour old.                                                                                         |
-| `npm run job reap:mail-spool`          | 02:30 nightly  | No     | Deletes a spooled email attachment older than its retention window — a mail job died mid-flight.                                                                            |
 | `npm run job sweep:outbox`             | every minute   | No     | Publishes every due outbox event — the backstop for the writer's own after-commit nudge.                                                                                    |
 | `npm run job reap:inactive-accounts`   | 02:05 nightly  | Yes    | Minimises an account inactive past NODE_INACTIVE_MINIMISE_DAYS; with deletion turned on, warns, then soft-, then hard-deletes one inactive past NODE_INACTIVE_ACCOUNT_DAYS. |
 | `npm run job reap:previous-emails`     | 02:07 nightly  | Yes    | Forgets the previous email of an account whose undo link has lapsed (sessions and one-time tokens delete themselves at their own expiry date).                              |
@@ -135,13 +134,20 @@ job also takes one; `GET /observability/health`'s `jobs` array reports the whole
 crontab job silently failing or silently not running at all is visible on the probe an operator
 already looks at. `job_last_success_timestamp_seconds{task="…"}` (`infrastructure/observability/metrics-registry.ts`)
 exposes the same value to Prometheus, next to `job_last_run_timestamp_seconds{task="…"}` (when the row was last touched,
-success or not); `ScheduledJobStale` (`docker/observability/prometheus.alert-rules.yaml`)
-fires when a nightly job's last success is more than 48 hours old, and keeps firing until the job runs again or its row is deleted. The 5-minute-or-faster
-jobs are excluded from that alert, each covered by its own faster-firing one instead:
-`sweep:webhook-retries` by `WebhookRetriesStalled` (15 min), and `sweep:outbox` /
-`sweep:payment-effects` / `sweep:reservations` by `FrequentSweepStale`
-(30 min) — 48 hours at that cadence would page two days after a stuck payment, a reservation
-nobody is expiring or a refund nobody is retrying. A sweep that succeeds while one hold keeps failing is
+success or not).
+
+**How long a job may go without a success** is its own `staleAfter`, in seconds, declared with its
+schedule. Every process exports it as `job_stale_after_seconds{task="…"}`, and two alerts compare each
+job's last success to it (`docker/observability/prometheus.alert-rules.root.yaml`): `ScheduledJobStale`
+for a job that may go a day or more, `FrequentSweepStale` for one that may not. Neither names a job.
+
+- **Not declared:** two days, 172800 (`DEFAULT_STALE_AFTER_SECONDS`). A nightly job declares nothing.
+- **A job that does not run daily declares one**, and `tests/cross-cutting/scheduled-jobs.test.ts` refuses one that does not. Set it above the job's lease plus two of its intervals, so one killed pass never pages. No test checks the sum: it would need a cron parser.
+- **`staleAfter: none`** opts a job out of both alerts; it is exported as `+Inf`. `sweep:webhook-retries` does, because `WebhookRetriesStalled` (15 min) watches it more closely.
+- **A job removed from the code** has no series any more, so the alerts fall back to two days and keep firing until its `leases` row is deleted.
+- **A rolling update** where Prometheus loads the new rules before the new apps run has no series yet, so the 30-minute alerts wait two days until the apps are up.
+
+A sweep that succeeds while one hold keeps failing is
 `ReservationExpiryFailing`'s (a gauge the app reads from Mongo, since the sweep runs in the unscraped `cron` container), see
 reservations. `ScheduledJobNeverSucceeded` covers every job that
 has a run series but no success series: one that has only ever failed. No Pushgateway needed: the value

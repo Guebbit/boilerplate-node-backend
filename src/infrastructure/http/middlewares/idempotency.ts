@@ -27,6 +27,7 @@ import { canonicalize } from '@guebbit/js-toolkit';
 import { markDoNotRetry, rejectResponse } from '@infrastructure/http/response';
 import { keepEtag } from '@infrastructure/http/preconditions';
 import { isDuplicateKey } from '@infrastructure/persistence/mongo-errors';
+import { toStoredId } from '@infrastructure/persistence/create-repository';
 import { logger } from '@infrastructure/adapters/logger';
 import { pseudonymise } from '@infrastructure/security/pseudonymise';
 import { t } from '@infrastructure/i18n';
@@ -107,8 +108,10 @@ const fingerprintOf = (request: Request): string => {
  * Who is asking, for the `(key, caller)` composite the unique index enforces — an authenticated
  * caller's account id, or the address for a public route with no account to name. Scoping by
  * caller is what stops one person from reading another's cached reply merely by guessing or
- * observing their key.
+ * observing their key. A credential's caller is the account that minted it, so one person's keys
+ * and sessions share one memory, on purpose.
  *
+ * @see docs/understand/idempotency.md#which-id
  * @param request - the incoming request
  */
 const callerKeyOf = (request: Request): string =>
@@ -146,7 +149,7 @@ export interface DoNotRetrySubject {
 export interface OutcomeUnknownFacts extends DoNotRetrySubject {
     /** The shop the caller acted in. */
     tenantId: string;
-    /** The id the route's `subjectParam` held. */
+    /** The id the route's `subjectParam` held, in its stored spelling. */
     subjectId: string;
     /** When the first attempt began: the ledger record's creation. */
     since: Date;
@@ -672,7 +675,7 @@ const handleKey = (
 
 /**
  * What a do-not-retry request adds to its claim: the route's operation, the subject's id from the
- * path, and the shop the caller acts in (none for a caller no guard resolved to a shop).
+ * path in its stored spelling, and the shop the caller acts in (none for a caller no guard resolved to a shop).
  *
  * @param request - the incoming request, already past its permission guard
  * @param subject - the route's own mark
@@ -682,7 +685,8 @@ const doNotRetryFactsOf = (request: Request, subject: DoNotRetrySubject): DoNotR
     const subjectId = request.params[subject.subjectParam];
     return {
         ...subject,
-        subjectId: typeof subjectId === 'string' ? subjectId : '',
+        // Read before the route's own id check, so a malformed id stays as sent: the route 404s it after.
+        subjectId: typeof subjectId === 'string' ? toStoredId(subjectId) : '',
         ...(caller?.scope === 'tenant' && { tenantId: caller.tenantId })
     };
 };

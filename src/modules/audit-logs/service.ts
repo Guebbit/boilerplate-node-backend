@@ -8,8 +8,9 @@
  */
 
 import { auditLogRepository, AUDIT_SORT } from './repository';
-import type { AuditLogSearchFilters, OwnEntriesCursor } from './repository';
+import type { AuditLogSearchFilters, ConsultationRow, OwnEntriesCursor } from './repository';
 import type { PaginatedResult } from '@infrastructure/persistence/create-repository';
+import type { PaginatedMeta } from '@infrastructure/persistence/search';
 import type { AuditAction, AuditEntry } from '@infrastructure/observability/audit';
 import { SHOP_REFUSAL_REASONS } from '@modules/access';
 import type { AuditLogDocument } from './model';
@@ -52,7 +53,7 @@ const record = (entry: AuditEntry): void => {
  * Read a filtered page of audit entries, newest first.
  *
  * The base `search`, with this collection's policies applied here rather than baked into the
- * repository: `since` and `flag` as scopes (see `sinceScope`, `flagScope`) and a sort this model needs (see
+ * repository: `since`/`until` and `flag` as scopes (see `windowScope`, `flagScope`) and a sort this model needs (see
  * {@link AUDIT_SORT}). `meta.totalItems` counts every entry matching the filters, not the page —
  * which is what lets the dashboard say "10 of 3,412" and then page through to the 3,412nd.
  *
@@ -63,7 +64,7 @@ const search = (filters: AuditLogSearchFilters): Promise<PaginatedResult<AuditEn
     auditLogRepository.search(
         filters,
         {
-            ...auditLogRepository.sinceScope(filters.since),
+            ...auditLogRepository.windowScope(filters.since, filters.until),
             ...auditLogRepository.flagScope(filters.flag)
         },
         AUDIT_SORT
@@ -119,7 +120,9 @@ const searchIncidents = (
     auditLogRepository
         .search(
             filters,
-            { $and: [INCIDENT_SCOPE, auditLogRepository.sinceScope(filters.since)] },
+            {
+                $and: [INCIDENT_SCOPE, auditLogRepository.windowScope(filters.since, filters.until)]
+            },
             AUDIT_SORT
         )
         .then((page) => ({ ...page, items: page.items.map((item) => presentIncidentEntry(item)) }));
@@ -182,6 +185,28 @@ export const setStaffReadPurposes = (purposes: Readonly<Record<string, string>>)
 };
 
 /**
+ * What the person is told about one row: when, what kind of record, and why staff open that kind.
+ *
+ * @param row - a consultation row, already reduced to the actor-free projection
+ */
+const presentConsultation = (row: ConsultationRow): Consultation => ({
+    timestamp: row.timestamp.toISOString(),
+    targetType: row.targetType,
+    targetId: row.targetId,
+    // A row whose action left the map was filtered out by the query: the lookup holds.
+    purpose: staffReadPurposes[row.action]
+});
+
+/**
+ * The retention window and its start: the audit trail is kept that long and no longer, and the
+ * answer says so rather than extend it.
+ */
+const consultationWindow = (): { windowDays: number; since: Date } => {
+    const windowDays = auditLogsConfig().NODE_AUDIT_RETENTION_DAYS;
+    return { windowDays, since: new Date(Date.now() - windowDays * DAY_MS) };
+};
+
+/**
  * Every time staff opened a record about this person, within the retention window, for their own
  * data export (GDPR Art. 15; CJEU C-579/21: the dates and purposes, not the employee).
  *
@@ -192,32 +217,44 @@ export const setStaffReadPurposes = (purposes: Readonly<Record<string, string>>)
  * @param userId - the person asking about their own data
  */
 const findConsultationsOf = (userId: string): Promise<Consultations> => {
-    const windowDays = auditLogsConfig().NODE_AUDIT_RETENTION_DAYS;
-    const since = new Date(Date.now() - windowDays * DAY_MS);
+    const { windowDays, since } = consultationWindow();
 
     return auditLogRepository
         .consultationsOf(userId, Object.keys(staffReadPurposes), since)
-        .then((rows) => ({
+        .then((rows) => ({ windowDays, entries: rows.map((row) => presentConsultation(row)) }));
+};
+
+/**
+ * One page of the same consultations, for the person's own screen (`GET /account/consultations`).
+ *
+ * @param userId - the person asking, from their session, never a parameter
+ * @param page - the page asked for
+ */
+const listConsultationsOf = (
+    userId: string,
+    page: { page?: number; pageSize?: number }
+): Promise<{ windowDays: number; items: Consultation[]; meta: PaginatedMeta }> => {
+    const { windowDays, since } = consultationWindow();
+
+    return auditLogRepository
+        .consultationsPage(userId, Object.keys(staffReadPurposes), since, page)
+        .then(({ rows, meta }) => ({
             windowDays,
-            entries: rows.map((row) => ({
-                timestamp: row.timestamp.toISOString(),
-                targetType: row.targetType,
-                targetId: row.targetId,
-                // A row whose action left the map was filtered out by the query: the lookup holds.
-                purpose: staffReadPurposes[row.action]
-            }))
+            items: rows.map((row) => presentConsultation(row)),
+            meta
         }));
 };
 
 /**
  * The module's one door — `record` is registered as the audit sink, `search` serves a shop's own
  * staff, `searchIncidents` the platform operator, `findOwnAuditEntries` and `findConsultationsOf`
- * an account's export.
+ * an account's export, `listConsultationsOf` the person's own screen.
  */
 export const auditLogService = {
     record,
     search,
     searchIncidents,
     findOwnAuditEntries,
-    findConsultationsOf
+    findConsultationsOf,
+    listConsultationsOf
 };

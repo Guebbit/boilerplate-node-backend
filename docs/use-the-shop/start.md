@@ -138,7 +138,6 @@ signed-in row. This is what a route guard and a listing actually answer.
 | `unverified` | r           | —    | —       | —      | —          | —        | —        | —             | —                |
 | `customer`   | r           | —    | —       | —      | —          | —        | —        | —             | —                |
 | `manager`    | RDISPLAYCUD | RU   | —       | —      | —          | RCUD     | —        | —             | rCud             |
-| `warehouse`  | r           | —    | —       | —      | —          | —        | —        | —             | rCud             |
 | `support`    | r           | —    | RU      | —      | —          | —        | —        | —             | rCud             |
 | `editor`     | RDISPLAYCUD | RU   | —       | —      | —          | —        | —        | —             | rCud             |
 | `moderator`  | r           | —    | RCUBAND | —      | —          | —        | —        | —             | RCudDISPLAY      |

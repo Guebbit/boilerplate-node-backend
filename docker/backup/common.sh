@@ -46,9 +46,6 @@ MEDIA_ACCESS_KEY_ID="${BACKUP_MEDIA_ACCESS_KEY_ID:-}"
 MEDIA_SECRET_KEY_FILE="${BACKUP_MEDIA_SECRET_KEY_FILE:-/run/secrets/media_secret_key}"
 MEDIA_MIRROR_DIR="${BACKUP_MEDIA_MIRROR_DIR:-/media-mirror}"
 
-# Where the app's other durable files are mounted, read-only.
-MAIL_SPOOL_DIR="${BACKUP_MAIL_SPOOL_DIR:-/data/storage/mail-spool}"
-
 # Wait for a busy repository's lock instead of failing: a prune on the other side holds it briefly.
 LOCK_WAIT="${BACKUP_LOCK_WAIT:-10m}"
 

@@ -13,8 +13,8 @@ import { apiKeysService } from '../services';
 
 /**
  * POST /api-keys
- * Mint a credential. `permissions` must be a subset of the caller's own — the service answers 422
- * naming the offending keys when it isn't.
+ * Mint a credential. `permissions` must be a subset of the caller's own, and each one a key can
+ * use — the service answers 422 naming the offending keys when it isn't.
  */
 export const mintApiKey = (
     request: Request<unknown, unknown, CreateApiKeyRequest>,

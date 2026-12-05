@@ -5,7 +5,7 @@
  * shop's rows (orders, returns, tasks) are in `tests/integration/staff-reads-shop.test.ts`.
  */
 
-import { api, authenticateAs } from '@tests/http';
+import { api, authenticateAs, authenticateAsRole } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { auditLogger } from '@infrastructure/adapters/logger';
 import { auditLogRepository, AUDIT_SORT } from '@modules/audit-logs/repository';
@@ -61,6 +61,19 @@ const waitForStoredRead = async (subjectId: string): Promise<void> => {
     throw new Error('the staff read was never stored');
 };
 
+/** Polls until a row with `action` is stored, whatever its subject, and returns it. */
+const waitForStoredAction = async (action: string) => {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+        const stored = await auditLogRepository.search({ action }, UNSCOPED, AUDIT_SORT);
+        const [first] = stored.items;
+        if (first) return first;
+        await new Promise((resolve) => {
+            setTimeout(resolve, 20);
+        });
+    }
+    throw new Error(`no ${action} row was ever stored`);
+};
+
 describe('GET /users/{id}', () => {
     it("records an admin opening another account's detail", async () => {
         const customer = await authenticateAs('user');
@@ -110,6 +123,38 @@ describe('GET /users/{id}', () => {
         ]);
     });
 
+    it('records a customer opened by an id typed in capitals under the stored spelling', async () => {
+        const customer = await authenticateAs('user');
+        const admin = await authenticateAs('admin');
+        const id = String(customer.user._id);
+        // A letterless id would pass untouched and prove nothing.
+        expect(id.toUpperCase()).not.toBe(id);
+        auditSpy.mockClear();
+
+        const response = await api()
+            .get(`/users/${id.toUpperCase()}`)
+            .set('Authorization', admin.bearer);
+
+        expect(response.status).toBe(200);
+        expect(viewed()).toEqual([
+            expect.objectContaining({ action: 'admin.user.viewed', targetId: id, subjectId: id })
+        ]);
+    });
+
+    it('does not record an admin opening their own account typed in capitals', async () => {
+        const admin = await authenticateAs('admin');
+        const id = String(admin.user._id);
+        expect(id.toUpperCase()).not.toBe(id);
+        auditSpy.mockClear();
+
+        const response = await api()
+            .get(`/users/${id.toUpperCase()}`)
+            .set('Authorization', admin.bearer);
+
+        expect(response.status).toBe(200);
+        expect(viewed()).toEqual([]);
+    });
+
     it('does not record the list', async () => {
         const admin = await authenticateAs('admin');
         auditSpy.mockClear();
@@ -144,5 +189,56 @@ describe('the person whose record staff opened', () => {
             }
         ]);
         expect(JSON.stringify(consultations)).not.toContain(String(admin.user._id));
+    });
+
+    it('lists the consultation on the person’s own screen, and not another person’s or a staff member’s own read', async () => {
+        const customer = await authenticateAs('user');
+        const other = await authenticateAsRole('customer');
+        const admin = await authenticateAs('admin');
+        await api()
+            .get(`/users/${String(customer.user._id)}`)
+            .set('Authorization', admin.bearer);
+        await waitForStoredRead(String(customer.user._id));
+
+        const own = await api().get('/account/consultations').set('Authorization', customer.bearer);
+        const foreign = await api()
+            .get('/account/consultations')
+            .set('Authorization', other.bearer);
+        // A staff account (it holds `display:User`) reading its own record is not a consultation of it.
+        const ownRead = await api()
+            .get(`/users/${String(admin.user._id)}`)
+            .set('Authorization', admin.bearer);
+        const staffList = await api()
+            .get('/account/consultations')
+            .set('Authorization', admin.bearer);
+
+        expect(own.body.items).toEqual([
+            {
+                timestamp: expect.any(String) as string,
+                targetType: 'user',
+                targetId: String(customer.user._id),
+                purpose: 'handling your account'
+            }
+        ]);
+        expect(foreign.body.items).toEqual([]);
+        expect(ownRead.status).toBe(200);
+        expect(viewed().filter((entry) => entry.subjectId === String(admin.user._id))).toEqual([]);
+        expect(staffList.body.items).toEqual([]);
+    });
+
+    it('finds a consultation made through an id typed in capitals', async () => {
+        const customer = await authenticateAs('user');
+        const admin = await authenticateAs('admin');
+        const id = String(customer.user._id);
+        expect(id.toUpperCase()).not.toBe(id);
+        await api().get(`/users/${id.toUpperCase()}`).set('Authorization', admin.bearer);
+        // Wait for the stored row by its action, so a wrong spelling fails on its value, not on a timeout.
+        const stored = await waitForStoredAction('admin.user.viewed');
+        expect(stored.subjectId).toBe(id);
+
+        const { data } = await requestAndDownloadExport(customer.bearer);
+
+        const { consultations } = data as { consultations: { entries: Record<string, string>[] } };
+        expect(consultations.entries).toEqual([expect.objectContaining({ targetId: id })]);
     });
 });

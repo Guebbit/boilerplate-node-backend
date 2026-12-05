@@ -139,7 +139,7 @@ is not a 401: it is a 403 `ANTIBOT_VERIFICATION_FAILED`, so no client reads it a
 
 An [api-key](./security.md#machine-to-machine-credentials) follows the same rule from a third direction: it IS
 a credential, so a route it holds no permission for is 403 like any other refusal — including a
-`platform.` route, which it is refused outright rather than merely never granted, since a
+route that asks a platform-scope rule, which it is refused outright rather than merely never granted, since a
 tenant-scoped credential can never reach one by construction.
 
 ## Why the SSE endpoints authenticate by cookie

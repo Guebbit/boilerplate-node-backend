@@ -16,7 +16,8 @@ import { userRepository } from '../repository';
 
 /**
  * Load the account and clear what any action on it must clear: it exists, and the caller may
- * change it.
+ * change it. The LOADED account's id is judged, never the text the caller sent: an id typed in
+ * capitals loads the same account, and would miss every string comparison.
  *
  * @internal A step behind a guarded door: it runs the check, so it is the check. Unpublished: a
  * sibling that reached for the loaded account without it would skip the staff-role protection.
@@ -36,6 +37,6 @@ export const withClearedAccount = <T>(
         if (!user) return generateReject(404, [t('users.not-found')]);
 
         return accessService
-            .roleProtectedRefusal(context, id)
+            .roleProtectedRefusal(context, user.id)
             .then((refusal) => refusal ?? next(user));
     });

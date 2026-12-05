@@ -43,6 +43,19 @@ describe('the declared jobs', () => {
         }
     );
 
+    /**
+     * A shape check, not a cron parser: `<minute> <hour> * * *` is one run a day. Anything else
+     * runs more often or less, and the 48 h default of `ScheduledJobStale` would page days late
+     * (or, for a frequent sweep, never in time), so it says how long it may go.
+     */
+    it.each(
+        JOBS.filter((job) => !/^\d+ \d+ \* \* \*$/.test(job.schedule)).map(
+            (job) => [job.name, job] as const
+        )
+    )('%s does not run daily, so it declares its staleAfter or opts out', (_name, job) => {
+        expect(job.staleAfter).toBeDefined();
+    });
+
     it.each(JOBS.filter((job) => job.lease).map((job) => [job.name, job] as const))(
         '%s holds its lease for a positive time',
         (_name, job) => {

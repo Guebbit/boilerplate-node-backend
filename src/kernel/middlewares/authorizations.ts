@@ -60,7 +60,7 @@ import {
     type SecurityEventAction
 } from '@infrastructure/observability/security-events';
 import { reauthWindowSeconds } from '@kernel/config';
-import type { AuthContext, ResolveOptions } from '@types';
+import type { AuthContext, CallerContext, ResolveOptions } from '@types';
 
 /**
  * The `errors[].code` locale key follows one rule everywhere in this codebase: `FORBIDDEN` reads
@@ -99,11 +99,16 @@ const auditRefusal = (
  * Anyone can send these at any rate and a customer's expired tab sends them every few minutes, so
  * a row each would be a write the caller chooses. The line carries the same fields (route, method,
  * IP, kind, reason) and never the credential itself.
+ *
+ * @param request - for the route and method
+ * @param context - the caller context the line is logged in
+ * @param fields - the audit fields of the refusal
  */
 const logRefusal = (
     request: Request,
+    context: CallerContext,
     fields: Omit<Parameters<typeof buildAuditEvent>[1], 'outcome'>
-): void => recordAuditLine(callerContextOf(request), refusalFields(request, fields));
+): void => recordAuditLine(context, refusalFields(request, fields));
 
 /** Which credential family a refused token belonged to — a metric label, and audit metadata. */
 type CredentialKind = 'session' | 'api_key';
@@ -111,7 +116,8 @@ type CredentialKind = 'session' | 'api_key';
 /**
  * The attack a refusal names, or `undefined` when a customer plausibly holds the credential.
  * A bad signature and a malformed value are forgeries; a revoked `sk_` key is a retired secret
- * still in circulation. An expired or revoked session JWT is only a stale tab.
+ * still in circulation. An expired or revoked session JWT is only a stale tab, and so is a
+ * `suspended` key: its holder's minter will have it back, so it is a counter and a line.
  */
 const securityActionFor = (
     kind: CredentialKind,
@@ -131,15 +137,27 @@ const securityActionFor = (
  *
  * @param request - the refused request, for the audit trail
  * @param kind - which credential family was presented
- * @param reason - why the resolver refused it
+ * @param miss - what the resolver answered; its `credentialId`, when it names the key, rides in
+ *   the audit context of the line or row (never on `request`, which would key a limiter on it)
  */
-const noteMiss = (request: Request, kind: CredentialKind, reason: ResolveMissReason): void => {
+const noteMiss = (
+    request: Request,
+    kind: CredentialKind,
+    miss: Extract<Resolution<unknown>, { miss: ResolveMissReason }>
+): void => {
+    const { miss: reason, credentialId } = miss;
     // One line per refused credential: the 401 that follows must not log it again.
     request.refusalLogged = true;
     const action = securityActionFor(kind, reason);
+    // Only when present: an explicit `undefined` would replace the field `callerContextOf` set
+    // (`buildAuditEvent` reads it with `??`).
+    const context: CallerContext = {
+        ...callerContextOf(request),
+        ...(credentialId && { actorCredentialId: credentialId })
+    };
     if (!action) {
         staleCredentialsTotal.inc({ kind, reason });
-        logRefusal(request, {
+        logRefusal(request, context, {
             action: coreAuditActions.SECURITY_UNAUTHORIZED,
             actorUserId: 'anonymous',
             actorRole: 'anonymous',
@@ -147,7 +165,7 @@ const noteMiss = (request: Request, kind: CredentialKind, reason: ResolveMissRea
         });
         return;
     }
-    recordSecurityEvent(callerContextOf(request), action, {
+    recordSecurityEvent(context, action, {
         kind,
         route: request.path,
         method: request.method
@@ -226,7 +244,7 @@ const continueWithSession = (
     resolution
         .then((resolved) => {
             if ('miss' in resolved) {
-                noteMiss(request, 'session', resolved.miss);
+                noteMiss(request, 'session', resolved);
                 // The 401 that follows tells this person their session ended for inactivity.
                 if (resolved.miss === 'idle') request.sessionIdle = true;
                 onMiss?.();
@@ -332,7 +350,8 @@ const continueWithCookie = (request: Request, response: Response, next: NextFunc
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * The 401 for an `sk_...` key that does not resolve (unknown, revoked, expired, its minter gone).
+ * The 401 for an `sk_...` key that does not resolve (unknown, revoked, expired, its minter gone or
+ * suspended).
  * A key is a credential somebody chose to present, so a bad one is told so — as GitHub and Stripe
  * do — instead of quietly browsing as anonymous. `WWW-Authenticate` per RFC 6750 §3.1.
  * https://www.rfc-editor.org/rfc/rfc6750#section-3.1
@@ -406,7 +425,7 @@ export const getAuth = (request: Request, response: Response, next: NextFunction
         resolveCredential(token)
             .then((resolution) => {
                 if ('miss' in resolution) {
-                    noteMiss(request, 'api_key', resolution.miss);
+                    noteMiss(request, 'api_key', resolution);
                     refuseInvalidApiKey(response);
                     return;
                 }
@@ -439,7 +458,7 @@ const refuseUnauthenticated = (
     errors: ResponseErrorItem[] = []
 ): void => {
     if (!request.refusalLogged) {
-        logRefusal(request, {
+        logRefusal(request, callerContextOf(request), {
             action: coreAuditActions.SECURITY_UNAUTHORIZED,
             actorUserId: 'anonymous',
             actorRole: 'anonymous',
@@ -647,7 +666,7 @@ export const requirePermission = <TSubject extends PermissionSubject>(
          * @see docs/understand/security.md#_401-or-403-and-why-the-guards-agree
          */
         if (!request.authContext && !request.caller) {
-            logRefusal(request, {
+            logRefusal(request, callerContextOf(request), {
                 action: coreAuditActions.SECURITY_UNAUTHORIZED,
                 actorUserId: 'anonymous',
                 actorRole: 'anonymous',
@@ -771,7 +790,7 @@ export const requirePermission = <TSubject extends PermissionSubject>(
  */
 const sessionUserOf = (request: Request, resolution: Resolution<AuthContext | undefined>) => {
     if ('miss' in resolution) {
-        noteMiss(request, 'session', resolution.miss);
+        noteMiss(request, 'session', resolution);
         throw new Error(`Session cookie refused: ${resolution.miss}`);
     }
     return resolution.ok;

@@ -392,18 +392,22 @@ export const passwordChangedEmail = (locale: string, name: string): EmailContent
 };
 
 /**
- * A date as the reader prints it: long, in their language, naming UTC (a date with no zone reads as
- * the server's, and `purgeAt` is 00:00 UTC at the latest).
+ * A moment as the reader prints it: date, time and UTC named. `purgeAt` is capped at 00:00 UTC of a
+ * day but is usually another time: a day alone reads as later than the real end.
  * https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat
  * @param locale - the recipient's language
  * @param date - the instant to print
  */
-const longUtcDate = (locale: string, date: Date): string =>
+const longUtcDateTime = (locale: string, date: Date): string =>
     new Intl.DateTimeFormat(locale, {
         // Field by field: `dateStyle` refuses a `timeZoneName`.
         year: 'numeric',
         month: 'long',
         day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        // 24-hour clock: midnight is "00:00", not the misread "12:00 AM".
+        hourCycle: 'h23',
         timeZone: 'UTC',
         timeZoneName: 'short'
     }).format(date);
@@ -430,7 +434,7 @@ export const deletionScheduledEmail = (
         name,
         body: (t) => ({
             intro: t('account.email.deletion-scheduled.intro', {
-                date: longUtcDate(locale, purgeAt)
+                date: longUtcDateTime(locale, purgeAt)
             }),
             linkLabel: t('account.email.deletion-scheduled.link-label'),
             linkUrl: accountFrontendLink('restore', { locale, token }),

@@ -1,0 +1,18 @@
+# What each role and audience holds from this module, merged into
+# `shared/rules/authorization-roles.yaml` by `npm run regenerate`.
+# See: docs/understand/authorization-model.md
+
+grants:
+    manager:
+        - NoteAuthoring
+    support:
+        - NoteAuthoring
+    editor:
+        - NoteAuthoring
+    moderator:
+        - NoteAuthoring
+        # Other people's notes are readable, never editable: the demo's read-only persona.
+        - NoteDisplay
+    admin:
+        - NoteAuthoring
+        - NoteManagement

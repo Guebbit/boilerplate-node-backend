@@ -10,6 +10,7 @@
  */
 
 import { seedPasswords, seedPasswordsConfig } from './config';
+import { modulePersonaIds } from './persona-ids.generated';
 import { personas, PERSONA_NAMES } from './personas-schema';
 import type { PersonaName } from './personas-schema';
 
@@ -44,13 +45,11 @@ export const SEED_BANNED_ID = '65df1a2b3c4d5e6f7a8b9c13';
 export const SEED_SECOND_USER_ID = '65df1a2b3c4d5e6f7a8b9c14';
 
 /**
- * The four staff accounts: three shop roles (manager, warehouse, support) and a platform-only
- * operator. Each holds exactly one role, so a journey can log in as it and see what that role sees.
+ * The staff accounts: the manager and the support desk, and a platform-only operator (a module's
+ * own, such as the shop's warehouse, is in its `scenarios/<module>.ts`). Each holds exactly one
+ * role, so a journey can log in as it and see what that role sees.
  */
 export const SEED_MANAGER_ID = '65df1a2b3c4d5e6f7a8b9c20';
-
-/** The warehouse staff account's id — same format as {@link SEED_MANAGER_ID}. */
-export const SEED_WAREHOUSE_ID = '65df1a2b3c4d5e6f7a8b9c21';
 
 /** The support staff account's id — same format as {@link SEED_MANAGER_ID}. */
 export const SEED_SUPPORT_ID = '65df1a2b3c4d5e6f7a8b9c22';
@@ -81,7 +80,7 @@ export const SEED_TWO_FACTOR_BACKUP_CODES = [
     'e0f1a2b3c4'
 ] as const;
 
-/** Every account's id, by the name a journey asks for. */
+/** Every account's id, by the name a journey asks for: the ones above, and each module's own. */
 export const SEED_IDS: Readonly<Record<PersonaName, string>> = {
     admin: SEED_ADMIN_ID,
     user: SEED_USER_ID,
@@ -93,9 +92,9 @@ export const SEED_IDS: Readonly<Record<PersonaName, string>> = {
     banned: SEED_BANNED_ID,
     secondUser: SEED_SECOND_USER_ID,
     manager: SEED_MANAGER_ID,
-    warehouse: SEED_WAREHOUSE_ID,
     support: SEED_SUPPORT_ID,
-    operator: SEED_OPERATOR_ID
+    operator: SEED_OPERATOR_ID,
+    ...modulePersonaIds
 };
 
 /** What a login publishes: the address, the password, and what the account holds beyond them. */
@@ -127,7 +126,7 @@ const loginOf = (name: PersonaName, passwords: Record<PersonaName, string>): See
     };
 };
 
-/** The logins for the 13 demo accounts, by the name a spec asks for. */
+/** The logins for every demo account, by the name a spec asks for. */
 export const seedCredentials = ((): Record<PersonaName, SeedLogin> => {
     const passwords = seedPasswords();
     return Object.fromEntries(

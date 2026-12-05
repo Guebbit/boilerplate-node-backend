@@ -99,8 +99,8 @@ describe('seedCredentials', () => {
             expect(satisfiesPolicy(seedCredentials[persona].password)).toBe(true);
     });
 
-    it('publishes the four staff accounts, each with a login the policy accepts', () => {
-        for (const staff of ['manager', 'warehouse', 'support', 'operator'] as const)
+    it('publishes the staff accounts, each with a login the policy accepts', () => {
+        for (const staff of ['manager', 'support', 'operator'] as const)
             expect(satisfiesPolicy(seedCredentials[staff].password)).toBe(true);
         expect(seedCredentials.operator.email).toBe('operator@example.com');
     });
@@ -111,7 +111,6 @@ describe('seedCredentials', () => {
             'editor',
             'moderator',
             'manager',
-            'warehouse',
             'support',
             'operator'
         ] as const)

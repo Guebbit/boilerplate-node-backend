@@ -1,4 +1,3 @@
-// requires-module: locales
 /**
  * @module
  * `shared/authorization-keys.generated.yaml` and `shared/rules/authorization-roles.yaml` are parsed against a Zod
@@ -12,10 +11,10 @@ import {
     AUDIENCE_ROLES,
     audienceOf,
     isAudienceName,
-    keysInScope,
     callerInScope,
     staffRoleWithheld,
     SYSTEM_ACTOR,
+    systemCallerContext,
     keysDocumentSchema,
     permissionModelVersion,
     PERMISSION_RULES,
@@ -176,7 +175,6 @@ describe('the real shared authorization files', () => {
         expect(PERMISSION_RULES.length).toBeGreaterThan(0);
         expect(PERMISSION_SETS.length).toBeGreaterThan(0);
         expect(PRESET_ROLES.length).toBeGreaterThan(0);
-        expect(AUDIENCE_ROLES.guest.permissions.length).toBeGreaterThan(0);
     });
 
     /**
@@ -280,12 +278,6 @@ describe('permissionModelVersion', () => {
  * nobody else. A staff role is only a list of sets.
  */
 describe('role management', () => {
-    it('is held by admin and the system actor that aliases it, and by no other role', () => {
-        const holders = PRESET_ROLES.filter((role) => role.permissions.includes('assign:Role'));
-
-        expect(holders.map((role) => role.name)).toEqual(['admin', 'system']);
-    });
-
     it('declares no level on any role', () => {
         expect(PRESET_ROLES.every((role) => !('level' in role))).toBe(true);
     });
@@ -339,13 +331,7 @@ describe('audience roles', () => {
         const manager = callerAs('manager').permissions;
 
         expect(manager).toEqual(expect.arrayContaining(AUDIENCE_ROLES.customer.permissions));
-        expect(manager).toContain('create:Locale');
-    });
-
-    it('gives a platform caller no shop rule from its audience', () => {
-        expect(keysInScope('operator', 'platform', 'customer')).toEqual([
-            'read:ObservabilitySnapshot'
-        ]);
+        expect(manager).toContain('create:Note');
     });
 });
 
@@ -375,7 +361,7 @@ describe('the staff gate', () => {
         const caller = callerInScope(unarmedManager, 'tenant');
 
         expect(caller.permissions).toEqual(AUDIENCE_ROLES.customer.permissions);
-        expect(caller.permissions).not.toContain('create:Locale');
+        expect(caller.permissions).not.toContain('create:Note');
         expect(caller.unrestricted).toBe(false);
     });
 
@@ -386,6 +372,13 @@ describe('the staff gate', () => {
     it('restores the role the moment an authenticator app is armed', () => {
         const caller = callerInScope({ ...unarmedManager, authenticatorArmed: true }, 'tenant');
 
-        expect(caller.permissions).toContain('create:Locale');
+        expect(caller.permissions).toContain('create:Note');
+    });
+});
+
+describe('the system caller', () => {
+    it('has not answered the consent question: a job is not a person who said no', () => {
+        expect(systemCallerContext('User').analyticsConsent).toBeUndefined();
+        expect(SYSTEM_ACTOR).not.toHaveProperty('analyticsConsent');
     });
 });

@@ -5,8 +5,8 @@ channels:
         address: webhook.subscription_auto_disabled
         description:
             Repeated delivery failures switched a subscription off (`./services/attempt.ts`),
-            emitted once, by the call that actually disabled it. `notifications` turns it into a
-            work notice for the staff who manage webhooks.
+            emitted once, by the call that actually disabled it. A subscriber may turn it into a
+            notice for the staff who manage webhooks.
         x-transport: in-process
         messages:
             WebhookSubscriptionAutoDisabledDomainEvent:

@@ -76,7 +76,7 @@ flowchart LR
     M["membership<br/>0 or 1 staff role"] --> R["staff role sets"]
     A --> U["effective rules"]
     R --> U
-    K["API key"] -. "guest rules only" .-> U
+    K["API key"] -. "guest rules + its minted rules" .-> U
 ```
 
 So a staff role lists only the staff sets it adds, and the audience roles in
@@ -139,7 +139,7 @@ worth having ([Adyen](https://docs.adyen.com/point-of-sale/basic-tapi-integratio
 offers one only for unreferenced refunds; [Stripe](https://docs.stripe.com/refunds) never refunds
 above the charge, to the same method). Auditing is what NIST SP 800-53 AC-5 lists as an example of a
 compensating control where separation of duties is wanted. A shop that wants it edits
-`authorization-roles.yaml` (for example, take `PaymentRecording` from the moderator).
+a module's `authorization-roles.yaml` (for example, take `PaymentRecording` from the moderator in `payments`).
 
 ## Who can do what, per module
 
@@ -163,8 +163,8 @@ freshly proved session is demanded, and whether an API key can be minted with it
 The model is stored, evaluated, compiled into every scoped read, published to the client and
 enforced per rule.
 
-- **`shared/authorization-keys.generated.yaml`** — every rule and permission set, with each rule's subject, scope, conditions and step-up
-  tier, and the `implies:` map of the staff actions. **`shared/rules/authorization-roles.yaml`** — the presets both seeders read.
+- **`shared/authorization-keys.generated.yaml`** — every action, rule and permission set, with each rule's subject, scope, conditions and step-up
+  tier, and the `implies:` map of the staff actions. The general verbs sit in the root file; a module may declare its own verbs in its `authorization.yaml`. **`shared/rules/authorization-roles.yaml`** — the presets both seeders read, assembled from the root file and each module's `authorization-roles.yaml` ([how](./authorization-model.md#a-module-adds-to-the-roles)).
   **`shared/cases/authorization.cases.yaml`** — dozens of cases, most of them denials, run by both backends. All three byte-identical in the PHP twin.
 - **`kernel/permissions.ts`** turns an account's audience and its two role names into the rules for
   ONE scope, expanding sets; **`kernel/ability.ts`** builds the CASL ability and answers `holds`.

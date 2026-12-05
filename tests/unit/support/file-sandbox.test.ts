@@ -65,7 +65,6 @@ describe('applyFileSandbox', () => {
         expect(currentEnvironment().NODE_PUBLIC_PATH).toBe(path.join(directory, 'public'));
         expect(currentEnvironment().NODE_QUARANTINE_PATH).toBe(path.join(directory, 'quarantine'));
         expect(currentEnvironment().NODE_UPLOAD_STAGING_PATH).toBe(path.join(directory, 'uploads'));
-        expect(currentEnvironment().NODE_MAIL_SPOOL_PATH).toBe(path.join(directory, 'mail-spool'));
     });
 
     it('refuses to run without a sandbox root, rather than fall back to real directories', () => {
@@ -80,7 +79,7 @@ describe('applyFileSandbox', () => {
 });
 
 describe('emptyFileSandbox', () => {
-    it('deletes every file the test file wrote, in all four directories', async () => {
+    it('deletes every file the test file wrote, in all three directories', async () => {
         applyFileSandbox(TEST_PATH);
         const written = [
             path.join(
@@ -91,8 +90,7 @@ describe('emptyFileSandbox', () => {
                 'a.webp'
             ),
             path.join(currentEnvironment().NODE_QUARANTINE_PATH ?? '', 'a.png'),
-            path.join(currentEnvironment().NODE_UPLOAD_STAGING_PATH ?? '', 'a.png'),
-            path.join(currentEnvironment().NODE_MAIL_SPOOL_PATH ?? '', 'a.pdf')
+            path.join(currentEnvironment().NODE_UPLOAD_STAGING_PATH ?? '', 'a.png')
         ];
         await Promise.all(written.map((file) => touch(file)));
 

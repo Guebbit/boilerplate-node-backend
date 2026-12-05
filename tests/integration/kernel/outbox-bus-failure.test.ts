@@ -1,4 +1,3 @@
-// requires-module: account
 import { setupTestDb } from '@tests/setup-test-db';
 import { withTransaction } from '@infrastructure/runtime/database';
 import { enqueueOutboxEvent, outboxEventModel, relayOutbox } from '@kernel/outbox';
@@ -21,8 +20,8 @@ describe('relayOutbox on a rejecting bus', () => {
     it('records the rejection message in lastError and reschedules', async () => {
         await withTransaction((session) =>
             enqueueOutboxEvent(
-                'account.sessions_revoked',
-                { userId: 'u-1', reason: 'logout-all' },
+                'note.published',
+                { noteId: 'n-1', userId: 'u-1', title: 'A note' },
                 'agg-1',
                 session
             )

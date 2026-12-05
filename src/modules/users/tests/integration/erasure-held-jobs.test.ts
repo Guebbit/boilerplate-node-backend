@@ -2,35 +2,18 @@
  * @module
  * The erasure cascade's `jobs` step: a job held while the broker was down carries an address, never
  * an id, so erasing an account must find it by address — in any status, anywhere in the payload —
- * and take the spooled attachment with it, without touching anyone else's job.
+ * without touching anyone else's job.
  */
 
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { setupTestDb } from '@tests/setup-test-db';
-import { setEnvironment } from '@tests/environment';
 import { callerContextAs } from '@tests/callers';
 import { createUser } from '@modules/users/tests/factories';
 import { userService } from '@modules/users/services';
 import { jobModel, holdJob, parkJob } from '@infrastructure/persistence/job-store';
-import { spoolAttachment } from '@infrastructure/adapters/mail-spool';
 import { userRepository } from '../../repository';
 import { userModel } from '../../model';
 
 setupTestDb();
-
-/** Temp directory the mail spool writes to; removed after each case. */
-let spoolRoot: string;
-
-beforeEach(async () => {
-    spoolRoot = await mkdtemp(path.join(tmpdir(), 'erasure-held-jobs-'));
-    setEnvironment({ NODE_MAIL_SPOOL_PATH: spoolRoot });
-});
-
-afterEach(async () => {
-    await rm(spoolRoot, { recursive: true, force: true });
-});
 
 /** The mail job a producer holds for `to`. */
 const mailTo = (to: string, extra: Record<string, unknown> = {}) => ({
@@ -113,34 +96,26 @@ describe('erasing an account removes the jobs held for it', () => {
         expect(recipients.toSorted()).toEqual(others.map(({ request }) => request.to).toSorted());
     });
 
-    it('removes the job’s spooled attachment once the erasure has committed', async () => {
+    it('removes a held job an older release queued with an attachment', async () => {
         const user = await createUser({ email: 'victim@example.com' });
-        const key = await spoolAttachment(Buffer.from('invoice'), 'pdf');
-        const keep = await spoolAttachment(Buffer.from('other'), 'pdf');
         await holdJob(
             'worker.email.send',
             mailTo('victim@example.com', {
                 request: {
                     to: 'victim@example.com',
-                    attachments: [{ filename: 'invoice.pdf', key }]
+                    attachments: [{ filename: 'invoice.pdf', key: 'k.pdf' }]
                 }
             })
         );
 
         await hardDelete(user.id);
 
-        expect(await readdir(spoolRoot)).toEqual([keep]);
+        expect(await heldPayloads()).toEqual([]);
     });
 
-    it('keeps the jobs and the attachment when the delete fails after the jobs step', async () => {
+    it('keeps the jobs when the delete fails after the jobs step', async () => {
         const user = await createUser({ email: 'victim@example.com' });
-        const key = await spoolAttachment(Buffer.from('invoice'), 'pdf');
-        await holdJob(
-            'worker.email.send',
-            mailTo('victim@example.com', {
-                request: { to: 'victim@example.com', attachments: [{ filename: 'a.pdf', key }] }
-            })
-        );
+        await holdJob('worker.email.send', mailTo('victim@example.com'));
         // The real erasers run; the document delete, which comes after the jobs step, fails.
         jest.spyOn(userRepository, 'deleteOne').mockRejectedValueOnce(
             new Error('the delete failed')
@@ -149,7 +124,6 @@ describe('erasing an account removes the jobs held for it', () => {
         await expect(hardDelete(user.id)).rejects.toThrow('the delete failed');
 
         expect(await heldPayloads()).toHaveLength(1);
-        expect(await readdir(spoolRoot)).toEqual([key]);
         expect(await userRepository.findById(user.id)).not.toBeNull();
     });
 

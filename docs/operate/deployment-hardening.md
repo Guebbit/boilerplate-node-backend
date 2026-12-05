@@ -294,7 +294,7 @@ What a deployment inherits:
 - **A full disk takes the whole app down**, not just uploads. Until a per-account quota exists
   (tracked as an open item), a disk watermark alarm is the cheap backstop.
 - **The bucket's volume (`media-data`) must outlive the container.** Back it up: the `backup` service mirrors
-  the bucket into restic ([Uploaded images and the mail spool](./backups-restoring.md#uploaded-images-and-the-mail-spool)).
+  the bucket into restic ([Uploaded images](./backups-restoring.md#uploaded-images)).
 - **`/images/*` is served from the bucket's web endpoint, through your proxy.** Garage shows no listing and
   sends the `Content-Type` the app stored, taken from a closed set; the proxy adds
   `Cross-Origin-Resource-Policy` and `X-Content-Type-Options`

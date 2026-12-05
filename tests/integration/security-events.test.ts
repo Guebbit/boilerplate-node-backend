@@ -12,6 +12,7 @@ import { credentialHolding } from '@tests/credentials';
 import { advanceDate, freezeDate } from '@tests/clock';
 import { auditLogger } from '@infrastructure/adapters/logger';
 import { apiKeyRepository } from '@modules/api-keys/repository';
+import { userRepository } from '@modules/users/tests/factories';
 import { auditLogRepository, AUDIT_SORT } from '@modules/audit-logs/repository';
 import { withEnvironmentOverrides } from '@tests/environment';
 import { coreAuditActions } from '@infrastructure/observability/audit';
@@ -164,9 +165,38 @@ describe('a refused sk_ credential', () => {
         expect(audited(auditSpy)).toContainEqual(
             expect.objectContaining({
                 action: coreAuditActions.SECURITY_API_KEY_REVOKED,
+                actorCredentialId: secret.slice(0, 11),
                 metadata: expect.objectContaining({ kind: 'api_key' })
             })
         );
+    });
+
+    it('logs a key whose minter is banned as one named line, never a security event', async () => {
+        const secret = await credentialHolding(['read:User']);
+        await userRepository.updateMany({}, { active: false });
+        auditSpy.mockClear();
+
+        const refused = await api().get('/users').set('Authorization', `Bearer ${secret}`);
+        const stored = await storedSecurityActionsAfterFlush();
+
+        expect(refused.status).toBe(401);
+        expect(audited(auditSpy).filter((entry) => entry.metadata?.reason === 'suspended')).toEqual(
+            [
+                expect.objectContaining({
+                    action: coreAuditActions.SECURITY_UNAUTHORIZED,
+                    actorCredentialId: secret.slice(0, 11),
+                    metadata: expect.objectContaining({ kind: 'api_key', reason: 'suspended' })
+                })
+            ]
+        );
+        expect(stored).not.toContain(coreAuditActions.SECURITY_API_KEY_REVOKED);
+        expect(stored).not.toContain(coreAuditActions.SECURITY_UNAUTHORIZED);
+        expect(JSON.stringify(auditSpy.mock.calls)).not.toContain(secret);
+
+        // Nothing on the key changed: the person coming back is the key coming back.
+        await userRepository.updateMany({}, { active: true });
+        const restored = await api().get('/users').set('Authorization', `Bearer ${secret}`);
+        expect(restored.status).toBe(200);
     });
 
     it('audits a well-formed key nobody minted as an invalid signature', async () => {
@@ -175,6 +205,26 @@ describe('a refused sk_ credential', () => {
         expect(audited(auditSpy)).toContainEqual(
             expect.objectContaining({ action: coreAuditActions.SECURITY_TOKEN_INVALID_SIGNATURE })
         );
+    });
+
+    it('stores and logs the path of a request that names a key without its secret part', async () => {
+        const secretPart = 'A'.repeat(43);
+        const path = `/users/sk_abcdefgh_${secretPart}`;
+
+        await api().get(path).set('Authorization', 'Bearer sk_abcdefgh_notarealsecret');
+        await waitForStored(coreAuditActions.SECURITY_TOKEN_INVALID_SIGNATURE);
+
+        const stored = await auditLogRepository.search(
+            { action: coreAuditActions.SECURITY_TOKEN_INVALID_SIGNATURE },
+            {},
+            AUDIT_SORT
+        );
+        expect(stored.items).toHaveLength(1);
+        // `request.path` is relative to the router the guard sits on, so `/users` is not in it.
+        expect(stored.items[0]?.metadata?.route).toBe('/sk_abcdefgh_[REDACTED]');
+        expect(JSON.stringify(stored.items)).not.toContain(secretPart);
+        expect(JSON.stringify(auditSpy.mock.calls)).not.toContain(secretPart);
+        expect(JSON.stringify(auditSpy.mock.calls)).toContain('sk_abcdefgh_[REDACTED]');
     });
 });
 

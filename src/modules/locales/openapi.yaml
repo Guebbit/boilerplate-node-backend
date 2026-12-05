@@ -38,7 +38,7 @@ tags:
 #
 # ONE language is picked per request, from every language that is switched on: a deployed file
 # not switched off, or a registered language that is switched on, or the fallback. It decides the
-# product text, the search, the `Content-Language` label and the language a signup saves. A
+# translated text, the search, the `Content-Language` label and the language a signup saves. A
 # language registered in the database with no deployed file is therefore served, but the API has
 # no wording of its own in it: each message falls back to the default language, one at a time.
 # `GET /locales` reports `apps` per language so a client can still tell whether the API has its own
@@ -127,7 +127,7 @@ paths:
                 Registers a language in the dynamic tier so entries can be translated into it.
 
                 A language created switched on is served at once: a request in it is answered in
-                it (product text, search, `Content-Language`). The API's own messages have no
+                it (translated text, search, `Content-Language`). The API's own messages have no
                 wording of their own in it until a dictionary file is deployed, so each falls back
                 to the default language. It carries only the frontend app until one exists.
             operationId: createLocale
@@ -464,7 +464,7 @@ paths:
                 route, which is the whole point of the flag. A caller holding `display:Locale`
                 (staff, or an API key minted with it) is the exception: they get an inactive
                 language's dictionary too, so a draft's interface strings can be read before it is
-                switched on; the same caller previews its product text on the product reads.
+                switched on; the same caller previews its translated text on the reads that translate.
 
                 Public and cacheable, like every other locale read; a staff answer skips the
                 shared cache.
@@ -1165,7 +1165,7 @@ components:
                 # served. A registered language that is switched off is absent from a visitor's
                 # manifest; one with a deployed file is listed as `false`, so a client that bundles
                 # it knows to stop offering it. Staff holding `display:Locale` still see the row and
-                # the dictionary, can draft entity text into it, and are served its product text,
+                # the dictionary, can draft entity text into it, and are served its translated text,
                 # uncached, when they ask for it first. It is the state a half-finished translation
                 # lives in; a language need not be in it to be deleted. Only
                 # a deployed file with no row of its own is always true: it has no off switch.

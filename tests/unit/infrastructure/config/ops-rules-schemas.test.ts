@@ -72,6 +72,18 @@ describe('jobsBlockSchema', () => {
     it('refuses a field it does not know, since behaviour belongs in code', () => {
         expect(jobsBlockSchema.safeParse({ reapThings: { ...job, lease: 1 } }).success).toBe(false);
     });
+
+    it.each([1800, 'none'])('accepts staleAfter %s', (staleAfter) => {
+        expect(jobsBlockSchema.safeParse({ reapThings: { ...job, staleAfter } }).success).toBe(
+            true
+        );
+    });
+
+    it.each([0, -1, 1.5, 'off', '1800', null])('refuses staleAfter %s', (staleAfter) => {
+        expect(jobsBlockSchema.safeParse({ reapThings: { ...job, staleAfter } }).success).toBe(
+            false
+        );
+    });
 });
 
 describe('metricsSchema', () => {

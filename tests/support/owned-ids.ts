@@ -167,6 +167,7 @@ export const NOT_A_LIST: readonly NotAList[] = [
  */
 export const OWNED_LIST: readonly OwnedId[] = [
     ...of('account', ['GET /account/sessions', 'GET /account/oauth/links']),
+    ...of('audit-logs', ['GET /account/consultations']),
     ...of('addresses', ['GET /account/addresses']),
     ...of('notifications', ['GET /notifications', 'GET /notifications/stream']),
     ...of('orders', ['GET /orders', 'POST /orders/search']),

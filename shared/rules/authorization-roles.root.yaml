@@ -1,0 +1,157 @@
+# The preset roles every installation has, and the sets that no module owns.
+#
+# What follows is the root of `shared/rules/authorization-roles.yaml`. A module adds to it from its
+# own folder: its `authorization-roles.yaml` may declare a role (`roles:`), grant its own sets to a
+# role or an audience (`grants:`) and word a role or an audience (`describe:`). `npm run
+# regenerate` merges them into `shared/rules/authorization-roles.yaml`, flat and with no
+# inheritance, because both backends read that file and neither may need a rule only one of them
+# implements. A module that is deleted takes its grants and its roles with it.
+# See docs/understand/authorization-model.md.
+#
+# The generated file is committed with identical bytes in `boilerplate-node-backend` and
+# `boilerplate-php-laravel-backend`, and read by both seeders rather than restated in each.
+#
+# WHY THE FILE EXISTS AT ALL. `authorization-keys.generated.yaml` (the rules and the sets) and
+# `authorization.cases.yaml` make the two implementations *agree*; only the roles make them the
+# same **product**. The PHP twin stores roles in a table via `spatie/laravel-permission` and the
+# Node twin does not store them that way at all, so two independently written seeders would produce
+# two different installations that both pass every test.
+#
+# Nobody is handed an empty permission matrix. A deployment gets these on day one and may edit
+# them afterwards — they are a starting point, not a schema.
+#
+# A STAFF ROLE IS ONLY A LIST OF PERMISSION SETS, and nothing else: no level, no rank. A person holds
+# at most one stored role per scope. What protects PEOPLE is a rule, `assign:Role` (the
+# `RoleManagement` set): only its holder may hand out a staff role or change an account that holds
+# one (`docs/understand/authorization.md`, "Protecting people"). Staff without it change accounts
+# with no staff role only.
+#
+# EVERY SIGNED-IN ACCOUNT IS A CUSTOMER TOO. The `audience` block below is not stored and never
+# granted: it is computed per request — no session is `guest`, a session without `verifiedAt` is
+# `unverified`, one with it is `customer` — and unioned with the staff role the account holds. So
+# a staff member reads their own data exactly like anyone else; a staff role only ADDS the staff
+# rules. An API key gets the `guest` rules and what it was minted with, never the audience of its
+# minter.
+#
+# Every role below is a demo persona, run against every screen — see `docs/use-the-shop/` — except
+# `admin`, the one superuser account rather than a job. Reusing the others means the permission
+# model is exercised by the demo rather than only by its own tests.
+#
+# EVERY SET IS LISTED BY NAME, `admin` INCLUDED. There is no wildcard of any kind. Whether a role
+# reads its own rows or everyone's is the ACTION of the rule inside the set (`read:Note` is
+# mine, `display:Note` is every row), so nothing has to be inferred from which wildcard a role
+# happens to hold. `admin` is granted every declared set that the `customer` audience does not
+# already give, for the same reason every other role is: a set nothing lists grants nothing — see
+# `authorization-keys.generated.yaml`'s closing note.
+
+version: 1
+
+roles:
+    # -- staff roles ---------------------------------------------------------------------------
+    - name: manager
+      scope: tenant
+      title: The manager
+      description: >-
+          Runs the content and the integrations: languages, translations, webhooks and notes.
+      sets:
+          - TranslationDisplay
+          - TranslationManagement
+
+    - name: support
+      scope: tenant
+      title: The support desk
+      description: >-
+          Accounts that need help. May correct a person's profile and may neither ban nor erase an
+          account. Touches accounts with no staff role only, and never a credential.
+      sets: []
+
+    - name: editor
+      scope: tenant
+      title: The editor
+      description: >-
+          What the site says, in every registered language: the dictionary, registering a new
+          language included, and the words on a translatable entity.
+      sets:
+          - TranslationDisplay
+          - TranslationManagement
+
+    - name: moderator
+      scope: tenant
+      title: The moderator
+      description: >-
+          Accounts. May ban and erase one. Touches accounts with no staff role only, and never a
+          credential.
+      sets: []
+
+    - name: admin
+      scope: tenant
+      title: The administrator
+      description: >-
+          Unrestricted in its own scope, and only there: it says nothing about the platform. Every
+          set the `customer` audience does not already give is listed by name;
+          `tests/cross-cutting/authorization-keys.test.ts` (`isUnrestrictedRole`) refuses any other
+          declared rule this list omits, so adding a set can never again be optional.
+      sets: &admin_sets
+          - TranslationDisplay
+          - TranslationManagement
+
+    # The principal background/scheduled work runs as — a cleanup
+    # sweep, a reaper — never `admin` itself, so an audit row can say "a sweep did this" and never
+    # "an admin did this" for a request nobody made. `sets` is a YAML alias of `admin`'s own
+    # list, `&admin_sets` above: the two can never drift apart by hand, because they are the
+    # same parsed array, not two lists somebody has to keep matching.
+    #
+    # `assignable: false`: no request may hand it to an account. The audit trail's `system` label
+    # comes from the CALLER'S ID being the literal string `system` (`Caller.system` in
+    # `kernel/permissions.ts`), never from holding this role, so a real account granted it would be
+    # an admin twin logged as `admin`. Nothing in this codebase assigns it — `SYSTEM_ACTOR` is its
+    # only caller.
+    - name: system
+      scope: tenant
+      title: The system actor
+      assignable: false
+      description: >-
+          Background and scheduled work acting on nobody's behalf. Unrestricted exactly like
+          `admin`. Never assignable to an account.
+      sets: *admin_sets
+
+    # -- platform role -------------------------------------------------------------------------
+    - name: operator
+      scope: platform
+      title: The platform operator
+      description: >-
+          Runs the installation: health, metrics and incidents, IP addresses pseudonymised. Not a
+          super-admin: it holds no staff rule, so it reads no one's data.
+      sets: []
+
+# The audience roles: what a request IS before any staff role is added. Never stored, never
+# granted, never a row in a membership — `kernel/permissions.ts#audienceOf` picks one per request
+# from the session and `User.verifiedAt`. The effective rules of a caller are the audience's plus the
+# staff role's, so a set belongs here when EVERY account of that audience holds it.
+#
+# Written out in full, not as "customer = unverified + a proven address": the PHP twin reads these bytes
+# and must not have to know an inheritance rule that only one side implements.
+audience:
+    # No session. Named so that "guest" is a value in the model rather than a null somebody forgot
+    # to handle: exactly what a stranger needs to see the public pages.
+    guest:
+        title: A stranger
+        description: >-
+            Nobody is signed in. Holds only what the public pages need to render.
+        sets: []
+
+    # A session whose address is not proven yet. Everything `customer` is, minus what a proven
+    # address adds: the account follows from being signed in.
+    unverified:
+        title: A signed-up account, address unproven
+        description: >-
+            What `customer` is minus what a proven address adds.
+        sets: []
+
+    # A session whose address is proven.
+    customer:
+        title: The customer
+        description: >-
+            Every signed-in account whose address is proven, staff included. What is listed is what
+            everyone may read.
+        sets: []

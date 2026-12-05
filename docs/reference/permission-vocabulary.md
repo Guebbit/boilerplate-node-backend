@@ -9,15 +9,15 @@ The permission vocabulary is written **once**, in `shared/authorization-keys.gen
 both repos as closed TypeScript lists, so a misspelled permission fails at compile time instead of
 quietly answering "no".
 
-| Export                                    | Drawn from                                    |
-| ----------------------------------------- | --------------------------------------------- |
-| `PERMISSION_ACTIONS` / `PermissionAction` | `actions:`                                    |
-| `PERMISSION_SUBJECTS`                     | the distinct `subject` of `rules:`            |
-| `PERMISSION_RULE_IDS`                     | `<action>:<subject>` of every rule            |
-| `PERMISSION_SET_NAMES`                    | `name` of every entry of `sets:`              |
-| `AUTHORIZATION_SCOPES`                    | the keys of `scopes:`                         |
-| `STEP_UP_TIERS`                           | the keys of `stepUp:`                         |
-| `PERMISSION_PAIRS` / `ActionOn<S>`        | per subject, the actions a rule carries on it |
+| Export                                    | Drawn from                                     |
+| ----------------------------------------- | ---------------------------------------------- |
+| `PERMISSION_ACTIONS` / `PermissionAction` | `actions:`, the root file's plus each module's |
+| `PERMISSION_SUBJECTS`                     | the distinct `subject` of `rules:`             |
+| `PERMISSION_RULE_IDS`                     | `<action>:<subject>` of every rule             |
+| `PERMISSION_SET_NAMES`                    | `name` of every entry of `sets:`               |
+| `AUTHORIZATION_SCOPES`                    | the keys of `scopes:`                          |
+| `STEP_UP_TIERS`                           | the keys of `stepUp:`                          |
+| `PERMISSION_PAIRS` / `ActionOn<S>`        | per subject, the actions a rule carries on it  |
 
 The generator refuses a repeated entry, an empty list, and a rule that uses an undeclared action,
 scope or step-up tier. `requirePermission`, `holds` and `callerForSubject` take
@@ -30,7 +30,8 @@ scope or step-up tier. `requirePermission`, `holds` and `callerForSubject` take
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 45, 'rankSpacing': 55}}}%%
 flowchart LR
-    ROOT["shared/contracts/<br/>authorization-keys.root.yaml<br/><i>you edit this</i>"]
+    ROOT["shared/contracts/<br/>authorization-keys.root.yaml<br/><i>the general verbs</i>"]
+    FRAGMENT["src/modules/&lt;name&gt;/authorization.yaml<br/><i>its own verbs, rules and sets</i>"]
     BUNDLE["regenerate"]
     KEYS["shared/authorization-keys.generated.yaml"]
     GEN["gen:permission-vocabulary<br/>(also run by gen:api)"]
@@ -40,6 +41,7 @@ flowchart LR
     FE["contracts/permission-vocabulary.generated.ts<br/><i>gitignored</i>"]
 
     ROOT --> BUNDLE --> KEYS --> GEN --> BE
+    FRAGMENT --> BUNDLE
     KEYS --> SYNC --> FEGEN --> FE
 ```
 
@@ -61,8 +63,10 @@ runs the same script again because its `rm -rf ./api.generated` removes the file
 
 ## Adding an action
 
-1. Add it to `actions:` in `shared/contracts/authorization-keys.root.yaml`, with the reason CRUD
-   cannot say it.
+1. Add it to `actions:` at the top of the `authorization.yaml` of the module whose rules use it, with the
+   reason CRUD cannot say it as a comment above the item. A verb no one module owns goes in `actions:` of
+   `shared/contracts/authorization-keys.root.yaml` instead. Two modules declaring the same verb must say
+   the same reason; different ones are refused, and the verb then belongs in the root file.
 2. Declare a rule that carries it, in the module's `authorization.yaml`, and list it in a set.
 3. `npm run regenerate`. Nothing else is typed by hand.
 

@@ -382,15 +382,16 @@ export const callerContextOf = (request: {
          */
         locale: request.locale,
         /**
-         * A stored answer, yes or no, always wins: withdrawing consent (GDPR Art. 7(3)) must not
-         * be undone by a header. Only a caller with no stored answer (a guest, or an account never
-         * asked) takes the banner choice the frontend forwards, so it counts until `PUT /account`
-         * records it. The header is read with `parseFormBoolean` — never `Boolean(value)`, which
-         * would make the string `'false'` truthy. Unrecognised (absent included) is `false`.
+         * A stored answer, yes or no, always wins: withdrawing consent must not be undone by a
+         * header. Only a caller with no stored answer (a guest, or an account never asked) takes
+         * the banner choice the frontend forwards, so it counts until `PUT /account` records it.
+         * Three answers: `true`, `false`, and `undefined` for never asked. A header word that is
+         * not recognised is read as not asked, never as a no. The word is decoded with
+         * `parseBooleanWord`, never `Boolean(value)`, which would make the string `'false'` truthy.
          */
         analyticsConsent:
             request.authContext?.analyticsConsent ??
-            (consentHeader !== undefined && parseFormBoolean(consentHeader) === true)
+            (consentHeader === undefined ? undefined : parseBooleanWord(consentHeader))
     };
 };
 

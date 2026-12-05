@@ -211,12 +211,6 @@ export const parkJob = (job: JobDocument, error: string): Promise<void> =>
         )
         .then(() => undefined);
 
-/** A job {@link deleteJobsMentioning} removed, with the payload it carried. */
-interface DeletedJob {
-    id: string;
-    payload: unknown;
-}
-
 /** A character that can be part of an address, so a hit touching it is a different address. */
 const ADDRESS_CHAR = /[\w.+%-]/;
 
@@ -259,14 +253,18 @@ const mentionsAddress = (text: string, address: string): boolean => {
  * Scans the whole collection rather than querying: `payload` is free-form, and the collection is
  * small by design (only jobs held while the broker was down, and dead ones for a week).
  *
+ * A mail job carries an address, never a user id, so an erasure cannot find it by id: this is how
+ * the erasure cascade (`users`' `remove.ts`) and the restore's final pass (`ops:reapply-erasures`,
+ * through `account`) reach it.
+ *
  * @param emails - addresses to look for; any casing, they are normalised here
  * @param session - the erasure's transaction, so the delete commits or rolls back with it
- * @returns what was deleted, so the caller can clean up what the payloads pointed at
+ * @returns the ids of the deleted jobs: a count and these, never the addresses, go in a log
  */
 export const deleteJobsMentioning = (
     emails: readonly string[],
     session?: ClientSession
-): Promise<DeletedJob[]> => {
+): Promise<string[]> => {
     const addresses = emails.map((email) => normalizeEmail(email));
     if (addresses.length === 0) return Promise.resolve([]);
 
@@ -283,16 +281,16 @@ export const deleteJobsMentioning = (
                         texts.some((text) => mentionsAddress(text, address))
                     );
                 })
-                .map((row) => ({ id: String(row._id), payload: row.payload }))
+                .map((row) => String(row._id))
         )
-        .then((hits) =>
-            hits.length === 0
-                ? hits
+        .then((ids) =>
+            ids.length === 0
+                ? ids
                 : jobModel
-                      .deleteMany({ _id: { $in: hits.map(({ id }) => id) } })
+                      .deleteMany({ _id: { $in: ids } })
                       .session(session ?? null)
                       .exec()
-                      .then(() => hits)
+                      .then(() => ids)
         );
 };
 

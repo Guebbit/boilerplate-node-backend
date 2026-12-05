@@ -177,6 +177,10 @@ export const authorizationYaml = (names: ModuleNames): string =>
         ''
     ].join('\n');
 
+/** The grant of the module's one set to `admin`, which `system` takes along. */
+export const authorizationRolesYaml = (names: ModuleNames): string =>
+    ['grants:', '    admin:', `        - ${permissionSetName(names)}`, ''].join('\n');
+
 /**
  * The verb phrase a rule's description opens with.
  * @param action - the rule's action

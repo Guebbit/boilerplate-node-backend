@@ -20,7 +20,7 @@ import { listSupportedLocales, readLocaleDictionary } from '@infrastructure/i18n
 import { isDeployed } from '@tests/paths';
 
 /** Query fields shared by many routes, labelled although they are not `*Body` properties. */
-const SHARED_QUERY_FIELDS = ['page', 'pageSize', 'text', 'since'];
+const SHARED_QUERY_FIELDS = ['page', 'pageSize', 'text', 'since', 'until'];
 
 /** A JSON-Schema node, as `z.toJSONSchema` emits it. */
 interface SchemaNode {

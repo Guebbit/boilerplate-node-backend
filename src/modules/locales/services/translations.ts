@@ -354,7 +354,8 @@ export const writeForPort = (
  *
  * Answers the contract's 404 when `target.exists` says the entity is gone — checked AFTER the
  * batch validates but BEFORE anything writes, so neither a missing entity nor a malformed id ever
- * leaves an orphan translation row behind.
+ * leaves an orphan translation row behind. A second 404: the owner went while this was saving, so
+ * `markEdited` found no row and nothing was written.
  *
  * @param context - caller context for the `ADMIN_TRANSLATION_UPDATED` audit emit and
  *   `translatedBy`; omitted by tests that call this as a plain helper — no context means no emit
@@ -381,7 +382,7 @@ const applyTranslationBatch = async (
      * One transaction: the document's tag and the rows. Rows outside the document changed, so its
      * tag must move with them, and no `PUT` carrying the still-valid tag may land between the writes.
      */
-    await withTransaction(async (session) => {
+    const saved = await withTransaction(async (session) => {
         /**
          * The driver re-runs this callback on a transient conflict; each run must compare the
          * caller's `If-Match` again, or the retry would write unchecked over the conflicting edit.
@@ -391,9 +392,11 @@ const applyTranslationBatch = async (
          * First, so a stale `If-Match` is refused (412) before any row is written. The fence is
          * the OWNER's counter: a translation save and a product edit refuse each other on purpose.
          */
-        await target.markEdited(entityId, session);
+        if (!(await target.markEdited(entityId, session))) return false;
         await writePlannedTranslations(entityType, entityId, planned, translatedBy, session);
+        return true;
     });
+    if (!saved) return entityNotFound(entityType, entityId);
 
     await invalidateCacheTagsLogged([target.cacheTag]);
 

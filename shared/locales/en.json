@@ -112,6 +112,7 @@
             "title": "Title",
             "token": "Token",
             "transport": "Transport",
+            "until": "Until",
             "url": "URL",
             "username": "Username",
             "value": "Value",

@@ -1,6 +1,6 @@
 /**
  * @module
- * The scheduled jobs that belong to no module: the upload and mail-spool reapers, the orphaned-
+ * The scheduled jobs that belong to no module: the upload reaper, the orphaned-
  * image sweep and the outbox backstop. Everything a module owns is declared on its manifest
  * (`AppModule.jobs`).
  *
@@ -12,9 +12,8 @@ import { resolveImageTargets } from '@kernel/registry';
 import { relayOutbox } from '@kernel/outbox';
 import { logger } from '@infrastructure/adapters/logger';
 import { reapDirectory } from '@infrastructure/adapters/filesystem';
-import { imageConfig, mailFilesConfig } from '@infrastructure/adapters/config';
+import { imageConfig } from '@infrastructure/adapters/config';
 import { quarantineRoot } from '@infrastructure/adapters/image-store';
-import { reapSpooled } from '@infrastructure/adapters/mail-spool';
 import { reapOrphanedImages } from '@infrastructure/adapters/orphaned-images';
 import { enabledModules } from '../modules';
 import { appJobData } from './jobs.generated';
@@ -43,21 +42,6 @@ export const appJobs: readonly JobDeclaration[] = [
     {
         ...appJobData.reapOrphanedImages,
         run: () => reapOrphanedImages(Object.keys(resolveImageTargets(enabledModules)))
-    },
-    {
-        ...appJobData.reapMailSpool,
-        /**
-         * A spooled file is left alone this long before it counts as abandoned.
-         * A mail job settles in seconds; anything still here past that died mid-flight.
-         */
-        run: () =>
-            reapSpooled(mailFilesConfig().NODE_MAIL_SPOOL_RETENTION_HOURS * HOUR_MS).then(
-                (reaped) => {
-                    if (reaped > 0)
-                        logger.info({ message: 'Spooled mail attachments reaped.', reaped });
-                }
-            ),
-        connectFirst: false
     },
     {
         ...appJobData.sweepOutbox,

@@ -29,7 +29,11 @@ import {
     readBodyField,
     refuseRateLimited
 } from '@infrastructure/http/middlewares/rate-limit';
-import { recordAudit, coreAuditActions } from '@infrastructure/observability/audit';
+import {
+    recordAudit,
+    recordAuditLine,
+    coreAuditActions
+} from '@infrastructure/observability/audit';
 import { t } from '@infrastructure/i18n';
 import { logger } from '@infrastructure/adapters/logger';
 import { rateLimitRefusalsTotal } from '@infrastructure/observability/metrics-rate-limit';
@@ -37,7 +41,8 @@ import { rateLimitRefusalsTotal } from '@infrastructure/observability/metrics-ra
 // Only the audit write is replaced; the action names stay real so a renamed action fails here.
 jest.mock('@infrastructure/observability/audit', () => ({
     ...jest.requireActual<object>('@infrastructure/observability/audit'),
-    recordAudit: jest.fn()
+    recordAudit: jest.fn(),
+    recordAuditLine: jest.fn()
 }));
 
 describe('rate limit defaults', () => {
@@ -254,6 +259,67 @@ describe('refuseRateLimited — the answer a caller and the audit trail see', ()
         );
     });
 
+    describe("a budget audited 'first'", () => {
+        const LIMIT = 3;
+
+        /** A refused request whose limiter counted `used` hits against a limit of {@link LIMIT}. */
+        const refusedAt = (used?: number) => {
+            const { response, status } = capturingResponse();
+            const request = routeRequest();
+            if (used !== undefined)
+                Object.assign(request, { 'rateLimit:first-test': { used, limit: LIMIT } });
+
+            refuseRateLimited({ namespace: 'first-test', audited: 'first' })(request, response);
+            return status;
+        };
+
+        it('stores the refusal that took the key one past its limit', () => {
+            refusedAt(LIMIT + 1);
+
+            expect(recordAudit).toHaveBeenCalledTimes(1);
+            expect(recordAuditLine).not.toHaveBeenCalled();
+        });
+
+        it('only logs a later refusal, still counts it and still answers 429', async () => {
+            const before = await refusalsOf('first-test');
+
+            const status = refusedAt(LIMIT + 2);
+
+            expect(recordAudit).not.toHaveBeenCalled();
+            expect(recordAuditLine).toHaveBeenCalledTimes(1);
+            expect(recordAuditLine).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({
+                    action: coreAuditActions.SECURITY_RATE_LIMIT_HIT,
+                    outcome: 'failure',
+                    metadata: { route: '/upload', method: 'POST' }
+                })
+            );
+            expect(await refusalsOf('first-test')).toBe(before + 1);
+            expect(status).toHaveBeenCalledWith(429);
+        });
+
+        it('stores a refusal that carries no hit count, as the first', () => {
+            refusedAt();
+
+            expect(recordAudit).toHaveBeenCalledTimes(1);
+            expect(recordAuditLine).not.toHaveBeenCalled();
+        });
+
+        it('stores every refusal of a budget audited true', () => {
+            const request = routeRequest();
+            Object.assign(request, { 'rateLimit:every-test': { used: LIMIT + 2, limit: LIMIT } });
+
+            refuseRateLimited({ namespace: 'every-test', audited: true })(
+                request,
+                capturingResponse().response
+            );
+
+            expect(recordAudit).toHaveBeenCalledTimes(1);
+            expect(recordAuditLine).not.toHaveBeenCalled();
+        });
+    });
+
     it('records no audit for an unaudited budget, and still answers 429', () => {
         const { response, status } = capturingResponse();
 
@@ -310,7 +376,7 @@ describe('the three budgets this file owns — what each one declares', () => {
             'api-key',
             'NODE_API_KEY_RATE_LIMIT_MAX',
             DEFAULT_API_KEY_RATE_LIMIT_MAX,
-            true
+            'first'
         ],
         [
             'Image uploads',
@@ -335,12 +401,6 @@ describe('the three budgets this file owns — what each one declares', () => {
             expect(budget.keyedBy).toMatch(/\S/);
         }
     );
-
-    it('lets only the global brake pass while its store is down', () => {
-        expect(budgetNamed('Browsing (global)').onStoreError).toBe('pass');
-        expect(budgetNamed('Api-key requests').onStoreError).toBeUndefined();
-        expect(budgetNamed('Image uploads').onStoreError).toBeUndefined();
-    });
 
     it('keys the global budget on the address, the api-key budget on its credential', () => {
         expect(budgetNamed('Browsing (global)').keyedBy).toBe(KEYED_BY_ADDRESS);

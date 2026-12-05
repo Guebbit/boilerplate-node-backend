@@ -300,7 +300,7 @@ describe('cron mounts every volume app mounts', () => {
 describe('worker is the queue consumer, in its own container', () => {
     /**
      * `app` only publishes, so a `worker` that ran the web entry would leave every job unconsumed
-     * and a `worker` missing its volumes would fail every mail attachment and image digest.
+     * and a `worker` missing its volumes would fail every document or export job and image digest.
      */
     it('runs the worker entry, not the web one', () => {
         expect([compose.services.worker?.command ?? []].flat().join(' ')).toBe(

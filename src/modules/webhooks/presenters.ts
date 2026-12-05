@@ -45,8 +45,14 @@ export const presentWebhookSubscription = (
  *
  * @param document - the stored delivery
  * @param actions - what this caller may do to it
+ * @param readsEvent - whether the caller may read the delivery's event, which gates `subjectId`
  */
 export const presentWebhookDelivery = (
     document: WebhookDeliveryDocument,
-    actions: WebhookDeliveryActions
-): WebhookDelivery => ({ ...(document.toJSON() as Omit<WebhookDelivery, 'actions'>), actions });
+    actions: WebhookDeliveryActions,
+    readsEvent: boolean
+): WebhookDelivery => ({
+    ...(document.toJSON() as Omit<WebhookDelivery, 'actions'>),
+    ...(readsEvent && document.subjectId ? { subjectId: document.subjectId } : {}),
+    actions
+});

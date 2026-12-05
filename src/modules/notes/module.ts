@@ -63,7 +63,7 @@ export default {
     publicEvents,
     // Where the image pipeline writes a finished digest back, keyed by the job's `collection`.
     imageTargets: { [NOTE_IMAGE_COLLECTION]: { writeback: noteRepository.writebackImage } },
-    // `title` is the default-language column; other languages live in `locales`' own rows.
+    // `title` is the default-language column; other languages live in `locales`' own rows, which go with the note.
     translatables: {
         note: {
             collection: 'notes',
@@ -72,7 +72,7 @@ export default {
             fieldRules: noteTranslationFieldRules
         }
     },
-    // An export lists the person's notes; an erasure deletes them, inside its transaction.
+    // An export lists the person's notes and their titles in the served languages; an erasure deletes the notes and every translated title, inside its transaction.
     personalData: [
         {
             section: 'notes',

@@ -200,5 +200,6 @@ jobs:
     reapScheduledDeletions:
         name: reap:scheduled-deletions
         schedule: 13 * * * *
+        staleAfter: 172800
         summary: Erases, cascade included, every account whose owner asked to delete it and whose
             grace (NODE_ACCOUNT_DELETION_GRACE_DAYS) has run out, then mails the goodbye.

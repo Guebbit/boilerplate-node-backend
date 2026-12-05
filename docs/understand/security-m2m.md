@@ -43,10 +43,11 @@ constant-time (`constantTimeEqual`, `infrastructure/security/constant-time.ts` �
 
 **A key holds a subset of the minter's permissions, floored TWICE.** Once at MINT time
 (`api-keys/services/api-keys.ts`), against what the requesting caller holds right then; again on
-EVERY SUBSEQUENT USE (`api-keys/module.ts`'s `CredentialResolver`), by re-deriving the minter's
+EVERY SUBSEQUENT USE (`api-keys/services/resolver.ts`, registered by `module.ts`), by re-deriving the minter's
 CURRENT permissions and intersecting them against the key's stored snapshot. The second floor is
-the one that matters after the fact: demoting or deleting the person who minted a key shrinks or
-kills every key they ever minted, without the credential document itself ever being touched — the
+the one that matters after the fact: demoting the person who minted a key shrinks every key they
+ever minted, and banning or soft-deleting them suspends every one (an unban or a restore brings them back),
+without the credential document itself ever being touched — the
 same defensive shape as `kernel/permissions.ts`'s own caller flooring (never trust a cached
 permission list; re-derive from the authoritative source on every check).
 
@@ -56,19 +57,21 @@ permission list; re-derive from the authoritative source on every check).
 permission that is dead on arrival. GitHub's sudo mode likewise keeps sensitive actions to a fresh
 human login.
 
-**A do-not-retry write needs the header.** An API key holding `create:StockMovement` (or `update:Shipment`, which is mintable too) must send an `Idempotency-Key` on stock receipts, stock adjustments and shipments: without it the route answers 400. See [Do-not-retry operations](./idempotency.md#do-not-retry-operations).
+**A do-not-retry write needs the header.** An API key holding `create:StockMovement` must send an `Idempotency-Key` on stock receipts and stock
+adjustments: without it the route answers 400. See [Do-not-retry operations](./idempotency.md#do-not-retry-operations). All keys of one person share
+one retry memory, so send a random id: [Which id to send](./idempotency.md#which-id).
 
-**Tenant-scoped only.** A credential can never satisfy a `platform.` key — `requirePermission`
+**Tenant-scoped only.** A credential can never satisfy a platform-scope rule — `requirePermission`
 refuses one outright, distinctly from a missing permission, since this repo's deployment model is a
 silo (one organisation per stack) and every real use case is shop-level.
 
 **Which routes a credential may reach, and how that is kept honest.** Two identity guards, and a
 route mounts exactly one:
 
-| Guard                | Admits                              | For                                                                                                                                                                   |
-| -------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `isAuth`             | a human session only                | routes whose subject is the CALLER — cart, wishlist, addresses, `account/*`, and `orders`, whose customer views narrow their reads through `callerScope(authContext)` |
-| `isAuthOrCredential` | a session OR an `sk_...` credential | routes whose subject is the TENANT'S DATA — `users`, `inventory`, `audit-logs`, `webhooks`, `tasks`'s operator half, and the write halves of `products` and `locales` |
+| Guard                | Admits                              | For                                                                                                                                                                                                                                 |
+| -------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isAuth`             | a human session only                | routes whose subject is the CALLER — cart, wishlist, addresses, `account/*`, and `orders`' customer routes, which narrow their reads through `callerScope(authContext)`                                                             |
+| `isAuthOrCredential` | a session OR an `sk_...` credential | routes whose subject is the TENANT'S DATA — `users`, `inventory`, `audit-logs`, `webhooks`, `tasks` below its public routes, `orders`' purchase holds (`purchase-hold-routes.ts`), and the write halves of `products` and `locales` |
 
 This is a split rather than one widened guard because a credential resolves to `request.caller`
 with NO `authContext`, and roughly a hundred reads across the modules assume one is present — many
@@ -86,8 +89,8 @@ reads Express's own resolved chain per route, refusing an `authContext!` read be
 rule pinned to the caller's own rows, such as `read:Order`, rather than a staff one like
 `display:Order`). A controller that starts reading `authContext`, or a write that starts checking an
 own-rows rule, behind the credential guard fails the suite rather than production.
-`tests/cross-cutting/api-key-authentication.test.ts` covers the other mount rule instead — that no
-module mounts BOTH identity guards — driving a real credential over the real chain.
+`tests/cross-cutting/api-key-authentication.test.ts` drives a real credential over the real chain (admitted where its rule matches, 403 where
+it does not, 401 on a session-only route), and refuses a module whose `routes.ts` mounts both identity guards.
 
 **A key's read permissions count.** `products` reads narrow through `callerScope(request.caller)`,
 which a session and a key both set, so a key holding `display:Product` sees drafts and soft-deleted
@@ -101,19 +104,23 @@ Two exclusions are decisions, not consequences, and each says so at its mount:
 - **`api-keys` itself.** It reads no `authContext` and would qualify mechanically. A credential
   that can mint credentials is one that never has to be rotated, so minting stays a human act.
 - **`orders`.** Its staff routes (`display:Order`, `update:Order`) would qualify, but the same router carries the
-  customer's own `/:id`, `/:id/cancel` and `/:id/invoice`. Opening it up means splitting the
-  router first.
+  customer's own `/:id`, `/:id/cancel` and `/:id/invoice`. The purchase holds already are their own router, and that
+  one admits a key.
 
-Never pair `isAuthOrCredential` with `requireFreshAuth`: step-up reads `authContext`, and a
-credential can never answer a re-authentication challenge, so the pairing hands a partner
-integration a 401 it can never clear. No route mounts both, and that is the rule rather than a
-coincidence.
+A route behind `isAuthOrCredential` may carry `requireFreshAuthWhen`: three of `users`' routes do. Both of its
+predicates (`changesPowers`, `switchesAccount`, `users/routes.ts:46,59`) ask only a caller who holds `assign:Role`, which no
+key can hold (`credential: false`), so a key never reaches the step-up check there. A credential that did reach
+`requireFreshAuth` would be answered **403**, never a challenge it cannot clear. That is `requireFreshAuth` alone: a rule
+with its own `stepUp` tier is challenged by `requirePermission` with a **401**. A key meets that one only if its rule
+gained a tier after the mint, because `isMintable` refuses such a rule.
 
 **Lifecycle.** The plaintext is shown exactly once, in `POST /api-keys`'s response. Revoke
 (`DELETE /api-keys/{id}`) is a soft state change — `revokedAt`, not a delete — so a revoked key's
-audit history stays readable; revoking twice is a no-op, not a 404. An optional `expiresAt` refuses
-the credential past that instant with no revoke needed. `lastUsedAt` is stamped on every successful
-resolve, fire-and-forget, so a partner integration that stopped calling can be found and cleaned up.
+audit history stays readable; revoking twice is a no-op, not a 404. A required `expiresAt` refuses
+the credential past that instant with no revoke needed. `lastUsedAt` is stamped by a successful
+resolve at most once a minute, fire-and-forget, so a partner integration that stopped calling can be found and cleaned up.
+A revoke takes the key's access away and nothing else: a webhook it created keeps running. What it
+did is listed by `GET /audit?credential=sk_…`, within the audit retention window.
 
 ## Read next
 

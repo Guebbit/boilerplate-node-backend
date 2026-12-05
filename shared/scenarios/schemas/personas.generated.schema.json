@@ -919,97 +919,6 @@
           ],
           "additionalProperties": false
         },
-        "warehouse": {
-          "type": "object",
-          "properties": {
-            "email": {
-              "type": "string",
-              "format": "email",
-              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-            },
-            "username": {
-              "type": "string",
-              "minLength": 1
-            },
-            "defaultPassword": {
-              "type": "string",
-              "minLength": 1
-            },
-            "memberships": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "scope": {
-                    "type": "string",
-                    "enum": [
-                      "tenant",
-                      "platform"
-                    ]
-                  },
-                  "role": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "scope",
-                  "role"
-                ],
-                "additionalProperties": false
-              }
-            },
-            "state": {
-              "type": "object",
-              "properties": {
-                "verified": {
-                  "type": "boolean"
-                },
-                "active": {
-                  "type": "boolean"
-                },
-                "twoFactor": {
-                  "type": "boolean"
-                },
-                "authenticator": {
-                  "type": "boolean"
-                },
-                "pendingEmail": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "format": "email",
-                      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "analyticsConsent": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "verified",
-                "active",
-                "twoFactor",
-                "authenticator",
-                "pendingEmail",
-                "analyticsConsent"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "required": [
-            "email",
-            "username",
-            "defaultPassword",
-            "memberships",
-            "state"
-          ],
-          "additionalProperties": false
-        },
         "support": {
           "type": "object",
           "properties": {
@@ -1204,7 +1113,6 @@
         "banned",
         "secondUser",
         "manager",
-        "warehouse",
         "support",
         "operator"
       ],

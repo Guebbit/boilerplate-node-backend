@@ -112,6 +112,7 @@
             "title": "titolo",
             "token": "token",
             "transport": "trasporto",
+            "until": "fino a",
             "url": "URL",
             "username": "nome utente",
             "value": "valore",

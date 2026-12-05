@@ -41,6 +41,7 @@ import type { OwnedId } from '@tests/owned-ids';
 import { judgeList, judgeWrite, reader, world } from '@tests/list-sweep';
 import type { ListCase, WriteCase } from '@tests/list-sweep';
 import { userRepository } from '@modules/users/tests/factories';
+import { auditLogRepository } from '@modules/audit-logs/repository';
 import { randomUUID } from 'node:crypto';
 import { judge } from '@tests/ownership-sweep';
 import type { OwnedCase, Verb } from '@tests/ownership-sweep';
@@ -272,7 +273,7 @@ describe('another customer’s login session answers like a missing one', () => 
     });
 });
 
-/** The core lists: the sessions of an account, and the sign-in providers linked to it. */
+/** The core lists: the sessions of an account, the sign-in providers linked to it, and who opened its data. */
 const coreListCases: ListCase[] = [
     {
         key: 'GET /account/sessions',
@@ -295,6 +296,30 @@ const coreListCases: ListCase[] = [
         },
         read: reader('GET', '/account/oauth/links'),
         rows: (body) => body.links as unknown[]
+    },
+    {
+        key: 'GET /account/consultations',
+        // `admin.user.viewed` is a staff read of a person's record; the record id is the marker.
+        seed: (owner) => {
+            const marker = randomUUID();
+            return auditLogRepository
+                .create({
+                    actorUserId: randomUUID(),
+                    actorRole: 'admin',
+                    actorScope: 'tenant',
+                    action: 'admin.user.viewed',
+                    outcome: 'success',
+                    level: 'info',
+                    timestamp: new Date(),
+                    targetType: 'user',
+                    targetId: marker,
+                    subjectId: String(owner._id)
+                })
+                .then(() => marker);
+        },
+        read: reader('GET', '/account/consultations'),
+        paged: true,
+        rows: (body) => body.items as unknown[]
     }
 ];
 
@@ -317,11 +342,13 @@ const coreWriteCases: WriteCase[] = [
 ];
 
 describe('another customer’s rows never show in a list, or move under a write', () => {
-    it('keeps B’s sessions and sign-in providers out of A’s lists', async () => {
+    it('keeps B’s sessions, sign-in providers and consultations out of A’s lists', async () => {
         const own = await authenticateAs('user');
         const other = await authenticateAsRole('customer');
         expect(coreListCases.map((one) => one.key).toSorted()).toEqual(
-            deployed(OWNED_LIST.filter(({ module }) => module === 'account')).toSorted()
+            deployed(
+                OWNED_LIST.filter(({ module }) => ['account', 'audit-logs'].includes(module))
+            ).toSorted()
         );
         const problems: string[] = [];
         for (const one of coreListCases) problems.push(...(await judgeList(one, own, other)));

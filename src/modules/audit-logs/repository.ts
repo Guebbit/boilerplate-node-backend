@@ -2,7 +2,7 @@
  * @module
  * Audit log repository.
  *
- * Two entry points only — append one entry, read a filtered page. There is deliberately no
+ * Append and read only. There is deliberately no
  * update or delete: an audit trail that can be edited from the application is not an audit trail,
  * and expiry is Mongo's job via the TTL index on the model.
  *
@@ -11,9 +11,14 @@
 
 import { auditLogModel, applyAuditLogTransform } from './model';
 import type { AuditLogDocument } from './model';
-import { createRepository } from '@infrastructure/persistence/create-repository';
+import { createRepository, toStoredId } from '@infrastructure/persistence/create-repository';
 import type { AuditEntryItem } from '@types';
 import type { Types } from 'mongoose';
+import {
+    normalizePagination,
+    buildPaginatedMeta,
+    type PaginatedMeta
+} from '@infrastructure/persistence/search';
 
 /**
  * What `search` accepts, mirroring the query parameters `GET /observability/audit` and
@@ -26,9 +31,13 @@ export interface AuditLogSearchFilters {
     outcome?: 'success' | 'failure';
     /** Exclusive lower bound on `timestamp`, matching the buffer's `> since` behaviour. */
     since?: Date;
+    /** Inclusive upper bound on `timestamp`. */
+    until?: Date;
     target?: string;
     /** The person whose data the row is about (`subjectId`): "who consulted this person's data". */
     subject?: string;
+    /** The API key behind the entry, by its public name (`sk_` + 8): what a key did, including what outlives it. */
+    credential?: string;
     /** Keeps only the entries whose `metadata.<flag>` is `true`; absent keeps every entry. */
     flag?: string;
     page?: unknown;
@@ -40,7 +49,7 @@ const base = createRepository<AuditLogDocument, AuditEntryItem>(auditLogModel, {
     transform: applyAuditLogTransform,
     searchable: {
         /**
-         * All five are closed vocabularies or opaque ids — matched verbatim, never as a regex.
+         * All six are closed vocabularies or opaque ids — matched verbatim, never as a regex.
          * `outcome` in particular must not be a partial match: 'fail' silently matching 'failure'
          * would make a filtered view quietly disagree with the numbers next to it.
          */
@@ -49,10 +58,28 @@ const base = createRepository<AuditLogDocument, AuditEntryItem>(auditLogModel, {
             action: 'action',
             outcome: 'outcome',
             target: 'targetId',
-            subject: 'subjectId'
+            subject: 'subjectId',
+            credential: 'actorCredentialId'
         }
     }
 });
+
+/** The filters a person types an id into; every other filter is passed on as typed. */
+const ID_FILTERS = ['actor', 'target', 'subject'] as const;
+
+/**
+ * The base `search`, with the id filters turned into the spelling a row is written with. A filter
+ * is typed by a person, a row is written from a stored id, so `65DC…` must find `65dc…`; any
+ * other text, a locale tag or a key name, is left as it was typed.
+ */
+const search: typeof base.search = (filters, scope, sort) => {
+    const typed: AuditLogSearchFilters = { ...filters };
+    for (const name of ID_FILTERS) {
+        const value = typed[name];
+        if (value) typed[name] = toStoredId(value.trim());
+    }
+    return base.search(typed, scope, sort);
+};
 
 /**
  * Newest first, with `_id` breaking ties.
@@ -65,14 +92,20 @@ const base = createRepository<AuditLogDocument, AuditEntryItem>(auditLogModel, {
 export const AUDIT_SORT: Record<string, 1 | -1> = { timestamp: -1, _id: -1 };
 
 /**
- * `since` as a scope fragment rather than a declared filter.
+ * The `(since, until]` window as a scope fragment rather than a declared filter.
+ *
+ * `since` is exclusive and `until` inclusive, so two windows that meet at T tile: every row is
+ * read once, none twice. Both bounds share ONE `timestamp` key: as two fragments spread side by
+ * side, the second would overwrite the first.
  *
  * The spec's `ranges` coerce their bounds with `Number()`, which is right for a price and wrong
- * for a date. `scope` is merged after `buildWhere` and never passes through it, so the bound
- * arrives at Mongo as the `Date` the controller parsed.
+ * for a date. `scope` is merged after `buildWhere` and never passes through it, so the bounds
+ * arrive at Mongo as the `Date`s the controller parsed.
  */
-const sinceScope = (since?: Date): Record<string, unknown> =>
-    since ? { timestamp: { $gt: since } } : {};
+const windowScope = (since?: Date, until?: Date): Record<string, unknown> =>
+    since || until
+        ? { timestamp: { ...(since && { $gt: since }), ...(until && { $lte: until }) } }
+        : {};
 
 /**
  * A metadata flag as a scope fragment: a flag is only ever written as `true`, so the filter keeps
@@ -160,10 +193,26 @@ export interface ConsultationRow {
     targetId: string;
 }
 
+/** The projection both consultation reads share: the actor is never selected, so it cannot reach an answer. */
+const CONSULTATION_SELECT = { _id: 0, timestamp: 1, action: 1, targetType: 1, targetId: 1 };
+
 /**
- * The rows that name `subject` and whose action is in `actions`, newest first, no older than
- * `since`. Reads the `{ subjectId, timestamp }` index. Returns the actor-free projection: the
- * staff member who looked is never selected, so it cannot reach an export.
+ * The rows that name `subject` and whose action is in `actions`, no older than `since`. Reads the
+ * `{ subjectId, timestamp }` index.
+ *
+ * @param subject - the person whose data was consulted
+ * @param actions - the actions that count as a consultation
+ * @param since - the oldest `timestamp` to include
+ */
+const consultationFilter = (subject: string, actions: readonly string[], since: Date) => ({
+    subjectId: subject,
+    action: { $in: actions },
+    timestamp: { $gte: since }
+});
+
+/**
+ * Every consultation of `subject`, newest first, for the data export. Returns the actor-free
+ * projection ({@link CONSULTATION_SELECT}).
  *
  * @param subject - the person whose data was consulted
  * @param actions - the actions that count as a consultation
@@ -175,21 +224,54 @@ const consultationsOf = (
     since: Date
 ): Promise<ConsultationRow[]> =>
     auditLogModel
-        .find({ subjectId: subject, action: { $in: actions }, timestamp: { $gte: since } })
-        .select({ _id: 0, timestamp: 1, action: 1, targetType: 1, targetId: 1 })
+        .find(consultationFilter(subject, actions, since))
+        .select(CONSULTATION_SELECT)
         .sort({ timestamp: -1 })
         .lean<ConsultationRow[]>()
         .exec();
 
 /**
- * Five members, not the base repository's full surface. An audit trail is append-and-read: no
+ * One page of the same consultations as {@link consultationsOf}, newest first. `_id` breaks ties,
+ * so a page and its count never disagree about an equal timestamp (the sort is in memory, as
+ * `GET /audit`'s is).
+ *
+ * @param subject - the person whose data was consulted
+ * @param actions - the actions that count as a consultation
+ * @param since - the oldest `timestamp` to include
+ * @param pagination - the page asked for
+ */
+const consultationsPage = (
+    subject: string,
+    actions: readonly string[],
+    since: Date,
+    pagination: { page?: number; pageSize?: number }
+): Promise<{ rows: ConsultationRow[]; meta: PaginatedMeta }> => {
+    const paging = normalizePagination(pagination);
+    const filter = consultationFilter(subject, actions, since);
+
+    return Promise.all([
+        auditLogModel.countDocuments(filter).exec(),
+        auditLogModel
+            .find(filter)
+            .select(CONSULTATION_SELECT)
+            .sort(AUDIT_SORT)
+            .skip(paging.skip)
+            .limit(paging.pageSize)
+            .lean<ConsultationRow[]>()
+            .exec()
+    ]).then(([totalItems, rows]) => ({ rows, meta: buildPaginatedMeta(paging, totalItems) }));
+};
+
+/**
+ * Not the base repository's full surface. An audit trail is append-and-read: no
  * `save`, no `deleteOne`, so the type is what refuses an edit rather than a reviewer.
  */
 export const auditLogRepository = {
     create: base.create,
-    search: base.search,
-    sinceScope,
+    search,
+    windowScope,
     flagScope,
     ownEntriesPage,
-    consultationsOf
+    consultationsOf,
+    consultationsPage
 };

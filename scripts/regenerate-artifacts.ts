@@ -3,8 +3,8 @@
  * Rebuild every generated artifact: `npm run regenerate`.
  *
  * Writes:    mostly gitignored (`api.generated/`, every `*.generated.ts`, the three bundles). The committed
- *            exceptions are the shared-rules schemas, the authorization keys, the crontab and the
- *            docs tables the doc steps rewrite.
+ *            exceptions are the shared-rules schemas, the authorization keys, the two Prometheus alert
+ *            files, the crontab and the docs tables the doc steps rewrite.
  * `--check`: verifies instead of writing; the first half of `npm run check`.
  * `--install`: the steps flagged `install` only, never the paired-repo hand-over; what `postinstall`
  *            runs, so `npm install` and `regenerate` share one list.
@@ -74,6 +74,22 @@ const STEPS: readonly Step[] = [
         install: true,
         because:
             'shared/authorization-keys.generated.yaml, from one fragment per module — read by kernel/permissions.ts at boot, so this runs before anything below that boots the app to read docs off it'
+    },
+    {
+        name: 'authorization roles',
+        command: ['tsx', 'scripts/contracts/authorization-roles-bundle.ts'],
+        checks: true,
+        install: true,
+        because:
+            "shared/rules/authorization-roles.yaml, from the root file and every module's authorization-roles.yaml — read by kernel/permissions.ts at boot, and the shared-rules step below imports the kernel"
+    },
+    {
+        name: 'personas',
+        command: ['tsx', 'scripts/contracts/personas-bundle.ts'],
+        checks: true,
+        install: true,
+        because:
+            "shared/scenarios/personas.yaml and scenarios/persona-names.generated.ts, from the root file and every module's personas.yaml — the shared-rules step below imports scenarios/personas-schema.ts, which imports the names"
     },
     {
         name: 'gen:permission-vocabulary',
@@ -152,6 +168,14 @@ const STEPS: readonly Step[] = [
         install: false,
         because:
             "docker/crontab and the jobs table in docs/reference/ops.md, from every module's declared jobs"
+    },
+    {
+        name: 'alert rules',
+        command: ['tsx', 'scripts/contracts/alert-rules-bundle.ts'],
+        checks: true,
+        install: false,
+        because:
+            "docker/observability/prometheus.alert-rules.yaml and its test file, from the root files and every module's alerts.yaml and alerts.test.yaml — nothing at boot reads them"
     },
     {
         name: 'audit actions',

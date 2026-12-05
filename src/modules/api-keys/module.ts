@@ -4,7 +4,8 @@
  * `sk_...` bearer token authenticate a request the way a JWT does.
  *
  * Owns:        the `apikeys` collection, outright — no other module reads or writes it.
- * Listens:    `account.sessions_revoked` — revokes what a person minted when they may be compromised.
+ * Listens:    `account.sessions_revoked` and `account.authenticator_removed` — revokes what a person
+ *              minted on a possible compromise, or when a staff member's last authenticator app goes.
  * Reaches far: registers `kernel/authentication.ts`'s `CredentialResolver` port from its own
  *              `onRegistered` hook, the same "module fills a kernel port" shape
  *              `account/module.ts`'s `registerAuthResolver` already establishes.
@@ -37,9 +38,9 @@ export default {
     onRegistered,
     subscribe: () => {
         /**
-         * A key outlives every session, so the events that end sessions wholesale (logout
-         * everywhere, a password reset) revoke what the person minted. Owned here: `account` knows
-         * nothing about keys, it only announces.
+         * A key outlives every session, so the events that end sessions wholesale revoke what the
+         * person minted. `account/domain/revocation.ts` owns the list of causes. Owned here:
+         * `account` knows nothing about keys, it only announces.
          */
         onDomainEvent(ACCOUNT_SESSIONS_REVOKED, ({ userId, reason }) =>
             revokeAllMintedBy(userId, reason)

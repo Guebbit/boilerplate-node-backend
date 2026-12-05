@@ -14,9 +14,9 @@ import {
     resolvePersonalDataSections,
     resolvePersonalDataMinimisers,
     resolvePublicEvents,
-    resolveBrowserEvents,
     resolveStaffReadPurposes,
     resolveLanguageNeutralReads,
+    resolveFigures,
     type AppModule
 } from '@kernel/registry';
 import { coreAuditActions } from '@infrastructure/observability/audit';
@@ -258,35 +258,6 @@ describe('resolvePublicEvents', () => {
     });
 });
 
-describe('resolveBrowserEvents', () => {
-    it('flattens every module into one lookup keyed by event name', () => {
-        const viewed = { toReport: jest.fn() };
-        const searched = { toReport: jest.fn() };
-        const modules: AppModule[] = [
-            { name: 'products', browserEvents: { product_viewed: viewed }, personalData: 'none' },
-            { name: 'other', browserEvents: { page_opened: searched }, personalData: 'none' },
-            { name: 'quiet', personalData: 'none' }
-        ];
-
-        const lookup = resolveBrowserEvents(modules);
-
-        expect(lookup.product_viewed).toBe(viewed);
-        expect(lookup.page_opened).toBe(searched);
-        expect(Object.keys(lookup)).toHaveLength(2);
-    });
-
-    it('refuses an event two modules both claim', () => {
-        const target = { toReport: jest.fn() };
-
-        expect(() =>
-            resolveBrowserEvents([
-                { name: 'a', browserEvents: { product_viewed: target }, personalData: 'none' },
-                { name: 'b', browserEvents: { product_viewed: target }, personalData: 'none' }
-            ])
-        ).toThrow(/browser event name.*product_viewed/);
-    });
-});
-
 describe('resolveStaffReadPurposes', () => {
     it('merges every module declaration into one lookup keyed by audit action', () => {
         const modules: AppModule[] = [
@@ -342,5 +313,50 @@ describe('resolveLanguageNeutralReads', () => {
         ];
 
         expect(() => resolveLanguageNeutralReads(modules)).toThrow(/"\/shared"/);
+    });
+});
+
+describe('resolveFigures', () => {
+    it('merges every module under `<module>.<key>`, in module order', () => {
+        const readLow = jest.fn();
+        const readReserved = jest.fn();
+        const readTotal = jest.fn();
+        const modules: AppModule[] = [
+            {
+                name: 'stock',
+                figures: { low: readLow, reserved: readReserved },
+                personalData: 'none'
+            },
+            { name: 'quiet', personalData: 'none' },
+            { name: 'people', figures: { total: readTotal }, personalData: 'none' }
+        ];
+
+        const lookup = resolveFigures(modules);
+
+        expect(Object.keys(lookup)).toEqual(['stock.low', 'stock.reserved', 'people.total']);
+        expect(lookup['stock.low']).toBe(readLow);
+        expect(lookup['people.total']).toBe(readTotal);
+    });
+
+    it('adds nothing for a module that declares none', () => {
+        expect(resolveFigures([{ name: 'quiet', personalData: 'none' }])).toEqual({});
+    });
+
+    it('keeps the same short key of two modules as two figures', () => {
+        const modules: AppModule[] = [
+            { name: 'a', figures: { total: jest.fn() }, personalData: 'none' },
+            { name: 'b', figures: { total: jest.fn() }, personalData: 'none' }
+        ];
+
+        expect(Object.keys(resolveFigures(modules))).toEqual(['a.total', 'b.total']);
+    });
+
+    it('refuses to boot when two manifests of one name declare the same key', () => {
+        const modules: AppModule[] = [
+            { name: 'a', figures: { total: jest.fn() }, personalData: 'none' },
+            { name: 'a', figures: { total: jest.fn() }, personalData: 'none' }
+        ];
+
+        expect(() => resolveFigures(modules)).toThrow(/overview figure.*"a\.total"/);
     });
 });

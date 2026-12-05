@@ -32,6 +32,11 @@ sources; two of them — `openapi` and `asyncapi-public` — also exist in
 `boilerplate-vue-frontend` as byte-identical copies, because the frontend's toolchain reads them.
 Four more shared files travel with them (`shared/authorization-keys.generated.yaml` and three webhook-sink TLS
 PEMs); the full list is `SHARED_FILES` in `scripts/pairing/spec-identity.ts`.
+Four committed files are assembled the same way, from a root file and one fragment per module, and
+sit apart from the bundles below: `shared/rules/authorization-roles.yaml` (the roles, with the sets
+each module grants), `shared/scenarios/personas.yaml` (the demo accounts a module brings), and the
+two Prometheus files `prometheus.alert-rules.yaml` and `.test.yaml` (the alert groups a module owns,
+with their cases).
 The client collection stays in this repo only — it is derived from `openapi.yaml`, so a
 frontend copy could never disagree without the spec disagreeing first, and nothing there reads
 it:
@@ -267,10 +272,6 @@ Moved: [Module-owned webhook events](./contract-fragmentation-other-bundles.md#m
 ### Extending another module's contract (`x-extends`) {#extending-another-modules-contract}
 
 Moved: [Extending another module's contract (`x-extends`)](./contract-fragmentation-other-bundles.md#extending-another-modules-contract).
-
-### Module-owned browser events {#module-owned-browser-events}
-
-Moved: [Module-owned browser events](./contract-fragmentation-other-bundles.md#module-owned-browser-events).
 
 ### The analytics names — owned by the module, published to no one {#the-analytics-names-—-owned-by-the-module-published-to-no-one}
 

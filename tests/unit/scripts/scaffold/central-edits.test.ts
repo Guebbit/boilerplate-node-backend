@@ -25,7 +25,7 @@ const editFor = (file: string) => {
     return edit.apply;
 };
 
-describe('the four central edits', () => {
+describe('the central edits', () => {
     it.each(centralEdits(names).map((edit) => [edit.path, edit] as const))(
         'apply to the real %s',
         (file, edit) => {
@@ -34,30 +34,6 @@ describe('the four central edits', () => {
             expect(edit.apply(source)).not.toBe(source);
         }
     );
-});
-
-describe('the admin set list', () => {
-    const yamlList = `roles:
-    - name: admin
-      sets: &admin_sets
-          - AlphaDisplay
-          - BetaDisplay
-
-    - name: system
-      sets: *admin_sets
-`;
-
-    it('append the new set after the last entry, at its indentation', () => {
-        expect(editFor('shared/rules/authorization-roles.yaml')(yamlList)).toContain(
-            '          - BetaDisplay\n          - ScaffoldProbeManagement\n\n    - name: system'
-        );
-    });
-
-    it('refuse a file whose anchor is gone', () => {
-        expect(() => editFor('shared/rules/authorization-roles.yaml')('roles: []\n')).toThrow(
-            /anchor/
-        );
-    });
 });
 
 describe('the parity canary', () => {

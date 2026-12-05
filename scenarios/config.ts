@@ -12,10 +12,27 @@
 import { defineConfig } from '@infrastructure/config/define';
 import { text } from '@infrastructure/config/fields';
 import { personas } from './personas-schema';
+import { MODULE_PERSONA_NAMES } from './persona-names.generated';
 import type { PersonaName } from './personas-schema';
 
-/** The 13 accounts' committed passwords, from `shared/scenarios/personas.yaml`. */
+/** The committed password of every account, from `shared/scenarios/personas.yaml`. */
 const { accounts } = personas;
+
+/**
+ * The accounts a module declares, as plain persona names. The generated list is `readonly []` in a
+ * build with no such module, and `[].map` over that type has no element to read an account from.
+ */
+const moduleNames: readonly PersonaName[] = MODULE_PERSONA_NAMES;
+
+/** The variable a module-declared account's password is read from: `twoFactor` is `NODE_SEED_TWO_FACTOR_PASSWORD`. */
+type ModulePasswordVariable = `NODE_SEED_${string}_PASSWORD`;
+
+/**
+ * The variable name of an account's password: camel case to upper snake.
+ * @param name - the persona's name
+ */
+const passwordVariable = (name: string): ModulePasswordVariable =>
+    `NODE_SEED_${name.replaceAll(/[A-Z]/g, (letter) => `_${letter}`).toUpperCase()}_PASSWORD`;
 
 /**
  * One seed credential's field. The fallback is a real demo value, not a placeholder: it is public
@@ -40,9 +57,16 @@ export const seedPasswordsConfig = defineConfig({
         NODE_SEED_BANNED_PASSWORD: seedPassword(accounts.banned.defaultPassword),
         NODE_SEED_SECOND_USER_PASSWORD: seedPassword(accounts.secondUser.defaultPassword),
         NODE_SEED_MANAGER_PASSWORD: seedPassword(accounts.manager.defaultPassword),
-        NODE_SEED_WAREHOUSE_PASSWORD: seedPassword(accounts.warehouse.defaultPassword),
         NODE_SEED_SUPPORT_PASSWORD: seedPassword(accounts.support.defaultPassword),
         NODE_SEED_OPERATOR_PASSWORD: seedPassword(accounts.operator.defaultPassword),
+        // The accounts a module declares: one variable each, named by `passwordVariable`.
+        ...(Object.fromEntries(
+            moduleNames.map((name) => [
+                passwordVariable(name),
+                seedPassword(accounts[name].defaultPassword)
+            ])
+            // Every key was made by `passwordVariable`, which is what the template type says.
+        ) as Record<ModulePasswordVariable, ReturnType<typeof seedPassword>>),
         // The one authenticator secret every armed account shares (`personas.yaml`).
         NODE_SEED_STAFF_TOTP_SECRET: seedPassword(personas.staffTotpSecret)
     }
@@ -54,6 +78,8 @@ export const seedPasswordsConfig = defineConfig({
  */
 export const seedPasswords = (): Record<PersonaName, string> => {
     const config = seedPasswordsConfig();
+    // A module-declared account's variable, read back by the name `passwordVariable` made for it.
+    const byVariable: Readonly<Record<ModulePasswordVariable, string>> = config;
     return {
         admin: config.NODE_SEED_ADMIN_PASSWORD,
         user: config.NODE_SEED_USER_PASSWORD,
@@ -65,9 +91,13 @@ export const seedPasswords = (): Record<PersonaName, string> => {
         banned: config.NODE_SEED_BANNED_PASSWORD,
         secondUser: config.NODE_SEED_SECOND_USER_PASSWORD,
         manager: config.NODE_SEED_MANAGER_PASSWORD,
-        warehouse: config.NODE_SEED_WAREHOUSE_PASSWORD,
         support: config.NODE_SEED_SUPPORT_PASSWORD,
-        operator: config.NODE_SEED_OPERATOR_PASSWORD
+        operator: config.NODE_SEED_OPERATOR_PASSWORD,
+        ...(Object.fromEntries(
+            moduleNames.map((name) => [name, byVariable[passwordVariable(name)]])
+            // `moduleNames` is every account the ones above are not, so every key of `PersonaName` is present.
+            // eslint-disable-next-line @typescript-eslint/no-generated-empty-object-type -- core generates no module personas, so this record is empty here
+        ) as Record<(typeof MODULE_PERSONA_NAMES)[number], string>)
     };
 };
 

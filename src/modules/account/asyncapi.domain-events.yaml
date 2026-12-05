@@ -25,8 +25,8 @@ channels:
     domain.account.analytics_consent_withdrawn:
         address: account.analytics_consent_withdrawn
         description:
-            'The owner withdrew analytics consent (`true` → `false`), committed with the profile
-            save. `account` is its own subscriber: it asks the analytics provider to forget the id,
+            'The owner withdrew analytics consent, or refused it the first time (any answer but
+            `false` → `false`), committed with the profile save. `account` is its own subscriber: it asks the analytics provider to forget the id,
             since what was captured under the consent is no longer lawful to keep (GDPR Art. 7(3),
             17).'
         x-transport: outbox
@@ -37,8 +37,8 @@ channels:
         address: account.export_failed
         description:
             'A data export could not be built (GDPR Art. 12(3): the person is owed their file
-            within a month), committed with the move of its row to `failed`. `tasks` opens the work
-            from it.'
+            within a month), committed with the move of its row to `failed`. A subscriber may open
+            work from it.'
         x-transport: outbox
         messages:
             AccountExportFailedDomainEvent:
@@ -75,7 +75,7 @@ operations:
         action: send
         channel:
             $ref: '#/channels/domain.account.analytics_consent_withdrawn'
-        summary: The owner withdrew analytics consent (`true` → `false`), committed with the profile save.
+        summary: The owner withdrew analytics consent, or refused it the first time (any answer but `false` → `false`), committed with the profile save.
         messages:
             - $ref:
                   "#/channels/domain.account.analytics_consent_withdrawn/messages/AccountAnalyticsConsentWithdr\
