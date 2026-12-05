@@ -1,14 +1,15 @@
 /**
  * @module
- * Contract tests for `GET /audit` — the one route this module owns. `authenticateAs` only spells
+ * Contract tests for `GET /audit` and `GET /account/consultations`, the routes this module owns. `authenticateAs` only spells
  * `owner`/`user`, so callers here log in directly as the two roles the endpoint actually
  * distinguishes: a holder of `read:AuditLog` and one who never gets past the guard.
  */
 
 import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
-import { api, loginBearer } from '@tests/http';
+import { api, authenticateAs, loginBearer } from '@tests/http';
 import { createUser } from '@modules/users/tests/factories';
+import { credentialHolding } from '@tests/credentials';
 import { auditLogRepository } from '@modules/audit-logs/repository';
 
 setupTestDb();
@@ -233,5 +234,70 @@ describe('GET /audit', () => {
         const response = await api().get('/audit?outcome=bogus').set('Authorization', bearer);
 
         expect(response.status).toBe(422);
+    });
+});
+
+describe('GET /account/consultations', () => {
+    it('answers the four keys of a consultation and nothing that names the staff member', async () => {
+        const customer = await authenticateAs('user');
+        const staff = await authenticateAs('admin');
+        const subject = String(customer.user._id);
+        await auditLogRepository.create({
+            actorUserId: String(staff.user._id),
+            actorRole: 'admin',
+            actorScope: 'tenant',
+            actorRoleName: 'admin',
+            actorCredentialId: 'sk_a1b2c3d4',
+            action: 'admin.user.viewed',
+            outcome: 'success',
+            targetType: 'user',
+            targetId: subject,
+            subjectId: subject,
+            ip: '203.0.113.77',
+            userAgent: 'staff-browser/9',
+            timestamp: new Date(),
+            level: 'info'
+        });
+
+        const response = await api()
+            .get('/account/consultations')
+            .set('Authorization', customer.bearer);
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toHaveLength(1);
+        expect(Object.keys(response.body.items[0]).toSorted()).toEqual([
+            'purpose',
+            'targetId',
+            'targetType',
+            'timestamp'
+        ]);
+        expect(response.body.windowDays).toBeGreaterThan(0);
+        for (const hidden of [
+            String(staff.user._id),
+            'sk_a1b2c3d4',
+            '203.0.113.77',
+            'staff-browser/9'
+        ])
+            expect(JSON.stringify(response.body)).not.toContain(hidden);
+    });
+
+    it('422s a page size of zero', async () => {
+        const customer = await authenticateAs('user');
+
+        const response = await api()
+            .get('/account/consultations?pageSize=0')
+            .set('Authorization', customer.bearer);
+
+        expect(response.status).toBe(422);
+    });
+
+    it('401s an API key: the list is a person’s, not a machine’s', async () => {
+        const secret = await credentialHolding(['read:AuditLog']);
+
+        const response = await api()
+            .get('/account/consultations')
+            .set('Authorization', `Bearer ${secret}`);
+
+        expect(response.status).toBe(401);
     });
 });

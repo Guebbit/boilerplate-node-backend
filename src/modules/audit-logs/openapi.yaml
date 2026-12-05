@@ -94,6 +94,32 @@ paths:
                 '403': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Forbidden' }
                 '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
 
+    /account/consultations:
+        get:
+            tags: [Account]
+            summary: Who opened my data
+            description: |
+                The caller's own consultations list, the same data as the `consultations` section of
+                the account export, paged and newest first: when staff opened a record about the
+                caller, what kind of record and why. Never the staff member (CJEU C-579/21).
+                It covers the last `windowDays` days, because the audit trail is kept that long and
+                no longer.
+            operationId: listAccountConsultations
+            security:
+                - bearerAuth: []
+            parameters:
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageParam'
+                - $ref: '../../../shared/contracts/openapi.root.yaml#/components/parameters/PageSizeParam'
+            responses:
+                '200':
+                    description: One page of consultations, newest first
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AuditConsultationsPage'
+                '401': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized' }
+                '422': { $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/ValidationError' }
+
 components:
     schemas:
         # ---------- audit-logs — the schemas only this module's paths reference. ----------
@@ -204,6 +230,22 @@ components:
                 targetType: { type: string, description: 'The kind of record opened, e.g. order.' }
                 targetId: { type: string, description: 'The record opened.' }
                 purpose: { type: string, description: 'Why staff open this kind of record, e.g. handling your order.' }
+
+        AuditConsultationsPage:
+            type: object
+            additionalProperties: false
+            required: [windowDays, items, meta]
+            description: One page of the caller's consultations, with the window they cover.
+            properties:
+                windowDays:
+                    type: integer
+                    minimum: 1
+                    description: How many days back the list reaches (`NODE_AUDIT_RETENTION_DAYS`).
+                items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditConsultation' }
+                meta:
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/PaginationMeta'
 
         AuditEntriesResponse:
             type: object

@@ -14,6 +14,11 @@ import type { AuditLogDocument } from './model';
 import { createRepository, toStoredId } from '@infrastructure/persistence/create-repository';
 import type { AuditEntryItem } from '@types';
 import type { Types } from 'mongoose';
+import {
+    normalizePagination,
+    buildPaginatedMeta,
+    type PaginatedMeta
+} from '@infrastructure/persistence/search';
 
 /**
  * What `search` accepts, mirroring the query parameters `GET /observability/audit` and
@@ -188,10 +193,26 @@ export interface ConsultationRow {
     targetId: string;
 }
 
+/** The projection both consultation reads share: the actor is never selected, so it cannot reach an answer. */
+const CONSULTATION_SELECT = { _id: 0, timestamp: 1, action: 1, targetType: 1, targetId: 1 };
+
 /**
- * The rows that name `subject` and whose action is in `actions`, newest first, no older than
- * `since`. Reads the `{ subjectId, timestamp }` index. Returns the actor-free projection: the
- * staff member who looked is never selected, so it cannot reach an export.
+ * The rows that name `subject` and whose action is in `actions`, no older than `since`. Reads the
+ * `{ subjectId, timestamp }` index.
+ *
+ * @param subject - the person whose data was consulted
+ * @param actions - the actions that count as a consultation
+ * @param since - the oldest `timestamp` to include
+ */
+const consultationFilter = (subject: string, actions: readonly string[], since: Date) => ({
+    subjectId: subject,
+    action: { $in: actions },
+    timestamp: { $gte: since }
+});
+
+/**
+ * Every consultation of `subject`, newest first, for the data export. Returns the actor-free
+ * projection ({@link CONSULTATION_SELECT}).
  *
  * @param subject - the person whose data was consulted
  * @param actions - the actions that count as a consultation
@@ -203,11 +224,43 @@ const consultationsOf = (
     since: Date
 ): Promise<ConsultationRow[]> =>
     auditLogModel
-        .find({ subjectId: subject, action: { $in: actions }, timestamp: { $gte: since } })
-        .select({ _id: 0, timestamp: 1, action: 1, targetType: 1, targetId: 1 })
+        .find(consultationFilter(subject, actions, since))
+        .select(CONSULTATION_SELECT)
         .sort({ timestamp: -1 })
         .lean<ConsultationRow[]>()
         .exec();
+
+/**
+ * One page of the same consultations as {@link consultationsOf}, newest first. `_id` breaks ties,
+ * so a page and its count never disagree about an equal timestamp (the sort is in memory, as
+ * `GET /audit`'s is).
+ *
+ * @param subject - the person whose data was consulted
+ * @param actions - the actions that count as a consultation
+ * @param since - the oldest `timestamp` to include
+ * @param pagination - the page asked for
+ */
+const consultationsPage = (
+    subject: string,
+    actions: readonly string[],
+    since: Date,
+    pagination: { page?: number; pageSize?: number }
+): Promise<{ rows: ConsultationRow[]; meta: PaginatedMeta }> => {
+    const paging = normalizePagination(pagination);
+    const filter = consultationFilter(subject, actions, since);
+
+    return Promise.all([
+        auditLogModel.countDocuments(filter).exec(),
+        auditLogModel
+            .find(filter)
+            .select(CONSULTATION_SELECT)
+            .sort(AUDIT_SORT)
+            .skip(paging.skip)
+            .limit(paging.pageSize)
+            .lean<ConsultationRow[]>()
+            .exec()
+    ]).then(([totalItems, rows]) => ({ rows, meta: buildPaginatedMeta(paging, totalItems) }));
+};
 
 /**
  * Not the base repository's full surface. An audit trail is append-and-read: no
@@ -219,5 +272,6 @@ export const auditLogRepository = {
     windowScope,
     flagScope,
     ownEntriesPage,
-    consultationsOf
+    consultationsOf,
+    consultationsPage
 };

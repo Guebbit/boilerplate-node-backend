@@ -5,7 +5,7 @@
  * shop's rows (orders, returns, tasks) are in `tests/integration/staff-reads-shop.test.ts`.
  */
 
-import { api, authenticateAs } from '@tests/http';
+import { api, authenticateAs, authenticateAsRole } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { auditLogger } from '@infrastructure/adapters/logger';
 import { auditLogRepository, AUDIT_SORT } from '@modules/audit-logs/repository';
@@ -189,6 +189,41 @@ describe('the person whose record staff opened', () => {
             }
         ]);
         expect(JSON.stringify(consultations)).not.toContain(String(admin.user._id));
+    });
+
+    it('lists the consultation on the person’s own screen, and not another person’s or a staff member’s own read', async () => {
+        const customer = await authenticateAs('user');
+        const other = await authenticateAsRole('customer');
+        const admin = await authenticateAs('admin');
+        await api()
+            .get(`/users/${String(customer.user._id)}`)
+            .set('Authorization', admin.bearer);
+        await waitForStoredRead(String(customer.user._id));
+
+        const own = await api().get('/account/consultations').set('Authorization', customer.bearer);
+        const foreign = await api()
+            .get('/account/consultations')
+            .set('Authorization', other.bearer);
+        // A staff account (it holds `display:User`) reading its own record is not a consultation of it.
+        const ownRead = await api()
+            .get(`/users/${String(admin.user._id)}`)
+            .set('Authorization', admin.bearer);
+        const staffList = await api()
+            .get('/account/consultations')
+            .set('Authorization', admin.bearer);
+
+        expect(own.body.items).toEqual([
+            {
+                timestamp: expect.any(String) as string,
+                targetType: 'user',
+                targetId: String(customer.user._id),
+                purpose: 'handling your account'
+            }
+        ]);
+        expect(foreign.body.items).toEqual([]);
+        expect(ownRead.status).toBe(200);
+        expect(viewed().filter((entry) => entry.subjectId === String(admin.user._id))).toEqual([]);
+        expect(staffList.body.items).toEqual([]);
     });
 
     it('finds a consultation made through an id typed in capitals', async () => {

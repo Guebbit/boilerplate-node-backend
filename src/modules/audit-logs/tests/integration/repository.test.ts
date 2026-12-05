@@ -586,6 +586,102 @@ describe('the rows that name a person', () => {
             'timestamp'
         ]);
     });
+
+    it('pages the same consultations: one page, the total, newest first, the oldest on the last page', async () => {
+        for (const [targetId, days] of [
+            ['a', 1],
+            ['b', 2],
+            ['c', 3]
+        ] as const)
+            await auditLogRepository.create(read({ targetId, timestamp: daysAgo(days) }));
+        await auditLogRepository.create(read({ targetId: 'out', timestamp: daysAgo(200) }));
+        await auditLogRepository.create(read({ subjectId: 'luisa', targetId: 'other-person' }));
+
+        const first = await auditLogRepository.consultationsPage(
+            'mario',
+            ['security.forbidden'],
+            daysAgo(180),
+            { page: 1, pageSize: 2 }
+        );
+        const last = await auditLogRepository.consultationsPage(
+            'mario',
+            ['security.forbidden'],
+            daysAgo(180),
+            { page: 2, pageSize: 2 }
+        );
+
+        expect(first.rows.map((row) => row.targetId)).toEqual(['a', 'b']);
+        expect(first.meta).toEqual({ page: 1, pageSize: 2, totalItems: 3, totalPages: 2 });
+        expect(last.rows.map((row) => row.targetId)).toEqual(['c']);
+        expect(Object.keys(first.rows[0] ?? {}).toSorted()).toEqual([
+            'action',
+            'targetId',
+            'targetType',
+            'timestamp'
+        ]);
+    });
+
+    it('keeps an equal timestamp in one stable order across pages', async () => {
+        const same = daysAgo(1);
+        for (const targetId of ['t1', 't2', 't3'])
+            await auditLogRepository.create(read({ targetId, timestamp: same }));
+
+        const seen: string[] = [];
+        for (const page of [1, 2, 3]) {
+            const answer = await auditLogRepository.consultationsPage(
+                'mario',
+                ['security.forbidden'],
+                daysAgo(180),
+                { page, pageSize: 1 }
+            );
+            seen.push(...answer.rows.map((row) => row.targetId));
+        }
+
+        expect(seen.toSorted()).toEqual(['t1', 't2', 't3']);
+    });
+});
+
+describe('auditLogService.listConsultationsOf', () => {
+    beforeAll(() => {
+        setStaffReadPurposes({ [coreAuditActions.SECURITY_FORBIDDEN]: 'handling a refusal' });
+    });
+
+    afterAll(() => {
+        setStaffReadPurposes({});
+    });
+
+    it('answers the window, a purpose per entry and the page meta, never an actor', async () => {
+        await auditLogRepository.create({
+            ...makeEntry({ actorUserId: 'staff-1', timestamp: new Date() }),
+            action: coreAuditActions.SECURITY_FORBIDDEN,
+            targetType: 'session',
+            targetId: 's-7',
+            subjectId: 'mario'
+        });
+
+        const answer = await auditLogService.listConsultationsOf('mario', {});
+
+        expect(answer).toEqual({
+            windowDays: auditLogsConfig().NODE_AUDIT_RETENTION_DAYS,
+            items: [
+                {
+                    timestamp: expect.any(String) as string,
+                    targetType: 'session',
+                    targetId: 's-7',
+                    purpose: 'handling a refusal'
+                }
+            ],
+            meta: expect.objectContaining({ page: 1, totalItems: 1 }) as unknown
+        });
+        expect(JSON.stringify(answer)).not.toContain('staff-1');
+    });
+
+    it('answers an empty page, with its window, for a person nobody looked up', async () => {
+        const answer = await auditLogService.listConsultationsOf('nobody', {});
+
+        expect(answer.items).toEqual([]);
+        expect(answer.meta.totalItems).toBe(0);
+    });
 });
 
 describe('auditLogService.findConsultationsOf', () => {

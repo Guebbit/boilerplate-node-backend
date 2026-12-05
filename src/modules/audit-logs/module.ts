@@ -1,10 +1,11 @@
 /**
  * @module
  * The queryable audit trail: who did what, kept for the retention window the TTL index enforces.
- * Two readers: `GET /audit` (this module's own router, gated on `read:AuditLog`) for a shop's own
- * staff, and `GET /observability/audit` (the `observability` module) for the platform operator
- * across every shop — see `docs/modules/audit-logs.md` for why one collection serves both rather
- * than two. Nothing imports this module for its write side: `emitAuditEvent` call sites talk to
+ * Three readers: `GET /audit` (this module's own router, gated on `read:AuditLog`) for a shop's own
+ * staff, `GET /observability/audit` (the `observability` module) for the platform operator
+ * across every shop, and `GET /account/consultations` for the person: only when staff opened
+ * their data, never who. See `docs/modules/audit-logs.md` for why one collection serves all of
+ * them rather than three. Nothing imports this module for its write side: `emitAuditEvent` call sites talk to
  * `@infrastructure/observability/audit`, and this module installs itself as that sink from its own
  * `onRegistered` hook — fire-and-forget, so deleting the module just stops persistence.
  *
@@ -19,6 +20,7 @@ import { type AppModule, resolveStaffReadPurposes } from '@kernel/registry';
 import { registerAuditSink } from '@infrastructure/observability/audit';
 import { auditLogService, setStaffReadPurposes } from './service';
 import { router } from './routes';
+import { accountRouter } from './account-routes';
 import { auditLogsConfig } from './config';
 
 /**
@@ -37,7 +39,10 @@ const onRegistered = (modules: readonly AppModule[]): void => {
 /** This module's manifest entry. */
 export default {
     name: 'audit-logs',
-    mounts: [{ basePath: '/audit', routes: router }],
+    mounts: [
+        { basePath: '/audit', routes: router },
+        { basePath: '/account', routes: accountRouter }
+    ],
     config: [auditLogsConfig.slice],
     onRegistered,
     locales: path.join(__dirname, 'locales'),

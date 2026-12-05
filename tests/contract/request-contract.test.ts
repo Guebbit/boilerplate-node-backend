@@ -101,6 +101,13 @@ interface QueryFixture {
 /** A valid query per list route, for routes whose filters need a real value. */
 const QUERY_FIXTURES: Partial<Record<string, QueryFixture>> = {
     'GET /audit': { request: adminQuery('/audit') },
+    // A person's own list: a signed-in customer asks, never staff.
+    'GET /account/consultations': {
+        request: async (query) => {
+            const { bearer } = await authenticateAs('user');
+            return api().get(`/account/consultations?${query}`).set('Authorization', bearer);
+        }
+    },
     'DELETE /notifications': {
         request: async (query) => {
             const { bearer } = await authenticateAs('admin');

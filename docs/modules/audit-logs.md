@@ -59,7 +59,7 @@ evaluator — [Authorization](../understand/authorization.md) explains the model
 
 ## The story
 
-**One collection, two readers, and neither is this module's own write path.** The write side is headless — see the tip below. The read side has two doors.
+**One collection, three readers, and none is this module's own write path.** The write side is headless — see the tip below. The read side has three doors: the operator's, the shop's staff, and the person's own (`GET /account/consultations`, below).
 [`observability`](./observability.md)'s `GET /observability/audit` is gated on
 `read:ObservabilitySnapshot` — a key only the platform operator holds, and therefore useless to a
 shop's own staff.
@@ -120,7 +120,9 @@ after `createdTo` is.
 
 A staff member opening someone else's record writes `admin.<resource>.viewed` with the person's id
 as `subjectId` (`src/kernel/staff-read.ts`). The person's own data export then carries a
-`consultations` section: when, which kind of record, and why. Never the staff member: the EU court
+`consultations` section: when, which kind of record, and why. The same list is a screen on the person's
+own profile, `GET /account/consultations`: paged, newest first, same fields, same window, and the id
+comes from the session. Never the staff member: the EU court
 (C-579/21, Art. 15) gives a person the dates and purposes of each consultation, not the employee's name.
 
 ```mermaid
@@ -129,6 +131,7 @@ flowchart LR
     W --> A[("auditlogs")]
     A -->|"subjectId + a staff-read action,<br/>inside the window"| C["consultations section<br/><i>date, record kind, purpose</i>"]
     C --> E["the person's data export"]
+    A -->|"same filter, paged"| P["GET /account/consultations<br/><i>the person's profile</i>"]
 ```
 
 - **Purpose** comes from the modules: each one declares `staffReadPurposes` on its manifest
@@ -165,8 +168,8 @@ holding the worker's event loop open.
 ## The pipeline
 
 The gap in the middle is the design on the write side. No call site imports this module; it
-installs a sink and the infrastructure finds it. The read side is unremarkable by comparison — two
-ordinary routes, in two different modules, over one collection.
+installs a sink and the infrastructure finds it. The read side is unremarkable by comparison — three
+ordinary routes over one collection.
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 55}}}%%

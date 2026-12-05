@@ -168,9 +168,9 @@ Mint, list, read one and revoke machine credentials (`/api-keys`), each behind `
 
 ## Audit
 
-> The domain behind these routes: [`audit-logs`](../modules/audit-logs.md) · routes and middleware: `src/modules/audit-logs/routes.ts`
+> The domain behind these routes: [`audit-logs`](../modules/audit-logs.md) · routes and middleware: `src/modules/audit-logs/routes.ts`, `src/modules/audit-logs/account-routes.ts`
 
-One read, `GET /audit`, behind `read:AuditLog` — the queryable trail, kept for the window its TTL index enforces.
+Two reads. `GET /audit`, behind `read:AuditLog`, is the queryable trail, kept for the window its TTL index enforces. `GET /account/consultations` (mounted at `/account`) is the caller's own list of when staff opened their data: a session only, no API key.
 
 ## Antibot
 
