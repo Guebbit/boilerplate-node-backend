@@ -204,7 +204,7 @@ A new module is covered the day it is added, without anyone writing a test for i
 
 | Theme                              | What the files hold                                                                                                |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Contract and spec agreement        | Bundles, error declarations, responses never null, search parity, replace/patch parity, scalars, browser events    |
+| Contract and spec agreement        | Bundles, error declarations, responses never null, search parity, replace/patch parity, scalars                    |
 | Authorization and identity         | Permission vocabulary and conditions, guarded routes, stale bearer on open operations, step-up, api-key security   |
 | Security conformance               | Security headers, request headers, cookies, rate-limit keys and budgets, SSRF, crypto, credential fields           |
 | Shared rules and conformance cases | Money, outbox backoff, normalise email, log redaction, env booleans, permission-model version                      |

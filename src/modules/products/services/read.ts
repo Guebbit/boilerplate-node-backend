@@ -71,7 +71,7 @@ export const getById = (
  *
  * Wraps rather than folds into `getById()`: most callers (unit tests, other services resolving a
  * product they already know about) have no `CallerContext`. A view is NOT reported from here: the
- * response cache hides most reads, so the browser reports it (`modules/analytics`).
+ * response cache hides most reads, so Umami's own pageview of the product page counts it.
  */
 export const getByIdForCaller = (
     id: string | undefined,

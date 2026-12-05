@@ -310,7 +310,6 @@ const STRICT_2XX = new Set([
         'updateAccount'
     ]),
     ...idsOwnedBy('addresses', ['createAddress', 'replaceAddress', 'updateAddress']),
-    ...idsOwnedBy('analytics', ['createAnalyticsEvent']),
     ...idsOwnedBy('api-keys', ['createApiKey']),
     ...idsOwnedBy('cart', ['addCartItem', 'mergeCart']),
     ...idsOwnedBy('inventory', ['adjustStock', 'receiveStock', 'updateInventoryLevel']),

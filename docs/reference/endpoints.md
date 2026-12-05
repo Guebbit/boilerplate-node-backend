@@ -178,12 +178,6 @@ One read, `GET /audit`, behind `read:AuditLog` — the queryable trail, kept for
 
 `antibot` on `GET /config` says which human-challenge provider is active; `GET /antibot/challenge` issues the work a self-hosted provider asks for.
 
-## Analytics
-
-> The domain behind these routes: [`analytics`](../modules/analytics.md) · routes and middleware: `src/modules/analytics/routes.ts`
-
-`POST /analytics/events` takes one browsing event (`product_viewed`, `products_searched`) from a page whose visitor accepted analytics, and answers `204` whether or not it was recorded.
-
 ## Shop
 
 > The domain behind these routes: [`shop`](../modules/shop.md) · routes and middleware: `src/modules/shop/routes.ts`

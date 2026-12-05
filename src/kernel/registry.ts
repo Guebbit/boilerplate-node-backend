@@ -16,7 +16,6 @@ import { assertModuleConfig } from '@kernel/module-config';
 import type { ConfigSlice } from '@infrastructure/config/define';
 import { markDomainEventsWired } from '@kernel/events';
 import type { AccountView, Config, RateLimitBudget } from '@types';
-import type { AnalyticsEventInput } from '@infrastructure/observability/analytics';
 import type { AuditAction } from '@infrastructure/observability/audit';
 import type { ReencryptReport } from '@infrastructure/security/reencrypt';
 import type { JobKind } from '@infrastructure/adapters/job-kinds';
@@ -210,43 +209,6 @@ export interface PublicEventTarget {
      * @returns the public event to fan out, or `undefined` to fire nothing for this payload
      */
     toPublicEvent: (payload: never) => PublicEventProjection | undefined;
-}
-
-/**
- * What `analytics` forwards to the provider for one browser-reported event: the event's name and
- * properties, built by the module that owns the event.
- */
-export type BrowserEventReport = Pick<AnalyticsEventInput, 'event' | 'properties'>;
-
-/**
- * What every browser-reported event carries whatever its shape: its name. The kernel's own
- * vocabulary for the contract's `AnalyticsEventRequest` — whose union the owning modules assemble —
- * so this file names no module's schema and works with `analytics` absent.
- */
-export interface BrowserEventBody {
-    /** The event's name, the key its {@link BrowserEventTarget} is registered under. */
-    event: string;
-}
-
-/**
- * A module's declaration that the browser may report one event the server cannot see (the response
- * cache hides most reads). Keyed on the manifest by the event name the request body carries, and
- * assembled into the `POST /analytics/events` contract from the module's own
- * `openapi.browser-events.yaml`.
- *
- * `analytics` cannot import the owning module (the same wall as {@link PublicEventTarget}), so it
- * resolves these through {@link resolveBrowserEvents}. One entry per event, called back with that
- * event's body.
- */
-export interface BrowserEventTarget {
-    /**
-     * Method syntax on purpose: its parameter is checked bivariantly, so an entry may take just
-     * its own event's shape while the relay passes the contract's whole union.
-     *
-     * @param body - the validated request body of this event
-     * @returns the report to hand the analytics port
-     */
-    toReport(body: BrowserEventBody): BrowserEventReport;
 }
 
 /**
@@ -506,13 +468,6 @@ export interface AppModule {
     publicEvents?: Readonly<Record<string, PublicEventTarget>>;
 
     /**
-     * This module's {@link BrowserEventTarget}s, keyed by event name — see
-     * {@link resolveBrowserEvents}. Most modules have none; a module whose pages report an event
-     * through `POST /analytics/events` registers one entry per such event.
-     */
-    browserEvents?: Readonly<Record<string, BrowserEventTarget>>;
-
-    /**
      * What this module adds to `GET /config`, the answer a client reads before it has a session.
      * `app/config-routes.ts` merges every module's answer with the kernel's own (`supportEmail`),
      * so the route names no module. The members must be the ones this module's own
@@ -757,22 +712,6 @@ export const resolvePublicEvents = (
     uniqueEntries(
         appModules.flatMap((appModule) => Object.entries(appModule.publicEvents ?? {})),
         'public event domain name'
-    );
-
-/**
- * Every registered module's {@link BrowserEventTarget}s, flattened into one lookup keyed by event
- * name. Built from the passed-in list for the same reason {@link resolvePublicEvents} is.
- *
- * @param appModules - the enabled module list
- * @throws {Error} when two modules declare the same browser event
- */
-export const resolveBrowserEvents = (
-    appModules: readonly AppModule[]
-    // `| undefined` stated explicitly: `noUncheckedIndexedAccess` is off project-wide.
-): Readonly<Record<string, BrowserEventTarget | undefined>> =>
-    uniqueEntries(
-        appModules.flatMap((appModule) => Object.entries(appModule.browserEvents ?? {})),
-        'browser event name'
     );
 
 /**

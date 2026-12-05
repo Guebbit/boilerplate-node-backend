@@ -102,7 +102,7 @@ const searchWithTranslatedText = (
  *
  * Wraps rather than folds into `search()`: every other caller of `search()` — unit tests among them
  * — reads the catalogue without a `CallerContext` to give. A search is NOT reported from here: the
- * response cache hides most reads, so the browser reports it (`modules/analytics`).
+ * response cache hides most reads, so the frontend's search form sends it to Umami, after consent.
  */
 export const searchForCaller = (
     filters: SearchProductsRequest,

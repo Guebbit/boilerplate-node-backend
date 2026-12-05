@@ -17,7 +17,6 @@ import { router } from './routes';
 import { productRepository } from './repository';
 import { productTranslationFieldRules } from './model';
 import { productsConfig } from './config';
-import { productsBrowserEvents } from './browser-events';
 
 /** This module's manifest entry: routes, its VAT config gate, locales, the image target and the translatable fields. */
 export default {
@@ -73,8 +72,6 @@ export default {
             'product.heavy'
         ]
     },
-    /** Reported by the browser through `analytics`' relay; shapes: `openapi.browser-events.yaml`. */
-    browserEvents: productsBrowserEvents,
     /**
      * The catalogue — nothing here is scoped to a person. An order's line embeds its own frozen
      * snapshot, and that copy is `orders`' section to export, not this module's.

@@ -3,8 +3,9 @@
  * The analytics event names this module emits. Signup and login anchor the funnel other rates
  * are measured against, declared by augmenting the analytics port's name map (as `./audit.ts`
  * does for audit actions) so the catalogue grows with the modules that own their names. Naming
- * rule: these names stay here only, since the paired frontend
- * emits no custom events of its own and every name keeps exactly one emitter.
+ * rule: these names stay here only: the frontend sends only its own browser events, listed in its
+ * `boilerplate-vue-frontend/docs/operate/umami.md`, and never these names; every name keeps exactly
+ * one emitter.
  *
  * @see docs/understand/analytics.md#naming
  */

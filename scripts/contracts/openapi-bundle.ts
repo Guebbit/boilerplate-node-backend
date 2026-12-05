@@ -25,7 +25,6 @@ import path from 'node:path';
 import { type CompiledBundle } from './bundle-kinds';
 import { orderSections } from './section-order';
 import { assembleRoot, readModuleFragments } from './root-assembly';
-import { withBrowserEvents } from './analytics-browser-events';
 import { withCookieAuth } from './cookie-auth';
 import { withPermissionErrorCodes } from './permission-security';
 import { withImageUploadEncoding } from './image-upload-encoding';
@@ -69,7 +68,6 @@ const MODULE_ORDER: readonly string[] = [
     'observability',
     'audit-logs',
     'antibot',
-    'analytics',
     'account',
     'addresses',
     'users',
@@ -583,8 +581,6 @@ const MARKER =
 const bundleSteps = (errorCodes: Record<string, ErrorCodeEntry>): readonly Step[] => {
     const extensions = extensionFragments();
     return [
-        // The analytics browser-event schemas.
-        withBrowserEvents,
         // Refuses an `x-extends` whose target the owner never opened (before the fill spends the marker).
         checkExtensions(extensions),
         // An enum named by `x-enum-from`, filled from its source (an extending module's values appended).

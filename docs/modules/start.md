@@ -49,7 +49,6 @@ flowchart TD
     access
     account
     addresses
-    analytics
     antibot
     api_keys["api-keys"]
     audit_logs["audit-logs"]
@@ -161,7 +160,7 @@ flowchart TD
     class cart,orders,products core;
     class addresses,delivery,inventory,invoicing,notifications,payments,returns,shop,shop_tasks,stats,stock_alerts,wishlist supporting;
     class access,account,api_keys,audit_logs,browser,observability,site,sitemap,tasks,users,webhooks,zammad generic;
-    class analytics,antibot,locales,notes isolated;
+    class antibot,locales,notes isolated;
 ```
 
 |                 | Reaches                                                                                                            | Reached by                                                                                   |
@@ -193,7 +192,6 @@ flowchart TD
 | `observability` | audit-logs                                                                                                         | —                                                                                            |
 | `sitemap`       | products                                                                                                           | —                                                                                            |
 | `webhooks`      | —                                                                                                                  | notifications                                                                                |
-| `analytics`     | —                                                                                                                  | —                                                                                            |
 | `antibot`       | —                                                                                                                  | —                                                                                            |
 | `locales`       | —                                                                                                                  | —                                                                                            |
 | `notes`         | —                                                                                                                  | —                                                                                            |
@@ -264,10 +262,9 @@ Ships with every deployment, whatever the project becomes.
 
 ### Demo shop
 
-The pet-supply e-commerce domain this boilerplate demos itself with, and the staff-work, notification and analytics modules that serve it. Nothing in the core may depend on it, and `npm run demo:remove` deletes it.
+The pet-supply e-commerce domain this boilerplate demos itself with, and the staff-work and notification modules that serve it. Nothing in the core may depend on it, and `npm run demo:remove` deletes it.
 
 - [`addresses`](./addresses.md) — The address book, its own module so the cart's checkout can reach it without importing account.
-- [`analytics`](./analytics.md) — The relay a browser uses to report browsing events (a product viewed, a search made) once the visitor has agreed to be measured.
 - [`browser`](./browser.md) — The one headless Chromium the app owns: it turns our own HTML into a PDF for the modules that print.
 - [`cart`](./cart.md) — One document per user, and checkout, the transaction the whole shop turns on. Deeper: [Checkout](./cart-checkout.md).
 - [`delivery`](./delivery.md) — Shipping rates as pure rules, fulfillment orders, the staff doors that cut a shipment, record its arrival, report it lost and hold or release a fulfillment order, and what a late preorder owes its buyer. Deeper: [Cutting, shipping and delivering](./delivery-acts.md), [Lost shipments and replacements](./delivery-lost-and-replaced.md), [Fulfillment orders and shipments](./delivery-records.md).

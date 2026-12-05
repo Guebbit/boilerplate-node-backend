@@ -164,7 +164,7 @@ Full detail: [4. Subdomain distillation — where to spend effort](./strategic-d
 ## 4a. Core and shop — an enforced fact, not a naming convention {#4a-core-and-shop}
 
 The API docs' "Core" family is the platform's own endpoints, set by `x-family` on each module's tags
-(not by tier: `tasks`, `notifications` and `analytics` are `tier:shop` and stay listed there), NOT the DDD core
+(not by tier: `tasks` and `notifications` are `tier:shop` and stay listed there), NOT the DDD core
 subdomain: products, orders and cart are the core subdomain here and sit under "Catalogue" and "Buying".
 
 Full detail: [4a. Core and shop — an enforced fact, not a naming convention](./strategic-ddd-subdomains.md).

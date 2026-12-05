@@ -162,7 +162,7 @@ Because each job is behind an SDK boundary, switching is localized:
 2. **Analytics:** the backend already carries a PostHog implementation behind its provider port
    ([`analytics/posthog.ts`](../understand/analytics.md)). Set `NODE_ANALYTICS_PROVIDER=posthog` and point it
    (and the frontend SDK) at a self-hosted PostHog host instead of Umami — the event
-   taxonomy does not change.
+   taxonomy does not change. The browser's own `products_searched` stays Umami's.
 3. Add the new services to [`compose.override.yaml`](../build/docker-and-podman.md) — one file, both
    runtimes.
 

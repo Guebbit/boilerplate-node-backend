@@ -5,7 +5,7 @@ audience: [developer]
 
 # Contract fragmentation: the other five bundles
 
-Part of [Contract Ownership & Fragmentation](./contract-fragmentation.md): how AsyncAPI, webhooks, extensions, browser events, analytics names and client collections are owned.
+Part of [Contract Ownership & Fragmentation](./contract-fragmentation.md): how AsyncAPI, webhooks, extensions, analytics names and client collections are owned.
 
 ## The other five, and what each one taught
 
@@ -140,25 +140,15 @@ and variants. This is why the owner never names the extension.
 **Why not OpenAPI Overlay 1.0?** It is OpenAPI only (AsyncAPI has no twin), and it would be a new
 tool beside the bundler's existing `x-` steps. One mechanism for both formats won.
 
-### Module-owned browser events {#module-owned-browser-events}
-
-`POST /analytics/events` accepts a closed set of events, and each belongs to the module whose page
-reports it. A module ships `src/modules/<m>/openapi.browser-events.yaml` (components only, one schema
-per event, each with a one-value `event` enum). After the bundle is built,
-`scripts/contracts/analytics-browser-events.ts` adds those schemas and replaces `analytics`'
-placeholder `AnalyticsEventRequest` with a `oneOf` discriminated on `event`: one call in
-`openapi-bundle.ts`. With `analytics` absent nothing is added; with no fragment the placeholder stays.
-The runtime half is `AppModule.browserEvents`, the same shape as `publicEvents` for webhooks.
-
 ### The analytics names — owned by the module, published to no one
 
-`PRODUCTS_SEARCHED` is a fact about products and `CART_ITEM_ADDED` one about the cart, so each
+`ORDER_CREATED` is a fact about orders and `CART_ITEM_ADDED` one about the cart, so each
 module owns its names as **ordinary TypeScript**, in `src/modules/<name>/analytics.ts`, exported as a
 normal `as const` its own controllers import and augmenting the analytics port's `AnalyticsEventMap`
 exactly as `audit.ts` augments `AuditActionMap`. `src/infrastructure/` stays free of domain names.
 
-Nothing is published across the repos: the paired frontend emits no custom events, so there is no
-second catalogue to disagree with. Every name in the shared Umami website is written in exactly one
+Nothing is published across the repos: the paired frontend sends only its own browser events, straight to Umami, and lists them in its `boilerplate-vue-frontend/docs/operate/umami.md`;
+it sends none of the backend's names. Every backend name in the shared Umami website is written in exactly one
 place — a module's `analytics.ts`. A single catalogue shared by both sides would say which names
 EXIST and never which side EMITS them, which is how one add-to-cart once counted twice.
 

@@ -2,9 +2,7 @@
 /**
  * The analytics vocabulary, swept across every module — the twin of `audit-actions.test.ts`.
  * Names land in ONE Umami website which counts per name, so a name claimed twice produces rows
- * nothing can tell apart. The browser reports only the events modules declare for
- * `POST /analytics/events` (`AppModule.browserEvents`); this sweep guards every name, the
- * server-emitted ones and those.
+ * nothing can tell apart. This sweep guards every server-emitted name.
  *
  * @see docs/build/contract-fragmentation-other-bundles.md#the-analytics-names-—-owned-by-the-module-published-to-no-one
  */

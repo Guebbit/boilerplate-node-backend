@@ -273,10 +273,6 @@ Moved: [Module-owned webhook events](./contract-fragmentation-other-bundles.md#m
 
 Moved: [Extending another module's contract (`x-extends`)](./contract-fragmentation-other-bundles.md#extending-another-modules-contract).
 
-### Module-owned browser events {#module-owned-browser-events}
-
-Moved: [Module-owned browser events](./contract-fragmentation-other-bundles.md#module-owned-browser-events).
-
 ### The analytics names — owned by the module, published to no one {#the-analytics-names-—-owned-by-the-module-published-to-no-one}
 
 Moved: [The analytics names — owned by the module, published to no one](./contract-fragmentation-other-bundles.md#the-analytics-names-—-owned-by-the-module-published-to-no-one).

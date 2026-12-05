@@ -22,12 +22,11 @@ Every module emits through one helper, and none of them knows where the event la
 flowchart LR
     UserAction[Business action] --> Service
     Service --> Emit["emitAnalyticsEvent()"]
-    Browse["Browsing, in the browser<br/>(after consent)"] --> Relay["POST /analytics/events"]
-    Relay --> Emit
     Emit --> Port{"NODE_ANALYTICS_PROVIDER"}
     Port -->|umami, default| Umami["Umami — POST /api/send"]
     Port -->|posthog| PostHog["PostHog — buffered capture()"]
     Port -->|none| Noop["no-op"]
+    Browser["umami.track, in the browser<br/>(after consent)"] --> Umami
 ```
 
 Which implementation answers is a deployment decision, not a code path — the same shape
@@ -38,19 +37,16 @@ throws at the first event rather than recording nothing quietly.
 
 One rule, two senders. The reason is what each kind of event needs to be true.
 
-| Kind                                                               | Sent by                                                           | Why                                                                                                                                    |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **Browsing** (a product page opened, a search made)                | The browser, through `POST /analytics/events`, only after consent | The response cache (Redis, and the browser's own for searches) answers most reads without reaching the server, so it under-counts them |
-| **Business facts** (cart, checkout, order, payment, signup, login) | The BE service that makes the fact true, never the browser        | A fact must be exact, unblockable by an extension and unforgeable from a console                                                       |
+| Kind                                                               | Sent by                                                                                                | Why                                                                                                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Browsing** (a page opened, a search made)                        | The browser, straight to Umami, only after consent: page views by the tag, a search by `trackBrowsing` | The response cache (Redis, and the browser's own for searches) answers most reads without reaching the server, so it under-counts them |
+| **Business facts** (cart, checkout, order, payment, signup, login) | The BE service that makes the fact true, never the browser                                             | A fact must be exact, unblockable by an extension and unforgeable from a console                                                       |
 
 The lists are not copied here, so they cannot go stale: the BE events are each module's
-`analytics.ts`, and the browsing events the relay accepts are the `AnalyticsEventRequest` enum in
-[the contract](../modules/analytics.md). The relayed names are still declared in
-`products/analytics.ts`, so `tests/cross-cutting/analytics-events.test.ts` owns the namespace.
+`analytics.ts`, and the browser's own are listed in the frontend's `boilerplate-vue-frontend/docs/operate/umami.md`.
 
 The browser sends nothing before the visitor accepts analytics, and queues nothing from before
-that moment. The server checks consent again (see [Consent](#consent)), so a page that forgot to
-look is still not measured.
+that moment. The server never sees a browsing event, so it has no second check for one.
 
 ## Where a business event is emitted from
 
@@ -116,9 +112,6 @@ join back to the person intact. It would also break the default provider: Umami 
 an IP + user-agent hash, and an event sent without `X-Forwarded-For` is attributed to the API's
 own address, collapsing all such traffic onto one "visitor". If you want counts that do not
 depend on consent, add a Prometheus counter next to the emit — see `docs/operate/prometheus.md`.
-
-The relay applies the same gate: `POST /analytics/events` builds the caller context from the request
-and emits through `emitAnalyticsEvent`, so without consent it answers `204` and records nothing.
 
 Consent travels through `CallerContext` the same way `ip`/`userAgent` do. For a logged-in caller
 it is the stored `users.analyticsConsent`, once the account has answered (`analyticsConsentAt` records
@@ -238,8 +231,8 @@ Four clauses, derived from the names already emitted rather than invented:
 
 1. **Subject leads, verb closes**, and the verb is past tense — the event already happened.
    `cart_viewed`, `order_created`, `payment_succeeded`, `user_signed_up`.
-2. **Singular subject = one instance. Plural = the collection.** `product_viewed` is one product;
-   `products_searched` is the catalogue. `order_created` against `orders_viewed`.
+2. **Singular subject = one instance. Plural = the collection.** `order_created` is one order;
+   `orders_viewed` is the collection.
 3. **A thing inside a thing takes a compound subject**: `<container>_<item>_<verb>`.
    `cart_item_added`, `cart_item_removed`, `wishlist_item_added`.
 4. **One noun per domain.** Never two words for the same thing — the products domain is
@@ -262,21 +255,21 @@ series and starts another. Decide the name once, here, rather than after a dashb
 
 ### Where a name lives
 
-With the code that emits it, or relays it — `src/modules/<name>/analytics.ts`, one module, one owner.
-There is no second place: the paired frontend only sends the names declared here (through
-[the relay](#who-sends-which-event)), so every custom name in the shared Umami website is declared here. `tests/cross-cutting/analytics-events.test.ts` sweeps the module folders and fails
+With the code that emits it: `src/modules/<name>/analytics.ts`, one module, one owner.
+The paired frontend names its own browser events (`products_searched`; a fork adds its own) in its
+`boilerplate-vue-frontend/docs/operate/umami.md`, and a name here must not reuse one. Nothing checks this across
+repositories. `tests/cross-cutting/analytics-events.test.ts` sweeps the module folders and fails
 when two of them claim one name or one value.
 
 ## One namespace, two repositories
 
-The backend and the paired frontend write into ONE Umami website. The frontend declares no names of
-its own.
+The backend and the paired frontend write into ONE Umami website.
 
-**The frontend sends browsing events only, and only names declared here.** Its pageviews — including
-SPA route changes — are written by the Umami tag itself. A product view or a search is reported by
-the page through the relay, and everything with an API request behind it that is a business fact is
-emitted here, from the handler that decided it: where it cannot be blocked by an extension, lost with
-the tab, or forged from a console. So every custom name has exactly one sender, and no fact can be
+**The frontend sends browsing events only.** Its pageviews, including SPA route changes, are written
+by the Umami tag itself, and a product view is that pageview. A search is sent by the page, straight
+to Umami, after consent. Everything with an API request behind it that is a business fact is emitted
+here, from the handler that decided it: where it cannot be blocked by an extension, lost with the
+tab, or forged from a console. So every custom name has exactly one sender, and no fact can be
 counted twice.
 
 **This repository refuses a collision inside itself.** `tests/cross-cutting/analytics-events.test.ts`
