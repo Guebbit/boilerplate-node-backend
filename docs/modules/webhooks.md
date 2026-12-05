@@ -25,9 +25,9 @@ instead of polling "anything new?" on a timer.
 
 ```mermaid
 flowchart LR
-    E["an order is paid"] --> S["this backend"]
+    E["a note is published"] --> S["this backend"]
     S -->|"signed POST, seconds later"| U["the subscriber's URL"]
-    U --> R["they react:<br/>notify · fulfill · reconcile"]
+    U --> R["they react:<br/>notify · mirror · clean up"]
 
     classDef here fill:#ede9fe,stroke:#7c3aed,color:#111827;
     classDef out fill:#dcfce7,stroke:#16a34a,color:#111827;
@@ -37,15 +37,15 @@ flowchart LR
 
 Real uses, one mechanism:
 
-- **A Slack channel that pings on every paid order** — through a thin translator in front of
-  Slack's incoming-webhook URL. A delivery's body is `{ type: 'payment.succeeded', timestamp,
-data: {orderId} }`; Slack requires a `text`/`blocks` body, so pointing a subscription straight
+- **A Slack channel that pings on every published note** — through a thin translator in front of
+  Slack's incoming-webhook URL. A delivery's body is `{ type: 'note.published', timestamp,
+data: {noteId} }`; Slack requires a `text`/`blocks` body, so pointing a subscription straight
   at Slack's URL gets every delivery rejected until the subscription auto-disables.
-- **A partner's fulfilment system that ships on order.** They subscribe to `order.created`; each
-  delivery names the order (`data.orderId`), and their warehouse looks it up and starts packing
+- **A partner's system that mirrors your notes.** They subscribe to `note.published`; each
+  delivery names the note (`data.noteId`), and their side looks it up and stores a copy
   without waiting on a nightly export.
-- **A reconciliation endpoint that reverses failed or cancelled orders in near-real-time.**
-  `payment.failed` and `order.canceled` reach a small endpoint of your own — a publicly reachable
+- **A cleanup endpoint that reacts to an erased account in near-real-time.**
+  `user.erased` reaches a small endpoint of your own — a publicly reachable
   HTTPS one, whatever it does internally, since [the SSRF guard](../understand/defences/ssrf.md)
   refuses a private address — rather than a batch job noticing hours later.
 

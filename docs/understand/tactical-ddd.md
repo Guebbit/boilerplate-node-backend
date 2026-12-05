@@ -95,8 +95,6 @@ refund policy, and no caller can reach the state while skipping the consequences
 plain move to `canceled` for exactly that reason. What the conditional write buys is that **at most
 one caller runs the sequence**; a double-click and the reservation sweep cannot both proceed.
 
-Full detail: [1. The order lifecycle](./tactical-ddd-order-lifecycle.md).
-
 ## 2. Capabilities: the server answers what a client may do
 
 A client has to decide what controls to show. Doing that from the record alone means

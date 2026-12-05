@@ -246,5 +246,5 @@ list, and a row per page would be a second copy of it to keep in sync.
 
 | Folder             | What lives here                                                                                                                                             | Read next                                             |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `docs/`            | The home page (`index.md`) and one folder per section: `use-the-shop`, `understand`, `build`, `modules`, `operate` and this `reference`                     | [Writing these docs](../build/documentation-style.md) |
+| `docs/`            | The home page (`index.md`) and one folder per section: `understand`, `build`, `modules`, `operate` and this `reference`                                     | [Writing these docs](../build/documentation-style.md) |
 | `docs/.vitepress/` | The site's configuration and theme: the config holds the nav and every sidebar group (the `/modules/` sidebar is generated), the theme holds the custom CSS | [Writing these docs](../build/documentation-style.md) |

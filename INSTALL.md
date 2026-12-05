@@ -37,10 +37,10 @@ Production with test data, to check what the test suite cannot: [A staging copy]
 
 - [ ] A machine, any small VM that runs Podman, with Docker Compose behind `podman compose`: [Hosting](docs/operate/hosting.md), [compose provider](docs/build/docker-and-podman.md#the-compose-provider-behind-podman-compose)
 - [ ] A name, `staging.<domain>` pointing at it: [Reverse proxy](docs/operate/first-deploy.md#putting-a-reverse-proxy-in-front)
-- [ ] Configuration, a client called `staging` with test payment keys: [First run](docs/operate/first-deploy.md#first-run), [Secrets](docs/operate/first-deploy.md#secrets)
+- [ ] Configuration, a client called `staging`: [First run](docs/operate/first-deploy.md#first-run), [Secrets](docs/operate/first-deploy.md#secrets)
 - [ ] Boot it: [First run](docs/operate/first-deploy.md#first-run)
 - [ ] Every service healthy, no password in the app's environment: [Check it worked](docs/operate/first-deploy.md#check-it-worked)
-- [ ] Walk the money path by hand, from signup to a paid order (and again after every deploy): [A staging copy](docs/operate/first-deploy.md#a-staging-copy)
+- [ ] Walk the main path by hand, from signup to a published note (and again after every deploy): [A staging copy](docs/operate/first-deploy.md#a-staging-copy)
 - [ ] Fire one alert on purpose and see it arrive: [Monitoring and alerts](docs/operate/first-deploy.md#monitoring-and-alerts)
 - [ ] Reboot the VM, and every service comes back by itself: [Surviving a reboot](docs/operate/first-deploy.md#surviving-a-reboot)
 - [ ] Scan it from another machine: only 80 and 443 answer, TLS is clean: [A staging copy](docs/operate/first-deploy.md#a-staging-copy)

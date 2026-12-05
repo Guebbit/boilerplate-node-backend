@@ -45,27 +45,6 @@ flowchart LR
     class Active,Archive,Gone step;
 ```
 
-| Tier               | Order, as an example                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------- |
-| Active             | full order: addresses, notes, email — shown in order history                          |
-| Restricted archive | `userId` detached, the row kept, addresses still there until the per-order clock ends |
-| Deleted/anonymous  | addresses and notes unset, email replaced — the accounting row stays forever          |
-
-## Orders: kept while the account lives
-
-| Situation         | What happens                                                                      | Why                                                                                                                           |
-| ----------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Account is alive  | the order keeps its personal fields                                               | order history is part of the contract the customer is using (Art. 6(1)(b))                                                    |
-| Account is erased | `userId` detached at once; personal fields scrubbed when the per-order clock ends | the order is evidence for a tax audit or a legal claim, never a reason to keep the street forever                             |
-| Never paid        | scrubbed at once after erasure, unless money landed after the cancel              | no tax record exists, so no exemption applies; late money is clocked from `moneyReceivedAt`, as a paid order is from `paidAt` |
-
-**What others do with a live customer's orders:** Shopify, WooCommerce and Amazon all keep order
-history for as long as the account exists. None of them scrubs a live customer's orders on a timer.
-
-**What the tax record actually needs:** the invoice, which keeps its own encrypted copy of the
-billing address. Cross-border EU sales (OSS) also need the place of delivery — a country, not a
-street, a phone or a note.
-
 ## Orders after the account
 
 Once erasure or inactivity minimisation has started an order's clock, `reap:orders` scrubs the buyer
@@ -129,14 +108,6 @@ free-text fields.
 
 Full detail: [Free text on returns](./data-retention-holds.md#free-text-on-returns).
 
-## A shipment's address copy
-
-Each shipment keeps a copy of the address it went to (`destination`, encrypted under the shipment's
-own id), so redirecting the rest of an order never rewrites where an earlier parcel went. The copy
-is the same personal data as the order's address, on the same clock: when retention scrubs the
-order's address (`order.redacted`), `delivery` unsets every shipment's copy in answer. Lines, number,
-tracking code and dates stay. The copy is in `POST /account/export`.
-
 ## Free text on holds
 
 Staff can put a fulfillment order on hold, with a reason from a closed set and an optional **note**
@@ -155,18 +126,6 @@ at most 7 days, so a machine's decision stays temporary, and it also flags the a
 to look at (`flaggedAt`, a timestamp and nothing else).
 
 Full detail: [The purchase hold](./data-retention-holds.md#the-purchase-hold).
-
-## The support mailbox
-
-A contact message is stored twice: as a task in the database, and as a mail in the support mailbox
-(`NODE_SUPPORT_EMAIL`). The task follows the rules above. The mailbox is the operator's own mail
-provider, outside the app, so the app cannot delete from it.
-
-| Question                           | Answer                                                                                                                                                                                                                                                                                    |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| How long is a mail kept?           | 24 months from arrival, the same window as a task. The operator deletes older mail every month (a mail rule can do it)                                                                                                                                                                    |
-| What happens at an erasure?        | By any door (admin hard delete, the purge, the inactivity erasure, a restore replay), the shop deletes the person's messages, then mails the mailbox ONE notice with their `[#ref]`s only. Staff delete the matching mails: [the guide](../use-the-shop/support.md#mailbox-after-erasure) |
-| What do the provider's backups do? | They age out on the provider's own schedule, which the Art. 28 processor contract states                                                                                                                                                                                                  |
 
 ## Backups and erasure
 

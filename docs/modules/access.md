@@ -158,7 +158,7 @@ never the places it is asked.
 role lists one of the permission sets, plus every unrestricted role (admin, by property, never by
 name). An empty list of sets means administrators only. Roles are matched in memory from the shared
 file; the database is asked once, for the members of those roles, through the
-`{ tenantId, role }` index on `membership`. `notifications` is the caller.
+`{ tenantId, role }` index on `membership`. The caller is whichever module tells staff.
 
 ## Read next
 

@@ -15,7 +15,7 @@ NODE_TEST_MONGO_URI=mongodb://127.0.0.1:27017 npm run demo   # a compose Mongo i
 
 One process, no Docker by default: `scenarios/run-server.ts` resolves a Mongo through `startEphemeralMongo()` — the same resolver the test suites use — points `NODE_DB_URI` at the `demo` database on it, force-disables Redis and RabbitMQ — a supported deployment shape that `/observability/health` reports as `disabled` rather than as an error — raises the rate limits to the test allowance, and calls `createApp().start()` exactly as any other profile's `src/serve.ts` would. Unset `NODE_TEST_MONGO_URI`, kill the process, and nothing survives it; set it, and the shop is still there on the next boot.
 
-The shop it serves is not a set of rows somebody wrote. It is [built by using the application](#how-a-scenario-is-built) — the catalogue is seeded, and then the orders, payments, shipments, refunds and audit entries are produced by driving the real endpoints at boot.
+What it serves is not a hand-written dataset: each module's fixtures are seeded at boot ([How a scenario is built](#how-a-scenario-is-built)).
 
 ## Start the frontend
 
@@ -38,28 +38,25 @@ It is also the lightest way for a human to get a working API for anything — a 
 
 ## The control surface
 
-`npm run demo` and `npm run e2e:live` hand `createApp` an `extension` (`scenarios/support/demo.ts`) in-process — the only two callers, so no environment variable can switch this on, and nothing under `src/` imports it. It additionally mounts seven routes of its own, plus each shop module's levers (the two payments ones below), before the 404 catch-all, and builds the first scenario before listening:
+`npm run demo` and `npm run e2e:live` hand `createApp` an `extension` (`scenarios/support/demo.ts`) in-process — the only two callers, so no environment variable can switch this on, and nothing under `src/` imports it. It additionally mounts seven routes of its own, before the 404 catch-all, and builds the first scenario before listening:
 
-| Route                                  | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /__test/restore`                 | Empty every collection and put a named scenario back — `{ "scenario": "furnished" }` (the default: the access model and every present module's fixtures) or `{ "scenario": "blank" }` (roles, the named accounts and locales only) — then clear the outbox, empty the rate-limit counters (in memory, and in Redis when the deployment configured it), refresh the locale overlay and flush the cache. A REPLAY of the copy this process built at boot, not a rebuild: roughly 10 ms, fast enough to run once per e2e spec                                           |
-| `GET /__test/scenario`                 | What is currently restored: the name, every seed account's login, and `subjects` — one row id per guarantee name (`order.paid`, `product.outOfStock`, …). The only way to address a specific order, since order ids are minted at boot rather than pinned                                                                                                                                                                                                                                                                                                            |
-| `GET /__test/clock`                    | The demo clock: `{ now, offsetMs }` — what `Date.now()` answers, and how far it is ahead of real time                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `POST /__test/clock`                   | Move the clock FORWARD: `{ "advanceMs": 3600000 }`. Never back (a negative or non-numeric value is a 400). Moves nothing else: a job that should react is triggered through its own door — the reservation sweep is `POST /inventory/reservations/sweep`. A restore puts it back to real time. Jumps beyond the refresh-token lifetime end the session, so log in again                                                                                                                                                                                              |
-| `GET /__test/jobs`                     | The lever name of every job the enabled modules declare: `{ jobs: ['reap-orders', …] }`. A spec that names a job nobody carries can say what it does carry                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `POST /__test/jobs/:name`              | Run one declared background job now (`reap:orders` is `reap-orders`: the colon becomes a dash), through the same function the cron runner calls. `reap-orders` scrubs the PII of orders past their retention window and answers `{ job, result }` (how many it scrubbed; the account jobs answer their own counts: `reap-inactive-accounts` `{ minimised, warned, softDeleted, hardDeleted }`, `reap-previous-emails` `{ cleared }`, `reap-account-exports` `{ rows, files }`); any name no enabled module declares is a 404. Move the clock first, then run the job |
-| `POST /__test/payments/refund-failure` | Make the fake provider refuse every refund on an order's payment: `{ "orderId": "…", "reason": "provider_unavailable" }`; `"reason": null` lifts it. 404 when the order has no payment, 400 for an unknown reason. The refund then lands as failed and the retry job picks it up                                                                                                                                                                                                                                                                                     |
-| `POST /__test/payments/dispute`        | The buyer's bank disputes an order's card payment, through the fake provider: `{ "orderId": "…" }` opens a chargeback for the whole payment with 14 days to answer. Optional `disputeId` (default `dp_demo`; send it again with a new `status` to move the same dispute along), `kind` (`inquiry`, `chargeback`), `status` (`needs_response`, `under_review`, `won`, `lost`, `accepted`, `closed`), `reason`, `amount`, `evidenceInDays`. 404 when the order has no payment, 400 for a bad field                                                                     |
-| `GET /__test/emails`                   | Not mounted unless the mail transport is `outbox`. The emails the app "sent" since the last restore. In demo mode the mailer (`src/infrastructure/adapters/mailer.ts`) sends through the `outbox` transport (`scenarios/support/doubles/mail-outbox.ts`, a [test double](./test-doubles.md)), which records to memory instead of talking to SMTP, with the reset/verify token lifted out of the link and the mail's `locale` read from its data — a password-reset spec is the token in the email, or it is nothing                                                  |
+| Route                     | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /__test/restore`    | Empty every collection and put a named scenario back — `{ "scenario": "furnished" }` (the default: the access model and every present module's fixtures) or `{ "scenario": "blank" }` (roles, the named accounts and locales only) — then clear the outbox, empty the rate-limit counters (in memory, and in Redis when the deployment configured it), refresh the locale overlay and flush the cache. A REPLAY of the copy this process built at boot, not a rebuild: roughly 10 ms, fast enough to run once per e2e spec |
+| `GET /__test/scenario`    | What is currently restored: the name, every seed account's login, and `subjects` — one row id per guarantee name, for a scenario that mints rows of its own (`furnished` promises none)                                                                                                                                                                                                                                                                                                                                    |
+| `GET /__test/clock`       | The demo clock: `{ now, offsetMs }` — what `Date.now()` answers, and how far it is ahead of real time                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `POST /__test/clock`      | Move the clock FORWARD: `{ "advanceMs": 3600000 }`. Never back (a negative or non-numeric value is a 400). Moves nothing else: a job that should react is triggered through its own door — a job is run through `POST /__test/jobs/:name`. A restore puts it back to real time. Jumps beyond the refresh-token lifetime end the session, so log in again                                                                                                                                                                   |
+| `GET /__test/jobs`        | The lever name of every job the enabled modules declare: `{ jobs: ['reap-inactive-accounts', …] }`. A spec that names a job nobody carries can say what it does carry                                                                                                                                                                                                                                                                                                                                                      |
+| `POST /__test/jobs/:name` | Run one declared background job now (`reap:inactive-accounts` is `reap-inactive-accounts`: the colon becomes a dash), through the same function the cron runner calls. It answers `{ job, result }` (each job answers its own counts: `reap-inactive-accounts` `{ minimised, warned, softDeleted, hardDeleted }`, `reap-previous-emails` `{ cleared }`, `reap-account-exports` `{ rows, files }`); any name no enabled module declares is a 404. Move the clock first, then run the job                                    |
+| `GET /__test/emails`      | Not mounted unless the mail transport is `outbox`. The emails the app "sent" since the last restore. In demo mode the mailer (`src/infrastructure/adapters/mailer.ts`) sends through the `outbox` transport (`scenarios/support/doubles/mail-outbox.ts`, a [test double](./test-doubles.md)), which records to memory instead of talking to SMTP, with the reset/verify token lifted out of the link and the mail's `locale` read from its data — a password-reset spec is the token in the email, or it is nothing        |
 
 The routes are unauthenticated on purpose. `npm run demo` binds loopback beside an in-memory database it created seconds earlier. [`npm run e2e:live`](#the-live-entry) has real services behind it, so it refuses to start unless `NODE_ENV` is `development` or `test`, `NODE_E2E_RUN` is set and `NODE_HOST` is a loopback address. No deployment mounts them: the code is outside `src/`, and `scenarios/run-server.ts` and `scenarios/run-live.ts` are the only callers that pass it.
 
-Two values the paired e2e suite needs from the demo backend, both set in `scenarios/run-server.ts` or by whoever boots it:
+A value the paired e2e suite needs from the demo backend, set in `scenarios/run-server.ts` or by whoever boots it:
 
-| Variable                      | Demo value                                        | Why                                                                                                                                                                                                                                                                                                                                   |
-| ----------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_PAYMENT_WEBHOOK_SECRET` | `demo-payment-webhook-secret` (filled when blank) | Known, so a spec can sign a payment-provider delivery for `POST /payments/webhook/fake`                                                                                                                                                                                                                                               |
-| `NODE_WEBHOOK_DEMO_SINK_URL`  | unset; the frontend's runner sets it              | Seeds the demo subscription at that `https://` URL (`scenarios/webhooks.ts`), and exempts its origin from the SSRF address check in a process that loads the development doubles. The suite hosts the receiver itself over TLS, so a replay has somewhere to land; the development doubles trust its certificate whenever this is set |
+| Variable                     | Demo value                           | Why                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_WEBHOOK_DEMO_SINK_URL` | unset; the frontend's runner sets it | Seeds the demo subscription at that `https://` URL (`scenarios/webhooks.ts`), and exempts its origin from the SSRF address check in a process that loads the development doubles. The suite hosts the receiver itself over TLS, so a replay has somewhere to land; the development doubles trust its certificate whenever this is set |
 
 Not mounted at all in an app built without the extension — every route 404s, same as a path
 that does not exist.
@@ -90,7 +87,7 @@ answers. Every lever refuses in the API's own [problem details](../reference/err
 ```
 ← 200
 {
-  "scenario": "shop",
+  "scenario": "furnished",
   "accounts": {
     "admin": {
       "email": "root@root.it",
@@ -101,7 +98,7 @@ answers. Every lever refuses in the API's own [problem details](../reference/err
     "editor": { "...": "..." },
     "moderator": { "...": "..." }
   },
-  "subjects": { "order.paid": "<minted id>", "product.outOfStock": "<minted id>", "...": "..." }
+  "subjects": {}
 }
 ```
 
@@ -118,13 +115,13 @@ answers. Every lever refuses in the API's own [problem details](../reference/err
 `scenarios/run-server.ts` before the app loads. Timers, the Mongo driver's heartbeats and
 `performance` stay real, so nothing freezes. The interface and the slot the routes read it from are in
 `scenarios/support/demo-clock.ts`, with the fake; the package is a dev dependency and a production
-image never loads it. Why not short env windows: they cannot reach the 21-day withdrawal minimum or the
-constants that are hard-coded, and they are process-wide.
+image never loads it. Why not short env windows: they cannot reach the constants that are hard-coded, and they are
+process-wide.
 
 ```mermaid
 flowchart LR
     Spec["spec: cy.travel(ms)"] -->|"POST /__test/clock"| Clock["demo clock: Date + ms"]
-    Spec -->|"then trigger the job"| Job["e.g. POST /inventory/reservations/sweep"]
+    Spec -->|"then trigger the job"| Job["e.g. POST /__test/jobs/reap-inactive-accounts"]
     Clock -. "every new Date() reads it" .-> Job
     Restore["POST /__test/restore"] -->|"reset"| Clock
 ```
@@ -188,11 +185,6 @@ platform role only, with no tenant membership, so it holds none of a tenant's ke
 Their logins, roles and starting state (`manager`, `support`, `operator`) are entries of
 `accounts` in `shared/scenarios/personas.yaml`.
 
-None of them keeps an address book of its own seeding: staff and administrators do not shop, so
-no persona above needs a billing address to check out. The second customer a two-customer journey
-needs is `secondUser`, whose book holds one default entry. The orders in the dataset all belong to the
-customer base; the operator, the staff and the owner own none.
-
 ## How a scenario is built
 
 A scenario is SEEDED: the access model, then every module's fixtures (`moduleFixtures`), the rows
@@ -239,15 +231,15 @@ purpose: the compose `app` command runs the seed before the server. Your own dat
 without the note proving the seeder started that database, or `--reset`. After pulling seed
 changes, run `npm run scenario:apply:reset`.
 
-`blank` is the third named scenario, beside `shop` and `furnished` (see below) — harness
+`blank` is the second named scenario, beside `furnished` (see below) — harness
 infrastructure only (the access model, the named accounts, the fallback locale), no catalogue and no
 history to drive. It is for a behaviour e2e spec that CREATES what it then asserts on, rather than reading a furnished shop's own rows: `npm
-run scenario:apply -- blank` seeds it against a real database exactly like `shop` does, and
+run scenario:apply -- blank` seeds it against a real database exactly like `furnished` does, and
 `{ "scenario": "blank" }` on `POST /__test/restore` selects it here.
 
 ### The scenario registries are generated
 
-Nothing central lists the shop. Each file declares what it is, and `npm run regenerate`
+Nothing central lists the scenarios. Each file declares what it is, and `npm run regenerate`
 (a step of `npm run regenerate`, held by `npm run check`) collects them:
 
 | File                                             | Export             | Collected into                                         |
@@ -260,7 +252,7 @@ Nothing central lists the shop. Each file declares what it is, and `npm run rege
 
 ```mermaid
 flowchart LR
-    Strip["demo:remove<br/>deletes files only"] --> Gone["scenarios/shop.scenario.ts<br/>scenarios/products.ts<br/>scenarios/values/products.ts ..."]
+    Strip["demo:remove<br/>deletes files only"] --> Gone["a removed module's<br/>scenarios/&lt;module&gt;.ts ..."]
     Gone --> Gen["npm run regenerate"]
     Gen --> Reg["module-fixtures.generated.ts<br/>scenarios.generated.ts<br/>modules.generated.ts<br/>levers.generated.ts"]
     Reg --> Index["scenarios/index.ts<br/>SCENARIOS = furnished + blank"]

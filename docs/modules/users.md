@@ -231,7 +231,7 @@ has no `actions` and no review flag: a person's own record has no one to protect
 the caller holds `assign:Role` (the caller's own account is judged like any other). The role door's
 two flags are the grant alone, not this rule. The service's `canChangeAccount` asks the
 same function after a lookup, so the flag and the refusal cannot disagree. `ban:User` is the key of
-every ban-class move: deactivating is a ban today, and [support](../use-the-shop/support.md) keeps none of it. Pausing a buyer's checkout is not one of them: it is `orders`' own key.
+every ban-class move: deactivating is a ban today, and support keeps none of it. Pausing a buyer's checkout is not one of them: it is `orders`' own key.
 
 ```mermaid
 flowchart LR

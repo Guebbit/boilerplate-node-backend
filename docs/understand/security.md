@@ -45,7 +45,7 @@ A bad credential is recorded one of two ways, by whether somebody could have sen
 - **An attack** — a forged signature, a malformed value, a revoked `sk_` key — is a stored audit row, a log line and a `security_events_total` count. A revoked key's row names the key (`actorCredentialId`, the public `sk_` + 8 characters), since its secret was right.
 - **Everything else** — an expired, revoked or idle session, an expired key, a key whose minter cannot sign in (`suspended`), or no credential at all on a protected route — is a structured log line (`security.unauthorized`, with the reason, route, method and address, never the token) and, for a stale one, an `auth_stale_credentials_total` count. No row. The line of a suspended person's key says which key it was; it comes back with the person, so it is not an attack.
 
-So the operator's incident feed does not list 401s: a customer's expired tab and an anonymous
+So the operator's incident feed does not list 401s: a signed-in person's expired tab and an anonymous
 `GET` are routine, and a row each would be a write any caller chooses to make. Find them in the
 audit log stream (`log_type: audit`, `event.name: security.unauthorized`).
 See [Audit events](../operate/winston.md#audit-events).
@@ -166,8 +166,7 @@ The test suites raise the budgets — the global one to 100000 and each auth bud
 **Every budget's store carries its own prefix.** `express-rate-limit` refuses to count one request
 twice in the same store (`ERR_ERL_DOUBLE_COUNT`) and tells stores apart by `store.prefix`. The
 Redis and failover wrappers are plain objects, so `rateLimitStore` stamps `<namespace>:` on each.
-Without it, two budgets keyed alike on one request — the account-keyed attempt and decline budgets
-on `POST /payments/:id/confirm` — were reported as one hit counted twice, though each counted once
+Without it, two budgets keyed alike on one request were reported as one hit counted twice, though each counted once
 in its own namespace.
 
 **A third budget, the same shape as neither.** The contact budgets (`contactLimiters`: `submissionLimiter` per address, plus a per-email and a per-address-block budget) guard `tasks`'s
@@ -182,26 +181,16 @@ a person files a contact request once. The other two are `NODE_SUBMISSION_RATE_L
 `NODE_SUBMISSION_RATE_LIMIT_BLOCK_MAX` (20).
 
 **A fourth budget, same shape as the third.** `uploadLimiter` guards every route that accepts an
-image (`upload.single('imageUpload')`, across `products`, `users` and `account`). The cost here
+image (`upload.single('imageUpload')`, across `users`, `account` and `notes`). The cost here
 isn't a spam email, it's CPU: each upload feeds the `worker.image.digest` pipeline —
 decode/strip-metadata/resize/re-encode via `sharp` — which runs inline when no broker is
 configured, and one at a time per worker (`prefetch: 1`) when one is. Like `submissionLimiter`,
 `skipSuccessfulRequests` is off: a well-formed upload is the expensive case, not a rejected one.
-Default `NODE_UPLOAD_RATE_LIMIT_MAX=20` — generous enough for someone editing several product
+Default `NODE_UPLOAD_RATE_LIMIT_MAX=20` — generous enough for someone editing several
 images in a row, well under the global brake. Keyed on the UPLOADER, not the address: the api-key
 credential, else the signed-in account (`getAuth` has resolved one by the time an upload route runs),
 else the address block. A session behind a proxy pool does not get 20 per address, and staff behind
 one office NAT do not share 20.
-
-**A fifth, on the one unauthenticated WRITE.** `webhookLimiter` guards `POST /payments/webhook/{provider}`.
-The signature check is the actual defence, so only an unverified delivery needs a bound:
-`skipSuccessfulRequests` refunds a verified one, and the budget counts refusals (a `400` or a
-`404`) per address BLOCK, the key every other anonymous budget uses. A forgery costs one HMAC per
-secret, two log lines and a security event; it is bounded per block, not in total, since a proxy
-pool spans many blocks. The budget is `audited: false`: a forged flood would bury the audit trail
-in `security.rate_limit_hit` rows, and the refusal metric (`RateLimitRefusals`) and the
-signature-failure alert (`PaymentWebhookSignatureFailures`) still fire.
-Default `NODE_PAYMENT_WEBHOOK_RATE_LIMIT_MAX=60` per window.
 
 **The last two are keyed on a credential, not an address.** `mfaChallengeLimiter`
 (`POST /account/login/2fa`) and `mfaSendLimiter` (`POST /account/login/2fa/send`) both bucket on a
@@ -225,7 +214,7 @@ if a miss is WRITTEN: every path that checks a code — the login challenge, the
 and both removal routes — persists the spent attempt before answering, or the ceiling silently
 becomes no ceiling at all.
 
-**A sixth, also keyed on a credential.** `apiKeyLimiter` bounds a request authenticated via
+**One more, also keyed on a credential.** `apiKeyLimiter` bounds a request authenticated via
 [an api-key](#machine-to-machine-credentials), keyed on the credential itself rather than the
 caller's address — a partner behind one NAT is one caller, and ten partners behind one CDN are ten,
 which an address-keyed budget can't tell apart. Run from inside `getAuth`'s credential branch
@@ -336,7 +325,7 @@ flowchart TD
 ```
 
 - **The limit holds per worker** rather than per deployment for the length of the outage. Login's
-  challenge gate and the payment decline gate read the same fallback, so they keep working.
+  challenge gate reads the same fallback, so they keep working.
 - **Memory:** while Redis is down the global limit keeps every address it sees in the process's
   memory, for up to two windows (the `MemoryStore` moves an entry from `current` to `previous`, then
   drops it), with no cap on entries: the same as a deployment with no `limits` Redis at all.
@@ -412,7 +401,7 @@ Full detail: [Why the metrics endpoint has its own credential](./security-decisi
 `$regex` with unescaped input is a remote denial of service, not a correctness nit. MongoDB
 evaluates the pattern **server-side against every candidate document**, and a catastrophic
 backtracking pattern costs seconds of CPU per document from a handful of characters — `(a+)+$`
-against a 31-character subject takes ~45s in one engine. `POST /products/search` and
+against a 31-character subject takes ~45s in one engine.
 
 Full detail: [Why search text is escaped before it reaches `$regex`](./security-decisions.md).
 

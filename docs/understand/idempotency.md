@@ -9,14 +9,14 @@ A retried write does the work once: how a repeated POST is recognised and answer
 
 ## The problem it solves
 
-HTTP clients retry. A mobile app POSTs `/orders`, the server commits, and the connection drops
-before the response arrives. The client retries — correctly, by its own lights. Two orders, one
-charge each. The same happens with a load balancer's retry policy, a `fetch` wrapper with
+HTTP clients retry. A mobile app POSTs `/notes`, the server commits, and the connection drops
+before the response arrives. The client retries — correctly, by its own lights. Two notes, one
+each. The same happens with a load balancer's retry policy, a `fetch` wrapper with
 backoff, or a user double-tapping a submit button. This is the default behaviour of every
 network, not an edge case.
 
-The repo already has plenty of DOMAIN idempotency — a reservation keyed on a reservation id, a
-provider callback keyed on its own reference — but none of it helps a client retrying a request
+The repo already has plenty of DOMAIN idempotency — a unique email, a webhook delivery keyed on its
+own `webhook-id` — but none of it helps a client retrying a request
 the server has never seen before, because the client's own "this is the same attempt" fact is
 one only the client holds. `Idempotency-Key` is how it hands that fact to the server.
 
@@ -57,7 +57,7 @@ sends (`Idempotency-Key: abc`). The stored key is the inner value. It is 1-200 c
 `A-Za-z0-9_-`; anything else, an unclosed quote included, answers 422, never "ignored".
 
 The fingerprint is the method, the **concrete** path and the canonicalised body. The path, not
-the route template: two refunds of different orders share a template and an empty body, and must
+the route template: two actions on different notes share a template and an empty body, and must
 not share an answer.
 
 It is stored as a keyed digest, never a bare hash: `POST /signup` bodies carry the plaintext
@@ -67,7 +67,7 @@ password. See [Pseudonymised identifiers](./security.md#pseudonymised-identifier
 it in `idempotency-model.ts`. Mounted per route — never globally, the same way
 `src/infrastructure/http/middlewares/cache.ts`'s `setCache` is — and a no-op when the caller
 sends no header at all: on most routes the feature is a courtesy the client opts into. Where a
-repeat would move money or stock twice (a [do-not-retry operation](#do-not-retry-operations)) the
+repeat would do an irreversible thing twice (a [do-not-retry operation](#do-not-retry-operations)) the
 key is required, and no header is a 400.
 
 The lock is one atomic insert against a unique index on `(key, caller)`. Whoever's insert lands
@@ -105,60 +105,23 @@ pressure Redis evicts **any** key, including one written seconds ago with hours 
 An evicted idempotency record does not fail loudly — it silently becomes a duplicate write, at
 exactly the moment the system is under load and least able to notice. An idempotency ledger is a
 source of truth, so — like every other durable, TTL-bound collection in this repo
-(`auditlogs`, `carts`, `tasks`) — it lives in Mongo.
+(`auditlogs`, `webhookdeliveries`) — it lives in Mongo.
 
 ## Where it is mounted
 
-| Route                                                                                     | Why                                                                                                                                                                       |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /orders`                                                                            | Admin order creation; a retried request must replay the same order, not mint a second one.                                                                                |
-| `POST /cart/checkout`                                                                     | Places the order; a retry after a lost response must replay it, never place a second.                                                                                     |
-| `POST /cart/merge`                                                                        | A retry must not add the guest's quantities twice.                                                                                                                        |
-| `POST /cart/items`, `POST /cart/reorder`                                                  | A retry after a lost answer must not grow the line twice. A deliberate second click carries a new key and adds again.                                                     |
-| `POST /payments/{id}/confirm`                                                             | Charges the card.                                                                                                                                                         |
-| `POST /orders/{id}/payments`                                                              | An admin recording money by hand; a repeat must not record it twice.                                                                                                      |
-| `POST /payments/{id}/refunds`                                                             | Returns money — a double submit must refund once. A do-not-retry operation: the key is REQUIRED, no header, a 400.                                                        |
-| `POST /payments/{id}/refunds/{refundId}/cancel`                                           | Voids a refund; the key is optional, a second cancel is refused by the record (409).                                                                                      |
-| `POST /payments/{id}/refunds/{refundId}/settle`                                           | Books a refund the provider could not settle; a repeat must not book it twice.                                                                                            |
-| `POST /delivery/fulfillment-orders/{id}/shipments`                                        | A ship creates a NEW shipment, so no state machine catches a retry: it would cut a second parcel and take the stock twice. A do-not-retry operation: the key is REQUIRED. |
-| `POST /delivery/fulfillment-orders/{id}/fulfill`                                          | The digital door takes the whole remainder, so a re-run is refused with a 409 by the order's own state. The key is optional.                                              |
-| `POST /returns`, `POST /returns/{id}/receive`                                             | A retried return request or receipt must replay, not open or receive twice.                                                                                               |
-| `POST /inventory/levels/{productId}/receive`, `POST /inventory/levels/{productId}/adjust` | Stock never moves twice for one delivery or one correction. Do-not-retry operations: the key is REQUIRED.                                                                 |
-| `POST /account/signup`                                                                    | Sybil accounts aside, a retried signup must not create two.                                                                                                               |
-| `POST /notes`                                                                             | The template's idempotent create: a retried create replays the first answer, not a second draft.                                                                          |
-| `POST /tasks`                                                                             | The public contact form has no other identity to dedupe a retry on.                                                                                                       |
-| `POST /orders/{id}/timeline/notes`, `POST /tasks/{id}/notes`                              | A retry after a lost answer must not write the same note twice. A task note has no delete door, so a duplicate would stay for good.                                       |
-| `POST /products`                                                                          | A product with no SKU has no other key: a retry would put a second live product in the shop, and the opening stock would land on the copy. See the limits below.          |
-| `POST /account/addresses`                                                                 | A retry must not write a duplicate entry that burns a slot of the address cap.                                                                                            |
-
-### The product create is multipart
-
-`POST /products` takes its key after `upload.image()`, because multipart fields exist only once
-multer has parsed them. Three limits come with that:
-
-- The image is not in the fingerprint (`fingerprintOf` hashes the method, the path and
-  `request.body`): the same key with a different image replays the first product.
-- `translations` arrive as one JSON string in a multipart body. A byte-identical retry matches; a
-  client that re-serialises it gets the mismatch refusal (422).
-- A replayed 201 leaves its upload behind: `releaseUnclaimedUpload` cleans only on a 4xx or 5xx. The
-  orphan sweep (files older than an hour) and the quarantine reaper (24 hours) remove it. The SKU
-  index stays the secondary key.
+| Route                  | Why                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `POST /account/signup` | Sybil accounts aside, a retried signup must not create two.                                      |
+| `POST /notes`          | The template's idempotent create: a retried create replays the first answer, not a second draft. |
 
 ## Do-not-retry operations
 
-A do-not-retry operation is a write that creates a new real thing every time it runs: a refund
-returns money, a stock receipt or adjustment moves the counter, a ship cuts a parcel and takes the
-stock. No state machine refuses its repeat, so if a retry runs one a second time, money or stock no
-longer adds up. Four operations carry the mark, and the mark is the route's own:
+A do-not-retry operation is a write that creates a new real thing every time it runs, with no state
+machine to refuse its repeat. If a retry runs one a second time, the books no longer add up. Core
+ships the mechanism and no operation that carries the mark; a module that adds one declares it on
+the route itself.
 
-| Operation       | Route                                              | Told to (the route's permission set)           |
-| --------------- | -------------------------------------------------- | ---------------------------------------------- |
-| `refund`        | `POST /payments/{id}/refunds`                      | `PaymentRefunding` (`create:Refund`)           |
-| `receive-stock` | `POST /inventory/levels/{productId}/receive`       | `InventoryManagement` (`create:StockMovement`) |
-| `adjust-stock`  | `POST /inventory/levels/{productId}/adjust`        | `InventoryManagement`                          |
-| `ship`          | `POST /delivery/fulfillment-orders/{id}/shipments` | `DeliveryManagement` (`update:Shipment`)       |
-
-They are mounted with `requireIdempotencyKey({ operation, subjectParam })`, which changes three
+It is mounted with `requireIdempotencyKey({ operation, subjectParam })`, which changes three
 things against an ordinary keyed route:
 
 - **The key is required.** No header is a 400 `IDEMPOTENCY_KEY_REQUIRED`. The contract parameter is
@@ -171,12 +134,9 @@ things against an ordinary keyed route:
   to, sends the operation again with a NEW key. If the record vanishes twice under TTL reclaim, a
   do-not-retry key answers `409 IDEMPOTENCY_IN_FLIGHT` instead of running uncaptured.
 - **Staff are told once.** The ledger calls a registered sink (`registerOutcomeUnknownSink`, the way
-  `registerAuditSink` works: `infrastructure` cannot import the module that writes the notice).
-  `shop-tasks` installs it. It names the subject in words (the order's number for a refund or a
-  ship, the product's name for stock), writes the work notice
-  `shop-tasks.staff.outcome-unknown` to the holders of the route's permission set and mails them
-  now. The notice is raised in-process, never through the outbox, so the mail does not wait for the
-  relay. One notice per stuck ledger record (`dedupeKey` = caller + key), however often it is
+  `registerAuditSink` works: `infrastructure` cannot import the module that writes the notice). A
+  module that adds a do-not-retry operation installs it; core installs none, so nobody is told until
+  one does. One notice per stuck ledger record (`dedupeKey` = caller + key), however often it is
   retried. A failed done-mark on such a key is logged at `error`, not `warn`.
 
 A 5xx on these routes never carries `Retry-After`: the 503 of a killed query (`QUERY_TIMEOUT`) can
@@ -195,12 +155,6 @@ flowchart TD
     G --> H[staff told once: bell and mail]
 ```
 
-**What was left out, and why.** Confirming a payment, fulfilling a digital order, returns, admin
-order creation and `POST /products` stay ordinary: each is refused by its own state, heals itself,
-or leaves a duplicate staff can see. Shopify's mandatory list is the refund plus inventory and
-location mutations only. A key on the money row itself (AWS's token-on-the-mutation) was judged more
-than the case needs.
-
 The done-mark is written after the answer has gone out, so a process stopped right then would strand
 the key in flight, and a client's retry would read a false "unknown". `settleIdempotencyMarks` waits
 for pending marks in `shutdownInfra` (beside the PDF renders) for that reason; the MongoDB driver
@@ -213,17 +167,13 @@ Every POST or PATCH whose repeat would write again accepts an optional key
 here, each with the reason a repeat is safe, because the IETF draft asks that an exception be
 published:
 
-| Class                                 | Why a retry is safe                                   | Examples                                                                                                                                                                                                                                                                    |
-| ------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a state-guarded transition            | the repeat is refused with a 409 by the state machine | `POST /orders/{id}/cancel`, `/shipments/{id}/deliver`, `/shipments/{id}/mark-lost`, `POST /purchase-holds/{userId}/lift`, `POST /tasks/{id}/unassign`                                                                                                                       |
-| a secondary key                       | the domain refuses a duplicate (Zalando 231)          | `POST /users` (unique email)                                                                                                                                                                                                                                                |
-| an answer carrying a one-time secret  | the ledger would store the secret and replay it       | `POST /payments` (`clientSecret`; asking again refreshes the same intent), `POST /api-keys`, `POST /webhooks/subscriptions`, 2FA setup and backup codes, `POST /account/refresh` (its answer is a fresh token; a retry past the rotation grace is read as theft, by design) |
-| keyed on the provider's own reference | the provider's id is the key                          | `POST /payments/{id}/sync`, `POST /payments/{id}/refunds/sync` (a refund already recorded is carried, never imported twice), `POST /payments/webhook/{provider}`                                                                                                            |
-| the receiver's own key                | the partner de-duplicates on the same `webhook-id`    | webhook replay: the same delivery row and the same `webhook-id`; a replay already in flight answers 409                                                                                                                                                                     |
-| a repeat that is harmless             | running it twice leaves the same state                | password reset, email change, `DELETE /account`; a cooldown send (a mail resend) answers its second call 429                                                                                                                                                                |
-
-`POST /payments` and `POST /payments/{id}/sync` share one per-account hourly budget instead
-(`NODE_PAYMENT_INTENT_RATE_LIMIT_MAX`, 30).
+| Class                                | Why a retry is safe                                   | Examples                                                                                                                                                                                         |
+| ------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| a state-guarded transition           | the repeat is refused with a 409 by the state machine | `POST /notes/{id}/publish`, `POST /users/{id}/deactivate`                                                                                                                                        |
+| a secondary key                      | the domain refuses a duplicate (Zalando 231)          | `POST /users` (unique email)                                                                                                                                                                     |
+| an answer carrying a one-time secret | the ledger would store the secret and replay it       | `POST /api-keys`, `POST /webhooks/subscriptions`, 2FA setup and backup codes, `POST /account/refresh` (its answer is a fresh token; a retry past the rotation grace is read as theft, by design) |
+| the receiver's own key               | the partner de-duplicates on the same `webhook-id`    | webhook replay: the same delivery row and the same `webhook-id`; a replay already in flight answers 409                                                                                          |
+| a repeat that is harmless            | running it twice leaves the same state                | password reset, email change, `DELETE /account`; a cooldown send (a mail resend) answers its second call 429                                                                                     |
 
 ## What a failure stores
 
@@ -248,15 +198,14 @@ a write. The contract follows: `Idempotent-Replayed` is declared on every respon
 operation except a 429.
 
 This is Stripe's v1 rule. The alternative, dropping the record on a 5xx so the same key retries
-for real, is safe only when every handler is atomic. They are not: a stock receipt commits and
-then a read fails with a 500, so a rerun counts the delivery twice; a partial refund refused
-after the provider moved the money would pay twice. The client therefore:
+for real, is safe only when every handler is atomic. They are not: a write commits and
+then a read fails with a 500, so a rerun writes twice. The client therefore:
 
 - keeps its key only after a lost connection or `409 IDEMPOTENCY_IN_FLIGHT`;
 - spends it on any other answer, a 5xx included, and re-reads what the call was about (the
-  payment, the stock level) before offering the button again;
-- scopes the key to one operation on one subject (a refund of order A never shares a key with a
-  refund of order B).
+  note) before offering the button again;
+- scopes the key to one operation on one subject (a publish of note A never shares a key with a
+  publish of note B).
 
 Proven by `tests/integration/idempotency-server-fault.test.ts`.
 
@@ -264,7 +213,7 @@ Proven by `tests/integration/idempotency-server-fault.test.ts`.
 
 The ledger records a response through `json`, and a bodiless one (`202` from `acceptedResponse`,
 `204` from `noContentResponse`) through `end`. A replay of a bodiless outcome is bodiless too: the
-stored status, no content type, no bytes. `POST /tasks` is the keyed route that answers this way.
+stored status, no content type, no bytes. A keyed route that answers this way replays the same way.
 
 An answer that ends with bytes any other way (`send`, or `write` then `end`) is not recorded: the
 key stays in flight and a warning is logged, because a body-less record would replay it truncated.

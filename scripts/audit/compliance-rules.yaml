@@ -30,7 +30,7 @@ rules:
       evidence:
           backend:
               - src/app/config-routes.ts (`operator`, `termsVersion` on `GET /config`)
-              - shared/rules/frontend-links.yaml `staticPages` and src/modules/sitemap/config.ts
+              - shared/rules/frontend-links.yaml `staticPages`
               - .env-example `NODE_LEGAL_*`
           frontend:
               - routes `terms` (src/modules/account/routes.ts), `privacy` (cookie section `#cookies`, `BrowserStorageTable`) and `legal` (src/modules/site/routes.ts)
@@ -42,7 +42,7 @@ rules:
           - e-Commerce Directive 2000/31 Art. 5(1) (legal notice)
       notes: >
           The pages are frontend routes. This backend's half is the operator identity and
-          `termsVersion` on `GET /config`, and the page paths in the sitemap. A shipped
+          `termsVersion` on `GET /config`. A shipped
           `<LegalPlaceholder>` (a visible "text missing" warning and Lorem Ipsum) is the designed
           default. Writing the text is the operator's go-live step (frontend INSTALL.md). It goes
           in the view template, with a `NODE_TERMS_VERSION` bump in the same deploy. The
@@ -268,7 +268,7 @@ rules:
           gambling, adult), or is directed at children. Categories and tags are free-form strings
           (src/modules/products/model.ts), so judge the seeded catalogue (scenarios/products.ts,
           scenarios/products-filler.ts) and the demo's audience. A deployer who adds such goods owns
-          the age check (docs/use-the-shop/before-you-sell.md, "Age-restricted goods").
+          the age check.
           Frontend: no age-gate component and no date-of-birth field at signup or checkout (grep
           -rniE "age-?gate|dateOfBirth|birth").
       evidence:
@@ -526,7 +526,6 @@ suggested_rules:
               - src/modules/users/model.ts (termsVersion)
               - src/app/config-routes.ts (termsVersion)
               - src/modules/orders/model.ts (termsVersion frozen on each checkout order)
-              - docs/use-the-shop/before-you-sell.md ("Changing the terms")
           frontend:
               - a notice surface (mail or inbox)
       references:
@@ -536,6 +535,6 @@ suggested_rules:
           - GDPR Art. 6(1)(a) and 7, EDPB Guidelines 05/2020, only for a new consent-based purpose
       suggested_reason: >
           Promotion waits for the user: the boilerplate builds no notice to existing accounts, so a
-          promoted rule would judge only the operator's row in
-          `docs/use-the-shop/before-you-sell.md`, and the verdict set has no operator-duty value
+          promoted rule would judge only the operator's own duty,
+          and the verdict set has no operator-duty value
           (NEEDS-BOTH-SIDES means backend↔frontend).

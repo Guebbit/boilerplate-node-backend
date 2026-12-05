@@ -10,7 +10,7 @@ Who runs the site: the operator identity `GET /config` publishes and invoices an
 ::: tip At a glance
 **Owns** — the operator's legal identity: the `NODE_LEGAL_*` variables, `operatorIdentity()` that
 reads them, the `Operator` schema, and `operator` on `GET /config`. No routes and no collection.
-**Depends on** — nothing. `invoicing`, `orders` and `shop` read `operatorIdentity()` from its barrel.
+**Depends on** — nothing. Any module that prints the seller reads `operatorIdentity()` from its barrel; the frontend shows it in the footer and the legal pages.
 **Breaks if you change** — the `Operator` wire shape, which the paired frontend prints in its footer,
 Terms, Legal notice and Privacy page, and the seller block frozen on every invoice.
 :::
@@ -31,10 +31,9 @@ alpha-2 code in any case, upper-cased, refused unless two letters),
 `_REGISTRATION_NUMBER` (optional). `operatorIdentity()` reads them live and `GET /config` serves
 them as `operator`.
 
-It is here, not in `shop`, because any online service owes its provider identity (e-Commerce
-Directive Art. 5(1), GDPR Art. 13(1)(a)), so a project without the shop keeps its footer, Terms,
-Legal notice and Privacy page. `shop` requires the phone on top of this (CRD Art. 6(1)(c)); `orders`
-(withdrawal notice) and `invoicing` (seller block) read the rest.
+It is here, not in a shop module, because any online service owes its provider identity (e-Commerce
+Directive Art. 5(1), GDPR Art. 13(1)(a)), so a project without a shop keeps its footer, Terms,
+Legal notice and Privacy page. Any module that prints the seller reads the rest.
 
 ## Why it is a module of its own {#own-module}
 
@@ -50,6 +49,3 @@ set and no operator line anywhere. That is a skeleton, not a legal or working si
 ## Read next
 
 - [Modules overview](./start.md) — the whole context map
-- shop — requires the phone on top of this identity
-- invoicing — freezes the seller block on every document
-- orders — prints the identity on the withdrawal notice

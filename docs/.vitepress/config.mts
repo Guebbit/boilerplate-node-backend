@@ -52,7 +52,6 @@ export default defineConfig({
         },
         nav: [
             { text: 'Home', link: '/' },
-            { text: 'Use the Shop', link: '/use-the-shop/start' },
             { text: 'Understand', link: '/understand/start' },
             { text: 'Build', link: '/build/start' },
             { text: 'Modules', link: '/modules/start' },
@@ -60,47 +59,6 @@ export default defineConfig({
             { text: 'Reference', link: '/reference/start' }
         ],
         sidebar: {
-            '/use-the-shop/': [
-                {
-                    text: 'Start',
-                    items: [{ text: 'Overview', link: '/use-the-shop/start' }]
-                },
-                {
-                    text: 'The shop',
-                    items: [
-                        { text: 'Test it yourself', link: '/use-the-shop/test-me' },
-                        { text: 'The customer', link: '/use-the-shop/shopper' },
-                        { text: 'The shop manager', link: '/use-the-shop/manager' },
-                        { text: 'The warehouse', link: '/use-the-shop/warehouse' },
-                        { text: 'The support desk', link: '/use-the-shop/support' },
-                        { text: 'The editor', link: '/use-the-shop/editor' },
-                        { text: 'The moderator', link: '/use-the-shop/moderator' },
-                        {
-                            text: 'When something goes wrong',
-                            link: '/use-the-shop/when-something-goes-wrong',
-                            items: [
-                                {
-                                    text: 'Refunds',
-                                    link: '/use-the-shop/when-something-goes-wrong-refunds'
-                                },
-                                {
-                                    text: 'Returns',
-                                    link: '/use-the-shop/when-something-goes-wrong-returns'
-                                },
-                                {
-                                    text: 'Orders and delivery',
-                                    link: '/use-the-shop/when-something-goes-wrong-orders-and-delivery'
-                                }
-                            ]
-                        },
-                        { text: 'What this demo models', link: '/use-the-shop/scope' },
-                        {
-                            text: 'Before you sell for real',
-                            link: '/use-the-shop/before-you-sell'
-                        }
-                    ]
-                }
-            ],
             '/understand/': [
                 {
                     text: 'Start',
@@ -160,13 +118,7 @@ export default defineConfig({
                             text: 'Tactical DDD',
                             link: '/understand/tactical-ddd',
                             collapsed: true,
-                            items: [
-                                { text: 'Money', link: '/understand/tactical-ddd-money' },
-                                {
-                                    text: 'The order lifecycle',
-                                    link: '/understand/tactical-ddd-order-lifecycle'
-                                }
-                            ]
+                            items: [{ text: 'Money', link: '/understand/tactical-ddd-money' }]
                         },
                         {
                             text: 'Request Flow',

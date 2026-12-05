@@ -16,19 +16,22 @@ every upload. [Image processing](docs/understand/image-processing.md) has the wh
 
 ---
 
-## This branch: core
+## This repository: core
 
-`core` holds the base modules and no shop: `access`, `account`, `antibot`, `api-keys`, `audit-logs`,
-`locales`, `observability`, `site`, `users` and `webhooks`, plus the `example` module to copy. There
-are no products, cart, orders, payments or help desk, and nothing in the seed depends on them.
+This is `boilerplate-node-backend-core`, the core tier. It holds the base modules and no shop: `access`,
+`account`, `antibot`, `api-keys`, `audit-logs`, `locales`, `observability`, `site`, `users` and `webhooks`,
+plus the `notes` module to copy. There are no products, cart, orders, payments or help desk, and nothing in
+the seed depends on them.
 
 It is for people who want the kernel and the accounts, access and observability work already
 done, and will add their own domain on top.
 
-Two other branches hold more or less:
+Two other repositories hold more or less:
 
-- `demo-shop`: every module, the shop included, seeded with products, users and orders.
-- `main`: meant as an empty skeleton: the kernel and the `example` module.
+- `poc-shop-backend`: core plus the shop, seeded with products, users and orders.
+- `boilerplate-node-backend`: the empty tier, the kernel and the `notes` module.
+
+How the three relate, and where a fix lands: [Branches and forks](docs/understand/branches-and-forks.md).
 
 ---
 

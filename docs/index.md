@@ -6,9 +6,6 @@ hero:
     tagline: Single-package REST API boilerplate in the Node backend family.
     actions:
         - theme: brand
-          text: Use the shop
-          link: /use-the-shop/start
-        - theme: alt
           text: Understand it
           link: /understand/start
         - theme: alt
@@ -36,14 +33,13 @@ features:
 
 ## I want to…
 
-| I want to…                                  | Go to                               |
-| ------------------------------------------- | ----------------------------------- |
-| Use the demo shop, or explain it to someone | [Use the Shop](/use-the-shop/start) |
-| Understand how and why it is built          | [Understand](/understand/start)     |
-| Run it, change it, test it                  | [Build](/build/start)               |
-| Read how one domain works                   | [Modules](/modules/start)           |
-| Deploy it, back it up, watch it             | [Operate](/operate/start)           |
-| Look up an endpoint, a script, a file       | [Reference](/reference/start)       |
+| I want to…                            | Go to                           |
+| ------------------------------------- | ------------------------------- |
+| Understand how and why it is built    | [Understand](/understand/start) |
+| Run it, change it, test it            | [Build](/build/start)           |
+| Read how one domain works             | [Modules](/modules/start)       |
+| Deploy it, back it up, watch it       | [Operate](/operate/start)       |
+| Look up an endpoint, a script, a file | [Reference](/reference/start)   |
 
 ## What this docs site is for
 
@@ -63,7 +59,6 @@ flowchart TD
     A --> E[api-mysql-sequelize\nsame API-first idea, SQL stack]
     A --> F[mvc-mysql-sequelize\nMVC or monorepo + SQL stack]
 
-    B --> S[Use the Shop]
     B --> U[Understand]
     B --> D2[Build]
     B --> M[Modules]
@@ -75,7 +70,7 @@ flowchart TD
     classDef docs fill:#dbeafe,stroke:#2563eb,color:#111827;
     class A,C,D,E,F family;
     class B current;
-    class S,U,D2,M,O,R docs;
+    class U,D2,M,O,R docs;
 ```
 
 ## Read this repo as
@@ -89,13 +84,7 @@ flowchart TD
 - **Contracts**: [`openapi.yaml`](./build/openapi-workflow.md#openapi-is-the-source-of-truth) + [`asyncapi.yaml`](./build/asyncapi-workflow.md#asyncapi-is-the-async-contract-source-of-truth).
 - **Shape**: layered code explained in [Theory](./understand/start.md) and the dedicated [Layers](./understand/layers.md) page.
 
-## Six sections, six jobs
-
-### [Demo Shop](./use-the-shop/start.md)
-
-What the demo application actually does, in plain language, with no code on any page.
-Start here if you are not going to read the codebase — or if you need to explain it to someone who
-never will.
+## Five sections, five jobs
 
 ### [Theory](./understand/start.md)
 
@@ -161,7 +150,6 @@ flowchart LR
 
 - Never run this repo before? Start at [Getting Started](./build/run-locally.md) — three commands to a browsable API.
 - Deploying instead of developing? [Getting Started — Production](./operate/first-deploy.md).
-- Not a developer, or explaining this to someone who is not? [Demo Shop](./use-the-shop/start.md) — the whole application in five short pages.
 - Want to know what one domain does, end to end? [Modules](./modules/start.md) — one page each, same shape every time.
 - Found a folder and have no idea what it is? [Reference](./reference/start.md) — one hop to an answer.
 - Edited a module's contract fragment and unsure what to rerun? [Regenerating After a Change](./build/regenerating.md).

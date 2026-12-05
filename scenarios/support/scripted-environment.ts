@@ -19,9 +19,9 @@ import { limitsRedisUrl } from '@infrastructure/adapters/limits-redis';
 export const deploymentRateLimitRedisUrl = limitsRedisUrl();
 
 /**
- * A seed PLACES orders, and every one of them wants to email a confirmation, to addresses this
- * seed invented. Against a deployment with a mail server that is real send attempts to fictional
- * recipients. `log` renders each mail (a broken template still fails) and opens no socket.
+ * A seed writes accounts and records for invented addresses; any mail a step sends on the way
+ * would be a real send attempt to a fictional recipient. `log` renders each mail (a broken
+ * template still fails) and opens no socket.
  *
  * OVERRIDES `.env`: `.env` naming a real mail server is the case it protects.
  */

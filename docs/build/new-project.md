@@ -108,12 +108,6 @@ branch, or after committing whatever you had in progress. It touches:
   Generated registries are rebuilt, never deleted.
 - **A shop module's own scenario data** (its fixtures under `scenarios/`) — deleted, since none of
   it means anything without the module.
-- **The seed images**: the whole `public/images/seed/` folder (2 MB of photos, thumbnails and
-  avatars), the avatar manifest, the `scenario:images` generator, and the avatar
-  of each seeded user. Nothing core reads that folder. The `shop` scenario keeps seeding its
-  core-only fixtures (named accounts, address books, locale entries, a webhook subscription);
-  the default scenario becomes `blank` once there is no catalogue left to make `shop` the more
-  interesting choice.
 
 ### 3 · Next: build your own domain
 

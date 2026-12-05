@@ -139,7 +139,7 @@ worth having ([Adyen](https://docs.adyen.com/point-of-sale/basic-tapi-integratio
 offers one only for unreferenced refunds; [Stripe](https://docs.stripe.com/refunds) never refunds
 above the charge, to the same method). Auditing is what NIST SP 800-53 AC-5 lists as an example of a
 compensating control where separation of duties is wanted. A shop that wants it edits
-a module's `authorization-roles.yaml` (for example, take `PaymentRecording` from the moderator in `payments`).
+a module's `authorization-roles.yaml` (for example, take `UserBanning` from the moderator in `users`).
 
 ## Who can do what, per module
 
@@ -149,14 +149,11 @@ evaluator answers it (`own` where a condition pins the rule to the caller's own 
 freshly proved session is demanded, and whether an API key can be minted with it).
 `npm run regenerate` rewrites them; `npm run check` fails the build on drift.
 
-| Module                                             | Module                                             | Module                                                              |
-| -------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
-| products                                           | cart                                               | orders                                                              |
-| payments                                           | inventory                                          | delivery                                                            |
-| returns                                            | tasks                                              | [locales](../modules/locales.md#who-can-do-what) (and translations) |
-| [users](../modules/users.md#who-can-do-what)       | [access](../modules/access.md#who-can-do-what)     | [audit-logs](../modules/audit-logs.md#who-can-do-what)              |
-| [webhooks](../modules/webhooks.md#who-can-do-what) | [api-keys](../modules/api-keys.md#who-can-do-what) | [observability](../modules/observability.md#who-can-do-what)        |
-| stats                                              | [the role matrix](#the-role-matrix)                |                                                                     |
+| Module                                                              | Module                                             | Module                                             |
+| ------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------- |
+| [locales](../modules/locales.md#who-can-do-what) (and translations) | [users](../modules/users.md#who-can-do-what)       | [access](../modules/access.md#who-can-do-what)     |
+| [audit-logs](../modules/audit-logs.md#who-can-do-what)              | [webhooks](../modules/webhooks.md#who-can-do-what) | [api-keys](../modules/api-keys.md#who-can-do-what) |
+| [observability](../modules/observability.md#who-can-do-what)        | [the role matrix](#the-role-matrix)                |                                                    |
 
 ## The role matrix
 
