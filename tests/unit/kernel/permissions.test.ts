@@ -14,6 +14,7 @@ import {
     callerInScope,
     staffRoleWithheld,
     SYSTEM_ACTOR,
+    systemCallerContext,
     keysDocumentSchema,
     permissionModelVersion,
     PERMISSION_RULES,
@@ -372,5 +373,12 @@ describe('the staff gate', () => {
         const caller = callerInScope({ ...unarmedManager, authenticatorArmed: true }, 'tenant');
 
         expect(caller.permissions).toContain('create:Note');
+    });
+});
+
+describe('the system caller', () => {
+    it('has not answered the consent question: a job is not a person who said no', () => {
+        expect(systemCallerContext('User').analyticsConsent).toBeUndefined();
+        expect(SYSTEM_ACTOR).not.toHaveProperty('analyticsConsent');
     });
 });

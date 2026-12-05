@@ -97,14 +97,18 @@ already passes through, so the consent gate lives there rather than at each call
 ```mermaid
 flowchart LR
     A[Module emits] --> B[emitAnalyticsEvent]
-    B --> C{"NODE_ANALYTICS_REQUIRE_CONSENT"}
-    C -->|false| G[capture]
-    C -->|true| D{"caller's analyticsConsent"}
-    D -->|true| G
-    D -->|false, denied or never asked| H[drop]
+    B --> C{"caller said no?"}
+    C -->|yes| H[drop]
+    C -->|no| D{"NODE_ANALYTICS_REQUIRE_CONSENT"}
+    D -->|false| G[capture]
+    D -->|true| E{"caller said yes?"}
+    E -->|yes| G
+    E -->|never asked| H
 ```
 
-The gate is **opt-in**: only `true` captures. There is deliberately no partial,
+An explicit no (`false`) never captures, whatever the setting. With the setting on, the gate is
+**opt-in**: only `true` captures, and a caller who was never asked (`undefined`) does not. With it off,
+the setting lets through only who was never asked. There is deliberately no partial,
 "anonymised" capture in between — an event's `properties` carry keys like `order_id` and
 `product_id`, and its `traceId` joins to a trace whose audit event names the actor, so dropping
 `clientIp` and forcing `distinctId` to `anonymous` would remove the labels while leaving every
@@ -124,7 +128,10 @@ account to read, so the frontend forwards the visitor's own banner choice on the
 `Analytics-Consent` request header — which also applies to a logged-in caller whose account was
 never asked, so a choice made before login counts until `PUT /account` records it. A header-borne
 grant is a client assertion with no server-side record behind it; the stored field is what you can
-produce under Art. 7(1), so record it as soon as you have an account to record it against.
+produce under Art. 7(1), so record it as soon as you have an account to record it against. The header
+carries the three answers: `true`, `false`, or absent (never asked, as is any word it does not
+recognise). A background job asks nothing of anyone, so its context carries no answer. An OAuth sign-up
+after a guest's decline is counted once with the setting off; its first `PATCH` of the no then deletes it under PostHog.
 
 Two rules follow from consent being the data subject's own. An event about another person is sent
 as the actor, never as the subject: an admin creating or deactivating an account emits under the
@@ -136,7 +143,7 @@ for an account that never answered.
 `NODE_ANALYTICS_REQUIRE_CONSENT` defaults `true` — Art. 25(2) says the private setting is the
 default one. Set it `false` only after taking your own legal advice about server-side, non-cookie
 analytics. Note the consequence of the default: a fresh deployment captures nothing until users
-start granting.
+start granting. Set `false`, it counts who was never asked, and a no still stops it.
 
 ## Choosing a provider
 
@@ -208,14 +215,14 @@ sequenceDiagram
     P-->>O: 2xx = published, anything else = retry with backoff
 ```
 
-| Question                       | Answer                                                                                                                                                                                                                                                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Which paths?                   | All three: the scheduled purge, the admin hard delete and the inactivity reaper. They share one `erase()`                                                                                                                                                                                                    |
-| What if PostHog is down?       | The erasure still commits. The outbox retries with backoff, then parks the row `dead`, which fires `outbox_events_dead_total`; replay it                                                                                                                                                                     |
-| What if the knobs are missing? | Capture keeps working and the deletion is a no-op: no boot warning, no refusal. **Erasure in PostHog needs all three erasure knobs**                                                                                                                                                                         |
-| How fast?                      | PostHog removes the person within minutes; the events go in its weekend batch, inside Art. 12(3)'s month                                                                                                                                                                                                     |
-| Replays                        | `persons_found: 0` resolves, so a replayed row is harmless                                                                                                                                                                                                                                                   |
-| Withdrawing consent            | Deletes it too: `PATCH /account` flipping `analyticsConsent` `true → false` writes `account.analytics_consent_withdrawn` in the same transaction, and the `account` subscriber calls the same `forget`. `undefined → false` and `false → false` write nothing; turning consent back on starts a fresh person |
+| Question                       | Answer                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which paths?                   | All three: the scheduled purge, the admin hard delete and the inactivity reaper. They share one `erase()`                                                                                                                                                                                                                              |
+| What if PostHog is down?       | The erasure still commits. The outbox retries with backoff, then parks the row `dead`, which fires `outbox_events_dead_total`; replay it                                                                                                                                                                                               |
+| What if the knobs are missing? | Capture keeps working and the deletion is a no-op: no boot warning, no refusal. **Erasure in PostHog needs all three erasure knobs**                                                                                                                                                                                                   |
+| How fast?                      | PostHog removes the person within minutes; the events go in its weekend batch, inside Art. 12(3)'s month                                                                                                                                                                                                                               |
+| Replays                        | `persons_found: 0` resolves, so a replayed row is harmless                                                                                                                                                                                                                                                                             |
+| Withdrawing consent            | Deletes it too: `PATCH /account` setting `analyticsConsent` to `false` writes `account.analytics_consent_withdrawn` in the same transaction (from `true`, or from never asked: a first no counts), and the `account` subscriber calls the same `forget`. `false → false` writes nothing; turning consent back on starts a fresh person |
 
 ::: warning The management host is not the ingestion host
 Capture goes to `eu.i.posthog.com`; the persons API lives on `eu.posthog.com`, so

@@ -164,7 +164,7 @@ export default {
             handleRestoredByStaff(userId, new Date(canceledAt))
         );
         /**
-         * Consent withdrawn: the analytics provider may hold what was captured under it. A
+         * Consent withdrawn, or refused the first time: the analytics provider may hold what was captured under it. A
          * rejection fails the dispatch, so the outbox retries it and parks it `dead` (alerting).
          */
         onDomainEvent(ACCOUNT_ANALYTICS_CONSENT_WITHDRAWN, ({ userId }) =>

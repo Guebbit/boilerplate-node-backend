@@ -239,10 +239,10 @@ export interface CallerContext {
     /**
      * The caller's analytics consent choice — the stored `AuthContext.analyticsConsent`, else the
      * `Analytics-Consent` header the frontend forwards from the visitor's own banner choice.
-     * `false` covers both "denied" and "never asked": `emitAnalyticsEvent`'s gate is opt-in, and
-     * it is the only reader.
+     * Three answers: `true`, `false` (an explicit no) and `undefined` (never asked). The key stays
+     * required, so a context built without thinking about it is a compile error.
      */
-    analyticsConsent: boolean;
+    analyticsConsent: boolean | undefined;
 }
 
 /**

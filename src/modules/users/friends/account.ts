@@ -69,7 +69,7 @@ import {
     clearDeliveredCode
 } from '../services/credentials';
 import { reencryptTwoFactorSecrets } from '../services/reencrypt';
-import { purgeHeldJobsOf } from '../services/held-jobs';
+import { deleteJobsMentioning } from '@infrastructure/persistence/job-store';
 import {
     findInactiveUnwarned,
     minimiseInactiveBefore,
@@ -99,7 +99,7 @@ export const accountUserService = {
     restoreOwnAccount,
     eraseScheduledDeletion,
     eraseAgain,
-    purgeHeldJobsOf,
+    purgeHeldJobsOf: deleteJobsMentioning,
     restoreDeletionState,
     findDueScheduledDeletions,
     findAuthenticatableById,

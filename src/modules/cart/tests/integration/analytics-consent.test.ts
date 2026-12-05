@@ -82,8 +82,14 @@ describe('POST /cart/items — the consent a cart_item_added event carries', () 
         expect(event?.analyticsConsent).toBe(true);
     });
 
-    it('is refused when the account was never asked and sent no header', async () => {
+    it('is not answered when the account was never asked and sent no header', async () => {
         const event = await addToCart(undefined);
+
+        expect(event?.analyticsConsent).toBeUndefined();
+    });
+
+    it('is refused when the account was never asked and the header says no', async () => {
+        const event = await addToCart(undefined, 'false');
 
         expect(event?.analyticsConsent).toBe(false);
     });

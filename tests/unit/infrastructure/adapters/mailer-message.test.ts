@@ -1,17 +1,9 @@
 // requires-module: account
 /**
- * `resolveAttachments()`'s attachment handling, in `src/infrastructure/adapters/mailer.ts` —
- * resolving `request.attachments`' `{ filename, key }` off the mail spool into nodemailer's own
- * `{ filename, path }`, driven end to end through `sendTemplatedEmail()`. `sendTemplatedEmail()`
- * never discards the spooled file itself — see `mailer-dispatch.test.ts`'s `sendInline` cases and
- * `email.worker.test.ts` for the two callers who actually know a job is finished with it.
- * `mailer-dispatch.test.ts` covers `enqueueEmail`'s queue/inline routing with no attachments in
- * play; this is the one file that drives real spool files end to end for the resolving half.
+ * The message `sendTemplatedEmail()` builds, in `src/infrastructure/adapters/mailer.ts`: named
+ * fields only, so a job cannot add what the sender never meant to allow. Driven end to end
+ * through `sendTemplatedEmail()` with the SMTP send mocked.
  */
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { fileExists } from '@tests/file-sandbox';
 
 /** Stands in for the SMTP send; the cases assert how it was called. */
 const sendMailMock = jest.fn().mockResolvedValue({ messageId: 'smtp-1' });
@@ -21,8 +13,6 @@ jest.mock('nodemailer', () => ({
 }));
 
 import { sendTemplatedEmail } from '@infrastructure/adapters/mailer';
-import { spoolAttachment } from '@infrastructure/adapters/mail-spool';
-import { setEnvironment } from '@tests/environment';
 
 /** The copy `account.reset-confirm.ejs` needs — irrelevant to what this file asserts on. */
 const DATA = {
@@ -39,36 +29,12 @@ const DATA = {
     footer: ''
 };
 
-/** Temp directory the mail spool writes to; removed after each case. */
-let spoolRoot: string;
-
-beforeEach(async () => {
+beforeEach(() => {
     jest.clearAllMocks();
     sendMailMock.mockResolvedValue({ messageId: 'smtp-1' });
-    spoolRoot = await mkdtemp(path.join(tmpdir(), 'mailer-attachments-test-'));
-    setEnvironment({ NODE_MAIL_SPOOL_PATH: spoolRoot });
 });
 
-afterEach(async () => {
-    await rm(spoolRoot, { recursive: true, force: true });
-});
-
-describe('resolveAttachments — resolving attachments', () => {
-    it('hands nodemailer the file bytes, never a path or the spool key', async () => {
-        const key = await spoolAttachment(Buffer.from('pdf-bytes'), 'pdf');
-
-        await sendTemplatedEmail(
-            { to: 'ada@example.com', attachments: [{ filename: 'invoice-2026-000041.pdf', key }] },
-            'account.reset-confirm',
-            DATA
-        );
-
-        const [sent] = sendMailMock.mock.calls[0] as [{ attachments?: unknown }];
-        expect(sent.attachments).toEqual([
-            { filename: 'invoice-2026-000041.pdf', content: Buffer.from('pdf-bytes') }
-        ]);
-    });
-
+describe('sendTemplatedEmail — the message it builds', () => {
     it('builds the message from named fields, so a forged job cannot set from, cc or headers', async () => {
         /**
          * A job the schema let through with keys it does not name — held in a variable, so the
@@ -133,37 +99,20 @@ describe('resolveAttachments — resolving attachments', () => {
         expect(sent).not.toHaveProperty('attachments');
     });
 
-    it('drops an unresolvable key rather than handing nodemailer a broken path', async () => {
-        await sendTemplatedEmail(
-            {
-                to: 'ada@example.com',
-                attachments: [{ filename: 'x.pdf', key: '../../etc/passwd' }]
-            },
-            'account.reset-confirm',
-            DATA
-        );
-
-        const [sent] = sendMailMock.mock.calls[0] as [{ attachments?: unknown }];
-        expect(sent).not.toHaveProperty('attachments');
-    });
-});
-
-describe('sendTemplatedEmail — never discards its own attachment', () => {
-    it('leaves the spooled file on disk once the send has settled, success or failure', async () => {
+    it('sends a job an older release queued with an attachment, without the file', async () => {
         /**
-         * Guards against a retried job's second attempt resolving a key the first attempt
-         * already deleted, and sending without the attachment. `sendTemplatedEmail()` may be one
-         * attempt of several behind a queue's retry chain, so only a caller who knows the job is
-         * FINISHED may discard — see `mailer-dispatch.test.ts` and `email.worker.test.ts`.
+         * A job the previous release queued, still holding `attachments`: held in a variable, so
+         * the key the contract no longer names is not an excess-property error. A guard: it is
+         * green only while the named-field build leaves the key behind.
          */
-        const key = await spoolAttachment(Buffer.from('pdf-bytes'), 'pdf');
+        const older = {
+            to: 'ada@example.com',
+            attachments: [{ filename: 'a.pdf', key: 'k' }]
+        };
 
-        await sendTemplatedEmail(
-            { to: 'ada@example.com', attachments: [{ filename: 'x.pdf', key }] },
-            'account.reset-confirm',
-            DATA
-        );
+        await sendTemplatedEmail(older, 'account.reset-confirm', DATA);
 
-        await expect(fileExists(path.join(spoolRoot, key))).resolves.toBe(true);
+        const [sent] = sendMailMock.mock.calls[0] as [Record<string, unknown>];
+        expect(sent).not.toHaveProperty('attachments');
     });
 });

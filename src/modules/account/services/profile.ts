@@ -69,10 +69,11 @@ const writeProfile = (
     fields: ProfileFields
 ): Promise<ResponseSuccess<UserDocument> | ResponseReject> => {
     /**
-     * Judged before the write assigns onto the document. Only a stored `true` has anything captured
-     * under it: `undefined` never opted in, and `false → false` withdrew already.
+     * Judged before the write assigns onto the document. A first no counts too: what was captured
+     * under a banner yes, or where consent is not required, is asked to be forgotten; `false → false`
+     * already was.
      */
-    const withdrawing = user.analyticsConsent === true && fields.analyticsConsent === false;
+    const withdrawing = fields.analyticsConsent === false && user.analyticsConsent !== false;
 
     // The outbox row commits with the save, so it exists exactly when the withdrawal does.
     const announceWithdrawal = withdrawing

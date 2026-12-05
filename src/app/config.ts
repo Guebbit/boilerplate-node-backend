@@ -17,7 +17,6 @@ import {
     antibotConfig,
     imageConfig,
     mailConfig,
-    mailFilesConfig,
     outboundConfig,
     queueConfig,
     redisConfig
@@ -101,7 +100,6 @@ export const APP_CONFIG_SLICES: readonly ConfigSlice[] = [
     piiConfig,
     mailConfig,
     mailTransportProbe,
-    mailFilesConfig,
     queueConfig,
     redisConfig,
     imageConfig,

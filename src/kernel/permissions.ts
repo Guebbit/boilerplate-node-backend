@@ -731,8 +731,7 @@ export const SYSTEM_ACTOR: AuthContext = {
     amr: [],
     twoFactorArmed: false,
     authenticatorArmed: false,
-    verified: true,
-    analyticsConsent: false
+    verified: true
 };
 
 /**
@@ -761,7 +760,8 @@ export const isSystemActor = (caller: AuthContext | undefined): boolean =>
  */
 export const systemCallerContext = (subject: PermissionSubject): CallerContext => ({
     caller: callerForSubject(SYSTEM_ACTOR, subject),
-    analyticsConsent: false
+    // Nobody answered: a job is not a person who said no (a lost order's event emits from here).
+    analyticsConsent: undefined
 });
 
 /**

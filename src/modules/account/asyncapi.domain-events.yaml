@@ -25,8 +25,8 @@ channels:
     domain.account.analytics_consent_withdrawn:
         address: account.analytics_consent_withdrawn
         description:
-            'The owner withdrew analytics consent (`true` → `false`), committed with the profile
-            save. `account` is its own subscriber: it asks the analytics provider to forget the id,
+            'The owner withdrew analytics consent, or refused it the first time (any answer but
+            `false` → `false`), committed with the profile save. `account` is its own subscriber: it asks the analytics provider to forget the id,
             since what was captured under the consent is no longer lawful to keep (GDPR Art. 7(3),
             17).'
         x-transport: outbox
@@ -75,7 +75,7 @@ operations:
         action: send
         channel:
             $ref: '#/channels/domain.account.analytics_consent_withdrawn'
-        summary: The owner withdrew analytics consent (`true` → `false`), committed with the profile save.
+        summary: The owner withdrew analytics consent, or refused it the first time (any answer but `false` → `false`), committed with the profile save.
         messages:
             - $ref:
                   "#/channels/domain.account.analytics_consent_withdrawn/messages/AccountAnalyticsConsentWithdr\

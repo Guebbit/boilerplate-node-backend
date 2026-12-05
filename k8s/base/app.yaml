@@ -113,8 +113,8 @@ spec:
                       - name: secrets
                         mountPath: /run/secrets
                         readOnly: true
-                      # One claim, two paths (compose mounts two named volumes): the mail spool and stored
-                      # invoices, and the quarantine. docker/Dockerfile creates them. The images are in
+                      # One claim, two paths (compose mounts two named volumes): stored invoices
+                      # and exports, and the quarantine. docker/Dockerfile creates them. The images are in
                       # the `media` bucket, not here.
                       - name: data
                         mountPath: /app/tmp/storage
@@ -155,7 +155,7 @@ spec:
           targetPort: http
 ---
 # ReadWriteOnce: the pods that share it must run on one node, which is true on the one-node rig.
-# A multi-node cluster needs a ReadWriteMany class for the mail spool and the quarantine; the images are
+# A multi-node cluster needs a ReadWriteMany class for the stored files and the quarantine; the images are
 # already off it, in the `media` bucket.
 apiVersion: v1
 kind: PersistentVolumeClaim

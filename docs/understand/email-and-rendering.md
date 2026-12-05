@@ -14,14 +14,13 @@ Both are optional: they only activate when the relevant env vars / browser binar
 
 ## Where the code lives
 
-| Concern          | File                                                                                                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SMTP transport   | `src/infrastructure/adapters/mailer.ts`                                                                                                                                         |
-| Attachment spool | `src/infrastructure/adapters/mail-spool.ts` — the Claim Check store an attachment's bytes go through; the queue carries only a key                                              |
-| Email triggers   | Each owning module's service calls its own builder in `emails.ts` — see [Mails we send](#mails-we-send) for the full list                                                       |
-| Email copy       | `src/modules/<name>/emails.ts`                                                                                                                                                  |
-| HTML templates   | `src/modules/<name>/templates/*.ejs` — one directory per owning module (`AppModule.templates`); `shared/templates/layouts/*.ejs` holds only the include partials no module owns |
-| PDF rendering    | `src/modules/invoicing/services/render.ts` — `GET /orders/{id}/invoice` and `/credit-notes/{creditNoteId}` both render through it; see [invoicing](../modules/invoicing.md)     |
+| Concern        | File                                                                                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SMTP transport | `src/infrastructure/adapters/mailer.ts`                                                                                                                                         |
+| Email triggers | Each owning module's service calls its own builder in `emails.ts` — see [Mails we send](#mails-we-send) for the full list                                                       |
+| Email copy     | `src/modules/<name>/emails.ts`                                                                                                                                                  |
+| HTML templates | `src/modules/<name>/templates/*.ejs` — one directory per owning module (`AppModule.templates`); `shared/templates/layouts/*.ejs` holds only the include partials no module owns |
+| PDF rendering  | `src/modules/invoicing/services/render.ts` — `GET /orders/{id}/invoice` and `/credit-notes/{creditNoteId}` both render through it; see [invoicing](../modules/invoicing.md)     |
 
 ## Mails we send
 
@@ -237,12 +236,11 @@ a hung browser cannot hold the exit hostage and the stores behind it still get t
 
 Neither document is ever re-rendered from live config: `invoicing`'s own `Invoice`/`CreditNote`
 rows are the system of record, frozen once at issue, and every render reads the same row again —
-see [invoicing](../modules/invoicing.md). Nothing here rides the mail spool: unlike a password-reset
-email's attachment, an invoice download is a synchronous HTTP response, never a queued message.
+see [invoicing](../modules/invoicing.md). An invoice download is a synchronous HTTP response, never a queued message: no mail carries a file.
 
 ## Works with
 
-- **[RabbitMQ](./rabbitmq.md)** — email jobs are normally not sent synchronously. The controller calls `enqueueEmail()`, which publishes to the RabbitMQ `emails` queue and returns immediately. The `email.worker.ts` consumer picks up the job and calls Nodemailer in the background — so the HTTP response doesn't wait for SMTP. An attachment rides along as a `{ filename, key }` pair, never bytes: the message stays small and JSON-serializable, and the consumer resolves the key against the mail spool. The few mails a person is waiting on (the verification, reset, two-factor, export-ready and deletion links) go to their own `worker.email.urgent` queue. With the broker configured but down the job is held in the database and a worker sends it; direct Nodemailer is only the no-broker path. → [How it's used — emails](./rabbitmq.md#how-it-s-used)
+- **[RabbitMQ](./rabbitmq.md)** — email jobs are normally not sent synchronously. The controller calls `enqueueEmail()`, which publishes to the RabbitMQ `emails` queue and returns immediately. The `email.worker.ts` consumer picks up the job and calls Nodemailer in the background — so the HTTP response doesn't wait for SMTP. No mail carries a file: the message stays small and JSON-serializable. The few mails a person is waiting on (the verification, reset, two-factor, export-ready and deletion links) go to their own `worker.email.urgent` queue. With the broker configured but down the job is held in the database and a worker sends it; direct Nodemailer is only the no-broker path. → [How it's used — emails](./rabbitmq.md#how-it-s-used)
 
 ## External references
 

@@ -69,8 +69,8 @@ export const deleteFile = (filePath: string) =>
  * ordinary case here, not an error.
  *
  * Unlike {@link deleteFile}, this never throws AND never logs for that ordinary case — the caller
- * decides what identifies the file in the warning it DOES log, via `fields`, since an orderId, a
- * bare filename and a spool key each name their file a different way.
+ * decides what identifies the file in the warning it DOES log, via `fields`, since an orderId and a
+ * bare filename each name their file a different way.
  *
  * @param filePath - the file to remove
  * @param message - the warning logged for anything other than "already gone" (`ENOENT`)
@@ -142,14 +142,13 @@ export interface ReapResult {
 
 /**
  * Deletes every file directly under `root` whose `mtime` is at or before `cutoffMs` — the one
- * sweep every retention reaper in this codebase needs (`reap:quarantine`,
- * `mail-spool.ts#reapSpooled`). A missing `root` is not a failure — a store that never wrote
+ * sweep the retention reaper (`reap:quarantine`) needs. A missing `root` is not a failure — a store that never wrote
  * anything has nothing to sweep — it is logged and reported as zero. A subdirectory is left
  * alone; none of these stores ever writes one.
  *
  * @param root - the directory to sweep, resolved by the caller
  * @param cutoffMs - `Date.now()` epoch millis; a file `mtime` at or before this is deleted
- * @param label - names the store in the log line (e.g. "Quarantine", "Mail spool")
+ * @param label - names the store in the log line (e.g. "Quarantine")
  * @returns how many entries were checked and how many were deleted
  */
 export const reapDirectory = (root: string, cutoffMs: number, label: string): Promise<ReapResult> =>

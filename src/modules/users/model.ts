@@ -376,8 +376,8 @@ export const userSchema = new Schema<UserDocument, UserModel>(
             type: String
         },
         /**
-         * "Never asked" and "denied" are the same answer for the gate — it is opt-in, so only
-         * `true` captures. Read off `AuthContext` (threaded through `resolve()` in
+         * Three answers: `true`, `false` (an explicit no, which never captures) and unset (never
+         * asked, which captures only where consent is not required). Read off `AuthContext` (threaded through `resolve()` in
          * `account/module.ts`), never the document directly. No default: `analyticsConsentAt`
          * says whether the choice was ever made, and an unmade one has no value to restate.
          */

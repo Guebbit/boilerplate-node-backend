@@ -150,8 +150,8 @@ x-monitoring-hardening: &monitoring-hardening
 #                   and nowhere else. `cron` runs the app image with the app's keys, so it is not used.
 #   least privilege the database login is MongoDB's `backup` role (`docker/mongo-init.js`): it can
 #                   read what a dump needs and can neither write nor delete.
-#   read-only       the `storage` volume is mounted `:ro`, and the media bucket is only read (rclone `sync`
-#                   from it, never to it); there is no Docker socket.
+#   read-only       the media bucket is only read (rclone `sync` from it, never to it); there is no
+#                   Docker socket.
 #   the drill       `profiles: [restore-drill]`: `docker compose --profile restore-drill run --rm restore-drill`
 #                   restores the latest snapshot into a throwaway Mongo and compares the counts.
 #
@@ -419,8 +419,8 @@ services:
             # gitignored and throwaway — and it is THIS mount that makes each durable here
             # instead, not the folder name.
             #
-            # `tmp/storage/` holds the stored invoice PDFs and the MAIL SPOOL — queued outbound mail
-            # that a restart must not lose, which rules tmpfs out on its own.
+            # `tmp/storage/` holds the stored invoice PDFs and the account exports, which rules
+            # tmpfs out on its own.
             - storage:/app/tmp/storage
             # `tmp/quarantine/` holds uploads awaiting their scan. `reap:quarantine` counts a file
             # abandoned after `NODE_QUARANTINE_RETENTION_HOURS` (24h), a window that only means
@@ -504,9 +504,9 @@ services:
 
         volumes:
             - ./docker/crontab:/app/crontab:ro
-            # `reap:quarantine` and `reap:mail-spool` sweep directories `app` writes. So cron mounts the
-            # same two volumes. Without them the jobs walk an empty read-only path and report nothing to
-            # do every night. The images are in the bucket (`reap:orphaned-images` and an account
+            # `reap:quarantine` and the export reaper sweep directories `app` writes. So cron mounts the
+            # same two volumes. Without them the jobs walk an empty read-only path and report
+            # nothing to do every night. The images are in the bucket (`reap:orphaned-images` and an account
             # erasure reach it by `NODE_MEDIA_S3_*`), not on a volume.
             - storage:/app/tmp/storage
             - quarantine:/app/tmp/quarantine
@@ -561,8 +561,8 @@ services:
     # with no coordination, so `docker compose up --scale worker=2` is the whole scaling story.
     # See docs/understand/rabbitmq.md#where-the-code-lives and docs/understand/scaling.md.
     #
-    # Same hardening, secrets and two volumes as `cron`, for a reason of its own: a mail job reads
-    # the spool and attachments from `storage`, an image job reads `quarantine` and writes the bucket.
+    # Same hardening, secrets and two volumes as `cron`, for a reason of its own: a job that stores
+    # a document or an export needs `storage`, an image job reads `quarantine` and writes the bucket.
     # Without the volumes every such job fails and retries to the dead-letter queue.
     #
     # No port is published. The process listens on `NODE_WORKER_PORT` (its own, so it never meets
@@ -1105,8 +1105,6 @@ services:
         volumes:
             # Read-only: a compromised backup container can read the files, never change them.
             # The images are not here: `backup.sh` mirrors the media bucket into the cache volume first.
-            # The whole volume is mounted; only `mail-spool/` is backed up (the PDFs are regenerable).
-            - storage:/data/storage:ro
             # Zammad's attachments when it stores them on disk. Empty without the helpdesk profile.
             - zammad-storage:/data/zammad-storage:ro
             - mongo-ca-dir:/ca-dir:ro

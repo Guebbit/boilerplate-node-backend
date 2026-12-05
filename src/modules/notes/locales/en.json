@@ -1,8 +1,5 @@
 {
     "notes": {
-        "created": "Note created.",
-        "updated": "Note updated.",
-        "deleted": "Note deleted.",
         "not-found": "The note was not found.",
         "cover-missing": "Send the image as the imageUpload field.",
         "not-publishable": "A note cannot be published from {{status}}: only a draft can.",

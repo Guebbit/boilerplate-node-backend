@@ -1,7 +1,8 @@
 /**
  * @module
- * The `account.analytics_consent_withdrawn` outbox event: written with the profile save only when
- * stored consent flips `true → false`, and answered by the analytics provider forgetting the id.
+ * The `account.analytics_consent_withdrawn` outbox event: written with the profile save for any
+ * answer that becomes a no (a first no included, not `false → false`), and answered by the
+ * analytics provider forgetting the id.
  * PostHog itself is never called: `forget` is observed on the resolved provider.
  */
 
@@ -51,11 +52,20 @@ describe('account.analytics_consent_withdrawn', () => {
         ]);
     });
 
+    it('is written once for a first no, from an account that never answered', async () => {
+        const user = await accountWith(undefined, 'first-no');
+
+        await accountService.updateProfile(user.id, { analyticsConsent: false }, testCallerContext);
+
+        expect(await withdrawnRows()).toMatchObject([
+            { aggregateId: user.id, payload: { userId: user.id } }
+        ]);
+    });
+
     it.each([
         ['false to true', false, true],
         ['true to true', true, true],
         ['false to false', false, false],
-        ['never answered to false', undefined, false],
         ['never answered to true', undefined, true]
     ])('is not written when consent goes %s', async (_label, before, after) => {
         const user = await accountWith(before, `no-${String(before)}-${String(after)}`);

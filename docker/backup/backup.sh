@@ -3,7 +3,7 @@
 #   1. the database dump streamed into restic (no gzip: restic deduplicates raw bytes)
 #   2. the per-collection counts the dump reported, as a tiny snapshot of the same run
 #   3. Zammad's Postgres (`pg_dump -Fc`) and its ticket and user counts, when the helpdesk profile runs
-#   4. the media bucket (mirrored first), the mail spool and Zammad's attachments, as plain files
+#   4. the media bucket (mirrored first) and Zammad's attachments, as plain files
 #   5. `restic forget` per the keep knobs (skipped when BACKUP_PRUNE=false)
 # then the heartbeat goes green, or red with the reason. Run by supercronic on BACKUP_SCHEDULE.
 # Design and failure behaviour: docs/operate/backups.md#one-run
@@ -61,8 +61,7 @@ backup_helpdesk() {
 
 # Step 4: durable files. The images live in the media bucket, so they are mirrored into
 # `MEDIA_MIRROR_DIR` first (`rclone sync` also drops what the bucket no longer has) and the folder is
-# backed up with the rest. The mail spool is the one directory of `storage` worth keeping; the
-# rendered PDFs there are regenerable. Zammad's attachments are kept only while its profile runs.
+# backed up with the rest. Zammad's attachments are kept only while its profile runs.
 # https://rclone.org/commands/rclone_sync/
 backup_files() {
     local paths=()
@@ -72,7 +71,6 @@ backup_files() {
             sync ":s3:$MEDIA_BUCKET" "$MEDIA_MIRROR_DIR"
         paths+=("$MEDIA_MIRROR_DIR")
     fi
-    [ -d "$MAIL_SPOOL_DIR" ] && paths+=("$MAIL_SPOOL_DIR")
     if helpdesk_wanted && [ -d "$ZAMMAD_STORAGE_DIR" ]; then paths+=("$ZAMMAD_STORAGE_DIR"); fi
     [ "${#paths[@]}" -gt 0 ] || { log "no files to back up"; return 0; }
     restic_run backup --host "$BACKUP_HOST" --tag files --tag "run:$RUN_ID" "${paths[@]}"

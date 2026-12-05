@@ -70,8 +70,12 @@ export interface AnalyticsEvent {
  * `AnalyticsProvider.capture` takes the narrower type and structurally cannot receive it.
  */
 export type AnalyticsEventInput = AnalyticsEvent & {
-    /** `false` never captures; see {@link emitAnalyticsEvent}. Required so a call site that skips it is a compile error, not a silently dropped event. */
-    analyticsConsent: boolean;
+    /**
+     * `false` never captures, whatever the setting; `undefined` (never asked) captures only where
+     * consent is not required; see {@link emitAnalyticsEvent}. The key is required so a call site
+     * that skips it is a compile error, not a silently dropped event.
+     */
+    analyticsConsent: boolean | undefined;
 };
 
 // ─── The port ────────────────────────────────────────────────────────────────
@@ -201,9 +205,10 @@ export const buildAnalyticsBase = (
  * is nothing to await and nothing to handle.
  *
  * The consent gate lives here, the one choke point every module's event already passes through.
- * `granted` captures; everything else — `denied`, or never asked — drops. Opt-in, not opt-out:
- * an event carries `properties` like `order_id` and a `traceId` that join straight back to the
- * identified row, so there is no partial capture that is meaningfully less identifying than the
+ * An explicit `false` never captures, whatever the setting. `true` captures. `undefined` (never
+ * asked) captures only where `NODE_ANALYTICS_REQUIRE_CONSENT` is off, so with the setting on it is
+ * opt-in: an event carries `properties` like `order_id` and a `traceId` that join straight back to
+ * the identified row, so there is no partial capture that is meaningfully less identifying than the
  * whole one. Aggregate counts without consent belong in a metric, not here.
  *
  * @param event - the event, plus the caller's consent from {@link buildAnalyticsBase}
@@ -216,7 +221,10 @@ export const emitAnalyticsEvent = (event: AnalyticsEventInput): void => {
      * that shipped the permissive default would ship it into every project built on it. A
      * deployment with its own legal advice about server-side, non-cookie analytics can opt out.
      */
-    if (analyticsConfig().NODE_ANALYTICS_REQUIRE_CONSENT && !analyticsConsent) return;
+    const measured =
+        analyticsConsent === true ||
+        (analyticsConsent === undefined && !analyticsConfig().NODE_ANALYTICS_REQUIRE_CONSENT);
+    if (!measured) return;
 
     resolveAnalyticsProvider().capture(capturable);
 };

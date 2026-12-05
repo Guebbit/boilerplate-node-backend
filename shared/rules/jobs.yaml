@@ -19,10 +19,6 @@ jobs:
         name: reap:orphaned-images
         schedule: 3 2 * * *
         summary: Deletes a stored image or thumbnail no document names, once it is over an hour old.
-    reapMailSpool:
-        name: reap:mail-spool
-        schedule: 30 2 * * *
-        summary: Deletes a spooled email attachment older than its retention window — a mail job died mid-flight.
     sweepOutbox:
         name: sweep:outbox
         # Every minute: the outbox's backstop relay. The writer already nudges one after commit, so
