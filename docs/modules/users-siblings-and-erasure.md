@@ -55,11 +55,6 @@ accounts that are live, enabled and have an authenticator app armed, with their 
 language. An account without an app has its staff role withheld, so it could not act on the notice
 and is left out; so is a banned or deleted one.
 
-## Purchase hold {#purchase-hold}
-
-Moved: the pause on a buyer's checkout is the shop's, so `orders`
-owns its record, its two staff doors, the nightly reap, the buyer's mail and the review flag.
-
 ## Soft delete vs. erasure {#soft-delete-vs-erasure}
 
 `DELETE /users/:id` soft-deletes by default — `deletedAt` is stamped, the account's sessions are
@@ -92,8 +87,7 @@ on the whole payload (`to`, `replyTo`, the template data), with addresses compar
 ([the runbook](../operate/backups-restoring.md#erasures-after-a-restore)).
 
 A module's erase hook may hand back work to run once the transaction has committed (`AfterErase`):
-anything that is not a database write, so a rollback could not undo it. `orders` uses it to cancel
-the account's never-paid orders, see When the account is erased.
+anything that is not a database write, so a rollback could not undo it.
 A failing step is logged and never turns a committed erasure into an error.
 
 A third kind of soft delete is the **owner's own**: `DELETE /account` stamps `deletedAt` (the request

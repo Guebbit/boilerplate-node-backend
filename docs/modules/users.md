@@ -117,13 +117,13 @@ shared factory.
 | the account holds a staff role | `403 ROLE_MANAGEMENT_REQUIRED`                     | [R1](../understand/authorization.md#protecting-people) |
 | handing a role out (create)    | `403 ROLE_MANAGEMENT_REQUIRED`, or `422` on `role` | only a holder of `assign:Role` hands out a staff role  |
 
-The same protection covers soft delete, hard delete, restore and the activate / deactivate switch (and, in `orders`, placing and lifting a purchase hold). A
+The same protection covers soft delete, hard delete, restore and the activate / deactivate switch. A
 refused attempt on a staff account is audited as `security.forbidden` with
 `metadata.reason: role_protected`.
 
 `active` is not a field of a user's `PUT` / `PATCH`: here the flip ends sessions and needs its own
 permission, so it is an action endpoint ([Activating and deactivating](#activating-and-deactivating)).
-A product's `active` has no such effect and stays a field
+A flag with no such effect stays a field
 (the [action-or-field test](../understand/write-methods.md#action-or-field)).
 
 **The fresh-login step-up** asks only a caller holding `assign:Role`, and only when the write changes
@@ -231,7 +231,7 @@ has no `actions` and no review flag: a person's own record has no one to protect
 the caller holds `assign:Role` (the caller's own account is judged like any other). The role door's
 two flags are the grant alone, not this rule. The service's `canChangeAccount` asks the
 same function after a lookup, so the flag and the refusal cannot disagree. `ban:User` is the key of
-every ban-class move: deactivating is a ban today, and support keeps none of it. Pausing a buyer's checkout is not one of them: it is `orders`' own key.
+every ban-class move: deactivating is a ban today, and support keeps none of it.
 
 ```mermaid
 flowchart LR
@@ -266,11 +266,6 @@ Full detail: [Sibling doors and erasure](./users-siblings-and-erasure.md#the-doo
 and `actions`. No phone, website or pending address: those are `GET /users/{id}`, the audited read. See
 [a list row is a list item](../reference/responses.md#a-list-row-is-a-list-item).
 
-## Purchase hold {#purchase-hold}
-
-Not here any more: the pause on a buyer's checkout is the shop's, so `orders`
-owns its record, its doors and its list. This module's account answers carry no hold field.
-
 ## Soft delete vs. erasure {#soft-delete-vs-erasure}
 
 `DELETE /users/:id` soft-deletes by default — `deletedAt` is stamped, the account's sessions are
@@ -295,7 +290,7 @@ a value, so the delivery log never holds a fresh copy of the person's data.
 `user.updated` is projected from the outbox event `user.profile_changed`, written in the save's own
 transaction (`services/update.ts`, `services/credentials.ts`). A recipient that syncs customers
 stores our `userId`, drops what it holds on `user.erased`, and refetches on `user.updated`. The
-catalogue and the delivery pipeline are [`webhooks`](./webhooks.md).
+event catalogue and the delivery pipeline are [`webhooks`](./webhooks.md).
 
 ## What this module adds to the data export {#what-this-module-adds-to-the-data-export}
 

@@ -136,7 +136,7 @@ stage, which stays on Alpine — see
 `src/**/factories.ts`. The build stage deletes them after the type-check gate and before the runtime
 `COPY`, so the image carries no test, no builder that writes past a service's domain rules and no
 fixture. Lint refuses a production import of any `factories` file, which is what makes the deletion
-safe. The test doubles (a fake payment provider, a mail log) are not deleted: they were never in
+safe. The test doubles (a mail log, the OAuth `fake`) are not deleted: they were never in
 `src/` — they live in `scenarios/`, which the image does not copy.
 
 **Who owns the code in the production image**: root, read-only to `node`. The runtime stage copies

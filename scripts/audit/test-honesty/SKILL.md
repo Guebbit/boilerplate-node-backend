@@ -26,9 +26,9 @@ Output goes to `tmp/reports/audit-<run>/test-honesty/<SCOPE>…`. `<run>` and `<
   `cross-cutting`; the rest together). A slice too big for one sitting is split by its next folder
   level (`tests/unit/infrastructure`, `tests/unit/scripts`, …). Small modules are never merged, so
   slice names stay stable between runs.
-- **Order:** security boundaries, then money and stock, then the rest. No file tags risk, so write
+- **Order:** security boundaries, then data writes, then the rest. No file tags risk, so write
   the chosen order at the top of `whole-repo.md` before the first slice
-  (e.g. `access → account → payments → orders → returns`).
+  (e.g. `access → account → users → notes`).
 - **Oracle:** read once per run; record its source and date once in `whole-repo.md`, and say so if
   it changed between sittings.
 - **Files:** each slice writes `whole-repo.<slice>.md` when finished (`whole-repo.orders.md`,

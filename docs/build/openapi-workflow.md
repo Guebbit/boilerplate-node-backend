@@ -83,7 +83,7 @@ generates the `zod` client only. Its comments list the other flavors and why eac
 **Importing generated types** — always go through the `@types` alias, which re-exports everything from `@api/models`:
 
 ```typescript
-import type { CreateProductRequest, Product } from '@types';
+import type { CreateNoteRequest, Note } from '@types';
 ```
 
 **Importing enum const objects** — orval generates enums as `as const` objects (not TypeScript enum declarations). Import the const object to use it with `z.enum()` or for runtime value checks:
@@ -138,10 +138,9 @@ An operationId is `<verb><Subject>`. The verbs, in the order a resource uses the
 
 A domain verb is used only where CRUD would mislead: `revoke`, `cancel`, `unlink`, `clear`,
 `lift`, `place`, `assign`, `mark`, `override`, `resend`, `set`, `correct`, `dismiss`, `logout`,
-`request`, and `add` for the cart line (the POST grows an existing line).
+`request`.
 
-`ById` is the resource's own id; `By<Other>Id` is addressed by another resource's id (today only
-the cart line, addressed by its product: `updateCartItemByProductId`).
+`ById` is the resource's own id; `By<Other>Id` is addressed by another resource's id.
 
 ### Naming an action
 
@@ -200,7 +199,7 @@ Every operation declares `security`, and the `operation-security-declared` Spect
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `[]`                                       | public, no credential read                                                                                                                                               |
 | `[{}, {bearerAuth: []}]`                   | a session is optional; one changes the answer (an admin sees inactive rows)                                                                                              |
-| `[{}, {bearerAuth: []}, {apiKeyAuth: []}]` | as above, and an API key may also be the credential: the three product reads, where a key holding the wider keys sees drafts and stock                                   |
+| `[{}, {bearerAuth: []}, {apiKeyAuth: []}]` | as above, and an API key may also be the credential: the note reads, where a key holding the wider keys sees drafts                                                      |
 | `[{bearerAuth: []}]`                       | a session token is required, and an API key is refused                                                                                                                   |
 | `[{bearerAuth: []}, {apiKeyAuth: []}]`     | a session token or an `sk_...` API key: the route mounts `isAuthOrCredential` and its permission has no step-up                                                          |
 | `[{cookieAuth: []}]`                       | the `__Host-session` cookie (the refresh token in `jwt` mode, the session id in `cookie` mode) is required: the two SSE streams, since `EventSource` cannot set a header |

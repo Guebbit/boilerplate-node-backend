@@ -7,7 +7,7 @@ name: Pending updates (weekly)
 # not in mail, and is never closed: a quiet week rewrites it to "Nothing pending".
 #
 # `scripts/security/pending-updates.sh` does the work with `gh` alone. No `npm ci` in this job: it holds
-# `issues: write`, and install scripts never run next to that permission (the split zammad-advisories.yml makes).
+# `issues: write`, and install scripts never run next to that permission.
 #
 # Each tier is its own repository, so a schedule reads the pins of the repository it runs in.
 # docs/build/fork-tiers.md

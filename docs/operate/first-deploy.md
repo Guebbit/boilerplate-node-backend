@@ -177,8 +177,7 @@ done
   `alertmanager`, `backup_heartbeat_token` reaches `backup`; empty is unset
   ([phone push](prometheus.md#phone-push)). A push channel's URL is a credential, so it is a file too. The heartbeat URLs
   (`ALERT_HEARTBEAT_URL`, `BACKUP_HEARTBEAT_URL`) stay in `.env`: the token is the credential.
-- **Public values stay in `.env`:** the OAuth client IDs, the Turnstile site key, the bank IBAN
-  printed on invoices and the public `NODE_POSTHOG_API_KEY` ingestion key.
+- **Public values stay in `.env`:** the OAuth client IDs, the Turnstile site key and the public `NODE_POSTHOG_API_KEY` ingestion key.
 - **RabbitMQ:** the 4.x image refuses `RABBITMQ_DEFAULT_PASS_FILE`, so the password goes into a
   config file the broker reads; **Redis** gets it the same way, never on a command line.
 - **Rotating** a Mongo or broker password: [security.md](../understand/security.md#database-credential-and-key-rotation);
@@ -262,7 +261,7 @@ Point the app at a security contact: [After the first deploy](./first-deploy-aft
 
 ## The first third-party integration
 
-Wire SMTP, payments or OAuth: [After the first deploy](./first-deploy-after-launch.md#the-first-third-party-integration).
+Wire SMTP or OAuth: [After the first deploy](./first-deploy-after-launch.md#the-first-third-party-integration).
 
 ## What's different from dev
 

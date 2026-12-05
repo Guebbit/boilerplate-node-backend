@@ -104,12 +104,10 @@ its own supercronic, so the backup secrets stay out of the `cron` container. See
 <!-- jobs:end -->
 
 The nightly jobs are staggered a few minutes apart so they do not all land on the connection pool at
-once. `sweep:webhook-retries`, `sweep:outbox`, `sweep:payment-effects` and `sweep:reservations`
-run on a different schedule entirely, every 5 minutes or faster, because the
-sweep interval IS the retry/expiry granularity for what each covers — see
-[webhooks](../modules/webhooks.md#the-delivery-path),
-payments,
-inventory and orders.
+once. `sweep:webhook-retries` and `sweep:outbox`
+run on a different schedule entirely, every minute, because the
+sweep interval IS the retry granularity for what each covers — see
+[webhooks](../modules/webhooks.md#the-delivery-path).
 `tests/cross-cutting/scheduled-jobs.test.ts` holds the declarations to their rules (a unique name, a
 five-field schedule, a `reap:`/`sweep:` prefix) and `npm run check` holds the generated files
 to the declarations, so a job that exists in one place and not the other cannot reach `main`.
@@ -124,8 +122,7 @@ out of `docker/crontab`).
 accounts, so it is where "exactly one runner" earns its keep. Every other job is correct today
 under `replicas: 1` alone and is not wrapped — the frequent sweeps included, each with its
 own independent reason a concurrent pass costs nothing (`webhookDeliveryRepository.claimPending`'s
-atomic claim, `commitForOrder`'s exactly-once hold claim, `reservationRepository.claimStatus`'s
-own). Any future scheduled job that would NOT be safe to run twice concurrently should wrap its
+atomic claim). Any future scheduled job that would NOT be safe to run twice concurrently should wrap its
 work in `withLease` too.
 
 **Observability.** `scripts/run-script.ts` records every crontab job's outcome — `lastSuccessAt` on
@@ -147,9 +144,7 @@ for a job that may go a day or more, `FrequentSweepStale` for one that may not. 
 - **A job removed from the code** has no series any more, so the alerts fall back to two days and keep firing until its `leases` row is deleted.
 - **A rolling update** where Prometheus loads the new rules before the new apps run has no series yet, so the 30-minute alerts wait two days until the apps are up.
 
-A sweep that succeeds while one hold keeps failing is
-`ReservationExpiryFailing`'s (a gauge the app reads from Mongo, since the sweep runs in the unscraped `cron` container), see
-reservations. `ScheduledJobNeverSucceeded` covers every job that
+`ScheduledJobNeverSucceeded` covers every job that
 has a run series but no success series: one that has only ever failed. No Pushgateway needed: the value
 lives in Mongo, and the long-running app exports it at scrape time.
 See `docs/understand/observability-layer.md`.
@@ -158,7 +153,7 @@ See `docs/understand/observability-layer.md`.
 
 Several collections delete their own rows on a timer, via a Mongo TTL index rather than a scheduled
 job — that is cleanup with no scheduler involved at all, the cheapest form there is, and it stays
-right for state with no retry story (a cart, an audit entry, or a task never needs a second attempt at expiring). The jobs above are the other half: retention and
+right for state with no retry story (an audit entry or a delivery row never needs a second attempt at expiring). The jobs above are the other half: retention and
 periodic work that DOES need to run as a step, with a real success/failure outcome — see Scheduled
 jobs above.
 
@@ -172,25 +167,15 @@ refuses the conflicting options. `npm run db:sync` is what applies it: it replac
 rebuilds it), which is why `db:bootstrap` syncs before the server starts there. Production runs with
 `autoIndex` off for exactly this reason — a restart never asks Mongo to rebuild anything — and
 `compose.production.yaml`'s one-shot `setup` service is what runs `db:sync` on deploy instead,
-see [Data — TTL windows](./data.md#ttl-windows). `tasks`'s window
-is the longest on purpose: a contact request can be evidence in a commercial dispute, and 24 months
-sits inside the common limitation periods. It runs on `closedAt`, so an open task never expires and a
-reopen stops the clock; changing it needs `npm run db:sync`. **Spam to-dos have a shorter, fixed window of
-30 days** (`tasks_spam_ttl`, a partial TTL on `closedAt` where `resolution` is `spam`): a message nobody should
-answer has no evidence value. It is a new index on a collection that already exists, so `npm run db:sync`
-builds it on a deployed database. `carts` ties to `updatedAt`, so any edit (a cart line changed) restarts the clock; only a genuinely
-abandoned row is ever removed. `leases` has no TTL on purpose: a job that stopped running entirely must
+see [Data — TTL windows](./data.md#ttl-windows). `leases` has no TTL on purpose: a job that stopped running entirely must
 keep alerting (`ScheduledJobStale`), and an expired row would make that alert resolve on its own. Pushgateway
 and Healthchecks.io behave the same way: a silent job stays down until someone deletes it.
 
 Past the TTL indexes, retention is a job, not a timer on a row: the reapers and sweeps are in the
 table above, and each script's header says what it matches and why it is safe to repeat. What each
-one removes or unsets, and why (`orders` and a settled `payments` row are invoices and are never
-reaped; the inactive-account step and its two dials; the free text on returns and holds), is
+one removes or unsets, and why (the inactive-account step and its two dials), is
 [Data Retention](../understand/data-retention.md). The sweeps that heal other state belong to their
-module: reservations in Reservations, the provider-facing
-refund retry and the lost-webhook reconcile in payments,
-a cancel's refund in [the outbox](../understand/outbox.md#limits-on-purpose).
+module: the webhook retries in [webhooks](../modules/webhooks.md#the-delivery-path).
 
 Log lines are Loki's retention, not Mongo's: `docker/observability/loki.config.yaml` sets
 `retention_period: 168h` (7 days) for the local stack. A production deployment tunes this

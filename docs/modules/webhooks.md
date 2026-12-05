@@ -99,8 +99,7 @@ declares its own events in `src/modules/<module>/asyncapi.webhooks.yaml` (every 
 `publicEvents`; `notes` is the one to copy; `GET /webhooks/events` lists the events a deployment emits). This module's `asyncapi.yaml` keeps only what every
 event shares: the `subscriberEndpoint` server, the `WebhookHeaders` schema and the `Id` scalar
 every fragment's resource ids `$ref` (a copy of the OpenAPI `Id`, since no AsyncAPI document can
-`$ref` an OpenAPI file). A closed code in a payload (a return reason, a refund failure reason, a
-dispute reason) `$ref`s the owning module's own `openapi.yaml` schema, and the bundler copies that
+`$ref` an OpenAPI file). A closed code in a payload `$ref`s the owning module's own `openapi.yaml` schema, and the bundler copies that
 schema into the bundle ahead of the payloads that use it, so the REST and event contracts share one
 list. The bundler merges the fragments into the `webhooks` section while this module exists (see
 [Contract Fragmentation](../build/contract-fragmentation.md#module-owned-webhook-events)).
@@ -123,8 +122,7 @@ and a key already needs "only rules you hold" (`api-keys/services/api-keys.ts#is
 event declares the rule that reads what it carries, in its own channel:
 
 - `x-read-rule` in `src/modules/<module>/asyncapi.webhooks.yaml`: `public`, or a declared
-  tenant-scoped rule with no `conditions` (an every-row staff rule: `display:Order`,
-  `display:Payment`, `read:Return`, `read:User`). Own-rows rules such as `read:Order` are refused at
+  tenant-scoped rule with no `conditions` (an every-row staff rule such as `read:User`). Own-rows rules are refused at
   boot: every customer holds them, so they would gate nothing.
 - `services/catalog.ts` reads it with the channel names and throws at boot on a missing, undeclared,
   platform or conditioned value. `asyncapi.public.yaml` carries it whole, so the contract documents
@@ -201,10 +199,9 @@ Subscriptions, the secret ring and the delivery log all have an admin screen in 
 endpoints. "Usable via any HTTP client" is true too (nothing here requires the UI). See that repo's `docs/modules/webhooks.md` for the client side, including why
 `createSecret`'s response never gets cached client-side.
 
-The log names the record each event is about: a delivery carries an optional `subjectId`, the record the event is ordered by (the note or the user itself; the order for an order, payment, return or shipment event), so the screen can open it. It is shown only to a caller who may read the event, as replay is, and it is absent on rows made before the field and on a plain in-process emit.
+The log names the record each event is about: a delivery carries an optional `subjectId`, the record the event is ordered by (the note or the user itself), so the screen can open it. It is shown only to a caller who may read the event, as replay is, and it is absent on rows made before the field and on a plain in-process emit.
 
-Delivery payloads carry ids, amounts (decimal strings at the currency's own places, `"19.90"` EUR, `"1000"` JPY, like every API amount) and the return `reason` code, never a return's free text
-(`note`, `declineMessage`). Delivery rows are kept `NODE_WEBHOOK_DELIVERY_RETENTION_DAYS` (30) days.
+Delivery payloads carry ids and closed codes, never free text. Delivery rows are kept `NODE_WEBHOOK_DELIVERY_RETENTION_DAYS` (30) days.
 
 ## Not wanted? Remove the module
 

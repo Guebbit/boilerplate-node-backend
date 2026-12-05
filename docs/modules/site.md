@@ -5,14 +5,14 @@ audience: [developer]
 
 # site
 
-Who runs the site: the operator identity `GET /config` publishes and invoices and order mails print.
+Who runs the site: the operator identity `GET /config` publishes and the mails print.
 
 ::: tip At a glance
 **Owns** — the operator's legal identity: the `NODE_LEGAL_*` variables, `operatorIdentity()` that
 reads them, the `Operator` schema, and `operator` on `GET /config`. No routes and no collection.
 **Depends on** — nothing. Any module that prints the seller reads `operatorIdentity()` from its barrel; the frontend shows it in the footer and the legal pages.
 **Breaks if you change** — the `Operator` wire shape, which the paired frontend prints in its footer,
-Terms, Legal notice and Privacy page, and the seller block frozen on every invoice.
+Terms, Legal notice and Privacy page.
 :::
 
 ## Its neighbourhood
@@ -31,8 +31,8 @@ alpha-2 code in any case, upper-cased, refused unless two letters),
 `_REGISTRATION_NUMBER` (optional). `operatorIdentity()` reads them live and `GET /config` serves
 them as `operator`.
 
-It is here, not in a shop module, because any online service owes its provider identity (e-Commerce
-Directive Art. 5(1), GDPR Art. 13(1)(a)), so a project without a shop keeps its footer, Terms,
+It is here, not in a feature module, because any online service owes its provider identity (e-Commerce
+Directive Art. 5(1), GDPR Art. 13(1)(a)), so a project with no shop keeps its footer, Terms,
 Legal notice and Privacy page. Any module that prints the seller reads the rest.
 
 ## Why it is a module of its own {#own-module}

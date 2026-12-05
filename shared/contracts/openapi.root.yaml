@@ -917,9 +917,8 @@ components:
             format: iso-3166-alpha-2
             description: >-
                 ISO 3166-1 alpha-2 country code, e.g. `IT`. Shape-checked here; which codes a
-                deployment actually ships to is a runtime fact, not a contract one — see
-                `GET /delivery/methods`' `shipToCountries`, the same split `Locale` makes for
-                which language tags a deployment supports.
+                deployment actually accepts is a runtime fact, not a contract one — the same split
+                `Locale` makes for which language tags a deployment supports.
             pattern: '^[A-Z]{2}$'
             example: IT
         ImageUrl:

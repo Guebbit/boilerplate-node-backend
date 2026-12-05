@@ -23,12 +23,12 @@ One slim line per request, only the fields that actually help:
 ```json
 {
     "level": "info",
-    "message": "GET /products 200 12.4ms",
+    "message": "GET /notes 200 12.4ms",
     "service.name": "api",
     "app.request.id": "1b2c3d…",
     "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
     "http.request.method": "GET",
-    "http.route": "/products",
+    "http.route": "/notes",
     "http.response.status_code": 200,
     "app.request.duration_ms": 12.4
 }

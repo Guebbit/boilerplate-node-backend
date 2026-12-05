@@ -5,7 +5,7 @@ audience: [developer, architect]
 
 # Tactical DDD: money
 
-Money as a value object, from cents to the invoice.
+Money as a value object, from cents to the response.
 
 ## 3. Money
 
@@ -97,8 +97,8 @@ examples. It found the `-0` case.
 
 ### Why it lives in `src/domain-primitives/`
 
-Money arithmetic is not one module's business: `orders`, `payments`, `returns`, `invoicing`,
-`cart` and `stats`, among others, all add, scale or convert amounts. A type that many modules need
+Money arithmetic is not one module's business: any module that prices things adds, scales
+or converts amounts. A type that many modules need
 has no single owner, so it sits in its own tier, `src/domain-primitives/`.
 
 There is also a hard constraint. The domain layer may not import `@kernel/*`, `@infrastructure/*`,

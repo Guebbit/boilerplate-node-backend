@@ -14,10 +14,10 @@ Tests live in two places, split by whose rule they check rather than by what the
   changing this module.
 - **The system's rules** live in `tests/` — infrastructure, the kernel, a rule every module must
   hold, the demo scenarios, and any flow no single module depends on all of: two modules joined
-  only by a port or an event (`products` + `locales`, `payments` + `webhooks`).
+  only by a port or an event (`notes` + `locales`, `users` + `webhooks`).
 
-When several modules qualify, the one highest in the dependency chain owns the test — checkout's
-suites sit in `cart`, which depends on `orders`, `inventory` and `payments`.
+When several modules qualify, the one highest in the dependency chain owns the test — a flow
+through `account` and `users` sits in `account`, which depends on `users`.
 
 A test asserts only its own module's rules. The modules below it are setup; their rules are proven
 in their own folders. So removing a module removes its tests and nothing a dependency needs.
@@ -228,7 +228,7 @@ is not obvious from the path; `ls tests/unit/<path>` is the complete list.
 | `tests/unit/app/`               | `src/app/`: config, error handling, the entry point, process error handlers, security.txt, server timeouts, telemetry, trust proxy                              |
 | `tests/unit/domain-primitives/` | Money, time, postal address, lifecycle                                                                                                                          |
 | `tests/unit/i18n/`              | The locale an email is rendered in                                                                                                                              |
-| `tests/unit/scenarios/`         | `scenarios/`: accounts, personas, waves, seed, the fake payments and OAuth providers, the webhook sink, the demo clock                                          |
+| `tests/unit/scenarios/`         | `scenarios/`: accounts, personas, waves, seed, the fake OAuth provider, the webhook sink, the demo clock                                                        |
 | `tests/unit/scripts/<folder>/`  | One subfolder per `scripts/` folder: contracts, docs, eslint (the lint rules), hooks, mutation, pairing, scaffold, security, setup, testing, audit, db, modules |
 | `tests/unit/support/`           | The harness's own helpers: the file sandbox, expect-warning, the response-contract and spec-walk checks                                                         |
 
@@ -239,7 +239,7 @@ Boots the application against an in-memory MongoDB and drives it as a client wou
 | Folder                           | What lives here                                                                                                                                                       | Read next                                               |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, conditional writes, erasure, outbox, security middleware, upload security, webhook rules | [Integration testing](../build/integration-testing.md)  |
-| `tests/integration/concurrency/` | Races: two requests that must not both win (account deletion, cart, payment)                                                                                          | [Integration testing](../build/integration-testing.md)  |
+| `tests/integration/concurrency/` | Races: two requests that must not both win (account deletion)                                                                                                         | [Integration testing](../build/integration-testing.md)  |
 | `tests/integration/kernel/`      | The outbox and session failure paths, through the kernel                                                                                                              | [Outbox](../understand/outbox.md)                       |
 | `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                     | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
 | `tests/integration/scenarios/`   | The demo scenarios applied, restored and served                                                                                                                       | [Demo profile](../build/demo-profile.md)                |
@@ -351,13 +351,12 @@ the result: `tests/integration/scenarios/apply.test.ts` is the worked example.
 A test run must not write onto the machine it runs on. The application writes files in several
 places, and each defaults to a real directory:
 
-| Setting                          | Default outside tests               | In tests                                      |
-| -------------------------------- | ----------------------------------- | --------------------------------------------- |
-| `NODE_PUBLIC_PATH`               | `public/` — uploads, thumbnails     | `tmp/test/files/<pid>/<test file>/public`     |
-| `NODE_QUARANTINE_PATH`           | `tmp/quarantine/`                   | `tmp/test/files/<pid>/<test file>/quarantine` |
-| `NODE_UPLOAD_STAGING_PATH`       | `<system temp>/node-api-uploads/`   | `tmp/test/files/<pid>/<test file>/uploads`    |
-| `NODE_DOCUMENT_STORE_PATH`       | stored invoice and credit-note PDFs | `tmp/test/files/<pid>/<test file>/documents`  |
-| `NODE_ACCOUNT_EXPORT_STORE_PATH` | built account exports               | `tmp/test/files/<pid>/<test file>/exports`    |
+| Setting                          | Default outside tests             | In tests                                      |
+| -------------------------------- | --------------------------------- | --------------------------------------------- |
+| `NODE_PUBLIC_PATH`               | `public/` — uploads, thumbnails   | `tmp/test/files/<pid>/<test file>/public`     |
+| `NODE_QUARANTINE_PATH`           | `tmp/quarantine/`                 | `tmp/test/files/<pid>/<test file>/quarantine` |
+| `NODE_UPLOAD_STAGING_PATH`       | `<system temp>/node-api-uploads/` | `tmp/test/files/<pid>/<test file>/uploads`    |
+| `NODE_ACCOUNT_EXPORT_STORE_PATH` | built account exports             | `tmp/test/files/<pid>/<test file>/exports`    |
 
 Two rules, both enforced:
 
@@ -404,6 +403,6 @@ scripts: JavaScript for the k6 Go runtime, not this project's TypeScript. Jest's
 `*.test.ts` and never sees them, and `eslint.config.ts` ignores the directory outright, because
 they import from `k6/http` — a specifier that resolves only inside k6.
 
-| Folder        | What lives here                                                                                                                                              | Read next                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `tests/load/` | k6 scripts: one URL at constant load, the anonymous storefront read path, and the log-in, fill-a-cart, check-out write path (`npm run bench` runs the first) | [Load testing](../build/load-testing.md) |
+| Folder        | What lives here                                                                                    | Read next                                |
+| ------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `tests/load/` | k6 scripts: one URL at constant load, and the anonymous read path (`npm run bench` runs the first) | [Load testing](../build/load-testing.md) |

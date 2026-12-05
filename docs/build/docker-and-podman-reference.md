@@ -19,9 +19,9 @@ In production `app` also carries ceilings (`mem_limit: 1g`, `memswap_limit: 1g`,
 
 ### Scheduler
 
-| Container | Image               | Port(s) | Role                                                                                                                    | Read next                           |
-| --------- | ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `cron`    | `docker/Dockerfile` | none    | Runs `docker/crontab` with supercronic, the production scheduler. One replica, so two `reap:orders` passes cannot race. | [Runtime](../understand/runtime.md) |
+| Container | Image               | Port(s) | Role                                                                                                                 | Read next                           |
+| --------- | ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `cron`    | `docker/Dockerfile` | none    | Runs `docker/crontab` with supercronic, the production scheduler. One replica, so two passes of one job cannot race. | [Runtime](../understand/runtime.md) |
 
 ### Core data
 
@@ -95,7 +95,7 @@ npm run compose -- --profile integrations up -d
 | `mailpit`            | `axllent/mailpit`                          | `MAILPIT_SMTP_PORT` (`1025`), `MAILPIT_UI_PORT` (`8025`) | Local SMTP sink with a web inbox, for live e2e runs. Loopback only, in-memory, no volume.                                                    | [E-mail guard](../understand/email-and-rendering.md#the-e2e-guard) |
 
 Nothing under `src/` imports either of them, names it, or fails when it is absent — it receives, and that is
-all. It is demo furniture in the same sense as the seeded catalogue, which is why it is gated
+all. It is demo furniture in the same sense as the seeded notes, which is why it is gated
 rather than always-on.
 
 ## Service groups

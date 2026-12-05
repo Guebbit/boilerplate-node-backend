@@ -78,7 +78,7 @@ for how the three divide up.
         "external": 2097152
     },
     "system": { "platform": "linux", "cpuCount": 4, "loadAvg": [0.5, 0.3, 0.2] },
-    "jobs": [{ "name": "reap-orders", "lastSuccessAt": "2026-05-29T08:00:00.000Z" }],
+    "jobs": [{ "name": "reap-account-exports", "lastSuccessAt": "2026-05-29T08:00:00.000Z" }],
     "queues": [{ "name": "worker.email.send", "parked": 0 }],
     "outbox": { "pending": 0, "dead": 0 },
     "timestamp": "2026-05-29T09:00:00.000Z"
@@ -96,7 +96,7 @@ for how the three divide up.
 
 `telemetry` reports which sinks this deployment is **wired to**, read off the environment and never
 probed. It is deliberately outside the `status` fold: losing a telemetry sink costs visibility, not
-capability — an unreachable Loki does not make a checkout fail.
+capability — an unreachable Loki does not make a sign-in fail.
 
 `analytics` carries two facts because neither answers on its own. `provider` is a choice between
 three implementations, so a boolean could not tell "PostHog is unconfigured" from "this deployment
@@ -133,11 +133,7 @@ module adds one. See [What other modules add to the overview](../modules/observa
         "latencyMs": { "p50": 12, "p95": 85 }
     },
     "auth": { "loginSuccess": 340, "loginFailure": 12, "signupSuccess": 58 },
-    "figures": [
-        { "key": "inventory.lowStock", "value": 4 },
-        { "key": "inventory.unitsReserved" },
-        { "key": "users.total", "value": 1520 }
-    ],
+    "figures": [{ "key": "users.total", "value": 1520 }],
     "database": { "queriesTotal": 9000, "errorsTotal": 1 },
     "process": {
         "uptimeSeconds": 3600,

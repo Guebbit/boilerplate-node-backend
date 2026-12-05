@@ -7,7 +7,7 @@ audience: [developer]
 
 **No fake, no stub, no demo code in production.** Not refused: absent.
 
-A double lies about a real effect — the `fake` payment provider says "paid", the mail `log` says
+A double lies about a real effect — the OAuth `fake` says "signed in", the mail `log` says
 "sent". Those live outside `src/`, in `scenarios/support/doubles/`, which the production image does
 not copy. A process booted with `NODE_ENV=development` loads them at boot.
 
@@ -29,7 +29,6 @@ flowchart LR
 
 | Setting                   | Production                                                                              | Dev, demo, jest                           |
 | ------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `NODE_PAYMENT_PROVIDER`   | no provider — card is off                                                               | `fake`, unless the environment names one  |
 | `NODE_MAIL_TRANSPORT`     | `smtp` only                                                                             | `log` (renders, drops), `outbox` (memory) |
 | OAuth `fake`              | not registered                                                                          | registered by the development doubles     |
 | `NODE_MAIL_TRANSPORT=log` | refused: "`log` is a development double; it is loaded only when `NODE_ENV=development`" | n/a                                       |
@@ -38,9 +37,8 @@ flowchart LR
 
 **"Off" is not a double.** It asks nothing and claims nothing, so it stays.
 
-**A feature with no real adapter simply does not work** in production. Today there is no real
-payment adapter, so production offers no card payment: `GET /payments/methods` lists no `card`,
-checkout refuses it with `409 CART_PAYMENT_METHOD_NOT_AVAILABLE`. A deployment with a bank transfer configured still checks out, by transfer.
+**A feature with no real adapter simply does not work** in production: it stays off until a real
+adapter is registered, and nothing answers in its place.
 
 ## The door: `NODE_ENV=development`
 
@@ -63,8 +61,8 @@ refusal names the cause: the loader looks for the file under the working directo
 `dotenv` follows for `.env`. A unit test asserts the loader's path names a real file, because no
 static check can follow it.
 
-The file does four things, in order: reads `.env`, gives `NODE_PAYMENT_PROVIDER`,
-`NODE_MAIL_TRANSPORT` and `NODE_PSEUDONYM_KEY` a development default **when unset**, registers
+The file does four things, in order: reads `.env`, gives `NODE_MAIL_TRANSPORT`
+and `NODE_PSEUDONYM_KEY` a development default **when unset**, registers
 the doubles jest also gets (`registerDoubles()`), then the ones only a development process gets
 (`registerModuleDevelopmentDoubles()`: the `account` module's `<module>/development.ts` registers the OAuth
 `fake`). The file imports no module itself, and jest's `register.ts` never calls the second list.
@@ -74,7 +72,7 @@ own entry, and a default only fills what is unset.
 ## Why the registration is light
 
 The development doubles and `setup.ts` both run **before** the application is built. A double that
-imported the payments module there would load a module before a test's `jest.mock` is hoisted, and
+imported a module there would load it before a test's `jest.mock` is hoisted, and
 before the config gate has judged the environment. So `scenarios/support/doubles/register.ts` loads
 only the registries, and each double loads what it needs on its first call.
 
@@ -94,19 +92,10 @@ Production code therefore has no demo flag and no exemption in the SSRF guard, a
 that names a double is the loader, which reads `NODE_ENV` and imports a file the image does not
 have: the registries are empty until a development process fills them.
 
-## What the `fake` payment provider does and does not model
-
-| Behaviour              | The fake                                                                                                                                                                                                              |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 3-D Secure             | `pm_card_authentication_required` answers `requires_action`, then **settles on its own** to `succeeded`. This models "the challenge was completed"; a pending or abandoned challenge is reached with `setFakeOutcome` |
-| A refund               | Leaves the intent `succeeded`, as a real provider does; the refund is its own record                                                                                                                                  |
-| A refund ledger        | **None.** The service refuses an over-refund with 422 `PAYMENT_REFUND_EXCEEDS_REMAINING` before the provider is called, so a ledger here would guard a path no journey can reach                                      |
-| Wrong amount, refusals | `setFakeReceipt`, `setFakeOutcome`, `setFakeRefundFailure`, keyed by `fake_pi_<paymentId>`                                                                                                                            |
-
 ## Add a double
 
 1. Put the file in `scenarios/support/doubles/`. A double that belongs to a module goes in a folder
-   named for it (`payments/`), with a `register.ts` exporting `registerDouble`. A double only a
+   named for it (`account/`), with a `register.ts` exporting `registerDouble`. A double only a
    development process may register (not jest) goes in that folder as `<module>/development.ts`, exporting
    `registerDevelopmentDouble` (`account/`).
 2. `npm run regenerate` collects them: `modules.generated.ts` for `register.ts` (called by
@@ -117,6 +106,5 @@ Deleting a module deletes its doubles folder; the next generation drops its entr
 
 ## Read next
 
-- Payments provider port
 - [Email & rendering](../understand/email-and-rendering.md#which-transport-and-who-decides)
 - [Demo profile](./demo-profile.md)

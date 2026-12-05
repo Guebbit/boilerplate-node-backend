@@ -94,8 +94,8 @@ to open it (wrong password, unreachable server) stays a failure.
 
 ### Why the dump is one stream
 
-`mongodump --oplog` is the only way to a copy that is **consistent across collections** while orders
-keep arriving: an order, its payment and its stock reservation are captured together or not at all.
+`mongodump --oplog` is the only way to a copy that is **consistent across collections** while writes
+keep arriving: a user and the sessions and audit rows about it are captured together or not at all.
 It refuses to run scoped to one database ("`--oplog mode only supported on full dumps`"), so the
 dump covers the whole deployment: `admin`, the client's database and the few `config` collections it
 keeps. `local` is skipped by design.

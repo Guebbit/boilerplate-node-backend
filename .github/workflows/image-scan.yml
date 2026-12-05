@@ -45,7 +45,6 @@ on:
             - main
         paths:
             - 'docker/**'
-            - 'src/modules/browser/**'
             - 'compose*.yaml'
             - 'k8s/**'
             - '.github/grype/**'

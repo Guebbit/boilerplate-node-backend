@@ -80,7 +80,7 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
     their addresses back.
 
     **4b · Empty the work queues.** The broker still holds messages from before the restore: mails and
-    exports for accounts and orders the restored database may not know, and for people just erased. With
+    exports for accounts the restored database may not know, and for people just erased. With
     `app`, `worker`, `worker-heavy` and `cron` still stopped:
 
     ```sh
@@ -222,9 +222,6 @@ The dump covers the database only. One place holds durable state of its own: the
 backup container mirrors the bucket with `rclone sync` into its own
 `backup-media` volume before each files snapshot; restic backs it up as plain files. The mirror is
 incremental, so a run copies only what changed. The bucket is only read, never written.
-
-**`storage/documents/` is deliberately left out.** It holds rendered invoice and credit-note PDFs, a
-regenerable copy of the frozen rows: losing it costs a re-render, never data.
 
 **Putting the images back.** Copying files into `media-data` does nothing: that volume is Garage's own data
 directory, not a folder of images. Restore the mirror and load it into the bucket through S3, with the app's key,

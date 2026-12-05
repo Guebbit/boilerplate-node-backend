@@ -21,8 +21,8 @@ Report path and file names: RULES.md rules 4 and 5. A `whole-repo` run: see the 
 
 ### A whole-repo run
 
-- **Slices:** module families whose rules depend on each other (orders+invoicing, cart+inventory,
-  delivery+returns) plus one `SYS` slice. Every module is in exactly one slice.
+- **Slices:** module families whose rules depend on each other (account+users,
+  api-keys+webhooks) plus one `SYS` slice. Every module is in exactly one slice.
 - **Map:** write the slice → modules map and the order at the top of `whole-repo.md` before the
   first slice. If the newest older `spec-gaps/whole-repo.md` has a map, start from it, and put a new
   module in its nearest family. Matching rows across runs is by rule text and source, never by

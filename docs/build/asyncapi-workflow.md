@@ -15,7 +15,7 @@ For this boilerplate, keep REST and async contracts separate:
 Current scope of `asyncapi.yaml`:
 
 - SSE channels: `observability.*` and the per-user `notifications.*`
-- The webhook event catalogue (`order.*`, `payment.*`, `return.*`, ...), served by `GET /webhooks/events`
+- The webhook event catalogue (`user.*`, `note.*`, ...), served by `GET /webhooks/events`
 - RabbitMQ worker queues: the domainless ones (`worker.email.send`, `worker.image.digest`) plus
   each module's own (`webhooks`' `worker.webhook.deliver`, `account`'s `worker.account.export`)
 - The [domain events](#domain-events) modules tell each other (`domain.*`), backend-only
@@ -65,7 +65,7 @@ src/modules/<module>/asyncapi.yaml             a module's public events (observa
                                                exactly as it carries one openapi.yaml
 src/modules/<module>/asyncapi.internal.yaml    a module's own queue (webhooks, account)
 src/modules/<module>/asyncapi.webhooks.yaml    a module's own webhook events, merged into the
-                                               `webhooks` section (delivery, orders, payments, returns, notes)
+                                               `webhooks` section (users, notes)
 src/modules/<module>/asyncapi.domain-events.yaml  the domain events a module emits, merged into the
                                                `domain-events` section (backend-only)
 shared/contracts/asyncapi.domain-events.yaml   that section's own document: the kernel's `outbox.event_dead`
@@ -269,7 +269,7 @@ Channels use dot-separated topic-style naming (for example `observability.metric
 
 A domain event is named `<prefix>.<what_happened>`:
 
-- the prefix is the resource or namespace the contract exposes (`account`, `inventory`, `order`…): it is kept as is, even where it is a module name;
+- the prefix is the resource or namespace the contract exposes (`account`, `note`, `user`…): it is kept as is, even where it is a module name;
 - snake_case inside each segment, never a dash (`account.sessions_revoked`, `user.setup_requested`, `user.deletion_canceled`);
 - the second segment is a past participle or a reached-state word (like Stripe `invoice.overdue`).
 

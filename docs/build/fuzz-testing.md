@@ -44,7 +44,7 @@ flowchart TB
 
 This is the property that makes it worth having, and it is why the suite does not contain a list of URLs.
 
-A hand-maintained list rots. Somebody adds `PATCH /products/{id}`, nobody adds it to the fuzz list, and the suite reports green over a shrinking fraction of the API — the worst possible outcome, because it _looks_ like coverage.
+A hand-maintained list rots. Somebody adds `PATCH /notes/{id}`, nobody adds it to the fuzz list, and the suite reports green over a shrinking fraction of the API — the worst possible outcome, because it _looks_ like coverage.
 
 `listOperations()` reads the spec. Add a route to `openapi.yaml` and it is fuzzed on the next run.
 
@@ -72,7 +72,7 @@ These are weighted rather than uniform. Uniform random strings essentially never
 The same generator fills **query parameters** from each operation's `in: query` declarations —
 required ones always, optional ones sometimes, an array as a repeated key. **Path parameters**
 name real rows where the path says which kind: each installed module seeds its own rows (today
-users, products, orders) before each operation, so `/orders/{id}/cancel` reaches the cancel rather than stopping at a 404.
+users and notes) before each operation, so `/notes/{id}/publish` reaches the publish rather than stopping at a 404.
 A path whose resource is not seeded still gets a well-formed id nothing holds.
 
 ### `allOf` is folded, not flattened
@@ -83,8 +83,7 @@ siblings into one node: keywords merge, `properties` union, `required` unions, t
 siblings win. A nullable `$ref` is `oneOf: [{ $ref }, { type: 'null' }]` (OpenAPI 3.1), which
 `resolveSchema()` folds into the referenced node with `'null'` added to its `type`. An earlier
 version rebuilt every `allOf` as an empty object, so a nullable string like `locale` was drawn as `{}` and the operation was refused at the edge on every
-run, 11 of them (the `PUT`/`PATCH` of `/account`, `/users/{id}`, `/products/{id}`, translations,
-`POST /products`, `POST /cart/checkout`, `POST /orders/{id}/override-status`). Green, and testing
+run, 11 of them (among them the `PUT`/`PATCH` of `/account` and `/users/{id}`). Green, and testing
 the validator. `tests/unit/support/spec-walk.test.ts` pins the fold.
 
 ## The merge-patch body
@@ -183,7 +182,7 @@ covered with no list to update. The sibling sweep for wrong methods is
 
 Neither is fuzzed. Each is covered by a test that builds the state it needs:
 
-- **Sequences:** the lifecycle tests in each module's `tests/contract/` and `tests/integration/`, which walk an order through pay, ship, deliver, refund and return over real HTTP.
+- **Sequences:** the lifecycle tests in each module's `tests/contract/` and `tests/integration/`, which walk a note through draft, publish and archive over real HTTP.
 - **Cross-user access:** `tests/contract/ownership-contract.test.ts`. Customer B sends every id customer A owns, in the path, the body or a list filter, and must get the same answer as for an id that does not exist. The list of such ids is derived from the routes and the contract, so a route added tomorrow is caught.
 
 ## Where the per-request fuzzer runs
@@ -213,10 +212,10 @@ it passes the oracle, but it locks `authenticateAs` out and the fuzzing quietly 
 
 ## Commands
 
-| Command                                   | Effect                                                 |
-| ----------------------------------------- | ------------------------------------------------------ |
-| `npm run test:fuzz`                       | Run the whole fuzz suite. Also part of `npm run test`. |
-| `npx jest tests/fuzz -t 'POST /products'` | Fuzz one operation while working on it                 |
+| Command                                | Effect                                                 |
+| -------------------------------------- | ------------------------------------------------------ |
+| `npm run test:fuzz`                    | Run the whole fuzz suite. Also part of `npm run test`. |
+| `npx jest tests/fuzz -t 'POST /notes'` | Fuzz one operation while working on it                 |
 
 The run is **seeded**, so a failure is reproducible rather than a story about something that happened once. A counterexample printed by `fast-check` can be pasted straight into a regression test.
 

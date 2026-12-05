@@ -92,8 +92,8 @@ full contract is compared against nothing and is marked `shared: false` to say s
 flowchart TD
     subgraph BE["boilerplate-node-backend  (owns the contract)"]
         H["shared/contracts/openapi.root.yaml<br/><i>preamble · shared components · the paths no module owns</i>"] --> AR["assembleRoot<br/><i>paths + tags from the fragments</i>"] --> B["redocly bundle"]
-        F1["modules/products/openapi.yaml"] --> B
-        F2["modules/orders/openapi.yaml"] --> B
+        F1["modules/notes/openapi.yaml"] --> B
+        F2["modules/users/openapi.yaml"] --> B
         F3["modules/…/openapi.yaml"] --> B
         B --> ROOT["openapi.yaml<br/>gitignored, rebuilt at the repo root"]
     end
@@ -160,8 +160,7 @@ with no HTTP surface: its `openapi.yaml` is components only (`paths: {}`).
 
 Tags are free: an operation may carry several, and a tag need not belong to one module. What a tag
 is listed under in the API docs comes from `x-family` on the module's own `tags:` entry: the bundler
-generates `x-tagGroups` from it (`Core`, `Catalogue`, `Buying`, `After the sale`, `Running the
-shop`). The module that declares a tag first decides its family, so a borrowed tag lands in one
+generates `x-tagGroups` from it (`Core` here; a tier that adds modules adds its own families). The module that declares a tag first decides its family, so a borrowed tag lands in one
 group only; a tag with no `x-family` falls back to its module's `tier:` tag in `module.yaml` (`tier:core` is
 `Core`, `tier:shop` is `Shop`).
 
@@ -169,13 +168,6 @@ group only; a tag with no `x-family` falls back to its module's `tier:` tag in `
 
 - **`GET /` — the health probe — belongs to no module.** It is the application shell answering for
   itself. It goes in a `shared` or `root` fragment alongside `components:`, not into a module.
-- **`account` and `addresses` share a `basePath`.** Both mount at `/account`, and address
-  operations carry the `Account` tag too — fragmenting by `basePath` still splits them correctly,
-  since `addresses`' own paths (`/account/addresses*`) never overlap `account`'s.
-- **`orders` and `invoicing` share a `basePath`, but NOT a tag.** Both mount at `/orders`;
-  `invoicing`'s two paths (`/orders/{id}/invoice`, `/orders/{id}/credit-notes`) are tagged
-  `Invoicing` rather than `Orders`, since download-a-frozen-document is a different concern from
-  the order resource itself — fragmenting by `basePath` still splits the two files correctly.
 - **`access` has no HTTP surface of its own** — headless by design, the one module whose manifest
   declares no `mounts`. Its `openapi.yaml` is components only (`paths: {}`):
   the abilities schemas `GET /account` carries, and the `roles` section of the data
@@ -202,9 +194,9 @@ and nothing but a careful reading catches it.
 A `GET` that mounts `privateNoCache` or `setCache` says so in its own fragment, on the operation:
 
 ```yaml
-/products/facets:
+/locales:
     get:
-        x-cache: 'max-age: 3600' # or `private-no-cache`, `revalidate`, `no-store`
+        x-cache: 'revalidate' # or `private-no-cache`, `max-age: 3600`, `no-store`
 ```
 
 - `private-no-cache`: the route mounts `privateNoCache`.
@@ -227,8 +219,8 @@ there for non-OAuth schemes, [spec](https://spec.openapis.org/oas/v3.1.0#securit
 
 ```yaml
 security:
-    - bearerAuth: ['display:Payment']
-    - apiKeyAuth: ['display:Payment']
+    - bearerAuth: ['read:User']
+    - apiKeyAuth: ['read:User']
 ```
 
 - Several guards on one route list several names (all must hold). A `router.use` guard counts for
@@ -290,7 +282,7 @@ Moved: [The client collections — generated, because a restatement is a copy](.
 
 ## Read next
 
-- [Contract fragmentation: the products example and current state](./contract-fragmentation-state.md)
+- [Contract fragmentation: the notes example and current state](./contract-fragmentation-state.md)
 - [Contract fragmentation: the other five bundles](./contract-fragmentation-other-bundles.md)
 
 - [OpenAPI 3.1 specification](https://spec.openapis.org/oas/v3.1.0)

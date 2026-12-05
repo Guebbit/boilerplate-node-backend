@@ -59,7 +59,7 @@ const resolveModuleAsyncSections = (): readonly ModuleAsyncSection[] =>
 
 /**
  * Every module with its own `asyncapi.internal.yaml` — a queue that module owns, discovered
- * rather than named by hand, so deleting a module (`webhooks`, `orders`, today) or a future one
+ * rather than named by hand, so deleting a module (`webhooks`, `account`, today) or a future one
  * adding its own queue needs no change here. Sorted for a deterministic merge order.
  */
 const internalSections = (): AsyncSectionName[] =>

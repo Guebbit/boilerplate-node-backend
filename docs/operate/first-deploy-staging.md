@@ -24,7 +24,7 @@ Staging is production in everything but its data: same compose file, same image,
 ```mermaid
 flowchart TD
     VM["1 · a small VM with Podman + Docker Compose"] --> DNS["2 · staging.&lt;domain&gt; points at it"]
-    DNS --> Conf["3 · clients/staging/.env + secrets/<br/>payments in test mode"]
+    DNS --> Conf["3 · clients/staging/.env + secrets/"]
     Conf --> Up["4 · build + up -d"]
     Up --> Smoke["5 · walk the money path by hand"]
     Smoke --> Break["6 · fire an alert, reboot, scan from outside"]
@@ -44,14 +44,12 @@ flowchart TD
 3. **Configuration.** A client called `staging`, exactly as in [First run](./first-deploy.md#first-run) and [Secrets](./first-deploy.md#secrets).
     - Mail: a real SMTP account, so you see what a customer sees, with
       [SPF, DKIM and DMARC](./deployment-hardening.md#email-authentication-spf-dkim-dmarc) published.
-    - Payments: the provider's **test** keys, never live ones.
 4. **Boot it.** The same two commands as [First run](./first-deploy.md#first-run), with `COMPOSE_PROJECT_NAME=staging`,
    then [Check it worked](./first-deploy.md#check-it-worked).
-5. **Walk the money path by hand**, at `https://staging.<domain>`, and again after every deploy:
+5. **Walk the main path by hand**, at `https://staging.<domain>`, and again after every deploy:
     - `/livez` and `/readyz` answer;
     - sign up, and the verification mail arrives;
-    - log in, add a product, check out, pay with a test card;
-    - the order turns `paid`, and the confirmation mail arrives;
+    - log in, create a note and publish it;
     - delete the account.
 6. **The three things only a real host can show:**
     - an alert reaches you: [Prove it once](./first-deploy-monitoring.md#monitoring-and-alerts);

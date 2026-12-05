@@ -86,7 +86,7 @@ flowchart TD
 
 An account with a factor armed (`AuthContext.twoFactorArmed`, read fresh on every request) must have
 proved a code in the fresh session before the identity routes: changing the email, changing the
-password, and starting an account deletion. Checkout, payments, logout-everywhere, session
+password, and starting an account deletion. Logout-everywhere, session
 management and the data export stay password-only (ASVS 5.0 §7.5.1).
 
 - **The challenge.** The same `401 REAUTH_REQUIRED`, with `details.methods: ['otp']` beside

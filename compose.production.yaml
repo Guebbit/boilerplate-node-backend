@@ -389,7 +389,7 @@ services:
     # untouched. Mounting `docker/crontab` is enough; the image already carries `scripts/ops/`,
     # `scripts/run-script.ts` and `package.json`.
     #
-    # `replicas: 1` is what actually keeps two `reap:orders` passes from racing; the Mongo lease
+    # `replicas: 1` is what actually keeps two passes of one job from racing; the Mongo lease
     # (`src/infrastructure/persistence/lease.ts`) is the backstop for a future job that does need it.
     cron:
         logging: *logging

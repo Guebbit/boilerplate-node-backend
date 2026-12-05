@@ -40,10 +40,10 @@ components:
                     description: Postal code of the postal address (`NODE_LEGAL_ZIP`).
                 country:
                     allOf: [{ $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/CountryCode' }]
-                    description: Country of the postal address, ISO-3166 alpha-2 (`NODE_LEGAL_COUNTRY`). Also the shop's VAT jurisdiction.
+                    description: Country of the postal address, ISO-3166 alpha-2 (`NODE_LEGAL_COUNTRY`).
                 email:
                     allOf: [{ $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Email' }]
                     description: Where a visitor writes to (`NODE_LEGAL_EMAIL`, or the support address when unset).
                 phone:
                     type: string
-                    description: Telephone number (`NODE_LEGAL_PHONE`); absent when none is set. A deployment with the shop always sets it.
+                    description: Telephone number (`NODE_LEGAL_PHONE`); absent when none is set.

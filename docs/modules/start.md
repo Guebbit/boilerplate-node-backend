@@ -93,10 +93,9 @@ flowchart TD
 A module that nothing reaches and that reaches nothing is drawn detached, as the grey dashed nodes
 are. Deleting one takes exactly one folder and one page with it.
 
-Mutual awareness without a cycle is the shape worth noticing. `products` is reached by many modules
-and reaches only `shop` — a deleted product still has to leave every cart and wishlist, and that half
-travels back as a **domain event** (`product.deleted`) rather than as an import. Same for
-`inventory.reservation_expired` from `inventory` to `orders`. A user's hard delete travels the other
+Mutual awareness without a cycle is the shape worth noticing. A module that something else holds a
+reference to cannot import it back, so that half travels as a **domain event** rather than as an
+import. A user's hard delete travels the other
 way, as a `personalData.erase` hook each module declares and `users` runs in one transaction. The arrows above stay
 one-way because the return path is the event bus; see [Events & Logging](../understand/events-and-logging.md).
 
@@ -106,8 +105,7 @@ Three kinds in this repo are real and invisible here, and each is written down i
 the top of the relevant `module.ts` because nothing mechanical can find them:
 
 - **A shared fact.** `account` and `users` share the actual User record between them — a genuine
-  single document, not a mirrored pair. (Stock is not one: `inventory` owns `onHand` and `reserved`
-  in its own `stocklevels` collection and `products` holds no copy.)
+  single document, not a mirrored pair.
 - **A name, not a symbol.** `observability` reads every domain's counters by string off the shared
   metrics registry, deliberately, so it can report on domains it may not import. Rename a counter
   and this compiles, lints and passes — and the dashboard goes flat.
@@ -167,7 +165,6 @@ frontend's one extra module — an asymmetry that is real architecture rather th
 | `audit-logs`    | `observability`            | This module owns the trail and its own `GET /audit`; `observability` mounts a second, platform-scoped read (`GET /observability/audit`) over the same collection, and the screen that renders either is the frontend's `observability` module. |
 | `access`        | none                       | Routeless: tenants and memberships back every other module's auth resolution, and no screen renders them directly.                                                                                                                             |
 | `antibot`       | none                       | No screen of its own — whichever form is guarded (signup, reset, contact) fetches the challenge inline.                                                                                                                                        |
-| `invoicing`     | `orders`                   | No screen of its own — `GET /orders/{id}/invoice` and `/credit-notes` are two buttons on the frontend's own order detail page.                                                                                                                 |
 | everything else | the same name              | —                                                                                                                                                                                                                                              |
 
 ## Read next

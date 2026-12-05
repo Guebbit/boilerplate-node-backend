@@ -121,10 +121,10 @@ tool:
 | `scripts/audit/<name>/`        | the prompt and its scripts — the only copy                    |
 | `.claude/skills/audit-<name>/` | a three-line pointer that registers it as a Claude Code skill |
 
-- **Claude Code** — `/audit-spec-drift orders`, `/audit-code-shape --diff`, and so on. The pointer
+- **Claude Code** — `/audit-spec-drift notes`, `/audit-code-shape --diff`, and so on. The pointer
   passes the argument through as the scope.
 - **Any other AI tool** — _"Read `scripts/audit/spec-drift/SKILL.md` and follow it, scope
-  `orders`."_ It needs to be able to read the repo; an audit that cannot open `openapi.yaml` has
+  `notes`."_ It needs to be able to read the repo; an audit that cannot open `openapi.yaml` has
   nothing to compare against.
 
 The pointer's `allowed-tools` is Claude Code's permission list: it only skips prompts, and it does

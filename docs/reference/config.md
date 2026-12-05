@@ -28,13 +28,12 @@ modules declare with `supportEmail`, and names none of them. A build with no mod
 None of it changes while the process runs, so a success answers `Cache-Control: public, max-age=60`.
 A refusal (an unknown `NODE_ANTIBOT_PROVIDER`, say, answers 500) keeps the app-wide `no-store`.
 
-`GET /shop`, `GET /payments/methods` and `GET /delivery/methods` are kept for the same minute, for the same
-reason (they are read from the environment), through `environmentCache`. See
+A route read from the environment is kept for the same minute through `environmentCache`. See
 [language-neutral routes](../understand/redis-cache-keys.md#language-neutral-routes).
 
-`GET /shop` is **not** in it. The shop is removable, and a core answer may not
-reach it, so the client asks for both in parallel. That is why the operator's legal identity is here
-and not on `/shop`: a project without the shop still prints it.
+A module a project can remove has its own routes, and a core answer may not reach them, so the
+client asks for each in parallel. That is why the operator's legal identity is here: a project with
+only the core modules still prints it.
 
 ```mermaid
 sequenceDiagram
@@ -43,7 +42,6 @@ sequenceDiagram
     Note over C,A: start of the app, no session yet
     par in parallel
         C->>A: GET /config
-        C->>A: GET /shop
         C->>A: GET /locales
     end
     A-->>C: session, oauthProviders, antibot, supportEmail, operator, termsVersion

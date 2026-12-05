@@ -44,14 +44,13 @@ question as "where would a test be worth most". Two filters come first.
 
 ### Agnostic before applicable
 
-This repository is a boilerplate. The demo is a small shop, and a real shop built from it will have
+This repository is a boilerplate. The demo is small, and a real project built from it will have
 far more product code than this — but that code is written once, by whoever forks it. What every
 fork inherits _unchanged_ is the core: the cache adapter, the queue adapter, the upload pipeline,
 the auth service, the error interpreter. A bug there ships to every project that ever started here.
 
 So the order is by **blast radius**, not by percentage. the account login service (`src/modules/account/services/login.ts` since the split) at 53% mattered more
-than a lower-scoring model of an order line, because every application has logins and only this one
-has orders.
+than a lower-scoring model, because every application has logins and not every one has that model.
 
 ### `total` versus `covered` — two different jobs
 

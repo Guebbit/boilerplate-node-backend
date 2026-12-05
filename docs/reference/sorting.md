@@ -5,7 +5,7 @@ audience: [anyone]
 
 # Sorting a List
 
-Every paged list can be ordered by the server, so "sort by price" orders the **whole** catalogue
+Every paged list can be ordered by the server, so "sort by price" orders the **whole** list
 and not just the ten rows on screen. One parameter, one grammar, everywhere.
 
 |                    | Standard                                                                               |
@@ -40,14 +40,12 @@ field has its own rule.
 
 ## Who can be sorted, by what
 
-The list is an **enum per resource** in that module's `openapi.yaml` (`ProductSort`, `UserSort`,
-`OrderSort`, `PaymentSort`, `TaskSort`, `NoteSort`, `WebhookSubscriptionSort`, `ReturnSort`, `ApiKeySort`). It is a whitelist on purpose: an unindexed or derived field
+The list is an **enum per resource** in that module's `openapi.yaml` (`UserSort`,
+`NoteSort`, `WebhookSubscriptionSort`, `ApiKeySort`). It is a whitelist on purpose: an unindexed or derived field
 would let a stranger ask for a collection scan.
 
 The fields are the enum's values; they are not copied here. Three things the enums alone do not say:
 
-- Orders: `totalPrice` is derived, not a column, so it is not sortable.
-- Payments: a payment with no bank-transfer deadline counts as the earliest under `payBy`.
 - API keys: a key never used has no `lastUsedAt`.
 
 ## Lists with one fixed order
@@ -55,14 +53,13 @@ The fields are the enum's values; they are not copied here. Three things the enu
 A paged list with no `sort` has ONE order, and says so in its 200 description. That is allowed
 only when the order is why the screen exists, never for records staff manage (those take `sort`).
 
-| Kind       | Order                    | Lists                                                                                                                                                                                       |
-| ---------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| log        | newest first             | webhook deliveries · audit logs · observability audit · stock movements · refunds · an order's timeline                                                                                     |
-| queue      | by urgency, index-backed | inventory levels (scarcest first) · preorder allowances (most outstanding first) · preorder fulfillment orders (earliest expected first) and their product summary (earliest promise first) |
-| dictionary | natural key, ascending   | locale entries (both the language's and one app's)                                                                                                                                          |
+| Kind       | Order                  | Lists                                                 |
+| ---------- | ---------------------- | ----------------------------------------------------- |
+| log        | newest first           | webhook deliveries · audit logs · observability audit |
+| dictionary | natural key, ascending | locale entries (both the language's and one app's)    |
 
-The kind is also written at the end of the list's 200 description, as `(a log, so no `sort`)`,
-`(a queue, …)` or `(a dictionary, …)`. Nothing checks it: it is written down so a client reader
+The kind is also written at the end of the list's 200 description, as `(a log, so no `sort`)`
+or `(a dictionary, …)`. Nothing checks it: it is written down so a client reader
 knows why a list has no `sort`.
 
 ## How it flows

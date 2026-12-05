@@ -8,7 +8,7 @@
 #   bash scripts/security/pending-updates.sh --print   # prints the body, writes nothing
 #
 # Needs `gh` only. No npm install: the workflow that runs it holds `issues: write`, and a job with that
-# permission never runs install scripts (the split `zammad-advisories.yml` makes).
+# permission never runs install scripts.
 #
 # Environment:
 #   GH_TOKEN         what `gh` authenticates with (the workflow passes `github.token`).

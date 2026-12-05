@@ -45,7 +45,7 @@ Visually, the difference:
 flowchart TB
     subgraph Normal["NORMAL mutant — inside a function"]
         direction LR
-        N1["mutate\nservices/cart.ts"] --> N2["run 3 covering tests"] --> N3["~0.2s"]
+        N1["mutate\nservices/login.ts"] --> N2["run 3 covering tests"] --> N3["~0.2s"]
     end
     subgraph Static["STATIC mutant — runs at import"]
         direction LR

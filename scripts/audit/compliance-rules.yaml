@@ -109,8 +109,6 @@ rules:
           profiles); re-check when one is added.
       evidence:
           backend:
-              - src/modules/tasks/**
-              - src/modules/products/** (review/UGC fields)
               - src/modules/notes/** (public published page; authoring is staff-only today, re-check if a customer audience gains `create:Note` in `shared/rules/authorization-roles.yaml`)
               - any content-moderation or takedown route
           frontend:
@@ -136,8 +134,6 @@ rules:
           backend:
               - src/modules/users/model.ts (password hashing call site)
               - docs/understand/security.md (single-use token entropy + sha256-digest-at-rest section)
-              - src/modules/payments/** (must show cardLast4 only, never a full PAN field)
-              - docs/understand/data-protection.md ("no full PAN ever stored")
               - src/infrastructure/adapters/logger.ts + NODE_LOG_PERSONAL_FIELDS
           frontend: []
       references:
@@ -145,7 +141,7 @@ rules:
           - PCI-DSS Requirement 3 (protect stored cardholder data)
       notes: >
           Known-good baseline today: argon2id password hashing, sha256 digest for single-use
-          tokens, cardLast4-only payment storage. Expected to audit SATISFIED; a new field storing a
+          tokens. Expected to audit SATISFIED; a new field storing a
           secret/PAN/biometric value in cleartext is the regression this rule exists to catch.
 
     - id: ai-usage-policy-disclosure
@@ -273,12 +269,9 @@ rules:
           -rniE "age-?gate|dateOfBirth|birth").
       evidence:
           backend:
-              - src/modules/products/model.ts (free-form `categories`/`tags`)
-              - scenarios/products*.ts
               - src/modules/account/** (any date-of-birth field)
           frontend:
               - an age-gate modal/component
-              - product category pages
       references:
           - COPPA, 15 U.S.C. §6501-6506
           - GDPR Art. 8 (child's consent, age 13-16 depending on member state)
@@ -525,7 +518,6 @@ suggested_rules:
           backend:
               - src/modules/users/model.ts (termsVersion)
               - src/app/config-routes.ts (termsVersion)
-              - src/modules/orders/model.ts (termsVersion frozen on each checkout order)
           frontend:
               - a notice surface (mail or inbox)
       references:

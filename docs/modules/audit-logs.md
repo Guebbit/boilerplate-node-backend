@@ -135,7 +135,7 @@ flowchart LR
 ```
 
 - **Purpose** comes from the modules: each one declares `staffReadPurposes` on its manifest
-  (`admin.order.viewed` is "handling your order", declared by `orders`), and `audit-logs` merges
+  (`admin.note.viewed` would be "handling your note", declared by `notes`), and `audit-logs` merges
   them at boot. It is also the list of actions that count as a consultation: a module that records
   a new `admin.<resource>.viewed` declares its purpose, or it never reaches the export.
 - **Window** is `NODE_AUDIT_RETENTION_DAYS`, and the section says so (`windowDays`). Retention is not
@@ -195,7 +195,7 @@ flowchart LR
 challenge or provider sign-in, a reused refresh token and an auto-disabled webhook. The one
 `security.forbidden` it drops is the shop's own refusal of a staff account (`metadata.reason` is
 `role_protected`): staff refused an account that holds a role is the shop's business and names an
-account. Orders, payments, products and successful sign-ins stay on the shop's own `GET /audit`, and every address
+account. Notes and successful sign-ins stay on the shop's own `GET /audit`, and every address
 is returned as a keyed digest (`hmac:…`): the operator can correlate "this address, three
 incidents" and never read the address. An operator watching an installation needs the incidents,
 and holding no shop key was never meant to include reading a shop's customers.
@@ -219,7 +219,7 @@ everything:
 | nothing        |                     | every field on neither list                                    |
 
 The caller snapshots "before" ahead of any in-place assignment. Where the write is atomic and
-returns no previous value (the backorder limit), it reads first.
+returns no previous value, it reads first.
 
 Which fields of which action go in which column is the `valued` / `named` argument at each call site; the list of audited actions is generated in [Every action](#every-action). The policy is the table above: a non-personal field by value, free text, personal data and bearer secrets by name, everything else not at all.
 

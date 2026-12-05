@@ -16,7 +16,7 @@ each row go deeper.
 ## Steps {#the-30-second-version}
 
 ```bash
-npx jest --runInBand -- src/modules/products   # one module, every layer it owns, seconds
+npx jest --runInBand -- src/modules/notes   # one module, every layer it owns, seconds
 npm run test:unit                             # every unit test
 npm run test:report                           # WHERE the time and the failures are, per module
 npm run complete                              # the whole gate, exactly as CI runs it (about 10 minutes)
@@ -41,7 +41,7 @@ know _which domain_, the third line is the one.
 | `test:prism`                       | Does the spec's own example server answer?                                                            | ~5s       | ❌ `complete:manual` |
 | `mutation`                         | Do the tests **notice** when the source is wrong?                                                     | minutes   | ❌ every PR (diff)   |
 | `bench hit [path]`                 | How fast is one endpoint?                                                                             | 30s each  | ❌ by hand           |
-| `bench browse\|checkout`           | Does it hold up under ramping load, with a verdict?                                                   | ~70s each | ❌ by hand           |
+| `bench browse`                     | Does it hold up under ramping load, with a verdict?                                                   | ~70s each | ❌ by hand           |
 | `complete`                         | All of the gate, in CI's order                                                                        | ~10 min   | —                    |
 
 ## Running one thing
@@ -51,14 +51,14 @@ script rather than something you type: the contract and integration suites share
 must not run concurrently.
 
 ```bash
-npx jest --runInBand -- src/modules/products      # every suite the module owns (31 test files)
-npx jest --runInBand -- src/modules/orders/tests/unit
+npx jest --runInBand -- src/modules/notes      # every suite the module owns
+npx jest --runInBand -- src/modules/account/tests/unit
 ```
 
 **Watch mode** — jest's own flag, no script needed:
 
 ```bash
-npx jest --watch src/modules/products
+npx jest --watch src/modules/notes
 ```
 
 **Only what your diff touched** — works, with one caveat worth knowing:
@@ -80,16 +80,15 @@ look like real bugs.
 
   module           suites  tests  failed     time
   account              13    147       0    20.9s
-  orders               12    121       0    18.3s
-  products              7     72       0     2.7s
+  notes                 7     72       0     2.7s
   (cross-cutting)      20    177       0     4.1s
 
   slowest suites
-     10.4s  src/modules/cart/tests/unit/service.test.ts
+     10.4s  src/modules/account/tests/unit/jwt-strategy.test.ts
 
   failures
-  ✖ [orders] orderService.cancel releases the hold
-      src/modules/orders/tests/unit/service-crud.test.ts
+  ✖ [notes] noteService.publish stamps publishedAt
+      src/modules/notes/tests/unit/service.test.ts
       Error: expected 2 to be 3
 ```
 
@@ -152,7 +151,6 @@ Two tools, deliberately:
 ```bash
 npm run bench            # k6: one endpoint, flat load, reports numbers
 npm run bench browse     # k6: ramping load, several endpoints, PASSES OR FAILS
-npm run bench checkout   # the write path — login, cart, checkout under contention
 ```
 
 `bench` (the `hit` script) tells you how fast something is. `bench browse` tells you whether it is fast **enough**,
@@ -163,9 +161,6 @@ noisy gate is a disabled gate.
 app, run `npm run bench`, read the p95, and set the threshold to roughly 1.4× it. The job of a
 threshold is to catch a regression, not to express an ambition; leave headroom or it fires on an
 unlucky afternoon and everyone learns to ignore it.
-
-`bench checkout` **writes** — it creates orders and moves stock. Point it at a throwaway
-database and `npm run scenario:apply:reset` afterwards.
 
 ## Read next
 

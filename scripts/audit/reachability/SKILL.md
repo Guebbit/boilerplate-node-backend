@@ -110,7 +110,7 @@ That function is the step beneath the door (`docs/understand/strategic-ddd.md` Â
 For each module in scope:
 
 - List the barrel's doors that check scope, ownership or state, then call another function that
-  does the write (`payments`' `settlePayment`, `inventory`'s `applyTransition` are the known two).
+  does the write (the barrel's guarded steps, marked `@internal`, are the known ones).
 - A door is wherever a check runs that the step then trusts as a **parameter**: a verified
   signature, a redeemed token's claim, a checked state. That can be a service, a controller or a
   middleware. The tell: a step whose parameter docs say "already verified" or "already checked"

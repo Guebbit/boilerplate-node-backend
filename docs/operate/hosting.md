@@ -152,7 +152,7 @@ Facts to weigh, not a verdict this page makes for you:
 **Where backups go is the second machine's host, not this one's.** The stack's own backup container
 writes to any restic repository; the tamper-proof choice is an append-only server on a different machine
 ([Backup server](./backup-server.md)), ideally with a different provider than the stack, so one
-compromised account or one provider outage cannot take both the shop and its history.
+compromised account or one provider outage cannot take both the app and its history.
 
 ## 7 · Keeping it true
 

@@ -55,8 +55,8 @@ On Podman, also set `CONTAINER_LOGS_PATH` and `CONTAINER_LOG_DRIVER` in `.env`
 running. Nothing to set on Docker.
 
 That is the whole setup. The `app` container runs `npm run db:bootstrap` before starting the
-server, so the database is indexed and seeded on first boot — you get demo products, users and
-orders rather than empty lists, without asking for them. Which mongod that lands in, and what
+server, so the database is indexed and seeded on first boot — you get demo users and
+notes rather than empty lists, without asking for them. Which mongod that lands in, and what
 happens on the second boot, is [Which database am I looking at?](#which-database-am-i-looking-at)
 below.
 
@@ -64,7 +64,7 @@ below.
 
 ```bash
 curl http://localhost:3000/                          # health probe — also returns trace headers
-curl http://localhost:3000/products                  # the seeded demo data
+curl http://localhost:3000/config                    # the public configuration
 curl http://localhost:3000/observability/metrics      # Prometheus exposition
 ```
 
@@ -116,7 +116,7 @@ than committed, because its only reader is whoever just asked for one. `@guebbit
 
 ## Which database am I looking at?
 
-This repo ships **one** dataset — the `shop` scenario. What changes between the commands below is
+This repo ships **one** dataset — the `furnished` scenario. What changes between the commands below is
 not the data, it is which mongod receives it and who put it there.
 
 ```mermaid
@@ -149,7 +149,7 @@ flowchart LR
 `docker/ensure-deps.sh && npm run db:bootstrap && npm run dev:docker`. The container seeded the fresh volume before it began
 serving.
 
-Your host process then connects to that same mongod and finds a furnished shop. Two app processes,
+Your host process then connects to that same mongod and finds the furnished demo. Two app processes,
 one database.
 
 ```bash
@@ -166,9 +166,9 @@ npm run host -- db:bootstrap
 
 ### The seeding is not repeated, and not automatic in production
 
-`db:sync` is idempotent. The seeder is not — it builds the order book by driving real checkouts —
+`db:sync` is idempotent. The seeder is not — it builds its history by driving the real endpoints —
 so it **skips a database that already holds anything** and exits 0. That is what keeps the second
-`compose up` from giving the shop a second history. `npm run scenario:apply:reset` empties and
+`compose up` from giving the demo a second history. `npm run scenario:apply:reset` empties and
 rebuilds on purpose.
 
 A deployment never runs any of it: `docker/deploy.sh <client>` starts the stack and its one-shot
@@ -178,11 +178,11 @@ See [Deploy and rollback](../operate/deploy-and-rollback.md).
 
 | Local                                           | Production                                      |
 | ----------------------------------------------- | ----------------------------------------------- |
-| `db:bootstrap` — indexes **plus** the demo shop | `deploy:setup` — indexes plus an empty shop row |
+| `db:bootstrap` — indexes **plus** the demo data | `deploy:setup` — indexes plus an empty shop row |
 | Demo accounts with published passwords          | No seeded accounts at all                       |
 | Wiped and rebuilt freely                        | Real rows; `scenario:apply` is refused          |
 
-What the dataset actually contains, and how the orders inside it are produced rather than written,
+What the dataset actually contains, and how the rows inside it are produced rather than written,
 is [The demo profile](./demo-profile.md#how-a-scenario-is-built).
 
 ## Running on the host instead

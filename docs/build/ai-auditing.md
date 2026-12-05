@@ -69,7 +69,7 @@ Two consequences, both non-negotiable:
 | `scripts/audit/api-style/SKILL.md`           | Where do names, enums, paging, methods, money and errors differ from ONE style guide (Zalando, unless the API clearly leans Google AIP: then it asks), and is each difference written down? REPORTED only, never turned into a Spectral rule.                                                                      | `tmp/reports/audit-<run>/api-style/`           |
 | `scripts/audit/owasp-asvs/SKILL.md`          | Which OWASP ASVS 5.0 level 1 and 2 requirements does the backend not meet, and which are met only on paper (a docs claim with no code behind it)? About 230 rows, four parts, one helper agent each; REPORTED only.                                                                                                | `tmp/reports/audit-<run>/owasp-asvs/`          |
 
-All of them take one argument — a module (`orders`), a path, or `--diff` for whatever the working
+All of them take one argument — a module (`notes`), a path, or `--diff` for whatever the working
 tree touched. The two compliance prompts, `ddd-drift` and the two `api-*` audits default an empty argument to the
 **whole repo** (for `api-*`, the whole contract) rather than the touched modules — a compliance gap, a DDD drift or
 a difference from an API standard is rarely introduced by the change that happens to surface it.
@@ -114,7 +114,7 @@ Each `api-*` report groups operations by cause; the rule is in each SKILL's Outp
 
 | Argument     | `<SCOPE>`                                                           |
 | ------------ | ------------------------------------------------------------------- |
-| a module     | the module name — `orders`                                          |
+| a module     | the module name — `notes`                                           |
 | a path       | slugged, `src/` dropped — `infrastructure-http`                     |
 | `--diff`     | the current branch name, slugged                                    |
 | `whole-repo` | `whole-repo` — a skill that runs it per module says so in its SKILL |

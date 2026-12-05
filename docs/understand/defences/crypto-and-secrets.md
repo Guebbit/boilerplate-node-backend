@@ -75,10 +75,9 @@ The asymmetry that matters: a value this server must **compare** is hashed; a va
 | Unkeyed hash of a guessable identifier | a dictionary run over a bare `sha256(email)` or a stored request fingerprint (a signup body carries the password); a dump is guessed at hash speed | Every such digest goes through `pseudonymise(purpose, value)`: HMAC-SHA256 under an HKDF subkey per purpose, so a dump without `NODE_PSEUDONYM_KEY` guesses nothing and one purpose's digest is never another's — `infrastructure/security/pseudonymise.ts`. Which purposes exist: [Pseudonymised identifiers](../security.md#pseudonymised-identifiers)                                                             |
 | Unencrypted at rest                    | no disk or field encryption; backups in plaintext                                                                                                  | Disk-level encryption is the host's. Field-level, the two rows above cover every secret and the PII named above; everything else in Mongo relies on transport (wire TLS) and disk encryption only. **Backups are not plaintext**: restic encrypts every snapshot client-side, and its password (`restic_password`) is a compose secret mounted in the `backup` container only ([Backups](../../operate/backups.md)). |
 
-**Files on disk are plaintext, on purpose.** A stored invoice or credit-note PDF
-(`NODE_DOCUMENT_STORE_PATH`) and a built data export (`NODE_ACCOUNT_EXPORT_STORE_PATH`) sit
+**Files on disk are plaintext, on purpose.** A built data export (`NODE_ACCOUNT_EXPORT_STORE_PATH`) sits
 unencrypted on the host's disk, like the Mongo data files: at-rest protection is the host's (disk encryption), not this
-code's. They are kept apart from what that would make worse: private (never under the public
+code's. It is kept apart from what that would make worse: private (never under the public
 directory), regenerable (the frozen rows in Mongo are the record, so they are not backed up), and
 reaped after a retention window.
 

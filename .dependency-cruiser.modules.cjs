@@ -25,7 +25,7 @@ module.exports = {
                 'Two modules importing each other, however many files and however many hops it ' +
                 'takes to close the loop. A sibling that has to reach back belongs on the domain ' +
                 'event bus instead (`kernel/events.ts`) — see `webhooks`, which reacts to ' +
-                "`orders`' and `payments`' events without importing either.",
+                "the other modules' events without importing any of them.",
             severity: 'error',
             scope: 'folder',
             from: { path: '^src/modules/[^/]+$' },

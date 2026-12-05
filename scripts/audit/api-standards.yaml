@@ -319,7 +319,6 @@ rules:
           [
               docs/understand/write-methods.md#patch-—-json-merge-patch,
               src/modules/*/services,
-              src/modules/products/services/translated-write.ts,
               src/modules/locales/services/translations.ts,
               src/modules/locales/services/entries.ts
           ]

@@ -125,7 +125,7 @@ Full detail: [Freshness and step-up](./account-sessions-step-up.md#step-up-for-a
 
 An account with a factor armed (`AuthContext.twoFactorArmed`, read fresh on every request) must have
 proved a code in the fresh session before the identity routes: changing the email, changing the
-password, and starting an account deletion. Checkout, payments, logout-everywhere, session
+password, and starting an account deletion. Logout-everywhere, session
 management and the data export stay password-only (ASVS 5.0 §7.5.1).
 
 Full detail: [Freshness and step-up](./account-sessions-step-up.md#step-up-for-an-account-with-a-second-factor).
@@ -162,8 +162,7 @@ walls may import it, so it needs no barrel of its own.
 :::
 
 `account`'s own barrel publishes nothing this page's flows produce either — `session/` stays
-entirely internal. The address book, and what checkout reads from it, belongs to
-`addresses`.
+entirely internal.
 
 ## The two shared tails
 

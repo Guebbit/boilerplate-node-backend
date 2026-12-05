@@ -28,7 +28,7 @@ Each entry says what the thing **is**, why it is not here, and what would change
 ### Performance budgets, soak runs and query-shape tests
 
 **What exists.** Load can be applied by hand: `npm run bench` (one URL) and
-`npm run bench browse|checkout` (the scripts in `tests/load/`). None of it runs in CI or
+`npm run bench browse` (the scripts in `tests/load/`). None of it runs in CI or
 asserts a budget; that is what the rest of this entry is about.
 
 **What it is.** Everything above asks "is the answer correct?". This family asks "is the answer
@@ -45,8 +45,8 @@ A related, cheaper cousin is **query-shape assertion**: not "how fast is this", 
 endpoint still use an index, and does it still issue one query rather than N+1?".
 
 **Why it is not here.** A budget is only meaningful against a workload, and this repository's
-workload is a demo shop with a few dozen seeded rows. A p95 measured against that says nothing about
-a fork's catalogue of two hundred thousand products, so any number committed here would be inherited
+workload is a demo with a few dozen seeded rows. A p95 measured against that says nothing about
+a fork's two hundred thousand rows, so any number committed here would be inherited
 as authoritative while being meaningless — worse than no number.
 
 The environment is the second problem. Load results are a property of the machine, the database

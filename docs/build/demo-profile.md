@@ -13,7 +13,7 @@ NODE_PORT=3101 npm run demo   # several run side by side; each owns its own data
 NODE_TEST_MONGO_URI=mongodb://127.0.0.1:27017 npm run demo   # a compose Mongo instead; persists
 ```
 
-One process, no Docker by default: `scenarios/run-server.ts` resolves a Mongo through `startEphemeralMongo()` — the same resolver the test suites use — points `NODE_DB_URI` at the `demo` database on it, force-disables Redis and RabbitMQ — a supported deployment shape that `/observability/health` reports as `disabled` rather than as an error — raises the rate limits to the test allowance, and calls `createApp().start()` exactly as any other profile's `src/serve.ts` would. Unset `NODE_TEST_MONGO_URI`, kill the process, and nothing survives it; set it, and the shop is still there on the next boot.
+One process, no Docker by default: `scenarios/run-server.ts` resolves a Mongo through `startEphemeralMongo()` — the same resolver the test suites use — points `NODE_DB_URI` at the `demo` database on it, force-disables Redis and RabbitMQ — a supported deployment shape that `/observability/health` reports as `disabled` rather than as an error — raises the rate limits to the test allowance, and calls `createApp().start()` exactly as any other profile's `src/serve.ts` would. Unset `NODE_TEST_MONGO_URI`, kill the process, and nothing survives it; set it, and the demo data is still there on the next boot.
 
 What it serves is not a hand-written dataset: each module's fixtures are seeded at boot ([How a scenario is built](#how-a-scenario-is-built)).
 
@@ -173,8 +173,7 @@ code the seeder never reads. Each password is `NODE_SEED_<NAME>_PASSWORD`.
 Their logins, roles and starting state (`unverified`, `twoFactor`, `pendingEmail`, `banned`,
 `secondUser`) are entries of `accounts` in `shared/scenarios/personas.yaml`.
 
-The banned persona is separate from `marcus`, whom the shop flow bans through the API so the audit
-trail records it. The persona exists so `blank` carries one too.
+The banned persona exists so `blank` carries one too.
 
 ## The staff accounts
 
@@ -206,7 +205,7 @@ reseed pays for; a restore is around 10 ms.
 
 The same `buildScenario` runs behind `npm run scenario:apply` against a real database, which boots
 the application in-process for exactly this reason. It skips a database that already holds
-data unless `--reset` is given: seeding on top of a shop that already has a past would give it a
+data unless `--reset` is given: seeding on top of a database that already has a past would give it a
 second one. A `running` note is the exception (it rebuilds), and `leases` rows and the note itself
 do not count as data. A database holding only a `done` note is skipped, never seeded: the note says a seed ran. What it does with each starting state is in the table below, and the seed note's rules follow it.
 
@@ -232,8 +231,8 @@ without the note proving the seeder started that database, or `--reset`. After p
 changes, run `npm run scenario:apply:reset`.
 
 `blank` is the second named scenario, beside `furnished` (see below) — harness
-infrastructure only (the access model, the named accounts, the fallback locale), no catalogue and no
-history to drive. It is for a behaviour e2e spec that CREATES what it then asserts on, rather than reading a furnished shop's own rows: `npm
+infrastructure only (the access model, the named accounts, the fallback locale), no demo rows and no
+history to drive. It is for a behaviour e2e spec that CREATES what it then asserts on, rather than reading the furnished demo's own rows: `npm
 run scenario:apply -- blank` seeds it against a real database exactly like `furnished` does, and
 `{ "scenario": "blank" }` on `POST /__test/restore` selects it here.
 
@@ -322,7 +321,7 @@ removed on exit.
 ## What it deliberately is not
 
 - **Not the full stack.** Cache and queue run `disabled`, so invalidation behaviour and the queue-backed email/PDF paths are not exercised. That is the live profile's job — the frontend's `test:e2e:live` against `compose:restart`, which its CI requires on every PR. [The live entry](#the-live-entry) is how it resets.
-- **Not persistent, by default.** A fresh world per process is what makes the default shape a test fixture — the compose stack's database is the other half of that story, in [Which database am I looking at?](run-locally.md#which-database-am-i-looking-at). Pointing `NODE_TEST_MONGO_URI` at a compose Mongo trades that for a shop that survives a restart — the same trade `scenario:apply` against the compose stack makes — at the cost of every instance sharing one `demo` database rather than each owning its own; do not run several this way at once. A deployed backend never mounts `/__test/*`: only the `scenarios/` entries do (`npm run demo`, `npm run e2e:live`). `scenario:apply --describe-to=<file>` writes the same JSON `GET /__test/scenario` serves, for the runs that reset by command.
+- **Not persistent, by default.** A fresh world per process is what makes the default shape a test fixture — the compose stack's database is the other half of that story, in [Which database am I looking at?](run-locally.md#which-database-am-i-looking-at). Pointing `NODE_TEST_MONGO_URI` at a compose Mongo trades that for demo data that survives a restart — the same trade `scenario:apply` against the compose stack makes — at the cost of every instance sharing one `demo` database rather than each owning its own; do not run several this way at once. A deployed backend never mounts `/__test/*`: only the `scenarios/` entries do (`npm run demo`, `npm run e2e:live`). `scenario:apply --describe-to=<file>` writes the same JSON `GET /__test/scenario` serves, for the runs that reset by command.
 - **Not a mock.** Nothing here imitates anything: same routes, same validators, same serializers, same visibility rules as production. When a demo-profile answer surprises you, believe it — that is the API.
 
 ## Timestamps of a seeded row

@@ -148,7 +148,7 @@ A check that needs ANOTHER slice's variable reads it through that slice's `readI
 (`mailConfig.readIn(environment)`), never through the raw variables: one variable, one parser. It
 answers `undefined` for a value its own slice refuses, and that slice reports the refusal.
 
-A **provider selector** (`NODE_PAYMENT_PROVIDER`, `NODE_ANTIBOT_PROVIDER`, …) is plain text in its
+A **provider selector** (`NODE_ANTIBOT_PROVIDER`, `NODE_ANALYTICS_PROVIDER`, …) is plain text in its
 slice, because the valid names live in a registry that imports the slice. A shape-less
 `…ProviderProbe` slice, next to the registry, runs the resolver once at boot instead.
 

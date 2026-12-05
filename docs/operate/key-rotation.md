@@ -67,8 +67,7 @@ Each of the three keys rotates the same way (`NODE_TOTP_ENCRYPTION_KEY` shown). 
    label), then lists the values no ring key opens (field and document id, never the value) and exits 1.
    Run it after every [restore](./backups-restoring.md) too (step 4e). Batched, and safe to repeat: a value already on
    the newest key is not touched, so a second run writes nothing. Each owning module declares its own walk
-   on its manifest (`reencrypt` in `module.ts`: address books, user phones, order and invoice
-   addresses and notes, order staff notes, TOTP secrets, webhook secrets); `scripts/ops/reencrypt.ts` runs every
+   on its manifest (`reencrypt` in `module.ts`: user phones, TOTP secrets, webhook secrets); `scripts/ops/reencrypt.ts` runs every
    enabled module's, so it names none. Not scheduled: a rotation is an event, not a cadence.
    Until it finishes, both entries must stay in the ring.
 3. Once `npm run tool -- reencrypt --dry-run` reports nothing on the old key's label, drop it from the ring and deploy

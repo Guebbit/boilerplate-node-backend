@@ -3,17 +3,17 @@ type: concept
 audience: [developer]
 ---
 
-# Contract fragmentation: the products example and current state
+# Contract fragmentation: the notes example and current state
 
-Part of [Contract Ownership & Fragmentation](./contract-fragmentation.md): a worked example (`products`) and where each bundle stands today.
+Part of [Contract Ownership & Fragmentation](./contract-fragmentation.md): a worked example (`notes`) and where each bundle stands today.
 
-## Practical example: the `products` module
+## Practical example: the `notes` module
 
-`products` owns everything about itself, its slice of the contract included:
+`notes` owns everything about itself, its slice of the contract included:
 
 ```
-src/modules/products/
-├── module.ts        name, mounts [{ basePath '/products', routes }], locales
+src/modules/notes/
+├── module.ts        name, mounts [{ basePath '/notes', routes }], locales
 ├── routes.ts        the express router
 ├── controllers/     request handling
 ├── services/        business rules
@@ -25,15 +25,15 @@ src/modules/products/
 ├── locales/         its own copy
 └── tests/           its own specs
 
-scenarios/products.ts its own seed data — outside src/, see Demo profile
+scenarios/notes.ts its own seed data — outside src/, see Demo profile
 ```
 
-Its `openapi.yaml` holds every operation under `/products`:
+Its `openapi.yaml` holds every operation under `/notes`:
 
 ```
-/products                /products/search      /products/facets
-/products/{id}           /products/{id}/restore
-/products/{id}/hard
+/notes                   /notes/search         /notes/{id}
+/notes/{id}/publish      /notes/{id}/archive   /notes/{id}/unarchive
+/notes/{id}/cover
 ```
 
 At which point the goal test the whole module architecture exists to satisfy finally includes the
@@ -78,9 +78,9 @@ section declares it beside its paths:
 
 ```yaml
 x-personal-data:
-    orders: # the property name in the export
+    notes: # the property name in the export
         required: false # optional, defaults to true
-        schema: { type: array, items: { $ref: '#/components/schemas/Order' } }
+        schema: { type: array, items: { $ref: '#/components/schemas/Note' } }
 ```
 
 `scripts/contracts/personal-data-assembly.ts` reads those off disk and adds one property per section
@@ -126,7 +126,7 @@ documents, and the client collections are generated whole.
 ### Which schemas stayed shared, and why
 
 A schema lives with the module that owns the thing it describes, and other modules `$ref` it by
-file (`../orders/openapi.yaml#/components/schemas/Order`). Only what has no single owner stays in
+file (`../users/openapi.yaml#/components/schemas/UserListItem`). Only what has no single owner stays in
 `shared/contracts/openapi.root.yaml`:
 
 | Kind                  | Examples                                                           | Why shared                                                                           |
@@ -137,8 +137,7 @@ file (`../orders/openapi.yaml#/components/schemas/Order`). Only what has no sing
 | Cross-domain requests | `RequiredIdempotencyKeyHeader`                                     | belongs to a middleware in `infrastructure`                                          |
 | The shell's own       | `HealthPing`, the `System` tag                                     | `GET /` belongs to no module, so neither does its answer                             |
 
-The root file is the authority for the exact set. Everything else is owned: `Product` and its tax
-fields by `products`, the order schemas by `orders`, `CartItem` by `cart`, the password fields by
+The root file is the authority for the exact set. Everything else is owned: `Note` by `notes`, the password fields by
 `account`, the abilities schemas by `access`.
 
 **A `$ref` between two modules follows `module.yaml` `dependsOn`.** Nothing checks it: deleting

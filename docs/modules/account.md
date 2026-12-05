@@ -66,8 +66,7 @@ less and less live purpose. `npm run job reap:inactive-accounts` (`docker/cronta
 in two independent steps:
 
 - **Minimise**, on by default (`NODE_INACTIVE_MINIMISE_DAYS`, 1095): runs the `personalData.minimise`
-  hooks — `addresses` deletes the book, `orders` starts each order's
-  PII clock. The login stays. Stamped `inactivityMinimisedAt`; an account that comes back and goes
+  hooks — a module holding personal data of its own registers one. The login stays. Stamped `inactivityMinimisedAt`; an account that comes back and goes
   quiet again is minimised again.
 - **Delete**, disabled by default (`NODE_INACTIVE_ACCOUNT_DAYS=0`): warns, then soft-, then
   hard-deletes, the hard delete running the same `personalData.erase` hooks every module declares.
@@ -192,8 +191,7 @@ the write is re-checked.
 ## What other modules add to the answer {#account-view-socket}
 
 The account answer is the one place a client learns about the person it is signed in as, and
-some of what it needs is another module's: today the purchase hold a buyer is under, from
-`orders`. A module declares `accountView(userId)` on its manifest
+some of what it needs is another module's: a module that knows something about the person says so. A module declares `accountView(userId)` on its manifest
 (`kernel/registry.ts`, beside `publicConfig`) and returns only the members its own
 `openapi.root.yaml` adds to `AccountView`; `account` collects every enabled module's answer in
 `onRegistered` (`session/account-view.ts`) and merges it into `GET /account`, the email-change
@@ -204,8 +202,7 @@ neither answers nor declares the members. It costs one read per module per answe
 
 `NODE_TERMS_VERSION` and `termsVersion()` belong here, with the consent record signup writes: the
 version is stored beside the date the Terms were accepted. `GET /config` prints it as `termsVersion`.
-`orders` also reads `termsVersion()`: an order placed at checkout
-freezes the version in force at placement.
+A module that freezes a record at creation (an order, in a shop) reads `termsVersion()` to stamp the version in force.
 
 ## Why it stays one module {#one-module}
 

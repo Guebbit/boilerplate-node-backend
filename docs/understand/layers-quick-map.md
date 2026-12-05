@@ -211,14 +211,11 @@ would only invite a guess at what going live needs. The tier is not part of the 
 may own a port of its own, in `providers/`**, when the thing behind it is its business rather than
 the application's.
 
-`payments/providers/` and `account/oauth/providers/` are the two in the tree. `payments/providers/`
-declares what a payment provider must do (a registry, errors, webhook-signature checking), ships no
-real one, and selects on `NODE_PAYMENT_PROVIDER` —
-so a project going live writes `stripe.ts` beside it and changes an env var, while the service, the <!-- doc-paths:ignore -->
-contract and the frontend hear nothing. `account/oauth/providers/` is the same shape one step
-further along: `github.ts` and `google.ts` are both real; the `fake` used in dev and tests is a
-[test double](../build/test-doubles.md), outside `src/`. Neither is
-`infrastructure` for the reason the table above gives: a substrate that knew what a charge or an
+`account/oauth/providers/` is the one in the tree. It declares what an identity provider must do
+(a registry, errors, the state cookie) and selects on the provider's `NODE_OAUTH_<NAME>_CLIENT_ID` pair:
+`github.ts` and `google.ts` are both real; the `fake` used in dev and tests is a
+[test double](../build/test-doubles.md), outside `src/`. It is not
+`infrastructure` for the reason the table above gives: a substrate that knew what an
 OAuth handshake was would be holding a business rule.
 
 Which tier a port belongs to is the same question as everything else on this page: `image-store`

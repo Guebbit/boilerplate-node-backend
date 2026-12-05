@@ -122,10 +122,10 @@ Read this first. The rest of the page uses these words precisely, and several of
 
 A mutant is **one small, deliberate edit to your source code**. Stryker makes it, runs the tests, and puts the code back. That is the whole idea.
 
-Take a real line from this codebase:
+Take a line like one in any repository's retry loop:
 
 ```ts
-// src/modules/cart/repository.ts
+// a repository's retry loop
 if (attemptsLeft <= 1 || !isDuplicateKey(error)) throw error;
 ```
 

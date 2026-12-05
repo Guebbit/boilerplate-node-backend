@@ -109,10 +109,10 @@ endpoints:
           - '[STATUS] == 200'
       alerts:
           - type: ntfy
-    # The real read path a shopper hits first, with no login.
-    - name: acme-products
+    # The real read path a visitor hits first, with no login.
+    - name: acme-config
       group: clients
-      url: https://app.acme.example/products?pageSize=1
+      url: https://app.acme.example/config
       interval: 5m
       conditions:
           - '[STATUS] == 200'
@@ -120,7 +120,7 @@ endpoints:
           - type: ntfy
 ```
 
-No login or cart check: that would need a shopper's password stored on the watcher, for a path
+No login check: that would need a user's password stored on the watcher, for a path
 the staging walk already covers.
 
 Run it:

@@ -27,7 +27,7 @@ is a lint rule.
 > `infrastructure` may not **reach** a module
 
 is a question about the whole graph, and it is the one that survives a refactor. Nobody adds
-`import '@modules/orders'` to an infrastructure file — they add a helper that already had it, and
+`import '@modules/notes'` to an infrastructure file — they add a helper that already had it, and
 the direct rule stays green while the tier stops being pure. `reachable: true` asks for the path
 rather than the edge:
 
@@ -50,9 +50,9 @@ uncaught. So one rule per module states the opposite, generated from which modul
 
 ```js
 {
-    name: 'domain-purity-orders',
-    from: { path: '^src/modules/orders/domain/' },
-    to: { pathNot: '^src/modules/orders/domain/|^src/types' }
+    name: 'domain-purity-notes',
+    from: { path: '^src/modules/notes/domain/' },
+    to: { pathNot: '^src/modules/notes/domain/|^src/types' }
 }
 ```
 
@@ -73,17 +73,11 @@ dependency-cruiser has no way to see them.
 Every module folder carries its own `module.yaml`, an allow-list of the siblings it may reach:
 
 ```yaml
-# src/modules/cart/module.yaml
-subdomain: core
+# src/modules/account/module.yaml
+subdomain: generic
 dependsOn:
-    - addresses # the checkout's delivery address
-    - delivery # shipping price, pure functions
-    - inventory # how much can be sold, read from the ledger
-    - orders # placeOrder — the one function every order is written through
-    - payments # listPaymentMethods, to validate the requested method
-    - products # prices and availability
-    - shop # the currency and the countries the shop ships to
-    - users # the buyer
+    - access # rolesOf/assignRole/assignDefaultRole
+    - users # the User document — the repo's one shared kernel
 ```
 
 `.dependency-cruiser.cjs` reads every `module.yaml` off disk and generates one `module-coupling-<name>`
@@ -142,9 +136,8 @@ property of the two modules together, not of either one alone.
 that DOES see it: `scope: 'folder'` aggregates every file into its `src/modules/<name>` folder
 first, then runs cycle detection over the folders — so two modules that reach each other through
 different files, several hops apart, still fail here even though no single file-level rule in
-`.dependency-cruiser.cjs` was ever broken. `account ↔ cart` was exactly this shape before the
-address book moved into its own module: `cart`'s checkout imported `account` for one function,
-`account`'s data export imported `cart` for another, and neither import broke a per-file rule on
+`.dependency-cruiser.cjs` was ever broken. A cycle such as `account ↔ users` has this shape: one module imports the other for one function,
+the other imports it back for a different one, and neither import breaks a per-file rule on
 its own.
 
 It runs as its own cruise over `src/modules` alone, not folded into the main config's `forbidden`
@@ -155,7 +148,7 @@ entirely rather than filtered after the fact.
 
 The fix for a real cycle is always the same: the sibling that has to reach back moves the read onto
 the domain event bus (`kernel/events.ts`) instead — see `webhooks`, which reacts to
-`orders`' and `payments`' events without importing either.
+the other modules' events without importing any of them.
 
 ## Three settings that decide whether the rules mean anything
 
@@ -170,7 +163,7 @@ editing the config.
 
 `tsPreCompilationDeps` is deliberately **off**, so the graph is the one that exists at runtime.
 Turned on it also carries `import type` edges, which TypeScript erases: it reported eight "cycles"
-across `cache.ts`, `queue.ts`, `dependency-health.ts` and the payments provider port, every one closed by a
+across `cache.ts`, `queue.ts`, `dependency-health.ts` and the OAuth provider port, every one closed by a
 type-only import. None can produce the boot-order failure the rule is for, and none can be fixed
 except by deleting a type import that is doing its job. Nothing is lost — a direct
 `import mongoose` from the domain layer, type-only or not, is already refused by

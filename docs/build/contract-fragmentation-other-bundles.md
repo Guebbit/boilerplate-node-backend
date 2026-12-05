@@ -60,7 +60,7 @@ internally. That file's header is the full argument. See also
 
 The `webhooks` section is the one section that is not complete on its own. Its file keeps the server
 and the headers schema every event shares; each event is declared by the module that fires it, in
-`src/modules/<module>/asyncapi.webhooks.yaml` (`delivery`, `orders`, `payments`, `returns`, `users`, `notes`).
+`src/modules/<module>/asyncapi.webhooks.yaml` (`users`, `notes`).
 `scripts/contracts/asyncapi-webhook-events.ts` lists the event names, and `asyncapi-section-fragments.ts` finds those files on disk and
 `withSectionFragments` folds them into the section before it joins the bundle: one call, in
 `asyncapi-bundles.ts`. The same collision refusal applies, so two modules claiming one event name
@@ -81,16 +81,12 @@ enum's own description is the one that shows.
 ```mermaid
 flowchart LR
     W["webhooks/asyncapi.yaml<br/>server + Id + WebhookHeaders"] --> S["webhooks section"]
-    D["delivery/asyncapi.webhooks.yaml"] --> S
-    O["orders/asyncapi.webhooks.yaml"] --> S
-    P["payments/asyncapi.webhooks.yaml"] --> S
-    R["returns/asyncapi.webhooks.yaml"] --> S
     U["users/asyncapi.webhooks.yaml"] --> S
     E["notes/asyncapi.webhooks.yaml"] --> S
     S --> B["asyncapi.yaml +<br/>asyncapi.public.yaml"]
 ```
 
-Why: removing `orders` removes its events from the contract with no hand edit, and removing `webhooks`
+Why: removing `users` removes its events from the contract with no hand edit, and removing `webhooks`
 leaves the fragments unmerged. The fragments are not documents (they ref the shared server), so
 `lint:asyncapi:modules` skips them and `lint:asyncapi` lints the merged result.
 
@@ -121,7 +117,7 @@ and modules add to (`Config`, `AccountView`):
 - **Union**: schema names the fragment declares under `components.schemas`. Each is added to the
   `oneOf`, and to the discriminator `mapping` under the value its `<propertyName>.enum` holds
   (`propertyName` is the union's own `discriminator.propertyName`). The fragment is staged into
-  redocly's tree, so its refs (`../notifications/openapi.yaml#/components/schemas/X`) resolve like any
+  redocly's tree, so its refs (`../users/openapi.yaml#/components/schemas/X`) resolve like any
   module's and a ref that answers nothing fails the bundle; a schema name the bundle already holds is
   a collision and fails.
 - **Object**: the owner declares `x-properties-from: <its own name>`; each named schema in the fragment
@@ -142,7 +138,7 @@ tool beside the bundler's existing `x-` steps. One mechanism for both formats wo
 
 ### The analytics names — owned by the module, published to no one
 
-`ORDER_CREATED` is a fact about orders and `CART_ITEM_ADDED` one about the cart, so each
+`USER_SIGNED_UP` is a fact about accounts and `NOTE_PUBLISHED` one about notes, so each
 module owns its names as **ordinary TypeScript**, in `src/modules/<name>/analytics.ts`, exported as a
 normal `as const` its own controllers import and augmenting the analytics port's `AnalyticsEventMap`
 exactly as `audit.ts` augments `AuditActionMap`. `src/infrastructure/` stays free of domain names.
@@ -150,7 +146,7 @@ exactly as `audit.ts` augments `AuditActionMap`. `src/infrastructure/` stays fre
 Nothing is published across the repos: the paired frontend sends only its own browser events, straight to Umami, and lists them in its `boilerplate-vue-frontend/docs/operate/umami.md`;
 it sends none of the backend's names. Every backend name in the shared Umami website is written in exactly one
 place — a module's `analytics.ts`. A single catalogue shared by both sides would say which names
-EXIST and never which side EMITS them, which is how one add-to-cart once counted twice.
+EXIST and never which side EMITS them, which is how one event once counted twice.
 
 The sweep that holds it: `tests/cross-cutting/analytics-events.test.ts` reads every
 `src/modules/<name>/analytics.ts` off disk and rejects two modules claiming one constant name or one
@@ -193,7 +189,7 @@ property of that configuration rather than of the package.
   declared response;
 - **values come from `scenarios/subjects.ts` and `scenarios/values/<module>.ts`** — the first
   holds the credentials, each of the others the example ids its module knows, so `GET
-/products/{id}` asks for a product the database actually holds and `POST /account/login` sends
+/notes/{id}` asks for a note the database actually holds and `POST /account/login` sends
   credentials that work. A deleted module's file leaves with it; the bundler scans the folder.
   That is the difference between a collection you can click and one you have to fix first. Only
   ids and credentials, though: those files cannot import a module's own fixtures without
@@ -223,14 +219,10 @@ silently comes out short.
 
 Each probe is a question a contract cannot ask. A few examples:
 
-| Module     | Probes                                                                                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `account`  | log in as the non-admin · 401 from a bogus token · 409 from a duplicate signup · the rate limiter (send repeatedly)                                                                         |
-| `products` | 422 from a body that breaks two constraints · the same product under `Accept-Language: it` · every optional filter at once · the soft-deleted product · the inactive one · the off-sale one |
-| `cart`     | checkout with an empty cart · adding a product that does not exist · a quantity the schema forbids                                                                                          |
-| `orders`   | the owner asking for their own soft-deleted order                                                                                                                                           |
-| `wishlist` | saving a product the storefront will not show · moving or unsaving one that was never saved · an id no ObjectId can be built from                                                           |
-| `notes`    | reading a published note that does not exist · editing one with a malformed id                                                                                                              |
+| Module    | Probes                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------- |
+| `account` | log in as the non-admin · 401 from a bogus token · 409 from a duplicate signup · the rate limiter (send repeatedly) |
+| `notes`   | reading a published note that does not exist · editing one with a malformed id                                      |
 
 A probe refers to seed records as `{{seedUserEmail}}` rather than pasting an id — the
 tokens are filled in `scripts/contracts/client-collections-bundle.ts` from the seed ids (a credential is _named_ once, in `scenarios/subjects.ts`), so

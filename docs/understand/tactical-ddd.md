@@ -100,7 +100,7 @@ re-implementing the rules — a status dropdown listing every enum value, a canc
 `pending` or `paid`, a pay form testing for `pending`. Three copies of server rules, in a separately
 deployed codebase, with nothing able to notice when they drift.
 
-A record with a lifecycle `status`, or with doors a client offers as controls (`Product`: update,
+A record with a lifecycle `status`, or with doors a client offers as controls (`User`: update,
 delete, restore, hard delete), therefore lists `actions` in `required`, on every read and write,
 list rows included; a read-only projection or a line of its parent is the exception, and
 `tests/cross-cutting/api-standards.test.ts` names each one with its reason. A presenter maps what
@@ -111,7 +111,7 @@ AIP-216 names one verb per move; Shopify and Stripe describe the graph in prose 
 client reads `actions`, and each verb endpoint's description names the statuses it may start from
 in one line, which the endpoint's 409 test pins.
 
-So the server sends the answer. `Order.actions` and `PaymentActions` are computed per REQUEST, not
+So the server sends the answer. `Note.actions` and `User.actions` are computed per REQUEST, not
 stored. `notes` is the minimal worked case: `Note.actions` is flags `{ publish, archive, unarchive, update, delete }` (one door per lifecycle event, like `User.actions`),
 the events from the domain's table and the two keys asked of the kernel per row (`permitsOnRows`), so
 the own-rows condition in `authorization.yaml` stays its only encoding. `User.actions` is the
@@ -122,65 +122,36 @@ own state, and only mapped by the presenter ([users](../modules/users.md#actions
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 40}}}%%
 flowchart LR
-    REQ["GET /orders, GET /orders/{id}<br/><i>caller: customer | admin</i>"] --> L["domain/lifecycle.ts<br/>orderActionsFor(status, actor)"]
-    L --> C["services/actions.ts<br/>the caller half: keys, buyer"]
-    C --> A["actions: { cancel, pay, delete, hardDelete, restore, … }"]
-    REQ2["GET /orders/{id}/payments"] --> PA["actions: { pay, refund }"]
-    REQ3["GET /notes/{id}, a scaffolded module's GET /x/{id}"] --> E["domain/ rule + services/actions.ts"]
-    E --> EA["actions: { publish, archive, unarchive, update, delete }<br/><i>scaffolded: { update, delete }</i>"]
+    REQ["GET /notes, GET /notes/{id}<br/><i>caller: owner | staff</i>"] --> L["domain/lifecycle.ts<br/>noteActionsFor(status)"]
+    L --> C["services/actions.ts<br/>the caller half: keys, ownership"]
+    C --> A["actions: { publish, archive, unarchive, update, delete }"]
+    REQ2["GET /users/{id}"] --> UA["actions: { restore, activate, deactivate, … }"]
+    REQ3["a scaffolded module's GET /x/{id}"] --> E["domain/ rule + services/actions.ts"]
+    E --> EA["actions: { update, delete }"]
     A --> UI["client renders controls"]
-    PA --> UI
+    UA --> UI
     EA --> UI
 
     classDef pure fill:#dcfce7,stroke:#16a34a,color:#111827;
     class L pure;
 ```
 
-**Why per caller.** The answer depends on the role: a customer may cancel a paid order, an operator
-may also advance it, and nobody may mark it paid by hand. A stored field could not say that. The
-response cache keys on the user, so an operator's answer is never served to a customer.
+**Why per caller.** The answer depends on the role: an owner may publish a draft of their own, a
+caller who only reads may not, and nobody may write `published` by hand. A stored field could not
+say that. The response cache keys on the user, so one caller's answer is never served to another.
 
-**Why the split across two modules.** Each answers for what it owns. `orders` says which status
-moves are open and whether the order still awaits payment; `payments` says whether money can come
-back. Neither guesses at the other's half, and no new dependency edge is created — which matters,
-because `payments` already depends on `orders` and the reverse would be a cycle
-`dependency-cruiser` rejects at lint time, in `npm run check`.
+**Why there is no `published` move.** No request may write it; it follows the `publish` door.
+`publish` says "this door may be offered", and no flag says "you may write the status `published`".
 
-**Why `pay` appears on both.** They answer different questions. `Order.actions.pay` is "this order
-still awaits payment", which is what decides whether to offer a card form on an order with no
-payment record yet. `PaymentActions.pay` is "this specific intent can be confirmed", which already
-folds the order's status in — so once a payment exists, its own answer is the one that counts, and
-the panel flips the instant a charge lands rather than waiting for the order to be re-read.
-
-**Why there is no `paid` move.** No request may make it; it follows a confirmed charge. `pay` says
-"the card form may be offered", and no flag says "you may write the status `paid`".
-
-**Two halves.** The state half ("can this order do X in its status") is a pure predicate in
-`domain/` that the write path's guard asks too, so the flag and the refusal cannot disagree
-(`softDeletable`, `hardDeletable`, `canWithdraw`). The caller half (keys, ownership) is combined in
-`services/actions.ts`, one pure function per order, so a list can ask it once per row after ONE
+**Two halves.** The state half ("can this note do X in its status") is a pure predicate in
+`domain/` (`canApply` in `notes/domain/lifecycle.ts`) that the write path's guard asks too, so the
+flag and the refusal cannot disagree. The caller half (keys, ownership) is combined in
+`services/actions.ts`, one pure function per note, so a list can ask it once per row after ONE
 `$in` read for the page.
 
-**One function, three doors.** `domain/lifecycle.ts`'s `isPayable(status)` is the single answer to
-"can this order still be paid" — `pending` only, the one status with a `system` edge into `paid`.
-Every door that moves money asks it instead of comparing a status literal:
-
-```mermaid
-flowchart LR
-    I["payments: createIntent<br/>(card)"] --> P["orders.isPayable(status)"]
-    O["payments: recordOfflinePayment<br/>(cash, transfer)"] --> P
-    V["payments: getForOrder's<br/>PaymentActions.pay"] --> P
-    P -- true --> ALLOW["door opens"]
-    P -- false --> REFUSE["409 PAYMENT_ORDER_NOT_PAYABLE<br/>or actions.pay: false"]
-```
-
-The offline door's one exception is a late transfer on a canceled order. The order cannot see it, so
-it is `payments/domain`'s `isLateTransfer`, asked by the door and by
-`PaymentActions.recordLateTransfer`. This is the same two-halves rule, and the door keeps its flag.
-
-A settlement arriving twice (a webhook retry) finds the order no longer `pending`, so the
+A transition arriving twice (a retry) finds the note no longer in the status it starts from, so the
 conditional write matches nothing: no table says "staying put is allowed", and no door treats it
-as a second offer to pay.
+as a second offer to publish.
 
 The client's side of the bargain is to decide nothing. A control is enabled when the server says so
 and disabled otherwise, which is what makes a rule change on the API move the interface without the
@@ -190,7 +161,7 @@ Every door a client offers as a control has its flag, including the destructive 
 delete, a replay). A refusal described only in the operation's prose leaves the client to copy the
 rule.
 
-A refusal about the caller's account, not the resource (a purchase hold, the open-order limit),
+A refusal about the caller's account, not the resource (a rate limit, say),
 needs no flag: the control stays enabled, the door refuses, and the client renders the refusal's
 `details`. The account's own record may show the state as a banner; it never disables the control.
 
@@ -232,16 +203,16 @@ blank price. So every construction point funnels through one private `asMoney`, 
 
 ### Why it lives in `src/domain-primitives/`
 
-Money arithmetic is not one module's business: `orders`, `payments`, `returns`, `invoicing`,
-`cart` and `stats`, among others, all add, scale or convert amounts. A type that many modules need
+Money arithmetic is not one module's business: any module that prices things adds, scales
+or converts amounts. A type that many modules need
 has no single owner, so it sits in its own tier, `src/domain-primitives/`.
 
 ### Currency is an argument, not part of the type
 
 A currency's minor unit is not always a hundredth (JPY has none, KWD has three), so
 `toMinorUnits(value, currency)` and `toDecimalString(amount, currency)` take the code they convert
-for, and `orderTotal` takes the order's own `currency`. The `Money` brand itself carries no
-currency, so `addMoney` cannot refuse a mismatch: the shop is single-currency per deployment
+for, and a total takes its own `currency`. The `Money` brand itself carries no
+currency, so `addMoney` cannot refuse a mismatch: a deployment is single-currency
 
 Full detail: [3. Money](./tactical-ddd-money.md).
 

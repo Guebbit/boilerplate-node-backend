@@ -196,7 +196,7 @@ rsync -a --exclude node_modules --exclude .git ./ "$SB"/
 cp -al node_modules "$SB"/node_modules            # same filesystem, or copy it
 cd "$SB"
 
-rm -rf src/modules/{products,cart,orders}
+rm -rf src/modules/{access,account,users}
 # drop the imports, array entries and ModuleName members from src/modules.ts
 npx tsc --noEmit                                  # THE assertion: 0 errors in scripts/db/**, and none
                                                   # in src/** from a module that did not DECLARE
@@ -209,7 +209,7 @@ npm test                                          # everything else: a report, n
 ```
 
 Pick domains that are **depended upon**, not leaves — deleting a leaf proves very little. The three
-above are the interesting set because `cart → products`, `cart → orders` and `orders → products` are
+above are the interesting set because `account → users`, `account → access` and `users → access` are
 all declared edges.
 
 ### What it finds

@@ -203,7 +203,7 @@ components:
 
                 Deliberately not part of `status`: these are destinations this service writes to,
                 and losing one costs visibility rather than capability. An unreachable Loki does not
-                make a checkout fail, so it must not colour the dot a dashboard shows for "can this
+                make a sign-in fail, so it must not colour the dot a dashboard shows for "can this
                 instance serve traffic".
             properties:
                 loki: { type: boolean }

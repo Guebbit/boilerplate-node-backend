@@ -11,7 +11,7 @@ How a delivery is made and retried, how a webhook is switched on, off and auto-o
 
 ```mermaid
 flowchart LR
-    SVC["orders / payments<br/>domain event"] --> PUB["webhooks<br/>subscriber"]
+    SVC["notes / users<br/>domain event"] --> PUB["webhooks<br/>subscriber"]
     PUB --> MATCH{"matching<br/>subscriptions?"}
     MATCH -->|none| DROP["nothing"]
     MATCH -->|n| Q["worker.webhook.deliver<br/>one message per subscription"]
@@ -33,7 +33,7 @@ relay is at-least-once, so the subscriber can see one event twice. It keeps the 
 the delivery's `eventId`, and a unique `(subscriptionId, eventId)` index makes the second arrival a
 no-op. A failed fan-out throws, so the relay retries it; subscriptions that already have their row
 are skipped. The row also keeps the outbox row's aggregate as its `subjectId`: the record the event is
-ordered by (the note, the user, or the order for an order, payment, return or shipment event). Every event announced inside a transaction travels this way (`GET /webhooks/events` lists the events a deployment emits). `user.erased` and `user.updated` ride the transaction of the write they announce the same way.
+ordered by (the note or the user). Every event announced inside a transaction travels this way (`GET /webhooks/events` lists the events a deployment emits). `user.erased` and `user.updated` ride the transaction of the write they announce the same way.
 
 The queued message itself carries only `{ deliveryId }` — a Claim Check, not a copy of the
 delivery. The row is the payload's only source of truth once the consumer claims it, which is what
@@ -125,7 +125,7 @@ stops signing and is pruned on the next add or remove. A secret is a line of the
 with its new tag; the removal answers 204, and the ring is one read of the subscription away.
 
 **The body is the Standard Webhooks envelope too.** `{ type, timestamp, data }` — `type` is the
-event name (`order.created`, `payment.failed`, …), `timestamp` is when the event occurred (fixed
+event name (`note.published`, `user.erased`, …), `timestamp` is when the event occurred (fixed
 across every retry of one delivery, unlike `webhook-timestamp`, which is stamped fresh on each
 attempt), and `data` is the per-event payload its module's `asyncapi.webhooks.yaml` documents. Built once, in
 `services/attempt.ts`, from the delivery row's own `eventType`/`createdAt`/`payload` — the id
@@ -189,9 +189,9 @@ personal must not enter it.
 
 ::: tip What deleting this module actually costs
 Every ingredient it is built from — the domain-event bus, the queue, the cron container, the public
-AsyncAPI bundle — is still there and still used by whatever remains. `orders` and `payments` lose
+AsyncAPI bundle — is still there and still used by whatever remains. `notes` and `users` lose
 nothing: they never knew this module existed, and deleting them along with it needs no separate
-step here either — `orders`'/`payments`' `publicEvents` declarations and their
+step here either — their `publicEvents` declarations and their
 `asyncapi.webhooks.yaml` fragments go with their own folders, and delete this one and the fragments
 stay unmerged. Nothing is left to prune by hand.
 :::

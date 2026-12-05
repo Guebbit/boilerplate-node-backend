@@ -69,7 +69,7 @@ src/modules/<name>/
     services/                      instead of service.ts, once one file stops being readable
     repository.ts · model.ts       if it owns a collection
     domain/                        if it has rules worth proving without a database
-    providers/                     if it owns an outbound port — see payments/
+    providers/                     if it owns an outbound port — see account/oauth/
     index.ts                       always — the convenience barrel, see strategic-ddd.md §5
     locales/{en,it,es}.json        if it produces user-facing text
     audit.ts · metrics.ts          if it records actions or numbers
@@ -91,10 +91,10 @@ owns; [Contract Ownership & Fragmentation](contract-fragmentation.md) is what re
 
 ::: tip The module to copy is `notes`
 Start from `src/modules/notes` ([the module template](../understand/modules.md#the-module-template)), not from
-a shop module. It is `tier:core` (every tier carries it; delete it by hand once you have your own module), and it depends on no module and sends no mail. It is also the anchor of the core tests, so it SHOULD stay standalone and keep its shape. It carries a public route above a gate, guarded writes with an own-rows rule and a staff one, a
+a module with dependencies. It is `tier:core` (every tier carries it; delete it by hand once you have your own module), and it depends on no module and sends no mail. It is also the anchor of the core tests, so it SHOULD stay standalone and keep its shape. It carries a public route above a gate, guarded writes with an own-rows rule and a staff one, a
 status lifecycle, a rate-limit budget, locales, a personal-data section with an
 export and an erasure, an audit vocabulary and a contract slice, and it shows each optional
-capability in its own files, and [its page](../modules/notes.md) says what it does. A copy of a shop module starts life with a dependency on the shop that the
+capability in its own files, and [its page](../modules/notes.md) says what it does. A copy of a module that depends on others starts life with dependencies the
 core may not have.
 :::
 
@@ -119,22 +119,21 @@ See `sweep:webhook-retries` (`src/modules/webhooks/jobs.ts`) for the pattern.
 The manifest is the whole contract between the domain and the application:
 
 ```ts
-// src/modules/tasks/module.ts (abridged)
+// src/modules/notes/module.ts (abridged)
 import path from 'node:path';
 import type { AppModule } from '@kernel/registry';
 import { router } from './routes';
 
 /**
- * Contact requests: anyone may file one, admins read and triage them. Records an email address
- * rather than referencing a user, since the form is open to people with no account. A leaf in
- * both directions.
+ * A small note with an owner and a draft, published, archived life. A leaf in both directions:
+ * it depends on no module, and no module depends on it.
  */
 export default {
-    name: 'tasks',
-    mounts: [{ basePath: '/tasks', routes: router }],
+    name: 'notes',
+    mounts: [{ basePath: '/notes', routes: router }],
     // REQUIRED, not optional — a module cannot compile without answering this. 'none' is the
     // explicit, reviewed answer for a module with nothing personal to export.
-    personalData: [{ section: 'tasks', collect: (subject) => findOwnTasksForExport(subject) }],
+    personalData: [{ section: 'notes', collect: collectPersonalData, erase: eraseForUser }],
     locales: path.join(__dirname, 'locales')
 } satisfies AppModule;
 ```
@@ -155,11 +154,11 @@ module with none is skipped rather than reported.
 
 ```ts
 // src/modules.ts
-import tasks from './modules/tasks/module';
+import notes from './modules/notes/module';
 
-export const enabledModules: AppModule[] = [account, auditLogs, cart /* … */, tasks];
+export const enabledModules: AppModule[] = [access, account, auditLogs /* … */, notes];
 
-export type ModuleName = 'account' | 'audit-logs' | 'cart' /* … */ | 'tasks';
+export type ModuleName = 'access' | 'account' | 'audit-logs' /* … */ | 'notes';
 ```
 
 The third edit is the `ModuleName` member: a table keyed on `ModuleName` (`scenarios/module-fixtures.ts`)
@@ -231,7 +230,7 @@ to a page under [Tools](../understand/tool-map.md) or [Theory](../understand/sta
 Then fill in the descriptor the page is listed from — no other registration:
 
 - `summary` and the `tier:` tag in `module.yaml` put the module in the index and the `/modules/` sidebar,
-  under Core or Demo shop
+  under its tier
 
 If the domain carries a file shape no other module has, give it a row in
 [`docs/reference/src-modules.md`](../reference/src-modules.md) so the vocabulary stays written
@@ -257,7 +256,7 @@ npm run complete
 
 ### What it actually cost
 
-`wishlist`, measured at its addition, with the section-order entries and docs registrations since
+A module, measured at its addition, with the section-order entries and docs registrations since
 made optional or automatic:
 
 |                                                  |                                                            |

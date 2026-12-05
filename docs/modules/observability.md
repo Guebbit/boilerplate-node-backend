@@ -128,8 +128,7 @@ flowchart LR
 
 ## What other modules add to the overview {#overview-figures}
 
-The overview's counters are read by name off the shared registry. Its totals (accounts, products
-low on stock) are not counters: a module that has one declares it in its manifest, `AppModule.figures`,
+The overview's counters are read by name off the shared registry. Its totals (accounts, say) are not counters: a module that has one declares it in its manifest, `AppModule.figures`,
 and this module's `onRegistered` collects them once every module is known. It imports none of them.
 
 | Rule            | What it means                                                                                                                                                                                    |
@@ -140,8 +139,7 @@ and this module's `onRegistered` collects them once every module is known. It im
 | Nobody plugs in | `figures` is left out of the answer, never `[]`, and the page draws no card.                                                                                                                     |
 | Permission      | The route's own, `read:ObservabilitySnapshot`. A total names no row, id or person, so it needs nothing more.                                                                                     |
 
-The figures a build has today: `users.total` (accounts not soft-deleted), and, where `inventory` is
-deployed, `inventory.lowStock` and `inventory.unitsReserved`. Each is counted by its own module, so
+The figures a build has today: `users.total` (accounts not soft-deleted). Each is counted by its own module, so
 the page names none of them: the frontend labels a key through `figure.<key>` in the owning
 module's locale, and shows an unlabelled key as it is.
 

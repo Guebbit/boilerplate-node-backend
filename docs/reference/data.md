@@ -30,13 +30,13 @@ flowchart LR
     Sync --> Mongo[("MongoDB")]
     Seeds["scenarios/*.ts<br/><i>factories</i>"] --> Index["scenarios/apply.ts<br/><i>the seeder</i>"]
     Index --> Mongo
-    Mongo --> Shop["tests/integration/scenarios/shop.test.ts<br/><i>subjects + conformance</i>"]
+    Mongo --> Furnished["tests/integration/scenarios/furnished.test.ts<br/><i>subjects + conformance</i>"]
 
     classDef schema fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef data fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef store fill:#dcfce7,stroke:#16a34a,color:#111827;
     class Models,Sync schema;
-    class Seeds,Index,Shop data;
+    class Seeds,Index,Furnished data;
     class Mongo store;
 ```
 
@@ -223,11 +223,11 @@ answer is `migrate-mongo`, not a bespoke ledger.
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `scenarios/index.ts`                       | The registry: `SCENARIOS` names every whole-database state this repo knows how to seed (`furnished`, `blank`), and `moduleFixtures` tables every module's fixture — the rows the app starts with, before anybody uses it. `buildScenario` seeds a named scenario.                             | [Modules](./src-modules.md) · [Demo profile](../build/demo-profile.md)   |
 | `scenarios/apply.ts`                       | The seeder that `npm run scenario:apply` runs. Boots the application in-process and calls `buildScenario`: the rows are seeded from `moduleFixtures`. A module absent from the table seeds nothing. Refuses a database that already holds anything unless `--reset` empties it first.         | [Demo profile](../build/demo-profile.md)                                 |
-| `scenarios/blank.ts`                       | The `blank` scenario: harness infrastructure only — the access model, the named accounts, and the fallback locale a product a spec creates still needs active. No catalogue, no orders, no carts.                                                                                             | [Demo profile](../build/demo-profile.md)                                 |
+| `scenarios/blank.ts`                       | The `blank` scenario: harness infrastructure only — the access model, the named accounts, and the fallback locale an entity a spec creates still needs active. No notes, no demo rows.                                                                                                        | [Demo profile](../build/demo-profile.md)                                 |
 | `scenarios/support/demo.ts`                | The demo profile's control surface — `POST /__test/restore`, `GET /__test/scenario`, the clock, the job lever and `GET /__test/emails` — and the build-once-replay restore behind it. Handed to `createApp` as its `extension` by `scenarios/run-server.ts`; nothing under `src/` imports it. | —                                                                        |
 | `scenarios/support/database-snapshot.ts`   | The restore machinery: empty every collection (never drop), capture the whole database in memory, write a copy back. Used by `./demo` and by `scenarios/apply.ts --reset`.                                                                                                                    | —                                                                        |
 | `scenarios/support/development-doubles.ts` | What a `NODE_ENV=development` process loads at boot (through `src/app/development-doubles.ts`; `demo` and `scenario:apply` import it): reads `.env`, defaults three variables, registers the doubles. See [Test doubles](../build/test-doubles.md).                                           | —                                                                        |
-| `scenarios/support/doubles/`               | The doubles themselves — the fake payment provider, the OAuth `fake`, the mail `log` and `outbox` transports, the webhook sink's SSRF exemption — and `register.ts`, the one list of them. None is in `src/`, so none is in the production image.                                             | —                                                                        |
+| `scenarios/support/doubles/`               | The doubles themselves — the OAuth `fake`, the mail `log` and `outbox` transports, the webhook sink's SSRF exemption — and `register.ts`, the one list of them. None is in `src/`, so none is in the production image.                                                                        | —                                                                        |
 | `scenarios/subjects.ts`                    | The named ids and credentials a consumer that cannot import module code still needs to point at a specific seeded row — a generated API client collection, and `GET /__test/scenario`'s `subjects`.                                                                                           | [Contract Ownership & Fragmentation](../build/contract-fragmentation.md) |
 
 The records themselves are not in this table — each module's slice lives in `scenarios/<name>.ts`,

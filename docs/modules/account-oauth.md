@@ -22,7 +22,7 @@ registered, and a mismatch fails the exchange, not the redirect.
 
 ## The port, and why several may be live at once
 
-Same seam as `payments`' provider port, with one deliberate
+A provider port, with one deliberate
 difference: a deployment can offer Google **and** GitHub together, so there is no single
 `NODE_*_PROVIDER` switch to pick a winner.
 
@@ -51,7 +51,7 @@ provider is configured when its `NODE_OAUTH_<NAME>_CLIENT_ID` / `_CLIENT_SECRET`
 the environment the process was started with (or a test override), and the registry holds no copy
 of its own to go stale. An unconfigured provider resolves `undefined`
 and the route answers 404 — the same "loud, never silently wrong" stance an unset
-`NODE_PAYMENT_PROVIDER` gets.
+`NODE_ANTIBOT_PROVIDER` gets.
 
 `fake` is the development doubles' stand-in (a [test double](../build/test-doubles.md), not in `src/`): no network call and no consent screen, so a Cypress spec
 clicking "Continue with Google" never leaves this app. It still round-trips the real `state` cookie,
@@ -206,4 +206,3 @@ they were told about.
 - [Two-factor authentication](./account-two-factor.md) — the second factor this path also owes
 - [`users`](./users.md) — `oauthAccounts` and the unique index behind it
 - [Web attack defences](../understand/defences/authentication.md#federated-login) — the same subsystem as attack rows
-- `payments` provider port — the port this one is shaped after
