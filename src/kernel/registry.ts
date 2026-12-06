@@ -212,6 +212,36 @@ export interface PublicEventTarget {
 }
 
 /**
+ * One address a sitemap lists: a page of the paired frontend, under the language segment.
+ */
+export interface SitemapEntry {
+    /** The page's path under `/<locale>/`; `''` is the home page. */
+    path: string;
+    /** When the page's content last changed, when that is known. */
+    lastmod?: Date;
+}
+
+/**
+ * A module's declaration of the pages it adds to the sitemap, in runs the sitemap sizes itself.
+ *
+ * `sitemap` may not import the modules whose pages it lists (the wall {@link ImageTarget} and
+ * {@link TranslatableTarget} are built around), so a module registers this instead, keyed under
+ * `sitemapSources` on its manifest by a name of 1 to 32 lowercase letters (`products`), and `sitemap`
+ * builds its files from every one it collects through {@link resolveSitemapSources}.
+ */
+export interface SitemapSource {
+    /** How many pages the source lists right now; the sitemap sizes its files from it. */
+    count: () => Promise<number>;
+    /**
+     * One run of the source, in a stable order.
+     *
+     * @param page - 1-based run number
+     * @param size - how many pages a run holds
+     */
+    page: (page: number, size: number) => Promise<SitemapEntry[]>;
+}
+
+/**
  * Who a data-subject export or erasure is about. `email` because one module (`tasks`: a contact
  * message can predate the account) also matches its rows by address, not only by id.
  */
@@ -468,6 +498,13 @@ export interface AppModule {
     publicEvents?: Readonly<Record<string, PublicEventTarget>>;
 
     /**
+     * This module's {@link SitemapSource}s, keyed by the source name the sitemap's files carry
+     * (`/sitemap/<source>-<page>.xml`): 1 to 32 lowercase letters only. Most modules have none; a module
+     * with public pages a search engine should find registers one entry per kind of page.
+     */
+    sitemapSources?: Readonly<Record<string, SitemapSource>>;
+
+    /**
      * What this module adds to `GET /config`, the answer a client reads before it has a session.
      * `app/config-routes.ts` merges every module's answer with the kernel's own (`supportEmail`),
      * so the route names no module. The members must be the ones this module's own
@@ -712,6 +749,39 @@ export const resolvePublicEvents = (
     uniqueEntries(
         appModules.flatMap((appModule) => Object.entries(appModule.publicEvents ?? {})),
         'public event domain name'
+    );
+
+/**
+ * Every registered module's {@link SitemapSource}s, flattened into one lookup keyed by source name.
+ *
+ * Built from the passed-in list for the same reason {@link resolvePublicEvents} is: this file must
+ * stay free of any `src/modules/*` import, so `sitemap/module.ts`'s own `onRegistered` hook can
+ * depend on `kernel/registry` without a cycle.
+ *
+ * @param appModules - the enabled module list
+ * @throws {Error} when two modules declare the same source, or a name is not 1 to 32 lowercase letters
+ * (it is a route parameter, so a hyphen or a digit would make the address ambiguous)
+ */
+export const resolveSitemapSources = (
+    appModules: readonly AppModule[]
+    /**
+     * `| undefined` stated explicitly: `noUncheckedIndexedAccess` is off project-wide, so without
+     * this a lookup by an unregistered source name would type-check as always present.
+     */
+): Readonly<Record<string, SitemapSource | undefined>> =>
+    uniqueEntries(
+        appModules.flatMap((appModule) =>
+            Object.entries(appModule.sitemapSources ?? {}).map(
+                ([name, source]): [string, SitemapSource] => {
+                    if (!/^[a-z]{1,32}$/.test(name))
+                        throw new Error(
+                            `Module "${appModule.name}" declares the sitemap source "${name}": a name is 1 to 32 lowercase letters.`
+                        );
+                    return [name, source];
+                }
+            )
+        ),
+        'sitemap source'
     );
 
 /**

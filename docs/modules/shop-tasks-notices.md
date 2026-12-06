@@ -90,8 +90,8 @@ link opens the list on `proofOfSending=true`. A goodwill return (`other`) has no
 it never shows in either row, and one with a proof on file goes silent. The old row counts only returns
 with no proof, so no return is counted twice.
 
-Each row carries `params.work`: the filtered list path, from the `staffPages:` block of
-`shared/rules/frontend-links.yaml` (`SUMMARY_PAGES`). The bell opens it as it is, and the digest mail
+Each row carries `params.work`: the filtered list path, from the `staffPages:` rows of
+`shared/rules/frontend-links.yaml` (`SUMMARY_PAGES`), declared in this module's own `frontend-links.yaml`. The bell opens it as it is, and the digest mail
 links the same entry, so the two cannot drift. Some rows open a list slightly wider than the count
 (`unshipped` lists every age, not only the late ones). Its link,
 `fulfillmentStatus=awaiting_shipment`, otherwise opens exactly the counted set: a list hides

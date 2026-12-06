@@ -188,7 +188,7 @@ Two reads. `GET /audit`, behind `read:AuditLog`, is the queryable trail, kept fo
 
 > The domain behind these routes: [`sitemap`](../modules/sitemap.md) · routes and middleware: `src/modules/sitemap/routes.ts`
 
-Public sitemap files for search engines: `GET /sitemap/index.xml`, `GET /sitemap/pages.xml` and one `GET /sitemap/products-{page}.xml` per page of public products.
+Public sitemap files for search engines: `GET /sitemap/index.xml`, and one `GET /sitemap/{source}-{page}.xml` per run of each source: `pages` (the static pages) and the pages a module lists (`notes`, `products`).
 
 ## Stats
 

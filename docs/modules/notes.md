@@ -76,6 +76,14 @@ Publishing a note emits `note.published`. `webhooks` forwards it to subscribers 
 through the module's `publicEvents` entry; the payload there is `{ noteId, title }`. Nothing else in
 the app listens.
 
+## The sitemap {#the-sitemap}
+
+`notes` registers a `sitemapSources` entry, `notes` (`src/modules/notes/sitemap.ts`), so a search
+engine finds every **published** note at `notes/published/{id}`, the `notePublished` row of its
+`frontend-links.yaml`. A draft or an archived note has no public page and is not listed. `lastmod`
+is the note's `updatedAt`. The [sitemap](./sitemap.md) imports nothing from here: it reads the
+source through the registry.
+
 ## Personal data
 
 - **An export** lists the person's own notes, drafts and archived included. As a courtesy, each note also carries its title in the other languages the site is served in; a language switched off is not in it, nor is who translated.

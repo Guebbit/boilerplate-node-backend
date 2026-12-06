@@ -1,0 +1,2 @@
+staffPages:
+    webhookSubscription: webhooks/subscriptions/{id}

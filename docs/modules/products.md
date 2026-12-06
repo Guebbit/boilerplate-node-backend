@@ -31,7 +31,6 @@ flowchart LR
     orders["orders"]
     shop["shop"]
     shop_tasks["shop-tasks"]
-    sitemap["sitemap"]
     stock_alerts["stock-alerts"]
     wishlist["wishlist"]
 
@@ -40,7 +39,6 @@ flowchart LR
     inventory --> products
     orders --> products
     shop_tasks --> products
-    sitemap --> products
     stock_alerts --> products
     wishlist --> products
     products --> shop
@@ -59,7 +57,6 @@ flowchart LR
     classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
     class cart,orders core;
     class delivery,inventory,shop,shop_tasks,stock_alerts,wishlist supporting;
-    class sitemap generic;
     class products centre;
 ```
 
@@ -243,6 +240,13 @@ A price may have no more decimal places than that currency's minor unit (ISO 421
 `domain-primitives/money.ts`): 19.999 EUR is a 422 on create, `PUT` and `PATCH`, because it would be
 stored as typed and charged as 20.00. The price is stored as a `Decimal128`
 ([Money at rest](../understand/tactical-ddd-money.md#at-rest-decimal128)); the API still sends a plain number.
+
+## The sitemap {#the-sitemap}
+
+`products` registers a `sitemapSources` entry, `products` (`src/modules/products/sitemap.ts`): the
+public catalogue (active and not deleted), each product at `productPagePath`, oldest id first.
+`lastmod` is the product's `updatedAt`, which a translation edit moves and a sale does not. The
+[sitemap](./sitemap.md) imports nothing from here: it reads the source through the registry.
 
 ## Translated content
 

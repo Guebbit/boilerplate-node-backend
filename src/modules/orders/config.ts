@@ -16,8 +16,11 @@
 
 import { defineConfig } from '@infrastructure/config/define';
 import { int, text } from '@infrastructure/config/fields';
-import { frontendLink, FRONTEND_LINK_RULES } from '@infrastructure/http/frontend-link';
+import { frontendLink, linkTemplate, ownLinkRows } from '@infrastructure/http/frontend-link';
 import { createOrderBodyItemsMax, createOrderBodyItemsItemQuantityMax } from '@api/schemas.zod';
+
+/** The two link rows this module owns, from its `frontend-links.yaml`. */
+const LINKS = ownLinkRows('links', { order: linkTemplate, contact: linkTemplate });
 
 /** The rules an order lives by. */
 export const ordersConfig = defineConfig({
@@ -32,12 +35,12 @@ export const ordersConfig = defineConfig({
         NODE_ORDER_EXPORT_MAX_ROWS: int({ default: 20_000, min: 1 }),
         NODE_PURCHASE_HOLD_CANCEL_COUNT: int({ default: 3, min: 2 }),
         NODE_PURCHASE_HOLD_WINDOW_DAYS: int({ default: 7, min: 1 }),
-        NODE_FRONTEND_LINK_ORDER: text({ default: FRONTEND_LINK_RULES.links.order }),
+        NODE_FRONTEND_LINK_ORDER: text({ default: LINKS.order }),
         /**
          * The frontend's own contact page, pre-filled for an account question: the way to ask a
          * person about a purchase hold (GDPR Art. 22(3)).
          */
-        NODE_FRONTEND_LINK_CONTACT: text({ default: FRONTEND_LINK_RULES.links.contact })
+        NODE_FRONTEND_LINK_CONTACT: text({ default: LINKS.contact })
     }
 });
 

@@ -15,6 +15,7 @@ import {
     resolveAccountViews,
     resolvePersonalDataMinimisers,
     resolvePublicEvents,
+    resolveSitemapSources,
     resolveStaffReadPurposes,
     resolveLanguageNeutralReads,
     resolveFigures,
@@ -279,6 +280,44 @@ describe('resolvePublicEvents', () => {
 
         expect(() => resolvePublicEvents(modules)).toThrow(/"order\.created"/);
     });
+});
+
+describe('resolveSitemapSources', () => {
+    /** A source that lists nothing: only its place in the lookup is under test. */
+    const source = { count: () => Promise.resolve(0), page: () => Promise.resolve([]) };
+
+    it('flattens every module into one lookup keyed by source name', () => {
+        const modules: AppModule[] = [
+            { name: 'notes', sitemapSources: { notes: source }, personalData: 'none' },
+            { name: 'sitemap', sitemapSources: { pages: source }, personalData: 'none' }
+        ];
+
+        expect(resolveSitemapSources(modules)).toEqual({ notes: source, pages: source });
+    });
+
+    it('is an empty lookup when no module declares one', () => {
+        expect(resolveSitemapSources([{ name: 'headless', personalData: 'none' }])).toEqual({});
+    });
+
+    it('refuses to boot when two modules declare the same source, instead of keeping one', () => {
+        const modules: AppModule[] = [
+            { name: 'notes', sitemapSources: { notes: source }, personalData: 'none' },
+            { name: 'blog', sitemapSources: { notes: source }, personalData: 'none' }
+        ];
+
+        expect(() => resolveSitemapSources(modules)).toThrow(/"notes"/);
+    });
+
+    it.each(['blog-posts', 'Notes', 'notes2', '', 'a'.repeat(33)])(
+        'refuses a name that is not lowercase letters (%j)',
+        (name) => {
+            const modules: AppModule[] = [
+                { name: 'blog', sitemapSources: { [name]: source }, personalData: 'none' }
+            ];
+
+            expect(() => resolveSitemapSources(modules)).toThrow(/lowercase letters/);
+        }
+    );
 });
 
 describe('resolveStaffReadPurposes', () => {

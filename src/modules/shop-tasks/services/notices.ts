@@ -15,10 +15,9 @@
 import { Types } from 'mongoose';
 import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import type { DomainEventMap } from '@kernel/events';
-import { FRONTEND_LINK_RULES } from '@infrastructure/http/frontend-link';
 import { notificationsService } from '@modules/notifications';
 import { shopDayOf } from '@modules/shop';
-import { SHOP_STAFF_ROUTES } from '../staff-routing';
+import { PAGES, SHOP_STAFF_ROUTES } from '../staff-routing';
 
 /** One row per owner of a removed product, all the same message. */
 const removedFor = (
@@ -162,7 +161,7 @@ export const shopNotices = {
                 tenantId,
                 body: { code: 'shop-tasks.staff.purchase-hold-placed', params: { userId, until } },
                 route: SHOP_STAFF_ROUTES['shop-tasks.staff.purchase-hold-placed'],
-                link: { template: FRONTEND_LINK_RULES.staffPages.heldAccounts, parameters: {} },
+                link: { template: PAGES.heldAccounts, parameters: {} },
                 dedupeKey: `purchase-hold-placed:${userId}:${until}`
             })
             .then(() => undefined),

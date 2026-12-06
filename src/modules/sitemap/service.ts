@@ -4,7 +4,9 @@
  * each carrying the alternates for every language and `x-default` (Google's sitemap form for
  * localised pages), so a crawler learns the translations from the sitemap alone.
  *
- * Nothing is stored: every call reads the live catalogue, which is why the HTTP side may cache.
+ * What a file lists comes from the modules' own sources (`AppModule.sitemapSources`), so this
+ * module imports none of them. Nothing is stored: every call reads the live sources, which is why
+ * the HTTP side may cache.
  *
  * @see docs/modules/sitemap.md#the-files
  */
@@ -12,8 +14,8 @@
 import type { SitemapItemLoose } from 'sitemap';
 import { siteConfig } from '@infrastructure/http/config';
 import { getDefaultLocale, listServedLocales } from '@infrastructure/i18n';
-import { productPagePath, productService } from '@modules/products';
-import { STATIC_PAGES, sitemapConfig } from './config';
+import type { SitemapSource } from '@kernel/registry';
+import { sitemapConfig } from './config';
 
 /** The languages a page is offered in, and the one `x-default` points at. */
 interface Languages {
@@ -66,62 +68,72 @@ const entriesFor = (languages: Languages, path: string, lastmod?: Date): Sitemap
 };
 
 /**
- * How many products one product file holds: the URL ceiling shared out over the languages, so a
- * file never passes it however many languages the deployment offers.
+ * How many pages one file holds: the URL ceiling shared out over the languages, so a file never
+ * passes it however many languages the deployment offers.
  *
- * @param languageCount - how many languages each product is listed in
+ * @param languageCount - how many languages each page is listed in
  */
-const productsPerFile = (languageCount: number): number =>
+const pagesPerFile = (languageCount: number): number =>
     Math.max(1, Math.floor(sitemapConfig().NODE_SITEMAP_URL_LIMIT / languageCount));
+
+/** The sources of every enabled module, by name; set once every module is known. */
+let sources: Readonly<Record<string, SitemapSource | undefined>> = {};
 
 /** The sitemap files, by what they list. */
 export const sitemapService = {
     /**
-     * The addresses of every file the index lists: the shop pages, then one per run of products.
-     * Absolute, on this API's own origin.
+     * Declare the sources, replacing any previous ones. Called once at boot, when every module is
+     * known; tests call it again to install a fixture.
+     *
+     * @param registry - the modules' sources, by name (`resolveSitemapSources`)
      */
-    listFiles: async (): Promise<string[]> => {
-        const languages = servedLanguages();
-        const total = await productService.countListed();
-        const files = Math.ceil(total / productsPerFile(languages.tags.length));
-        const origin = siteConfig().NODE_URL.replace(/\/+$/, '');
-        return [
-            `${origin}/sitemap/pages.xml`,
-            ...Array.from(
-                { length: files },
-                (_, index) => `${origin}/sitemap/products-${String(index + 1)}.xml`
-            )
-        ];
-    },
-
-    /** The shop's static pages, once per language. They carry no `lastmod`: nothing dates them. */
-    listPages: (): Promise<SitemapItemLoose[]> => {
-        const languages = servedLanguages();
-        return Promise.resolve(STATIC_PAGES.flatMap((path) => entriesFor(languages, path)));
+    setSources: (registry: Readonly<Record<string, SitemapSource | undefined>>): void => {
+        sources = registry;
     },
 
     /**
-     * One run of public products, once per language, dated by the product's `updatedAt` — which a
-     * translation edit also moves, and a sale does not (stock lives in `inventory`).
-     *
-     * @param page - 1-based file number
-     * @returns the entries, or `null` when the catalogue has no such file
+     * The addresses of every file the index lists: one per run of each source, sources in
+     * alphabetical order, a source with no pages left out. Absolute, on this API's own origin.
      */
-    listProducts: async (page: number): Promise<SitemapItemLoose[] | null> => {
+    listFiles: async (): Promise<string[]> => {
+        const size = pagesPerFile(servedLanguages().tags.length);
+        const origin = siteConfig().NODE_URL.replace(/\/+$/, '');
+        const named = Object.entries(sources)
+            .toSorted(([first], [second]) => first.localeCompare(second))
+            .flatMap(([name, source]) => (source === undefined ? [] : [{ name, source }]));
+        const totals = await Promise.all(named.map(({ source }) => source.count()));
+        return named.flatMap(({ name }, position) =>
+            Array.from(
+                { length: Math.ceil(totals[position] / size) },
+                (_, index) => `${origin}/sitemap/${name}-${String(index + 1)}.xml`
+            )
+        );
+    },
+
+    /**
+     * One run of one source, once per language, each page with the alternates for all of them.
+     *
+     * @param name - which source: the part of the address before the hyphen
+     * @param page - 1-based file number
+     * @returns the entries, or `null` when there is no such source or the source has no such file
+     */
+    listSource: async (name: string, page: number): Promise<SitemapItemLoose[] | null> => {
+        // A name is attacker-typed: only an own key is a source, never `constructor`.
+        const source = Object.hasOwn(sources, name) ? sources[name] : undefined;
+        if (source === undefined) return null;
+
         const languages = servedLanguages();
-        const size = productsPerFile(languages.tags.length);
+        const size = pagesPerFile(languages.tags.length);
         /**
-         * A page past the last never reaches the page query: its `skip` stays bounded by the
-         * catalogue, not by what the caller typed.
+         * A page past the last never reaches the source's page query: its `skip` stays bounded by
+         * what the source holds, not by what the caller typed.
          */
-        const total = await productService.countListed();
+        const total = await source.count();
         if (page > Math.ceil(total / size)) return null;
 
-        const products = await productService.listPublicPage(page, size);
-        if (products.length === 0) return null;
+        const pages = await source.page(page, size);
+        if (pages.length === 0) return null;
 
-        return products.flatMap(({ id, updatedAt }) =>
-            entriesFor(languages, productPagePath(id), updatedAt)
-        );
+        return pages.flatMap(({ path, lastmod }) => entriesFor(languages, path, lastmod));
     }
 };

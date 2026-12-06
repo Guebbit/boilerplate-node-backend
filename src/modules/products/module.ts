@@ -17,6 +17,7 @@ import { router } from './routes';
 import { productRepository } from './repository';
 import { productTranslationFieldRules } from './model';
 import { productsConfig } from './config';
+import { productsSitemapSource } from './sitemap';
 
 /** This module's manifest entry: routes, its VAT config gate, locales, the image target and the translatable fields. */
 export default {
@@ -30,6 +31,8 @@ export default {
     config: [productsConfig.slice],
     locales: path.join(__dirname, 'locales'),
     imageTargets: { products: { writeback: productRepository.writebackImage } },
+    // The public catalogue, listed in the sitemap through `kernel/registry.ts`, so `sitemap` never imports this module.
+    sitemapSources: { products: productsSitemapSource },
     /**
      * `title`/`description` ARE the default language: the translation rows hold the other
      * languages only. `products` is both the collection the entity lives in and the cache tag a

@@ -10,7 +10,7 @@
 
 import { RefundFailureReason, TaskKind, TaskLinkType } from '@types';
 import { logger } from '@infrastructure/adapters/logger';
-import { fillPath, FRONTEND_LINK_RULES } from '@infrastructure/http/frontend-link';
+import { fillPath, linkTemplate, ownLinkRows } from '@infrastructure/http/frontend-link';
 import type { DomainEventMap, DomainEventMeta } from '@kernel/events';
 import { paymentAttentionMinutes, paymentService, type RefundDue } from '@modules/payments';
 import { shopCountry, shopTimezone } from '@modules/shop';
@@ -32,16 +32,19 @@ import {
     type ShopOpening
 } from '../domain/openings';
 import { MINUTE_MS, dayInZone } from '@domain-primitives/time';
+import { PAGES } from '../staff-routing';
+
+/** The order link row, which `orders` owns: the to-do's `work` is the order's staff screen. */
+const ORDER_LINK = ownLinkRows('links', { order: linkTemplate });
 
 /** The payments page, on the tab of what needs a person. */
-const PAYMENTS_ATTENTION_WORK = `${FRONTEND_LINK_RULES.staffPages.salesPayments}?tab=attention`;
+const PAYMENTS_ATTENTION_WORK = `${PAGES.salesPayments}?tab=attention`;
 
 /** The held-accounts list: where a flagged account is reviewed and a hold placed or lifted. */
-const HELD_ACCOUNTS_WORK = FRONTEND_LINK_RULES.staffPages.heldAccounts;
+const HELD_ACCOUNTS_WORK = PAGES.heldAccounts;
 
 /** The to-do's `work` link: the order's staff screen, filled with its id. */
-const orderWork = (orderId: string): string =>
-    fillPath(FRONTEND_LINK_RULES.links.order, { id: orderId });
+const orderWork = (orderId: string): string => fillPath(ORDER_LINK.order, { id: orderId });
 
 /**
  * When a payment situation without a legal clock is overdue: the payments page's own threshold.
@@ -217,7 +220,7 @@ export const shopTasks = {
         guarded('payment.amount_mismatch', () =>
             open(
                 amountMismatchOpening(payload, attentionDueAt(new Date())),
-                FRONTEND_LINK_RULES.staffPages.salesPayments,
+                PAGES.salesPayments,
                 meta
             )
         ),
@@ -252,7 +255,7 @@ export const shopTasks = {
         guarded('payment.return_refund_short', () =>
             open(
                 returnRefundShortOpening(payload, attentionDueAt(new Date())),
-                fillPath(FRONTEND_LINK_RULES.staffPages.return, { id: payload.returnId }),
+                fillPath(PAGES.return, { id: payload.returnId }),
                 meta
             )
         ),

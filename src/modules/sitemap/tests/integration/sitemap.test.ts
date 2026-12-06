@@ -1,8 +1,9 @@
 /**
  * @module
- * The sitemap over HTTP with the real modules registered: the index and the files it names, which
- * products appear, one entry per language with its alternates, `lastmod`, the split at the file
- * limit, and the 404 for a file the index does not list.
+ * The sitemap over HTTP with the real modules registered, and the sources swapped for fixtures
+ * where the case is about the files and not about any module's pages: the index and the files it
+ * names, one entry per language with its alternates, `lastmod`, the split at the file limit, and
+ * the 404 for a file the index does not list. What each module lists is that module's own test.
  *
  * @see docs/modules/sitemap.md#the-files
  */
@@ -12,13 +13,12 @@ import { parseSitemap, parseSitemapIndex } from 'sitemap';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api } from '@tests/http';
 import { withEnvironmentOverrides } from '@tests/environment';
-import { createProduct, readProduct } from '@modules/products/tests/factories';
-import { inventoryService } from '@modules/inventory';
 import { resetServedLanguages } from '@infrastructure/i18n';
-import { registerModules } from '@kernel/registry';
+import { registerModules, type SitemapSource } from '@kernel/registry';
 import { resetDomainEvents } from '@kernel/events';
 import { enabledModules } from '../../../../modules';
-import { testCallerContext } from '@tests/callers';
+import { STATIC_PAGES } from '../../config';
+import { sitemapService } from '../../service';
 
 setupTestDb();
 
@@ -31,6 +31,31 @@ beforeEach(() => {
 
 /** The frontend origin the test environment points links at. */
 const FRONTEND = 'http://localhost:8080';
+
+/** This API's own origin, which the index names its files on. */
+const API_ORIGIN = 'http://localhost:3000';
+
+/** A moment a fixture page was last changed. */
+const CHANGED = new Date('2026-03-04T05:06:07.000Z');
+
+/**
+ * A source of `total` pages named `<prefix>-<n>`, each dated, in order.
+ * @param prefix - the path stem
+ * @param total - how many pages it lists
+ */
+const listing = (prefix: string, total: number): SitemapSource => ({
+    count: () => Promise.resolve(total),
+    page: (page, size) =>
+        Promise.resolve(
+            Array.from(
+                { length: Math.max(0, Math.min(size, total - (page - 1) * size)) },
+                (_, index) => ({
+                    path: `${prefix}/${String((page - 1) * size + index + 1)}`,
+                    lastmod: CHANGED
+                })
+            )
+        )
+});
 
 /** The sitemap file at `path`, parsed as a sitemap (which fails on malformed XML). */
 const entriesOf = (path: string) =>
@@ -52,128 +77,121 @@ const filesOf = () =>
         .then((files) => files.map(({ url }) => url));
 
 describe('GET /sitemap/index.xml', () => {
-    it('names the pages file first, then one products file per run, as cacheable XML', async () => {
-        await createProduct();
+    it('names one file per source, sources alphabetically, as cacheable XML', async () => {
+        sitemapService.setSources({ pages: listing('p', 1), blog: listing('b', 1) });
 
         const response = await api().get('/sitemap/index.xml');
 
         expect(response.headers['content-type']).toMatch(/^application\/xml/);
         expect(response.headers['cache-control']).toBe('public, max-age=3600');
         expect(await filesOf()).toEqual([
-            'http://localhost:3000/sitemap/pages.xml',
-            'http://localhost:3000/sitemap/products-1.xml'
+            `${API_ORIGIN}/sitemap/blog-1.xml`,
+            `${API_ORIGIN}/sitemap/pages-1.xml`
         ]);
     });
 
-    it('lists no products file when the catalogue is empty', async () => {
-        expect(await filesOf()).toEqual(['http://localhost:3000/sitemap/pages.xml']);
+    it('leaves out a source that lists nothing', async () => {
+        sitemapService.setSources({ pages: listing('p', 1), blog: listing('b', 0) });
+
+        expect(await filesOf()).toEqual([`${API_ORIGIN}/sitemap/pages-1.xml`]);
     });
+
+    it('names a second file for a source once it passes the limit', () =>
+        withEnvironmentOverrides({ NODE_SITEMAP_URL_LIMIT: '4' }, async () => {
+            // Two languages and four URLs a file: two pages to a file, so three pages need two files.
+            sitemapService.setSources({ blog: listing('b', 3) });
+
+            expect(await filesOf()).toEqual([
+                `${API_ORIGIN}/sitemap/blog-1.xml`,
+                `${API_ORIGIN}/sitemap/blog-2.xml`
+            ]);
+        }));
 });
 
-describe('GET /sitemap/pages.xml', () => {
-    it('lists every static page once per active language, with every alternate and x-default', async () => {
-        const entries = await entriesOf('/sitemap/pages.xml');
+describe('GET /sitemap/pages-{page}.xml', () => {
+    it('lists the home page and every static page once per active language, with every alternate and x-default', async () => {
+        const entries = await entriesOf('/sitemap/pages-1.xml');
         const urls = entries.map(({ url }) => url);
 
+        expect(urls).toHaveLength(STATIC_PAGES.length * 2);
         expect(urls).toEqual(expect.arrayContaining([`${FRONTEND}/en`, `${FRONTEND}/it`]));
         expect(urls).toEqual(
-            expect.arrayContaining([
-                `${FRONTEND}/en/about`,
-                `${FRONTEND}/it/faq`,
-                `${FRONTEND}/en/legal`
-            ])
+            expect.arrayContaining([`${FRONTEND}/en/legal`, `${FRONTEND}/it/terms`])
         );
-        expect(urls).toHaveLength(16);
 
-        const about = entries.find(({ url }) => url === `${FRONTEND}/it/about`);
-        expect(about?.links).toEqual([
-            { lang: 'en', url: `${FRONTEND}/en/about` },
-            { lang: 'it', url: `${FRONTEND}/it/about` },
-            { lang: 'x-default', url: `${FRONTEND}/en/about` }
+        const legal = entries.find(({ url }) => url === `${FRONTEND}/it/legal`);
+        expect(legal?.links).toEqual([
+            { lang: 'en', url: `${FRONTEND}/en/legal` },
+            { lang: 'it', url: `${FRONTEND}/it/legal` },
+            { lang: 'x-default', url: `${FRONTEND}/en/legal` }
         ]);
         // Nothing dates a prose page.
         expect(entries.every(({ lastmod }) => lastmod === undefined)).toBe(true);
     });
 });
 
-/** The first `lastmod` the products file gives, as a time. */
-const lastmodOf = (): Promise<number> =>
-    entriesOf('/sitemap/products-1.xml').then(([entry]) => new Date(entry.lastmod!).getTime());
+describe('GET /sitemap/{source}-{page}.xml', () => {
+    it('lists a source page once per language, with alternates and the source`s own lastmod', async () => {
+        sitemapService.setSources({ blog: listing('posts', 1) });
 
-describe('GET /sitemap/products-{page}.xml', () => {
-    it('lists a public product once per language, with alternates and its updatedAt as lastmod', async () => {
-        const product = await createProduct();
-        const id = String(product._id);
-        const stored = await readProduct(id);
-        const changed = stored?.updatedAt?.toISOString();
-        expect(changed).toBeDefined();
-
-        const entries = await entriesOf('/sitemap/products-1.xml');
+        const entries = await entriesOf('/sitemap/blog-1.xml');
 
         expect(entries.map(({ url }) => url)).toEqual([
-            `${FRONTEND}/en/products/${id}`,
-            `${FRONTEND}/it/products/${id}`
+            `${FRONTEND}/en/posts/1`,
+            `${FRONTEND}/it/posts/1`
         ]);
-        expect(entries.map(({ lastmod }) => lastmod)).toEqual([changed, changed]);
+        expect(entries.map(({ lastmod }) => lastmod)).toEqual([
+            CHANGED.toISOString(),
+            CHANGED.toISOString()
+        ]);
         expect(entries[0].links).toEqual([
-            { lang: 'en', url: `${FRONTEND}/en/products/${id}` },
-            { lang: 'it', url: `${FRONTEND}/it/products/${id}` },
-            { lang: 'x-default', url: `${FRONTEND}/en/products/${id}` }
-        ]);
-    });
-
-    it('leaves lastmod alone when only stock changes', async () => {
-        const product = await createProduct();
-        const before = await lastmodOf();
-        await new Promise((resolve) => setTimeout(resolve, 20));
-
-        await inventoryService.receive(String(product._id), 3, undefined, testCallerContext);
-
-        expect(await lastmodOf()).toBe(before);
-    });
-
-    it('leaves out a hidden product and a soft-deleted one', async () => {
-        const listed = await createProduct();
-        await createProduct({ active: false });
-        await createProduct({ deletedAt: new Date() });
-
-        const entries = await entriesOf('/sitemap/products-1.xml');
-        const urls = entries.map(({ url }) => url);
-
-        expect(urls).toEqual([
-            `${FRONTEND}/en/products/${String(listed._id)}`,
-            `${FRONTEND}/it/products/${String(listed._id)}`
+            { lang: 'en', url: `${FRONTEND}/en/posts/1` },
+            { lang: 'it', url: `${FRONTEND}/it/posts/1` },
+            { lang: 'x-default', url: `${FRONTEND}/en/posts/1` }
         ]);
     });
 
     it('splits at the file limit, counting each language, so no file passes it', () =>
         withEnvironmentOverrides({ NODE_SITEMAP_URL_LIMIT: '4' }, async () => {
-            // Two languages and four URLs a file: two products to a file, so five products need three.
-            const ids = new Set<string>();
-            for (let created = 0; created < 5; created += 1) {
-                const product = await createProduct();
-                ids.add(String(product._id));
-            }
+            // Two languages and four URLs a file: two pages to a file, so five pages need three.
+            sitemapService.setSources({ blog: listing('posts', 5) });
 
             const files = await filesOf();
-            const runs = await Promise.all(
-                files.slice(1).map((file) => entriesOf(new URL(file).pathname))
-            );
+            const runs = await Promise.all(files.map((file) => entriesOf(new URL(file).pathname)));
 
-            expect(files).toHaveLength(4);
+            expect(files).toHaveLength(3);
             expect(runs.map((run) => run.length)).toEqual([4, 4, 2]);
             const listed = new Set(runs.flat().map(({ url }) => url.split('/').at(-1)));
-            expect(listed).toEqual(ids);
+            expect(listed).toEqual(new Set(['1', '2', '3', '4', '5']));
         }));
 
     it.each(['2', '0', '01', 'abc', '-1', '99999999999999999999'])(
         'answers 404 for a file the index does not list (%s)',
         async (page) => {
-            await createProduct();
+            sitemapService.setSources({ blog: listing('posts', 1) });
 
-            const response = await api().get(`/sitemap/products-${page}.xml`);
+            const response = await api().get(`/sitemap/blog-${page}.xml`);
 
             expect(response.status).toBe(404);
         }
     );
+
+    it.each(['unknown', 'constructor', 'Blog', 'blog2', 'bl-og', 'a'.repeat(33)])(
+        'answers 404 for a source nothing registered (%s)',
+        async (source) => {
+            sitemapService.setSources({ blog: listing('posts', 1) });
+
+            const response = await api().get(`/sitemap/${source}-1.xml`);
+
+            expect(response.status).toBe(404);
+        }
+    );
+
+    it('answers 404 for a source that lists nothing', async () => {
+        sitemapService.setSources({ blog: listing('posts', 0) });
+
+        const response = await api().get('/sitemap/blog-1.xml');
+
+        expect(response.status).toBe(404);
+    });
 });

@@ -17,7 +17,7 @@ tables built from it read it from there.
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 50}}}%%
 flowchart LR
     M["src/modules/&lt;name&gt;/"] --> Y["module.yaml<br/><i>tier tag, summary, dependsOn</i>"]
-    M --> F["openapi.yaml · asyncapi.yaml<br/>authorization.yaml · authorization-roles.yaml<br/>personas.yaml · alerts.yaml · probes.ts"]
+    M --> F["openapi.yaml · asyncapi.yaml<br/>authorization.yaml · authorization-roles.yaml<br/>personas.yaml · alerts.yaml · frontend-links.yaml · probes.ts"]
     M --> T["module.ts<br/><i>name, routes, personalData…</i>"]
     R["src/modules.ts<br/><i>the registry</i>"] --> T
     Y --> D["docs index + sidebar"]
@@ -45,7 +45,7 @@ Three order lists remain, and they are a PREFERENCE, not a registry:
 | `PREFERRED_ORDER`    | `scripts/contracts/authorization-bundle.ts` | order only — where its rules and sets sit in the authorization bundle |
 
 MEMBERSHIP is discovered from disk: a module folder either ships an `openapi.yaml` /
-`asyncapi.yaml` / `authorization.yaml` / `authorization-roles.yaml` / `personas.yaml` / `alerts.yaml` or it doesn't. The last three merge in
+`asyncapi.yaml` / `authorization.yaml` / `authorization-roles.yaml` / `personas.yaml` / `alerts.yaml` / `frontend-links.yaml` or it doesn't. The last four merge in
 alphabetical order, with no list to keep. `scripts/contracts/section-order.ts` orders the other three: it puts
 the discovered ones in the listed order, drops a listed module whose folder is gone, and appends
 one the list has never heard of in alphabetical order. The root OpenAPI document is treated the

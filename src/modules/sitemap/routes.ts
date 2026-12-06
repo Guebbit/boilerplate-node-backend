@@ -6,8 +6,7 @@
 
 import { Router } from 'express';
 import { getSitemapIndex } from './controllers/get-sitemap-index';
-import { getSitemapPages } from './controllers/get-sitemap-pages';
-import { getSitemapProducts } from './controllers/get-sitemap-products';
+import { getSitemapSource } from './controllers/get-sitemap-source';
 
 /** Express router for the sitemap files. */
 export const router = Router();
@@ -15,8 +14,5 @@ export const router = Router();
 // GET /sitemap/index.xml
 router.get('/index.xml', getSitemapIndex);
 
-// GET /sitemap/pages.xml
-router.get('/pages.xml', getSitemapPages);
-
-// GET /sitemap/products-1.xml — the controller refuses anything but a positive whole number.
-router.get('/products-:page.xml', getSitemapProducts);
+// GET /sitemap/products-1.xml — the controller refuses a source or a number the index never lists.
+router.get('/:source-:page.xml', getSitemapSource);

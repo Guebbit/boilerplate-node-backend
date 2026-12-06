@@ -13,13 +13,33 @@
 
 import { NotificationSeverity } from '@types';
 import type { NotificationCode, StaffLink, StaffRoute } from '@modules/notifications';
-import { FRONTEND_LINK_RULES } from '@infrastructure/http/frontend-link';
+import { linkTemplate, ownLinkRows } from '@infrastructure/http/frontend-link';
 
 /** A work notice code this module owns. */
 type ShopStaffCode = Extract<NotificationCode, `shop-tasks.staff.${string}`>;
 
-/** Where the staff screens live: the shared `staffPages` paths, in the frontend's own router. */
-const PAGES = FRONTEND_LINK_RULES.staffPages;
+/**
+ * Where the staff screens live: this module's `staffPages` rows (`frontend-links.yaml`), in the
+ * frontend's own router. Checked at boot: a missing row stops the module, not a mail.
+ */
+export const PAGES = ownLinkRows('staffPages', {
+    return: linkTemplate,
+    order: linkTemplate,
+    inventory: linkTemplate,
+    salesPayments: linkTemplate,
+    heldAccounts: linkTemplate,
+    transfersDue: linkTemplate,
+    preordersLate: linkTemplate,
+    deliveryHoldsOpen: linkTemplate,
+    returnsAwaitingGoods: linkTemplate,
+    returnsProofGoodsLate: linkTemplate,
+    returnsUndecided: linkTemplate,
+    lowStock: linkTemplate,
+    unshipped: linkTemplate,
+    awaitingTracking: linkTemplate,
+    undelivered: linkTemplate,
+    staleRefunds: linkTemplate
+});
 
 /** Every work notice code this module writes and its routing. A code missing here does not compile. */
 export const SHOP_STAFF_ROUTES = {

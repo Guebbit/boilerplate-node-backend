@@ -11,14 +11,13 @@
 
 import type { PermissionSetName } from '@api/permission-vocabulary';
 import { logger } from '@infrastructure/adapters/logger';
-import { FRONTEND_LINK_RULES } from '@infrastructure/http/frontend-link';
 import type { OutcomeUnknownFacts } from '@infrastructure/http/middlewares/idempotency';
 import { deliveryService } from '@modules/delivery';
 import { notificationsService } from '@modules/notifications';
 import { orderService } from '@modules/orders';
 import { paymentService } from '@modules/payments';
 import { productService } from '@modules/products';
-import { SHOP_STAFF_ROUTES } from '../staff-routing';
+import { PAGES, SHOP_STAFF_ROUTES } from '../staff-routing';
 
 /** The operations of the contract's notice params, as a type guard needs them. */
 type OutcomeUnknownOperation = 'refund' | 'ship' | 'receive-stock' | 'adjust-stock';
@@ -126,7 +125,7 @@ export const tellOutcomeUnknown = (facts: OutcomeUnknownFacts): Promise<void> =>
                 route: SHOP_STAFF_ROUTES['shop-tasks.staff.outcome-unknown'],
                 sets: [telling.set],
                 link: {
-                    template: FRONTEND_LINK_RULES.staffPages[telling.page],
+                    template: PAGES[telling.page],
                     parameters: { id: subject.subjectId }
                 },
                 dedupeKey: `outcome-unknown:${facts.recordId}`

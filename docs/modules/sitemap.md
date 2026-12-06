@@ -5,36 +5,19 @@ audience: [developer]
 
 # sitemap
 
-sitemap.xml for search engines: the shop pages and every public product, once per language.
+sitemap.xml for search engines: the home page, the static pages and the pages each module lists, once per language.
 
 ::: tip At a glance
-**Owns** — `sitemap.xml`: the shop pages and every public product, once per language, built on request.
-**Depends on** — [`products`](./products.md). The languages come from the API's own served list (`@infrastructure/i18n`), so it works with no `locales` module (the deployed dictionaries plus the fallback language).
-**Breaks if you change** — the three file addresses: the frontend's `robots.txt` names `/sitemap/index.xml`.
+**Owns** — `sitemap.xml`: the static pages, plus the pages each module registers as a source, once per language, built on request.
+**Depends on** — nothing: a module that has public pages declares them (`sitemapSources`), so no module is imported here. The languages come from the API's own served list (`@infrastructure/i18n`), so it works with no `locales` module (the deployed dictionaries plus the fallback language).
+**Breaks if you change** — the index address: the frontend's `robots.txt` names `/sitemap/index.xml`.
 :::
 
 ## Its neighbourhood
 
 <!-- module-graph:sitemap:start -->
 
-_Solid arrows are imports. Dotted arrows are domain events — the return path an import
-graph cannot see._
-
-```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 60}}}%%
-flowchart LR
-    sitemap["sitemap<br/><i>this module</i>"]
-    products["products"]
-
-    sitemap --> products
-
-    classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
-    classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
-    classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
-    classDef centre fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#111827;
-    class products core;
-    class sitemap centre;
-```
+_Nothing reaches `sitemap` and it reaches nothing — no imports either way, no events either way. Deleting it takes one folder and this page, and no other page changes._
 
 <!-- module-graph:sitemap:end -->
 
@@ -42,16 +25,16 @@ flowchart LR
 
 A client-rendered shop is invisible to a crawler that does not run its scripts, and a crawler that
 does still needs a list of what exists. The server that owns the catalogue is the one that knows
-the list, so the sitemap is built here from the database, not shipped as a file by the frontend.
+the list, so the sitemap is built here from the modules' own data, not shipped as a file by the frontend.
 
 ```mermaid
 flowchart LR
     Bot[Search engine] -->|"1. GET /robots.txt"| FE[Frontend nginx]
     FE -->|"Sitemap: API/sitemap/index.xml"| Bot
     Bot -->|2. GET /sitemap/index.xml| BE[sitemap module]
-    BE --> Pages["pages.xml<br/>static pages × languages"]
-    BE --> Prod["products-N.xml<br/>public products × languages"]
-    Prod --> DB[(products)]
+    BE --> Pages["pages-N.xml<br/>static pages × languages"]
+    BE --> Src["notes-N.xml, products-N.xml, …<br/>one source per module × languages"]
+    Src --> DB[(the module's own data)]
     Bot -->|3. opens a page| SPA[Vue router]
     SPA -->|"meta.access set → robots noindex"| Bot
 ```
@@ -62,21 +45,27 @@ submits"). The line is written by the frontend only when indexing is switched on
 
 ## The files
 
-| Address                   | Lists                                                    | `lastmod`                        |
-| ------------------------- | -------------------------------------------------------- | -------------------------------- |
-| `/sitemap/index.xml`      | `pages.xml` and one `products-N.xml` per run of products | none                             |
-| `/sitemap/pages.xml`      | the static pages (`STATIC_PAGES` in `config.ts`)         | none: nothing dates a prose page |
-| `/sitemap/products-N.xml` | public products: active and not deleted                  | the product's `updatedAt`        |
+| Address                   | Lists                                                                       | `lastmod`                        |
+| ------------------------- | --------------------------------------------------------------------------- | -------------------------------- |
+| `/sitemap/index.xml`      | one `<source>-N.xml` per run of each source that has pages, sources A to Z  | none                             |
+| `/sitemap/pages-N.xml`    | the home page and the static pages (`staticPages` of `frontend-links.yaml`) | none: nothing dates a prose page |
+| `/sitemap/notes-N.xml`    | the published notes (`notes`); a draft or an archived note has no page      | the note's `updatedAt`           |
+| `/sitemap/products-N.xml` | public products: active and not deleted (`products`)                        | the product's `updatedAt`        |
 
-- **Always an index.** The address `robots.txt` names never changes as the catalogue grows
+- **Always an index.** The address `robots.txt` names never changes as the pages grow
   (Shopify and Yoast do the same).
-- **A file the index does not list is a 404:** a `products-N.xml` whose `N` is not a positive whole
-  number, is not a safe integer, or is past the last run.
+- **A source is a module's declaration.** A module with public pages adds `sitemapSources: { <name>:
+{ count, page } }` to its manifest (`AppModule.sitemapSources`, a name of lowercase letters).
+  `count()` says how many pages it lists, `page(n, size)` returns one run as paths and an optional
+  `lastmod`. Two modules declaring one name stop the boot. A build without the module has no such
+  source, and no file for it.
+- **A file the index does not list is a 404:** a source nothing registered, or an `N` that is not a
+  positive whole number, is not a safe integer, or is past the last run.
 - **One `<url>` per language,** each with `xhtml:link rel="alternate"` for every active language and
   an `x-default` pointing at the default language while it is served, otherwise at the first served
   one (a hreflang target must be a page the same sitemap lists). The list is the one language negotiation uses, in tag order: the deployed dictionaries and the registered languages that are switched on, never a switched-off one.
 - **A file never passes 50,000 `<url>`** (the sitemaps.org limit). Each product counts once per
-  language, so a run holds `⌊limit ÷ languages⌋` products.
+  language, so a run holds `⌊limit ÷ languages⌋` pages.
 - **`lastmod` is `updatedAt`** because it is accurate: a translation edit writes the product with
   `touch`, and a sale writes the stock level in `inventory`, which does not touch the product.
   Google uses `lastmod` only when it is reliable, and ignores `priority` and `changefreq`, so those
@@ -85,10 +74,11 @@ submits"). The line is written by the frontend only when indexing is switched on
   answer is always current, and one process is the supported shape.
 - **No switch.** It holds only addresses a stranger can already open. Whether anyone is pointed at
   it is the frontend's `VITE_ROBOTS_INDEX`.
-- A product page is `NODE_FRONTEND_URL/<language>/<NODE_FRONTEND_LINK_PRODUCT>`, the same
-  template pattern as the mail links. The static page list is code, not configuration: a page
-  exists with the frontend's router, not per deployment.
-- The `notes` module's pages are not listed: it is a demo module.
+- A page is `NODE_FRONTEND_URL/<language>/<path>`, the same template pattern as the mail links: a
+  product's path is `NODE_FRONTEND_LINK_PRODUCT`, a note's is the `notePublished` row of
+  `frontend-links.yaml`. The static page list is the `staticPages` rows of the same file, each
+  declared by the module that owns the page: a page exists with the frontend's router, not per
+  deployment.
 
 ## Configuration
 
@@ -114,6 +104,6 @@ A product page's path is `products`' `NODE_FRONTEND_LINK_PRODUCT` (`productPageP
 
 ## Read next
 
-- [`products`](./products.md) — owns the catalogue the product files read
+- [`products`](./products.md) and [`notes`](./notes.md) — own the pages their sources list
 - [`locales`](./locales.md) — switching a language on or off changes which languages are served
 - [Adding & Removing a Module](../build/module-lifecycle.md) — the deletability procedure

@@ -3,8 +3,8 @@
  * Reading a module's own contract fragments off disk — the one door the build steps use, instead of
  * each declaring a throwaway type for the three keys it happens to look at.
  *
- * Three shapes, because there are three kinds of fragment: a module's `openapi.yaml`, its
- * `authorization.yaml` and its `authorization-roles.yaml`. Each reader takes a file (one also takes
+ * Four shapes, because there are four kinds of fragment: a module's `openapi.yaml`, its
+ * `authorization.yaml`, its `authorization-roles.yaml` and its `frontend-links.yaml`. Each reader takes a file (one also takes
  * a root), never a cache: tests feed scratch trees, and a module-keyed cache would answer for the
  * wrong one.
  */
@@ -163,5 +163,38 @@ export const readAuthorizationRolesFragment = (
     const result = authorizationRolesFragmentSchema.safeParse(document.toJS());
     if (!result.success)
         throw new Error(`[authorization-roles] ${file}:\n${z.prettifyError(result.error)}`);
+    return { data: result.data, document };
+};
+
+/** One section of a `frontend-links.yaml`: a path template per name. */
+const linkTemplates = z.record(z.string(), z.string().min(1)).default({});
+
+/** A `frontend-links.yaml`: the rows of the shared link file this module is the reader of. */
+const frontendLinksFragmentSchema = z.strictObject({
+    links: linkTemplates,
+    staffPages: linkTemplates,
+    staticPages: z.array(z.string().min(1)).default([])
+});
+
+/** What a module's `frontend-links.yaml` declares, once it passed the schema. */
+export type FrontendLinksFragment = z.output<typeof frontendLinksFragmentSchema>;
+
+/**
+ * Read a module's `frontend-links.yaml` twice: as data to check, and as a document whose nodes
+ * (comments included) the links bundle moves into the root file.
+ *
+ * @param file - the file's path
+ * @returns the validated data and the document it came from
+ * @throws {Error} naming the file when the YAML or its shape is wrong
+ */
+export const readFrontendLinksFragment = (
+    file: string
+): { data: FrontendLinksFragment; document: Document.Parsed } => {
+    const document = parseDocument(readFileSync(file, 'utf8'));
+    if (document.errors.length > 0)
+        throw new Error(`[frontend-links] ${file}: ${document.errors[0].message}`);
+    const result = frontendLinksFragmentSchema.safeParse(document.toJS());
+    if (!result.success)
+        throw new Error(`[frontend-links] ${file}:\n${z.prettifyError(result.error)}`);
     return { data: result.data, document };
 };

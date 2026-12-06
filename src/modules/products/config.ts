@@ -11,7 +11,10 @@
 
 import { defineConfig } from '@infrastructure/config/define';
 import { decimal, text } from '@infrastructure/config/fields';
-import { FRONTEND_LINK_RULES } from '@infrastructure/http/frontend-link';
+import { linkTemplate, ownLinkRows } from '@infrastructure/http/frontend-link';
+
+/** The link row this module owns, from its `frontend-links.yaml`. */
+const LINKS = ownLinkRows('links', { product: linkTemplate });
 
 /**
  * The two VAT rates.
@@ -36,7 +39,7 @@ export const productsConfig = defineConfig({
             required: { minLength: 1 }
         }),
         /** `{id}` is replaced by the product's id, like every `NODE_FRONTEND_LINK_*` template. */
-        NODE_FRONTEND_LINK_PRODUCT: text({ default: FRONTEND_LINK_RULES.links.product })
+        NODE_FRONTEND_LINK_PRODUCT: text({ default: LINKS.product })
     }
 });
 

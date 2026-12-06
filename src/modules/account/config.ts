@@ -15,12 +15,24 @@
 import path from 'node:path';
 import { defineConfig } from '@infrastructure/config/define';
 import { flag, int, text } from '@infrastructure/config/fields';
-import { frontendLink, FRONTEND_LINK_RULES } from '@infrastructure/http/frontend-link';
+import { frontendLink, linkTemplate, ownLinkRows } from '@infrastructure/http/frontend-link';
 import { DAY_MS, HOUR_MS, oneCalendarMonthLaterUtc } from '@domain-primitives/time';
 
 /** The six token-bearing account links — one per kind of proof a link can carry. */
 export type AccountLinkKind =
     'verify' | 'reset' | 'setup' | 'restore' | 'email-change' | 'email-undo';
+
+/** The account's link rows from the shared file; a missing or misspelt row stops the boot. */
+const LINKS = ownLinkRows('links', {
+    verify: linkTemplate,
+    reset: linkTemplate,
+    setup: linkTemplate,
+    restore: linkTemplate,
+    emailChange: linkTemplate,
+    emailUndo: linkTemplate,
+    export: linkTemplate,
+    terms: linkTemplate
+});
 
 /**
  * The frontend link templates, the two mail-link lifetimes, how long a data export is kept and the
@@ -35,14 +47,14 @@ export type AccountLinkKind =
 export const accountConfig = defineConfig({
     name: 'account',
     shape: {
-        NODE_FRONTEND_LINK_VERIFY: text({ default: FRONTEND_LINK_RULES.links.verify }),
-        NODE_FRONTEND_LINK_RESET: text({ default: FRONTEND_LINK_RULES.links.reset }),
-        NODE_FRONTEND_LINK_SETUP: text({ default: FRONTEND_LINK_RULES.links.setup }),
-        NODE_FRONTEND_LINK_RESTORE: text({ default: FRONTEND_LINK_RULES.links.restore }),
-        NODE_FRONTEND_LINK_EMAIL_CHANGE: text({ default: FRONTEND_LINK_RULES.links.emailChange }),
-        NODE_FRONTEND_LINK_EMAIL_UNDO: text({ default: FRONTEND_LINK_RULES.links.emailUndo }),
-        NODE_FRONTEND_LINK_EXPORT: text({ default: FRONTEND_LINK_RULES.links.export }),
-        NODE_FRONTEND_LINK_TERMS: text({ default: FRONTEND_LINK_RULES.links.terms }),
+        NODE_FRONTEND_LINK_VERIFY: text({ default: LINKS.verify }),
+        NODE_FRONTEND_LINK_RESET: text({ default: LINKS.reset }),
+        NODE_FRONTEND_LINK_SETUP: text({ default: LINKS.setup }),
+        NODE_FRONTEND_LINK_RESTORE: text({ default: LINKS.restore }),
+        NODE_FRONTEND_LINK_EMAIL_CHANGE: text({ default: LINKS.emailChange }),
+        NODE_FRONTEND_LINK_EMAIL_UNDO: text({ default: LINKS.emailUndo }),
+        NODE_FRONTEND_LINK_EXPORT: text({ default: LINKS.export }),
+        NODE_FRONTEND_LINK_TERMS: text({ default: LINKS.terms }),
         NODE_PASSWORD_RESET_TTL_MS: int({ default: HOUR_MS, min: 1 }),
         NODE_INACTIVE_ACCOUNT_DAYS: int({ default: 0, min: 0 }),
         NODE_INACTIVE_MINIMISE_DAYS: int({ default: 1095, min: 0 }),

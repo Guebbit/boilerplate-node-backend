@@ -1,0 +1,4 @@
+links:
+    product: products/{id}
+staticPages:
+    - products

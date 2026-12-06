@@ -5,7 +5,7 @@
  * origin, the locale segment, and placeholder substitution.
  */
 
-import { frontendLink } from '@infrastructure/http/frontend-link';
+import { frontendLink, linkTemplate, ownLinkRows } from '@infrastructure/http/frontend-link';
 import { resetSupportedLocales } from '@infrastructure/i18n';
 import { setEnvironment } from '@tests/environment';
 
@@ -107,6 +107,21 @@ describe('frontendLink — the origin', () => {
         useEnvironment({ NODE_FRONTEND_URL: 'https://shop.example.com' });
         expect(frontendLink('orders/{id}', 'en', { id: 'order-1' })).toBe(
             'https://shop.example.com/en/orders/order-1'
+        );
+    });
+});
+
+describe('ownLinkRows — a module checks the rows it reads', () => {
+    it('returns the rows asked for, from the section asked for', () => {
+        expect(ownLinkRows('links', { verify: linkTemplate }).verify).toBe(
+            'verify-email/confirm#token={token}'
+        );
+        expect(ownLinkRows('staffPages', { task: linkTemplate }).task).toBe('tasks/{id}');
+    });
+
+    it('stops at the first read when a row nobody declares is asked for', () => {
+        expect(() => ownLinkRows('staffPages', { nobodyOwnsThis: linkTemplate })).toThrow(
+            /nobodyOwnsThis/
         );
     });
 });

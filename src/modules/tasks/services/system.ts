@@ -17,8 +17,9 @@ import type { ClientSession } from 'mongoose';
 import { announceInTransaction } from '@kernel/outbox';
 import type { DomainEventMap, DomainEventMeta } from '@kernel/events';
 import { systemCallerContext } from '@kernel/permissions';
-import { fillPath, FRONTEND_LINK_RULES } from '@infrastructure/http/frontend-link';
+import { fillPath } from '@infrastructure/http/frontend-link';
 import { tasksAuditActions } from '../audit';
+import { STAFF_PAGES } from '../staff-pages';
 import { clear, exportFailedOpening, openKeyOf, type SystemOpening } from '../domain';
 import { TASK_OPENED, taskFactOf } from '../events';
 import type { TaskDocument } from '../model';
@@ -234,8 +235,7 @@ const guarded = (name: string, work: () => Promise<void>): Promise<void> =>
     });
 
 /** The staff screen of an account: its page in the staff frontend. */
-const userWork = (userId: string): string =>
-    fillPath(FRONTEND_LINK_RULES.staffPages.user, { id: userId });
+const userWork = (userId: string): string => fillPath(STAFF_PAGES.user, { id: userId });
 
 /** The event handlers `module.ts` subscribes; each takes `(payload)`, plus `meta` if it opens one. */
 export const systemTasks = {

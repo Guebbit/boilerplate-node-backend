@@ -10,7 +10,8 @@
 
 import type { EmailContent } from '@infrastructure/adapters/mailer';
 import { translator } from '@infrastructure/i18n';
-import { FRONTEND_LINK_RULES, frontendLink } from '@infrastructure/http/frontend-link';
+import { frontendLink } from '@infrastructure/http/frontend-link';
+import { STAFF_PAGES } from './staff-pages';
 
 /** The fields the contact form collects, plus the timestamp stamped on create. */
 export interface ContactRequest {
@@ -49,7 +50,7 @@ export const contactRequestEmail = (
     const wording = contact.reminder ? `-${contact.reminder}` : '';
     const ref = taskRef(contact.id);
     const category = t(`tasks.task-category.${contact.category ?? 'none'}`);
-    const link = frontendLink(FRONTEND_LINK_RULES.staffPages.task, locale, { id: contact.id });
+    const link = frontendLink(STAFF_PAGES.task, locale, { id: contact.id });
     /**
      * `[privacy]`: a data-protection request owes an answer within a month, so it is findable
      * in the mailbox at a glance.
@@ -121,7 +122,7 @@ export const contactWaitingEmail = (
     const t = translator(locale);
     const wording = waiting.reminder ? `-${waiting.reminder}` : '';
     const ref = taskRef(waiting.id);
-    const link = frontendLink(FRONTEND_LINK_RULES.staffPages.task, locale, { id: waiting.id });
+    const link = frontendLink(STAFF_PAGES.task, locale, { id: waiting.id });
     const title = t(`tasks.email-contact-waiting.title${wording}`, { ref });
     const explain = t('tasks.email-contact-waiting.explain');
     const labelLink = t('tasks.email-contact-waiting.label-link');

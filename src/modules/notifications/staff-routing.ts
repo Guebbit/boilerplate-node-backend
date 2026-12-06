@@ -15,7 +15,7 @@ import { NotificationSeverity } from '@types';
 import type { Caller } from '@types';
 import type { PermissionSetName } from '@api/permission-vocabulary';
 import { holdsSet } from '@kernel/ability';
-import { FRONTEND_LINK_RULES } from '@infrastructure/http/frontend-link';
+import { linkTemplate, ownLinkRows } from '@infrastructure/http/frontend-link';
 import type { NotificationBody, NotificationCode } from './model';
 
 /** One work notice's routing: its audience, its mail class and how loud it is. */
@@ -110,8 +110,11 @@ export const STAFF_ROUTES = {
 export const setsOfRoute = (route: StaffRoute, named: readonly string[] = []): readonly string[] =>
     route.sets === 'per-notice' ? named : route.sets;
 
-/** Where the staff screens live: the shared `staffPages` paths, in the frontend's own router. */
-const PAGES = FRONTEND_LINK_RULES.staffPages;
+/**
+ * Where the staff screens live: `task` (owned by `tasks`) and `webhookSubscription` (this module's
+ * own row), in the frontend's own router.
+ */
+const PAGES = ownLinkRows('staffPages', { task: linkTemplate, webhookSubscription: linkTemplate });
 
 /**
  * The to-do's work screen when its opener named one, else the to-do's own page. `work` is an

@@ -11,6 +11,7 @@
 import { getFallbackLocale, isServedLocale, localeCandidatesFor } from '@infrastructure/i18n';
 import { siteConfig } from '@infrastructure/http/config';
 import { loadSharedRules } from '../config/shared-rules/load';
+import { z } from 'zod';
 import { frontendLinksSchema } from '../config/shared-rules/frontend-links';
 
 /**
@@ -19,6 +20,24 @@ import { frontendLinksSchema } from '../config/shared-rules/frontend-links';
  * router lacks fails there, not in a reader's inbox.
  */
 export const FRONTEND_LINK_RULES = loadSharedRules('frontend-links', frontendLinksSchema);
+
+/** One path template, the type of a row in `ownLinkRows`'s `shape`. */
+export { linkTemplate } from '../config/shared-rules/frontend-links';
+
+/**
+ * The rows of one section a module reads, checked: every named row must exist, or the module
+ * fails at boot naming the row. The file is assembled from the modules that own each row, so a row
+ * is there exactly when its owner is, and a reader whose owner a fork dropped is told, not given
+ * `undefined`.
+ *
+ * @param section - `links` or `staffPages`
+ * @param shape - one Zod type per row the caller reads (`linkTemplate`)
+ * @returns those rows, typed by `shape`
+ */
+export const ownLinkRows = <TShape extends z.ZodRawShape>(
+    section: 'links' | 'staffPages',
+    shape: TShape
+): z.output<z.ZodObject<TShape>> => z.object(shape).parse(FRONTEND_LINK_RULES[section]);
 
 /**
  * The language a mail's link opens in: the one its words are written in. Walks the tag, its base

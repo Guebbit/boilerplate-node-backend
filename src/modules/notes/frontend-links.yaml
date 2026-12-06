@@ -1,0 +1,3 @@
+links:
+    # A published note's public page: anyone may open it, signed in or not.
+    notePublished: notes/published/{id}

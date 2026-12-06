@@ -9,7 +9,7 @@
 
 import { updateStatusIfIn as conditionalStatus } from '@infrastructure/persistence/conditional-status';
 import type { ClientSession } from 'mongoose';
-import type { Note } from '@types';
+import { NoteStatus, type Note } from '@types';
 import { noteModel, applyNoteTransform, type NoteDocument } from './model';
 import {
     createRepository,
@@ -41,6 +41,8 @@ export const noteRepository: Repository<NoteDocument, Note> & {
         session?: ClientSession
     ) => Promise<NoteDocument | null>;
     writebackImage: ImageWriteback;
+    countPublished: () => Promise<number>;
+    publishedPage: (skip: number, limit: number) => Promise<{ id: string; updatedAt?: Date }[]>;
 } = {
     ...createRepository<NoteDocument, Note>(noteModel, {
         transform: applyNoteTransform,
@@ -113,5 +115,25 @@ export const noteRepository: Repository<NoteDocument, Note> & {
      */
     translatable: translatableColumnsOf(noteModel),
 
-    writebackImage: imageWritebackFor(noteModel)
+    writebackImage: imageWritebackFor(noteModel),
+
+    /** How many notes are published: what a sitemap sizes its files from. */
+    countPublished: () => noteModel.countDocuments({ status: NoteStatus.published }).exec(),
+
+    /**
+     * One page of the published notes for a sitemap: id and last-change date only, in a stable order.
+     *
+     * @param skip - how many published notes come before the page
+     * @param limit - the page size
+     */
+    publishedPage: (skip, limit) =>
+        noteModel
+            .find({ status: NoteStatus.published })
+            .select({ updatedAt: 1 })
+            .sort({ _id: 1 })
+            .skip(skip)
+            .limit(limit)
+            .lean()
+            .exec()
+            .then((rows) => rows.map((row) => ({ id: String(row._id), updatedAt: row.updatedAt })))
 };
