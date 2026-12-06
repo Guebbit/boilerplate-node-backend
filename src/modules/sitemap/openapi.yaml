@@ -38,12 +38,11 @@ paths:
             summary: One run of the pages a module lists
             description: >-
                 One run of one source: `pages` (the home page and the static pages), or the pages a module with
-                public pages lists (`notes`: the published notes, `products`: the public catalogue, active and not
-                deleted). One `url` per active language, each with `xhtml:link` alternates for every language and
-                `x-default`. `lastmod` is the page's last change when the source knows it: a product's `updatedAt`,
-                which a translation edit also moves and a sale does not, a note's `updatedAt`; nothing dates a prose
-                page. A run holds as many pages as keep the file at or under 50,000 `url` entries. A source or a
-                number the index does not list answers `404`.
+                public pages lists. A module with public pages lists a source: notes lists its published notes,
+                the shop adds its products. Each entry is dated by its record's last change. One `url` per active
+                language, each with `xhtml:link` alternates for every language and `x-default`. Nothing dates a
+                prose page. A run holds as many pages as keep the file at or under 50,000 `url` entries. A source
+                or a number the index does not list answers `404`.
             operationId: getSitemapSource
             security: []
             parameters:
