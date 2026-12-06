@@ -167,8 +167,8 @@ one here would only go stale. What follows is the **rules** the generated graph 
 ### The bus is not transactional, and must not be made so
 
 That last sentence has a consequence worth stating outright, because it looks like a bug the first
-time you meet it: if cart cleanup throws while a product is being hard-deleted, **the product is
-still deleted and the orphaned cart lines stay**.
+time you meet it: if a subscriber's cleanup throws while a note is being hard-deleted, **the note is
+still deleted and what the subscriber was to clean stays**.
 
 Full detail: [The dependency graph](./modules-graph.md).
 

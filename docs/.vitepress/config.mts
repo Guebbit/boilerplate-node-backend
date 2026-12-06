@@ -221,7 +221,7 @@ export default defineConfig({
                         },
                         { text: 'MongoDB & Mongoose', link: '/understand/mongodb-mongoose' },
                         {
-                            text: 'Email & PDF Rendering',
+                            text: 'Email & Rendering',
                             link: '/understand/email-and-rendering'
                         },
                         { text: 'Image processing', link: '/understand/image-processing' },

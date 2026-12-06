@@ -48,14 +48,14 @@ frontend's browser code posts to.
 
 ## What has to line up
 
-| This repo (`.env`)                                                                                                  | Frontend (`.env`)                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NODE_PORT=3000`                                                                                                    | `VITE_API_URL=http://localhost:3000`                                                                                                                         |
-| `NODE_CORS_ORIGIN` contains `:8080`, `:8085`                                                                        | dev server `8080`, e2e server `8085`                                                                                                                         |
-| `ALLOY_FARO_PORT=12347`                                                                                             | `VITE_FARO_URL=…:12347/collect`                                                                                                                              |
-| `UMAMI_PORT=3080`                                                                                                   | `VITE_UMAMI_SRC=…:3080/script.js`                                                                                                                            |
-| `UMAMI_WEBSITE_ID`                                                                                                  | `VITE_UMAMI_WEBSITE_ID` (same UUID)                                                                                                                          |
-| compose image repositories: `redis`, `rabbitmq`, `webhook-tester`, `postgres`, `mailpit`, `umami`, `mongo`, `caddy` | `boilerplate-vue-frontend/.github/workflows/e2e-live.yml` reads each by repository, first match; one removed or swapped fails its run with a named `::error` |
+| This repo (`.env`)                                                                                | Frontend (`.env`)                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NODE_PORT=3000`                                                                                  | `VITE_API_URL=http://localhost:3000`                                                                                                                         |
+| `NODE_CORS_ORIGIN` contains `:8080`, `:8085`                                                      | dev server `8080`, e2e server `8085`                                                                                                                         |
+| `ALLOY_FARO_PORT=12347`                                                                           | `VITE_FARO_URL=…:12347/collect`                                                                                                                              |
+| `UMAMI_PORT=3080`                                                                                 | `VITE_UMAMI_SRC=…:3080/script.js`                                                                                                                            |
+| `UMAMI_WEBSITE_ID`                                                                                | `VITE_UMAMI_WEBSITE_ID` (same UUID)                                                                                                                          |
+| compose image repositories: `redis`, `rabbitmq`, `postgres`, `mailpit`, `umami`, `mongo`, `caddy` | `boilerplate-vue-frontend/.github/workflows/e2e-live.yml` reads each by repository, first match; one removed or swapped fails its run with a named `::error` |
 
 The shipped defaults on both sides already match; the table is for when you move a port.
 
@@ -68,7 +68,6 @@ The paired frontend owns **`8080–8099`**.
 | ----------------------------- | ----------------- | ------------------------------------------------- |
 | API                           | `3000`            | `NODE_PORT`                                       |
 | Grafana                       | `3001`            | `GRAFANA_PORT`                                    |
-| webhook-tester (https proxy)  | `3070`            | `WEBHOOK_TESTER_PORT`                             |
 | Gatus (heartbeat status UI)   | `3071`            | `GATUS_PORT`                                      |
 | Kubernetes rig (kind edge)    | `3072`            | `K8S_RIG_PORT`                                    |
 | ntfy (local push server)      | `3073`            | `NTFY_PORT`                                       |
@@ -155,23 +154,6 @@ flowchart TD
     C -- no: its paired worktree --> W
     C -- yes --> R[Refuse: point FRONTEND_PATH at the<br/>paired worktree, or sync after merging]
 ```
-
-### Seed credentials are published, not copied
-
-`NODE_SEED_ADMIN_PASSWORD` / `NODE_SEED_USER_PASSWORD` / `NODE_SEED_EDITOR_PASSWORD` /
-`NODE_SEED_MODERATOR_PASSWORD` (and the persona and staff overrides, see
-Demo profile) are resolved here and SERVED: the demo
-profile's `GET /__test/scenario` answers with every seeded login, and the frontend's
-`boilerplate-vue-frontend/tests/support/e2e/scenario.ts` reads them rather than keeping literals
-of its own. Override a
-password here and the paired suite follows on its next run, with nothing to edit on the other side.
-
-A deployed backend mounts no `/__test/*`. A live e2e entry would, so the frontend's `LIVE_RESET_COMMAND` asks it the same two
-questions the demo is asked (`POST /__test/restore`, then `GET /__test/scenario`) and writes the
-answer to `{describeTo}`. The antibot run keeps the old path: `scenario:apply --describe-to=<file>`
-writes exactly what the route serves.
-
-See Demo profile.
 
 ## The shared-file list, and what earns a place on it
 

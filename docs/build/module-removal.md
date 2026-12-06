@@ -197,7 +197,7 @@ rsync -a --exclude node_modules --exclude .git ./ "$SB"/
 cp -al node_modules "$SB"/node_modules            # same filesystem, or copy it
 cd "$SB"
 
-rm -rf src/modules/{access,account,users}
+rm -rf src/modules/<module> [...]
 # drop the imports, array entries and ModuleName members from src/modules.ts
 npx tsc --noEmit                                  # THE assertion: 0 errors in scripts/db/**, and none
                                                   # in src/** from a module that did not DECLARE
@@ -209,9 +209,9 @@ npx spectral lint openapi.yaml --ruleset shared/contracts/spectral.yaml
 npm test                                          # everything else: a report, not a verdict
 ```
 
-Pick domains that are **depended upon**, not leaves — deleting a leaf proves very little. The three
-above are the interesting set because `account → users`, `account → access` and `users → access` are
-all declared edges.
+Pick domains that are **depended upon**, not leaves — deleting a leaf proves very little. On a tier
+with dependent modules, the interesting set is the one whose edges are declared in manifests; the
+empty tier's two modules have none.
 
 ### What it finds
 

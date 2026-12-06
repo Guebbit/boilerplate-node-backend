@@ -93,11 +93,11 @@ violations can't be told apart from one that silently skipped half the registry.
 
 ## Does it work?
 
-The first batch ran over six scopes of the full tree (the money and stock rules, the buying flow, accounts and auth, and the per-operation `security:` blocks). Expectations were
+The first batch ran over six scopes of the full tree (the business rules, the flows, auth, and the per-operation `security:` blocks). Expectations were
 frozen and committed first, one commit per scope.
 
-It produced fixes, not a report nobody read: an order accepting a same-value `paid` write that
-should have 409'd, a shipping-absence case, account endpoints answering the wrong status, an
+It produced fixes, not a report nobody read: a resource accepting a same-value status write that
+should have 409'd, an absence case, endpoints answering the wrong status, an
 admin-delete audit action that conflated hard and soft deletes, and a duplicated union-registration
 check. One of its own rollups was wrong and got corrected too, which is the honest version of this
 story.

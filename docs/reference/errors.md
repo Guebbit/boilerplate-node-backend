@@ -63,7 +63,7 @@ rejection into a problem, so no service or controller builds the body itself.
 - `code` is the stable machine key. Branch on it, never on `message` or `title`.
 - `message` is translated text, safe to show.
 - `details.field` names the request field a refusal is about, as a dotted path
-  (`shippingAddress.zip`), so a form can put the message under that input.
+  (`translations.it.title`), so a form can put the message under that input.
 
 A response always carries at least one item: a status-only failure (a bare 404) answers one built
 from the status.
@@ -164,7 +164,7 @@ These answers are not problem documents on purpose:
 | `/livez`, `/readyz`                    | a probe reads the status and nothing else; a 503 has no body                                                                                                                                                                                                                                                                                             |
 | `GET /.well-known/security.txt`, found | plain text, fixed by RFC 9116. Its 404 is a problem                                                                                                                                                                                                                                                                                                      |
 | A stream already open (SSE)            | the status line is gone; the stream carries its own events                                                                                                                                                                                                                                                                                               |
-| A redirect (OAuth callback success)    | a `302`, not an error                                                                                                                                                                                                                                                                                                                                    |
+| A redirect (a callback's success)      | a `302`, not an error                                                                                                                                                                                                                                                                                                                                    |
 | Node's own 400 / 408 / 413 / 431       | Node's HTTP server writes a bare status line and closes the connection; no language, no request id. A broken request line or headers never reach a route; a timed-out or malformed body is cut after the route has started. Behind a proxy, the proxy may answer first: it can reject a bad request line itself and cut a slow request before Node's 408 |
 
 The API never answers 511: RFC 6585 §6 reserves it for an intercepting proxy, not an origin server.

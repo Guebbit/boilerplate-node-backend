@@ -22,8 +22,8 @@ flowchart TD
 
     subgraph TENANT["tenant scope"]
         M["<b>Member</b>"] -->|has| RT["<b>Role</b>"]
-        RT -->|lists| ST["permission sets<br/><i>OrderDisplay</i>"]
-        ST -->|bundle| KT["rules<br/><i>display:Order</i>"]
+        RT -->|lists| ST["permission sets<br/><i>NoteDisplay</i>"]
+        ST -->|bundle| KT["rules<br/><i>display:Note</i>"]
     end
     subgraph PLATFORM["platform scope"]
         PO["<b>PlatformOperator</b>"] -->|has| RP["<b>Role</b>"]
@@ -62,18 +62,18 @@ it decides what to render, never what is allowed, and every request is re-evalua
 This is the CanCan model as [Solidus](https://github.com/solidusio/solidus) uses it, three layers
 and no more:
 
-| Layer              | What it is                                                         | Example                            | Declared in                                                                              |
-| ------------------ | ------------------------------------------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| **Rule**           | one `action` on one `subject`, optionally narrowed by conditions   | `display:Order`, `create:Refund`   | the owning module's `authorization.yaml`                                                 |
-| **Permission set** | a named bundle of rules, per module                                | `OrderDisplay`, `PaymentRefunding` | the same file, beside its rules                                                          |
-| **Role**           | a list of sets, nothing else: no level, no rank, no inherited bits | `support`, `moderator`             | `shared/rules/authorization-roles.root.yaml` and the modules' `authorization-roles.yaml` |
+| Layer              | What it is                                                         | Example                         | Declared in                                                                              |
+| ------------------ | ------------------------------------------------------------------ | ------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Rule**           | one `action` on one `subject`, optionally narrowed by conditions   | `display:Note`, `create:Note`   | the owning module's `authorization.yaml`                                                 |
+| **Permission set** | a named bundle of rules, per module                                | `NoteDisplay`, `NoteManagement` | the same file, beside its rules                                                          |
+| **Role**           | a list of sets, nothing else: no level, no rank, no inherited bits | `support`, `moderator`          | `shared/rules/authorization-roles.root.yaml` and the modules' `authorization-roles.yaml` |
 
 A rule's id is `<action>:<subject>` and no two rules share one. A guard asks for an action on a
-subject, `requirePermission('display', 'Order')`; it never names a set or a role, and a route
+subject, `requirePermission('display', 'Note')`; it never names a set or a role, and a route
 never names a rule by a string made up for it.
 
 **There is no `self` or `any` in a name.** "My own rows" is a **condition** on a rule
-(`userId: $caller.id`), as in Solidus' `DefaultCustomer`. What tells a staff door from a customer's
+(`userId: $caller.id`). What tells a staff door from a customer's
 own-rows rule is the **action**, and that is why the vocabulary has two staff actions:
 
 | Plain action (the caller's own rows, or the public ones) | Staff action (every row) | Implies            |

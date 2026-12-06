@@ -15,8 +15,8 @@ each. The same happens with a load balancer's retry policy, a `fetch` wrapper wi
 backoff, or a user double-tapping a submit button. This is the default behaviour of every
 network, not an edge case.
 
-The repo already has plenty of DOMAIN idempotency — a unique email, a webhook delivery keyed on its
-own `webhook-id` — but none of it helps a client retrying a request
+The repo already has plenty of DOMAIN idempotency — a unique index, a delivery keyed on its
+own id — but none of it helps a client retrying a request
 the server has never seen before, because the client's own "this is the same attempt" fact is
 one only the client holds. `Idempotency-Key` is how it hands that fact to the server.
 
@@ -104,7 +104,7 @@ pressure Redis evicts **any** key, including one written seconds ago with hours 
 An evicted idempotency record does not fail loudly — it silently becomes a duplicate write, at
 exactly the moment the system is under load and least able to notice. An idempotency ledger is a
 source of truth, so — like every other durable, TTL-bound collection in this repo
-(`auditlogs`, `webhookdeliveries`) — it lives in Mongo.
+(`jobs`, `idempotencyrecords`) — it lives in Mongo.
 
 ## Where it is mounted
 
@@ -155,7 +155,7 @@ flowchart TD
 
 The done-mark is written after the answer has gone out, so a process stopped right then would strand
 the key in flight, and a client's retry would read a false "unknown". `settleIdempotencyMarks` waits
-for pending marks in `shutdownInfra` (beside the PDF renders) for that reason; the MongoDB driver
+for pending marks in `shutdownInfra` for that reason; the MongoDB driver
 cuts in-use connections on `close()`, so without it a deploy loses a mark now and then.
 
 ## Named exceptions
@@ -165,9 +165,9 @@ Every POST or PATCH whose repeat would write again accepts an optional key
 here, each with the reason a repeat is safe, because the IETF draft asks that an exception be
 published:
 
-| Class                  | Why a retry is safe                                | Examples                                                                                                |
-| ---------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| the receiver's own key | the partner de-duplicates on the same `webhook-id` | webhook replay: the same delivery row and the same `webhook-id`; a replay already in flight answers 409 |
+| Class                  | Why a retry is safe                                | Examples                                                                                                         |
+| ---------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| the receiver's own key | the partner de-duplicates on the same `webhook-id` | a fork's webhook replay: the same delivery row and the same `webhook-id`; a replay already in flight answers 409 |
 
 ## What a failure stores
 

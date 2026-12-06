@@ -73,7 +73,7 @@ The five layers answer "did it break". None answers **which module owns the brea
 [test-report] 1754 tests in 124 suites — 1754 passed, 0 failed (100.1s of suite time)
 
   module           suites  tests  failed     time
-  account              13    147       0    20.9s
+  notes                13    147       0    20.9s
   (cross-cutting)      20    177       0     4.1s
 ```
 
@@ -83,15 +83,13 @@ Plus slowest suites, slowest tests, and every failure named by the module that o
 
 ## Where test data comes from
 
-Several things can hand you an entity, and it is reasonable to wonder whether that is too many. It is not: each answers a question the others cannot. The demo data itself has ONE home — this repo's module seeds — and the paired frontend consumes it by running this very backend (the demo profile), so there is no second copy left to drift.
+Several things can hand you an entity, and it is reasonable to wonder whether that is too many. It is not: each answers a question the others cannot. This tier ships no demo data, so there is no second copy to drift.
 
 | Source                           | Repo | What it is for                                                                                                                                                                                                                                                      |
 | -------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tests/support/contract-data.ts` | BE   | **Payloads derived from the zod schemas**, valid and — uniquely — invalid, each violating exactly one declared constraint. The only source that can produce something the API is supposed to _reject_, which is what makes it a contract test rather than a factory |
 
-Reading it as a shape: the demo records, published nowhere as a file — and the two
-generators that exist because "some data" and "deliberately illegal data" are different questions
-from "the demo data".
+Reading it as a shape: the two generators exist because "some data" and "deliberately illegal data" are different questions.
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 45, 'rankSpacing': 55}}}%%
@@ -117,10 +115,9 @@ flowchart TB
 
 ### The three questions, and why none absorbs another
 
-- **"Give me _the_ demo data."** → the `scenarios/` accounts and credentials (`scenarios/subjects.ts`). Not in `SHARED_FILES`, so the paired frontend keeps no copy and reads this repo's API instead. Fixed, and the one a human sees on screen. The frontend's `cy.loginAs('user')` types its credentials into a real form served by this repo's demo profile, so it cannot be randomised or generated.
-- **"Give me _a_ note, I do not care which."** → the module's `factories.ts`. The opposite need: fresh, isolated, overridable per test, and never the demo data — 25 test files would interfere with each other if they shared rows. It is the same builder the demo records go through, so "a product" and "the demo product" cannot disagree about what a product is.
+- **"Give me _a_ note, I do not care which."** → the module's `factories.ts`. The opposite need: fresh, isolated, overridable per test, 25 test files would interfere with each other if they shared rows. One builder keeps two tests from disagreeing about what a note is.
 - **"Give me one the API must _reject_."** → `contract-data.ts`. Derived from the zod schemas so each payload violates exactly one declared constraint. Nothing else here can produce something deliberately illegal, which is the difference between a contract test and a factory.
-  Merging any two would mean one of those questions stops being asked. The one merge worth doing — the demo dataset, once written out by hand on both sides — is the one already done: it has a single home here.
+  Merging any two would mean one of those questions stops being asked.
 
 ## What each layer can and cannot catch
 

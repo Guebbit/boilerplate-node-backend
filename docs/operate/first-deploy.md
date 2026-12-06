@@ -34,7 +34,7 @@ flowchart TD
     Dir["mkdir clients/acme,\ncp .env-example clients/acme/.env"] --> Name["export COMPOSE_PROJECT_NAME=acme"]
     Name --> Secrets["fill in every MUST SET value —\nboot refuses and names the first missing one"]
     Secrets --> Up["docker/deploy.sh acme\n(build, start, check, undo on failure)"]
-    Up --> Setup["setup runs once:\nindexes + the tenant's row"]
+    Up --> Setup["setup runs once:\nindexes + the media bucket"]
     Setup --> Running(["app, cron, database, cache, limits, queue\npublished to 127.0.0.1 only"])
     Running --> Proxy["reverse proxy terminates TLS\nin front — the app does not"]
 
@@ -201,7 +201,7 @@ substitutions in the compose file itself; `env_file:` is what the container rece
 one of them silently gives every client the same application config.
 
 That builds the `runtime` stage of `docker/Dockerfile` (multi-stage: type-checks in a build stage, ships only
-production dependencies in the runtime stage), runs `setup` once — indexes and the tenant's row, see
+production dependencies in the runtime stage), runs `setup` once — indexes and the media bucket, see
 [the first admin](./first-deploy-after-launch.md#the-first-admin) (the key) — then starts the API, `cron`, and (bundled profile) `database`, `cache`,
 `limits` and `queue` — the production names for Mongo, the cache Redis, the rate-limit Redis and RabbitMQ. No bind mount, no hot reload:
 what's running is exactly what was built.

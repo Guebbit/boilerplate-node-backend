@@ -13,10 +13,10 @@ This is one half of "contract testing" in this codebase. The other half — does
 
 ## Tools
 
-| Tool                                            | Role                                                                                                                                                     |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [orval](https://orval.dev/)                     | Generates one strict, format-checking Zod schema per operation **and** documented status (`Login200Response`, `Login422Response`, …) from `openapi.yaml` |
-| [supertest](https://github.com/ladjs/supertest) | Same HTTP harness as [Integration Testing](./integration-testing.md)                                                                                     |
+| Tool                                            | Role                                                                                                                                                               |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [orval](https://orval.dev/)                     | Generates one strict, format-checking Zod schema per operation **and** documented status (`CreateNote201Response`, `CreateNote422Response`, …) from `openapi.yaml` |
+| [supertest](https://github.com/ladjs/supertest) | Same HTTP harness as [Integration Testing](./integration-testing.md)                                                                                               |
 
 ## Why Zod works here
 

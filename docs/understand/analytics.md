@@ -117,15 +117,14 @@ never asked, so a choice made before login counts until an account records it. A
 grant is a client assertion with no server-side record behind it; the stored field is what you can
 produce under Art. 7(1), so record it as soon as you have an account to record it against. The header
 carries the three answers: `true`, `false`, or absent (never asked, as is any word it does not
-recognise). A background job asks nothing of anyone, so its context carries no answer. An OAuth sign-up
-after a guest's decline is counted once with the setting off; its first `PATCH` of the no then deletes it under PostHog.
+recognise). A background job asks nothing of anyone, so its context carries no answer.
 
 Two rules follow from consent being the data subject's own. An event about another person is sent
 as the actor, never as the subject: an admin creating or deactivating an account emits under the
 admin's id, gated by the admin's consent, with no target id in it. And an event of a request that
-carries no session yet (a sign-up, a login, a restore by link or at sign-in) is gated on the
-account's own answer, the one the sign-up form just gave included; the banner header counts only
-for an account that never answered.
+carries no session yet is gated on the
+account's own answer where an account module records one; the banner header counts only
+for an account that never answered. The empty tier has no account module, so only the header applies.
 
 `NODE_ANALYTICS_REQUIRE_CONSENT` defaults `true` — Art. 25(2) says the private setting is the
 default one. Set it `false` only after taking your own legal advice about server-side, non-cookie
@@ -184,7 +183,7 @@ only where both reach Umami at the same address.
 
 ## Erasure in PostHog
 
-An account's id reaches PostHog as `distinct_id`, so erasing the account (Art. 17) must delete it
+On a tier with accounts (the empty tier has none), an account's id reaches PostHog as `distinct_id`, so erasing the account (Art. 17) must delete it
 there too. A hashed id would still be personal data (Recital 26), so the standard is PostHog's API
 delete, with `delete_events: true` ([data deletion](https://posthog.com/docs/privacy/data-deletion)).
 

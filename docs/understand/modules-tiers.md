@@ -13,7 +13,7 @@ Which tier a module sits in, and what each tier may reach.
 %%{init: {'flowchart': {'nodeSpacing': 55, 'rankSpacing': 60}}}%%
 flowchart TD
     A["<b>src/app</b><br/>this application: assembly<br/><i>security · errors · routes · workers</i>"]
-    M["<b>src/modules/*</b><br/>one domain each, top to bottom<br/><i>products · orders · account · …</i>"]
+    M["<b>src/modules/*</b><br/>one domain each, top to bottom<br/><i>notes · admin-key · …</i>"]
     P["<b>src/kernel</b><br/>module system + authn/authz<br/><i>registry · events · auth port · guard</i>"]
     C["<b>src/infrastructure</b><br/>substrate — never knows modules exist<br/><i>adapters · http · persistence · i18n · runtime</i>"]
 
@@ -159,7 +159,7 @@ tension, and the naive placements both fail:
 %%{init: {'flowchart': {'nodeSpacing': 35, 'rankSpacing': 40}}}%%
 flowchart LR
     subgraph BAD1["❌ in a module"]
-        u1[users] --> a1[account]
+        u1[notes] --> a1[admin-key]
         a1 --> u1
     end
     subgraph BAD2["❌ in app"]
@@ -168,7 +168,7 @@ flowchart LR
     end
     subgraph OK["✅ in kernel, behind a port"]
         m3[modules] --> p3[kernel]
-        acct3[account] -.->|registers resolver| p3
+        acct3[admin-key] -.->|registers resolver| p3
     end
     classDef bad fill:#fee2e2,stroke:#dc2626,color:#111827;
     classDef good fill:#dcfce7,stroke:#16a34a,color:#111827;

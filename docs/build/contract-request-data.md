@@ -126,10 +126,9 @@ added to the spec is covered on the next run.
 | each violation `invalidPayloads()` derives  | exactly 422                                                                                    |
 
 "Not refused" rather than "2xx" is deliberate. Without a scenario behind each operation a legal
-body may still meet a business rule (a wrong password, a mail token, a webhook signature). Those
+body may still meet a business rule (a mail token, a webhook signature). Those
 are named in `NEEDS_STATE_OR_SIGNATURE` with the reason, and skip the legal cases. The fields the
-contract cannot generate honestly (an `Id` is an ObjectId to the database, a confirmation equals
-its password) are `FIELD_OVERRIDES`, per operation, never applied to the field a case is about.
+contract cannot generate honestly (an `Id` is an ObjectId to the database) are `FIELD_OVERRIDES`, per operation, never applied to the field a case is about.
 Both tables are checked to name only operations that exist.
 
 `contract.ts`'s shared `afterEach` judges each response too, so an undocumented status fails here as

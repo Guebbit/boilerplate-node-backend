@@ -41,9 +41,9 @@ port, gone afterwards) and never touches the live database. Then, in order:
 5. Prints how long it took: **that is how long the site is down on a bad day**, plus your own reaction time.
 
 ```
-ok       `api.sessions` 4000
+ok       `api.jobs` 4000
 ok       `api.notes` 4000
-ok       `api.users` 4100
+ok       `api.outbox` 4100
 5 collections match, 0 do not
 ... [backup] DRILL PASSED: restore and verification took 6s.
 ```

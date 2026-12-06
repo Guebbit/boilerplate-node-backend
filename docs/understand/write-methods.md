@@ -53,7 +53,7 @@ flowchart TD
 
 ### Action → 200
 
-- `POST /orders/{id}/cancel`, `/restore`, `/override-status`: a state change on a
+- `POST /notes/{id}/publish`, `/archive`, `/unarchive`: a state change on a
   thing that already exists. 200, with the thing as it now stands.
 
 #### A toggle is a pair of actions
@@ -84,17 +84,16 @@ An action whose target state is already reached is **refused**, not answered wit
 
 #### An action whose target state is already reached
 
-`POST …/enable` on an enabled subscription, `POST …/disable` on a disabled one: **409**, with
-`<RESOURCE>_ALREADY_<STATE>` (`WEBHOOK_SUBSCRIPTION_ALREADY_ENABLED`) and a plain message. Not
-200, because an action may carry an effect a repeat must not re-run (enabling resets the failure
-streak). Not 400, which Google's [AIP-216](https://google.aip.dev/216) uses: the lifecycle rule is
+`POST …/publish` on a published note, `POST …/archive` on an archived one: **409**, with
+the resource's own code (`NOTE_NOT_PUBLISHABLE`, `NOTE_NOT_ARCHIVABLE`) and a plain message. Not
+200, because an action may carry an effect a repeat must not re-run (publishing stamps `publishedAt`). Not 400, which Google's [AIP-216](https://google.aip.dev/216) uses: the lifecycle rule is
 
 ### An item write has an item read
 
 A resource that can be changed by id can be read by id. Without `GET /x/{id}` a detail or edit page
 has to find its record in a list: past the page size it never finds it, and it cannot tell "gone"
 from "not loaded". The read is scoped like the list's rows (a row the caller may not see is a 404,
-never a 403 that confirms it exists), and answers the same shape the list rows carry. Webhook
+never a 403 that confirms it exists), and answers the same shape the list rows carry.
 
 ### Search → 200
 

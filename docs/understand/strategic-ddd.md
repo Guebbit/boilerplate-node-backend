@@ -117,7 +117,7 @@ page answer "why, and how".
 
 The twin makes the opposite call, and correctly: `boilerplate-php-laravel-backend` keeps its
 `dependsOn` edges because `ModuleRegistry::inDependencyOrder()` sorts the seeders with them —
-an order row has foreign keys to a product and a user, so the graph decides who is written
+a relational row has foreign keys to its parents, so the graph decides who is written
 first. Mongo has no foreign keys. This repo's seeding order is a small `after` graph of its own
 (a seeder's own ordering), separate from `dependsOn` — which is why the same field is documentation here and
 load-bearing there.

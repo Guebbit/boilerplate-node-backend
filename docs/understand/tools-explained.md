@@ -32,7 +32,7 @@ flowchart TD
         HELMET["helmet"]
         CORS["cors"]
         RATE["express-rate-limit"]
-        JWT["jose · argon2id"]
+        KEY["admin key"]
         ZOD["Zod"]
         MULTER["multer"]
     end
@@ -73,7 +73,7 @@ flowchart TD
     classDef obs fill:#fce7f3,stroke:#db2777,color:#111827;
     class NODE,TS,EXPRESS run;
     class MONGOOSE,MONGO,REDIS,RMQ data;
-    class HELMET,CORS,RATE,JWT,ZOD,MULTER sec;
+    class HELMET,CORS,RATE,KEY,ZOD,MULTER sec;
     class ORVAL,SPECTRAL,MODELINA,PRISM contract;
     class JEST,SUPERTEST,MEMSERVER,FC,STRYKER test;
     class OTEL,PROM,WINSTON,POSTHOG obs;
@@ -104,9 +104,9 @@ prevent.
 
 **What it is.** Helmet is a collection of small Express middleware functions that set HTTP response headers that browsers use to enable security policies (Content-Security-Policy, X-Frame-Options, HSTS, etc.).
 
-### JWT (jose) and password hashing (argon2id)
+### The admin key
 
-**What it is.** JSON Web Tokens (JWT) are signed, compact tokens that carry claims (user ID, role, expiry) without a server-side session store. argon2id (from `node:crypto`) is a password hashing algorithm designed to be slow and memory-hungry — which makes brute-force attacks expensive.
+**What it is.** One shared secret in the environment, accepted as a bearer token and compared in constant time (`node:crypto`'s `timingSafeEqual`). There is no JWT, no password and no hash on this tier.
 
 ### express-rate-limit
 
@@ -152,7 +152,7 @@ Full detail: [Data layer](./tools-explained-core.md).
 
 **In this repo.** Used for the mail a module sends (none on the empty tier). Templates live in `src/modules/*/templates/*.ejs`, one directory per owning module — only the shared layout partials stay under `shared/templates/`. Calls go through `enqueueEmail()` which either publishes to RabbitMQ (if configured) or calls Nodemailer directly.
 
-→ [Email & PDF Rendering](./email-and-rendering.md)
+→ [Email & Rendering](./email-and-rendering.md)
 
 ---
 
@@ -172,7 +172,7 @@ Full detail: [Data layer](./tools-explained-core.md).
 
 **Problem it solves.** Infrastructure metrics (Prometheus) tell you the API is healthy but not whether users are actually finishing what they started. Product analytics answer the "are users doing what we expect?" question from a product/business perspective rather than an infrastructure one.
 
-**In this repo.** Example events (login, product view, checkout) are emitted from controllers through one helper, and `NODE_ANALYTICS_PROVIDER` decides which backend receives them: Umami (the default, self-hosted next to the app), PostHog, or none.
+**In this repo.** Example events (a note viewed, published) are emitted from controllers through one helper, and `NODE_ANALYTICS_PROVIDER` decides which backend receives them: Umami (the default, self-hosted next to the app), PostHog, or none.
 
 → [Product Analytics](./analytics.md)
 

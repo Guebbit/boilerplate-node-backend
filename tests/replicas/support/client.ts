@@ -12,8 +12,6 @@ export interface Answer {
     status: number;
     /** The `Idempotent-Replayed` header, when the answer was a replay. */
     replayed: boolean;
-    /** The `Set-Cookie` lines. */
-    setCookie: string[];
     /** The parsed JSON body, `undefined` for an empty one. */
     body: unknown;
 }
@@ -30,7 +28,6 @@ export const call = (base: string, path: string, init: RequestInit = {}): Promis
         response.text().then((text) => ({
             status: response.status,
             replayed: response.headers.get('idempotent-replayed') === 'true',
-            setCookie: response.headers.getSetCookie(),
             // Narrowing: every body this suite reads is JSON or empty.
             body: text === '' ? undefined : (JSON.parse(text) as unknown)
         }))

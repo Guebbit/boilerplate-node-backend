@@ -79,7 +79,7 @@ flowchart TD
 - **Framework**: [Express](./understand/runtime.md).
 - **Database**: [MongoDB + Mongoose](./understand/mongodb-mongoose.md).
 - **Observability**: Observability Reference, Prometheus, [OpenTelemetry](./operate/opentelemetry.md), and Grafana.
-- **Outbound**: [email + PDF rendering](./understand/email-and-rendering.md).
+- **Outbound**: [email rendering](./understand/email-and-rendering.md).
 - **Process model**: [Scaling & graceful shutdown](./understand/scaling.md).
 - **Contracts**: [`openapi.yaml`](./build/openapi-workflow.md#openapi-is-the-source-of-truth) + [`asyncapi.yaml`](./build/asyncapi-workflow.md#asyncapi-is-the-async-contract-source-of-truth).
 - **Shape**: layered code explained in [Theory](./understand/start.md) and the dedicated [Layers](./understand/layers.md) page.

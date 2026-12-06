@@ -105,11 +105,9 @@ racing over the same collection — nothing here is meant to scale. `withLease`
 that only one caller can hold at a time, TTL-bounded so a crashed holder's lease still expires.
 The `leases` row itself never expires: **retire a job by deleting its `leases` row** (by hand, once the job is
 out of `docker/crontab`).
-`reap:inactive-accounts` wraps its work in it, as the reference implementation — it hard-deletes
-accounts, so it is where "exactly one runner" earns its keep. Every other job is correct today
-under `replicas: 1` alone and is not wrapped — the frequent sweeps included, each with its
-own independent reason a concurrent pass costs nothing (`webhookDeliveryRepository.claimPending`'s
-atomic claim). Any future scheduled job that would NOT be safe to run twice concurrently should wrap its
+No kernel job is wrapped: each is correct under `replicas: 1` alone, the frequent sweeps
+included, each with its own independent reason a concurrent pass costs nothing (the outbox's
+atomic claim). A fork's job that hard-deletes records is where "exactly one runner" earns its keep. Any future scheduled job that would NOT be safe to run twice concurrently should wrap its
 work in `withLease` too.
 
 **Observability.** `scripts/run-script.ts` records every crontab job's outcome — `lastSuccessAt` on
@@ -125,7 +123,7 @@ for a job that may go a day or more, `FrequentSweepStale` for one that may not. 
 
 - **Not declared:** two days, 172800 (`DEFAULT_STALE_AFTER_SECONDS`). A nightly job declares nothing.
 - **A job that does not run daily declares one**, and `tests/cross-cutting/scheduled-jobs.test.ts` refuses one that does not. Set it above the job's lease plus two of its intervals, so one killed pass never pages. No test checks the sum: it would need a cron parser.
-- **`staleAfter: none`** opts a job out of both alerts; it is exported as `+Inf`. `sweep:webhook-retries` does, because `WebhookRetriesStalled` (15 min) watches it more closely.
+- **`staleAfter: none`** opts a job out of both alerts; it is exported as `+Inf`. a fork's sweep does when a dedicated alert watches it more closely.
 - **A job removed from the code** has no series any more, so the alerts fall back to two days and keep firing until its `leases` row is deleted.
 - **A rolling update** where Prometheus loads the new rules before the new apps run has no series yet, so the 30-minute alerts wait two days until the apps are up.
 
@@ -158,9 +156,9 @@ and Healthchecks.io behave the same way: a silent job stays down until someone d
 
 Past the TTL indexes, retention is a job, not a timer on a row: the reapers and sweeps are in the
 table above, and each script's header says what it matches and why it is safe to repeat. What each
-one removes or unsets, and why (the inactive-account step and its two dials), is
+one removes or unsets, and why, is
 [Data Retention](../understand/data-retention.md). The sweeps that heal other state belong to their
-module: the webhook retries in webhooks.
+module.
 
 Log lines are the log store's retention, not Mongo's; this repo does not read that window from `.env`.
 
@@ -193,20 +191,20 @@ stays out of the notify job, so its green cannot close a sweep that never ran.
 
 ## Rendered templates
 
-| Pattern                          | What it is                                                                                                                                                                                                                      | Read next                                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `src/modules/*/templates/*.ejs`  | One template per email a module sends, or the PDF a module renders (today, `invoicing`'s), named for the module and the event that sends it — collected via `AppModule.templates`, so deleting the module deletes them with it. | [Email & PDF Rendering](../understand/email-and-rendering.md) · [Modules](./src-modules.md) |
-| `shared/templates/layouts/*.ejs` | The shared wrappers those templates include: the email head and the common footer — owned by no module, the same reasoning `shared/contracts` is. Styling lives here so a template holds only its own content.                  | [Email & PDF Rendering](../understand/email-and-rendering.md)                               |
+| Pattern                          | What it is                                                                                                                                                                                                     | Read next                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `src/modules/*/templates/*.ejs`  | One template per email a module sends, named for the module and the event that sends it — collected via `AppModule.templates`, so deleting the module deletes them with it.                                    | [Email & Rendering](../understand/email-and-rendering.md) · [Modules](./src-modules.md) |
+| `shared/templates/layouts/*.ejs` | The shared wrappers those templates include: the email head and the common footer — owned by no module, the same reasoning `shared/contracts` is. Styling lives here so a template holds only its own content. | [Email & Rendering](../understand/email-and-rendering.md)                               |
 
 ## Served assets
 
 `public/` is served by the static handler, which is also why `.gitignore` excludes uploads from it
 — anything a user uploads lands in a tracked directory.
 
-| Pattern                          | What it is                                                                                                                                                                                                                      | Read next                                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `src/modules/*/templates/*.ejs`  | One template per email a module sends, or the PDF a module renders (today, `invoicing`'s), named for the module and the event that sends it — collected via `AppModule.templates`, so deleting the module deletes them with it. | [Email & PDF Rendering](../understand/email-and-rendering.md) · [Modules](./src-modules.md) |
-| `shared/templates/layouts/*.ejs` | The shared wrappers those templates include: the email head and the common footer — owned by no module, the same reasoning `shared/contracts` is. Styling lives here so a template holds only its own content.                  | [Email & PDF Rendering](../understand/email-and-rendering.md)                               |
+| Pattern                          | What it is                                                                                                                                                                                                     | Read next                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `src/modules/*/templates/*.ejs`  | One template per email a module sends, named for the module and the event that sends it — collected via `AppModule.templates`, so deleting the module deletes them with it.                                    | [Email & Rendering](../understand/email-and-rendering.md) · [Modules](./src-modules.md) |
+| `shared/templates/layouts/*.ejs` | The shared wrappers those templates include: the email head and the common footer — owned by no module, the same reasoning `shared/contracts` is. Styling lives here so a template holds only its own content. | [Email & Rendering](../understand/email-and-rendering.md)                               |
 
 ## The docs site itself
 

@@ -117,7 +117,7 @@ version: 1 } })`, never a plain `findByIdAndUpdate` — a version that does not 
    compiler enforce the OUTPUT type — but nothing would enforce that two call sites for the same
    resource agree on how they got there, and a sibling wanting the same shape would find it cheaper
    to copy the cast than to ask. `presenter.ts` is the fix: one pure function per resource
-   (`presentProduct(document): Product`), the single place a Mongoose document becomes the wire
+   (`presentNote(document): Note`), the single place a Mongoose document becomes the wire
    shape, replacing every ad hoc cast in that module's own controllers. The cast is a narrowing,
    not a claim: `toJSON` (`persistence/serialize.ts`) turns every date and ObjectId into text after
    the model's own step, so a presenter's output already holds the text the API type says. The
@@ -158,8 +158,8 @@ section on its own page — why this library, what was rejected — the same sha
 
 ```ts
 export default {
-    name: 'orders',
-    mounts: [{ basePath: '/orders', routes: router }],
+    name: 'notes',
+    mounts: [{ basePath: '/notes', routes: router }],
     locales: path.join(__dirname, 'locales')
 } satisfies AppModule;
 ```

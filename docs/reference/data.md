@@ -5,13 +5,12 @@ audience: [anyone]
 
 # Data
 
-`scripts/db/` holds everything that shapes or fills a database, and the split is the point:
-**`db:sync` owns SCHEMA, `scenario:apply` owns DATA.** `db:sync` adds the indexes the schemas
-declare; `scenario:apply` fills a collection. Neither does the other's job.
+`scripts/db/` holds everything that shapes a database:
+**`db:sync` owns SCHEMA.** It adds the indexes the schemas declare. The tier ships no script that
+fills a collection: a database starts empty.
 
-Neither half is authored here. A module owns its indexes the same way it owns its `openapi.yaml`
-fragment; its demo records live in `scenarios/<name>.ts` instead, outside the module folder — see
-[The demo records](#the-demo-records) for why. `scripts/db/` is only where the schema runner lives; the
+A module owns its indexes the same way it owns its `openapi.yaml` fragment. `scripts/db/` is only
+where the schema runner lives.
 
 There is no migration TOOL — no `migrate-mongo`, no `umzug` — and no ledger of what ran where. The
 one thing a schema reconciliation cannot cover is a change to data that already exists, and that is
@@ -164,12 +163,12 @@ import mongoose from 'mongoose';
 import { start, stopDatabase } from '@infrastructure/runtime/database';
 import { runScript } from '../run-script';
 
-/** Split `name` into `firstName` / `lastName` on rows written before the split. */
+/** Backfill `status` on rows written before the field existed. */
 const main = (): Promise<void> =>
     start()
         .then(() =>
             mongoose.connection.db
-                ?.collection('users')
+                ?.collection('notes')
                 .updateMany(/* the affected rows, filtered so a second run is a no-op */)
         )
         .then(() => undefined);
@@ -214,13 +213,13 @@ answer is `migrate-mongo`, not a bespoke ledger.
 
 :::
 
-## The demo records
+## The development doubles
 
-| File                                       | What it is                                                                                                                                                                                                                                          | Read next                                                                |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `scenarios/support/development-doubles.ts` | What a `NODE_ENV=development` process loads at boot (through `src/app/development-doubles.ts`; `demo` and `scenario:apply` import it): reads `.env`, defaults three variables, registers the doubles. See [Test doubles](../build/test-doubles.md). | —                                                                        |
-| `scenarios/support/doubles/`               | The doubles themselves — the OAuth `fake`, the mail `log` and `outbox` transports, the webhook sink's SSRF exemption — and `register.ts`, the one list of them. None is in `src/`, so none is in the production image.                              | —                                                                        |
-| `scenarios/subjects.ts`                    | The named ids and credentials a consumer that cannot import module code still needs to point at a specific seeded row — a generated API client collection, and `GET /__test/scenario`'s `subjects`.                                                 | [Contract Ownership & Fragmentation](../build/contract-fragmentation.md) |
+| File                                       | What it is                                                                                                                                                                                                   | Read next                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `scenarios/support/development-doubles.ts` | What a `NODE_ENV=development` process loads at boot (through `src/app/development-doubles.ts`): reads `.env`, defaults three variables, registers the doubles. See [Test doubles](../build/test-doubles.md). | —                                                                        |
+| `scenarios/support/doubles/`               | The doubles themselves — the mail `log` and `outbox` transports, the webhook sink's SSRF exemption — and `register.ts`, the one list of them. None is in `src/`, so none is in the production image.         | —                                                                        |
+| `scenarios/subjects.ts`                    | The named ids a consumer that cannot import module code still needs to point at a specific row — a generated API client collection.                                                                          | [Contract Ownership & Fragmentation](../build/contract-fragmentation.md) |
 
 The records themselves are not in this table — each module's slice lives in `scenarios/<name>.ts`,
 

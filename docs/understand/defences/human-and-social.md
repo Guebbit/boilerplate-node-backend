@@ -6,13 +6,12 @@ audience: [developer, architect]
 # Human and social
 
 Attacks on people, not code. The family every other page's controls route around: no amount of
-token rotation helps when the user types their password into a convincing copy of your login page,
-and no authorization model helps when support is talked into changing an email address.
+token rotation helps when the key holder pastes the admin key into a convincing copy of your key screen,
+and no authorization model helps when someone is talked into handing the key over.
 
 Included rather than omitted for one reason: **software decides how much a successful social
-attack is worth.** Phishing is not preventable from a codebase, but "phished credential equals
-full account takeover" versus "phished credential equals one factor of two, and still cannot
-change the email" is entirely a design decision.
+attack is worth.** Phishing is not preventable from a codebase, but "a phished key equals
+full control" versus "a phished credential equals one factor of two" is entirely a design decision. The empty tier has the first: the one key is the whole sign-in.
 
 ## Getting the credential from the person
 
@@ -22,7 +21,7 @@ change the email" is entirely a design decision.
 | Smishing / vishing / quishing       | the same idea over SMS, voice or a QR code            | No SMS is sent by this application, so a message claiming to be from it over that channel is prima facie false.                                         |
 | Typosquatted domains                | `exmaple.com` registered by an attacker               | The domain owner's, defensively.                                                                                                                        |
 | Open-redirect-assisted phishing     | a trusted domain in the link that bounces away        | **Closed here.** No redirect target is caller-supplied — see [Cross-origin reading and navigation](client-side.md#cross-origin-reading-and-navigation). |
-| Consent phishing                    | an OAuth app that looks legitimate harvests scopes    | No surface: this application is an OAuth CLIENT, never a provider, so there is no consent screen here to imitate.                                       |
+| Consent phishing                    | an OAuth app that looks legitimate harvests scopes    | No surface: this application is never an OAuth provider, so there is no consent screen here to imitate.                                                 |
 | Fake browser updates / tech support | injected banners persuade the user to install malware | Outside any application's control.                                                                                                                      |
 | Baiting / malvertising              | malicious ads or fake downloads                       | Outside; no ad network is embedded.                                                                                                                     |
 | Watering hole                       | a third-party site the target visits is compromised   | Outside.                                                                                                                                                |
@@ -46,8 +45,8 @@ Not much, and the honest framing is the deliverable:
 - **Three rows ARE closed**, and only because the feature they attack was never built: consent
   phishing, MFA fatigue and SIM swap. Not building a factor is a legitimate defence, and it is the
   cheapest one available.
-- **The rest is blast radius.** Two factors, short-lived access tokens, step-up on anything that
-  matters, revocable sessions, and an audit trail on staff writes. Each one converts "compromised"
+- **The rest is blast radius.** Step-up on anything that
+  matters, a key rotated by changing one variable, and an audit trail on staff writes. Each one converts "compromised"
   into "compromised, and here is exactly how far it got".
 
 ## Read next

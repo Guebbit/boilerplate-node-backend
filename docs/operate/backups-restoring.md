@@ -35,8 +35,8 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
 3. **Nothing to re-apply on the empty tier.** It keeps no erasure ledger and ships no re-application script. A fork whose modules erase personal data adds that step here, before anything starts (see [Erasures after a restore](#erasures-after-a-restore)).
 4. **Before anything starts**, steps 4b to 4e run with the stack still stopped.
 
-    **4b · Empty the work queues.** The broker still holds messages from before the restore: mails and
-    exports for accounts the restored database may not know, and for people just erased. With
+    **4b · Empty the work queues.** The broker still holds messages from before the restore: mails
+    for people the restored database may not know, and for people just erased. With
     `app`, `worker`, `worker-heavy` and `cron` still stopped:
 
     ```sh

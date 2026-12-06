@@ -45,7 +45,7 @@ Pick the smallest value the real data fits in. The shared `Text` (1 to 200), `Em
 | Email address                                                 | 254         |
 | Reason, note, description                                     | 500 to 1000 |
 | Locale string value, free message                             | 2000        |
-| URL, OAuth `code`                                             | 2048        |
+| URL                                                           | 2048        |
 | Challenge token header                                        | 4096        |
 | Long description                                              | 10000       |
 | A JSON document sent as one string (multipart `translations`) | 100000      |

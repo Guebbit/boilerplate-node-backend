@@ -116,17 +116,11 @@ clients: it namespaces every container, network and volume, and selects that cli
 ```mermaid
 sequenceDiagram
     participant C as Caller
-    participant R as account/session/resolver.ts
-    participant U as userService
-    participant S as access/services rolesOf()
+    participant R as admin-key/resolver.ts
     participant P as kernel/permissions.ts callerInScope()
 
     C->>R: bearer token
-    R->>U: findAuthenticatableById(claims.sub)
-    U-->>R: user (or none)
-    R->>S: rolesOf(user.id, DEPLOYMENT_TENANT_ID)
-    S-->>R: { tenant, platform } role names
-    R-->>C: AuthContext { tenantId: DEPLOYMENT_TENANT_ID, roles }
+    R-->>C: AuthContext { tenantId: DEPLOYMENT_TENANT_ID, roles: admin }, or a miss
     C->>P: callerInScope(context, 'tenant' | 'platform')
     P-->>C: Caller — tenantId proven `string` in tenant scope, `null` in platform scope
 ```
@@ -166,7 +160,7 @@ with no tenant filter at all. Correct here — there is only one site's subscrib
 
 The word means two different things in this codebase, and confusing them costs a bad afternoon:
 
-1. **`roles.tenantId` / `memberships.tenantId` / `webhooks.tenant` / `apikeys.tenant`** — the
+1. **`roles.tenantId` / `memberships.tenantId` and their like on a fork's own collections** — the
    organisation this whole page is about.
 2. **The industry sense** — a customer of a SaaS product, the sense every section above uses.
 

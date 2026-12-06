@@ -78,7 +78,7 @@ A replica set is what the app needs, not a luxury:
   needs a real replica set, not one node: [When you outgrow this](./backups.md#when-you-outgrow-this).
 
 It is also MongoDB's own documented production topology, and a `mongodump --oplog` that cannot
-capture a user without its sessions mid-write. Converting a live standalone to a set later is
+capture a note without the rows about it mid-write. Converting a live standalone to a set later is
 a data-bearing migration; starting as a set of one is a handful of compose lines.
 
 **The mechanics, verified against this exact compose file:**
@@ -101,7 +101,7 @@ start anything that transitively requires an already-exited container. Generatin
 
 ## The two demonstrations
 
-**1. A note in `acme` is invisible to `brava`.** With `acme` running and a note created (`$ACME_TOKEN` and `$BRAVA_TOKEN` each come from a login on that stack):
+**1. A note in `acme` is invisible to `brava`.** With `acme` running and a note created (`$ACME_TOKEN` and `$BRAVA_TOKEN` are each stack's own admin key):
 
 ```bash
 export COMPOSE_PROJECT_NAME=brava

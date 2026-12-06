@@ -102,9 +102,9 @@ A shared enum is a named schema (`TaskStatus`) that every property `$ref`s, and 
 Enum values are lowercase snake_case. Four exceptions:
 
 - JSON:API sort tokens (`-createdAt`).
-- i18n message keys (`notifications.staff.webhook-disabled`).
-- Event names (`order.created`, and `*` for every event): [Internal event names](./asyncapi-workflow.md#internal-event-names).
-- A value another standard defines (`no-store` from RFC 9111, `about:blank` from RFC 9457, and `MERCHANDISE_NOT_ENOUGH_STOCK` / `MERCHANDISE_OUT_OF_STOCK`, Shopify's `CartWarning` codes).
+- i18n message keys (`notes.published`).
+- Event names (`note.published`, and `*` for every event): [Internal event names](./asyncapi-workflow.md#internal-event-names).
+- A value another standard defines (`no-store` from RFC 9111, `about:blank` from RFC 9457, and a code another API defines).
 
 ## Commands used in this repo
 
@@ -137,7 +137,7 @@ An operationId is `<verb><Subject>`. The verbs, in the order a resource uses the
 | `restore` | undo a soft delete                                   |
 
 A domain verb is used only where CRUD would mislead: `revoke`, `cancel`, `unlink`, `clear`,
-`lift`, `place`, `assign`, `mark`, `override`, `resend`, `set`, `correct`, `dismiss`, `logout`,
+`lift`, `place`, `assign`, `mark`, `override`, `resend`, `set`, `correct`, `dismiss`,
 `request`.
 
 `ById` is the resource's own id; `By<Other>Id` is addressed by another resource's id.
@@ -168,8 +168,8 @@ POST operation fits one of them.
 ## Request body names
 
 Every top-level request body ends in `Request` (`RequestMultipart` for multipart). `*Input` is
-only for a nested writable sub-object (`OrderLineInput`, `LocaleEntryInput`), and a body a
-provider defines keeps its own name (`PaymentWebhookEvent`). A DELETE has no body: its target is
+only for a nested writable sub-object (`NoteTranslationInput`), and a body a
+provider defines keeps its own name. A DELETE has no body: its target is
 the path, and the flags ride in the query or the `/hard` form.
 
 ## Nullable fields (OpenAPI 3.1)
@@ -194,14 +194,14 @@ A string property named `*At` or `*Date` declares `format: date-time` (an instan
 
 Every operation declares `security`, and the `operation-security-declared` Spectral rule fails the lint when one does not: silence is ambiguous (public on purpose, or forgotten?).
 
-| `security`                                 | Meaning                                                                                                                                                                                     |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[]`                                       | public, no credential read                                                                                                                                                                  |
-| `[{}, {bearerAuth: []}]`                   | a session is optional; one changes the answer (an admin sees drafts)                                                                                                                        |
-| `[{}, {bearerAuth: []}, {apiKeyAuth: []}]` | as above, and an API key may also be the credential: the note reads, where a key holding the wider keys sees drafts                                                                         |
-| `[{bearerAuth: []}]`                       | a session token is required, and an API key is refused                                                                                                                                      |
-| `[{bearerAuth: []}, {apiKeyAuth: []}]`     | a session token or an `sk_...` API key: the route mounts `isAuthOrCredential` and its permission has no step-up                                                                             |
-| `[{cookieAuth: []}]`                       | the `__Host-session` cookie (the refresh token in `jwt` mode, the session id in `cookie` mode) is required: an SSE stream, since `EventSource` cannot set a header (none on the empty tier) |
+| `security`                                 | Meaning                                                                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `[]`                                       | public, no credential read                                                                                               |
+| `[{}, {bearerAuth: []}]`                   | a session is optional; one changes the answer (an admin sees drafts)                                                     |
+| `[{}, {bearerAuth: []}, {apiKeyAuth: []}]` | as above, and an API key may also be the credential: the note reads, where a key holding the wider keys sees drafts      |
+| `[{bearerAuth: []}]`                       | a session token is required, and an API key is refused                                                                   |
+| `[{bearerAuth: []}, {apiKeyAuth: []}]`     | a session token or an `sk_...` API key: the route mounts `isAuthOrCredential` and its permission has no step-up          |
+| `[{cookieAuth: []}]`                       | the `__Host-session` cookie is required: an SSE stream, since `EventSource` cannot set a header (none on the empty tier) |
 
 `apiKeyAuth` is written by hand on each operation a key can use, and `tests/cross-cutting/api-key-security.test.ts` derives the list from the mounted guards: an operation names it exactly when its route mounts `isAuthOrCredential` and its permission has no `stepUp` (a key can never re-authenticate). A route that gains or loses the guard fails the test until the spec follows. The optional reads mount no guard, so the test lists them by hand.
 

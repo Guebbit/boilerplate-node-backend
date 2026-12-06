@@ -10,7 +10,7 @@ A signed-in user's own notes, each with a draft, published, archived life.
 ::: tip At a glance
 **Owns** — the notes, their status, an optional cover image, and the `note.published` event.
 **Depends on** — nothing, and nothing depends on it: it stays standalone on purpose (see [the module template](#the-module-template)).
-**Breaks if you change** — the `note.published` channel in `asyncapi.domain-events.yaml`, which a webhooks module would project as a public event.
+**Breaks if you change** — the `note.published` channel in `asyncapi.domain-events.yaml`, which a webhooks module, if a fork adds one, would project as a public event.
 :::
 
 ## What it does
@@ -90,8 +90,8 @@ source through the registry.
 - **An export** lists the person's own notes, drafts and archived included. As a courtesy, each note also carries its title in the other languages the site is served in; a language switched off is not in it, nor is who translated.
 - **A delete** (`DELETE /notes/{id}`) takes the note and its translated titles in one transaction: both go or neither does. The
   cover image is a file, so it goes after the commit, then the audit row.
-- **An erasure** (the account's hard delete) takes every note of the person and their translated titles in the erasure's transaction,
-  through `@kernel/translation`. The covers go after the commit, only for the notes that had one.
+- **An erasure** is not offered on the empty tier: it has no account to erase. A fork with accounts takes every note of the person and their translated titles in the erasure's transaction,
+  through `@kernel/translation`, and the covers go after the commit, only for the notes that had one.
 - Without a translation module there are no translated titles: the note is exported, deleted and erased the same.
 
 ## Mails {#mails}

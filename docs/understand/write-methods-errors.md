@@ -87,16 +87,16 @@ derives from the contract's paths and mounted twice in `src/app/routes.ts`: befo
 
 ## Status codes a write answers
 
-| Code | When                                                                                                                                                                                                                                       |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 200  | an update, an action, a search, an idempotent refresh                                                                                                                                                                                      |
-| 201  | a create — something new exists, and `Location` says where                                                                                                                                                                                 |
-| 204  | a delete, a logout, a confirm step: done, nothing to say, no body — see [No content](../reference/responses.md#no-content)                                                                                                                 |
-| 404  | the target does not exist (or the caller may not know it does)                                                                                                                                                                             |
-| 409  | the write conflicts with the current state — a duplicate, a lifecycle refusal, an action whose target state is already reached, a cap reached (`WEBHOOK_SUBSCRIPTION_LIMIT_REACHED`: deleting a record would let the same request through) |
-| 412  | an `If-Match` that no longer matches — see [Conditional writes](./write-methods.md#conditional-writes-etag-and-if-match)                                                                                                                   |
-| 415  | a body in a type the operation does not declare                                                                                                                                                                                            |
-| 422  | the body breaks the contract or a domain rule                                                                                                                                                                                              |
+| Code | When                                                                                                                                          |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 200  | an update, an action, a search, an idempotent refresh                                                                                         |
+| 201  | a create — something new exists, and `Location` says where                                                                                    |
+| 204  | a delete, a confirm step: done, nothing to say, no body — see [No content](../reference/responses.md#no-content)                              |
+| 404  | the target does not exist (or the caller may not know it does)                                                                                |
+| 409  | the write conflicts with the current state — a duplicate, a lifecycle refusal, an action whose target state is already reached, a cap reached |
+| 412  | an `If-Match` that no longer matches — see [Conditional writes](./write-methods.md#conditional-writes-etag-and-if-match)                      |
+| 415  | a body in a type the operation does not declare                                                                                               |
+| 422  | the body breaks the contract or a domain rule                                                                                                 |
 
 An action endpoint (`POST …/activate`) whose target state is already reached is refused, not
 answered with a silent 200: **409** with `<RESOURCE>_ALREADY_<STATE>` and a plain message, as

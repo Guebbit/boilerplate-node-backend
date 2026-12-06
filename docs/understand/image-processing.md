@@ -228,8 +228,7 @@ refused with the matching `LIMIT_*` code (400 for a count or a field name, 413 f
   persistent `public/images/`. Reference-based rather than age-based — see the script's own
   docblock for why a promoted image cannot be swept the way quarantine is.
 
-Under the `local` driver, the orphan sweep and every account erasure (which deletes the avatar and its
-thumbnail) need the images folder mounted in the container that runs them, the same one `app` writes; without it both walk
+Under the `local` driver, the orphan sweep and any module's erasure of its own images need the images folder mounted in the container that runs them, the same one `app` writes; without it both walk
 an empty folder and report success. Under `s3` there is no such folder: they reach the bucket by `NODE_MEDIA_S3_*`.
 
 ## Who owns an upload

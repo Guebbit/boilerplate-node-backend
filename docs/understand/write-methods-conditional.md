@@ -9,7 +9,7 @@ ETag and If-Match: optimistic locking on versioned resources.
 
 ## Conditional writes: ETag and If-Match
 
-Two admins open the same product. Both save. Without a check, the second save silently overwrites
+Two admins open the same note. Both save. Without a check, the second save silently overwrites
 the first — the _lost update_. A versioned resource lets the client say "only if it is still the
 version I read" (RFC 9110 §13.1.1); the server refuses with **412** when it is not.
 

@@ -5,7 +5,7 @@ audience: [developer, architect]
 
 # Email and notifications
 
-Mail is a security surface twice over: it is the channel account recovery runs through, so whoever
+Mail is a security surface twice over: on a tier with accounts it is the channel account recovery runs through, so whoever
 holds the mailbox effectively holds the account — and it is an outbound capability an attacker can
 borrow, to send spam or phishing with your domain's reputation behind it.
 

@@ -242,7 +242,7 @@ story sections as the module needs them.
 | Read next         | Links to the neighbours and the build pages.                                                            |
 
 A module whose story outgrows one page splits it into `<name>-<topic>.md` pages (see
-`payments-*.md`), and the main page keeps the lead, the glance block and the links.
+`notes-*.md`), and the main page keeps the lead, the glance block and the links.
 
 ## Bringing an old page up to this standard
 

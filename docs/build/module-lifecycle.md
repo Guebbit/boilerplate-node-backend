@@ -69,7 +69,7 @@ src/modules/<name>/
     services/                      instead of service.ts, once one file stops being readable
     repository.ts · model.ts       if it owns a collection
     domain/                        if it has rules worth proving without a database
-    providers/                     if it owns an outbound port — see account/oauth/
+    providers/                     if it owns an outbound port
     index.ts                       always — the convenience barrel, see strategic-ddd.md §5
     locales/{en,it,es}.json        if it produces user-facing text
     audit.ts · metrics.ts          if it records actions or numbers
@@ -114,7 +114,6 @@ A module's scheduled jobs are the exception to the exception: they are declared 
 (`jobs`), and `npm run regenerate` writes `docker/crontab`
 from them, so there is no line to remember to delete. `tests/cross-cutting/scheduled-jobs.test.ts`
 holds the declarations to their rules, and `npm run check` holds the generated files to them.
-See `sweep:webhook-retries` for the pattern.
 
 The manifest is the whole contract between the domain and the application:
 
@@ -177,9 +176,6 @@ build. A line in `MODULE_ORDER` is optional —
 it only chooses where the paths sit; without one the module is appended alphabetically. The same
 goes for `MODULE_ASYNC_ORDER` if you wrote a top-level `asyncapi.yaml` (not `asyncapi.internal.yaml`
 — see below). An `analytics.ts` needs no entry anywhere — the name is swept off disk. A
-`scenarios/<name>.ts`, if the domain has demo data, is found by `npm run regenerate`, which
-writes `scenarios/module-fixtures.generated.ts` — the rows themselves are produced by seeding the
-catalogue and driving the real endpoints at boot, not assembled from a committed list.
 
 Whether the channels reach a browser is a naming choice, not a registry entry: `asyncapi.yaml` IS
 the module's public event catalogue — an SSE stream, a websocket — and lands in `asyncapi.public.yaml`,

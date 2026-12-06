@@ -43,7 +43,7 @@ it:
 | ----------------- | -------------------------------------------- | ----------------------------------------------------------------------------- |
 | `openapi`         | `openapi.yaml`                               | `src/modules/<name>/openapi.yaml` — **compiled by `redocly bundle`**          |
 | `asyncapi-public` | `asyncapi.public.yaml`                       | the same sources minus the backend-only ones — the half the frontend receives |
-| `bruno`           | `contract.generated.bruno.yml` _(untracked)_ | `openapi.yaml` + the demo dataset — **generated whole**                       |
+| `bruno`           | `contract.generated.bruno.yml` _(untracked)_ | `openapi.yaml` — **generated whole**                                          |
 
 Whatever more than one domain reads stays in `shared/contracts/`, and each bundle's section order,
 layout and shared parts are declared in one file under `scripts/contracts/`.
@@ -190,7 +190,7 @@ A `GET` that mounts `privateNoCache` or `setCache` says so in its own fragment, 
 - `private-no-cache`: the route mounts `privateNoCache`.
 - `revalidate`: `setCache` with `browserRevalidate`.
 - `max-age: <s>`: `setCache` without it, the browser keeps the answer for `<s>` seconds.
-- `no-store`: never cached (a PDF, an export). No `304`; the bundler declares
+- `no-store`: never cached (an export). No `304`; the bundler declares
   `Cache-Control: no-store` on the `200`. Declared only: no router middleware marks it, so the test
   does not compare it with the routers.
 
@@ -226,10 +226,10 @@ security:
 
 ### Client hints a fragment can put on an operation
 
-| key                  | on               | what the client does with it                                                                                                                                                                                                                                                                                                                                                            |
-| -------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `x-no-refresh: true` | an operation     | a `401` there is a real credential failure, so the frontend never refreshes the token and replays it. The frontend's route table carries it as `noRefresh`.                                                                                                                                                                                                                             |
-| `x-redirect-query`   | a `302` response | lists the schema of a query parameter on the redirect (`error` on the OAuth callback), inline. A `$ref` under an `x-` key is inlined by the bundler and its component pruned, so the set cannot be a shared schema; both repos' generators emit it as `REDIRECT_QUERY_ENUMS` (the backend's is `api.generated/redirect-query.ts`, from `scripts/contracts/generate-redirect-query.ts`). |
+| key                  | on               | what the client does with it                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `x-no-refresh: true` | an operation     | a `401` there is a real credential failure, so the frontend never refreshes the token and replays it. The frontend's route table carries it as `noRefresh`.                                                                                                                                                                                                                     |
+| `x-redirect-query`   | a `302` response | lists the schema of a query parameter on the redirect (`error` on a callback), inline. A `$ref` under an `x-` key is inlined by the bundler and its component pruned, so the set cannot be a shared schema; both repos' generators emit it as `REDIRECT_QUERY_ENUMS` (the backend's is `api.generated/redirect-query.ts`, from `scripts/contracts/generate-redirect-query.ts`). |
 
 Neither is wire data a server reads. The bundler passes both through untouched.
 

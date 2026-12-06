@@ -45,11 +45,11 @@ Visually, the difference:
 flowchart TB
     subgraph Normal["NORMAL mutant — inside a function"]
         direction LR
-        N1["mutate\nservices/login.ts"] --> N2["run 3 covering tests"] --> N3["~0.2s"]
+        N1["mutate\nservices/notes.ts"] --> N2["run 3 covering tests"] --> N3["~0.2s"]
     end
     subgraph Static["STATIC mutant — runs at import"]
         direction LR
-        S1["mutate\nmodels/users.ts schema"] --> S2["reload everything,\nrun ALL 991 tests"] --> S3["~33s each"]
+        S1["mutate\nmodel.ts schema"] --> S2["reload everything,\nrun ALL 991 tests"] --> S3["~33s each"]
     end
     Normal --> Cost["a minority of mutants are static\nbut cause most of the work"]
     Static --> Cost

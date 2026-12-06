@@ -18,7 +18,7 @@ Every layer folder in one lookup.
 | Domain primitives | `src/domain-primitives` | our own pure code every tier may import, `domain/` included — one file each: `money.ts` (amounts), `time.ts` (the unit constants and the zone-calendar helpers), `lifecycle.ts` (the status table); npm is all it imports |
 | Infrastructure    | `src/infrastructure`    | technical substrate, Express and Mongoose included — see below                                                                                                                                                            |
 | Types             | `src/types`             | the contract's generated types and the few shared type declarations; imports no tier, so every tier may import it                                                                                                         |
-| Scenarios         | `scenarios/`            | the demo records — outside `src/` entirely, see below                                                                                                                                                                     |
+| Scenarios         | `scenarios/`            | the development doubles — outside `src/` entirely, see below                                                                                                                                                              |
 
 Four tiers — app, modules, kernel, infrastructure — and two folders every tier may import because they depend on no tier: `domain-primitives` and `types`. One alias each — `@app/*`, `@modules/*`, `@kernel/*`, `@infrastructure/*`, `@domain-primitives/*`, `@types` — so every import
 line says which boundary it crosses. [Modules](./modules.md) has the full picture and the reasoning,
@@ -37,7 +37,7 @@ policies rather than folding it into `modules`, and `.dependency-cruiser.cjs`'s
 `src-cannot-reach-scenarios` rule is the reverse direction: no file under `src/` may import
 `scenarios/` at all, with no exception.
 
-See [Data](../reference/data.md#the-demo-records) for what actually lives there.
+See [Data](../reference/data.md#the-development-doubles) for what actually lives there.
 
 Inside a module, the layer files are `routes.ts`, `controllers/*`, `service.ts`, `repository.ts`,
 `model.ts`, plus `module.ts` (its manifest) and `index.ts` (its barrel).
@@ -99,8 +99,8 @@ A module may also carry module-owned declarations, each named for what it is: `a
 domain events) and `locales/` (its copy, in every language it ships). None of these is enumerated
 anywhere central — `audit.ts` and `metrics.ts` register or augment themselves, `events.ts` holds the names of its events (their payloads are `asyncapi.domain-events.yaml`), while
 `locales/` is declared in the manifest so the i18n boot can walk the registry without naming a
-domain. A module's slice of the demo records lives in `scenarios/<name>.ts` instead, deliberately
-outside this list — see [Data](../reference/data.md#the-demo-records).
+domain. A module's development doubles live in `scenarios/support/doubles/<module>/` instead, deliberately
+outside this list — see [Data](../reference/data.md#the-development-doubles).
 
 A module carries one of these only when it has something to declare, so they are not a per-module
 tax: most modules carry some subset of them, and some carry only one or two. Collapsing them
@@ -136,7 +136,7 @@ layer above, and may never import from them. ESLint enforces this.
 | Folder | Main job | Refuses |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
 | `infrastructure/runtime` | runs once at startup: env validation, DB connect, [OTel SDK](../operate/opentelemetry.md), graceful shutdown — three files are reached per request, not only at boot: `environment.ts`'s parsing helpers (every module's own `config.ts`), `provider-registry.ts` (`resolve()`) and `readiness.ts` (the health probes) | a request-scoped mechanism of its own — every module's `config.ts` reads its slice per call, so a test can override one setting without reloading the module; the slice parses once per process (see [configuration](../operate/configuration.md)) |
-| `infrastructure/adapters` | the substrate's I/O — anything that talks to something outside this process: [cache](redis-cache.md), [queue](rabbitmq.md), mailer, storage, [logger](../operate/winston.md), filesystem, PDF, image-signature sniffing | anything that talks only to this process's own memory |
+| `infrastructure/adapters` | the substrate's I/O — anything that talks to something outside this process: [cache](redis-cache.md), [queue](rabbitmq.md), mailer, storage, [logger](../operate/winston.md), filesystem, image-signature sniffing | anything that talks only to this process's own memory |
 | `infrastructure/observability` | metrics, [tracing](../operate/opentelemetry.md) helpers, audit, analytics, SSE stream | anything a caller reads back — signals go out, they are not an API |
 | `infrastructure/http` | Express-coupled request/response helpers, and in `middlewares/` the domain-free pipeline: cache, locale, rate limiting, access logs, observability context, route flags | anything that would still make sense with no `Request` and no `Response` — including anything that knows a service envelope, an audit action or a not-found key, which is a module's convention, a rung above protocol substrate |
 | `infrastructure/surfaces` | one shared implementation per [route surface](./request-input.md) — the delete, restore, read-one, paged-list, search and update controller shapes each module's controller is a short spec against | anything with a single caller — a shape only one module needs is that module's controller, not a surface |

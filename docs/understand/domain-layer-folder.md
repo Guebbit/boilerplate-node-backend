@@ -145,7 +145,7 @@ is why the folder carries that name.
 
 | Arriving from                      | Reaction                                               |
 | ---------------------------------- | ------------------------------------------------------ |
-| Java/Spring, .NET, Go, or any DDD  | instant — `orders/domain/` is the expected layout      |
+| Java/Spring, .NET, Go, or any DDD  | instant — `notes/domain/` is the expected layout       |
 | Nx / modular monorepos             | familiar — the "domain library" split is the same idea |
 | typical Express or Vue application | often not — this is the page that has to explain it    |
 
@@ -167,7 +167,7 @@ every ternary in the codebase into `domain/`.
 > reader would otherwise reintroduce. A one-line expression with one caller and no trap is
 > inlined, and its comment goes with it.**
 
-The comment is the part worth keeping. `if (order.deletedAt) return …; order.deletedAt = new Date()`
+The comment is the part worth keeping. `if (note.deletedAt) return …; note.deletedAt = new Date()`
 with a line pointing at `hardDeleteSchema`, where the soft-delete semantics are written once for
 every collection, says everything a `nextDeletionState(deletedAt, now)` said — minus an import, a
 barrel line and a hop.

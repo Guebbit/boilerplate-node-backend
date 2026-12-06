@@ -74,7 +74,7 @@ checklist.
 
 What still names modules by hand, and why it is not a table a new module edits (the data export's
 schema is not one: each module declares its own section as `x-personal-data` in its `openapi.yaml`,
-and the bundler assembles `AccountExportResponse` from them):
+and the bundler assembles the export response from them):
 
 - **`WRITE_EXCEPTIONS`** in `tests/cross-cutting/write-routes-are-guarded.test.ts`, only for a
   module whose write route deliberately needs no permission rule. A module whose writes all sit

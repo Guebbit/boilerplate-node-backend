@@ -151,13 +151,13 @@ client and the paired frontend both depend on: [Success Responses](../reference/
 Not because it is unimportant — because none of it changes your mental model of the codebase, and
 all of it is easier to read once you have one.
 
-| Skip                                                                 | Until                                                                                                                        |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `src/infrastructure/adapters/*` (cache, queue, storage, mailer, pdf) | You need that specific capability. Each is self-contained.                                                                   |
-| `src/infrastructure/observability/*`                                 | You are debugging a trace or adding a metric.                                                                                |
-| `src/modules/*/openapi.yaml`                                         | The contract, one module at a time. Authored — see [Contract Ownership & Fragmentation](../build/contract-fragmentation.md). |
-| `src/main.ts`                                                        | You are changing process management. See [Scaling & Shutdown](./scaling.md).                                                 |
-| `eslint.config.ts`, `stryker.json`, `jest.config.js`                 | You are changing the gate itself.                                                                                            |
+| Skip                                                            | Until                                                                                                                        |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `src/infrastructure/adapters/*` (cache, queue, storage, mailer) | You need that specific capability. Each is self-contained.                                                                   |
+| `src/infrastructure/observability/*`                            | You are debugging a trace or adding a metric.                                                                                |
+| `src/modules/*/openapi.yaml`                                    | The contract, one module at a time. Authored — see [Contract Ownership & Fragmentation](../build/contract-fragmentation.md). |
+| `src/main.ts`                                                   | You are changing process management. See [Scaling & Shutdown](./scaling.md).                                                 |
+| `eslint.config.ts`, `stryker.json`, `jest.config.js`            | You are changing the gate itself.                                                                                            |
 
 ---
 

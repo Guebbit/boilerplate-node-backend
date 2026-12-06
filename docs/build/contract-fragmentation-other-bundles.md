@@ -78,9 +78,7 @@ enum's own description is the one that shows.
 
 ```mermaid
 flowchart LR
-    W["webhooks/asyncapi.yaml<br/>server + Id + WebhookHeaders"] --> S["webhooks section"]
-    U["users/asyncapi.webhooks.yaml"] --> S
-    E["notes/asyncapi.webhooks.yaml"] --> S
+    E["notes/asyncapi.webhooks.yaml"] --> S["webhooks section"]
     S --> B["asyncapi.yaml +<br/>asyncapi.public.yaml"]
 ```
 
@@ -103,7 +101,7 @@ The fragment's `x-extends` maps a schema name to what it appends. Both formats r
 entry or an undeclared variant fails the bundle the same way on either side. In OpenAPI the owner
 (`<owner>` in the file name) must be a module with an `openapi.yaml` that declares every extended schema,
 or `root`: `openapi.root.yaml` extends `shared/contracts/openapi.root.yaml`, for an answer the kernel serves
-and modules add to (`Config`, `AccountView`):
+and modules add to (`Config`, say):
 
 - **Enum**: values. The owner keeps its written `enum` and adds `x-enum-from: <its own name>`; the
   appended values follow the written ones. The bundle fails on a duplicate value, and on a target
@@ -136,7 +134,7 @@ tool beside the bundler's existing `x-` steps. One mechanism for both formats wo
 
 ### The analytics names — owned by the module, published to no one
 
-`USER_SIGNED_UP` is a fact about accounts and `NOTE_PUBLISHED` one about notes, so each
+`NOTE_PUBLISHED` is a fact about notes, so each
 module owns its names as **ordinary TypeScript**, in `src/modules/<name>/analytics.ts`, exported as a
 normal `as const` its own controllers import and augmenting the analytics port's `AnalyticsEventMap`
 exactly as `audit.ts` augments `AuditActionMap`. `src/infrastructure/` stays free of domain names.
@@ -154,17 +152,6 @@ added or deleted changes nothing but its own folder.
 
 The lesson worth keeping: **a shared artefact is only worth its machinery when both sides really
 write.**
-
-### The demo dataset — not a bundle
-
-Each module's seed records live in `scenarios/<name>.ts`, collected by `npm run regenerate` and imported by
-nothing under `src/` — no fragment, no text concatenation. What the API actually answers for a
-seeded row is not published to a file: a test seeds it against a real database. The one thing consumers can read is
-`scenarios/subjects.ts`: the named ids and credentials a consumer that cannot import module code
-(a generated client collection) needs to point at a specific seeded row.
-
-Fragmenting a document is right when both repos consume the same document. When what they actually
-need is the same ANSWER, publish the answer. See `docs/understand/mongodb-mongoose.md`.
 
 ### The client collections — generated, because a restatement is a copy {#the-client-collections-generated}
 

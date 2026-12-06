@@ -37,13 +37,13 @@ scripts/
 ├── db/                       deploy-time database scripts — see [Data](./data.md)
 ├── ops/                      what runs against a deployment: the scheduled jobs and the one-file tools
 ├── scaffold/                 adding a module: `scaffold:module`
-├── security/                 rebuilding the committed security data: the breached-password list
+├── security/                 the pending-updates issue script
 ├── setup/                    `npm run setup`: a fresh clone to a filled-in `.env`
 └── eslint/                   the repo's own lint rules, documented below
 ```
 
-The demo profile and the data it serves live in `scenarios/`, outside `scripts/` entirely —
-see [Data](./data.md) and Demo profile.
+The development doubles live in `scenarios/support/`, outside `scripts/` entirely —
+see [Data](./data.md).
 
 The folder's word is not repeated in the filename: `scripts/mutation/run-diff.ts`, not a
 mutation-prefixed name. Deliberately NOT aligned with the `npm run` namespaces — those group by

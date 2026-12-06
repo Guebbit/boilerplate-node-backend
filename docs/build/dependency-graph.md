@@ -135,7 +135,7 @@ property of the two modules together, not of either one alone.
 that DOES see it: `scope: 'folder'` aggregates every file into its `src/modules/<name>` folder
 first, then runs cycle detection over the folders — so two modules that reach each other through
 different files, several hops apart, still fail here even though no single file-level rule in
-`.dependency-cruiser.cjs` was ever broken. A cycle such as `account ↔ users` has this shape: one module imports the other for one function,
+`.dependency-cruiser.cjs` was ever broken. A cycle such as `notes ↔ admin-key` has this shape: one module imports the other for one function,
 the other imports it back for a different one, and neither import breaks a per-file rule on
 its own.
 

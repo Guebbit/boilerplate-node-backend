@@ -68,7 +68,7 @@ Three things share the word "kernel", and they are different:
 
 - `src/domain-primitives/` is what modular-monolith guides (Ardalis, Milan Jovanović) call the Shared Kernel.
 - `src/kernel/` is the module glue: the module system and the authn/authz every guard shares.
-- The account and users "shared kernel" is Evans' original two-context sense
+- A shared kernel between two modules is Evans' original two-context sense
   ([Strategic DDD](./strategic-ddd.md)).
 
 The kernel is **Mongo-only**, on purpose: `kernel/access/query.ts` compiles a caller's rules into a
@@ -91,8 +91,7 @@ Two things hold that beyond what a per-file rule can see:
 test`, which is Jest suites only.
 
 Two modules that each need the other are not a dependency pair. Either they are one module, or the
-reverse edge becomes a domain event — see `src/kernel/events.ts`, and the catalogue/cart pair for
-the worked example.
+reverse edge becomes a domain event — see `src/kernel/events.ts`, and the two-way edge a fork can have between two of its own modules.
 
 ## Layer stack, inside one module
 

@@ -53,7 +53,7 @@ PM2 is a footnote, not a recommendation: it can fork N processes that share one 
 - SSE caps (per-user and global stream limits) are counted per copy, so the real ceiling is cap × copies.
 - Rate-limit budgets are per process without a `limits` Redis, so a budget of 100 a minute becomes `100 × copies`. Nothing refuses to boot without it, because a copy cannot see its siblings: set `NODE_RATE_LIMIT_REDIS_URL` yourself.
 - Without that Redis a solved ALTCHA challenge can be replayed across copies too: each copy remembers only its own spent challenges.
-- A notification stream opened while Redis is down gets no cross-copy messages until a later stream on that copy (its own reconnect included) subscribes again.
+- A stream opened while Redis is down gets no cross-copy messages until a later stream on that copy (its own reconnect included) subscribes again.
 - Queue backlog is a worker question: with a broker and no worker running, jobs wait in their queues until one starts.
 - Copies are stateless: anything kept in memory is invisible to the others and dies on the next deploy or crash. State lives in Mongo or Redis.
 
@@ -80,7 +80,7 @@ broadcast to the others. → [Redis and the workers](redis-cache.md#redis-and-th
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NODE_PORT`                         | The port a copy listens on. One per copy when several share a host.                                                                                                     |
 | `NODE_WORKER_PORT`                  | The port a worker copy listens on (default 3010): `GET /livez` and the Prometheus scrape. One per worker when several share a host.                                     |
-| `NODE_WORKER_ROLE`                  | `standard` (default) takes mail and webhook deliveries, `heavy` takes image digests and account exports. One `worker` and one `worker-heavy` service run side by side.  |
+| `NODE_WORKER_ROLE`                  | `standard` (default) takes mail, `heavy` takes image digests. One `worker` and one `worker-heavy` service run side by side.                                             |
 | `NODE_GRACEFUL_SHUTDOWN_TIMEOUT_MS` | Teardown budget (default 15 000 ms), read by `registerSignalHandlers`; the drain steps below take shares of it.                                                         |
 | `NODE_SHUTDOWN_DELAY_MS`            | Lame-duck delay before the teardown (default 0): `/readyz` answers 503 but the server keeps serving, so a balancer's readiness poll notices before the listener closes. |
 
@@ -108,8 +108,8 @@ broker is closed:
 
 1. `GET /readyz` is marked draining (503) the moment the signal arrives, by `registerSignalHandlers` (`src/infrastructure/runtime/server-lifecycle.ts`) before `stop` runs. Every response now says `Connection: close`, queue consumers are cancelled, and the copy waits `NODE_SHUTDOWN_DELAY_MS` (see [Health checks](../operate/health-checks.md#shutting-down-behind-a-load-balancer)). A second signal is ignored.
 2. End the SSE streams (each told when to reconnect), then close the HTTP server: no new connections, idle keep-alive sockets dropped, in-flight requests drain. Anything still open at its share of the budget is cut.
-3. Stop the locale-override refresh timer, then let started PDF renders and event deliveries
-   finish (each module's `settle` hook, such as `browser`'s render wait, and `settleInFlight`).
+3. Stop the locale-override refresh timer, then let started event deliveries
+   finish (each module's `settle` hook, and `settleInFlight`).
 4. `stopQueue()` before `stopCache()`: a running job would otherwise reopen the cache connection. It waits for running handlers, up to their share of the budget.
 5. `stopLimitsRedis()`, then `stopDatabase()` — disconnect the stores.
 6. `shutdownAnalytics()` — flush PostHog if configured.

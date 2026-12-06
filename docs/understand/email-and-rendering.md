@@ -3,7 +3,7 @@ type: concept
 audience: [developer, architect]
 ---
 
-# Email & PDF Rendering
+# Email & Rendering
 
 The boilerplate ships one "outbound rendering" example that is easy to forget about because it sits outside the request/response loop:
 
@@ -20,7 +20,7 @@ It activates only when the relevant env vars are configured.
 
 ## Mails we send
 
-One row per template (`src/modules/<name>/templates/*.ejs`, collected by `registerTemplateDirectories` in `src/infrastructure/adapters/template-registry.ts`). The invoice and credit-note documents are PDFs, not mail, and the `partials/` are includes. The module page describes each flow; this table is the list.
+One row per template (`src/modules/<name>/templates/*.ejs`, collected by `registerTemplateDirectories` in `src/infrastructure/adapters/template-registry.ts`). The `partials/` are includes. The module page describes each flow; this table is the list.
 
 No module on this tier sends a mail, so there are no rows. A module that does adds one row per template here.
 

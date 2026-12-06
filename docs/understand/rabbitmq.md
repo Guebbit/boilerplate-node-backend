@@ -5,7 +5,7 @@ audience: [developer, architect]
 
 # RabbitMQ
 
-[RabbitMQ](https://www.rabbitmq.com/) is used as a message broker to offload heavy or unreliable work (emails, webhook delivery, etc.) from the request/response cycle into background queues.
+[RabbitMQ](https://www.rabbitmq.com/) is used as a message broker to offload heavy or unreliable work (emails, image digests, and whatever a module adds) from the request/response cycle into background queues.
 
 ## Why a queue?
 
@@ -60,7 +60,7 @@ flowchart LR
     API[Express handler] -->|publish| RMQ[(RabbitMQ)]
     RMQ -->|consume| Worker[Consumer process]
     Worker --> SMTP[Send email]
-    Worker --> Hook[Deliver webhook]
+    Worker --> Img[Digest image]
 
     classDef app fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef queue fill:#fef3c7,stroke:#d97706,color:#111827;
@@ -170,7 +170,7 @@ queue tracks its own `delivery-count`, incremented on EVERY redelivery — a con
 A message has no priority. The few mails a person is sitting on a screen waiting for (a
 sign-in link or a one-time code, say) go to their own queue, `worker.email.urgent`, with its own consumer, so a
 backlog of ordinary mail is never ahead of one. `enqueueEmail(request, template, data, { urgent: true })`
-picks the queue; security notices (a password changed, an email-change undo link) stay on
+picks the queue; security notices stay on
 `worker.email.send`. The contract is
 [`asyncapi.workers.yaml`](../../shared/contracts/asyncapi.workers.yaml).
 
@@ -184,11 +184,11 @@ Each queue carries one kind of work, declared by its consumer (`kind` on a modul
 entry and on the two infrastructure consumers in `app/workers.ts`, so a consumer does not compile until
 it has one). The kind decides which worker takes it (`job-kinds.ts`).
 
-| Kind       | Waits on                           | Channels                                                             | Taken by                                                          |
-| ---------- | ---------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `light`    | a quick database or memory step    | none today                                                           | `worker`                                                          |
-| `external` | SMTP, a subscriber's endpoint      | `worker.email.send`, `worker.email.urgent`, `worker.webhook.deliver` | `worker` (`NODE_WORKER_ROLE=standard`), prefetch 5                |
-| `heavy`    | CPU or memory: a decode, an export | `worker.image.digest`, `worker.account.export`                       | `worker-heavy` (`NODE_WORKER_ROLE=heavy`), prefetch 1, memory cap |
+| Kind       | Waits on                           | Channels                                   | Taken by                                                          |
+| ---------- | ---------------------------------- | ------------------------------------------ | ----------------------------------------------------------------- |
+| `light`    | a quick database or memory step    | none today                                 | `worker`                                                          |
+| `external` | SMTP, a subscriber's endpoint      | `worker.email.send`, `worker.email.urgent` | `worker` (`NODE_WORKER_ROLE=standard`), prefetch 5                |
+| `heavy`    | CPU or memory: a decode, an export | `worker.image.digest`                      | `worker-heavy` (`NODE_WORKER_ROLE=heavy`), prefetch 1, memory cap |
 
 One process cannot be sized for all three: mail wants many in flight and little memory, an image
 decode wants one at a time and room for a native buffer. `worker-heavy` runs under a 1 GiB container
@@ -223,11 +223,11 @@ flowchart LR
   taken over by a second `worker-heavy` copy. The urgent mail channel has its own drain loop.
 - **Inline.** No broker is configured at all (a development box, an integration test): there is no
   queue to wait on, so the caller does the work as it always did.
-- **Webhooks and the work that has its own row** do not write a `jobs` row. A webhook delivery
-  already is a durable row; while the broker is down the worker runs the module's `fallbackSweep`
-  (`sendDueWebhookDeliveries`) and sends what is due, and the cron sweep leaves those rows alone so
-  nothing is sent twice. An image digest and an account export are the exception to that rule: they
-  are held like any other job, because their pending marker only says "not done", not "queued".
+- **Work that has its own durable row** does not write a `jobs` row: while the broker is down the
+  worker runs the owning module's `fallbackSweep` and sends what is due, and the cron sweep leaves
+  those rows alone so nothing is sent twice. The empty tier has no such module. An image digest is
+  the exception to that rule: it is held like any other job, because its pending marker only says
+  "not done", not "queued".
 
 A job that finishes twice (a confirm that arrived after the timeout, a lease that lapsed mid-send)
 is the usual at-least-once case: handlers are idempotent, and a mail may repeat.
@@ -293,7 +293,7 @@ See [Health checks](../operate/health-checks.md#shutting-down-behind-a-load-bala
 
 ## Works with
 
-- **[Email & PDF Rendering](./email-and-rendering.md)** — the primary use case for this queue. Controllers publish email jobs instead of calling Nodemailer directly; the `email.worker.ts` consumer sends the email independently. → [How it's used](./rabbitmq.md#how-it-s-used)
+- **[Email & Rendering](./email-and-rendering.md)** — the primary use case for this queue. Controllers publish email jobs instead of calling Nodemailer directly; the `email.worker.ts` consumer sends the email independently. → [How it's used](./rabbitmq.md#how-it-s-used)
 
 ## External references
 
@@ -302,7 +302,7 @@ See [Health checks](../operate/health-checks.md#shutting-down-behind-a-load-bala
 
 ## Read next
 
-- [Email & PDF Rendering](./email-and-rendering.md) — primary queue use case
+- [Email & Rendering](./email-and-rendering.md) — primary queue use case
 - [Runtime](./runtime.md) — startup/shutdown lifecycle
 - [AsyncAPI Workflow](../build/asyncapi-workflow.md) — async contracts for worker queues
 - [Redis Cache](./redis-cache.md) — similar optional-infrastructure pattern

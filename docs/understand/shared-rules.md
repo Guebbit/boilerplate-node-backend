@@ -41,8 +41,8 @@ Two things deliberately do **not** go to YAML:
 - **Module lifecycles stay code.** A status machine is a typed TypeScript event table read by
   `defineLifecycle` (`src/domain-primitives/lifecycle.ts`); the contract carries only the status enum
   and the `actions` flags, and clients read `actions`. No mature API publishes its transition graph.
-- **Shop-only tables stay code until a second reader exists.** Order events, status traits, VAT and
-  shipping tables belong to the commerce modules; moving them early would build a reader for nobody.
+- **A fork's commerce-only tables stay code until a second reader exists.** Status traits and
+  shipping tables belong to the modules that have them; moving them early would build a reader for nobody.
 
 ## 2 · Is this standard?
 

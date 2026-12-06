@@ -74,10 +74,6 @@ the host shows, raised from inside `/app`.
 
 The long sections moved to sub-pages; each heading below keeps its old link target.
 
-### The `integrations` profile is where a real consumer would go {#the-integrations-profile-is-where-a-real-consumer-would-go}
-
-Moved: [The `integrations` profile is where a real consumer would go](./docker-and-podman-reference.md#the-integrations-profile-is-where-a-real-consumer-would-go).
-
 ### The compose provider behind `podman compose` {#the-compose-provider-behind-podman-compose}
 
 Moved: [The compose provider behind `podman compose`](./docker-and-podman-podman.md#the-compose-provider-behind-podman-compose).
@@ -114,14 +110,14 @@ stage, which stays on Alpine — see
 `src/**/factories.ts`. The build stage deletes them after the type-check gate and before the runtime
 `COPY`, so the image carries no test, no builder that writes past a service's domain rules and no
 fixture. Lint refuses a production import of any `factories` file, which is what makes the deletion
-safe. The test doubles (a mail log, the OAuth `fake`) are not deleted: they were never in
+safe. The test doubles (the mail `log` and `outbox`) are not deleted: they were never in
 `src/` — they live in `scenarios/`, which the image does not copy.
 
 **Who owns the code in the production image**: root, read-only to `node`. The runtime stage copies
 without `--chown`; only `public/images`, `tmp/storage` and `tmp/quarantine` belong to `node`. A write
 primitive gained through a dependency therefore cannot rewrite the code it runs, with or without
 the compose file's `read_only`. `scripts/ops/` is copied whole: it holds only what runs against a
-deployment, and developer tools (the `refresh:breached-passwords` tool) live in other folders.
+deployment, and developer tools live in other folders.
 A cross-cutting test checks that every crontab job's file is under `scripts/ops/`.
 
 **Boot check**: `docker/boot-check.sh <image>` starts the `runtime` image against a throwaway Mongo

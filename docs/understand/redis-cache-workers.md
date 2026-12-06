@@ -84,7 +84,7 @@ Two consequences worth keeping in mind:
 
 ### Queue workers
 
-`src/infrastructure/adapters/` (email, image digest) plus the module-owned consumers (webhook delivery, account export) are a different meaning of the word:
+`src/infrastructure/adapters/` (email, image digest) plus any module-owned consumers are a different meaning of the word:
 those are RabbitMQ consumers, and `registerWorkers()` runs them in the **worker process**
 (`src/worker.ts`), never in the web one: the API publishes, the worker takes. N workers consume
 from the same queues; see [RabbitMQ](./rabbitmq.md#two-processes-one-image).
@@ -103,8 +103,7 @@ flowchart LR
     Q -. no cache access .-x Cache
 ```
 
-That is fine for every shipped worker but one — sending mail, delivering a webhook and building
-an export change no cached resource. The image digest worker is the exception, and it is one of the
+That is fine for every shipped worker but one — sending mail changes no cached resource. The image digest worker is the exception, and it is one of the
 [writes that bypass the API](./redis-cache.md#writes-that-bypass-the-api) described above: the write that enqueues
 its job already cleared the target's cache tag, before the digest ran, so the response that write
 re-warmed still carries the pre-digest placeholder. The worker clears the same tag a second time

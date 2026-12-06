@@ -45,7 +45,7 @@ flowchart LR
 
 A deploy is **good** only when all of these hold:
 
-- `setup` (indexes and the tenant's row) exited 0;
+- `setup` (indexes and the media bucket) exited 0;
 - `app`, `worker`, `worker-heavy` and `cron` are running, have not restarted, and report `healthy`, and so is `backup` when the
   `backup` profile is on (a stack whose backups cannot start is not good);
 - `/readyz` answers from inside `app` (it checks Mongo, not just the process).

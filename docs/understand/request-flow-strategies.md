@@ -43,7 +43,7 @@ service, and the ones worth proving without a database live in `domain/`.
 
 ### Async offloading
 
-Heavy tasks (email, PDF generation) are pushed to [RabbitMQ](rabbitmq.md) so the HTTP response returns immediately.
+Heavy tasks (email, image digests) are pushed to [RabbitMQ](rabbitmq.md) so the HTTP response returns immediately.
 
 ### Fire-and-forget work
 

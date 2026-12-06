@@ -73,7 +73,7 @@ _dmarc.example.com. TXT  "v=DMARC1; p=none; rua=mailto:dmarc@example.com; adkim=
 — needs to be in SPF and DKIM. `p=reject` published before you have inventoried them silently
 destroys mail from the one you forgot. That is what `p=none` plus reports is for.
 
-Related: [Email & PDF rendering](../understand/email-and-rendering.md) for the SMTP side this app controls.
+Related: [Email rendering](../understand/email-and-rendering.md) for the SMTP side this app controls.
 
 ## Supply-chain provenance: SBOM and signing
 
@@ -209,17 +209,17 @@ What to put at the edge, in order of value:
 
 ## Egress filtering and cloud metadata
 
-Outbound requests to a caller-supplied URL (webhook delivery, the OAuth avatar download) go through
+Outbound requests to a caller-supplied URL (a fork's webhook delivery or avatar download) go through
 the SSRF guard; every other `fetch` has a hard-coded host ([SSRF](../understand/defences/ssrf.md)).
 Egress filtering is the belt to that braces — it bounds the damage if the guard is bypassed, or if a
 dependency is compromised.
 
-| Control             | Recipe                                                                                                                                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Cloud metadata      | require IMDSv2 (token-based) and set the hop limit to 1, so a container cannot reach it                                                                                                                |
-| Link-local          | block `169.254.0.0/16` and `fd00:ec2::254` outbound from the app's network                                                                                                                             |
-| Private ranges      | block outbound to `10/8`, `172.16/12`, `192.168/16` except the compose network                                                                                                                         |
-| Default-deny egress | allow only the OAuth providers, the SMTP host, the analytics collector, the webhook subscribers' hosts, and the phone-push targets that are on: `api.telegram.org`, `api.pushover.net`, your ntfy host |
+| Control             | Recipe                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloud metadata      | require IMDSv2 (token-based) and set the hop limit to 1, so a container cannot reach it                                                           |
+| Link-local          | block `169.254.0.0/16` and `fd00:ec2::254` outbound from the app's network                                                                        |
+| Private ranges      | block outbound to `10/8`, `172.16/12`, `192.168/16` except the compose network                                                                    |
+| Default-deny egress | allow only the SMTP host, the analytics collector, and the phone-push targets that are on: `api.telegram.org`, `api.pushover.net`, your ntfy host |
 
 The phone-push targets are Alertmanager's own calls, made from the monitoring stack, not the app's, so they belong on that network's allowlist (phone push). The allowlist is short precisely because the app's outbound surface is small — that is what makes
 default-deny practical here rather than aspirational.
@@ -256,7 +256,7 @@ deployer's change. On Kubernetes the same job is a `NetworkPolicy`, below.
 - **It needs an enforcing CNI.** A cluster whose network plugin ignores `NetworkPolicy` (flannel on its own) accepts the
   objects and filters nothing. kindnet, the rig's CNI, enforces; the rig's drill proves it by timing a connection out
   ([Kubernetes testing](../build/kubernetes-testing.md#the-drill)). Run the same check on your own cluster.
-- **Ingress only.** Egress stays open: the app reaches the SMTP host, the OAuth providers and webhook subscribers. Default-deny
+- **Ingress only.** Egress stays open: the app reaches the SMTP host and the analytics collector. Default-deny
   egress is recipe 5.
 - **Your own Ingress needs its own allow rule.** `base` alone admits nothing to `app`, so the deployer who skips the gateway
   component adds a policy for their controller's pods, shaped like `allow-gateway`.

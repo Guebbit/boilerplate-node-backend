@@ -136,8 +136,7 @@ validation, which this backend copy has no use for and emits queue-payload Zod v
 What both copies still share is the input format and the channel/message-naming machinery.
 
 The INPUT differs too: only this repo's output carries the queue payload
-types (`EmailJobPayload`, `ImageDigestJobPayload`, each module's own like
-`WebhookDeliverJobPayload` and `AccountExportJobPayload`) and `WORKER_CHANNELS`, because only this
+types (`EmailJobPayload`, `ImageDigestJobPayload`, and each module's own) and `WORKER_CHANNELS`, because only this
 repo generates from the whole contract rather than the public subset.
 
 `asyncapi.public.yaml` is in `SHARED_FILES` (`scripts/pairing/spec-identity.ts`), so
@@ -221,7 +220,7 @@ checks a stored row against it before any handler runs.
 | ----------------- | --------------------------------------------------------------------------------------------- |
 | A module's events | `src/modules/<module>/asyncapi.domain-events.yaml`, a fragment of the `domain-events` section |
 | The kernel's own  | `shared/contracts/asyncapi.domain-events.yaml` (`outbox.event_dead`), the section's document  |
-| Channel key       | `domain.<event>`; `address` is the event's own name (`order.canceled`)                        |
+| Channel key       | `domain.<event>`; `address` is the event's own name (`note.published`)                        |
 | Message, payload  | `<Pascal>DomainEvent`, `<Pascal>DomainEventPayload`; operation `domain<Pascal>` (`send`)      |
 | `x-transport`     | `outbox`: stored as a row and relayed. `in-process`: a plain `emitDomainEvent`, never stored  |
 | Servers           | none: neither transport is a broker                                                           |
@@ -252,7 +251,7 @@ A domain event is named `<prefix>.<what_happened>`:
 - snake_case inside each segment, never a dash (`note.moved_to_archive`);
 - the second segment is a past participle or a reached-state word (like Stripe `invoice.overdue`).
 
-Two families are outside it: worker queues are imperative commands (`worker.email.send`), and SSE channels are `<stream>.<event>` (`notifications.created`, `observability.metrics.updated`, `observability.heartbeat`).
+Two families are outside it: worker queues are imperative commands (`worker.email.send`), and SSE channels are `<stream>.<event>`; the empty tier has none.
 
 A domain event's CHANNEL key is `domain.<event>`; the event keeps the name above as its `address`.
 

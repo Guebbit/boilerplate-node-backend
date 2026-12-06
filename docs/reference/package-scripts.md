@@ -25,13 +25,13 @@ every pull, or the app ships a client for the previous contract.
 Neither is a script you run alone — both wrap another one, and each exists because the alternative
 was the same string copied N times:
 
-| Prefix                     | Replaces                                 | Example                                |
-| -------------------------- | ---------------------------------------- | -------------------------------------- |
-| `npm run host -- <script>` | the seven `db:*:host` / `dev:host` twins | `npm run host -- scenario:apply:reset` |
-| `npm run compose -- <cmd>` | `podman:compose` and `docker:compose`    | `npm run compose -- logs -f app`       |
+| Prefix                     | Replaces                                 | Example                          |
+| -------------------------- | ---------------------------------------- | -------------------------------- |
+| `npm run host -- <script>` | the seven `db:*:host` / `dev:host` twins | `npm run host -- db:bootstrap`   |
+| `npm run compose -- <cmd>` | `podman:compose` and `docker:compose`    | `npm run compose -- logs -f app` |
 
 `host` blanks `NODE_DB_URI` / `NODE_REDIS_URL` and points both hostnames at `127.0.0.1`, then hands
-off to `npm run` — see [Database & seed scripts](#database-seed-scripts). `compose` expands to
+off to `npm run` — see [Database scripts](#database-scripts). `compose` expands to
 `${CONTAINER_ENGINE:-podman} compose` — see [Container scripts](#container-scripts).
 
 ## Runtime scripts
@@ -58,7 +58,7 @@ off to `npm run` — see [Database & seed scripts](#database-seed-scripts). `com
 | `check`                           | every non-lint check in one run: generated files current, AsyncAPI breaking changes, spec identity with the frontend, doc references, the dependency graph                                                            | [Testing & Docs](../build/testing-and-docs.md)                      |
 | `complete`                        | the gate: ts-check + lint + both spec lints + prettier:check + `check` + tests                                                                                                                                        | [Testing & Docs](../build/testing-and-docs.md)                      |
 | `complete:fix`                    | the same gate, with lint and formatting fixed rather than reported                                                                                                                                                    | [Testing & Docs](../build/testing-and-docs.md)                      |
-| `test:replicas`                   | boots N separate copies of the app behind a proxy and asserts the state they share (rate-limit budget, session, idempotency, live frames, rolling restart); needs a Redis                                             | [Replicas testing](../build/replicas-testing.md)                    |
+| `test:replicas`                   | boots N separate copies of the app behind a proxy and asserts the state they share (rate-limit budget, idempotency, rolling restart); needs a Redis                                                                   | [Replicas testing](../build/replicas-testing.md)                    |
 | `test:broker`                     | runs the queue adapter against a real RabbitMQ: topology, retry, parking, prefetch, reconnect; needs a broker or a container engine                                                                                   | [Broker Testing](../build/broker-testing.md)                        |
 | `test:storage`                    | runs the S3 image store against a real Garage, with the filesystem store through the same spec; needs a container engine                                                                                              | [Image processing](../understand/image-processing.md#configuration) |
 | `complete:light:gates`            | what the hook runs after lint-staged fixed the staged files: every static check except lint and prettier, plus the unit and cross-cutting suites                                                                      | [Testing & Docs](../build/testing-and-docs.md)                      |
@@ -150,28 +150,23 @@ The generated tables in `docs/` — the module graph, the role matrix, the depen
 rate-limit budgets, the audit actions, the jobs — have no script of their own: `regenerate` writes
 them and `check` verifies them. The list is in [Reference: Scripts](scripts.md).
 
-## Database & seed scripts
+## Database scripts
 
-`db:sync` owns **schema** (the indexes, reconciled against the schemas that declare them); the
-seeder owns **demo data**. `db:bootstrap` chains them — it is what the compose `app` service runs
-before starting the server.
+`db:sync` owns **schema** (the indexes, reconciled against the schemas that declare them);
+`db:sync-media` owns the media bucket. `db:bootstrap` chains them — it is what the compose `app`
+service runs before starting the server. The tier ships no demo data: a database starts empty.
 
-`db:sync` is idempotent. The seeder is not, and cannot be: it seeds the demo rows and then builds
-the history by driving the real endpoints, so a second run over
-the same database would give the app a second history. It skips a database that already holds
-anything and says so; `scenario:apply:reset` is how you rebuild on purpose.
+Both are idempotent, so a second run changes nothing.
 
 | Script          | Job                                                                                                                       | Read more                                                           |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `db:sync`       | add the indexes the schemas declare (never drops by surprise); `-- --check` plans, `-- --prune` also drops the undeclared | [Data](data.md)                                                     |
 | `db:sync-media` | turn the media bucket's website on and upload the committed fixture images it lacks; does nothing on the `local` driver   | [Image processing](../understand/image-processing.md#configuration) |
-| `db:bootstrap`  | the index sync with `--prune` (`db:sync` loads the development doubles), then `db:sync-media`, then `scenario:apply`      | runs on container boot                                              |
+| `db:bootstrap`  | the index sync with `--prune` (`db:sync` loads the development doubles), then `db:sync-media`                             | runs on container boot                                              |
 | `deploy:setup`  | `db:sync` followed by `db:sync-media` — a deployment's first run                                                          | [Deployment hardening](../operate/deployment-hardening.md)          |
 
-`scenario:apply` calls the `db:cache:clear` tool's logic itself after building. Run the
-script by hand after editing the database another way (`mongosh`, a GUI) — those writes never
-reach the API, so nothing else invalidates the cache. See _Seeding and the response cache_ in the
-repo README.
+Run the `db:cache:clear` tool by hand after editing the database another way (`mongosh`, a GUI) — those writes never
+reach the API, so nothing else invalidates the cache. See [Redis cache](../understand/redis-cache.md).
 
 Any of them runs from the host through the `host` prefix — `npm run host -- scenario:apply:reset`. It
 redirects the **hostname** to `127.0.0.1` via `cross-env`, by blanking `NODE_DB_URI` /
@@ -235,12 +230,11 @@ the tools this build holds, each with the first line of its file's header; an un
 non-zero with the same list. A tool the checkout or image does not ship (`scripts/security/`,
 `scenarios/`) is left off the list. The production image has no npm: there, `node --import tsx scripts/tool.ts <name>` from `/app`. Through the `host` prefix: `npm run host -- tool -- db:cache:clear`.
 
-| Tool               | Job                                                                                        | Read more                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `reencrypt`        | re-encrypt every stored secret onto the newest key of its ring; `--dry-run` writes nothing | [Key rotation](../operate/key-rotation.md)                 |
-| `config:check`     | judge the environment and exit; `cron` runs it before its scheduler                        | [Health checks](../operate/health-checks.md)               |
-| `access:bootstrap` | upsert the tenant row; no accounts, no demo data                                           | [Deployment hardening](../operate/deployment-hardening.md) |
-| `db:cache:clear`   | drop every cached response under the app's prefix                                          | [Redis cache](../understand/redis-cache.md)                |
+| Tool             | Job                                                                                        | Read more                                    |
+| ---------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| `reencrypt`      | re-encrypt every stored secret onto the newest key of its ring; `--dry-run` writes nothing | [Key rotation](../operate/key-rotation.md)   |
+| `config:check`   | judge the environment and exit; `cron` runs it before its scheduler                        | [Health checks](../operate/health-checks.md) |
+| `db:cache:clear` | drop every cached response under the app's prefix                                          | [Redis cache](../understand/redis-cache.md)  |
 
 ## Related pages
 
