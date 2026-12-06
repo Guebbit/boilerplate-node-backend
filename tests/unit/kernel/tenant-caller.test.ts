@@ -1,6 +1,6 @@
 /**
  * @module
- * The one-shop invariant `Caller`'s discriminated union exists to prove: a stranger, the system
+ * The one-tenant invariant `Caller`'s discriminated union exists to prove: a stranger, the system
  * actor, and any tenant-scope caller all carry the fixed `DEPLOYMENT_TENANT_ID`, never `null` — `null` is
  * platform scope, and only there.
  */
@@ -18,7 +18,7 @@ describe('anonymousCaller', () => {
 });
 
 describe('SYSTEM_ACTOR', () => {
-    it('carries the one shop rather than no shop', () => {
+    it('carries the one tenant rather than no tenant', () => {
         expect(SYSTEM_ACTOR.tenantId).toBe(DEPLOYMENT_TENANT_ID);
     });
 });

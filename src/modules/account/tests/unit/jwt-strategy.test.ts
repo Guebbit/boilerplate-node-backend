@@ -64,8 +64,8 @@ import { cookieSet, recordingResponse, requestWith } from '../strategy-doubles';
 /** The account every case signs in. */
 const USER_ID = '507f1f77bcf86cd799439011';
 
-/** The caller its proof resolves to: a shopper, whom no idle timeout touches. */
-const SHOPPER = { id: USER_ID, roles: { tenant: null, platform: null } };
+/** The caller its proof resolves to: a customer, whom no idle timeout touches. */
+const CUSTOMER = { id: USER_ID, roles: { tenant: null, platform: null } };
 
 /** The session family the access token names. */
 const FAMILY_ID = '507f1f77bcf86cd799439022';
@@ -286,10 +286,10 @@ describe.each([
             amr: ['pwd'],
             sid: FAMILY_ID
         });
-        proof.mockResolvedValue(SHOPPER);
+        proof.mockResolvedValue(CUSTOMER);
         sessions.familyActivity.mockResolvedValue({ lastActiveAt: new Date() });
 
-        await expect(jwtStrategy[method]('a-token')).resolves.toMatchObject({ ok: SHOPPER });
+        await expect(jwtStrategy[method]('a-token')).resolves.toMatchObject({ ok: CUSTOMER });
         expect(tokens[verifier]).toHaveBeenCalledWith('a-token');
         expect(proof).toHaveBeenCalledWith(USER_ID, { authTime: 1_700_000_000, amr: ['pwd'] });
     });
@@ -316,7 +316,7 @@ describe('resolveBearer and the session it names', () => {
             amr: ['pwd'],
             sid: FAMILY_ID
         });
-        proof.mockResolvedValue(SHOPPER);
+        proof.mockResolvedValue(CUSTOMER);
     });
 
     it('asks whether the token’s own session family is still live', async () => {
@@ -361,13 +361,13 @@ describe('watchCookie, the recheck of an open stream', () => {
             data: claims,
             row: { familyId: FAMILY_ID }
         });
-        proof.mockResolvedValue(SHOPPER);
+        proof.mockResolvedValue(CUSTOMER);
     });
 
     it('answers who the cookie names at connect', async () => {
         const watch = await jwtStrategy.watchCookie('a-token');
 
-        expect(watch).toEqual({ ok: { context: SHOPPER, recheck: expect.any(Function) } });
+        expect(watch).toEqual({ ok: { context: CUSTOMER, recheck: expect.any(Function) } });
     });
 
     it('rechecks the family, not the token, so a later rotation does not end the stream', async () => {
@@ -378,7 +378,7 @@ describe('watchCookie, the recheck of an open stream', () => {
 
         const recheck = 'ok' in watch ? watch.ok.recheck : undefined;
 
-        await expect(recheck?.()).resolves.toMatchObject({ ok: SHOPPER });
+        await expect(recheck?.()).resolves.toMatchObject({ ok: CUSTOMER });
         expect(sessions.familyActivity).toHaveBeenCalledWith(
             USER_ID,
             FAMILY_ID,

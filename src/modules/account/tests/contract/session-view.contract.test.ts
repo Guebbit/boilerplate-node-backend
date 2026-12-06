@@ -47,8 +47,8 @@ describe('a password sign-in', () => {
         expect(activity.lifetimeRemainingSeconds).toBe(86_400);
     });
 
-    it('leaves a shopper’s countdowns out of the sign-in answer', async () => {
-        const user = await createUser({ email: 'shopper-clock@example.com' });
+    it('leaves a customer’s countdowns out of the sign-in answer', async () => {
+        const user = await createUser({ email: 'customer-clock@example.com' });
 
         const login = await signIn(user.email);
         const { activity } = login.body.account;

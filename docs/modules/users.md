@@ -84,7 +84,7 @@ evaluator — [Authorization](../understand/authorization.md) explains the model
 ## The story
 
 A user record with an email and a password hash is the same problem in every application that
-has ever had one. Nothing about it differentiates this shop — which is exactly
+has ever had one. Nothing about it differentiates this deployment — which is exactly
 what `generic` means, and why no aggregate belongs here however central the record feels.
 
 The record carries no role: a staff role is a membership in [`access`](./access.md), and a

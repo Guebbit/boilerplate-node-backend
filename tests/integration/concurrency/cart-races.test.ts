@@ -328,7 +328,7 @@ describe('R2 — a checkout that lost the cart race announces nothing', () => {
         registerCheckoutModules([webhooksModule]);
         const { entry } = mintRingSecret();
         await webhookSubscriptionRepository.create({
-            tenant: 'shop',
+            tenant: 'default',
             url: 'https://example.test/inbox',
             eventTypes: ['order.created'],
             consecutiveFailures: 0,

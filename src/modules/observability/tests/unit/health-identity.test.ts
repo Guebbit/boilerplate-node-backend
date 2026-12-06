@@ -36,8 +36,8 @@ describe('buildObservabilityHealth identity', () => {
     });
 
     it('names the service by NODE_SERVICE_NAME when it is set', async () => {
-        setEnvironment({ NODE_SERVICE_NAME: 'shop-api' });
+        setEnvironment({ NODE_SERVICE_NAME: 'app-api' });
 
-        await expect(buildObservabilityHealth()).resolves.toMatchObject({ service: 'shop-api' });
+        await expect(buildObservabilityHealth()).resolves.toMatchObject({ service: 'app-api' });
     });
 });

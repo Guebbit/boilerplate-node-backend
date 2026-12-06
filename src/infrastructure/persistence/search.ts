@@ -206,7 +206,7 @@ export const withTiebreaker = (sort: Record<string, 1 | -1>): Record<string, 1 |
     '_id' in sort ? sort : { ...sort, _id: -1 };
 
 /**
- * Case-insensitive ordering: without it "apple" files after "Zebra", which no shopper expects
+ * Case-insensitive ordering: without it "apple" files after "Zebra", which no customer expects
  * from a Title column. Strength 2 ignores case only: `é` sorts beside `e` and is still another
  * letter.
  * https://www.mongodb.com/docs/manual/reference/collation/

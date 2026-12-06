@@ -59,15 +59,15 @@ evaluator — [Authorization](../understand/authorization.md) explains the model
 
 ## The story
 
-**One collection, three readers, and none is this module's own write path.** The write side is headless — see the tip below. The read side has three doors: the operator's, the shop's staff, and the person's own (`GET /account/consultations`, below).
+**One collection, three readers, and none is this module's own write path.** The write side is headless — see the tip below. The read side has three doors: the operator's, the tenant's staff, and the person's own (`GET /account/consultations`, below).
 [`observability`](./observability.md)'s `GET /observability/audit` is gated on
 `read:ObservabilitySnapshot` — a key only the platform operator holds, and therefore useless to a
-shop's own staff.
+tenant's own staff.
 
 This module owns the tenant-facing door onto the same collection: `GET /audit`, gated on
 `read:AuditLog` — held by `admin` only in `shared/rules/authorization-roles.yaml`.
 Same rows, same shape, different audience: `observability`'s route answers "what happened across
-every shop", this module's own route answers "what happened in mine". Enabling this module without
+every tenant", this module's own route answers "what happened in mine". Enabling this module without
 `observability` gives a working `GET /audit` and no platform-wide view — a legitimate build, just a
 narrower one.
 
@@ -143,7 +143,7 @@ flowchart LR
 - **Limits, stated rather than hidden:** a record with no person to name has no
   `subjectId`.
 - **Erasure:** no erase hook. Rows that name an erased person expire with the log window. The
-  trail is kept for accountability, so the shop can show who accessed data (GDPR Art. 17(3)(e), and
+  trail is kept for accountability, so the tenant can show who accessed data (GDPR Art. 17(3)(e), and
   Art. 5(2)).
 
 ## Offline writes
@@ -193,12 +193,12 @@ flowchart LR
 `searchIncidents`, which ANDs the operator's own filters with an allow-list (`INCIDENT_SCOPE` in
 `service.ts`): the `security.*` actions, a refused sign-in, a failed second-factor
 challenge or provider sign-in, a reused refresh token and an auto-disabled webhook. The one
-`security.forbidden` it drops is the shop's own refusal of a staff account (`metadata.reason` is
-`role_protected`): staff refused an account that holds a role is the shop's business and names an
-account. Orders, payments, products and successful sign-ins stay on the shop's own `GET /audit`, and every address
+`security.forbidden` it drops is the tenant's own refusal of a staff account (`metadata.reason` is
+`role_protected`): staff refused an account that holds a role is the tenant's business and names an
+account. Orders, payments, products and successful sign-ins stay on the tenant's own `GET /audit`, and every address
 is returned as a keyed digest (`hmac:…`): the operator can correlate "this address, three
 incidents" and never read the address. An operator watching an installation needs the incidents,
-and holding no shop key was never meant to include reading a shop's customers.
+and holding no tenant key was never meant to include reading a tenant's customers.
 
 The feed shows no 401s either: a request with no credential, or a stale one, is logged as
 `security.unauthorized` and never stored ([Audit events](#a-line-with-or-without-a-row)).

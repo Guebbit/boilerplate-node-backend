@@ -63,7 +63,7 @@ one retry memory, so send a random id: [Which id to send](./idempotency.md#which
 
 **Tenant-scoped only.** A credential can never satisfy a platform-scope rule — `requirePermission`
 refuses one outright, distinctly from a missing permission, since this repo's deployment model is a
-silo (one organisation per stack) and every real use case is shop-level.
+silo (one organisation per stack) and every real use case is tenant-level.
 
 **Which routes a credential may reach, and how that is kept honest.** Two identity guards, and a
 route mounts exactly one:

@@ -13,7 +13,7 @@ The attacker's side of the second factor. The registry's shape, the enrollment s
 what a user document carries are on
 [Two-factor authentication](../modules/account-two-factor.md).
 
-A second factor on top of the login flow above, optional for a shopper and required for any staff
+A second factor on top of the login flow above, optional for a customer and required for any staff
 role (the role grants nothing without an authenticator app — see
 [Staff need an authenticator app](../modules/account-two-factor.md#staff-need-an-authenticator-app)).
 An account may arm **several**, and the

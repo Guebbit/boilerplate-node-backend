@@ -41,7 +41,7 @@ const onRegistered = (modules: readonly AppModule[]): void => {
     /**
      * The backend app's share of this module's collection, plus which registered languages are
      * switched on or off, handed to `@infrastructure/i18n` so an override typed into the admin
-     * screens reaches `t()` and the language the request is negotiated in is one the shop serves.
+     * screens reaches `t()` and the language the request is negotiated in is one the deployment serves.
      * Touches no database: `readLocaleOverlay` only runs on the refresh.
      */
     registerLocaleOverrideProvider(() => localeService.readLocaleOverlay());

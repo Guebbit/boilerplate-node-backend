@@ -214,7 +214,7 @@ every response still resolves its copy from the files.
 
 ## The translations collection
 
-A third axis, unrelated to the two tiers above: not the shop's own UI copy, but content an editor
+A third axis, unrelated to the two tiers above: not the app's own UI copy, but content an editor
 or anyone holding `update:Translation` writes — a product's `title`, its `description`. This
 module owns that collection
 too, though nothing about it is a tier — see
@@ -305,7 +305,7 @@ the entity's own door.
 
 ## Removing it
 
-Deleting this module does not break the shop — it becomes monolingual. `@kernel/translation`
+Deleting this module does not break the app — it becomes monolingual. `@kernel/translation`
 ships its own fallback: an empty `translations` batch plans nothing, and one naming any locale —
 the default language included — is a 422. Admin overrides, other languages and `/locales*` are
 simply absent. A product's own row still carries its `title`/`description`, since the read path

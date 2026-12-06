@@ -191,7 +191,7 @@ async function seed() {
  */
 /**
  * A boot-time seeder that can drop or overwrite a real database is a footgun, and its accounts
- * carry public passwords (`root@root.it` / `Demo-Admin1!` hands out the shop owner and the
+ * carry public passwords (`root@root.it` / `Demo-Admin1!` hands out the tenant owner and the
  * platform operator to anyone who reads this repo). So it runs only where `NODE_ENV` says
  * `development` or `test`: an unset value, `staging` and `production` all refuse.
  *

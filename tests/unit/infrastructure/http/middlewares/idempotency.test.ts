@@ -46,7 +46,7 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 const makeRequest = (key: string | undefined, body: unknown, path = '/widgets') =>
     asStub<Request>({
         params: { id: 'subject-1' },
-        caller: { scope: 'tenant', tenantId: 'shop-1', id: 'staff-1' },
+        caller: { scope: 'tenant', tenantId: 'tenant-1', id: 'staff-1' },
         header: (name: string) => (name.toLowerCase() === 'idempotency-key' ? key : undefined),
         method: 'POST',
         baseUrl: '',
@@ -680,7 +680,7 @@ describe('a do-not-retry key whose lease ran out', () => {
         expect(sink).toHaveBeenCalledTimes(1);
         expect(sink).toHaveBeenCalledWith(
             expect.objectContaining({
-                tenantId: 'shop-1',
+                tenantId: 'tenant-1',
                 operation: 'refund',
                 subjectId: 'subject-1',
                 recordId: 'staff-1:key-1'

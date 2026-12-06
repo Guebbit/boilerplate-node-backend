@@ -19,7 +19,7 @@ setupTestDb();
 const API_BASE = 'https://api.example/';
 
 /** The paired frontend: where the browser is sent once the callback is done. */
-const FRONTEND = 'https://shop.example';
+const FRONTEND = 'https://app.example';
 
 /** Google's client id, which doubles as the `aud` of every ID token it issues. */
 const GOOGLE_CLIENT_ID = 'route-test-google-client';

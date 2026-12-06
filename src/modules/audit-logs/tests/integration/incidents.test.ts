@@ -1,7 +1,7 @@
 /**
  * @module
  * What the platform operator's audit read shows: the incident allow-list, and nothing that names
- * what a shop's customers did. Each row below is a decision — a prefix alone would be wrong
+ * what a tenant's customers did. Each row below is a decision — a prefix alone would be wrong
  * (failed logins live under `auth.*`, `system.user.*` carries customer ids) — so the allowed and
  * the withheld are both pinned, with their action strings spelled out. Addresses leave only as a
  * keyed digest.
@@ -78,7 +78,7 @@ describe('the operator’s audit read — what it withholds', () => {
         expect(await seenByOperator()).toEqual(['auth.login:failure']);
     });
 
-    it('withholds everything a shop’s customers did and an admin did to them', async () => {
+    it('withholds everything a tenant’s customers did and an admin did to them', async () => {
         await seed([
             ['order.created', 'success'],
             ['order.canceled', 'success'],
@@ -95,8 +95,8 @@ describe('the operator’s audit read — what it withholds', () => {
         expect(await seenByOperator()).toEqual([]);
     });
 
-    // The shop's own refusal of a staff account names an account and is the shop admin's business.
-    it('withholds a forbidden row the shop’s role protection wrote, and keeps every other forbidden', async () => {
+    // The tenant's own refusal of a staff account names an account and is the tenant admin's business.
+    it('withholds a forbidden row the tenant’s role protection wrote, and keeps every other forbidden', async () => {
         await Promise.all(
             ['role_protected', 'missing_permission', undefined].map((reason, index) =>
                 auditLogRepository.create(

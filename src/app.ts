@@ -93,7 +93,7 @@ export interface AppExtension {
     install?: (app: Express) => void;
     /**
      * A step that runs after {@link AppInstance.boot} and before the socket opens — the demo's
-     * first scenario build, so a readiness probe never sees an unfurnished shop.
+     * first scenario build, so a readiness probe never sees an unfurnished app.
      */
     afterBoot?: () => Promise<void>;
 }
@@ -147,7 +147,7 @@ export const createApp = (options: AppOptions = {}): AppInstance => {
                  * The extension's own step — for the demo, only ever the initial build:
                  * `POST /__test/restore` replays it from memory afterwards. Before `listen`, so the
                  * paired frontend's readiness probe (`GET /`, which only resolves once listening)
-                 * never observes a shop that is connected but has not lived its history yet: the
+                 * never observes an app that is connected but has not lived its history yet: the
                  * flows it runs drive the app on a throwaway loopback listener of their own.
                  */
                 .then(() => options.extension?.afterBoot?.())

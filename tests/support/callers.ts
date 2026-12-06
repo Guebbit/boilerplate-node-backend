@@ -16,7 +16,7 @@ import type { AuthContext, Caller, CallerContext, TenantCaller, TenantCallerCont
 import { anonymousCaller, callerInScope, isAudienceName } from '@kernel/permissions';
 
 /** The single site every fixture belongs to. Multi-tenant behaviour is the conformance suite's. */
-export const TEST_TENANT_ID = 'shop';
+export const TEST_TENANT_ID = 'default';
 
 /** Identity filler. Nothing authorization-facing reads any of it. */
 const identity = (id: string) => ({
@@ -31,7 +31,7 @@ const identity = (id: string) => ({
 });
 
 /**
- * Someone acting in the shop, as the named persona.
+ * Someone acting in the tenant, as the named persona.
  *
  * @param role - a staff role (`manager`, `support`, `editor`, `moderator`, `admin`, or one a module declares)
  * or an audience (`customer`, `unverified`), which holds no stored role at all. Every persona but
@@ -63,7 +63,7 @@ export const asModerator = (id = 'test-moderator'): AuthContext => asRole('moder
 
 /**
  * Operates the installation and is NOT a super-admin: holds no bare key, so it cannot read one
- * shop's orders, customers or messages. The pair to {@link asAdmin} in every scope test.
+ * tenant's orders, customers or messages. The pair to {@link asAdmin} in every scope test.
  */
 export const asOperator = (id = 'test-operator'): AuthContext => ({
     ...identity(id),
@@ -106,5 +106,5 @@ export const callerContextAs = (role: string, id?: string): TenantCallerContext 
     analyticsConsent: false
 });
 
-/** A stranger, as the evaluator sees them: the `guest` role, in the shop. */
+/** A stranger, as the evaluator sees them: the `guest` role, in the tenant. */
 export const strangerCaller = (): Caller => anonymousCaller();

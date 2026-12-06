@@ -16,7 +16,7 @@ const buildSchema = () => {
         entries: [{ at: Date, by: Schema.Types.ObjectId }]
     });
     const transform = applySerialization(schema, {
-        // Stands in for a model step that cuts a shop-day from a real date (orders, products).
+        // Stands in for a model step that cuts a business day from a real date (orders, products).
         after: (serialized) => {
             if (serialized.releaseDate instanceof Date)
                 serialized.releaseDate = serialized.releaseDate.toISOString().slice(0, 10);
@@ -51,7 +51,7 @@ describe('applySerialization — toJSON door', () => {
         });
     });
 
-    it('lets a model step still see a real date, so its shop-day stays YYYY-MM-DD', () => {
+    it('lets a model step still see a real date, so its business day stays YYYY-MM-DD', () => {
         const { schema } = buildSchema();
         const probe = model('SerializeProbeShopDay', schema);
 

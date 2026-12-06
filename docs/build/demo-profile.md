@@ -182,9 +182,9 @@ trail records it. The persona exists so `blank` carries one too.
 
 ## The staff accounts
 
-Four more logins, each holding exactly one role. Three are shop roles (the warehouse is the
+Four more logins, each holding exactly one role. Three are tenant roles (the warehouse is the
 shop module's own account, in `src/modules/shop/personas.yaml`, with its id in `scenarios/shop.ts`); the operator holds a
-platform role only, with no shop membership, so it holds none of a shop's keys. Each password is
+platform role only, with no tenant membership, so it holds none of a tenant's keys. Each password is
 `NODE_SEED_<NAME>_PASSWORD`.
 
 Their logins, roles and starting state (`manager`, `warehouse`, `support`, `operator`) are entries of

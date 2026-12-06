@@ -52,7 +52,7 @@ describe('accessibleFilter', () => {
         expect(accessibleFilter(asOperator(), 'Shipment')).toEqual({ $expr: { $eq: [0, 1] } });
     });
 
-    it('narrows the platform operator to their own orders: a customer like any other, never the shop’s', () => {
+    it('narrows the platform operator to their own orders: a customer like any other, never the tenant’s', () => {
         expect(accessibleFilter(asOperator('507f1f77bcf86cd799439011'), 'Order')).toEqual({
             userId: new Types.ObjectId('507f1f77bcf86cd799439011'),
             deletedAt: null

@@ -30,7 +30,7 @@ beforeEach(async () => {
     registerCheckoutModules([paymentsModule, webhooksModule]);
     const { entry } = mintRingSecret();
     await webhookSubscriptionRepository.create({
-        tenant: 'shop',
+        tenant: 'default',
         url: 'https://example.test/inbox',
         eventTypes: ['payment.succeeded'],
         consecutiveFailures: 0,

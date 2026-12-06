@@ -68,7 +68,7 @@ const rulesFor = (caller: Parameters<typeof buildAbility>[0]): PackedRules =>
 /**
  * The caller's rules in BOTH scopes, as two separate lists.
  *
- * Both, because a request acts in one scope and a CLIENT renders from two: the shop's screens read
+ * Both, because a request acts in one scope and a CLIENT renders from two: the tenant's screens read
  * tenant keys, the health dashboard reads `read:ObservabilitySnapshot`, and they share one
  * navigation. The two lists stay apart, because the model refuses to let either satisfy the other.
  *
@@ -77,7 +77,7 @@ const rulesFor = (caller: Parameters<typeof buildAbility>[0]): PackedRules =>
 const abilitiesOf = (context: AuthContext): Abilities => {
     const tenant = callerInScope(context, 'tenant');
     return {
-        // Absent rather than null for a caller with no shop: the contract has no nullable field.
+        // Absent rather than null for a caller with no tenant: the contract has no nullable field.
         ...(tenant.tenantId ? { tenantId: tenant.tenantId } : {}),
         tenant: rulesFor(tenant),
         platform: rulesFor(callerInScope(context, 'platform')),
@@ -103,7 +103,7 @@ const secondsUntil = (until: number, now: number): number =>
  *
  * @param context - the resolved signed-in caller
  * @returns the timeout and its remaining seconds are absent for a caller no idle timeout applies
- *   to; the lifetime remainder is absent for a shopper or with the cap off
+ *   to; the lifetime remainder is absent for a customer or with the cap off
  */
 export const activityOf = (context: AuthContext): SessionActivity => {
     const now = Date.now();

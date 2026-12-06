@@ -191,7 +191,7 @@ roles:
       scope: tenant
       title: The administrator
       description: >-
-          Unrestricted within this shop, and only within it — and note that it says nothing about
+          Unrestricted within this tenant, and only within it — and note that it says nothing about
           the platform. One role cannot reach both scopes, which is the point. Every tenant set the
           `customer` audience does not already give is listed below by name;
           `tests/cross-cutting/authorization-keys.test.ts` (`isUnrestrictedRole`) refuses any other
@@ -256,7 +256,7 @@ roles:
       assignable: false
       description: >-
           Background and scheduled work acting on nobody's behalf — a reservation-expiry sweep, a
-          reaper. Unrestricted within this shop, exactly like `admin`. Never assignable to an
+          reaper. Unrestricted within this tenant, exactly like `admin`. Never assignable to an
           account.
       sets: *admin_sets
 
@@ -268,10 +268,10 @@ roles:
           Runs the installation: health, metrics, and the incidents in the operational audit
           (security events, failed logins, worker failures — never a customer's orders or accounts,
           and IP addresses pseudonymised). Explicitly NOT a super-admin — holds no staff rule in the
-          shop and, like every account, is a customer of it, so it cannot read a single shop's
+          tenant and, like every account, is a customer of it, so it cannot read a single tenant's
           orders, customers or messages. Only a holder of `assign:Role` can change this account,
-          which no shop role is but the administrator. The conformance suite asserts both halves of
-          that.
+          which no tenant role is but the administrator. The conformance suite asserts both halves
+          of that.
       sets:
           - ObservabilityDisplay
 

@@ -9,7 +9,7 @@ import { webhooksService } from '../services';
 
 /**
  * GET /webhooks/subscriptions/:id
- * One subscription of this tenant, with the caller's `actions`. A miss and another shop's id both
+ * One subscription of this tenant, with the caller's `actions`. A miss and another tenant's id both
  * answer 404.
  */
 export const getWebhookSubscription = createItemController({

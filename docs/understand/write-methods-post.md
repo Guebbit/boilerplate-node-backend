@@ -184,18 +184,18 @@ The item reads, and what each is scoped by:
 
 | Item read                                            | Scoped by                                              |
 | ---------------------------------------------------- | ------------------------------------------------------ |
-| `GET /webhooks/subscriptions/{id}`                   | the shop's own subscriptions                           |
+| `GET /webhooks/subscriptions/{id}`                   | the tenant's own subscriptions                         |
 | `GET /payments/{id}`                                 | the payer's own, or `display:Payment`                  |
 | `GET /payments/{id}/refunds/{refundId}`              | the payment's scope; a record it does not hold         |
 | `GET /tasks/{id}`                                    | `read:Task`, and for a system task its route set       |
-| `GET /api-keys/{id}`                                 | this shop's credentials, `read:ApiKey`                 |
+| `GET /api-keys/{id}`                                 | this tenant's credentials, `read:ApiKey`               |
 | `GET /account/addresses/{addressId}`                 | the caller's own book                                  |
 | `GET /account/sessions/{sessionId}`                  | the caller's own live sessions                         |
 | `GET /locales/{locale}/apps/{app}/entries/{entryId}` | `update:Locale`, the editing screen's key              |
 | `GET /delivery/shipments/{id}`                       | the order's scope: the buyer's own, or `display:Order` |
 | `GET /delivery/fulfillment-orders/{id}`              | the order's scope: the buyer's own, or `display:Order` |
 | `GET /notifications/{id}`                            | the caller's own inbox                                 |
-| `GET /webhooks/deliveries/{id}`                      | this shop's delivery log, `read:WebhookSubscription`   |
+| `GET /webhooks/deliveries/{id}`                      | this tenant's delivery log, `read:WebhookSubscription` |
 | `GET /inventory/levels/{productId}`                  | `read:StockLevel`, the stock board's key               |
 
 A row the caller may not see, an unknown id and a malformed one are the same 404.

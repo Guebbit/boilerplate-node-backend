@@ -94,7 +94,7 @@ export const list = (
         });
 
 /**
- * One delivery of this tenant's log, shaped like a list row. Another shop's delivery and an
+ * One delivery of this tenant's log, shaped like a list row. Another tenant's delivery and an
  * unknown id are the same 404.
  *
  * @param id - the delivery

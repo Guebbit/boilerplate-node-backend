@@ -38,7 +38,7 @@ describe('the seeded model', () => {
         const rootMemberships = await accessService.membershipsOf(SEED_ADMIN_ID);
 
         /**
-         * Two memberships for one person, because running a shop and operating the installation
+         * Two memberships for one person, because running a tenant and operating the installation
          * are two jobs. Which one a request acts as is settled by the key it asks about — this is
          * the account everybody logs in as, so the split is exercised by the demo itself.
          */
@@ -58,7 +58,7 @@ describe('the seeded model', () => {
         ]);
 
         /**
-         * The shopper holds no role at all (a customer is computed from `verifiedAt`); each staff
+         * The customer holds no role at all (a customer is computed from `verifiedAt`); each staff
          * account holds exactly one tenant role, unlike root's two jobs above — the whole point of
          * adding them is a staff account that can be logged into on its own.
          */

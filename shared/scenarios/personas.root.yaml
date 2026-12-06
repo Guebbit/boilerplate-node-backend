@@ -27,7 +27,7 @@ accounts:
         email: root@root.it
         username: root
         defaultPassword: Demo-Admin1!
-        # The shop's owner AND the installation's operator: two jobs, two memberships.
+        # The tenant's owner AND the installation's operator: two jobs, two memberships.
         memberships:
             - { scope: tenant, role: admin }
             - { scope: platform, role: operator }
@@ -189,7 +189,7 @@ accounts:
         email: operator@example.com
         username: operator
         defaultPassword: Demo-Operator1!
-        # Platform role only: no shop membership, so it holds none of a shop's keys.
+        # Platform role only: no tenant membership, so it holds none of a tenant's keys.
         memberships:
             - { scope: platform, role: operator }
         state:

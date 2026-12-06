@@ -85,7 +85,7 @@ x-error-codes:
     SESSION_IDLE:
         {
             status: 401,
-            description: 'A staff or admin session saw no real request for longer than `NODE_SESSION_IDLE_TIME_STAFF`, and ended. Sign in again. A shopper never gets this.'
+            description: 'A staff or admin session saw no real request for longer than `NODE_SESSION_IDLE_TIME_STAFF`, and ended. Sign in again. A customer never gets this.'
         }
     ANTIBOT_VERIFICATION_FAILED:
         {
@@ -1112,7 +1112,7 @@ components:
                     $ref: '#/components/schemas/Email'
                 username:
                     type: string
-                # The STAFF role this person holds inside the shop, by name — one of the presets in
+                # The STAFF role this person holds inside the tenant, by name — one of the presets in
                 # `shared/rules/authorization-roles.yaml`. Absent for a plain customer: `guest`,
                 # `unverified` and `customer` are computed per request, never stored or granted.
                 # A NAME rather than a key list: roles are data a deployment may edit, and

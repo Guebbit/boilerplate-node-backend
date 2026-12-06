@@ -165,7 +165,7 @@ const buildOnce = (name: string | undefined): Promise<ScenarioCopy> =>
  */
 const runRestore = (scenario: string | undefined): Promise<void> =>
     buildOnce(scenario)
-        // Before the rows go back: a job queued by the previous spec must not run against the restored shop.
+        // Before the rows go back: a job queued by the previous spec must not run against the restored database.
         .then((copy) => (brokerGate?.purge() ?? Promise.resolve()).then(() => copy))
         .then((copy) =>
             restoreDatabaseCopy(copy.database).then(() => {

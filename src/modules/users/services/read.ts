@@ -18,7 +18,7 @@ import { userActionsFor } from './actions';
  * Search users (DTO-friendly) — admin panel, so {@link UNSCOPED}: `active` is an ordinary
  * searchable column, handled by the repository's `searchable.booleans` like any other filter,
  * independent of `deletedAt`. No tenant filter either: the users model has no tenant field, and
- * a shop is a database of its own.
+ * a tenant is a database of its own.
  *
  * @see docs/understand/tenancy.md#_10-·-what-we-deliberately-did-not-build
  */

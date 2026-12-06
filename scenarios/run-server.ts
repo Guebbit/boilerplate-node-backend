@@ -16,7 +16,7 @@
  *
  *   NODE_PORT=3101 npm run demo
  *
- * Point `NODE_TEST_MONGO_URI` at a compose Mongo instead and the shop persists across restarts —
+ * Point `NODE_TEST_MONGO_URI` at a compose Mongo instead and the demo persists across restarts —
  * see `startEphemeralMongo`. Several instances then share that one database, unlike in-memory
  * instances, which each own theirs; do not combine the two without meaning to.
  *

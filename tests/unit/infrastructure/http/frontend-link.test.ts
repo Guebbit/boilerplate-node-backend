@@ -104,9 +104,9 @@ describe('frontendLink — the origin', () => {
     });
 
     it('reads NODE_FRONTEND_URL when a deployment sets one', () => {
-        useEnvironment({ NODE_FRONTEND_URL: 'https://shop.example.com' });
+        useEnvironment({ NODE_FRONTEND_URL: 'https://app.example.com' });
         expect(frontendLink('orders/{id}', 'en', { id: 'order-1' })).toBe(
-            'https://shop.example.com/en/orders/order-1'
+            'https://app.example.com/en/orders/order-1'
         );
     });
 });

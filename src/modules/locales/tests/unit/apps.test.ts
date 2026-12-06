@@ -36,10 +36,10 @@ describe('the app registry', () => {
     });
 
     it('reads the two ids from the environment', () => {
-        setEnvironment({ NODE_LOCALE_APP_BACKEND: 'shop-api' });
-        setEnvironment({ NODE_LOCALE_APP_FRONTEND: 'shop-web' });
+        setEnvironment({ NODE_LOCALE_APP_BACKEND: 'app-api' });
+        setEnvironment({ NODE_LOCALE_APP_FRONTEND: 'app-web' });
 
-        expect(listApps().map(({ id }) => id)).toEqual(['shop-api', 'shop-web']);
+        expect(listApps().map(({ id }) => id)).toEqual(['app-api', 'app-web']);
     });
 
     it('adds the extra frontends, labelled or not, and drops a duplicate', () => {

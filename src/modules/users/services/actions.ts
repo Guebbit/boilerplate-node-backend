@@ -26,8 +26,8 @@ export type ActionsSubject = Pick<UserWire, 'id' | 'active' | 'deletedAt' | 'pur
  * a ban today, and support keeps no `ban:User`.
  *
  * @param user - the account being described
- * @param ownerHoldsRole - whether it holds a staff role, in the shop or over the installation
- * @param ownerHoldsTenantRole - whether it holds one in the shop: the only role `revoke-role` takes
+ * @param ownerHoldsRole - whether it holds a staff role, in the tenant or over the installation
+ * @param ownerHoldsTenantRole - whether it holds one in the tenant: the only role `revoke-role` takes
  * @param caller - `request.caller`
  * @param now - the moment a scheduled erasure is judged against
  */

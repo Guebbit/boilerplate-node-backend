@@ -69,7 +69,7 @@ evaluator — [Authorization](../understand/authorization.md) explains the model
 
 ## The story
 
-A partner integration, or a webhook consumer calling back into this shop's own API, has nothing to
+A partner integration, or a webhook consumer calling back into this tenant's own API, has nothing to
 present short of a person's password — which then appears in the audit trail as that person,
 and carries their whole reach rather than the two endpoints the partner needs. This module is the
 answer: a revocable credential, scoped to a caller-chosen subset of whoever minted it.
@@ -175,7 +175,7 @@ a person with none live gets neither audit row nor mail), so a redelivery does n
 
 **Tenant-scoped only, by design.** This repo's own deployment model is a silo — one organisation
 per stack, never pooled multi-tenancy — so every real use case for a machine credential (a partner,
-a webhook consumer calling back) is shop-level. A platform-scoped credential would exist for
+a webhook consumer calling back) is tenant-level. A platform-scoped credential would exist for
 automating this ONE installation's own ops surface, and that need is already served by the static
 `NODE_METRICS_TOKEN` bearer credential — building a second, per-key mechanism for a need nobody has
 stated would be scope nobody asked for.
@@ -194,7 +194,7 @@ fellow administrator's included: revoking only takes access away, so the
 [protection of staff accounts](../understand/authorization.md#protecting-people) has nothing to guard.
 
 **A revoke does not undo what the key made.** A webhook subscription it created keeps running,
-because it belongs to the shop (see [webhooks](./webhooks.md)). What the key did is found with
+because it belongs to the tenant (see [webhooks](./webhooks.md)). What the key did is found with
 `GET /audit?credential=sk_<publicPrefix>` ([audit-logs](./audit-logs.md)), for as long as the
 retention window keeps the rows.
 

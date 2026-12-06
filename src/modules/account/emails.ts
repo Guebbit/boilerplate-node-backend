@@ -39,7 +39,7 @@ const greetingFor = (t: ReturnType<typeof translator>, key: string, name: string
  *
  * `username` is a free display name. A mail to an address nobody has proven — a signup for a
  * stranger's address, a pending new address — would put attacker-chosen text in a stranger's inbox,
- * from the shop's own domain. One rule at the send site, so no template has to remember it.
+ * from the operator's own domain. One rule at the send site, so no template has to remember it.
  *
  * @param user - the account the mail concerns
  * @param address - the address the mail is going to

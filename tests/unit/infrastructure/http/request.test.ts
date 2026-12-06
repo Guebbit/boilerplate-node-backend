@@ -734,7 +734,7 @@ describe('callerContextOf', () => {
         const context = callerContextOf(
             makeCallerRequest({
                 ip: '10.0.0.1',
-                headers: { 'user-agent': 'Mozilla/5.0', host: 'shop.example.com' },
+                headers: { 'user-agent': 'Mozilla/5.0', host: 'app.example.com' },
                 authContext: asCustomer('user-1'),
                 requestId: 'req-111'
             })
@@ -752,7 +752,7 @@ describe('callerContextOf', () => {
              */
             ip: '10.0.0.1',
             userAgent: 'Mozilla/5.0',
-            host: 'shop.example.com',
+            host: 'app.example.com',
             requestId: 'req-111',
             analyticsConsent: false
         });

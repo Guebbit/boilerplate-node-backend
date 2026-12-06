@@ -26,7 +26,7 @@ jest.mock('@infrastructure/observability/audit', () =>
 
 setupTestDb();
 
-/** Creates an account holding `role` in the shop, with a distinct address per call. */
+/** Creates an account holding `role` in the tenant, with a distinct address per call. */
 const accountHolding = (role: string, name = role) =>
     createUser({ email: `${name}@owner.test`, username: name }, role);
 

@@ -276,7 +276,7 @@ describe('notificationsDismissAll with an audience', () => {
     it('deletes only that audience and leaves the other', async () => {
         const user = await createUser({ email: 'user@example.com' });
         const own = await createNotification({ userId: user.id });
-        await createNotification({ userId: user.id, staff: { tenantId: 'shop', sets: [] } });
+        await createNotification({ userId: user.id, staff: { tenantId: 'default', sets: [] } });
 
         await notificationsService.dismissAll(user.id, 'staff');
 
@@ -288,7 +288,7 @@ describe('notificationsDismissAll with an audience', () => {
         await createNotification({ userId: user.id });
         const work = await createNotification({
             userId: user.id,
-            staff: { tenantId: 'shop', sets: [] }
+            staff: { tenantId: 'default', sets: [] }
         });
 
         await notificationsService.dismissAll(user.id, 'own');
@@ -299,10 +299,10 @@ describe('notificationsDismissAll with an audience', () => {
     it('never touches another user’s rows', async () => {
         const user = await createUser({ email: 'user@example.com' });
         const other = await createUser({ email: 'other@example.com' });
-        await createNotification({ userId: user.id, staff: { tenantId: 'shop', sets: [] } });
+        await createNotification({ userId: user.id, staff: { tenantId: 'default', sets: [] } });
         const kept = await createNotification({
             userId: other.id,
-            staff: { tenantId: 'shop', sets: [] }
+            staff: { tenantId: 'default', sets: [] }
         });
 
         await notificationsService.dismissAll(user.id, 'staff');
@@ -315,7 +315,7 @@ describe('notificationsDismissAll with an audience', () => {
         await createNotification({ userId: user.id });
         const work = await createNotification({
             userId: user.id,
-            staff: { tenantId: 'shop', sets: [] }
+            staff: { tenantId: 'default', sets: [] }
         });
         const publish = jest.mocked(stream.publishToUser);
 

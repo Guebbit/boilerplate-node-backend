@@ -52,7 +52,7 @@ const changesPowers = (request: Request): Promise<boolean> => {
 /**
  * Whether this switch is one a role manager must prove a fresh session for. A ban keeps the role,
  * so activating a deactivated administrator hands every power back, and deactivating every other
- * administrator locks the shop out. A moderator who deactivates a customer holds no `assign:Role`
+ * administrator locks the tenant out. A moderator who deactivates a customer holds no `assign:Role`
  * and is never asked.
  */
 const switchesAccount = (request: Request): Promise<boolean> =>

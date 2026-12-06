@@ -1,6 +1,6 @@
 /**
  * The staff idle timeout over real HTTP, in both session modes: a staff session that saw no real
- * request for too long ends (`401 SESSION_IDLE`, the session revoked), a shopper's never does, and
+ * request for too long ends (`401 SESSION_IDLE`, the session revoked), a customer's never does, and
  * a request that says it is passive never counts as the person acting.
  */
 
@@ -77,7 +77,7 @@ describe.each(MODES)('the staff idle timeout in %s mode', (mode) => {
         expect(response.body.errors[0].code).toBe('SESSION_IDLE');
     });
 
-    it('never idles a shopper out, however long the session has sat', async () => {
+    it('never idles a customer out, however long the session has sat', async () => {
         const { user, bearer } = await signInAs('customer');
         await idleFor(user.id, LIMIT * 100);
 
@@ -149,11 +149,11 @@ describe.each(MODES)('the staff idle timeout in %s mode', (mode) => {
         expect(response.body.activity.idleRemainingSeconds).toBeLessThanOrEqual(LIMIT);
     });
 
-    it('answers the lifetime left under the staff cap, which a shopper does not have', async () => {
+    it('answers the lifetime left under the staff cap, which a customer does not have', async () => {
         const cap = 86_400;
         setEnvironment({ NODE_SESSION_LIFETIME_STAFF: String(cap) });
         const staff = await signInAs('editor');
-        const shopper = await signInAs('customer');
+        const customer = await signInAs('customer');
         await sessionModel
             .updateMany(
                 { userId: staff.user.id },
@@ -162,15 +162,15 @@ describe.each(MODES)('the staff idle timeout in %s mode', (mode) => {
             .exec();
 
         const forStaff = await api().get('/account').set('Authorization', staff.bearer).expect(200);
-        const forShopper = await api()
+        const forCustomer = await api()
             .get('/account')
-            .set('Authorization', shopper.bearer)
+            .set('Authorization', customer.bearer)
             .expect(200);
 
         expect(forStaff.body.activity.lifetimeRemainingSeconds).toBeGreaterThanOrEqual(cap - 3602);
         expect(forStaff.body.activity.lifetimeRemainingSeconds).toBeLessThanOrEqual(cap - 3600);
-        expect(forShopper.body.activity).not.toHaveProperty('lifetimeRemainingSeconds');
-        expect(forShopper.body.activity).not.toHaveProperty('idleRemainingSeconds');
+        expect(forCustomer.body.activity).not.toHaveProperty('lifetimeRemainingSeconds');
+        expect(forCustomer.body.activity).not.toHaveProperty('idleRemainingSeconds');
     });
 
     it('leaves the lifetime left out while the cap is switched off', async () => {
@@ -183,23 +183,23 @@ describe.each(MODES)('the staff idle timeout in %s mode', (mode) => {
         expect(response.body.activity.idleRemainingSeconds).toEqual(expect.any(Number));
     });
 
-    it('answers the idle clock on a touch: the limit for staff, none for a shopper', async () => {
+    it('answers the idle clock on a touch: the limit for staff, none for a customer', async () => {
         const staff = await signInAs('editor');
-        const shopper = await signInAs('customer');
+        const customer = await signInAs('customer');
 
         const forStaff = await api()
             .post('/account/sessions/current/touch')
             .set('Authorization', staff.bearer);
-        const forShopper = await api()
+        const forCustomer = await api()
             .post('/account/sessions/current/touch')
-            .set('Authorization', shopper.bearer);
+            .set('Authorization', customer.bearer);
 
         expect(forStaff.status).toBe(200);
         expect(forStaff.body.idleTimeoutSeconds).toBe(LIMIT);
         expect(forStaff.body.idleRemainingSeconds).toBeGreaterThanOrEqual(LIMIT - 2);
-        expect(forShopper.body).not.toHaveProperty('idleTimeoutSeconds');
-        expect(forShopper.body).not.toHaveProperty('idleRemainingSeconds');
-        expect(forShopper.body.lastActiveAt).toEqual(expect.any(String));
+        expect(forCustomer.body).not.toHaveProperty('idleTimeoutSeconds');
+        expect(forCustomer.body).not.toHaveProperty('idleRemainingSeconds');
+        expect(forCustomer.body.lastActiveAt).toEqual(expect.any(String));
     });
 });
 
@@ -278,7 +278,7 @@ describe.each(MODES)('the staff lifetime cap in %s mode', (mode) => {
         expect(response.status).toBe(200);
     });
 
-    it('never caps a shopper, however old the sign-in', async () => {
+    it('never caps a customer, however old the sign-in', async () => {
         const { user, bearer } = await signInAs('customer');
         await signedInFor(user.id, CAP * 20);
 
@@ -315,7 +315,7 @@ describe.each(MODES)('the staff lifetime cap in %s mode', (mode) => {
         expect(response.status).toBe(401);
     });
 
-    it('never caps a remember-me shopper, 25 hours after sign-in', async () => {
+    it('never caps a remember-me customer, 25 hours after sign-in', async () => {
         const { user, bearer } = await signInAs('customer', 'long');
         await signedInFor(user.id, 25 * 3600);
 

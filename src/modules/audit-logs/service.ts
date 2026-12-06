@@ -12,7 +12,7 @@ import type { AuditLogSearchFilters, ConsultationRow, OwnEntriesCursor } from '.
 import type { PaginatedResult } from '@infrastructure/persistence/create-repository';
 import type { PaginatedMeta } from '@infrastructure/persistence/search';
 import type { AuditAction, AuditEntry } from '@infrastructure/observability/audit';
-import { SHOP_REFUSAL_REASONS } from '@modules/access';
+import { TENANT_REFUSAL_REASONS } from '@modules/access';
 import type { AuditLogDocument } from './model';
 import type { AuditEntryItem } from '@types';
 import { DAY_MS } from '@domain-primitives/time';
@@ -80,13 +80,13 @@ const INCIDENT_ACTIONS = [
 
 /**
  * The platform operator's rows, an explicit allow-list: the incidents an installation's operator
- * needs to see, and nothing that names what a shop's customers did. Prefixes alone are wrong —
+ * needs to see, and nothing that names what a tenant's customers did. Prefixes alone are wrong —
  * failed logins live under `auth.*`, and `system.user.*` carries customer ids — so each entry
  * below is a decision.
  *
  * - `security.*`: forbidden, a rate limit hit, a step-up demanded, a forged or malformed token, a
- *   revoked key — except the shop's own rank refusals ({@link SHOP_REFUSAL_REASONS}), which are
- *   the shop admin's business. `security.unauthorized` is not stored (a request with no credential,
+ *   revoked key — except the tenant's own rank refusals ({@link TENANT_REFUSAL_REASONS}), which are
+ *   the tenant admin's business. `security.unauthorized` is not stored (a request with no credential,
  *   or a stale one, is a log line and a counter), so no 401 appears here;
  * - `auth.login` only when it FAILED, and the three other signs of an attack on a credential:
  *   a failed second factor, a failed OAuth sign-in, a refresh token replayed;
@@ -96,7 +96,7 @@ const INCIDENT_ACTIONS = [
  * `GET /audit`.
  */
 const INCIDENT_SCOPE: Record<string, unknown> = {
-    $nor: [{ action: 'security.forbidden', 'metadata.reason': { $in: SHOP_REFUSAL_REASONS } }],
+    $nor: [{ action: 'security.forbidden', 'metadata.reason': { $in: TENANT_REFUSAL_REASONS } }],
     $or: [
         { action: { $regex: /^security\./ } },
         { action: 'auth.login', outcome: 'failure' },
@@ -246,7 +246,7 @@ const listConsultationsOf = (
 };
 
 /**
- * The module's one door — `record` is registered as the audit sink, `search` serves a shop's own
+ * The module's one door — `record` is registered as the audit sink, `search` serves a tenant's own
  * staff, `searchIncidents` the platform operator, `findOwnAuditEntries` and `findConsultationsOf`
  * an account's export, `listConsultationsOf` the person's own screen.
  */

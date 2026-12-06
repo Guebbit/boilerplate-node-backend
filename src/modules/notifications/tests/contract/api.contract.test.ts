@@ -150,7 +150,7 @@ describe('DELETE /notifications?audience=', () => {
     it('empties only that audience, and refuses an unknown one', async () => {
         const { bearer, user } = await authenticateAs('user');
         await createNotification({ userId: user.id });
-        await createNotification({ userId: user.id, staff: { tenantId: 'shop', sets: [] } });
+        await createNotification({ userId: user.id, staff: { tenantId: 'default', sets: [] } });
 
         const refused = await api()
             .delete('/notifications?audience=everyone')

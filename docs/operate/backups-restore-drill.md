@@ -42,7 +42,7 @@ port, gone afterwards) and never touches the live database. Then, in order:
    media mirror, loads it into a third throwaway, `restore-drill-media` (a Garage on a tmpfs, no published port),
    with `rclone sync` and compares the two with `rclone check`: every object, both ways, by size and checksum.
 5. `restic check --read-data-subset=10%` on the repository.
-6. Prints how long it took: **that is how long the shop is down on a bad day**, plus your own reaction time.
+6. Prints how long it took: **that is how long the site is down on a bad day**, plus your own reaction time.
 
 ```
 ok       `api.orders` 4000

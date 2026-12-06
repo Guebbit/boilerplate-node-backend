@@ -471,7 +471,7 @@ const servedTags = (draftTag?: string): Promise<string[]> =>
         .then((active) => [...new Set(active)].filter((tag) => tag !== getFallbackLocale()));
 
 /**
- * {@link findEntityTranslations} limited to the languages the shop serves — see {@link servedTags}.
+ * {@link findEntityTranslations} limited to the languages the deployment serves — see {@link servedTags}.
  * What a message that outlives its entity copies the names from.
  */
 const findServedEntityTranslations = (

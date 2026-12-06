@@ -36,7 +36,7 @@ const store = asStub<{
 }>(sessionRepository);
 
 /** The callers a proof can name. */
-const SHOPPER: { id: string; roles: { tenant: string | null; platform: null } } = {
+const CUSTOMER: { id: string; roles: { tenant: string | null; platform: null } } = {
     id: 'u1',
     roles: { tenant: null, platform: null }
 };
@@ -48,7 +48,7 @@ const STAFF = { id: 'u1', roles: { tenant: 'editor', platform: null } };
 const ago = (seconds: number) => new Date(Date.now() - seconds * 1000);
 
 /** Resolves the family for a caller. */
-const resolve = (caller: typeof SHOPPER, passive = false) =>
+const resolve = (caller: typeof CUSTOMER, passive = false) =>
     resolveInLiveFamily('u1', 'f1', 'jwt', () => Promise.resolve(asStub(caller)), { passive });
 
 beforeEach(() => {
@@ -66,7 +66,7 @@ describe('resolveInLiveFamily', () => {
     it('is revoked when the family has no live row', async () => {
         store.familyActivity.mockResolvedValue(undefined);
 
-        await expect(resolve(SHOPPER)).resolves.toEqual({ miss: 'revoked' });
+        await expect(resolve(CUSTOMER)).resolves.toEqual({ miss: 'revoked' });
     });
 
     it('ends a staff family idle past the limit, revoking it', async () => {
@@ -98,20 +98,20 @@ describe('resolveInLiveFamily', () => {
         await expect(resolve(STAFF)).resolves.toMatchObject({ ok: STAFF });
     });
 
-    it('never ends a shopper’s family for age, however old', async () => {
+    it('never ends a customer’s family for age, however old', async () => {
         store.familyActivity.mockResolvedValue({
             startedAt: ago(10_000_000),
             lastActiveAt: ago(5)
         });
 
-        await expect(resolve(SHOPPER)).resolves.toMatchObject({ ok: SHOPPER });
+        await expect(resolve(CUSTOMER)).resolves.toMatchObject({ ok: CUSTOMER });
         expect(store.removeFamily).not.toHaveBeenCalled();
     });
 
-    it('never ends a shopper’s family, however idle', async () => {
+    it('never ends a customer’s family, however idle', async () => {
         store.familyActivity.mockResolvedValue({ startedAt: ago(100), lastActiveAt: ago(100_000) });
 
-        await expect(resolve(SHOPPER)).resolves.toMatchObject({ ok: SHOPPER });
+        await expect(resolve(CUSTOMER)).resolves.toMatchObject({ ok: CUSTOMER });
         expect(store.removeFamily).not.toHaveBeenCalled();
     });
 

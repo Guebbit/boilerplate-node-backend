@@ -69,7 +69,7 @@ const isObjectId = (value: unknown): value is { toHexString: () => string } =>
  * presenter casts it to the API type, not only after sending.
  *
  * Runs on the `toJSON` door only, after the model's own step, which still needs to see real dates
- * (it turns some into a shop-day). The lean/list door keeps its date objects: its readers call
+ * (it turns some into a business day). The lean/list door keeps its date objects: its readers call
  * `getTime()` on them.
  *
  * @param value - a serialized document, or any value nested in one
@@ -142,7 +142,7 @@ export const applySerialization = (
             const revision: unknown = Reflect.get(document, EDIT_REVISION);
             if (typeof revision === 'number')
                 Object.assign(serialized, { [EDIT_REVISION]: revision });
-            // After the model's own step, which may still read real dates (a shop-day is cut from one).
+            // After the model's own step, which may still read real dates (a business day is cut from one).
             const wire = transform(serialized);
             textifyDatesAndIds(wire);
             return wire;

@@ -15,7 +15,7 @@ import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 setupTestDb();
 
 /** The one allowed frontend origin of this file. */
-const FRONTEND = 'https://shop.example';
+const FRONTEND = 'https://app.example';
 
 /** Signs in as a browser would — no `transport` — and answers the `Cookie` header it keeps. */
 const browserCookie = async (): Promise<string> => {

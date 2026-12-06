@@ -300,7 +300,7 @@ describe('audience roles', () => {
         expect(PRESET_ROLES.some((role) => isAudienceName(role.name))).toBe(false);
     });
 
-    it('leaves authoring notes to staff, never to a shopper', () => {
+    it('leaves authoring notes to staff, never to a customer', () => {
         for (const name of ['unverified', 'customer'] as const) {
             expect(callerAs(name).permissions).not.toContain('create:Note');
         }
@@ -308,7 +308,7 @@ describe('audience roles', () => {
     });
 
     /**
-     * `*Own`, `*Shopping` and `*Storefront` are the sets that make a signed-in account a shopper;
+     * `*Own`, `*Shopping` and `*Storefront` are the sets that make a signed-in account a customer;
      * one left off the customer audience would leave a proven account unable to use the shop.
      */
     it('gives the customer every own, shopping and storefront set', () => {
@@ -338,7 +338,7 @@ describe('audience roles', () => {
 
 /**
  * A staff role is data the account holds; the authenticator app is what switches it on. The same
- * account keeps what its audience holds either way, so signing in never narrows a shopper.
+ * account keeps what its audience holds either way, so signing in never narrows a customer.
  */
 describe('the staff gate', () => {
     const unarmedManager = { ...asRole('manager'), authenticatorArmed: false };
@@ -352,7 +352,7 @@ describe('the staff gate', () => {
         expect(staffRoleWithheld(unarmedOperator)).toBe(true);
     });
 
-    it('withholds nothing from an armed staff member, a shopper, or the system actor', () => {
+    it('withholds nothing from an armed staff member, a customer, or the system actor', () => {
         expect(staffRoleWithheld(asRole('manager'))).toBe(false);
         expect(staffRoleWithheld(asRole('customer'))).toBe(false);
         expect(staffRoleWithheld(SYSTEM_ACTOR)).toBe(false);

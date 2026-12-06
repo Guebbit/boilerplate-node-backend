@@ -169,7 +169,7 @@ describe('what the bell shows follows the reader’s role now', () => {
         await emitDomainEvent(WEBHOOK_SUBSCRIPTION_AUTO_DISABLED, disabled());
 
         const elsewhere = callerInScope(
-            { ...asRole('manager', manager.id), tenantId: 'another-shop' },
+            { ...asRole('manager', manager.id), tenantId: 'another-tenant' },
             'tenant'
         );
 

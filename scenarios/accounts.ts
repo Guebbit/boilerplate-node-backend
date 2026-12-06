@@ -41,7 +41,7 @@ export const SEED_PENDING_EMAIL_ID = '65df1a2b3c4d5e6f7a8b9c12';
 /** The persona an admin switched off (`active: false`): every login is refused. */
 export const SEED_BANNED_ID = '65df1a2b3c4d5e6f7a8b9c13';
 
-/** The persona with no special state: a plain customer, the second buyer a two-shoppers journey needs. */
+/** The persona with no special state: a plain customer, the second buyer a two-customers journey needs. */
 export const SEED_SECOND_USER_ID = '65df1a2b3c4d5e6f7a8b9c14';
 
 /**

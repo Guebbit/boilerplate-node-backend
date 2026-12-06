@@ -136,7 +136,7 @@ Three things read the same files, so they cannot drift apart:
 ## Who may subscribe to what {#who-may-subscribe-to-what}
 
 `WebhookManagement` is a role's key to the integration, not a licence to read everything the
-shop fires. A subscription is a standing hand-off of an event stream to a machine, like an API key,
+tenant fires. A subscription is a standing hand-off of an event stream to a machine, like an API key,
 and a key already needs "only rules you hold" (`api-keys/services/api-keys.ts#isMintable`). So each
 event declares the rule that reads what it carries, in its own channel:
 
@@ -171,11 +171,11 @@ disables the ones the caller cannot read), `actions.createSecret` is false while
 holds an unreadable event, and `actions.replay` is false for a delivery of one. The edit form locks
 the url and events fields on such a subscription.
 
-- **No re-check at delivery against the creator.** The subscription belongs to the shop, not to its
+- **No re-check at delivery against the creator.** The subscription belongs to the tenant, not to its
   creator: a demoted creator's subscriptions keep running. GitHub only hides events you cannot read
   at subscribe time; its revocation behaviour is undocumented.
 - **A revoked key's subscriptions keep running too.** A webhook an API key created belongs to the
-  shop, not to the key, so a rotation does not break the integrations it set up. Nothing is stopped
+  tenant, not to the key, so a rotation does not break the integrations it set up. Nothing is stopped
   for the revoker: `GET /audit?credential=sk_…` lists what the key did, its `admin.webhook_subscription.created`
   rows included, and staff delete the ones they do not want.
 - **A channel added later joins an existing `*` unchecked.** Only a holder of every read rule can write `*`

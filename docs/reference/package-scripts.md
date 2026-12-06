@@ -241,7 +241,7 @@ non-zero with the same list. A tool the checkout or image does not ship (`script
 | ---------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
 | `reencrypt`                  | re-encrypt every stored secret onto the newest key of its ring; `--dry-run` writes nothing | [Key rotation](../operate/key-rotation.md)                     |
 | `config:check`               | judge the environment and exit; `cron` runs it before its scheduler                        | [Health checks](../operate/health-checks.md)                   |
-| `access:bootstrap`           | upsert the shop row; no accounts, no demo data                                             | [Deployment hardening](../operate/deployment-hardening.md)     |
+| `access:bootstrap`           | upsert the tenant row; no accounts, no demo data                                           | [Deployment hardening](../operate/deployment-hardening.md)     |
 | `db:cache:clear`             | drop every cached response under the app's prefix                                          | [Redis cache](../understand/redis-cache.md)                    |
 | `zammad:setup`               | create the ticket fields, set the retention setting, confirm the integration role          | [Zammad](../modules/zammad.md#setup)                           |
 | `zammad:replay-erasures`     | delete again, in Zammad, the customers erased since a dump                                 | [Zammad](../operate/zammad.md#restore)                         |

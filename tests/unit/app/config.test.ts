@@ -119,7 +119,7 @@ describe('application-wide variables', () => {
     it('boots in production with NODE_FRONTEND_URL set', () => {
         configure();
         setEnvironment({ NODE_ENV: 'production' });
-        setEnvironment({ NODE_FRONTEND_URL: 'https://shop.example.com' });
+        setEnvironment({ NODE_FRONTEND_URL: 'https://app.example.com' });
 
         expect(assertApp).not.toThrow(/NODE_FRONTEND_URL/);
     });
@@ -207,7 +207,7 @@ describe('the mail guards', () => {
         configure();
         setEnvironment({ NODE_ENV: 'production' });
         setEnvironment({ NODE_CORS_ORIGIN: 'https://app.example.com' });
-        setEnvironment({ NODE_FRONTEND_URL: 'https://shop.example.com' });
+        setEnvironment({ NODE_FRONTEND_URL: 'https://app.example.com' });
         setEnvironment({ NODE_PSEUDONYM_KEY: 'cd'.repeat(32) });
         setEnvironment({ NODE_MAIL_TRANSPORT: undefined });
 

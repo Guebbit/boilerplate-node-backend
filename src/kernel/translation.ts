@@ -166,7 +166,7 @@ export interface TranslationPort {
     readAll: (entityType: string, entityId: string) => Promise<Map<string, TranslatedFields>>;
 
     /**
-     * {@link readAll} limited to the rows the shop SERVES: a language switched on, plus the
+     * {@link readAll} limited to the rows the deployment SERVES: a language switched on, plus the
      * fallback. What a message that outlives its entity (a notification, a mail) copies in, so a
      * draft language's text is never quoted to a customer.
      *
@@ -276,7 +276,7 @@ export const isTranslationAvailable = (): boolean => translationPort !== undefin
  * translations — see {@link TranslationPort.plan}.
  *
  * Unregistered: no language but the default exists, and that one is the entity's own text, so
- * any locale named is a 422 — `locales` being absent makes the shop monolingual, it does not make
+ * any locale named is a 422 — `locales` being absent makes the app monolingual, it does not make
  * writing content impossible.
  */
 export const planTranslations = (

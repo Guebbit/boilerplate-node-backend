@@ -2,10 +2,10 @@
  * @module
  * The live entry's view of RabbitMQ: wait until nothing is queued, and empty every queue.
  *
- * Why it exists: the shop is built once at boot and replayed by every `POST /__test/restore`
+ * Why it exists: the demo is built once at boot and replayed by every `POST /__test/restore`
  * ({@link ./demo}). The build queues mail and image jobs, and a worker takes them a moment later.
  * A snapshot taken before that moment would hold rows a worker then rewrites, and a restore would
- * leave the previous spec's jobs behind to run against the restored shop. So the build waits for
+ * leave the previous spec's jobs behind to run against the restored demo. So the build waits for
  * the broker to go quiet before it is captured, and a restore empties the broker before it
  * writes the rows back.
  *

@@ -145,7 +145,7 @@ the tenant from the resolved caller rather than from anything the request itself
 ## 6 · Why the code still has tenant columns
 
 The platform/organisation split is real work, silo or not — an "operator" role administers the
-**installation** (health, metrics, every shop), while every other role acts inside **one**
+**installation** (health, metrics, every tenant), while every other role acts inside **one**
 organisation. That split earns its keep regardless of how many organisations exist.
 
 Three collections still carry an explicit column, and each earns it:

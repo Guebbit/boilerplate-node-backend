@@ -147,7 +147,7 @@ export interface DoNotRetrySubject {
  * registered {@link OutcomeUnknownSink}.
  */
 export interface OutcomeUnknownFacts extends DoNotRetrySubject {
-    /** The shop the caller acted in. */
+    /** The tenant the caller acted in. */
     tenantId: string;
     /** The id the route's `subjectParam` held, in its stored spelling. */
     subjectId: string;
@@ -164,7 +164,7 @@ export interface OutcomeUnknownFacts extends DoNotRetrySubject {
  */
 export type OutcomeUnknownSink = (facts: OutcomeUnknownFacts) => void;
 
-/** The registered sink, if any; unregistered (unit tests, a project without a shop) is supported. */
+/** The registered sink, if any; unregistered (unit tests, a project without a tenant) is supported. */
 let outcomeUnknownSink: OutcomeUnknownSink | undefined;
 
 /**
@@ -187,7 +187,7 @@ interface Claim {
     caller: string;
     /** See {@link fingerprintOf}. */
     fingerprint: string;
-    /** Present on a do-not-retry route; `tenantId` is absent when no shop could be named. */
+    /** Present on a do-not-retry route; `tenantId` is absent when no tenant could be named. */
     doNotRetry?: DoNotRetryFacts;
 }
 
@@ -675,7 +675,7 @@ const handleKey = (
 
 /**
  * What a do-not-retry request adds to its claim: the route's operation, the subject's id from the
- * path in its stored spelling, and the shop the caller acts in (none for a caller no guard resolved to a shop).
+ * path in its stored spelling, and the tenant the caller acts in (none for a caller no guard resolved to a tenant).
  *
  * @param request - the incoming request, already past its permission guard
  * @param subject - the route's own mark

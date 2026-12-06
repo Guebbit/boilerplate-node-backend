@@ -253,7 +253,7 @@ groups:
                 summary: 'A frequent sweep has not succeeded for longer than it may'
                 description: '{{ $labels.task }} has not recorded a success within its staleAfter — see docker/crontab and docs/reference/ops.md#scheduled-jobs.'
 
-    # Security signals. Every threshold below is a starting point sized for a quiet shop:
+    # Security signals. Every threshold below is a starting point sized for a quiet site:
     # "tune to your traffic" before trusting it. A busy deployment raises the rates; a quiet one
     # may lower them. Label names are the ones the metrics register (see docs/operate/prometheus.md).
     - name: security.rules

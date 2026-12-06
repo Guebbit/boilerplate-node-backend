@@ -294,7 +294,7 @@ describe('what a create refuses', () => {
         expect(result.status).toBe(409);
         expect(result.errors[0]).toMatchObject({
             code: 'WEBHOOK_SUBSCRIPTION_LIMIT_REACHED',
-            message: 'This shop has reached its webhook subscription limit.'
+            message: 'This organisation has reached its webhook subscription limit.'
         });
         expect(mockChecked).toEqual([]);
     });

@@ -77,8 +77,8 @@ import { cookieSet, recordingResponse, requestWith } from '../strategy-doubles';
 /** The account every case signs in. */
 const USER_ID = '507f1f77bcf86cd799439011';
 
-/** The caller its proof resolves to: a shopper, whom no idle timeout touches. */
-const SHOPPER = { id: USER_ID, roles: { tenant: null, platform: null } };
+/** The caller its proof resolves to: a customer, whom no idle timeout touches. */
+const CUSTOMER = { id: USER_ID, roles: { tenant: null, platform: null } };
 
 /** A well-formed id nobody minted — shape only. */
 const SOME_ID = `ses_${'a'.repeat(43)}`;
@@ -136,7 +136,7 @@ beforeEach(() => {
     sessions.removeByHash.mockResolvedValue(1);
     sessions.touch.mockResolvedValue(false);
     users.touchLastActive.mockResolvedValue(undefined);
-    users.findAuthenticatableById.mockResolvedValue(SHOPPER);
+    users.findAuthenticatableById.mockResolvedValue(CUSTOMER);
 });
 
 describe('credentialOf', () => {
@@ -211,7 +211,7 @@ describe.each([
     });
 
     it('hands a live row’s stored proof to the shared resolver, and answers its context', async () => {
-        const context = SHOPPER;
+        const context = CUSTOMER;
         sessions.findByHash.mockResolvedValue(liveRow({ amr: ['pwd', 'otp'] }));
         proof.mockResolvedValue(context);
 
@@ -240,7 +240,7 @@ describe.each([
     });
 
     it('stamps the use only when the row’s last stamp is over a minute old', async () => {
-        proof.mockResolvedValue(SHOPPER);
+        proof.mockResolvedValue(CUSTOMER);
 
         sessions.findByHash.mockResolvedValue(liveRow({ lastUsedAt: new Date() }));
         await resolve(SOME_ID);
@@ -259,7 +259,7 @@ describe.each([
     });
 
     it('hands the caller the clock it was judged by: now when it writes the stamp, else the saved one', async () => {
-        proof.mockResolvedValue(SHOPPER);
+        proof.mockResolvedValue(CUSTOMER);
         const saved = new Date(Date.now() - 20_000);
         const startedAt = new Date(Date.now() - 500_000);
         const clockOf = (resolved: Awaited<ReturnType<typeof resolve>>) =>
@@ -283,10 +283,10 @@ describe.each([
 
     it('still answers when the use stamp fails', async () => {
         sessions.findByHash.mockResolvedValue(liveRow());
-        proof.mockResolvedValue(SHOPPER);
+        proof.mockResolvedValue(CUSTOMER);
         sessions.touch.mockRejectedValue(new Error('store down'));
 
-        await expect(resolve(SOME_ID)).resolves.toMatchObject({ ok: SHOPPER });
+        await expect(resolve(SOME_ID)).resolves.toMatchObject({ ok: CUSTOMER });
     });
 });
 
@@ -605,7 +605,7 @@ describe('watchCookie, the recheck of an open stream', () => {
     it('rechecks the session family, so a re-proof that replaced the row does not end the stream', async () => {
         const row = liveRow();
         sessions.findByHash.mockResolvedValue(row);
-        proof.mockResolvedValue(SHOPPER);
+        proof.mockResolvedValue(CUSTOMER);
         sessions.familyActivity.mockResolvedValue({ lastActiveAt: new Date() });
 
         const watch = await cookieStrategy.watchCookie(SOME_ID);
@@ -613,7 +613,7 @@ describe('watchCookie, the recheck of an open stream', () => {
         sessions.findByHash.mockResolvedValue(undefined);
         const recheck = 'ok' in watch ? watch.ok.recheck : undefined;
 
-        await expect(recheck?.()).resolves.toMatchObject({ ok: SHOPPER });
+        await expect(recheck?.()).resolves.toMatchObject({ ok: CUSTOMER });
         expect(sessions.familyActivity).toHaveBeenCalledWith(
             USER_ID,
             String(row.familyId),
@@ -624,7 +624,7 @@ describe('watchCookie, the recheck of an open stream', () => {
 
     it('rechecks to a miss once the family is gone', async () => {
         sessions.findByHash.mockResolvedValue(liveRow());
-        proof.mockResolvedValue(SHOPPER);
+        proof.mockResolvedValue(CUSTOMER);
         sessions.familyActivity.mockResolvedValue(undefined);
 
         const watch = await cookieStrategy.watchCookie(SOME_ID);

@@ -1,7 +1,7 @@
 /**
  * @module
  * Which accounts the inactivity reaper may take offline: customers only. An employee's account
- * ends when the employment does, decided by a person, and the shop's only administrator is exactly
+ * ends when the employment does, decided by a person, and the tenant's only administrator is exactly
  * who a long holiday would otherwise erase — so none of the three stages ever lists a person at
  * staff or admin level, whatever their activity.
  */

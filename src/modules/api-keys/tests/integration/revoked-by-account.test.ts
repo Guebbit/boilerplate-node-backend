@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 
 /** The one allowed frontend origin of this file. */
-const FRONTEND = 'https://shop.example';
+const FRONTEND = 'https://app.example';
 
 /** An admin who has minted one live credential: the user, a login bearer, the key's secret. */
 const adminWithKey = async () => {

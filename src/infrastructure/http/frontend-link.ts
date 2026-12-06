@@ -41,7 +41,7 @@ export const ownLinkRows = <TShape extends z.ZodRawShape>(
 
 /**
  * The language a mail's link opens in: the one its words are written in. Walks the tag, its base
- * language, then the fallback, and takes the first the shop serves (`it-CH` opens `/it/`).
+ * language, then the fallback, and takes the first the deployment serves (`it-CH` opens `/it/`).
  * A tag that is unknown or switched off since the recipient saved it ends at the fallback.
  * The frontend routes only served tags, and a redirect from a stray one drops the `#token`
  * fragment of a reset, signup or email-change link, so the segment is always a served tag.

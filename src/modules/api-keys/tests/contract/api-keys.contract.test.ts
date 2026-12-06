@@ -24,7 +24,7 @@ const IN_A_WEEK = (): string => new Date(Date.now() + 7 * 24 * 3_600_000).toISOS
 
 /**
  * A credential's `tenant` field is `context.caller.tenantId`, proven a `string` by
- * `TenantCallerContext`. A real login only resolves it once the deployment's shop exists — the
+ * `TenantCallerContext`. A real login only resolves it once the deployment's tenant exists — the
  * same setup `webhooks`' own contract suite needs, for the same reason. See that file's fuller
  * comment.
  */

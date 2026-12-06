@@ -158,7 +158,7 @@ export const list = (
  * One subscription of this tenant, with the caller's `actions`.
  *
  * @returns the subscription, or `undefined` outside this tenant's rows: an unknown id and another
- *   shop's id are indistinguishable
+ *   tenant's id are indistinguishable
  */
 export const getById = (
     id: string,

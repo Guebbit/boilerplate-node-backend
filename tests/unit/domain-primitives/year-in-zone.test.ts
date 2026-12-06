@@ -1,6 +1,6 @@
 /**
  * `yearInZone` — the year a numbered series is cut at. The subject is the boundary: the same
- * instant is two different years in UTC and in the shop's zone.
+ * instant is two different years in UTC and in the site's zone.
  */
 import { yearInZone } from '@domain-primitives/time';
 

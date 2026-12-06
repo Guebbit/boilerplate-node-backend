@@ -7,7 +7,7 @@
  *
  * The invoice buyer (`invoicing/pii.ts` `PARTY_FIELDS`) is a deliberate five-field projection and
  * keeps its own list: a new address field needs its own invoicing decision (VAT Directive
- * Art. 226, "full address"). The invoice seller is the shop's identity, a different concept.
+ * Art. 226, "full address"). The invoice seller is the operator's identity, a different concept.
  */
 
 import type { SchemaDefinitionProperty } from 'mongoose';

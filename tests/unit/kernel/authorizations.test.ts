@@ -303,7 +303,7 @@ describe('getAuth', () => {
 
         expect(request.authContext).toEqual(resolved);
         /**
-         * The caller is resolved alongside the session, in the shop: everything downstream reads
+         * The caller is resolved alongside the session, in the tenant: everything downstream reads
          * keys, and turning two role names into keys twice is how the two answers drift.
          */
         expect(request.caller).toEqual(callerInScope(resolved, 'tenant'));
@@ -1287,7 +1287,7 @@ describe('requirePermissionViaCookie', () => {
     it('rejects a valid session without the wildcard with 403', async () => {
         /**
          * The mutant that matters most: a key check forced to `true` would hand every logged-in
-         * customer a document only the shop's staff may see.
+         * customer a document only the tenant's staff may see.
          */
         mockedVerifyRefreshToken.mockResolvedValueOnce({ ok: asCustomer('user-1') });
         const response = makeResponseStub();
