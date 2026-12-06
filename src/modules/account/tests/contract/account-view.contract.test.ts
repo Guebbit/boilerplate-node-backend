@@ -159,8 +159,8 @@ describe('GET /account abilities', () => {
 });
 
 /**
- * What other modules add to the answer (`AppModule.accountView`). `pendingEmail` stands in for
- * "a member the base answer lacks" for a user with no change waiting, since it is on every tier.
+ * What other modules add to the answer (`AppModule.accountView`). `purchaseHold` stands in for
+ * "a member the base answer lacks": the one a module of this repo adds.
  */
 describe('GET /account with a module’s part', () => {
     afterEach(() => {
@@ -170,12 +170,21 @@ describe('GET /account with a module’s part', () => {
     });
 
     it('merges the part’s members into the answer, beside the account and the abilities', async () => {
-        setAccountViews([() => Promise.resolve({ pendingEmail: 'added-by-a-module@example.com' })]);
+        setAccountViews([
+            () =>
+                Promise.resolve({
+                    purchaseHold: {
+                        until: '2099-01-01T00:00:00.000Z',
+                        reason: 'staff',
+                        setAt: '2098-01-01T00:00:00.000Z'
+                    }
+                })
+        ]);
         const { bearer } = await authenticateAs('user');
 
         const response = await api().get('/account').set('Authorization', bearer).expect(200);
 
-        expect(response.body.pendingEmail).toBe('added-by-a-module@example.com');
+        expect(response.body.purchaseHold).toMatchObject({ reason: 'staff' });
         expect(response.body.abilities.tenant.length).toBeGreaterThan(0);
     });
 

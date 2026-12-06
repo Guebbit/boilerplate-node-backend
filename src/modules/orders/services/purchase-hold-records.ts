@@ -389,7 +389,9 @@ export const flagPurchaseHoldReview = (id: string, context: CallerContext): Prom
  *
  * @param userId - the account the answer is about
  */
-export const heldAccountView = (userId: string): Promise<Partial<AccountView>> =>
+export const heldAccountView = (
+    userId: string
+): Promise<Partial<Pick<AccountView, 'purchaseHold'>>> =>
     purchaseHoldRepository.findByUserId(userId).then((record) => {
         const purchaseHold = presentPurchaseHold(record, new Date());
         return purchaseHold ? { purchaseHold } : {};

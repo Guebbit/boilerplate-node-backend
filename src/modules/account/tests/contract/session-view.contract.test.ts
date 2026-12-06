@@ -107,11 +107,20 @@ describe('a sign-in with a module’s part', () => {
     });
 
     it('carries the part’s members in the account view', async () => {
-        setAccountViews([() => Promise.resolve({ pendingEmail: 'added-by-a-module@example.com' })]);
+        setAccountViews([
+            () =>
+                Promise.resolve({
+                    purchaseHold: {
+                        until: '2099-01-01T00:00:00.000Z',
+                        reason: 'staff',
+                        setAt: '2098-01-01T00:00:00.000Z'
+                    }
+                })
+        ]);
         const user = await createUser({ email: 'part@example.com' });
 
         const login = await signIn(user.email);
 
-        expect(login.body.account.pendingEmail).toBe('added-by-a-module@example.com');
+        expect(login.body.account.purchaseHold).toMatchObject({ reason: 'staff' });
     });
 });

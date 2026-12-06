@@ -15,7 +15,7 @@ import type { ClientSession } from 'mongoose';
 import { assertModuleConfig } from '@kernel/module-config';
 import type { ConfigSlice } from '@infrastructure/config/define';
 import { markDomainEventsWired } from '@kernel/events';
-import type { AccountView, Config, RateLimitBudget } from '@types';
+import type { Config, RateLimitBudget } from '@types';
 import type { AuditAction } from '@infrastructure/observability/audit';
 import type { ReencryptReport } from '@infrastructure/security/reencrypt';
 import type { JobKind } from '@infrastructure/adapters/job-kinds';
@@ -516,17 +516,7 @@ export interface AppModule {
      */
     publicConfig?: () => Promise<Partial<Config>>;
 
-    /**
-     * What this module adds to the account answer: `GET /account` and the three sign-in answers
-     * (`AuthTokens.account`). `account` merges every module's answer for the signed-in person, so it
-     * names no module. The members must be the ones this module's own `openapi.root.yaml` adds to the
-     * contract's `AccountView`, the same rule as {@link publicConfig}, so a build without the module
-     * neither answers nor declares them. Rejecting fails the whole answer. Most modules add nothing.
-     *
-     * @param userId - whose account the answer is about
-     * @see docs/build/contract-fragmentation-other-bundles.md#extending-another-modules-contract
-     */
-    accountView?: (userId: string) => Promise<Partial<AccountView>>;
+    // `accountView` is not here: `account` adds it by declaration merging (`modules/account/session/account-view.ts`).
 
     /**
      * The totals this module adds to the observability overview, keyed by the figure's own name:
@@ -840,25 +830,11 @@ export const resolvePersonalDataSections = (
     );
 
 /**
- * Every enabled module's {@link AppModule.accountView}, in declaration order: a module with none
- * contributes nothing.
- *
- * `account`'s `onRegistered` builds this once every module is known, the same pattern
- * {@link resolvePersonalDataSections} follows, so `account` imports no sibling to merge its answer.
- *
- * @param appModules - the enabled module list
- */
-export const resolveAccountViews = (
-    appModules: readonly AppModule[]
-): readonly NonNullable<AppModule['accountView']>[] =>
-    appModules.flatMap((appModule) => (appModule.accountView ? [appModule.accountView] : []));
-
-/**
  * Every enabled module's {@link AppModule.figures}, merged into one lookup keyed
  * `<module>.<name>`: the prefix holds by construction, so two modules may use the same short name.
  *
  * `observability`'s `onRegistered` builds this once every module is known, the same pattern
- * {@link resolveAccountViews} follows, so it imports no sibling to read their totals.
+ * {@link resolvePersonalDataSections} follows, so it imports no sibling to read their totals.
  *
  * @param appModules - the enabled module list
  * @throws {Error} when one module name repeats a figure, through two manifests of that name

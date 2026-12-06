@@ -146,7 +146,7 @@ Placing and lifting keep the protection of staff accounts: a caller who may not 
 holds a staff role gets `403 ROLE_MANAGEMENT_REQUIRED`, as on every other staff act on an account.
 
 **What a buyer sees.** `orders` adds `purchaseHold` to the account answer (`GET /account` and the three
-sign-in answers) through the account socket: `AppModule.accountView` (`kernel/registry.ts`), which
+sign-in answers) through the account socket: `AppModule.accountView` (declared by `account`, `session/account-view.ts`), which
 `account` collects without importing this module. The cart and the profile page show it as a notice.
 The data export has its own `purchaseHold` section (the hold in force and the flag); erasing an
 account deletes its row and unsets `setBy` on every hold that staff member placed.

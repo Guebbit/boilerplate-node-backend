@@ -23,7 +23,7 @@
  */
 
 import path from 'node:path';
-import { type AppModule, resolveAccountViews, resolvePersonalDataSections } from '@kernel/registry';
+import { type AppModule, resolvePersonalDataSections } from '@kernel/registry';
 import { WORKER_CHANNELS, AccountExportJobPayloadSchema } from '@types';
 import { registerAuthResolver } from '@kernel/authentication';
 import { onDomainEvent } from '@kernel/events';
@@ -69,7 +69,7 @@ import { accountJobs } from './jobs';
 const onRegistered = (modules: readonly AppModule[]): void => {
     registerAuthResolver(accountAuthResolver);
     setPersonalDataSections(resolvePersonalDataSections(modules));
-    setAccountViews(resolveAccountViews(modules));
+    setAccountViews(modules.flatMap((module) => (module.accountView ? [module.accountView] : [])));
 };
 
 /** This module's manifest entry: routes, event subscriptions, and locales. */
