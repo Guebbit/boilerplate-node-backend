@@ -74,7 +74,7 @@ its name, routes, locales and event subscriptions, and the registry calls what
 it declares.
 
 **Take away:** every field on `AppModule` is read by something — `mounts` by
-`app/routes.ts`, `locales` by i18next, `subscribe` by `registerModules`. A field nothing reads is a comment with extra syntax.
+`app/routes.ts`, `locales/` by i18next, `subscribe` by `registerModules`. A field nothing reads is a comment with extra syntax.
 
 ### 4 · `src/modules/notes/module.ts` — one module, declared
 
@@ -156,7 +156,6 @@ all of it is easier to read once you have one.
 | `src/infrastructure/adapters/*` (cache, queue, storage, mailer, pdf) | You need that specific capability. Each is self-contained.                                                                   |
 | `src/infrastructure/observability/*`                                 | You are debugging a trace or adding a metric.                                                                                |
 | `src/modules/*/openapi.yaml`                                         | The contract, one module at a time. Authored — see [Contract Ownership & Fragmentation](../build/contract-fragmentation.md). |
-| `src/modules/account/*`                                              | It is the biggest and least typical module (JWT, cookies, sessions, tokens, 2FA, OAuth). Read `notes` first.                 |
 | `src/main.ts`                                                        | You are changing process management. See [Scaling & Shutdown](./scaling.md).                                                 |
 | `eslint.config.ts`, `stryker.json`, `jest.config.js`                 | You are changing the gate itself.                                                                                            |
 

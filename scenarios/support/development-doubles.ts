@@ -8,10 +8,8 @@
  *   2. gives the two variables a developer machine would otherwise have to set a default;
  *   3. registers the doubles in the registries the application resolves from.
  *
- * Who loads it:
- *   `NODE_ENV=development`  `src/app/development-doubles.ts`, at boot, in `src/main.ts` and
- *                           `runScript`.
- *   `demo`, `scenario:apply`  a static import: each forces its own environment.
+ * Who loads it: `NODE_ENV=development`, through `src/app/development-doubles.ts`, at boot, in
+ * `src/main.ts` and `runScript`.
  *
  * @see docs/build/test-doubles.md#the-door-node-env-development
  */

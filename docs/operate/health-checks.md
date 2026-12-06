@@ -49,12 +49,11 @@ flowchart LR
     readyz -->|fails| route["stop routing traffic here"]
 ```
 
-| Endpoint                    | Answers                                                 | I/O  | Read by                           |
-| --------------------------- | ------------------------------------------------------- | ---- | --------------------------------- |
-| `GET /livez`                | Is the process up?                                      | none | every container HEALTHCHECK       |
-| `GET /readyz`               | Should this instance receive traffic right now?         | none | a load balancer's own probe, only |
-| `GET /`                     | The client-facing ping (the frontend's API-down banner) | none | a browser, never an orchestrator  |
-| `GET /observability/health` | What exactly is missing? Admin only                     | some | an operator or a dashboard        |
+| Endpoint      | Answers                                                 | I/O  | Read by                           |
+| ------------- | ------------------------------------------------------- | ---- | --------------------------------- |
+| `GET /livez`  | Is the process up?                                      | none | every container HEALTHCHECK       |
+| `GET /readyz` | Should this instance receive traffic right now?         | none | a load balancer's own probe, only |
+| `GET /`       | The client-facing ping (the frontend's API-down banner) | none | a browser, never an orchestrator  |
 
 Liveness never looks at a dependency:
 

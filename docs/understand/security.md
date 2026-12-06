@@ -9,55 +9,28 @@ The security tools in use and the decisions behind them; the narrower topics liv
 
 ## Main security tools
 
-| Tool                                                                                                 | Why it is here                               |
-| ---------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| [Helmet](https://helmetjs.github.io/)                                                                | safe default HTTP headers                    |
-| [cors](https://github.com/expressjs/cors#readme)                                                     | origin allowlist and browser access control  |
-| [express-rate-limit](https://express-rate-limit.mintlify.app/)                                       | basic abuse protection at the edge           |
-| [jose](https://github.com/panva/jose#readme)                                                         | access and refresh token flows               |
-| [cookie-parser](https://github.com/expressjs/cookie-parser#readme)                                   | cookie access in Express                     |
-| [node:crypto argon2id](https://nodejs.org/api/crypto.html#cryptoargon2algorithm-parameters-callback) | password hashing (Node 24.7+, no dependency) |
+| Tool                                                               | Why it is here                              |
+| ------------------------------------------------------------------ | ------------------------------------------- |
+| [Helmet](https://helmetjs.github.io/)                              | safe default HTTP headers                   |
+| [cors](https://github.com/expressjs/cors#readme)                   | origin allowlist and browser access control |
+| [express-rate-limit](https://express-rate-limit.mintlify.app/)     | basic abuse protection at the edge          |
+| [cookie-parser](https://github.com/expressjs/cookie-parser#readme) | cookie access in Express                    |
 
-## Auth architecture (current backend pattern)
+## Sign-in
 
-A deployment runs one of two session modes, picked by `NODE_SESSION_MODE` and explained in
-Two ways to stay signed in. The default, `jwt`, is a **split-token model**.
-
-Full detail: Auth architecture (current backend pattern).
+The empty tier signs in one way: the [admin key](../modules/admin-key.md), a shared secret of at least 32 bytes in `NODE_ADMIN_KEY`, sent as `Authorization: Bearer <the key>` and compared in constant time. Without the key nobody can sign in and every guarded route answers `401`; public routes stay public. There is no cookie, refresh token or lockout.
 
 ## Where token verification happens
 
-- **Access token verification**: `getAuth` middleware reads the Bearer token from `Authorization` and verifies JWT signature/expiry with `verifyAccessToken`.
+`getAuth` reads the bearer from `Authorization` and asks the sign-in module installed in the kernel's port (`resolveBearer`); with none installed the caller is a guest. A bearer that names no live session is told so with `401` and `WWW-Authenticate: Bearer error="invalid_token"`, never quietly served as a guest (RFC 6750 §3.1). The empty tier installs `admin-key`, whose resolver compares the key in constant time.
 
-### A bad bearer on a public page
+## Machine-to-machine credentials
 
-A bearer is a credential the client chose to present, so a bad one is told so, never quietly
-served as a guest (RFC 6750 §3.1; the same rule `sk_` keys already had). `getAuth` answers a
-bearer that names no live session — bad signature, expired, revoked, a user who no longer exists —
-with `401` and `WWW-Authenticate: Bearer error="invalid_token"`, and an idle staff session with
-`401 SESSION_IDLE`. On `invalid_token` the client refreshes and retries as the same person; if the refresh fails
-it falls back to a guest by itself. On `SESSION_IDLE` it tells the user and carries on as a guest.
+A person's sign-in proves a PERSON; a partner integration calling back into the API has no person behind it. The kernel keeps a second port for that, an opaque `sk_` credential (`registerCredentialResolver`), and a guard for the routes such a credential may also reach (`isAuthOrCredential`). The empty tier installs no resolver there, so a bearer starting `sk_` is refused. The same rule as for sign-in holds: a second, different resolver refuses to start.
 
-### What a refused credential leaves behind
+## Why the SSE endpoints authenticate by cookie
 
-A bad credential is recorded one of two ways, by whether somebody could have sent it by accident.
-
-- **An attack** — a forged signature, a malformed value, a revoked `sk_` key — is a stored audit row, a log line and a `security_events_total` count. A revoked key's row names the key (`actorCredentialId`, the public `sk_` + 8 characters), since its secret was right.
-- **Everything else** — an expired, revoked or idle session, an expired key, a key whose minter cannot sign in (`suspended`), or no credential at all on a protected route — is a structured log line (`security.unauthorized`, with the reason, route, method and address, never the token) and, for a stale one, an `auth_stale_credentials_total` count. No row. The line of a suspended person's key says which key it was; it comes back with the person, so it is not an attack.
-
-So the operator's incident feed does not list 401s: a signed-in person's expired tab and an anonymous
-`GET` are routine, and a row each would be a write any caller chooses to make. Find them in the
-audit log stream (`log_type: audit`, `event.name: security.unauthorized`).
-See [Audit events](../operate/winston.md#audit-events).
-
-Full detail: Where token verification happens.
-
-## Signing-key rotation
-
-`NODE_TOKEN_ACCESS` and `NODE_TOKEN_REFRESH` are each an ordered, comma-separated **ring** of
-secrets, newest first.
-
-Full detail: [Signing-key rotation](../operate/key-rotation.md#signing-keys).
+`EventSource` — the only way a browser consumes SSE — cannot set request headers, so a header-reading guard can never be satisfied by an SSE connection. The kernel's `requirePermissionViaCookie` and `requireSessionViaCookie` check a session cookie instead, and never a `?token=…` in the URL, which would land in access logs and `Referer` headers. The empty tier mounts no SSE route and sets no session cookie; a sign-in module that does supplies the cookie check.
 
 ## Database credential and key rotation
 
@@ -70,72 +43,21 @@ Full detail: [Database credential and key rotation](../operate/key-rotation.md#d
 
 One primitive, `pseudonymise(purpose, value)` (`src/infrastructure/security/pseudonymise.ts`), keys every hash of an identifier or a secret that must be comparable but not readable.
 
-| Purpose       | Used for                                | Why not a bare hash                                                                                           |
-| ------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `idempotency` | the request fingerprint stored for 24 h | `POST /signup` bodies carry the plaintext password; a bare SHA-256 lets a Mongo dump be guessed at hash speed |
-| `rate-limit`  | the submitted-email budget key in Redis | a Redis snapshot must not hand over the user list                                                             |
-| `log`         | personal fields in log lines            | see [Winston](../operate/winston.md#personal-data)                                                            |
+| Purpose       | Used for                                            | Why not a bare hash                                                                          |
+| ------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `idempotency` | the request fingerprint stored for 24 h             | a request body can carry a secret; a bare SHA-256 lets a Mongo dump be guessed at hash speed |
+| `rate-limit`  | a budget key built from a submitted value, in Redis | a Redis snapshot must not hand over what callers submitted                                   |
+| `log`         | personal fields in log lines                        | see [Winston](../operate/winston.md#personal-data)                                           |
 
 - **Scheme:** HMAC-SHA256 under a subkey HKDF-derived (RFC 5869) from `NODE_PSEUDONYM_KEY`, one subkey per purpose, so a digest made for one purpose cannot be replayed as another's.
 - **One HKDF entry point:** `deriveSubkey(root, info)` in `infrastructure/security/subkey.ts` derives and caches every subkey (this one, the at-rest AES keys in `versioned-secret.ts`, and the delivered-code MAC key) and returns an immutable `KeyObject`. Nothing else calls `hkdfSync`.
 - **Standard:** EDPB Guidelines 01/2025 ¶88-89 and ¶117-118, ENISA pseudonymisation techniques (2019) §7.3, NIST SP 800-57 §5.2.
 - **Rotation:** a single value, no ring. Changing it costs, once: identity rate-limit budgets reset (at most one window), log digests stop correlating across the change, and a retry with the same `Idempotency-Key` across the change answers `422` for at most 24 h.
 
-## Machine-to-machine credentials
-
-A JWT proves a PERSON signed in; a partner integration or a webhook consumer calling back into the
-API has no person behind it, and handing it a person's password would put every request in the
-audit trail under that person's name while carrying their whole reach. `api-keys` is the answer: a
-revocable, opaque credential a person MINTS, scoped to a subset of their own permissions.
-
-Full detail: Machine-to-machine credentials.
-
 ## Security properties provided
 
-- **JWT signing (HS256 + secret, key ring)**: prevents token tampering and enforces expiry
-  validation; the ring above is what makes rotating the secret not a mass logout.
-- **Bearer transport**: token is not auto-attached by browsers; requests must include it explicitly.
-- **Refresh cookie flags** (`httpOnly`, `sameSite=lax`, `secure` in production):
-    - `httpOnly` blocks JavaScript reads of the refresh token.
-    - `sameSite=lax` reduces cross-site cookie sending in common CSRF scenarios.
-    - `secure` (production) limits cookie transport to HTTPS.
-- **Server-side refresh-token check**: refresh is accepted only if the signed token still has a live `sessions` row, enabling revocation/logout-all behavior.
-- **Single-use token entropy**: every value stored in `sessions` or `verificationtokens` — refresh sessions, password reset, email verification, account restore — carries at least 128 bits, from `randomBytes(16)` or a signed JWT. Storage is a plain sha256 digest, never the raw value, so a database dump yields nothing usable. Deliberately **not** bcrypt: there is no low-entropy secret to stretch, and a KDF would tax the refresh path every authenticated client hits on a timer.
-- **Single-use tokens are spent atomically**: a token is consumed by one `deleteOne`, never by load-then-`save()`. The operation is idempotent — deleting an already-spent token matches nothing and reports `deletedCount: 0` — and that count is the _only_ thing that distinguishes the winner when the same reset link is followed twice at once. Both callers pass the earlier "does this token exist" read; exactly one sees a non-zero count and proceeds.
-
-## Login → auth → refresh request flow
-
-The `jwt` mode flow. `cookie` mode has no refresh step: the cookie authenticates every request, and the diagram is on its own page.
-
-Full detail: Login → auth → refresh request flow.
-
-## Two-factor authentication
-
-The attacker's side of the second factor. The registry's shape, the enrollment state machine and
-what a user document carries are on
-Two-factor authentication.
-
-### The challenge is a claim check, not a code
-
-The single most misread part of the flow. `POST /account/login` cannot mint a session yet but must
-not hold the half-finished login in memory, so it hands the browser a signed note naming the
-attempt. The **code** is the separate secret, and where it comes from is what a method decides.
-
-### Storage is asymmetric, per method
-
-### The controls, and which attack each one answers
-
-- **Enrollment is two steps, per method.** `POST /account/2fa/methods/{method}/setup` arms nothing;
-  only `.../confirm`, given a code the caller demonstrably received, sets `enrolledAt`.
-
-### OAuth and the second factor
-
-`GET /account/oauth/{provider}/callback` checks `twoFactorEnabledAt` the way `postLogin` does: an
-account with an armed factor gets the login challenge instead of a session, so 2FA guards every
-way in, not the password path alone. See OAuth for that path's own
-defences.
-
-Full detail: Two-factor authentication.
+- **Bearer transport**: the key is not auto-attached by browsers; requests must include it explicitly.
+- **Constant-time comparison**: the key is checked with a constant-time compare, so response time reveals nothing about it.
 
 ## The rate-limit budgets
 
@@ -150,19 +72,6 @@ worse than none: the 429 lands on them and reads as the app being broken, while 
 rotates IPs. A short window also recovers — exhausting a 15-minute budget in the first two minutes
 locks the user out for the remaining thirteen.
 
-**Credential endpoints get their own, much smaller budget.** Applied to `POST /account/login`, the
-global generosity is a hundred password guesses a minute from one address. Worse, a shared bucket
-means an attacker's guesses and a real user's page views spend the same allowance, so raising the
-global limit for legitimate traffic silently raises the guessing rate too. The separate limiter is
-mounted per route, so browsing never consumes it and a locked-out guesser can still read the
-catalogue.
-
-`skipSuccessfulRequests` is on: a user who signs in correctly has spent nothing, so a shared address
-(an office, a school, CGNAT) does not lock its own users out for succeeding. Only failures count,
-which is exactly the signal worth limiting.
-
-The test suites raise the budgets — the global one to 100000 and each auth budget to 10000 — see `tests/support/setup-environment.ts`.
-
 **Every budget's store carries its own prefix.** `express-rate-limit` refuses to count one request
 twice in the same store (`ERR_ERL_DOUBLE_COUNT`) and tells stores apart by `store.prefix`. The
 Redis and failover wrappers are plain objects, so `rateLimitStore` stamps `<namespace>:` on each.
@@ -170,7 +79,7 @@ Without it, two budgets keyed alike on one request were reported as one hit coun
 in its own namespace.
 
 **A third budget.** `uploadLimiter` guards every route that accepts an
-image (`upload.single('imageUpload')`, across `users`, `account` and `notes`). The cost here
+image (`upload.single('imageUpload')`). The cost here
 isn't a spam email, it's CPU: each upload feeds the `worker.image.digest` pipeline —
 decode/strip-metadata/resize/re-encode via `sharp` — which runs inline when no broker is
 configured, and one at a time per worker (`prefetch: 1`) when one is. Like `submissionLimiter`,
@@ -181,30 +90,8 @@ credential, else the signed-in account (`getAuth` has resolved one by the time a
 else the address block. A session behind a proxy pool does not get 20 per address, and staff behind
 one office NAT do not share 20.
 
-**The last two are keyed on a credential, not an address.** `mfaChallengeLimiter`
-(`POST /account/login/2fa`) and `mfaSendLimiter` (`POST /account/login/2fa/send`) both bucket on a
-keyed HMAC of the challenge token (`pseudonymise`) rather than the caller's IP. That is the only key that bounds guesses
-against one login: an IP or account key lets a distributed attacker rotate addresses, while the
-challenge is the thing being attacked. Both windows are 600s, the longer of the two challenge
-tiers, so a window can never end before the challenge it bounds.
-
-A request naming no `challenge` at all — a forged or malformed body — has nothing to hash, so it
-falls back to the caller's address BLOCK instead of one shared bucket: a shared bucket would let
-any two such callers exhaust the same budget, which bounds neither of them against a live
-challenge.
-
-They are two budgets and not one because they bound different costs — `NODE_MFA_CHALLENGE_MAX`
-caps GUESSES, `NODE_MFA_SEND_MAX` caps outbound mail — and sharing them would let a caller who
-typed three wrong codes lose the ability to be sent a right one.
-
-Neither is the whole story, because a delivered code lives on the user document and outlives the
-challenge it was sent for. Its own attempt ceiling is what closes that, and a ceiling only counts
-if a miss is WRITTEN: every path that checks a code — the login challenge, the enrollment confirm,
-and both removal routes — persists the spent attempt before answering, or the ceiling silently
-becomes no ceiling at all.
-
-**One more, also keyed on a credential.** `apiKeyLimiter` bounds a request authenticated via
-[an api-key](#machine-to-machine-credentials), keyed on the credential itself rather than the
+**Keyed on a credential, not an address.** `apiKeyLimiter` bounds a request authenticated via
+an api-key, keyed on the credential itself rather than the
 caller's address — a partner behind one NAT is one caller, and ten partners behind one CDN are ten,
 which an address-keyed budget can't tell apart. Run from inside `getAuth`'s credential branch
 rather than mounted on any one route, so every route reached through `getAuth` gets it for free; it
@@ -225,8 +112,7 @@ refunds on `finish` only), count too. The raise is `NODE_RATE_LIMIT_MAX`. Defaul
 minter's roles), because the limiter runs after the credential is resolved; at most one stamp of
 the key's `lastUsedAt` a minute and one of the minter's activity a day; one stored audit row per
 key and window (`audited: first`), the first refusal; every other refusal is an audit log line and
-a count in `rate_limit_refusals_total`. The credential budgets above store every refusal.
-
+a count in `rate_limit_refusals_total`.
 Every budget above, as declared data (`RateLimitBudget` on the owning module's manifest, or
 `INFRASTRUCTURE_RATE_LIMITS` for the ones with no module) — generated by
 `npm run regenerate`, checked by `tests/cross-cutting/rate-limit-budgets.test.ts`.
@@ -253,29 +139,22 @@ See [shared rules](shared-rules.md#rule-data-the-twin-will-need-yaml-generated-t
 
 Every response that passed a budget carries it in the current IETF draft's syntax
 ([`draft-ietf-httpapi-ratelimit-headers`](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/)).
-One named item per budget the request went through, so a login shows the global brake plus up to
-four credential budgets (the per-account one is skipped on a familiar device; the device one counts
-only a forged or stale device cookie):
+One named item per budget the request went through, so a request to a limited route shows the global brake plus that route's own budget:
 
 ```
-RateLimit-Policy: "global";q=100;w=60, "credentials-identity";q=10;w=900, "credentials-address";q=30;w=900, "credentials-block";q=100;w=900
-RateLimit: "global";r=97;t=41, "credentials-identity";r=9;t=880, "credentials-address";r=29;t=880, "credentials-block";r=99;t=880
+RateLimit-Policy: "global";q=100;w=60, "uploads";q=20;w=60
+RateLimit: "global";r=97;t=41, "uploads";r=19;t=41
 ```
 
 - The name is the budget's `namespace`, the Namespace column of the table above; `q` is the limit, `w` the window in
   seconds, `r` what is left, `t` seconds to the reset.
 - A refusal (`429`) carries the same two headers plus `Retry-After`, the same number as
   `details.retryAfter` (at least one second). The refusing budget is always listed in `RateLimit`
-  with `r=0` and `t` equal to `Retry-After`, and named in `details.policy`, even a mailbox budget
-  charged by hand that has no `RateLimit-Policy` item. Cooldowns and the 2FA lock send
-  `Retry-After` only.
-- After a lockout, this account's later windows double (up to 7200 s), so `t` and `Retry-After`
-  can exceed `w`. `t` / `Retry-After` is the real wait; `w` is the base window. The doubling is in
-  authentication.
+  with `r=0` and `t` equal to `Retry-After`, and named in `details.policy`.
 - We write them ourselves instead of using express-rate-limit's `draft-8` writer: that one always
   adds `pk`, a truncated unsalted hash of the caller's key (an IPv4 address for the global brake).
   `pk` identifies the caller, so no identifier of the caller is sent.
-- A public cached read (catalogue, locales, `/config`, sitemaps) may carry another visitor's
+- A public cached read (`/config`) may carry another visitor's
   `"global"` numbers if a shared cache stores it. They name no one, but a client must ignore
   `RateLimit` on a response served from a cache (`Age` > 0, draft §7.3).
 - The `RateLimit` / `RateLimit-Policy` fields are declared in the contract under
@@ -296,8 +175,7 @@ flowchart TD
     Redis -- "store error: open the breaker" --> Mem["count in this process"]
 ```
 
-- **The limit holds per worker** rather than per deployment for the length of the outage. Login's
-  challenge gate reads the same fallback, so they keep working.
+- **The limit holds per worker** rather than per deployment for the length of the outage.
 - **Memory:** while Redis is down the global limit keeps every address it sees in the process's
   memory, for up to two windows (the `MemoryStore` moves an entry from `current` to `previous`, then
   drops it), with no cap on entries: the same as a deployment with no `limits` Redis at all.
@@ -308,65 +186,6 @@ flowchart TD
   Redis; an alert on it belongs to the monitoring stack. The connection logs one `error` line per
   outage (`limits-redis.ts`); each probe that finds Redis still down can add one more from the
   store's own initialisation (`rate-limit-store.ts`), so about one every 30 s while it stays down.
-
-### Identity- and block-keyed budgets — signup, password reset, the contact form
-
-A residential-proxy pool costs about $20 for millions of addresses, and a single IPv6 customer is
-allocated 18 quintillion of them. A budget keyed on one address bounds almost nothing against
-either — which mattered nowhere more than the three routes above whose abuse is a well-formed
-request repeated, not a failed one.
-
-**`signupLimiters` and `resetRequestLimiters` replace `credentialLimiters` on their routes**, not
-add to it. `credentialLimiters`' `skipSuccessfulRequests` spends nothing on a successful signup
-(a Sybil account) or a successful reset request (`postResetRequest` always answers 200, to avoid
-revealing whether an account exists) — exactly the requests these routes exist to bound. Both are
-shaped like `submissionLimiter` instead: every request spends the budget, success or failure.
-
-**Every one of these budgets is three, not one**: identity (the submitted email, normalised
-and hashed like `identityOf`), single address, and address BLOCK — an IPv4 /24, an IPv6 /48 (the single-address key masks IPv6 to the library's /56, so the block is the wider bucket on both families).
-`contactLimiters` adds the same two dimensions (email and block) on top of `submissionLimiter`, which is the address one. The
-block dimension also extends `credentialLimiters` itself, so login gets the same third bucket.
-A dual-stack listener reports an IPv4 caller as `::ffff:a.b.c.d`, so the key is built by unmapping
-FIRST (`ipKeyGenerator`) and masking the IPv4 result to its /24 after; masking before would leave
-every mapped caller in a bucket of one.
-
-Three independent buckets, not one key built from all three fields: varying any single one of
-identity, address or block gets a caller a fresh budget on the other two dimensions, but never on
-all three at once — which is the property that makes a proxy pool, or a pool of freshly-registered
-mailboxes, cost something rather than nothing.
-
-### Mail to one mailbox — the victim's budget
-
-Every budget above bounds a CALLER. A mail bomb is bounded by its VICTIM: signup, password reset,
-email change, both resends, and a data export can each be pointed at a stranger's address, and `victim+1@x`,
-`victim+2@x`, … each look like a new address to a budget keyed on the submitted string.
-
-**One budget on the canonical mailbox, used by every flow that mails**:
-
-- **Canonical:** lowercase, the `+tag` dropped, dots dropped for Gmail (and `googlemail.com` read as
-  `gmail.com`) — `canonicalMailbox`. For budgets only: storage and uniqueness are untouched, since
-  `a@x` and `a+shop@x` are legitimately two accounts.
-- **A day, not a minute:** `NODE_MAIL_RECIPIENT_RATE_LIMIT_MAX` (10) per 24 hours, so a slow drip is
-  caught too.
-- **Two doors:** a middleware where the body names the address (signup, reset), and a charge inside
-  the service where the server picks the recipient (verification resend, pending-email resend, an
-  email change to a new address). Both count in one store, so one budget has one tally.
-- **A refused charge sends nothing and saves nothing:** `429`, with `Retry-After`; an email change
-  leaves `pendingEmail` as it was.
-  Either door counts the refusal in `rate_limit_refusals_total` and audits it
-  (`security.rate_limit_hit`), whoever asked.
-- **Not canonicalised, accepted:** a catch-all domain and a sub-address separator other than `+`
-  (`victim-1@x`) still read as a new mailbox, so each gets a fresh `mail-recipient` bucket. The
-  address and block budgets above still bound it.
-
-## Why the metrics endpoint has its own credential
-
-`/observability/metrics` cannot use the bearer token the other observability routes check
-`read:ObservabilitySnapshot` on: it is scraped by Prometheus, which has no way to log in, refresh
-a token or hold a session. What Prometheus does
-support is a static bearer credential in its `scrape_configs`, so that is the credential here.
-
-Full detail: [Why the metrics endpoint has its own credential](./security-decisions.md).
 
 ## Why search text is escaped before it reaches `$regex`
 
@@ -408,14 +227,6 @@ Full detail: [`trust proxy`, and the two ways to get it wrong](./security-decisi
 The distinction is the client's next move, not a shade of politeness.
 
 Full detail: [401 or 403, and why the guards agree](./security-decisions.md).
-
-## Why the SSE endpoints authenticate by cookie
-
-`EventSource` — the only way a browser consumes SSE — **cannot set request headers**. That is a
-limitation of the browser API, not an oversight, so `isAuth`, which reads `Authorization: Bearer`,
-can never be satisfied by an SSE connection.
-
-Full detail: [Why the SSE endpoints authenticate by cookie](./security-decisions.md).
 
 ## Reporting a vulnerability
 

@@ -254,8 +254,7 @@ const mentionsAddress = (text: string, address: string): boolean => {
  * small by design (only jobs held while the broker was down, and dead ones for a week).
  *
  * A mail job carries an address, never a user id, so an erasure cannot find it by id: this is how
- * the erasure cascade (`users`' a module's remove service) and the restore's final pass (`ops:reapply-erasures`,
- * through `account`) reach it.
+ * the erasure cascade of a module's remove service reaches it.
  *
  * @param emails - addresses to look for; any casing, they are normalised here
  * @param session - the erasure's transaction, so the delete commits or rolls back with it

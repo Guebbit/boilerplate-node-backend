@@ -1,0 +1,175 @@
+// requires-module: notes
+/**
+ * @module
+ * Step-up, demanded by the KEY rather than by the route — `requirePermission` reading `stepUp`
+ * off `shared/authorization-keys.generated.yaml`.
+ *
+ * Two properties are worth asserting and neither is obvious from the code:
+ *
+ *   1. **Refused before challenged.** A caller who could never take the action is told no, not
+ *      told to re-authenticate — the second answer hands them a fact about the permission model
+ *      they had not earned.
+ *   2. **The demand is audited.** "We asked" is the half of step-up nobody can reconstruct
+ *      afterwards: the retry that follows looks like an ordinary success, and a challenge nobody
+ *      logged is a control nobody can show was applied.
+ */
+
+import type { NextFunction, Request } from 'express';
+import { makeResponseStub } from '@tests/express';
+import { asStub } from '@tests/stub';
+import { asCustomer, asAdmin } from '../../support/callers';
+import { callerInScope } from '@kernel/permissions';
+import type { AuthContext } from '@types';
+import { requireFreshAuth, requirePermission } from '@kernel/middlewares/authorizations';
+
+/** Stands in for the audit emitter; the cases assert how it was called. */
+const emitAuditEvent = jest.fn();
+
+/** Stands in for the log-only emitter: a line with no stored row. */
+const logAuditLine = jest.fn();
+
+jest.mock('@infrastructure/observability/audit', () => {
+    const actual = jest.requireActual<typeof import('@infrastructure/observability/audit')>(
+        '@infrastructure/observability/audit'
+    );
+    return {
+        ...actual,
+        emitAuditEvent: (...args: unknown[]) => emitAuditEvent(...args),
+        /**
+         * `requirePermission`'s step-up path calls `recordAudit`, which closes over its own
+         * module's real `emitAuditEvent` — immune to the override above. Reroute it through the
+         * wrapped one so this file's assertions still see it.
+         */
+        recordAudit: (
+            context: Parameters<typeof actual.recordAudit>[0],
+            fields: Parameters<typeof actual.recordAudit>[1]
+        ) => {
+            if (!context) return;
+            emitAuditEvent(actual.buildAuditEvent(context, fields));
+        },
+        // The log-only twin, rerouted for the same reason, into its own spy.
+        recordAuditLine: (
+            context: Parameters<typeof actual.recordAuditLine>[0],
+            fields: Parameters<typeof actual.recordAuditLine>[1]
+        ) => {
+            if (!context) return;
+            logAuditLine(actual.buildAuditEvent(context, fields));
+        }
+    };
+});
+
+/** The current time in epoch seconds, as a token claim carries it. */
+const NOW = () => Math.floor(Date.now() / 1000);
+
+/** A request stub; a case overrides only the fields it tests. */
+const makeRequest = (context: AuthContext) =>
+    asStub<Request>({
+        authContext: context,
+        caller: callerInScope(context, 'tenant'),
+        path: '/users/u1',
+        method: 'DELETE',
+        headers: {}
+    });
+
+/** A response stub that records what the code under test sets and sends. */
+const makeResponse = makeResponseStub;
+
+beforeEach(() => emitAuditEvent.mockClear());
+
+describe('a key that demands step-up', () => {
+    it('lets a freshly proved caller through', () => {
+        const next = jest.fn();
+
+        requirePermission('delete', 'Note')(
+            makeRequest({ ...asAdmin('u1'), authTime: NOW() }),
+            makeResponse(),
+            asStub<NextFunction>(next)
+        );
+
+        expect(next).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a caller without the key rather than challenging them', () => {
+        const response = makeResponse();
+
+        requirePermission('delete', 'Note')(
+            makeRequest({ ...asCustomer('u1'), authTime: 0 }),
+            response,
+            asStub<NextFunction>(jest.fn())
+        );
+
+        /**
+         * 403, not 401. Telling somebody to re-authenticate for an action they could never take
+         * either way hands them a fact about the model they had not earned.
+         */
+        expect(response.status).toHaveBeenCalledWith(403);
+        expect(emitAuditEvent).toHaveBeenCalledWith(
+            expect.objectContaining({ action: 'security.forbidden' })
+        );
+    });
+});
+
+describe('a key that does not demand step-up', () => {
+    it('lets an ancient session through', () => {
+        const next = jest.fn();
+
+        requirePermission('update', 'Note')(
+            makeRequest({ ...asAdmin('u1'), authTime: 0 }),
+            makeResponse(),
+            asStub<NextFunction>(next)
+        );
+
+        /**
+         * A challenge people learn to dismiss protects nothing, which is why almost no key
+         * carries one.
+         */
+        expect(next).toHaveBeenCalledTimes(1);
+    });
+});
+
+/** The first audited row's reason, or `undefined` when nothing was audited. */
+const auditedReason = (): unknown =>
+    (emitAuditEvent.mock.calls[0]?.[0] as { metadata?: { reason?: unknown } } | undefined)?.metadata
+        ?.reason;
+
+describe('requireFreshAuth with no session on the request', () => {
+    it('refuses an API key as forbidden and audits why, since a key cannot step up', () => {
+        const response = makeResponse();
+        const next = jest.fn();
+
+        requireFreshAuth('critical')(
+            asStub<Request>({
+                caller: callerInScope(asAdmin('u1'), 'tenant'),
+                credentialId: 'key-1',
+                path: '/users/u1',
+                method: 'PUT',
+                headers: {}
+            }),
+            response,
+            asStub<NextFunction>(next)
+        );
+
+        expect(response.status).toHaveBeenCalledWith(403);
+        expect(response.json.mock.calls[0]?.[0]).toMatchObject({
+            errors: [{ code: 'FORBIDDEN' }]
+        });
+        expect(auditedReason()).toBe('credential_cannot_step_up');
+        expect(next).not.toHaveBeenCalled();
+    });
+
+    it('answers a request with no caller at all 401 and logs it as unauthenticated, without a row', () => {
+        const response = makeResponse();
+        const next = jest.fn();
+
+        requireFreshAuth('critical')(
+            asStub<Request>({ path: '/users/u1', method: 'PUT', headers: {} }),
+            response,
+            asStub<NextFunction>(next)
+        );
+
+        expect(response.status).toHaveBeenCalledWith(401);
+        expect(emitAuditEvent).not.toHaveBeenCalled();
+        expect(logAuditLine).toHaveBeenCalledTimes(1);
+        expect(next).not.toHaveBeenCalled();
+    });
+});

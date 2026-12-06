@@ -57,7 +57,7 @@ it selects `clients/acme/.env` below. Unset, the stack refuses to start rather t
 run a second client on the same host, repeat with a different name and a different `NODE_PORT` —
 nothing is shared between them.
 
-Then edit `clients/acme/.env` and set real values. One early choice: `NODE_SESSION_MODE`, how people stay signed in (`jwt`, the default, or `cookie`), which decides whether the two signing secrets are needed at all — see Choosing the session mode. Changing it later signs everyone out. The credentials and keys are **not** in this file
+Then edit `clients/acme/.env` and set real values. The credentials and keys are **not** in this file
 (see [Secrets](#secrets)); delete their lines from your copy. Delete the `NODE_SEED_*` demo
 passwords too: production never seeds, and they would sit in the app's environment for nothing. Rather than a hand-copied list here —
 which goes stale the moment a new setting is added — boot itself tells you what it needs: start the
@@ -84,10 +84,9 @@ flowchart LR
         redis["redis_password"]
         limits_file["limits_password"]
         rabbit["rabbitmq_password"]
-        keys["token_access, token_refresh,<br/>totp / pii / webhook keys,<br/>pseudonym_key, metrics_token,<br/>device_cookie_secret, media_secret_key"]
-        integrations["integration secrets:<br/>oauth_*,<br/>antibot_*, posthog_personal_api_key"]
+        keys["pii_encryption_key,<br/>pseudonym_key, media_secret_key"]
+        integrations["integration secrets:<br/>antibot_*, posthog_personal_api_key"]
         smtp["smtp_password"]
-        alerts["alert_webhook_url, alert_heartbeat_token,<br/>alert_ntfy_*, alert_telegram_bot_token,<br/>alert_pushover_*"]
         beat["backup_heartbeat_token"]
     end
     root --> database
@@ -114,8 +113,6 @@ flowchart LR
     smtp --> app
     smtp --> cron
     smtp --> setup
-    smtp --> alertmanager
-    alerts --> alertmanager
     beat --> backup
 ```
 
@@ -126,19 +123,14 @@ whitespace-delimited config line:
 mkdir -p -m 0700 "clients/acme/secrets"
 for name in mongo_root_password mongo_app_password mongo_backup_password restic_password \
             redis_password limits_password rabbitmq_password \
-            token_access token_refresh totp_encryption_key pii_encryption_key \
-            webhook_secret_encryption_key pseudonym_key metrics_token device_cookie_secret \
+            pii_encryption_key pseudonym_key \
             media_secret_key media_rpc_secret; do
   openssl rand -hex 32 > "clients/acme/secrets/$name"
   chmod 0644 "clients/acme/secrets/$name"
 done
 # The integrations: fill in the ones you use. An empty file is unset.
-for name in smtp_password oauth_google_client_secret \
-            oauth_github_client_secret antibot_altcha_secret antibot_turnstile_secret \
-            posthog_personal_api_key alert_webhook_url alert_heartbeat_token \
-            alert_ntfy_url alert_ntfy_token alert_telegram_bot_token \
-            alert_pushover_user_key alert_pushover_token \
-            backup_heartbeat_token; do
+for name in smtp_password antibot_altcha_secret antibot_turnstile_secret \
+            posthog_personal_api_key backup_heartbeat_token; do
   : > "clients/acme/secrets/$name"
   chmod 0644 "clients/acme/secrets/$name"
 done
@@ -157,23 +149,22 @@ done
 - **Modes:** the files are `0644` inside a `0700` directory. Compose ignores `uid`/`mode` for a file
   secret, and Redis (uid 999) and node (uid 1000) must both read it; the directory is what keeps
   other host users out.
-- **How the app reads them:** `NODE_TOKEN_ACCESS_FILE=/run/secrets/token_access` and its siblings,
+- **How the app reads them:** `NODE_PII_ENCRYPTION_KEY_FILE=/run/secrets/pii_encryption_key` and its siblings,
   set by the compose file. The URLs carry no password; each password file is merged into its URL
   ([Secrets as files](configuration.md#secrets-as-files)).
 - **Managed Mongo, Redis or RabbitMQ:** compose refuses to start a service whose secret file is
   missing. Put the managed password **in the file** and leave it out of the URL: a password left
   inside the URL sits in `.env`, and so in `docker inspect`. Leaving the file **empty** reads as
   unset, and the password in your `NODE_DB_URI` / `NODE_REDIS_URL` / `NODE_RABBITMQ_URL` stands.
-- **Integrations** (SMTP, OAuth, antibot, PostHog erasure): one file each, `smtp_password`,
-  `oauth_google_client_secret`,
-  `oauth_github_client_secret`, `antibot_altcha_secret`, `antibot_turnstile_secret` and
+- **Integrations** (SMTP, antibot, PostHog): one file each, `smtp_password`,
+  `antibot_altcha_secret`, `antibot_turnstile_secret` and
   `posthog_personal_api_key`. Fill in the ones you use; an **empty file is unset**, which is how
   an optional secret stays optional. Delete the matching `NODE_*` lines from the client's `.env`: a
   plain `NODE_X=value` left there is still read, and shows in `docker inspect` ([the empty-file
   rule](configuration.md#secrets-as-files)).
 - **The backup heartbeat** (backup profile): `backup_heartbeat_token` reaches `backup`; empty is unset.
   The heartbeat URL (`BACKUP_HEARTBEAT_URL`) stays in `.env`: the token is the credential.
-- **Public values stay in `.env`:** the OAuth client IDs, the Turnstile site key and the public `NODE_POSTHOG_API_KEY` ingestion key.
+- **Public values stay in `.env`:** the Turnstile site key and the public `NODE_POSTHOG_API_KEY` ingestion key.
 - **RabbitMQ:** the 4.x image refuses `RABBITMQ_DEFAULT_PASS_FILE`, so the password goes into a
   config file the broker reads; **Redis** gets it the same way, never on a command line.
 - **Rotating** a Mongo or broker password: [security.md](../understand/security.md#database-credential-and-key-rotation);
@@ -211,7 +202,7 @@ one of them silently gives every client the same application config.
 
 That builds the `runtime` stage of `docker/Dockerfile` (multi-stage: type-checks in a build stage, ships only
 production dependencies in the runtime stage), runs `setup` once — indexes and the tenant's row, see
-[the first admin](./first-deploy-after-launch.md#the-first-admin) — then starts the API, `cron`, and (bundled profile) `database`, `cache`,
+[the first admin](./first-deploy-after-launch.md#the-first-admin) (the key) — then starts the API, `cron`, and (bundled profile) `database`, `cache`,
 `limits` and `queue` — the production names for Mongo, the cache Redis, the rate-limit Redis and RabbitMQ. No bind mount, no hot reload:
 what's running is exactly what was built.
 
@@ -226,8 +217,8 @@ docker compose --env-file "clients/acme/.env" -f compose.yaml -f compose.product
 ```
 
 - `ps`: every service `healthy`, or `exited (0)` for the one-shot `setup` and `mongo-rs-init`.
-- `env | grep`: **only `_FILE` paths** (`NODE_TOKEN_ACCESS_FILE=/run/secrets/token_access`), plus
-  public values such as the OAuth client IDs. A secret value here was put straight into the client's
+- `env | grep`: **only `_FILE` paths** (`NODE_PII_ENCRYPTION_KEY_FILE=/run/secrets/pii_encryption_key`), plus
+  public values such as the Turnstile site key. A secret value here was put straight into the client's
   `.env`: move it into its file. `OTEL_EXPORTER_OTLP_HEADERS` is the same trap if you set it: use
   `NODE_OTEL_EXPORTER_OTLP_HEADERS_FILE` ([OpenTelemetry](opentelemetry.md#configuration)). A test checks the compose file, but only this sees the `.env`.
 
@@ -249,7 +240,7 @@ images survive too: they are in the `media` bucket, on a named volume. Docker ne
 
 ## The first admin
 
-Create the first administrator once the stack is healthy: [After the first deploy](./first-deploy-after-launch.md#the-first-admin).
+Set the admin key once the stack is healthy: [After the first deploy](./first-deploy-after-launch.md#the-first-admin).
 
 ## Publish a disclosure contact
 
@@ -257,7 +248,7 @@ Point the app at a security contact: [After the first deploy](./first-deploy-aft
 
 ## The first third-party integration
 
-Wire SMTP or OAuth: [After the first deploy](./first-deploy-after-launch.md#the-first-third-party-integration).
+Wire the first integration: [After the first deploy](./first-deploy-after-launch.md#the-first-third-party-integration).
 
 ## What's different from dev
 
@@ -287,7 +278,7 @@ Rehearse on a second stack named `staging`: [A staging copy](./first-deploy-stag
 
 | You want to                                      | Read                                                              |
 | ------------------------------------------------ | ----------------------------------------------------------------- |
-| Create the first admin                           | [After the first deploy](./first-deploy-after-launch.md)          |
+| Set the admin key                                | [After the first deploy](./first-deploy-after-launch.md)          |
 | Put TLS in front, keep uploads, back up          | [Proxy, uploads and backups](./first-deploy-proxy-and-storage.md) |
 | Watch it                                         | [Add monitoring from core](./add-monitoring-from-core.md)         |
 | Rehearse first                                   | [A staging copy](./first-deploy-staging.md)                       |

@@ -7,20 +7,19 @@ audience: [developer, architect]
 
 The core stack and the data layer, tool by tool.
 
-| Tool                                                                                  |
-| ------------------------------------------------------------------------------------- |
-| [Node.js + TypeScript](#node-js-typescript)                                           |
-| [Express](#express)                                                                   |
-| [Zod](#zod)                                                                           |
-| [Helmet](#helmet)                                                                     |
-| [JWT (jose) and password hashing (argon2id)](#jwt-jose-and-password-hashing-argon2id) |
-| [express-rate-limit](#express-rate-limit)                                             |
-| [MongoDB](#mongodb)                                                                   |
-| [Mongoose](#mongoose)                                                                 |
-| [Redis](#redis)                                                                       |
-| [RabbitMQ](#rabbitmq)                                                                 |
-| [restic (backups)](#restic-backups)                                                   |
-| [rclone (the append-only second machine)](#rclone-the-append-only-second-machine)     |
+| Tool                                                                              |
+| --------------------------------------------------------------------------------- |
+| [Node.js + TypeScript](#node-js-typescript)                                       |
+| [Express](#express)                                                               |
+| [Zod](#zod)                                                                       |
+| [Helmet](#helmet)                                                                 |
+| [express-rate-limit](#express-rate-limit)                                         |
+| [MongoDB](#mongodb)                                                               |
+| [Mongoose](#mongoose)                                                             |
+| [Redis](#redis)                                                                   |
+| [RabbitMQ](#rabbitmq)                                                             |
+| [restic (backups)](#restic-backups)                                               |
+| [rclone (the append-only second machine)](#rclone-the-append-only-second-machine) |
 
 ## Core stack
 
@@ -65,18 +64,6 @@ The core stack and the data layer, tool by tool.
 **Problem it solves.** By default Express sends almost no security headers. A browser talking to such a server is exposed to XSS, clickjacking, MIME-sniffing, and other well-known classes of attack. Helmet sets safe defaults in one `app.use(helmet())` call.
 
 **In this repo.** Applied early in the middleware chain so every response gets the headers, regardless of route.
-
-→ [Security](./security.md)
-
----
-
-### JWT (jose) and password hashing (argon2id)
-
-**What it is.** JSON Web Tokens (JWT) are signed, compact tokens that carry claims (user ID, role, expiry) without a server-side session store. argon2id (from `node:crypto`) is a password hashing algorithm designed to be slow and memory-hungry — which makes brute-force attacks expensive.
-
-**Problem it solves.** A signed token lets another service check a login without calling this one, and a short-lived one limits what a leak is worth. It does **not** save a database read here: every request still looks the account and its roles up, so the token's "no lookup" benefit is not one this repo collects. argon2id prevents a leaked password hash from being reversed quickly.
-
-**In this repo.** One of two session modes, picked by `NODE_SESSION_MODE` (Two ways to stay signed in). `jwt` (default): a short-lived access token (Bearer header) plus a long-lived refresh token (HttpOnly cookie), the refresh token also stored server-side so it can be revoked. `cookie`: one random session id kept hashed in the database, no JWT at all. argon2id hashes passwords at user creation and verifies them at login.
 
 → [Security](./security.md)
 

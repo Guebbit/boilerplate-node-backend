@@ -9,34 +9,11 @@ Why a handful of narrow security choices were made as they were.
 
 | Decision                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------ |
-| [Why the metrics endpoint has its own credential](#why-the-metrics-endpoint-has-its-own-credential)          |
 | [Why search text is escaped before it reaches `$regex`](#why-search-text-is-escaped-before-it-reaches-regex) |
 | [Redis and RabbitMQ stay plaintext](#redis-and-rabbitmq-stay-plaintext)                                      |
 | [One environment switch](#one-environment-switch)                                                            |
 | [`trust proxy`, and the two ways to get it wrong](#trust-proxy-and-the-two-ways-to-get-it-wrong)             |
 | [401 or 403, and why the guards agree](#_401-or-403-and-why-the-guards-agree)                                |
-| [Why the SSE endpoints authenticate by cookie](#why-the-sse-endpoints-authenticate-by-cookie)                |
-
-## Why the metrics endpoint has its own credential
-
-`/observability/metrics` cannot use the bearer token the other observability routes check
-`read:ObservabilitySnapshot` on: it is scraped by Prometheus, which has no way to log in, refresh
-a token or hold a session. What Prometheus does
-support is a static bearer credential in its `scrape_configs`, so that is the credential here.
-
-Left open, the endpoint is free reconnaissance: request volumes, error rates, latency percentiles,
-in-flight counts, login success/failure counters, process uptime and heap. None of it is user data;
-all of it is a map of how the service behaves and when it is weakest.
-
-::: warning Deny by default
-An unauthenticated metrics endpoint is not a state to arrive at by forgetting a variable, so an
-unset `NODE_METRICS_TOKEN` denies rather than opens. The shipped `.env-example` and compose config
-both set it, so the stack works out of the box — change it, like any other secret, before it faces
-anything.
-:::
-
-The comparison is `timingSafeEqual`, not `===`: a byte-by-byte comparison that returns early leaks
-the token's prefix to anyone willing to measure, and the whole token to anyone patient.
 
 ## Why search text is escaped before it reaches `$regex`
 
@@ -79,17 +56,14 @@ says which, `isRelaxedEnvironment()` in `infrastructure/runtime/config.ts`, and 
 below reads it. The failure it closes: a safety switch that turned on only for the exact word
 `production` stayed off for a server that forgot to set it.
 
-| Switch                                | Strict (a deployment)        | Relaxed (development/test)        |
-| ------------------------------------- | ---------------------------- | --------------------------------- |
-| Session and OAuth cookies             | `Secure`                     | not `Secure`, so local HTTP works |
-| `scenario:apply` (the seeder)         | refuses to run               | runs                              |
-| Presence rules marked production-only | checked                      | skipped                           |
-| Stack traces in logs                  | left out                     | kept                              |
-| Log level, console format             | `info`, JSON                 | `debug`, pretty on a terminal     |
-| Cache `max-age`, `autoIndex`          | as declared, `autoIndex` off | clamped, Mongoose's default       |
+| Switch                                | Strict (a deployment)        | Relaxed (development/test)    |
+| ------------------------------------- | ---------------------------- | ----------------------------- |
+| Presence rules marked production-only | checked                      | skipped                       |
+| Stack traces in logs                  | left out                     | kept                          |
+| Log level, console format             | `info`, JSON                 | `debug`, pretty on a terminal |
+| Cache `max-age`, `autoIndex`          | as declared, `autoIndex` off | clamped, Mongoose's default   |
 
-A staging server therefore cannot seed demo data. That is intended: a
-switch that must differ gets its own explicit variable, never a relaxed `NODE_ENV`. Standards:
+A switch that must differ between environments gets its own explicit variable, never a relaxed `NODE_ENV`. Standards:
 [OWASP secure by default](https://devguide.owasp.org/en/04-design/02-web-app-checklist/01-secure-by-default/),
 [Node.js: run with `NODE_ENV=production`](https://nodejs.org/en/learn/getting-started/nodejs-the-difference-between-development-and-production),
 [Twelve-Factor config](https://12factor.net/config).
@@ -120,49 +94,16 @@ misconfiguration`.
 
 The distinction is the client's next move, not a shade of politeness:
 
-- **401** — "authenticate and try again". The frontend redirects to login and returns the visitor
-  to where they were aiming.
-- **403** — "you are known and still refused". Logging in again would only loop.
+- **401** — "authenticate and try again": no credential, or a wrong one.
+- **403** — "you are known and still refused". Presenting the credential again would only loop.
 
 Every guard follows it: no credentials at all is 401 even on the most tightly keyed route, and a
-verified caller who does not hold the rule is 403. The same rule decides what the auth resolver
-does with a token whose user no longer exists — it resolves `undefined` rather than rejecting, so
-a deleted account gets the same 401 as a bad token, so the answer never tells a caller whether an
-account exists.
+verified caller who does not hold the rule is 403.
 
 Every 401 carries a `WWW-Authenticate` challenge (RFC 9110 §15.5.2): `rejectResponse` adds
 `Bearer realm="api"` by default, and a guard that knows more sets its own first
-(`error="invalid_token"` for an `sk_` key or a bad bearer, `error="insufficient_user_authentication"` for a
-step-up). The app's own clients read `errors[].code` and never the header. A failed human check
-is not a 401: it is a 403 `ANTIBOT_VERIFICATION_FAILED`, so no client reads it as a logout. See
+(`error="invalid_token"` for a bad bearer). The app's own clients read `errors[].code` and never the header. See
 [Error Responses](../reference/errors.md#headers-on-an-error).
-
-An [api-key](./security.md#machine-to-machine-credentials) follows the same rule from a third direction: it IS
-a credential, so a route it holds no permission for is 403 like any other refusal — including a
-route that asks a platform-scope rule, which it is refused outright rather than merely never granted, since a
-tenant-scoped credential can never reach one by construction.
-
-## Why the SSE endpoints authenticate by cookie
-
-`EventSource` — the only way a browser consumes SSE — **cannot set request headers**. That is a
-limitation of the browser API, not an oversight, so `isAuth`, which reads `Authorization: Bearer`,
-can never be satisfied by an SSE connection.
-
-What `EventSource` does send, given `withCredentials: true`, is cookies, and this app already
-issues an `HttpOnly` refresh cookie at login. So `requirePermissionViaCookie` takes the same
-action and subject every other guard takes and verifies that cookie exactly as `POST /account/refresh`
-does — signature **and** presence on the user document — so a revoked or
-logged-out token is rejected, not merely an expired one.
-
-A stream of the caller's own data (a per-user stream) asks no rule, only a signed-in
-account, so it mounts `requireSessionViaCookie`: the same cookie check, no rule. Its 30-second
-re-check, `stillSignedInViaCookie`, ends the stream on revocation or a ban just as the rule version
-does.
-
-::: danger Not a query-string token
-The obvious alternative is `?token=…`. URLs land in access logs, proxy logs, browser history and
-`Referer` headers, and a refresh token in any of those is a full account takeover.
-:::
 
 ## Read next
 

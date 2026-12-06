@@ -53,7 +53,7 @@ This module sends none.
 ## The frontend half
 
 The frontend module of the same name shows one field, keeps the key in `sessionStorage` for the tab
-and sends it as the bearer. It calls no `/account` route.
+and sends it as the bearer. It calls no sign-in route.
 
 ## Read next
 

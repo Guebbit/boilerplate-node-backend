@@ -92,7 +92,7 @@ npm run contracts:bundle -- bruno
 ```
 
 `contract.generated.bruno.yml` carries one request per operation the contract declares, pre-filled with **values the seeded database actually holds**.
-Import it into Bruno and start clicking; `POST /account/login` already carries credentials that work.
+Import it into Bruno and start clicking.
 
 It is generated rather than hand-written, which is why it cannot rot, and `.gitignore`d rather
 than committed, because its only reader is whoever just asked for one. `@guebbit/openapi-runnable-collections` can also emit Insomnia, Postman and Mockoon collections: add the tool's name to `COLLECTION_TOOLS` in `scripts/contracts/client-collections-bundle.ts` (and a bundle in `bundle-registry.ts`) to get one. See

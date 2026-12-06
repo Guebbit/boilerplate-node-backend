@@ -34,7 +34,6 @@ know _which domain_, the third line is the one.
 | `test:cross-cutting`               | Do the architectural rules still hold?                            | ~4s       | ✅                   |
 | `test:integration`                 | Does it work against a real (in-memory) Mongo?                    | ~14s      | ✅                   |
 | `test:contract`                    | Does the API match `openapi.yaml`, including what it must reject? | ~50s      | ✅                   |
-| `test:contract:cookie`             | The same suite with `NODE_SESSION_MODE=cookie` (CI runs both)     | ~50s      | ✅                   |
 | `test:fuzz`                        | Do the rules hold for inputs nobody thought of?                   | ~32s      | ✅                   |
 | `test:unit:report` + `test:report` | Which module owns the failure, and where did the time go?         | +1s       | ✅ (prints in CI)    |
 | `test:prism`                       | Does the spec's own example server answer?                        | ~5s       | ❌ `complete:manual` |
@@ -51,7 +50,7 @@ must not run concurrently.
 
 ```bash
 npx jest --runInBand -- src/modules/notes      # every suite the module owns
-npx jest --runInBand -- src/modules/account/tests/unit
+npx jest --runInBand -- src/modules/notes/tests/unit
 ```
 
 **Watch mode** — jest's own flag, no script needed:
@@ -78,12 +77,11 @@ look like real bugs.
 [test-report] 1754 tests in 124 suites — 1754 passed, 0 failed (100.1s of suite time)
 
   module           suites  tests  failed     time
-  account              13    147       0    20.9s
   notes                 7     72       0     2.7s
   (cross-cutting)      20    177       0     4.1s
 
   slowest suites
-     10.4s  src/modules/account/tests/unit/jwt-strategy.test.ts
+     10.4s  src/modules/notes/tests/unit/domain.test.ts
 
   failures
   ✖ [notes] noteService.publish stamps publishedAt

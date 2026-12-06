@@ -20,7 +20,7 @@ this site is the horizontal one.
 | :::                                               |
 
 The division is one rule: **a horizontal page owns a mechanism, a module page owns a decision.**
-Audit logs explains what an audit action is; the
+A horizontal page explains what an audit action is; the
 module's own page lists which of its writes are audited and links back. Neither says the other's half.
 
 The test that keeps it honest is the one this architecture is already built on — delete
@@ -68,34 +68,18 @@ are. Deleting one takes exactly one folder and one page with it.
 
 Mutual awareness without a cycle is the shape worth noticing. A module that something else holds a
 reference to cannot import it back, so that half travels as a **domain event** rather than as an
-import. A user's hard delete travels the other
-way, as a `personalData.erase` hook each module declares and `users` runs in one transaction. The arrows above stay
-one-way because the return path is the event bus; see [Events & Logging](../understand/events-and-logging.md).
+import; see [Events & Logging](../understand/events-and-logging.md).
 
 ::: warning Not every coupling is an arrow
 This graph is derived from `import` statements, so it shows only the coupling the compiler can see.
-Three kinds in this repo are real and invisible here, and each is written down in the docblock at
-the top of the relevant `module.ts` because nothing mechanical can find them:
-
-- **A shared fact.** `account` and `users` share the actual User record between them — a genuine
-  single document, not a mirrored pair.
-- **A name, not a symbol.** `observability` reads every domain's counters by string off the shared
-  metrics registry, deliberately, so it can report on domains it may not import. Rename a counter
-  and this compiles, lints and passes — and the dashboard goes flat.
-- **Schema in the database.** `audit-logs` enforces its retention window with a TTL index, not with
-  code. Its window is an env var, so changing it is a `db:sync` away — never a restart.
-
-This is the reason those couplings are recorded as **prose next to the imports** rather than as a
-typed field. A manifest field reconciled against the import graph could not express any of the
-three: an edge no import backed would be rejected as stale.
+A shared record, a name read by string off a shared registry, or a rule held by the database (a TTL
+index) are all real and invisible here; each is written down in the docblock at the top of the
+relevant `module.ts`, because nothing mechanical can find it.
 :::
 
 ## Every module
 
-Grouped by tier (the `tier:` tag in each module's own `module.yaml`): the **core** every
-deployment keeps, then the **demo shop**, which the core tiers do not carry. Which of the two a
-module is, is an enforced fact rather than a label —
-[Core and shop](../understand/strategic-ddd.md#4a-core-and-shop). The subdomain each one
+Grouped by tier (the `tier:` tag in each module's own `module.yaml`). The subdomain each one
 belongs to (core, supporting, generic) is the colouring of the map above, and is defined in
 [Strategic DDD](../understand/strategic-ddd.md).
 
@@ -126,15 +110,8 @@ inside a module folder is, is [Modules (files)](../reference/src-modules.md).
 
 ## The two repositories
 
-Most domains exist on both sides under the same name. **A few do not**, and neither does the
-frontend's one extra module — an asymmetry that is real architecture rather than drift. The table is kept by hand; no check holds it to the code.
-
-| This repository | `boilerplate-vue-frontend` | Note                                                                                                                                                                                                                                           |
-| --------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `audit-logs`    | `observability`            | This module owns the trail and its own `GET /audit`; `observability` mounts a second, platform-scoped read (`GET /observability/audit`) over the same collection, and the screen that renders either is the frontend's `observability` module. |
-| `access`        | none                       | Routeless: tenants and memberships back every other module's auth resolution, and no screen renders them directly.                                                                                                                             |
-| `antibot`       | none                       | No screen of its own — whichever form is guarded (signup, reset, contact) fetches the challenge inline.                                                                                                                                        |
-| everything else | the same name              | —                                                                                                                                                                                                                                              |
+Every module exists on both sides under the same name: `admin-key` and `notes` here, and the
+frontend modules of the same names in `boilerplate-vue-frontend`.
 
 ## Read next
 

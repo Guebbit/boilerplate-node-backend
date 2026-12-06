@@ -118,10 +118,9 @@ Deleting "the old image" is only safe if the old image is the record's own. It i
 request body can never name one: `imageUrl` is `null`-only on every JSON and multipart write
 (`ImageRemoval` in `openapi.root.yaml`), and only the upload pipeline produces a path.
 
-| Attack (OWASP API1, BOLA)                                | How it works                                                                                                                                      | This boilerplate                                                                                                  |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Point your avatar at a product's file, then clear it     | the next replace deletes "the old image", now someone else's; two requests per image                                                              | a string `imageUrl` is a `422` before any service runs; `readUploadedImage` drops a body string it is ever handed |
-| A stranger fills the disk through `POST /account/signup` | the one upload route with no account behind it: 20 uploads of 5 MB a minute per IP (`NODE_UPLOAD_RATE_LIMIT_MAX`) with the default `none` antibot | signup is JSON-only and mounts no upload middleware; the avatar is a follow-up `PATCH /account`                   |
+| Attack (OWASP API1, BOLA)                            | How it works                                                                         | This boilerplate                                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Point your avatar at a product's file, then clear it | the next replace deletes "the old image", now someone else's; two requests per image | a string `imageUrl` is a `422` before any service runs; `readUploadedImage` drops a body string it is ever handed |
 
 ## Read next
 

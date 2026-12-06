@@ -54,8 +54,7 @@ sequenceDiagram
 | Cleanup               | Published rows expire by TTL (`NODE_OUTBOX_RETENTION_DAYS`). Dead rows stay for a human                              |
 
 **Exactly-once is not promised.** A consumer where a duplicate does harm (stock, money, webhook
-fan-out) dedupes on `meta.eventId`; a mail may repeat, see [rabbitmq.md](rabbitmq.md). `webhooks`
-does: a unique `(subscriptionId, eventId)` index turns a redelivered fan-out into a no-op — see [Consumers](#writing-a-consumer).
+fan-out) dedupes on `meta.eventId`; a mail may repeat, see [rabbitmq.md](rabbitmq.md). See [Consumers](#writing-a-consumer).
 
 ## Where the code is
 
@@ -77,8 +76,7 @@ already subscribes to. Before it does, it checks the row against the event's sch
 `domain-events` section of `asyncapi.yaml` (see [Domain events](../build/asyncapi-workflow.md#domain-events)):
 a name the contract does not declare, or a payload that fails its schema, fails the dispatch like a
 throwing consumer would, so the row is retried and then parked `dead`. An unknown field is dropped,
-not refused. No broker is involved: nothing here crosses a process boundary that was not already
-crossed by `webhooks`' own queue.
+not refused. No broker is involved: nothing here crosses a process boundary.
 
 ## Using it
 
@@ -229,7 +227,7 @@ mark rows published with nobody listening.
 - **Order is by write time** (`createdAt`, then `_id`). Two transactions on one aggregate that
   commit out of order are ordered by when they wrote, not when they committed.
 - **Same-process consumers.** The relay dispatches on the in-process bus. A consumer in another
-  service needs a queue in front, as `webhooks` has — see [RabbitMQ](./rabbitmq.md).
+  service needs a queue in front — see [RabbitMQ](./rabbitmq.md).
 - **A refund has no marker of its own.** A cancel's refund is the `refund` flag on the
   `order.canceled` row. `payments` opens a refund record from it; a rejection before the record
   exists makes the relay deliver the row again, and once it exists the record is the durable

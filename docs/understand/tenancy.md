@@ -175,7 +175,7 @@ The word means two different things in this codebase, and confusing them costs a
 2. **The industry sense** — a customer of a SaaS product, the sense every section above uses.
 
 The translation keyspace (`demo-be`, `demo-fe`, `mobile`) is not a tenant at all: it is an `app`,
-enumerated by the locales module. Nothing to do
+enumerated by the locales module of a build that has one. Nothing to do
 with an organisation.
 
 ## 8 · Hands-on: two clients on your laptop
@@ -201,7 +201,7 @@ Until then, the answer to "should this be pooled multi-tenant?" is **no, on purp
 
 **Pooled multi-tenancy** — one process, one database, every row tagged `tenantId`, a CASL filter on
 every read. It is real work: only a few modules compile a scoped read filter today
-(`products`, `orders`, `payments`, `locales`, `notes`) — every other one would need one added — and only
+(`notes` here) — every other one would need one added — and only
 a few Mongoose models carry an organisation column.
 
 **A concrete example of what "declined, not merely undone" means:** the webhooks fan-out matches

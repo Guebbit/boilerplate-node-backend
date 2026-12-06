@@ -59,15 +59,14 @@ The client caches a row with
 
 ```mermaid
 flowchart LR
-    L["GET /users<br/><i>list item: name, email, role, dates, actions</i>"] --> T["the table"]
-    T -->|"open one"| D["GET /users/{id}<br/><i>the whole record, audited</i>"]
+    L["GET /notes<br/><i>list item: title, status, dates, actions</i>"] --> T["the table"]
+    T -->|"open one"| D["GET /notes/{id}<br/><i>the whole record</i>"]
 ```
 
 ### Pagination
 
 `page` and `pageSize` in the query, `meta` beside `items`. Offset paging with totals on purpose:
-the admin tables jump to page N and show "of 37". `GET /api-keys` adds `maxExpiresAt` next to
-`meta`.
+the admin tables jump to page N and show "of 37".
 
 ## Money
 

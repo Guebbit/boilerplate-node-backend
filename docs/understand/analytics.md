@@ -109,12 +109,11 @@ own address, collapsing all such traffic onto one "visitor". If you want counts 
 depend on consent, add a Prometheus counter next to the emit — see [Add monitoring from core](../operate/add-monitoring-from-core.md).
 
 Consent travels through `CallerContext` the same way `ip`/`userAgent` do. For a logged-in caller
-it is the stored `users.analyticsConsent`, once the account has answered (`analyticsConsentAt` records
-when) — read fresh on every request, via `AuthContext`, settable through `PUT /account`. A stored
+it is the stored `analyticsConsent` of whatever account module is installed — read fresh on every request, via `AuthContext`; the empty tier has no account to store it. A stored
 answer, yes or no, always wins: a header never overrides a withdrawal. Anonymous traffic has no
 account to read, so the frontend forwards the visitor's own banner choice on the
 `Analytics-Consent` request header — which also applies to a logged-in caller whose account was
-never asked, so a choice made before login counts until `PUT /account` records it. A header-borne
+never asked, so a choice made before login counts until an account records it. A header-borne
 grant is a client assertion with no server-side record behind it; the stored field is what you can
 produce under Art. 7(1), so record it as soon as you have an account to record it against. The header
 carries the three answers: `true`, `false`, or absent (never asked, as is any word it does not
@@ -175,8 +174,6 @@ NODE_POSTHOG_API_HOST=https://eu.posthog.com    # or https://us.posthog.com
 The repo picks no region: both hosts are yours to set. PostHog recommends its EU Cloud for EU data
 subjects.
 
-`GET /observability/health` reports the active one as `telemetry.analytics` — `{ provider, configured }`, so a provider selected without its credentials is visible rather than indistinguishable from a working one.
-
 ::: warning `NODE_UMAMI_INGEST_HOST` is not `NODE_UMAMI_HOST`
 `NODE_UMAMI_HOST` is declarative — the **public** origin a browser loads the tracking script
 from, and what health reports. The API dials Umami from inside the network, where that public
@@ -203,14 +200,13 @@ sequenceDiagram
     P-->>O: 2xx = published, anything else = retry with backoff
 ```
 
-| Question                       | Answer                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Which paths?                   | All three: the scheduled purge, the admin hard delete and the inactivity reaper. They share one `erase()`                                                                                                                                                                                                                              |
-| What if PostHog is down?       | The erasure still commits. The outbox retries with backoff, then parks the row `dead`, which fires `outbox_events_dead_total`; replay it                                                                                                                                                                                               |
-| What if the knobs are missing? | Capture keeps working and the deletion is a no-op: no boot warning, no refusal. **Erasure in PostHog needs all three erasure knobs**                                                                                                                                                                                                   |
-| How fast?                      | PostHog removes the person within minutes; the events go in its weekend batch, inside Art. 12(3)'s month                                                                                                                                                                                                                               |
-| Replays                        | `persons_found: 0` resolves, so a replayed row is harmless                                                                                                                                                                                                                                                                             |
-| Withdrawing consent            | Deletes it too: `PATCH /account` setting `analyticsConsent` to `false` writes `account.analytics_consent_withdrawn` in the same transaction (from `true`, or from never asked: a first no counts), and the `account` subscriber calls the same `forget`. `false → false` writes nothing; turning consent back on starts a fresh person |
+| Question                       | Answer                                                                                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Which paths?                   | All three: the scheduled purge, the admin hard delete and the inactivity reaper. They share one `erase()`                                |
+| What if PostHog is down?       | The erasure still commits. The outbox retries with backoff, then parks the row `dead`, which fires `outbox_events_dead_total`; replay it |
+| What if the knobs are missing? | Capture keeps working and the deletion is a no-op: no boot warning, no refusal. **Erasure in PostHog needs all three erasure knobs**     |
+| How fast?                      | PostHog removes the person within minutes; the events go in its weekend batch, inside Art. 12(3)'s month                                 |
+| Replays                        | `persons_found: 0` resolves, so a replayed row is harmless                                                                               |
 
 ::: warning The management host is not the ingestion host
 Capture goes to `eu.i.posthog.com`; the persons API lives on `eu.posthog.com`, so

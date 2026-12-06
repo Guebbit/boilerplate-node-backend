@@ -14,10 +14,9 @@ Tests live in two places, split by whose rule they check rather than by what the
   changing this module.
 - **The system's rules** live in `tests/` — infrastructure, the kernel, a rule every module must
   hold, the demo scenarios, and any flow no single module depends on all of: two modules joined
-  only by a port or an event (`notes` + `locales`, `users` + `webhooks`).
+  only by a port or an event (two modules).
 
-When several modules qualify, the one highest in the dependency chain owns the test — a flow
-through `account` and `users` sits in `account`, which depends on `users`.
+When several modules qualify, the one highest in the dependency chain owns the test.
 
 A test asserts only its own module's rules. The modules below it are setup; their rules are proven
 in their own folders. So removing a module removes its tests and nothing a dependency needs.

@@ -110,8 +110,7 @@ this middleware owns, and decides whether the request is even a candidate for th
 
 **`Cache-Control` itself:** every response starts as `no-store` (`installRoutes`, after the static
 files, so an image keeps its year-long cache), and the rules below overwrite it on the routes that
-opt in. A response is uncacheable unless a route says it is, so a secret in one (`POST /api-keys`,
-a webhook secret, an audit page) cannot be kept by a shared cache or a browser's disk because an
+opt in. A response is uncacheable unless a route says it is, so a secret in one cannot be kept by a shared cache or a browser's disk because an
 opt-in was forgotten. An error answer is `no-store` too, whatever the route set before it failed
 (`rejectResponse`).
 
@@ -136,18 +135,16 @@ no-cache` and `Vary: Authorization`, and no Redis entry from this middleware. It
   mode) is answered `private, no-cache` and skips Redis too: RFC 9111 §7.3 lets a shared cache store
   and replay a cookie, which would log everyone out. Only a cookie set before `setCache` is seen.
 
-**The `Vary` headers:** `Authorization`, because `getAuth` derives `authContext` from it, or from
-the session cookie in cookie mode — without this, a shared cache could serve one anonymous response
-back to an admin, the same class of bug `GET /account` once had. `Accept-Language`, because
+**The `Vary` headers:** `Authorization`, because `getAuth` derives `authContext` from it, — without this, a shared cache could serve one anonymous response
+back to an admin. `Accept-Language`, because
 `attachLocale` already sets it and a route reaching this by another path should still declare it
 — except on a [language-neutral route](#language-neutral-routes), whose success has no words in it.
-`Cookie`, set by `getAuth` itself and only in cookie mode, since there the cookie is the credential;
+`Cookie`, set by `getAuth` itself when a session cookie is the credential;
 `cache.ts` may not import the kernel, so it cannot say it.
 
 **One throw guards a mounting mistake, not a runtime condition:** `noStore` already forbade
 caching. Left unchecked, the `Cache-Control` set here would REPLACE that header rather than merge —
-exactly how `GET /account` once cached a caller's profile for an hour behind a router-wide no-store
-mount.
+the failure a router-wide no-store mount would otherwise hide.
 
 ## Language-neutral routes
 
@@ -166,7 +163,7 @@ The routes: `/config`, `/shop`, `/payments/methods`, `/delivery/methods`, `/prod
 `/locales/{locale}/dictionary`.
 
 `attachLocale` runs before routing, so it cannot read a flag off the route that will match. Each
-module lists its own reads (`AppModule.languageNeutralReads`), `locales` hands the merged list to
+module lists its own reads (`AppModule.languageNeutralReads`), `onRegistered` hands the merged list to
 `middlewares/locale.ts` at boot, and each cached route also declares `languageNeutral: true` on its
 `setCache`. A test fails when a module's list and its
 routes differ, and checks that two `Accept-Language` values get one body and one entry.

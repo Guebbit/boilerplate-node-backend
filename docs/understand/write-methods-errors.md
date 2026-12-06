@@ -30,7 +30,7 @@ The 415 also sends `Accept` with the declared types, and `Accept-Patch` (the sam
 
 Any write (`POST`, `PUT`, `PATCH`, `DELETE`) that declares no body is listed with no types at all
 (`types: []`), and the guard refuses ANY body on it, `{}` included, `details.accepted` empty. An
-action button (`POST /users/{id}/deactivate`) therefore never drops a `{"reason": …}` with a 200:
+action button (`POST /notes/{id}/archive`) therefore never drops a `{"reason": …}` with a 200:
 the sender is told the field was not read. The contract declares the 415 on every such operation.
 For a `DELETE` that is also why `DELETE /products/{id}` takes no `{hardDelete}`
 body: a client or gateway that drops it would turn a hard delete into a soft one, so the flag lives

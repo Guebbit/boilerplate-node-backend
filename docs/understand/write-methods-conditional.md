@@ -56,44 +56,29 @@ POST answer's body is "unidentified", and its tag ambiguous). The next edit then
 sequenceDiagram
     participant C as Client
     participant S as Server
-    C->>S: POST /users/{id}/assign-role
-    S-->>C: 200 + ETag "5.q81x…" + Content-Location /users/{id}
-    C->>S: PATCH /users/{id} + If-Match "5.q81x…"
+    C->>S: POST /notes/{id}/publish
+    S-->>C: 200 + ETag "5.q81x…" + Content-Location /notes/{id}
+    C->>S: PATCH /notes/{id} + If-Match "5.q81x…"
     S-->>C: 200 (not 412)
 ```
 
-- **Who:** creates (products, users, notes, orders, cart checkout, webhook subscriptions,
-  languages), restores (products, users, orders) and actions (user activation, role;
-  order cancel, override, process; note publish, archive, unarchive; subscription enable,
-  disable and secret rotation; language activate, deactivate; the caller's own email-change
-  request, which answers what `GET /account` does).
+- **Who:** the create of a note, and its actions (publish, archive, unarchive).
 - **How:** the controller calls `answerAsResource(response, row, uri)`: `setEtag` plus
   `Content-Location`, in the path convention `Location` uses. The body must be what a `GET` on that
-  URI returns right after (§8.7); users share `toUserContract`, products `presentForCaller`.
+  URI returns right after (§8.7).
 - **The hook marks, it does not guess.** `setEtag` marks the response; on any write that is not a
   PUT, `dropUnownedValidators` removes an `ETag` that nothing marked. That is Express's byte-hash,
   which no `If-Match` accepts. On a PUT it removes every validator, whoever set it.
 - **Replays:** an idempotent retry replays `ETag` and `Content-Location` and keeps the tag.
-- **Not tagged:** signup and login (nothing to edit yet), a search, a delete. A POST that answers a
+- **Not tagged:** a search, a delete. A POST that answers a
   row nobody can edit later answers no tag.
 - **Contract:** `x-versioned: [post]` on the create's or the action's own path item. The bundler adds
   `ETag` and `Content-Location` (both required) to its 2xx, and no `If-Match` or 412. The optional
   app-level `ETag` is left off every write answer.
 
-| Resource                        | Read that sends `ETag`                                                      | Writes that take `If-Match`                                                                              |
-| ------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| user                            | `GET /users/{id}`                                                           | `PUT`, `PATCH`, `DELETE /users/{id}`, `DELETE /users/{id}/hard`                                          |
-| the caller's account            | `GET /account`                                                              | `PUT`, `PATCH /account`                                                                                  |
-| notes                           | `GET /notes/{id}`                                                           | `PUT`, `PATCH`, `DELETE /notes/{id}`                                                                     |
-| webhook subscription            | `GET /webhooks/subscriptions/{id}`                                          | `PUT`, `PATCH`, `DELETE /webhooks/subscriptions/{id}`                                                    |
-| language                        | `GET /locales/{locale}`; `POST /locales` answers its tag                    | `PUT`, `PATCH /locales/{locale}` (not the `DELETE`: removing a language is unconditional)                |
-| a language's dictionary entries | `GET /locales/{locale}/entries`, `GET /locales/{locale}/apps/{app}/entries` | the two imports, `PUT`, `PATCH /locales/{locale}/apps/{app}/entries` (the single-entry writes take none) |
-| translations of an entity       | `GET /locales/translations/{entityType}/{id}`                               | `PUT`, `PATCH /locales/translations/{entityType}/{id}`                                                   |
-
-The role door (`POST /users/{id}/assign-role`, `/revoke-role`) is not in that column: a POST is a
-state change with its own 409, not an overwrite, so two callers naming different roles both succeed
-and the last write wins. It still moves the row's `editRevision`, so an edit holding an older tag is
-refused.
+| Resource | Read that sends `ETag` | Writes that take `If-Match`          |
+| -------- | ---------------------- | ------------------------------------ |
+| notes    | `GET /notes/{id}`      | `PUT`, `PATCH`, `DELETE /notes/{id}` |
 
 On a versioned `DELETE`, `If-Match` is optional: without it the delete runs, with it a mismatch deletes
 nothing and answers 412 (RFC 9110 §13.1.1). Our frontend sends none, so staff deleting from its screens
@@ -190,23 +175,11 @@ Three rules keep it honest. Break any one and a lost update gets through:
   `timestamps` stamps `updatedAt` on every `save()` and query update that is an edit, and the
   plugin (`persistence/revision-plugin.ts`) adds the `$inc` beside that stamp — through `save()`,
   `updateOne`, `updateMany` and `findOneAndUpdate`, pipeline updates included. A write that is NOT
-  an editor's edit passes `timestamps: false` and so never touches either: the stock mirror, the
-  image digest, a session token, a password change, the reaper's warning, and another module's
-  report on an order (a refund or return word, the stamp that money landed, a shipment's
-  fulfillment summary, a guarantee extension). A status move stays an edit, a full shipment
-  included. An admin's form is never invalidated by a customer logging in.
+  an editor's edit passes `timestamps: false` and so never touches either: the image digest and any
+  other bookkeeping write. A status move stays an edit.
 - **Where the counter lives.** It is the schema's Mongoose version key (`editRevision`, replacing
-  `__v` on every versioned schema). It is not called `revision` because `locales` owns a wire
-  field of that name with another meaning. It is stripped from every response and carried beside
+  `__v` on every versioned schema). It is not called `revision`, a name a wire field may carry with another meaning. It is stripped from every response and carried beside
   the shaped object (`carryVersion`) so a presenter can reshape a row without losing its tag.
-- **An edit that changes nothing on the row still moves it, by stamping `updatedAt` by hand.**
-    - A product edited only through its `translations` writes rows outside the product document
-      (`TranslatableTarget.markEdited`, also for `PUT`/`PATCH /locales/translations/product/{id}`,
-      whichever locale it names).
-    - A user edited only through its `role` changes the membership, not the user document
-      (`markModified('updatedAt')`): two admins on one tag cannot both change the role.
-- **The orders anonymisation sweep is an edit.** It stamps `updatedAt`, so the counter moves and
-  an edit form opened before it cannot put the scrubbed email back.
 - **One private Mongoose touch.** `save()` has no public door for "increment, but add no version
   filter" (`Document#increment()` does both, which would turn every unconditional save into a
   failure when the row moved), so the plugin sets Mongoose's own `VERSION_INC` bit. A Mongoose
@@ -233,13 +206,12 @@ Three rules keep it honest. Break any one and a lost update gets through:
   `repository.deleteOne` meet it. A module's service never sees a header.
 - **The body is validated first.** A 422 for a body the schema refuses wins over a 412.
 - **The whole tag validates reads; the edit part validates writes.** A versioned item read
-  (`products`, `users`, `orders`, `notes`) answers `If-None-Match` with `304` when the whole tag
+  (`notes`) answers `If-None-Match` with `304` when the whole tag
   matches, on a Redis miss and a hit alike. The digest moves with price, language and the caller's `actions`, so a
   `304` is never stale; the edit part is the only thing a write checks.
 - **The cached reads are a separate case.** Two families answer `If-None-Match` with `304` on no
-  change, through Express's own ETag check: the `privateNoCache` reads (`orders`, `users`,
-  `tasks`, `payments`, `returns`, `stats`, `notes`: a private copy the browser revalidates) and every
-  `setCache` read (`locales`, `products` `/facets` and `/:id`: the shared copy, revalidated once
+  change, through Express's own ETag check: the `privateNoCache` reads (`notes`: a private copy the browser revalidates) and every
+  `setCache` read (the shared copy, revalidated once
   `max-age` runs out or at once under `browserRevalidate`). Each such `GET` carries
   `x-cache` in its fragment, and the bundler declares the answer (the shared `NotModified`: no
   body, an `ETag` header) on every operation that does, so no fragment repeats it.

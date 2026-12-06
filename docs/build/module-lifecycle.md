@@ -145,7 +145,7 @@ the boundary: the question is easiest to answer now and hardest once the module 
 See [Strategic DDD](../understand/strategic-ddd.md) for the four kinds of relationship worth naming in it.
 
 ::: tip A domain with no URL is a first-class module
-Omit `mounts` entirely and you get a headless module — `access` is one.
+Omit `mounts` entirely and you get a headless module.
 `AppModule` is a plain interface, and `app/routes.ts` mounts only what a module lists in `mounts`, so a
 module with none is skipped rather than reported.
 :::
@@ -187,7 +187,7 @@ copied to the paired frontend. `asyncapi.internal.yaml` is a queue crossing a br
 cannot open, and never leaves this bundle. A domain can own either, both, or neither.
 
 A module that fires a public webhook adds `asyncapi.webhooks.yaml` (a fragment of the `webhooks`
-section, merged only while `webhooks` exists) and a `publicEvents` entry on its manifest; `notes`
+section, merged only while that section exists) and a `publicEvents` entry on its manifest; `notes`
 is the one to copy.
 
 A listed order entry with no fragment on disk is ignored, and a fragment on disk with no entry is

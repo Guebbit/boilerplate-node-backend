@@ -42,14 +42,14 @@ them belongs on a code path whose correctness depends on the write succeeding.
 
 ## The signals at a glance
 
-| Signal                | Entry point                                                      | Where it goes                                            | Who reads it               | Detailed page                                                       |
-| --------------------- | ---------------------------------------------------------------- | -------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------- |
-| **Application log**   | `logger` — `@infrastructure/adapters/logger`                     | stdout → Alloy → Loki                                    | you, debugging             | [Winston & Audit Logs](../operate/winston.md)                       |
-| **Audit trail**       | `emitAuditEvent` — `@infrastructure/observability/audit`         | `auditLogger` → stdout → Loki, **and** Mongo `auditlogs` | admins, compliance         | [Winston & Audit Logs](../operate/winston.md#audit-events)          |
-| **Product analytics** | `emitAnalyticsEvent` — `@infrastructure/observability/analytics` | Umami (default), PostHog, or none                        | product, marketing         | [Product Analytics](./analytics.md)                                 |
-| **Metrics**           | counters in `metrics-http.ts` / each module's `metrics.ts`       | Prometheus registry → `GET /observability/metrics`       | ops, alerting              | Prometheus                                                          |
-| **Traces**            | `withSpan` — `@infrastructure/observability/tracer`              | OTel Collector → Tempo                                   | you, debugging across hops | [OpenTelemetry](../operate/opentelemetry.md) · Tempo                |
-| **Queue jobs**        | `enqueueEmail`, `publishToQueue` — `@infrastructure/adapters/*`  | RabbitMQ → `src/infrastructure/adapters/*.worker.ts`     | the workers themselves     | [RabbitMQ](./rabbitmq.md) · [Email & PDF](./email-and-rendering.md) |
+| Signal                | Entry point                                                      | Where it goes                                              | Who reads it               | Detailed page                                                       |
+| --------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------- |
+| **Application log**   | `logger` — `@infrastructure/adapters/logger`                     | stdout → Alloy → Loki                                      | you, debugging             | [Winston & Audit Logs](../operate/winston.md)                       |
+| **Audit trail**       | `emitAuditEvent` — `@infrastructure/observability/audit`         | `auditLogger` → stdout → Loki, **and** Mongo `auditlogs`   | admins, compliance         | [Winston & Audit Logs](../operate/winston.md#audit-events)          |
+| **Product analytics** | `emitAnalyticsEvent` — `@infrastructure/observability/analytics` | Umami (default), PostHog, or none                          | product, marketing         | [Product Analytics](./analytics.md)                                 |
+| **Metrics**           | counters in `metrics-http.ts` / each module's `metrics.ts`       | Prometheus registry (no route serves it on the empty tier) | ops, alerting              | Prometheus                                                          |
+| **Traces**            | `withSpan` — `@infrastructure/observability/tracer`              | OTel Collector → Tempo                                     | you, debugging across hops | [OpenTelemetry](../operate/opentelemetry.md) · Tempo                |
+| **Queue jobs**        | `enqueueEmail`, `publishToQueue` — `@infrastructure/adapters/*`  | RabbitMQ → `src/infrastructure/adapters/*.worker.ts`       | the workers themselves     | [RabbitMQ](./rabbitmq.md) · [Email & PDF](./email-and-rendering.md) |
 
 Only the last two cross a process boundary. The rest are one-way recordings that never come back.
 
@@ -82,15 +82,14 @@ emitAuditEvent()
 The **log** is the source of truth. It is append-only, shipped off the box, and is what an
 auditor is shown.
 
-The **Mongo collection** exists so `GET /observability/audit` can answer "what has actor X done"
-from the API, with no log backend wired up. It carries a TTL index
-(`NODE_AUDIT_RETENTION_DAYS`, default 180 days) and is allowed to fail: if the write rejects, the
+The **Mongo collection** exists so a module that serves an audit read can answer "what has actor X done"
+from the API, with no log backend wired up. The empty tier registers no sink and serves no such read. A sink is allowed to fail: if the write rejects, the
 request continues and the log line has already gone out.
 
 Why a sink rather than a direct call — `src/infrastructure/**` is the bottom of the dependency graph and
 `eslint-plugin-boundaries` forbids it from reaching up into `@modules/*`, where the audit repository
 lives. So `audit.ts` declares
-the port and the `audit-logs` module registers the implementation at boot
+the port and a module registers the implementation at boot
 (`registerAuditSink`), the same shape as `ImageStore`. The practical payoff: swapping the
 destination touches one line there, not every call site.
 
@@ -123,10 +122,8 @@ helper that takes the target as a runtime parameter.
 ## The domain event bus, and what it is not
 
 `src/kernel/events.ts` is an in-process bus, and it exists for exactly one job: letting two modules
-whose relationship is genuinely mutual talk without importing each other. Revoking an account's
-sessions has to revoke the keys that account minted, while the key module needs the account to
-re-check a credential. As imports that is a cycle; as an event it is `account` emitting
-`account.sessions_revoked` and `api-keys` listening, and the dependency arrow points one way only.
+whose relationship is genuinely mutual talk without importing each other. A module that revokes something has to tell the module that depends on it, while that module needs the first to
+re-check a credential. As imports that is a cycle; as an event it is one module emitting and the other listening, and the dependency arrow points one way only.
 
 It is not a signal in the table above. Nothing reads it, nothing stores it, and it never leaves the
 process — it is a call graph device, and the price it pays is the call graph itself: "find all
@@ -160,11 +157,7 @@ loses the event outright. An event that must not be lost goes through the
 in-process hop in front of a durable queue is backwards. Cache invalidation wants the opposite of
 async fan-out: it should happen immediately after the write, in the same process.
 
-`webhooks` is the case where cross-process fan-out genuinely was needed, and it does not grow this
-bus into a broker either: a delivery publisher listens the same way any in-process
-subscriber does, but writes a durable delivery row BEFORE it publishes to the queue — a fire-and-forget
-publish that fails leaves the row `pending` for `sweep:webhook-retries` to pick up, never lost. That
-durable-row-then-publish shape is the pattern to copy, not a bus grown wider. See
+See
 [AsyncAPI Workflow](../build/asyncapi-workflow.md#naming-convention) for why a channel is only
 declared for something that actually travels on a wire.
 

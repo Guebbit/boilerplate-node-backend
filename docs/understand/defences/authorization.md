@@ -33,16 +33,6 @@ id first, then answers the same
 | Insecure direct file access                | uploads under a public directory with predictable names    | the stored name is deterministic, `<ownerId>-<hash of the re-encoded bytes>` (`adapters/image.worker.ts#contentStem`), so another user's upload is unguessable without the owner's id and the exact bytes, and no listing exists that would make guessing unnecessary: `index: false` on the local store (`app/static-assets.ts`), a bucket website endpoint on the S3 one (Garage answers a folder with a plain 404 and sends the `Content-Type` stored from the closed set; `tests/storage/media-bucket.test.ts`) |
 | GraphQL field-level authorization          | nested fields or aliases skip the top-level guard          | No surface: REST only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
-### The list: the row-level security equivalent
-
-MongoDB has no row-level security (a Postgres feature, where the database refuses the rows). The same guarantee here is the owner clause in the query, and the check is from outside: with another customer's rows in the same collection, a plain `GET` of a list answers only the caller's.
-
-| What                                           | Where it is held                                       |
-| ---------------------------------------------- | ------------------------------------------------------ |
-| Writes with no id (`DELETE /account/sessions`) | `OWNED_WRITE`: A acts, B's rows read back as they were |
-
-Out of scope: rows owned by staff (a module copied from `notes` inherits a staff-only own-rows rule no sweep covers) and API keys. A leak the sweep finds is a finding, not a fix in the sweep.
-
 ## Function-level: may you call this at all
 
 One app-wide assertion rather than a local one per module. The cross-cutting test enumerates the

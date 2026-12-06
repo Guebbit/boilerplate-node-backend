@@ -126,8 +126,8 @@ signal, not a probe on every request, so the very first request after a broker d
 anything has failed against it yet) still takes the queue path. When `enqueueImageDigest`'s
 `dispatchJob` call then finds the broker down, the job is held in the durable fallback queue and the
 heavy worker digests it (`worker-heavy`; see [When the broker is down](./rabbitmq.md#when-the-broker-is-down)).
-Only with no broker configured at all does it run the digest inline — same code, but reached from the shared `enqueueIfImagePending` helper that `users`'/`products`'
-`enqueueIfPending` both call, instead of the middleware. That fallback is **awaited**, not
+Only with no broker configured at all does it run the digest inline — same code, but reached from the shared `enqueueIfImagePending` helper that each module's
+`enqueueIfPending` calls, instead of the middleware. That fallback is **awaited**, not
 fire-and-forget: without it, the response can return
 before the file is on disk, and if the document changes before the inline run's writeback
 resolves, the conditional writeback described below "corrects" it by deleting the file the inline

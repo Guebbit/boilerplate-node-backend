@@ -161,13 +161,7 @@ export default defineConfig({
                             text: 'Authorization',
                             link: '/understand/authorization',
                             collapsed: true,
-                            items: [
-                                { text: 'The model', link: '/understand/authorization-model' },
-                                {
-                                    text: 'Protecting people',
-                                    link: '/understand/authorization-people'
-                                }
-                            ]
+                            items: [{ text: 'The model', link: '/understand/authorization-model' }]
                         },
                         { text: 'Two ways to stay signed in', link: '/understand/sessions' },
                         { text: 'Tenancy', link: '/understand/tenancy' },
@@ -259,14 +253,7 @@ export default defineConfig({
                         { text: 'Data Protection', link: '/understand/data-protection' },
                         {
                             text: 'Data Retention',
-                            link: '/understand/data-retention',
-                            collapsed: true,
-                            items: [
-                                {
-                                    text: 'Accounts',
-                                    link: '/understand/data-retention-accounts'
-                                }
-                            ]
+                            link: '/understand/data-retention'
                         }
                     ]
                 },

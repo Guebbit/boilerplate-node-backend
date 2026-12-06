@@ -110,8 +110,8 @@ docker compose --env-file "clients/brava/.env" -f compose.yaml -f compose.produc
 curl -H "Authorization: Bearer $BRAVA_TOKEN" http://127.0.0.1:3102/notes   # {"items":[],...} — brava has never heard of acme
 ```
 
-Check it against both databases, not just the API: `acme`'s `users` collection holds the
-signed-up admin; `brava`'s holds nothing. Two stacks, two databases, zero
+Check it against both databases, not just the API: `acme`'s `notes` collection holds the
+notes written with its key; `brava`'s holds nothing. Two stacks, two databases, zero
 shared state.
 
 **2. Deleting `brava` never touches `acme`.**

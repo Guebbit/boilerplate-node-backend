@@ -73,10 +73,10 @@ column, and the manifest entry, to drop it.
 
 | Capability                 | Files (all in `src/modules/notes/` unless said)                                  | Manifest entry                         | What `notes` does with it                                                                                                                                                                                                |
 | -------------------------- | -------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Events and a subscriber    | `events.ts`; for a subscriber see `api-keys`' `subscribe` in `module.ts`         | `subscribe`                            | publishes `note.published` on the outbox; nothing here listens (a subscriber to another module's event would be a dependency), `api-keys` shows the one-line `onDomainEvent` handler                                     |
+| Events and a subscriber    | `events.ts`                                                                      | `subscribe`                            | publishes `note.published` on the outbox; nothing here listens (a subscriber to another module's event would be a dependency)                                                                                            |
 | Rate limits                | `rate-limits.ts`                                                                 | `rateLimits`                           | a budget on creating notes                                                                                                                                                                                               |
 | A public webhook           | `events.ts`, the module's own `asyncapi.webhooks.yaml`                           | `publicEvents`                         | a `note.published` webhook                                                                                                                                                                                               |
-| Translatable fields        | the `locales` port's methods on `repository.ts`                                  | `translatables`                        | the title, per language, and its rows go with the record: `removeTranslations` in the delete and in `erase`; a text search finds the translated title too; `fieldRules` is the title as its own PATCH contract bounds it |
+| Translatable fields        | the translation port's methods on `repository.ts`                                | `translatables`                        | the title, per language, and its rows go with the record: `removeTranslations` in the delete and in `erase`; a text search finds the translated title too; `fieldRules` is the title as its own PATCH contract bounds it |
 | An uploaded image          | `services/cover.ts`, `controllers/put-note-cover.ts`, the route and path         | `imageTargets`                         | a cover image                                                                                                                                                                                                            |
 | A typed setting            | `config.ts`                                                                      | `config`                               | the longest body a note may have                                                                                                                                                                                         |
 | Metrics, probes, analytics | `metrics.ts`, `probes.ts`, `analytics.ts`                                        | (found by name, not declared)          | one counter, one probe, one event                                                                                                                                                                                        |
@@ -85,9 +85,8 @@ column, and the manifest entry, to drop it.
 | Capabilities (`actions`)   | `services/actions.ts`, `domain/lifecycle.ts`, `presenter.ts`                     | (on the wire)                          | each row carries what this caller may do: its moves (an event table built with `defineLifecycle`), edit, delete - computed per row by `permitsOnRows` in the kernel                                                      |
 | An idempotent create       | `idempotencyKey` in `routes.ts`                                                  | (the route)                            | a retried `POST /notes` with the same `Idempotency-Key` replays the first answer                                                                                                                                         |
 
-Left out on purpose, with the module that really needs each: `rawBodyPaths` (a signed body; see
-[Extension points](./extension-points.md)), `consumers` (`webhooks`: a queue), a config slice's own `check` (`account`'s session and OAuth
-settings, `payments`) and `onRegistered` (`locales`, `account`).
+Left out on purpose, for the module that really needs each: `rawBodyPaths` (a signed body; see
+[Extension points](./extension-points.md)), `consumers` (a queue), a config slice's own `check` and `onRegistered`.
 
 Four rules the table above cannot show, because each is about how a file BEHAVES rather than
 whether it exists:
@@ -132,8 +131,7 @@ version: 1 } })`, never a plain `findByIdAndUpdate` — a version that does not 
    service is the door for a write. That half is held by this rule, not by the compiler. Only the
    presenter's OUTPUT TYPE may leave the barrel, as
    `export type *`, the same treatment `model.ts` already gets — `barrel-allowed-sources` checks
-   both. A module presenting more than one resource shape (webhooks: subscriptions AND deliveries;
-   locales: a language AND its entries) uses `presenters.ts`, plural, one function per resource
+   both. A module presenting more than one resource shape uses `presenters.ts`, plural, one function per resource
    inside it; a module whose only shaping is a handful of identical call sites still gets the file
    — the point is one canonical transform, not a line-count minimum.
 
@@ -154,8 +152,7 @@ exactly one module imports it:
 
 None of this is hand-kept. [Package Dependencies](../reference/package-dependencies.md) derives who
 imports what straight from the source tree, and a module that owns one gets a `## Libraries`
-section on its own page — why this library, what was rejected — the same shape
-`antibot` already uses to justify its provider choice.
+section on its own page — why this library, what was rejected — the same shape.
 
 ## The manifest
 
@@ -167,36 +164,15 @@ export default {
 } satisfies AppModule;
 ```
 
-Every field is read by something: each router in `mounts` is mounted at its `basePath`, `locales` is handed to
+Every field is read by something: each router in `mounts` is mounted at its `basePath`, its `locales/` folder is handed to
 i18next, `subscribe` attaches the module's event handlers, `onRegistered` runs once every module is
-known — installing a kernel port, or resolving a cross-module lookup like `locales`'
-`translatables`. That is the bar for a field being here at all. The subdomain and the `dependsOn` graph live next to
+known — installing a kernel port, or resolving a cross-module lookup. That is the bar for a field being here at all. The subdomain and the `dependsOn` graph live next to
 the manifest, in the module's own `module.yaml` — one plain file, read by `.dependency-cruiser.cjs`
 as the enforced allow-list behind `npm run check`, not by the app at runtime — see
 [Strategic DDD](./strategic-ddd.md) §2 and §4. Demo data is not on the manifest either:
 `scenarios/<module>.ts` reads a module's repository and factories directly.
 
-`workerMounts` is the same pair for the worker process (`src/worker.ts`), on its own port: only
-`observability` fills it, with the Prometheus scrape, because two alert counters move only in the
-worker. A route that needs a session or a rate limit belongs in `mounts`, never there.
-
-`mounts` is optional, so a domain that owns data but no URL is an ordinary
-entry rather than a special case — `access` declares none and `app/routes.ts` mounts only
-what a module lists. A mount is a pair, `{ basePath, routes }`, and a module may list several:
-`audit-logs` serves `/audit` and also `GET /account/consultations` at `/account`; `users` mounts two
-routers at `/users`:
-
-```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 50}}}%%
-flowchart LR
-    IAM["AppModule"]
-    R["<b>routed</b><br/>mounts: basePath + routes<br/><i>every other module</i>"]
-    H["<b>headless</b><br/>no mounts<br/><i>access</i>"]
-    IAM --> R
-    IAM --> H
-    classDef t fill:#dbeafe,stroke:#2563eb,color:#111827;
-    class IAM,R,H t;
-```
+`mounts` is optional, so a domain that owns data but no URL is an ordinary entry rather than a special case; `app/routes.ts` mounts only what a module lists. A mount is a pair, `{ basePath, routes }`, and a module may list several.
 
 `AppModule` is a plain interface with `mounts` optional. A mount carries its `basePath` and its
 router together, so a router with no mount point cannot be written; a module with no mounts is

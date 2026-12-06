@@ -123,13 +123,10 @@ The body **is** the new resource (RFC 9110 §9.3.4).
 
 **Outside the representation** — a PUT neither sets nor clears these:
 
-| Kind                                | Examples                                                   | Changed only by                               |
-| ----------------------------------- | ---------------------------------------------------------- | --------------------------------------------- |
-| server-managed                      | `id`, timestamps, lifecycle `status`, totals, `verifiedAt` | the server                                    |
-| a secret with its own door          | `password`                                                 | `POST /account/password`, the reset flow      |
-| a sign-in channel with its own door | `email`                                                    | `POST /account/email-change`                  |
-| an uploaded file                    | `imageUrl`                                                 | a multipart upload; an explicit `null` clears |
-| a pointer owned by the parent       | an address's `default`                                     | `PUT /account/addresses/{id}/default`         |
+| Kind             | Examples                                                   | Changed only by                               |
+| ---------------- | ---------------------------------------------------------- | --------------------------------------------- |
+| server-managed   | `id`, timestamps, lifecycle `status`, totals, `verifiedAt` | the server                                    |
+| an uploaded file | `imageUrl`                                                 | a multipart upload; an explicit `null` clears |
 
 An image is the case that shapes the rule: a client can no longer send the current path back
 (`imageUrl` accepts `null` only), so a PUT that never mentions it must keep it, or every
@@ -140,23 +137,20 @@ to the stored one is no change — no second email, no role re-grant, no version
 Logging each request is allowed.
 
 **A PUT with no body points at something.** When the URI is the whole statement, the body is
-empty: `PUT /account/addresses/{id}/default` (this address is the default). Sent twice, nothing
-changes — Shopify's `PUT …/addresses/{id}/default.json` is the same shape. A line of a parent
-(a saved product, a cart line) is not this: it is written through the parent, see
+empty ("this address is the default"). Sent twice, nothing changes. A line of a parent is not
+this: it is written through the parent, see
 [A line is written through its parent](#a-line-is-written-through-its-parent).
 
 **A PUT never creates.** A PUT on an id that does not exist is a 404 (a PUT that creates MUST
 answer 201, RFC 9110 §9.3.4, and nothing here has a URL the client may name).
 
 **Offer a PUT only when the body can be the whole resource.** A route that changes part of a
-bigger record is a PATCH alone (`PATCH /delivery/shipments/{id}` changes only the tracking code),
-never a PUT that clears the rest.
+bigger record is a PATCH alone, never a PUT that clears the rest.
 
 **A server may transform.** RFC 9110 lets the stored state differ from the body. No route does
-today: the one that did, an email held as `pendingEmail` until proven, is its own door now
-(`POST /account/email-change`), so `PUT /account` stores exactly what it is sent.
+today: a PUT stores exactly what it is sent.
 
-**A keyed map is part of the representation.** A product's `translations` on a PUT is the whole
+**A keyed map is part of the representation.** A note's `translations` on a PUT is the whole
 set of the OTHER languages: a stored locale it leaves out is deleted (`{}` deletes them all), the
 default language is never a key (it is the top-level `title`/`description`), and a locale it states
 is stated whole (its omitted `description` is cleared).
@@ -180,19 +174,17 @@ JSON one.
 ## DELETE — remove
 
 A `DELETE` has no body; one is refused with 415 (see [Content-Type: 415](#content-type-415)).
-Success is 204; 200 when the answer is the parent (a cart or wishlist line) or the list left; 202
-when the removal is scheduled (`DELETE /account`). A webhook secret's removal is a 204 too: the
-subscription is one read away. A `DELETE` answer is never tagged.
+Success is 204; 200 when the answer is the parent (a line of it) or the list left; 202
+when the removal is scheduled. A `DELETE` answer is never tagged.
 
 Sent again, it writes nothing and sends no second domain event, mail or audit row (RFC 9110
 §9.2.2). An analytics hit or a stream refresh may repeat. What it answers with nothing left to
 remove follows what the URI names now:
 
-| The URI names...                                                                                   | Sent again, it answers            | Example                                                         |
-| -------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------- |
-| one thing that no longer answers a GET                                                             | 404                               | a row, a line, a session, a link, a withdrawn order note        |
-| one thing that still answers a GET, marked deleted or revoked, for the caller allowed to delete it | the same success                  | a soft-deleted product, user or order; a revoked API key        |
-| a collection or a pending request                                                                  | the same success, even when empty | `DELETE /cart/items`, `/notifications`, `/account/email-change` |
+| The URI names...                                                                                   | Sent again, it answers | Example                                                  |
+| -------------------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------- |
+| one thing that no longer answers a GET                                                             | 404                    | a row, a line, a session, a link, a withdrawn order note |
+| one thing that still answers a GET, marked deleted or revoked, for the caller allowed to delete it | the same success       | a soft-deleted product, user or order; a revoked API key |
 
 A row kept with its content withdrawn but with no GET of its own (an order note) is gone: 404.
 
@@ -247,8 +239,7 @@ a `'null'` type in any response schema, and `tests/support/response-contract.ts`
 response body that holds a `null` anywhere, free-form objects included (an audit row's `changes`, a
 timeline row's `data`). An unset side of an audit `{ from, to }` is the absent key.
 
-One exception: permission rule conditions on the session answers (a sign-in, `GET /account`, a
-refresh). A permission rule's conditions are a query, not a value; `null` there is the operand "has no
+One exception: permission rule conditions on the session answers. A permission rule's conditions are a query, not a value; `null` there is the operand "has no
 value", and the only form allowed is `{ deletedAt: null }`. The client never evaluates a condition
 (`can()` takes a type name only); the rule travels as the server holds it. Any other `null`, and any
 other response carrying the same shape, is still refused.
@@ -321,23 +312,20 @@ Full detail: [Conditional writes: ETag and If-Match](./write-methods-conditional
 
 A date filter on a read has one of three spellings. Each means one thing.
 
-| Spelling                    | Meaning                                                       | Where                                                                                     |
-| --------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `<field>From` / `<field>To` | Inclusive, date-time, optional; filters that field            | orders `createdFrom`/`createdTo`, `paidFrom`/`paidTo`; payments `createdFrom`/`createdTo` |
-| `from` / `to`               | A report period in calendar days, required                    | `stats`                                                                                   |
-| `since` / `until`           | A log's "strictly after" and "up to and including", date-time | `audit-logs`, `observability`                                                             |
+| Spelling                    | Meaning                                            | Where                                                                                     |
+| --------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `<field>From` / `<field>To` | Inclusive, date-time, optional; filters that field | orders `createdFrom`/`createdTo`, `paidFrom`/`paidTo`; payments `createdFrom`/`createdTo` |
+| `from` / `to`               | A report period in calendar days, required         | `stats`                                                                                   |
 
 A new date filter picks one of the three; a fourth spelling needs a card.
 
 ## Deliberate exceptions
 
-| Route                                                                                                                    | Differs how                                                                                                     | Why                                                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `POST /account/signup`                                                                                                   | a refused address still gets a 201 and the same `Location: /account`, and nothing is created                    | antibot: the refusal must look like a success                                                       |
-| `PUT /cart/shipping-method`, `PUT /locales/{locale}/apps/{app}/entries/{entryId}`, `PUT /account/addresses/{id}/default` | no PATCH                                                                                                        | one field, or none; a PATCH would say exactly what the PUT says                                     |
-| `POST /payments`, `POST /orders/{id}/payments`                                                                           | 200 when they refresh or convert the order's one payment row                                                    | one payment per order is a database fact                                                            |
-| `PUT`/`PATCH /locales/{locale}/apps/{app}/entries`                                                                       | the app is a path segment; the body is `{ entries: { <key>: text } }`, and under PATCH a `null` deletes its key | a PUT replaces exactly what the GET on the same URI lists; the map is a real merge patch (RFC 7396) |
-| `PATCH /locales/translations/{entityType}/{id}`                                                                          | an empty `fields` for a locale is a 422                                                                         | a locale with no fields is not a translation; deleting one is the locale's own `null`               |
+| Route                                              | Differs how                                                                                                     | Why                                                                                                 |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `POST /payments`, `POST /orders/{id}/payments`     | 200 when they refresh or convert the order's one payment row                                                    | one payment per order is a database fact                                                            |
+| `PUT`/`PATCH /locales/{locale}/apps/{app}/entries` | the app is a path segment; the body is `{ entries: { <key>: text } }`, and under PATCH a `null` deletes its key | a PUT replaces exactly what the GET on the same URI lists; the map is a real merge patch (RFC 7396) |
+| `PATCH /locales/translations/{entityType}/{id}`    | an empty `fields` for a locale is a 422                                                                         | a locale with no fields is not a translation; deleting one is the locale's own `null`               |
 
 ## How it is kept true
 

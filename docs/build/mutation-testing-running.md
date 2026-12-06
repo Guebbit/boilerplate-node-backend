@@ -64,7 +64,7 @@ flowchart TB
 
 **One static mutant runs the entire suite.** The share is worth measuring rather than guessing: the run's summary prints `tests per mutant on average`, and the JSON reporter labels each mutant `static`, so counting them per file names the handful that dominate the wall clock.
 
-The mutate scope has one real number now, from `observability` — its cheapest module, at 5 files and
+The mutate scope has one real number now, from the cheapest module measured, at 5 files and
 421 mutants: **49m35s at `--concurrency 2`, ~7.1 seconds per mutant.** The other files in
 `stryker.json`'s `mutate` (`scopeWithLines()` in `scripts/mutation/mutate-scope.ts` counts the scope: 918 files, 93,921 mutable lines on 2026-10-22) have never completed a run;
 extrapolating that one file's rate to the whole scope is what the sharding in

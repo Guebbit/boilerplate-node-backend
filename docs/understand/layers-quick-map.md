@@ -55,8 +55,7 @@ object, and never again by name: the object is the menu, and it is the seam a te
 stays a named export is what is not an operation: constants, types, error classes, events, email
 builders and pure domain rules. It is written down because the alternative is worse in both directions — a
 1,200-line `service.ts` nobody wants to open, or a split that feels like breaking the convention
-and so gets done furtively. `account` is the one exception to "one `<domain>Service`" — see below
-for why.
+and so gets done furtively.
 
 Split by **what the operations do**, never by size alone. `notes` is the worked example:
 
@@ -72,28 +71,8 @@ Split by **what the operations do**, never by size alone. `notes` is the worked 
 One of those files is usually internal — here `present.ts`, whose helpers the others share and no
 caller asks for by name. Export its **types** from the barrel, not its helpers.
 
-`account` took the same step, and then a second one: two namespaces behind one `index.ts`, not one
-— `accountService` and `twoFactorService`. A single
-object meant every caller of `accountService.login` was, to TypeScript, also coupled to 2FA;
-splitting along file boundaries removes that coupling without adding new ones, since
-neither group calls the other.
-
-Inside `services/`, one file per flow, as `account` does:
-
-A token service is the one worth reading for the reason a
-split like this pays off in the first place:
-what makes a one-time token live — right type, not expired — is one function there, because a flow
-that forgot the expiry comparison would ship a link that worked forever.
-`local/no-persistence-imports` is what stops a controller reaching the `verificationtokens`
-repository to re-derive it.
-
-`locales` is another, and it carries the constraint worth knowing before a split like it: its rules
-answer with a rejection, not a verdict, so they stay in `services/` and the pure ones have nowhere
-below it to go. a `keys` file is where they live instead — the internal file, in
-`present.ts`'s role.
-
 **Files over the threshold that are not split** are a judgement, not a list kept here: `wc -l`
-answers which they are, today. A sign-in service that every provider funnels through is the usual example.
+answers which they are, today.
 
 The number's job is to make the split feel sanctioned instead of furtive, and a threshold silently
 re-fitted to whatever the largest file measures is not a threshold. Read 300 as the line past which a split needs no
@@ -119,20 +98,17 @@ with the move a door allows: there is one table, and both read it.
 A module may also carry module-owned declarations, each named for what it is: `audit.ts` (the actions it emits), `metrics.ts` (its Prometheus counters), `events.ts` (its
 domain events) and `locales/` (its copy, in every language it ships). None of these is enumerated
 anywhere central — `audit.ts` and `metrics.ts` register or augment themselves, `events.ts` holds the names of its events (their payloads are `asyncapi.domain-events.yaml`), while
-`locales` is declared in the manifest so the i18n boot can walk the registry without naming a
+`locales/` is declared in the manifest so the i18n boot can walk the registry without naming a
 domain. A module's slice of the demo records lives in `scenarios/<name>.ts` instead, deliberately
 outside this list — see [Data](../reference/data.md#the-demo-records).
 
 A module carries one of these only when it has something to declare, so they are not a per-module
-tax: most modules carry some subset of them, and some carry only one or two (`observability` has just `audit.ts` and `metrics.ts`). Collapsing them
+tax: most modules carry some subset of them, and some carry only one or two. Collapsing them
 into central registries would trade that for a file every domain must edit.
 
 A module does not have to serve HTTP. `mounts` is optional on the manifest and each entry
 carries its `basePath` and router as a pair, so a domain that owns a collection and no URL is
-a first-class entry rather than a special case. `access` is the example: it owns the tenant and
-membership collections, but nothing in the boilerplate creates a tenant or grants a role over the
-wire, so there is no URL of its own to mount — `account`, `api-keys` and `users` reach it only
-through its barrel. `app/routes.ts` mounts a module only when it declares both, so a router without a mount point (or
+a first-class entry rather than a special case. `app/routes.ts` mounts a module only when it declares both, so a router without a mount point (or
 the reverse) is skipped at runtime rather than rejected by the type.
 
 There are no layer directories: no top-level `controllers`, `services`, `repositories` or `models`. <!-- doc-paths:ignore -->
@@ -142,24 +118,15 @@ for domain code: `boundaries/no-unknown-files` (`eslint.config.ts`) refuses any 
 There is also no top-level `middlewares/`, `jobs/`, `routes/` or `workers/`: directories named after
 a MECHANISM rather than a tier. Where each kind of file lives instead:
 
-| Not                           | But                                                      | Why                                            |                           |
-| ----------------------------- | -------------------------------------------------------- | ---------------------------------------------- | ------------------------- |
-| `src/middlewares/*`           | `src/infrastructure/http/middlewares/*`                  | domain-free pipeline; survives with no modules |                           |
-| `src/middlewares/auth-jwt.ts` | `src/kernel/middlewares/` + a port                       | needed a user; see [Modules](./modules.md)     | <!-- doc-paths:ignore --> |
-| `src/jobs/token-cleanup.ts`   | `src/modules/account/services/previous-email-cleanup.ts` | it is account's one-time-token lifecycle       | <!-- doc-paths:ignore --> |
-| `src/workers/*`               | `src/infrastructure/adapters/*.worker.ts`                | the consumer half of an adapter                |                           |
-| `src/routes/index.ts`         | `src/app/system-routes.ts`                               | the ping belongs to no domain                  | <!-- doc-paths:ignore --> |
-| `src/bootstrap/*`             | `src/app/*`                                              | assembling this application                    |
-| `src/core/*`                  | `src/infrastructure/*`                                   | the name meant the opposite half elsewhere     |
-| `src/platform/*`              | `src/kernel/*`                                           | it is a microkernel, not a base layer          |
-
-The `jobs/` row is the interesting one. Leaving a mechanism directory answered _which tier_ owns it —
-expiring a refresh token is `account`'s business, not the substrate's. Landing in `services/`
-answers _where in the module_, under the
-rule [Modules](./modules.md#what-a-module-contains) states: a module root holds the manifest, the
-barrel, the contract files, the single-file layers and the self-registering slots, and everything
-else goes in a folder named for what it holds. A scheduled job is behaviour, so it sits with the
-rest of the module's behaviour.
+| Not                           | But                                       | Why                                            |                           |
+| ----------------------------- | ----------------------------------------- | ---------------------------------------------- | ------------------------- |
+| `src/middlewares/*`           | `src/infrastructure/http/middlewares/*`   | domain-free pipeline; survives with no modules |                           |
+| `src/middlewares/auth-jwt.ts` | `src/kernel/middlewares/` + a port        | needed a user; see [Modules](./modules.md)     | <!-- doc-paths:ignore --> |
+| `src/workers/*`               | `src/infrastructure/adapters/*.worker.ts` | the consumer half of an adapter                |                           |
+| `src/routes/index.ts`         | `src/app/system-routes.ts`                | the ping belongs to no domain                  | <!-- doc-paths:ignore --> |
+| `src/bootstrap/*`             | `src/app/*`                               | assembling this application                    |
+| `src/core/*`                  | `src/infrastructure/*`                    | the name meant the opposite half elsewhere     |
+| `src/platform/*`              | `src/kernel/*`                            | it is a microkernel, not a base layer          |
 
 `src/app` is the assembly tier: the only place that reaches both `src/infrastructure` and every module.
 
@@ -175,7 +142,7 @@ layer above, and may never import from them. ESLint enforces this.
 | `infrastructure/surfaces` | one shared implementation per [route surface](./request-input.md) — the delete, restore, read-one, paged-list, search and update controller shapes each module's controller is a short spec against | anything with a single caller — a shape only one module needs is that module's controller, not a surface |
 | `infrastructure/persistence` | mongoose substrate every collection shares: the base repository, search/pagination filters, the serialization transform | anything that knows what a document _means_ |
 | `infrastructure/config` | the typed env-slice machinery every module's `config.ts` is built from (`defineConfig`, field kinds, secret files, `.env` loading) | a module's own settings — each module declares its slice | |
-| `infrastructure/security` | the crypto primitives: password hashing, PII encryption, constant-time compare, pseudonymisation, versioned secrets | deciding who may do what — that is `kernel` and `access` | |
+| `infrastructure/security` | the crypto primitives: PII encryption, constant-time compare, pseudonymisation, versioned secrets | deciding who may do what — that is `kernel` | |
 | `infrastructure/i18n` | resolves a language: catalog discovery, the admin-editable override layer, request-scoped `t`, `Accept-Language` negotiation | copy itself — it resolves a language, `shared/locales` holds the words |
 
 Note what is **not** in that table: no shared pricing, no "utils". The substrate

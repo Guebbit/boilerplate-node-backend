@@ -155,7 +155,6 @@ POST operation fits one of them.
 | **A child's action, flagged on its parent**      | `POST /<parents>/{id}/<children>/{childId}/<verb>`                               | `<verb><Child>[<Qualifier>]` | the operationId, with the same qualifier                   | `…/refunds/{refundId}/settle`, `settleRefundByHand`, `PaymentActions.settleRefundByHand`                              |
 | **A write that makes or replaces a named thing** | that thing's noun: `/payments`, `/shipments`, `/backup-codes`, `/password/reset` | the domain verb on the noun  | the domain verb, where a flag exists                       | `POST /account/2fa/backup-codes`, `regenerateBackupCodes`; `POST /account/password/reset`, `requestPasswordReset`     |
 | **A create on a child collection** (AIP-133)     | `POST /<parents>/{id}/<children>`                                                | `create<Child>`              | the child noun                                             | `POST /payments/{id}/refunds`, `createRefund`, flag `refund`; `POST /tasks/{id}/notes`, `createTaskNote`, flag `note` |
-| **A login step**                                 | `/login/<step>`                                                                  | `login<Step>`                | none                                                       | `/account/login/restore`, `loginRestore`                                                                              |
 
 - A create's flag is the child noun because it reads as "may add a refund". It is exempt from the
   verb match on purpose, and is a shape here rather than an exception.
@@ -203,7 +202,6 @@ Every operation declares `security`, and the `operation-security-declared` Spect
 | `[{bearerAuth: []}]`                       | a session token is required, and an API key is refused                                                                                                                   |
 | `[{bearerAuth: []}, {apiKeyAuth: []}]`     | a session token or an `sk_...` API key: the route mounts `isAuthOrCredential` and its permission has no step-up                                                          |
 | `[{cookieAuth: []}]`                       | the `__Host-session` cookie (the refresh token in `jwt` mode, the session id in `cookie` mode) is required: the two SSE streams, since `EventSource` cannot set a header |
-| `[{metricsBearer: []}]`                    | the static scrape credential, for `GET /observability/metrics`                                                                                                           |
 
 `apiKeyAuth` is written by hand on each operation a key can use, and `tests/cross-cutting/api-key-security.test.ts` derives the list from the mounted guards: an operation names it exactly when its route mounts `isAuthOrCredential` and its permission has no `stepUp` (a key can never re-authenticate). A route that gains or loses the guard fails the test until the spec follows. The three optional product reads mount no guard, so the test lists them by hand.
 

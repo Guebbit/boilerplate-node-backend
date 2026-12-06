@@ -150,8 +150,7 @@ through `isDeployed(<module>)` from `@tests/paths`, and a canary floor is `≥ 1
 (see below).
 
 A rule that holds for every module but is easiest to prove on another module's sample has two homes, so
-deleting the sample never takes the rule with it: the generic file proves it on a core entity (`notes`,
-`users`, a language, the caller's own account), and the other module's rows live in a sibling file or in
+deleting the sample never takes the rule with it: the generic file proves it on a core entity (`notes`), and the other module's rows live in a sibling file or in
 that module's own `tests/`.
 
 The app-wide sweeps (fuzz, negative, request-contract, method-not-allowed, malformed-ids) need rows
@@ -259,8 +258,8 @@ ones a sweep cannot express:
     annoying. An import that fails loudly when a module goes away is not coupling to design out; it
     is the checklist entry the compiler is holding for you.
 
-- **A whole-word scan for domain names.** Tried and rejected: `observability` and `locales` are
-  module names _and_ infrastructure folder names, and a module's `scenarios/<name>.ts` names
+- **A whole-word scan for domain names.** Tried and rejected: a module name can also be an
+  infrastructure folder name, and a module's `scenarios/<name>.ts` names
   collections forever by design. The false-positive rate makes it unusable.
 
 What the suite does cover is the neighbouring ground: `eslint-plugin-boundaries` holds a

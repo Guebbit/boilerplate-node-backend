@@ -10,7 +10,7 @@ A signed-in user's own notes, each with a draft, published, archived life.
 ::: tip At a glance
 **Owns** — the notes, their status, an optional cover image, and the `note.published` event.
 **Depends on** — nothing, and nothing depends on it: it stays standalone on purpose (see [the module template](#the-module-template)).
-**Breaks if you change** — the `note.published` channel in `asyncapi.domain-events.yaml`: `webhooks` projects it as a public event.
+**Breaks if you change** — the `note.published` channel in `asyncapi.domain-events.yaml`, which a webhooks module would project as a public event.
 :::
 
 ## What it does
@@ -74,8 +74,7 @@ which of the three lifecycle doors the caller may use on that note right now.
 
 ## The `note.published` event
 
-Publishing a note emits `note.published`. `webhooks` forwards it to subscribers as a public event,
-through the module's `publicEvents` entry; the payload there is `{ noteId, title }`. Nothing else in
+Publishing a note emits `note.published`. The module's `publicEvents` entry offers it as a public event, with the payload `{ noteId, title }`; the empty tier has no webhooks module, and nothing else in
 the app listens.
 
 ## The sitemap {#the-sitemap}
@@ -93,11 +92,11 @@ source through the registry.
   cover image is a file, so it goes after the commit, then the audit row.
 - **An erasure** (the account's hard delete) takes every note of the person and their translated titles in the erasure's transaction,
   through `@kernel/translation`. The covers go after the commit, only for the notes that had one.
-- Without `locales` there are no translated titles: the note is exported, deleted and erased the same.
+- Without a translation module there are no translated titles: the note is exported, deleted and erased the same.
 
 ## Mails {#mails}
 
-This module sends none. For how a module sends one, see `account`'s mails in
+This module sends none. For how a module sends one, see
 [Mails we send](../understand/email-and-rendering.md#mails-we-send).
 
 ## The module template {#the-module-template}

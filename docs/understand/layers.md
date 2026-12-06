@@ -186,7 +186,7 @@ Every module gets an `index.ts`, structurally, whether a sibling imports it toda
 convenience barrel (`export *` from services, domain rules, events and emails, plus `export type *`
 from the model) (not the narrower "only what a sibling needs" rule);
 see [Strategic DDD §5](./strategic-ddd.md#_5-published-language-—-the-barrel) for the trade. A
-module with nothing to publish yet still gets one, just an empty one — `antibot` is the case — and
+module with nothing to publish yet still gets one, just an empty one, and
 an empty barrel forbids import as structurally as no barrel would.
 
 ### Removing a domain
@@ -216,7 +216,7 @@ Three signals, only one wired end-to-end by default:
 
 - **Traces** (Tempo, via [OpenTelemetry](../operate/opentelemetry.md)) — the timeline of one request, every DB and Redis call, every error.
 - **Logs** ([Winston](../operate/winston.md) → stdout) — slim per-request access logs and error logs, each carrying the `trace_id` that links back to a trace.
-- **Metrics** (`/observability/metrics`, opt-in) — Prometheus exposition for HTTP rates/latency and a few business counters.
+- **Metrics** (opt-in) — Prometheus counters for HTTP rates/latency and a few business counters, served only where a module mounts a scrape route.
 
 When something breaks, the log line gives you a `trace_id`, you paste it in Grafana → Tempo, and you get the full picture.
 
@@ -232,10 +232,10 @@ ends up running from a service with none of the repository's guards around it.
 
 The violations arrive by two routes, and neither one sees the other:
 
-1. **By name.** `import { userRepository } from '@modules/users'` comes through a barrel, so the
+1. **By name.** `import { noteRepository } from '@modules/notes'` comes through a barrel, so the
    path is innocent and only the binding gives it away. The rule reads the IMPORTED name as well
-   as the local one, so `import { userModel as Users }` is the same import wearing a hat.
-2. **By path.** `import type { UserRecord } from '../model'` names nothing suspicious, but the file
+   as the local one, so `import { noteModel as Notes }` is the same import wearing a hat.
+2. **By path.** `import type { NoteRecord } from '../model'` names nothing suspicious, but the file
    it comes from is the schema. Only the specifier catches this one.
 
 `import type` counts. A type-only import erases at runtime, which is the argument for letting it

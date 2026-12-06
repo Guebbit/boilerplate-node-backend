@@ -127,8 +127,7 @@ flowchart TD
 A currency's minor unit is not always a hundredth (JPY has none, KWD has three), so
 `toMinorUnits(value, currency)` and `toDecimalString(amount, currency)` take the code they convert
 for. The `Money` brand itself carries no
-currency, so `addMoney` cannot refuse a mismatch: a deployment is single-currency
-(`NODE_DEFAULT_CURRENCY`), and a tag on the type would have one possible value.
+currency, so `addMoney` cannot refuse a mismatch: a deployment is single-currency, and a tag on the type would have one possible value.
 
 The day two currencies mix in one sum, the currency belongs **on this type** rather than beside
 the amount — an `addMoney` that refuses a mismatch is precisely the reason to put it there.

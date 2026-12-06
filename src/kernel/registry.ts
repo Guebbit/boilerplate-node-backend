@@ -355,8 +355,9 @@ export interface PersonalDataSection {
      * {@link erase} without the transaction. Must be idempotent — the account is stamped minimised
      * only once every hook succeeded, so a failure is retried on the next run.
      *
-     * Optional: most sections hold nothing a quiet account should lose. See
-     * docs/understand/data-retention.md#inactive-accounts-minimise-don-t-delete.
+     * Optional: most sections hold nothing a quiet account should lose.
+     *
+     * @see docs/understand/data-retention.md#three-tiers
      */
     minimise?: PersonalDataMinimiser;
 }
@@ -680,7 +681,7 @@ export const resolveConsumers = (appModules: AppModule[]): readonly ModuleConsum
  * Built from the passed-in list for the same reason {@link resolveImageTargets} is: this file
  * must stay free of any `src/modules/*` import, so the translation resolver — which needs exactly
  * this lookup and may not import a module directly — can depend on `kernel/registry` without a
- * cycle. a module's own `onRegistered` hook builds the lookup once every module is
+ * cycle. A module's own `onRegistered` hook builds the lookup once every module is
  * known, the same way `app/workers.ts` builds `imageTargets`.
  *
  * @param appModules - the enabled module list
@@ -798,9 +799,9 @@ export const resolveLanguageNeutralReads = (appModules: readonly AppModule[]): s
  * `'none'` contributes nothing.
  *
  * Built from the passed-in list for the same reason {@link resolveImageTargets} is: this file must
- * stay free of any `src/modules/*` import. a module's own `onRegistered` hook builds
- * this once every module is known, the same way a module builds its `translatables`
- * lookup —  *
+ * stay free of any `src/modules/*` import. A module's own `onRegistered` hook builds
+ * this once every module is known, the same way a module builds its `translatables` lookup.
+ *
  * @param appModules - the enabled module list
  */
 export const resolvePersonalDataSections = (
@@ -836,9 +837,9 @@ export const resolveFigures = (
  * Every registered module's {@link PersonalDataSection.erase}, flattened — a section with
  * none contributes nothing, the same way `'none'` does for {@link resolvePersonalDataSections}.
  *
- * a module's own `onRegistered` hook builds this once every module is known and hands it
- * to a hard-delete path's hard-delete path, the same pattern `resolvePersonalDataSections` and
- * `account`'s registry follow — this file stays free of any `src/modules/*` import either way.
+ * A module's own `onRegistered` hook builds this once every module is known and hands it
+ * to a hard-delete path, the same pattern `resolvePersonalDataSections` follows — this file
+ * stays free of any `src/modules/*` import either way.
  *
  * @param appModules - the enabled module list
  */

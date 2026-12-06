@@ -96,16 +96,6 @@ Most resources with an update answer both verbs through one shared controller �
 changes the front of the pipeline; the module's own `update(id, changes)` never learns which one
 produced the change-set.
 
-**Not factory-backed:**
-
-- **Entity translations** (`PUT`/`PATCH /locales/translations/{entityType}/{id}`) and the locale
-  entries bulk import (`PUT`/`PATCH /locales/{locale}/apps/{app}/entries`) are hand-written.
-  Their bodies differ by verb where it matters: a PATCH locale entry merges field by field (a
-  `null` clears one), a PUT states each locale whole.
-- **PUT-only resources** — `PUT /locales/{locale}/apps/{app}/entries/{entryId}`,
-  `PUT /cart/shipping-method`, `PUT /account/addresses/{id}/default` —
-  have no PATCH.
-
 ```mermaid
 flowchart LR
     P["PUT body"] --> VR["validate<br/>Replace*Request"] --> F["fill every omitted<br/>nullable field with null<br/>(minus keptWhenOmitted)"] --> C["completeReplace<br/>(a keyed map's stored keys → null)"] --> U

@@ -83,7 +83,7 @@ siblings into one node: keywords merge, `properties` union, `required` unions, t
 siblings win. A nullable `$ref` is `oneOf: [{ $ref }, { type: 'null' }]` (OpenAPI 3.1), which
 `resolveSchema()` folds into the referenced node with `'null'` added to its `type`. An earlier
 version rebuilt every `allOf` as an empty object, so a nullable string like `locale` was drawn as `{}` and the operation was refused at the edge on every
-run, 11 of them (among them the `PUT`/`PATCH` of `/account` and `/users/{id}`). Green, and testing
+run, 11 of them. Green, and testing
 the validator. `tests/unit/support/spec-walk.test.ts` pins the fold.
 
 ## The merge-patch body

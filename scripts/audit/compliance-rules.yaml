@@ -397,26 +397,14 @@ rules:
           when. They can obtain a person's review, give their view and contest it (Art. 22(3),
           13(2)(f), 15(1)(h)).
       applies_when: >
-          Facts on core, no verdict. There is no purchase hold. The throttle and the human check
-          (human-challenge.ts, rate-limit.ts) refuse one request, set nothing on the person and pass
-          next window. The email-policy step (`NODE_ANTIBOT_EMAIL_POLICY`, adapters/antibot.ts, off
-          by default) judges the address's domain, not the person: a disposable or mail-less domain.
-          Signup answers it with a decoy (account/services/signup.ts `guardEmailPolicy`). The person
-          can use another address, and the deployer can allowlist a domain
-          (`NODE_ANTIBOT_EMAIL_ALLOWLIST`). The two-factor lockout sets a timed lock on the person
-          after too many wrong codes and mails them (no code is checked during the lock, backup
-          codes included); the lock ends on its own. After 100 wrong codes in a row, the app and
-          emailed codes stop and only a backup code works
-          (account/services/two-factor-lockout.ts, account/two-factor/lockout.ts). The inactivity
-          reaper warns by mail; any sign-in before the deletion resets it; after the soft delete
-          only staff can restore the account within the grace (account/services/reap-inactive.ts).
-          [Legal judgement needed: whether automated-decision rules apply on core given the two-factor lockout and the inactivity reaper; provided by the user]
+          Facts on the empty tier, no verdict. The one sign-in is the admin key (`admin-key`): a
+          shared secret, so no person has an account, a lockout, an inactivity reaper or a
+          suspension. There is no purchase hold. The throttle (`rate-limit.ts`) refuses one request
+          and passes next window; it sets nothing on a person. Nothing on empty decides about a
+          person automatically.
       evidence:
           backend:
-              - src/modules/antibot/**, src/infrastructure/http/middlewares/human-challenge.ts, rate-limit.ts
-              - src/infrastructure/adapters/antibot.ts, src/modules/account/services/signup.ts
-              - src/modules/account/services/two-factor-lockout.ts
-              - src/modules/account/jobs.ts, src/modules/account/services/reap-inactive.ts
+              - src/modules/admin-key/**, src/infrastructure/http/middlewares/rate-limit.ts
           frontend: []
       references:
           - GDPR Art. 22(1) and 22(3), Recital 71

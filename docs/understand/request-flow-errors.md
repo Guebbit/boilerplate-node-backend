@@ -35,7 +35,7 @@ flowchart TD
   (`src/infrastructure/http/ids.ts`) is the one check, called by every shared controller factory and
   by every hand-written controller with an id in its path, before the database is asked. It takes
   the module's own not-found copy, which is what makes the two answers byte-identical.
-  A well-formed id comes back in its stored, lower-case spelling, so `/users/65DC…` and `/users/65dc…` are
+  A well-formed id comes back in its stored, lower-case spelling, so `/notes/65DC…` and `/notes/65dc…` are
   one record to every check after it.
 - **Field → 422 naming the field.** A body or query value is an argument, and a bad argument is a
   validation error that says which one. `parseBody` walks the request schema for the contract's `Id`
@@ -62,7 +62,7 @@ did not think to write one.
 | `BSONError` (driver)                                                                                | 422    | `new ObjectId(...)` itself refused: `''`, `'%00'`, `'undefined'`, anything not 24 hex characters. The same safety net.                                                                                   |
 | `E11000` duplicate key                                                                              | 409    | A unique index refused the write: something with that value already exists.                                                                                                                              |
 | `ValidationError` (Mongoose)                                                                        | 422    | A schema validator refused — a `required` path left empty, a value outside `min`/`max`, a failed `match`.                                                                                                |
-| any module's `ConflictError`                                                                        | 409    | The write was refused for what it would make true — `access`'s `AccessInvariantError` today.                                                                                                             |
+| any module's `ConflictError`                                                                        | 409    | The write was refused for what it would make true.                                                                                                                                                       |
 | `PreconditionFailedError`                                                                           | 412    | The caller's `If-Match` no longer describes the row — see [Conditional writes](write-methods.md#conditional-writes-etag-and-if-match).                                                                   |
 | a dependency outage (Mongo or Redis unreachable, a full queue, or a query killed at its time limit) | 503    | The server is temporarily broken, not the request: `isInfrastructureError`, answered with `SERVICE_UNAVAILABLE` (`QUERY_TIMEOUT` for a killed query) and a `Retry-After` hint.                           |
 | anything else                                                                                       | 500    | Genuinely unrecognised.                                                                                                                                                                                  |

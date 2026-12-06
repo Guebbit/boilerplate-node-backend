@@ -123,10 +123,10 @@ Every TTL index expires rows after a window that comes from an environment varia
 [retention table](../understand/data-protection.md#processing-register-art-30)). Mongo will not modify an existing
 index's window in place, so:
 
-| Action after changing e.g. `NODE_AUDIT_RETENTION_DAYS` | In dev/test (`autoIndex` on)                                              | In production (`autoIndex` off)                       |
-| ------------------------------------------------------ | ------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Restart the app                                        | **Fails to boot.** `autoIndex` asks for the new window; Mongo refuses it. | Boots fine — it never asks Mongo to rebuild anything. |
-| `npm run db:sync`                                      | Replaces the index: drops it, rebuilds it with the new window.            | Same — this is what actually applies the new window.  |
+| Action after changing e.g. a TTL window | In dev/test (`autoIndex` on)                                              | In production (`autoIndex` off)                       |
+| --------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Restart the app                         | **Fails to boot.** `autoIndex` asks for the new window; Mongo refuses it. | Boots fine — it never asks Mongo to rebuild anything. |
+| `npm run db:sync`                       | Replaces the index: drops it, rebuilds it with the new window.            | Same — this is what actually applies the new window.  |
 
 So in development, `db:bootstrap` — which syncs before the server starts — is what makes a window
 change restart-safe. In production, turning `autoIndex` off is what makes it restart-safe instead:

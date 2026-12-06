@@ -8,17 +8,11 @@ audience: [anyone]
 One public call carries what a client needs before anyone has signed in: the session settings, the
 sign-in providers, the antibot parameters, who runs the site, how to reach its support and which Terms are in force.
 
-| Member           | Owner     | What it tells the client                                                      |
-| ---------------- | --------- | ----------------------------------------------------------------------------- |
-| `session`        | `account` | `jwt` or `cookie`, and how long a session lasts per "remember me" tier        |
-| `oauthProviders` | `account` | which "Continue with..." buttons to render; empty when no credentials are set |
-| `supportEmail`   | (app)     | the one customer-facing support address (`NODE_SUPPORT_EMAIL`)                |
-| `operator`       | `site`    | who runs the site: legal name, postal address, email, phone, VAT, register    |
-| `termsVersion`   | `account` | which text of the Terms is in force                                           |
-| `antibot`        | `antibot` | the active human challenge, its public parameters, and every rung's status    |
+| Member         | Owner | What it tells the client                                       |
+| -------------- | ----- | -------------------------------------------------------------- |
+| `supportEmail` | (app) | the one customer-facing support address (`NODE_SUPPORT_EMAIL`) |
 
-Each module keeps its piece and declares it as `publicConfig` on its manifest (`account`: session,
-OAuth providers, Terms version; `site`: the operator; `antibot`: the challenge). The route lives in
+Each module keeps its piece and declares it as `publicConfig` on its manifest (the human-challenge settings, for one). The route lives in
 `src/app/config-routes.ts` because the answer belongs to neither owner: `app` merges what the enabled
 modules declare with `supportEmail`, and names none of them. A build with no module answers
 `{ supportEmail }` alone. The contract follows the same split: the root's `Config` holds
@@ -42,12 +36,8 @@ sequenceDiagram
     Note over C,A: start of the app, no session yet
     par in parallel
         C->>A: GET /config
-        C->>A: GET /locales
     end
-    A-->>C: session, oauthProviders, antibot, supportEmail, operator, termsVersion
-    Note over C,A: signing in
-    C->>A: POST /account/login
-    A-->>C: token and account (record, abilities, idle clock)
+    A-->>C: supportEmail, antibot
 ```
 
 See [Regenerating](../build/regenerating.md) for how a contract change reaches the frontend.

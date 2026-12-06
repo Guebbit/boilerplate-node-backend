@@ -83,7 +83,7 @@ The word shows up in four senses across this documentation. They are related, bu
 
 | When you read…                | It means                                                    | Example                           |
 | ----------------------------- | ----------------------------------------------------------- | --------------------------------- |
-| "a domain", "modular domains" | one business area = one folder in `src/modules/`            | `notes`, `webhooks`               |
+| "a domain", "modular domains" | one business area = one folder in `src/modules/`            | `notes`                           |
 | "the `domain/` folder"        | the pure-rules layer _inside_ one of those                  | `notes/domain/lifecycle.ts`       |
 | "a domain event"              | a message one domain publishes so others need not import it | `kernel/events.ts`                |
 | "the domain" (in DDD)         | the business itself, as a thing to be modelled              | [Domain layer](./domain-layer.md) |
@@ -121,7 +121,7 @@ flowchart LR
 Every module publishes one, whether a sibling imports it or not — see
 [Strategic DDD](./strategic-ddd.md#_5-published-language-—-the-barrel) for why a convenience
 barrel replaced the narrower "only what a sibling needs today" rule. A module with nothing to
-publish yet still gets an empty one: `antibot` is that case, and an empty barrel forbids import as
+publish yet still gets an empty one, and an empty barrel forbids import as
 surely as no barrel would, since there is nothing in it to reach for.
 
 ## Main strategies already present in the code

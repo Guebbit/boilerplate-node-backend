@@ -44,12 +44,11 @@ than it catches. Needing more than six lines of prose is the signal to go schema
 
 ```ts
 /**
- * Authentication and the account lifecycle: signup, login, refresh, password reset, logout
- * everywhere, and the two-step account deletion.
+ * Notes: a small note with a draft, published, archived life.
  *
- * Owns:        the address book, outright.
- * Shares:      the User document with `users` — the repo's one shared kernel.
- * Reaches far: `POST /account/export`. A data export is inherently cross-cutting.
+ * Owns:        the notes collection, outright.
+ * Shares:      nothing; no module depends on it and it depends on none.
+ * Reaches far: the personal-data export and erasure of one person's notes.
  */
 ```
 

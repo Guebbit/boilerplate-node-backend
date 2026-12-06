@@ -50,18 +50,16 @@ way a handle does. What it never publishes, no matter how convenient:
 
     The same rule holds for the raw write a `…ById` door delegates to (`update(doc)`, `remove(doc)`):
     the barrel publishes the door, not the write. When a sibling has a legitimate reason to hold the
-    loaded document, the module names a narrower door for it: `users` serves `account` through
-    `updateOwnProfile`, `scheduleOwnDeletion`, `restoreOwnAccount`, `eraseScheduledDeletion`, `softDeleteInactive` and `eraseInactive`, see
-    users.
+    loaded document, the module names a narrower door for it.
 
     **A step exactly one other module must call** is not published in the barrel either. The owner
     gives that module a **friend file**, `src/modules/<owner>/friends/<friend>.ts`, and the
     boundaries policy lets only the module named in the file's name import it (the template
     `friends/<the importer's module>.ts` in `eslint.config.ts`). A friend file opens with why that module is the friend, and the step it carries is
     tagged `@internal` so the barrel can never re-export it. A friend uses only its friend object:
-    a second policy refuses `account` the public `userService`, so a new `account`-only function can
-    only be added to `accountUserService`, and making something public is a deliberate step for
-    another module. Tests may reach any friend file. Not caught, on purpose: `import * as users`,
+    a second policy refuses the friend the owner's public service, so a new function for that friend can
+    only be added to its friend object, and making something public is a deliberate step for
+    another module. Tests may reach any friend file. Not caught, on purpose: `import * as notes`,
     `export *` and a dynamic `import()`.
 
 - **The model's runtime** — the mongoose schema, its `toJSON` transform, the model object itself.
@@ -89,15 +87,8 @@ barrel may only `export *` from the files above, and a module may not import its
 same cycle risk `export *` always carries, now closed at the one place it would bite.
 
 A repository export deserves more thought than a type export even so, and the asymmetry above is
-worth restating in code, not just here: `OrderDocument` leaving the barrel promises a shape will not
+worth restating in code, not just here: `NoteDocument` leaving the barrel promises a shape will not
 move; a repository leaving it is a bypass of everything the owning service enforces.
-
-The narrowest surface in the repo is `observability`'s — it owns no collection and no data a
-sibling could want, so its barrel publishes services nothing has needed to import yet (see that
-module's own page). The widest is `users`, and it is wide
-because it is the `users` end of the one shared-kernel relationship in the repo — `account`
-authenticates the record `users` administers. The credentials stay on that record deliberately;
-the reasoning is in account-two-factor.
 
 ---
 

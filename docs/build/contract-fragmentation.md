@@ -88,7 +88,6 @@ flowchart TD
     subgraph BE["boilerplate-node-backend  (owns the contract)"]
         H["shared/contracts/openapi.root.yaml<br/><i>preamble · shared components · the paths no module owns</i>"] --> AR["assembleRoot<br/><i>paths + tags from the fragments</i>"] --> B["redocly bundle"]
         F1["modules/notes/openapi.yaml"] --> B
-        F2["modules/users/openapi.yaml"] --> B
         F3["modules/…/openapi.yaml"] --> B
         B --> ROOT["openapi.yaml<br/>gitignored, rebuilt at the repo root"]
     end
@@ -150,8 +149,7 @@ repeated here — `grep -c operationId: openapi.yaml` reads the true total, and
 paths it owns:
 
 The module's `module.yaml` and its `openapi.yaml` say which paths and tags it has; no table here
-repeats them, because a table of them goes stale the day a module lands. `access` is the one module
-with no HTTP surface: its `openapi.yaml` is components only (`paths: {}`).
+repeats them, because a table of them goes stale the day a module lands.
 
 Tags are free: an operation may carry several, and a tag need not belong to one module. What a tag
 is listed under in the API docs comes from `x-family` on the module's own `tags:` entry: the bundler
@@ -163,13 +161,8 @@ group only; a tag with no `x-family` falls back to its module's `tier:` tag in `
 
 - **`GET /` — the health probe — belongs to no module.** It is the application shell answering for
   itself. It goes in a `shared` or `root` fragment alongside `components:`, not into a module.
-- **`access` has no HTTP surface of its own** — headless by design, the one module whose manifest
-  declares no `mounts`. Its `openapi.yaml` is components only (`paths: {}`):
-  the abilities schemas `GET /account` carries, and the `roles` section of the data
-  export. A components-only fragment owns no folder in the client collections.
-
-Also note that `Auth` and `Account` are two tags over one `basePath`. **Fragment by `basePath`, not
-by tag** — tags are a documentation grouping and one module may legitimately use several.
+  **Fragment by `basePath`, not by tag** — tags are a documentation grouping and one module may
+  legitimately use several.
 
 ## What a fragment contains
 

@@ -85,8 +85,7 @@ and the kinds differ enormously in what they cost when the upstream moves:
 
 Anticorruption layer is deliberately absent from the list. It is the right pattern for a model you
 do not control, and every module here is a sibling in this repo. Where a module does wrap an
-outside system it does it that way: `account` keeps the OAuth identity providers behind
-`oauth/providers/`, so the rest of the module never sees GitHub's or Google's own shapes.
+outside system it does it behind a port, so the rest of the module never sees the vendor's own shapes.
 
 A domain event is not a fifth kind — it is not an import, so it carries none of the four coupling
 costs above. A context's own event is published by that context alone: `notes` emits
@@ -131,9 +130,8 @@ Evans' actual requirement: the model and the language co-evolve, and the code is
 expression of both.
 
 What an identifier cannot carry is the meaning behind it, and that lives in
-**[Glossary](../reference/glossary.md)** — one section per module, because the same word legitimately means
-different things in two of them. `Soft delete` is a withdrawal from sale in `products` and a
-destroyed account in `users`. Two different things, correctly. A single flat glossary would have to
+**[Glossary](../reference/glossary.md)** — terms that cross modules, because the same word legitimately means
+different things in two of them. `Soft delete` can be an archive in one module and a destruction in another. Two different things, correctly. A single flat glossary would have to
 collapse them into one entry that is wrong in both places, and **that divergence is the
 bounded-context pattern**.
 

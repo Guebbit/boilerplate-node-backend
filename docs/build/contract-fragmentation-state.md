@@ -126,19 +126,17 @@ documents, and the client collections are generated whole.
 ### Which schemas stayed shared, and why
 
 A schema lives with the module that owns the thing it describes, and other modules `$ref` it by
-file (`../users/openapi.yaml#/components/schemas/UserListItem`). Only what has no single owner stays in
+file (`../notes/openapi.yaml#/components/schemas/Note`). Only what has no single owner stays in
 `shared/contracts/openapi.root.yaml`:
 
-| Kind                  | Examples                                                           | Why shared                                                                           |
-| --------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| Scalars               | `Id`, `Email`, `Locale`, `Page`, `PageSize`, `Text`, `ImageUrl`    | referenced everywhere                                                                |
-| Response machinery    | `PaginationMeta`, `ErrorItem`, `Problem`, the `NoContent` response | every operation's success and failure shape                                          |
-| The user record       | `User`, `UserActions`                                              | `account` authenticates the record `users` administers: the repo's one shared kernel |
-| Cross-domain requests | `RequiredIdempotencyKeyHeader`                                     | belongs to a middleware in `infrastructure`                                          |
-| The shell's own       | `HealthPing`, the `System` tag                                     | `GET /` belongs to no module, so neither does its answer                             |
+| Kind                  | Examples                                                           | Why shared                                               |
+| --------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
+| Scalars               | `Id`, `Email`, `Locale`, `Page`, `PageSize`, `Text`, `ImageUrl`    | referenced everywhere                                    |
+| Response machinery    | `PaginationMeta`, `ErrorItem`, `Problem`, the `NoContent` response | every operation's success and failure shape              |
+| Cross-domain requests | `RequiredIdempotencyKeyHeader`                                     | belongs to a middleware in `infrastructure`              |
+| The shell's own       | `HealthPing`, the `System` tag                                     | `GET /` belongs to no module, so neither does its answer |
 
-The root file is the authority for the exact set. Everything else is owned: `Note` by `notes`, the password fields by
-`account`, the abilities schemas by `access`.
+The root file is the authority for the exact set. Everything else is owned: `Note` by `notes`.
 
 **A `$ref` between two modules follows `module.yaml` `dependsOn`.** Nothing checks it: deleting
 the sibling fails the bundle on a dangling reference, which is how an undeclared one shows.

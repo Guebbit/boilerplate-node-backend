@@ -109,10 +109,9 @@ source of truth, so — like every other durable, TTL-bound collection in this r
 
 ## Where it is mounted
 
-| Route                  | Why                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------ |
-| `POST /account/signup` | Sybil accounts aside, a retried signup must not create two.                                      |
-| `POST /notes`          | The template's idempotent create: a retried create replays the first answer, not a second draft. |
+| Route         | Why                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| `POST /notes` | The template's idempotent create: a retried create replays the first answer, not a second draft. |
 
 ## Do-not-retry operations
 
@@ -167,13 +166,9 @@ Every POST or PATCH whose repeat would write again accepts an optional key
 here, each with the reason a repeat is safe, because the IETF draft asks that an exception be
 published:
 
-| Class                                | Why a retry is safe                                   | Examples                                                                                                                                                                                         |
-| ------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| a state-guarded transition           | the repeat is refused with a 409 by the state machine | `POST /notes/{id}/publish`, `POST /users/{id}/deactivate`                                                                                                                                        |
-| a secondary key                      | the domain refuses a duplicate (Zalando 231)          | `POST /users` (unique email)                                                                                                                                                                     |
-| an answer carrying a one-time secret | the ledger would store the secret and replay it       | `POST /api-keys`, `POST /webhooks/subscriptions`, 2FA setup and backup codes, `POST /account/refresh` (its answer is a fresh token; a retry past the rotation grace is read as theft, by design) |
-| the receiver's own key               | the partner de-duplicates on the same `webhook-id`    | webhook replay: the same delivery row and the same `webhook-id`; a replay already in flight answers 409                                                                                          |
-| a repeat that is harmless            | running it twice leaves the same state                | password reset, email change, `DELETE /account`; a cooldown send (a mail resend) answers its second call 429                                                                                     |
+| Class                  | Why a retry is safe                                | Examples                                                                                                |
+| ---------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| the receiver's own key | the partner de-duplicates on the same `webhook-id` | webhook replay: the same delivery row and the same `webhook-id`; a replay already in flight answers 409 |
 
 ## What a failure stores
 

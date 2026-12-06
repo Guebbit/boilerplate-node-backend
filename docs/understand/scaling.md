@@ -31,7 +31,7 @@ process management.
 A web copy publishes jobs and never consumes them; the **worker** (`src/worker.ts`, same image) takes
 them off the broker. The two scale on their own numbers: more web copies for request traffic, more
 workers for a backlog. A worker copy serves nothing to clients (`GET /livez` is its health check and
-`/observability/metrics` the scrape, on `NODE_WORKER_PORT`), so it needs no balancer and no public address; it takes jobs from the same queues as its siblings
+the worker's own port is `NODE_WORKER_PORT`), so it needs no balancer and no public address; it takes jobs from the same queues as its siblings
 with no coordination between them. With no broker configured the web copy does the work inline and a
 worker has nothing to take. → [RabbitMQ](rabbitmq.md#two-processes-one-image)
 

@@ -33,8 +33,8 @@ import type { Response } from 'express';
 /**
  * Base for a domain error that deserves 409 Conflict — the write was refused for what it would
  * make TRUE (an undeclared role, a privilege escalation, a duplicate slug), not because the
- * request was malformed. A module throws its OWN subclass (`access`'s `AccessInvariantError`
- * below) rather than this class directly, so a caller catching a specific failure still can —
+ * request was malformed. A module throws its OWN subclass
+ * rather than this class directly, so a caller catching a specific failure still can —
  * `instanceof` on the base is only how {@link databaseErrorInterpreter} recognises the FAMILY.
  * `infrastructure` names no module (`docs/understand/layers.md`): it exports the shape, a module
  * subclasses it, and the mapping below never spells out which module that was.
@@ -100,8 +100,7 @@ export function databaseErrorInterpreter(error: unknown): [number, string] {
         if ((error as { name?: string }).name === 'ValidationError')
             return [422, 'Invalid request'];
         /**
-         * Any module's {@link ConflictError} subclass — `access`'s `AccessInvariantError` is the
-         * one that exists today, for an undeclared role or a privilege escalation. `instanceof`,
+         * Any module's {@link ConflictError} subclass. `instanceof`,
          * not a `name` string: this class is defined once, here, so there is no second copy of it
          * anywhere for `instanceof` to disagree with (the caveat that rules it out for `BSONError`
          * above does not apply). The STATUS this deserves is a request-shape/state-conflict

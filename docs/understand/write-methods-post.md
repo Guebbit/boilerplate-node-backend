@@ -63,27 +63,19 @@ pair (Google [AIP-136](https://google.aip.dev/136): POST for a method with side 
 A status or flag moves through an action when the move has its OWN effect, guard or permission.
 Otherwise it is a field of `PUT` / `PATCH`.
 
-| The move has...                                                                            | So it is                                                | Example                                                        |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------- | -------------------------------------------------------------- |
-| a side effect of its own (ends sessions, clears a cache, resets a streak, releases a hold) | an action                                               | `POST /users/{id}/deactivate`, `POST /notes/{id}/publish`      |
-| a guard or a permission of its own                                                         | an action                                               | `POST /locales/{locale}/deactivate` (fallback guard)           |
-| an identity of its own: a sign-in or recovery channel, with a step-up and mails of its own | an action at its own door, never a field of the profile | `POST /account/email-change {email}`, `POST /account/password` |
-| consequences that come only from the state it leaves behind                                | a field                                                 | a note's `title`, a webhook subscription's `description`       |
+| The move has...                                             | So it is  | Example                                                  |
+| ----------------------------------------------------------- | --------- | -------------------------------------------------------- |
+| a guard or a permission of its own                          | an action | `POST /locales/{locale}/deactivate` (fallback guard)     |
+| consequences that come only from the state it leaves behind | a field   | a note's `title`, a webhook subscription's `description` |
 
 The same test is written from the domain
 side in [`tactical-ddd.md`](tactical-ddd.md#action-endpoints-execute-update-does-not-decide).
 
 ### A line is written through its parent
 
-A **line** is a part of a parent with no life of its own: an OAuth link, a webhook subscription's
-secret. It is written through the
+A **line** is a part of a parent with no life of its own. It is written through the
 parent. It has no read of its own: where a line has a URL, that URL only adds, changes or removes
 the line.
-
-| Parent                               | Line collection                        | Add                                                      | Change | Remove                                   |
-| ------------------------------------ | -------------------------------------- | -------------------------------------------------------- | ------ | ---------------------------------------- |
-| the caller's OAuth links             | `/account/oauth/links`                 | `POST /account/oauth/links/{provider}` (a redirect flow) | none   | `DELETE /account/oauth/links/{provider}` |
-| a webhook subscription's secret ring | `/webhooks/subscriptions/{id}/secrets` | `POST …/secrets`                                         | none   | `DELETE …/secrets/{secretId}`            |
 
 - The collection is `/items` when the parent holds one kind of line, the line's own noun when it
   has one (`/secrets`, `/links`), and the parent itself when it is nothing but the list.
@@ -109,11 +101,7 @@ An action whose target state is already reached is **refused**, not answered wit
 (RFC 9110 §15.5.10: a conflict with the current state; Google's AIP-216 "state transition not
 allowed", with 409 where Google says 400).
 
-- `POST /users/{id}/activate` on an active account: `USER_ALREADY_ACTIVE`; `deactivate` on a
-  deactivated one: `USER_ALREADY_INACTIVE`.
-- `POST /users/{id}/revoke-role` on an account with no staff role: `USER_ROLE_NOT_ASSIGNED`;
-  `POST …/assign-role` naming the role it holds already: `USER_ROLE_ALREADY_ASSIGNED`. Both write and
-  audit nothing.
+- `POST /notes/{id}/publish` on a published note: `NOTE_ALREADY_PUBLISHED`.
 - A retried `DELETE` is never this refusal: what it answers with nothing left to remove is
   [DELETE — remove](./write-methods.md#delete-—-remove). The line rule's repeat 200 is for adds only: removing a line
   not held is a 404.
@@ -136,18 +124,13 @@ not this refusal: see [DELETE — remove](./write-methods.md#delete-—-remove).
 A resource that can be changed by id can be read by id. Without `GET /x/{id}` a detail or edit page
 has to find its record in a list: past the page size it never finds it, and it cannot tell "gone"
 from "not loaded". The read is scoped like the list's rows (a row the caller may not see is a 404,
-never a 403 that confirms it exists), and answers the same shape the list rows carry. Webhook
-subscriptions are the example: `GET /webhooks/subscriptions/{id}`.
+never a 403 that confirms it exists), and answers the same shape the list rows carry. `GET /notes/{id}` is the example.
 
 The item reads, and what each is scoped by:
 
-| Item read                                            | Scoped by                                              |
-| ---------------------------------------------------- | ------------------------------------------------------ |
-| `GET /webhooks/subscriptions/{id}`                   | the tenant's own subscriptions                         |
-| `GET /api-keys/{id}`                                 | this tenant's credentials, `read:ApiKey`               |
-| `GET /account/sessions/{sessionId}`                  | the caller's own live sessions                         |
-| `GET /locales/{locale}/apps/{app}/entries/{entryId}` | `update:Locale`, the editing screen's key              |
-| `GET /webhooks/deliveries/{id}`                      | this tenant's delivery log, `read:WebhookSubscription` |
+| Item read                                            | Scoped by                                 |
+| ---------------------------------------------------- | ----------------------------------------- |
+| `GET /locales/{locale}/apps/{app}/entries/{entryId}` | `update:Locale`, the editing screen's key |
 
 A row the caller may not see, an unknown id and a malformed one are the same 404.
 

@@ -31,7 +31,7 @@ recording an intentional change (§[The per-file ratchet](./mutation-testing-rat
 ### Why the full sweep is sharded {#why-the-full-sweep-is-sharded}
 
 The mutate scope is measured, not estimated: `scopeWithLines()` in `scripts/mutation/mutate-scope.ts`
-reports **918 files, 93,921 mutable lines** on 2026-10-22 (`stryker.json`'s `mutate`), and `observability` — its cheapest module — took 49m35s for 421
+reports **918 files, 93,921 mutable lines** on 2026-10-22 (`stryker.json`'s `mutate`), and the cheapest module measured took 49m35s for 421
 mutants, ~7.1 seconds each at `--concurrency 2`. Applied to the whole scope that is on the
 order of **a hundred and more runner-hours** (it grows with the line total): no per-shard timeout GitHub allows, and no number of module-shaped shards, makes
 that fit in one run, because splitting work does not shrink the total, it only changes how many

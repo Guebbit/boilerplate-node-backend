@@ -17,7 +17,7 @@ Five signals, one transport, one module.
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 50}}}%%
 flowchart LR
     M["a module's own<br/><i>metrics.ts · audit.ts · analytics.ts</i>"] -->|declares onto| R["infrastructure's shared mechanism<br/><i>metrics-registry · audit map · analytics port</i>"]
-    R --> E["GET /observability/*<br/><i>reads by NAME, never by import</i>"]
+    R --> E["a reading module<br/><i>reads by NAME, never by import</i>"]
 
     classDef mod fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef infra fill:#fef3c7,stroke:#d97706,color:#111827;
@@ -27,13 +27,13 @@ flowchart LR
     class E out;
 ```
 
-| Signal        | Mechanism (infrastructure)                                                                                                    | What a module contributes                                                       | Where it goes                                              |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| **Logs**      | `adapters/logger.ts` — Winston, JSON, two loggers                                                                             | nothing; every tier just logs                                                   | stdout → Alloy → Loki                                      |
-| **Metrics**   | `observability/metrics-registry.ts` — the shared registry; `observability/metrics-http.ts` — HTTP counters, latency histogram | `<module>/metrics.ts` declares counters **onto the shared registry**            | `GET /observability/metrics`, scraped by Prometheus        |
-| **Traces**    | `observability/tracer.ts` — a thin wrapper over the OTel API (`withSpan`, `getActiveSpanContext`)                             | nothing declared; spans are taken where useful                                  | OTLP → collector → Tempo                                   |
-| **Audit**     | `observability/audit.ts` — the action vocabulary, `emitAuditEvent`, and the sink port                                         | `<module>/audit.ts` augments the action map; `audit-logs` **installs the sink** | a log line always; a Mongo row when the sink is registered |
-| **Analytics** | `observability/analytics/` — the provider port + `umami` (default), `posthog`, `none`                                         | `<module>/analytics.ts` declares the names that module emits                    | the configured provider                                    |
+| Signal        | Mechanism (infrastructure)                                                                                                    | What a module contributes                                                   | Where it goes                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **Logs**      | `adapters/logger.ts` — Winston, JSON, two loggers                                                                             | nothing; every tier just logs                                               | stdout → Alloy → Loki                                      |
+| **Metrics**   | `observability/metrics-registry.ts` — the shared registry; `observability/metrics-http.ts` — HTTP counters, latency histogram | `<module>/metrics.ts` declares counters **onto the shared registry**        | `GET /observability/metrics`, scraped by Prometheus        |
+| **Traces**    | `observability/tracer.ts` — a thin wrapper over the OTel API (`withSpan`, `getActiveSpanContext`)                             | nothing declared; spans are taken where useful                              | OTLP → collector → Tempo                                   |
+| **Audit**     | `observability/audit.ts` — the action vocabulary, `emitAuditEvent`, and the sink port                                         | `<module>/audit.ts` augments the action map; a module **installs the sink** | a log line always; a Mongo row when the sink is registered |
+| **Analytics** | `observability/analytics/` — the provider port + `umami` (default), `posthog`, `none`                                         | `<module>/analytics.ts` declares the names that module emits                | the configured provider                                    |
 
 ## The four properties any change has to preserve
 
@@ -41,22 +41,14 @@ flowchart LR
    and `analytics.ts` in a module _augment_ infrastructure's maps by declaration merging. No central
    file enumerates domains, so deleting a module takes its counters and actions with it.
 
-2. **The dashboard reads counters by NAME, never by import.**
-   an overview read calls `metricsRegistry.getSingleMetric('auth_login_total')`
-   and reports zero when the metric is absent. That is the single most important line in the module:
-   it is why the one component whose job is to report on every domain imports **none** of them.
-   The totals that are not counters reach it the other way round: each module declares its own
-   (`AppModule.figures`) and the overview collects them at boot, so neither direction imports a
-   domain. See What other modules add to the overview.
-
-3. **Audit fails open, deliberately, in two layers.** The log line is the compliance record and goes
+2. **Audit fails open, deliberately, in two layers.** The log line is the compliance record and goes
    out first; the queryable Mongo row is a convenience the sink adds, fire-and-forget, swallowing its
-   own errors. A Mongo hiccup cannot turn a rejected login into a 500. What the swallow cannot say on
+   own errors. A Mongo hiccup cannot turn a rejected request into a 500. What the swallow cannot say on
    its own is counted — `audit_sink_failures_total` — because
-   `GET /observability/audit` answering `{ items: [] }` otherwise looks exactly like "nothing
+   an empty audit read otherwise looks exactly like "nothing
    happened".
 
-4. **Liveness, readiness and the detailed snapshot are three different endpoints, on purpose.**
+3. **Liveness and readiness are two different endpoints, on purpose.**
 
     | Endpoint      | Answers                                                                                                         | Cost                                                               | Who probes it                                                                                      |
     | ------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
@@ -66,10 +58,8 @@ flowchart LR
     `GET /` is the client-facing ping (the frontend's API-down banner), not an orchestrator probe.
     Which check each container runs is on [Health checks](../operate/health-checks.md).
 
-    Conflating liveness with either readiness check means an orchestrator restarting a healthy
-    container because Redis blinked — restarting it does not bring Redis back. Conflating `/readyz`
-    with `/observability/health` means either a load balancer paying the detailed snapshot's cost on
-    every poll, or an operator losing the detail a bare boolean can't carry.
+    Conflating liveness with readiness means an orchestrator restarting a healthy
+    container because Redis blinked — restarting it does not bring Redis back.
 
 ## What this layer does NOT have, and probably should not
 
@@ -82,18 +72,9 @@ Recorded so the question stops coming back:
   histogram per module would multiply cardinality for a question the route label already answers.
 - **No sampling.** Traffic in a boilerplate does not need it, and adding it changes what every
   percentile means.
-- **No reachability probes in the health endpoint.** See property 4 above — the connection state is
+- **No reachability probes in the health endpoints.** See property 3 above — the connection state is
   what the adapters act on anyway, so reporting it is the truth the application runs on rather than a
   second opinion obtained by opening a socket.
-
-## Two routes that are not contract-tested from the request side
-
-Both for transport reasons rather than contract ones:
-
-- `GET /observability/events` — SSE never completes, so supertest hangs on it. Its payload is
-  `asyncapi.yaml`'s to pin anyway.
-- `GET /observability/metrics` — the 200 needs `NODE_METRICS_TOKEN` in the process environment.
-  a unit test covers it there instead.
 
 ## Read next
 

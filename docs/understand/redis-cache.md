@@ -45,17 +45,14 @@ flowchart LR
 ## No caching depends on who is asking
 
 RFC 9111 §3.5: a shared cache must not store a response to an authenticated request unless the
-response says it may be shared. `orders`, and `users`' own directory search and item read, and
-`tasks` never belong here at all — each answer is specific to the caller (their own orders, an
-admin's filtered queue), so a shared Redis entry is not an optimisation for them, only a store that
+response says it may be shared. A read whose answer is specific to the caller (`notes`, the caller's own) never belongs here at all, so a shared Redis entry is not an optimisation for those reads, only a store that
 keeps growing for no caller but the one who filled it. Those routes mount `privateNoCache`
 instead: `Cache-Control: private, no-cache` — the BROWSER may keep its own copy, but must always
 revalidate before reusing it (cheap, since `app.set('etag', 'strong')` gives every GET a
 conditional-request target for free), and there is no server-side entry to invalidate at all.
 
-`products` and `locales`, by contrast, answer the SAME thing to every caller with the same READ
-SCOPE — the published catalogue, the active locale manifest — so those stay cached, but never
-keyed per caller. Every route that still mounts `setCache` supplies a `scopeKey`
+A route that answers the SAME thing to every caller with the same READ
+SCOPE stays cached, but never keyed per caller. Every route that still mounts `setCache` supplies a `scopeKey`
 (`CacheOptions.scopeKey`, `infrastructure/http/middlewares/cache.ts`) — a `(request) => boolean`
 predicate, checked per request:
 

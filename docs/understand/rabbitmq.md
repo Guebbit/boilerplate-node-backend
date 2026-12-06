@@ -45,9 +45,7 @@ The worker boots what a handler needs, as the web process does: every module (it
 subscriptions and the configuration check), the database, the cache, the queue, then the
 translations, mail templates and the admin's copy. The consumers bind last, so a job taken in the
 first second renders a sentence, not a key. It serves nothing to clients. On its own port (`NODE_WORKER_PORT`, 3010, never the API's) it
-answers `GET /livez`, its container's health check, and `GET /observability/metrics`, behind the same
-bearer token as the API's: two alert counters (`queue_jobs_dead_lettered_total`,
-`webhook_delivery_attempts_total`) move only in the worker, so Prometheus scrapes it as the `worker` job.
+answers `GET /livez`, its container's health check.
 
 To see which process holds a queue's consumers:
 `podman compose exec queue rabbitmqctl list_queues name messages_ready consumers`. With `worker`

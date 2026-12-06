@@ -73,11 +73,10 @@ dependency-cruiser has no way to see them.
 Every module folder carries its own `module.yaml`, an allow-list of the siblings it may reach:
 
 ```yaml
-# src/modules/account/module.yaml
+# src/modules/<name>/module.yaml
 subdomain: generic
 dependsOn:
-    - access # rolesOf/assignRole/assignDefaultRole
-    - users # the User document — the repo's one shared kernel
+    - notes # what this module reads of it, through its barrel
 ```
 
 `.dependency-cruiser.cjs` reads every `module.yaml` off disk and generates one `module-coupling-<name>`
@@ -147,7 +146,7 @@ several modules' `tests/factories.ts` back and forth. `tests/` is excluded from 
 entirely rather than filtered after the fact.
 
 The fix for a real cycle is always the same: the sibling that has to reach back moves the read onto
-the domain event bus (`kernel/events.ts`) instead — see `webhooks`, which reacts to
+the domain event bus (`kernel/events.ts`) instead — a subscriber reacts to
 the other modules' events without importing any of them.
 
 ## Three settings that decide whether the rules mean anything

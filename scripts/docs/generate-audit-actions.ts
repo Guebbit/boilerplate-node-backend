@@ -122,8 +122,8 @@ const collectDeclaredActions = async (): Promise<DeclaredAction[]> => {
  * follows the action a few lines later; and the shared `createDeleteController` spec, where
  * `entity:` — its own docblock: "used for the audit targetType" — sits a few lines BEFORE the
  * `auditAction:` that names this identifier. A third shape, an action chosen by a same-file helper
- * (`auditActionForUpdate` in a module's update service) and read back at a call site further away than
- * this window, is left as "not discoverable" rather than risking a wrong attribution from a wider
+ * (a module's `auditActionFor…` helper in its update service) and read back at a call site
+ * further away than this window, is left as "not discoverable" rather than risking a wrong attribution from a wider
  * search.
  */
 const TARGET_WINDOW = 300;

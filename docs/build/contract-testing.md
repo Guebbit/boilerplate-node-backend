@@ -73,7 +73,6 @@ it('matches the contract for an unrestricted caller', async () => {
 Two recurring shapes across the per-module contract test files:
 
 - **Role branches, both sides.** A suite asserts a by-id read for both an unrestricted caller and a scoped one — the suite exists specifically because those two branches once returned _different shapes_ (the scoped path aggregated computed totals in, the unscoped path did a plain `findById` and didn't), and nothing before this layer crossed HTTP to notice. `authenticateAs('admin' | 'user')` covers those two; `authenticateAsRole('editor')` and friends drive any other preset role through the same HTTP surface.
-- **Credential-leak guards as explicit assertions, backed by the contract as the general case.** `users`' suite keeps a hand-written `assertNoCredentials()` (checks the serialized JSON for `password` and a password hash prefix) alongside the automatic contract check. The explicit check is a readable statement of intent; the contract check is what makes it general — `openapi.yaml`'s `User` schema declares `additionalProperties: false`, so _any_ undeclared field fails, not just the two named here.
 
 Who is refused is not a module file's job. The authorization sweep sends every route that mounts an identity guard a callerless request, and every guarded route a request as each tenant persona (the two audiences with no stored role, and every preset role, the administrator included), and holds the answer to the role file. `tests/cross-cutting/identity-guards-follow-the-spec.test.ts` holds the other half: that no route is missing the guard its `security` names, and no route locks what the spec calls open. A module's contract file therefore asserts a 401 or a 403 only when it checks more than the status: an error `code`, a row left untouched, a refusal decided after the row is loaded (an ownership-aware rule, a stale session asked to re-authenticate).
 
@@ -99,32 +98,15 @@ along with it. Only the specs that belong to no domain live centrally.
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | `tests/support/contract.ts`                | Patches `supertest` to capture every response and judge it in one `afterEach`                             |
 | `tests/support/response-contract.ts`       | The judge itself: matches a response's method+path+status to its generated Zod schema and parses the body |
-| `src/modules/users/tests/contract/…`       | `/users` — the credential-leak guard, `assertNoCredentials()`                                             |
 | `tests/contract/system.test.ts`            | `/` — the one route that belongs to no module                                                             |
 | `tests/contract/ownership-*.test.ts`       | Another customer's id, and another customer's rows in a list, answer as if they did not exist             |
 | `tests/contract/route-spec-parity.test.ts` | Every mounted route is in the spec, and every spec operation is mounted                                   |
 
-## Both session modes
-
-The suite runs under either `NODE_SESSION_MODE` (`npm run test:contract` is `jwt`, the default;
-`npm run test:contract:cookie` is `cookie`), and CI runs both. So a contract test never reads
-`data.token` straight off a login, nor calls `POST /account/refresh` to get a fresh bearer: both
-are `jwt`-only. It asks for the credential in a way that works in either mode:
-
-| Need                                            | Use                                                                                                            |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| A signed-in account, from `POST /account/login` | `authenticateAs()` or `loginBearer(email)`: `transport: "bearer"` makes `cookie` mode answer with a `ses_…` id |
-| A bearer for a session a cookie names           | `bearerForCookie(cookie)`: a `ses_…` id is its own bearer, a refresh token is exchanged                        |
-| A session that proved only what the test says   | `mintSession(userId, { amr })` (`account`'s `tests/factories.ts`): goes through the strategy                   |
-
-A case that is about one mode's own machinery lives in a file that names the mode it is about.
-
 ## Commands
 
-| Command                        | Effect                                                                                                                                                                         |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm run test:contract`        | `tsx scripts/testing/run-suite.ts contract` — jest over `tests/contract` and every `src/modules/*/tests/contract`                                                              |
-| `npm run test:contract:cookie` | the same suite with `NODE_SESSION_MODE=cookie`: every operation answers the spec when a session id in a cookie, not an access token, is what signs the caller in. CI runs both |
+| Command                 | Effect                                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `npm run test:contract` | `tsx scripts/testing/run-suite.ts contract` — jest over `tests/contract` and every `src/modules/*/tests/contract` |
 
 ## Read next
 

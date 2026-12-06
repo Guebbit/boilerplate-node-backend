@@ -111,13 +111,10 @@ AIP-216 names one verb per move; Shopify and Stripe describe the graph in prose 
 client reads `actions`, and each verb endpoint's description names the statuses it may start from
 in one line, which the endpoint's 409 test pins.
 
-So the server sends the answer. `Note.actions` and `User.actions` are computed per REQUEST, not
-stored. `notes` is the minimal worked case: `Note.actions` is flags `{ publish, archive, unarchive, update, delete }` (one door per lifecycle event, like `User.actions`),
+So the server sends the answer. `Note.actions` is computed per REQUEST, not
+stored. `notes` is the minimal worked case: `Note.actions` is flags `{ publish, archive, unarchive, update, delete }` (one door per lifecycle event),
 the events from the domain's table and the two keys asked of the kernel per row (`permitsOnRows`), so
-the own-rows condition in `authorization.yaml` stays its only encoding. `User.actions` is the
-account-side case: one flag per endpoint (`restore`, `activate`, `deactivate`…), assembled in
-a service from the caller's keys, `access`'s pure `mayChangeAccount` and the row's
-own state, and only mapped by the presenter (users):
+the own-rows condition in `authorization.yaml` stays its only encoding:
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 40}}}%%
@@ -125,11 +122,9 @@ flowchart LR
     REQ["GET /notes, GET /notes/{id}<br/><i>caller: owner | staff</i>"] --> L["domain/lifecycle.ts<br/>noteActionsFor(status)"]
     L --> C["services/actions.ts<br/>the caller half: keys, ownership"]
     C --> A["actions: { publish, archive, unarchive, update, delete }"]
-    REQ2["GET /users/{id}"] --> UA["actions: { restore, activate, deactivate, … }"]
     REQ3["a scaffolded module's GET /x/{id}"] --> E["domain/ rule + services/actions.ts"]
     E --> EA["actions: { update, delete }"]
     A --> UI["client renders controls"]
-    UA --> UI
     EA --> UI
 
     classDef pure fill:#dcfce7,stroke:#16a34a,color:#111827;

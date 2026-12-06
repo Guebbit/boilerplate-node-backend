@@ -69,7 +69,7 @@ reason: adding one fails that test once, which is the prompt to update this page
 
 | Surface  | Sources (highest first) | Used by                                                                                                          |
 | -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `search` | body (POST only), query | the endpoints with a `POST …/search` sibling (`notes`, `orders`, `payments`, `tasks`, `products`, `users`)       |
+| `search` | body (POST only), query | the endpoints with a `POST …/search` sibling (`notes`)                                                           |
 | `list`   | query                   | the GET-only collection reads, which have no such sibling                                                        |
 | `write`  | params, body            | the item writes whose id rides in the path and whose fields ride in the body                                     |
 | `create` | body                    | `createProduct`, `createUser`, and the PUT/PATCH factory's body, `updateProduct` included (its id is read apart) |

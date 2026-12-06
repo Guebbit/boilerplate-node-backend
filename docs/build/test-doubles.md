@@ -61,8 +61,7 @@ static check can follow it.
 The file does four things, in order: reads `.env`, gives `NODE_MAIL_TRANSPORT`
 and `NODE_PSEUDONYM_KEY` a development default **when unset**, registers
 the doubles jest also gets (`registerDoubles()`), then the ones only a development process gets
-(`registerModuleDevelopmentDoubles()`: the `account` module's `<module>/development.ts` registers the OAuth
-`fake`). The file imports no module itself, and jest's `register.ts` never calls the second list.
+(`registerModuleDevelopmentDoubles()`: a module's `<module>/development.ts` registers its own). The file imports no module itself, and jest's `register.ts` never calls the second list.
 Loading it twice (`scenario:apply` in development does) is harmless: a registration replaces its
 own entry, and a default only fills what is unset.
 
@@ -79,18 +78,14 @@ The registries live on `globalThis` under a `Symbol.for` key (`createSharedProvi
 
 ## What else is not in `src/`
 
-| Left `src/`                                                      | Now                                                                                                                              |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| the webhook sink's SSRF exemption (`NODE_WEBHOOK_DEMO_SINK_URL`) | registered by the development doubles through `src/infrastructure/adapters/ssrf-exemptions.ts`, as a whole origin, port included |
-
-Production code therefore has no demo flag and no exemption in the SSRF guard, and the only code
+Production code has no demo flag and no exemption in the SSRF guard, and the only code
 that names a double is the loader, which reads `NODE_ENV` and imports a file the image does not
 have: the registries are empty until a development process fills them.
 
 ## Add a double
 
 1. Put the file in `scenarios/support/doubles/`. A double that belongs to a module goes in a folder
-   named for it (`account/`), with a `register.ts` exporting `registerDouble`. A double only a
+   named for it (`<module>/`), with a `register.ts` exporting `registerDouble`. A double only a
    development process may register (not jest) goes in that folder as `<module>/development.ts`, exporting
    `registerDevelopmentDouble` (`account/`).
 2. `npm run regenerate` collects them: `modules.generated.ts` for `register.ts` (called by

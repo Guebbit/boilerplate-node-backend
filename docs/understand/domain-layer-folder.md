@@ -194,10 +194,8 @@ transition table catches real bugs a status literal scattered across services ca
 `notes/domain/lifecycle.ts` below is the worked example. "Stored" keeps a derived status, such as
 observability's `DependencyStatus`, out of it.
 
-It is a consequence of the floor, not a rule of its own. `webhooks` has a 4-state delivery status and no
-transition table: its moves are atomic claims in `repository.ts`, a database concern. Its `domain/`
-exists for the retry ladder and auto-disable limits and the
-event filter.
+It is a consequence of the floor, not a rule of its own. A module with a multi-state status and no
+transition table moves it by atomic claims in `repository.ts`, a database concern.
 
 No rule that clears the floor means no folder, and never an empty one: creating a folder to match a
 shape is how ceremony starts.

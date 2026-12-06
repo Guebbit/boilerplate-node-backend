@@ -73,7 +73,7 @@ not an oversight — the table below is what earns each file its place, module s
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `registry.ts`                   | it _is_ the module system — `AppModule`, `registerModules`                                                          |
 | `events.ts`                     | it exists so two modules can talk without importing each other                                                      |
-| `authentication.ts`             | the socket `account` plugs into, so guards need no module import                                                    |
+| `authentication.ts`             | the socket a sign-in module plugs into, so guards need no module import                                             |
 | `middlewares/authorizations.ts` | the guard that consumes that socket                                                                                 |
 | `permissions.ts`                | the declared keys and preset roles, read off the shared YAML the PHP twin reads                                     |
 | `ability.ts`                    | a resolved caller's rules, built once per request from what `permissions.ts` declares                               |
@@ -84,15 +84,9 @@ not an oversight — the table below is what earns each file its place, module s
 | `cookies.ts`                    | the session cookie's name and reader, which the auth port and the SSE-only path both consume                        |
 | `outbox.ts`                     | the transactional outbox: an event written with the state change it announces, published after by a relay           |
 | `staff-read.ts`                 | the audit entry for staff reading someone else's record, shared by every module's detail reads                      |
-| `translation.ts`                | the hook `modules/locales` answers, so a decorator can resolve content without importing `src/modules/*`            |
+| `translation.ts`                | the hook a translation module answers, so a decorator can resolve content without importing `src/modules/*`         |
 | `middlewares/locale-preview.ts` | the staff preview of a draft language's translated text, needing the caller the auth socket resolved                |
 | `*.generated.ts`                | `outbox.generated.ts` and `step-up.generated.ts`, written from the shared rules ([shared rules](./shared-rules.md)) |
-
-The seed accounts' ids and credentials — the two demo identities `users`, `orders`, `cart` and
-`wishlist` each point at — are NOT here: they are pure scenario data, owned by none of the modules
-that need them, so `scenarios/accounts.ts` holds them outside `src/` entirely rather than in the
-kernel. A sibling gets what it needs to name a person without taking on the shape of a user, the
-same inversion as the auth port; the file's own header carries the full argument.
 
 Delete `src/modules/` and every file in the table above loses its reason to exist. Everything else
 that is domain-free is `infrastructure`, no matter where it sits in the request lifecycle:
@@ -182,9 +176,9 @@ flowchart LR
     class m3,p3,acct3 good;
 ```
 
-In `account` it closes a `users → account → users` cycle, because `users`' own admin routes need
+A sign-in module would close a cycle with the modules whose routes need
 `requirePermission`. In `app` it makes modules import upward. So `kernel` declares what it needs —
-"turn this token into a user" — and `account` registers an implementation at boot. Same inversion as
+"turn this token into a caller" — and the sign-in module (`admin-key`) registers an implementation at boot. Same inversion as
 `AuditSink` and `ImageStore`. See `src/kernel/authentication.ts`.
 
 ### Where everything else sits
@@ -225,7 +219,7 @@ Two naming details worth knowing:
   a domain, and does not stop making sense in an app with no modules — so its consumer sits beside
   the adapter it is the other half of. Only `registerWorkers()` is app-tier, because naming which
   queues this build drains is an assembly fact. A domain-owned worker belongs to its module
-  instead: `webhooks`' delivery worker does, declared on its own module's manifest rather than
+  instead, declared on its own module's manifest rather than
   `app/workers.ts`.
 
 ## Read next
