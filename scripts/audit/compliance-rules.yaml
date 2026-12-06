@@ -261,11 +261,10 @@ rules:
           threshold), a verifiable parental-consent path must exist before collecting their data.
       applies_when: >
           Only if the app sells or shows age-restricted goods (alcohol, tobacco/vapes, knives,
-          gambling, adult), or is directed at children. Categories and tags are free-form strings
-          (src/modules/products/model.ts), so judge the seeded catalogue (scenarios/products.ts,
-          scenarios/products-filler.ts) and the demo's audience. A deployer who adds such goods owns
-          the age check.
-          Frontend: no age-gate component and no date-of-birth field at signup or checkout (grep
+          gambling, adult), or is directed at children. Core's public content is staff-written
+          notes: judge those and the demo's audience. A deployer who adds such content owns the age
+          check.
+          Frontend: no age-gate component and no date-of-birth field at signup (grep
           -rniE "age-?gate|dateOfBirth|birth").
       evidence:
           backend:
@@ -291,13 +290,7 @@ rules:
           The app sends, or is being extended to send, any email whose primary purpose is promotion.
           NOT applicable today: every template under src/modules/*/templates/*.ejs is transactional
           or a service notice, and none carries an unsubscribe link (the grep below, zero hits, is
-          correct). Standing judgement: `stock-alerts.back-in-stock` is a single notice the buyer
-          asked for, about the product they named, and the request is deleted once answered
-          (src/modules/stock-alerts/module.yaml). Under ePrivacy Art. 13(1) the request is the prior
-          consent, and nothing follows to stop. Under CAN-SPAM's primary-purpose test it is a grey
-          area: report it as a one-line note, not a finding. It becomes marketing the day it names
-          another product, carries an offer, or repeats. Re-evaluate when a newsletter, promo,
-          re-engagement or abandoned-cart mail is added.
+          correct). Re-evaluate when a newsletter, promo or re-engagement mail is added.
       evidence:
           backend:
               - src/modules/*/templates/*.ejs
@@ -371,7 +364,7 @@ rules:
       severity: medium
       rule: >
           Adding an address to a marketing/newsletter list must be confirmed by the recipient (double
-          opt-in) before bulk sends begin, not merely inferred from an unrelated action like checkout.
+          opt-in) before bulk sends begin, not merely inferred from an unrelated action like signup.
       applies_when: >
           Only once a marketing/newsletter email feature exists. NOT-APPLICABLE today — no such
           feature exists (every template is transactional). Pairs with marketing-email-unsubscribe:
@@ -404,65 +397,33 @@ rules:
           when. They can obtain a person's review, give their view and contest it (Art. 22(3),
           13(2)(f), 15(1)(h)).
       applies_when: >
-          APPLICABLE. The automatic purchase hold is a rule-only refusal of new checkouts: after a
-          buyer's N-th UNPAID cancellation (either door) or expired reservation inside the window
-          (orders/services/purchase-hold.ts, counts from orders/config.ts) the account is refused a
-          new order until the hold ends, at most 7 days later (cart/services/checkout.ts answers
-          409 CART_PURCHASE_HOLD). Paid cancellations are statutory withdrawals and never pause
-          anyone; they only flag the account. No person is involved before the pause takes effect;
-          staff get an email only after, and the account is flagged for review. Whether it reaches
-          the "similarly significant effect" bar of GDPR Art. 22(1) is an open question: it is short,
-          capped, self-expiring, one shop, and never blocks paying, cancelling, a withdrawal, a
-          return or the account's data rights, but it is an outright refusal to contract. Still checked and NOT-APPLICABLE: the throttle and
-          the human check (human-challenge.ts, rate-limit.ts) refuse one request, set no flag on the
-          user, and pass next window. The email-policy step (`NODE_ANTIBOT_EMAIL_POLICY`,
-          adapters/antibot.ts, off by default) judges the address's domain, not the person: a
-          disposable or mail-less domain. Signup answers it with a decoy (account/services/signup.ts
-          `guardEmailPolicy`). The contact form files it as spam (tasks/services/contact.ts
-          `create`). The person can use another address, and the deployer can allowlist a domain
-          (`NODE_ANTIBOT_EMAIL_ALLOWLIST`). Every automatic hold is flagged for a person's review
-          even if a contest message is filtered. So it has no significant effect.
-          payments/services/settlement.ts only records what the provider reports (a decline
-          is retryable with another method); the account inactivity reaper has a built-in self-service
-          opt-out and restoration goes through an admin. Re-evaluate if a local fraud-scoring or
-          risk-model feature is ever added to payments or antibot.
-          Frontend: the cart and profile show the hold's reason, end date and a contact link, and a refused
-          checkout (409 CART_PURCHASE_HOLD) shows the same.
+          Facts on core, no verdict. There is no purchase hold. The throttle and the human check
+          (human-challenge.ts, rate-limit.ts) refuse one request, set nothing on the person and pass
+          next window. The email-policy step (`NODE_ANTIBOT_EMAIL_POLICY`, adapters/antibot.ts, off
+          by default) judges the address's domain, not the person: a disposable or mail-less domain.
+          Signup answers it with a decoy (account/services/signup.ts `guardEmailPolicy`). The person
+          can use another address, and the deployer can allowlist a domain
+          (`NODE_ANTIBOT_EMAIL_ALLOWLIST`). The two-factor lockout sets a timed lock on the person
+          after too many wrong codes and mails them (no code is checked during the lock, backup
+          codes included); the lock ends on its own. After 100 wrong codes in a row, the app and
+          emailed codes stop and only a backup code works
+          (account/services/two-factor-lockout.ts, account/two-factor/lockout.ts). The inactivity
+          reaper warns by mail; any sign-in before the deletion resets it; after the soft delete
+          only staff can restore the account within the grace (account/services/reap-inactive.ts).
+          [Legal judgement needed: whether automated-decision rules apply on core given the two-factor lockout and the inactivity reaper; provided by the user]
       evidence:
           backend:
-              - src/modules/orders/services/purchase-hold.ts, src/modules/orders/domain/purchase-hold.ts
-              - src/modules/orders/services/purchase-hold-records.ts (the staff doors that set and lift a hold)
-              - src/modules/cart/services/checkout.ts (the only door that asks)
-              - src/modules/orders/emails.ts (the buyer's mail when a hold is placed)
               - src/modules/antibot/**, src/infrastructure/http/middlewares/human-challenge.ts, rate-limit.ts
-              - src/infrastructure/adapters/antibot.ts, src/modules/account/services/signup.ts, src/modules/tasks/services/contact.ts
-              - src/modules/payments/services/settlement.ts (settlePayment, applyWebhookSettlement, receiveWebhook, applyWebhookDelivery)
-              - src/modules/account/jobs.ts
-          frontend:
-              - boilerplate-vue-frontend src/modules/orders/components/PurchaseHoldNotice.vue (reason, end date, contact link)
-              - boilerplate-vue-frontend SignedInCart.vue, cart/domain/checkout-errors.ts
+              - src/infrastructure/adapters/antibot.ts, src/modules/account/services/signup.ts
+              - src/modules/account/services/two-factor-lockout.ts
+              - src/modules/account/jobs.ts, src/modules/account/services/reap-inactive.ts
+          frontend: []
       references:
           - GDPR Art. 22(1) and 22(3), Recital 71
           - GDPR Art. 21 (right to object to processing based on legitimate interest)
           - WP251 rev.01 pp.21-23 (meaningful human involvement, significance threshold, exceptions)
           - CJEU C-634/21 SCHUFA (7 Dec 2023) ¶44-46 (broad "decision"), ¶52-54 (prohibition in principle; 22(3) safeguards attach to 22(2)(a)/(c))
-      notes: >
-          Safeguards present: the buyer is told when a hold is placed, why, until when and what still
-          works (mail and an in-app notice on the cart and on the profile); a contact route reaches
-          staff who can lift it (POST /purchase-holds/{userId}/lift, which also restarts the count);
-          the processing basis and a legitimate-interest assessment are written down; the pause is capped at 7 days and flags the account so a
-          person reviews it (the held-accounts list, filter review). Verdict: SATISFIED when the
-          Art. 22(3) safeguards hold. The house applies them as a precaution while the Art. 22(1)
-          scope is open, so the verdict judges the safeguards, not the prohibition. The mail alone
-          carries all of them, so the backend half closes without the frontend (SATISFIED, not
-          NEEDS-BOTH-SIDES). The frontend audit checks the in-app notice at the point of refusal.
-          Every run's evidence cell adds this line as written: "Art. 22(1) scope open (WP251 p.21:
-          the effect must be comparable to a legal effect). If the pause is significant it is
-          prohibited (C-634/21 ¶52) and no Art. 22(2) exception fits, so the fix is a person before
-          the pause. That is the operator's product choice." Re-judge the scope question, and report
-          VIOLATION if it is then judged significant, when the hold loses its 7-day cap, stops ending
-          by itself, stops flagging the account for review, or blocks an order already placed
-          (cancelling a contract is a legal effect, WP251 p.21).
+      notes: null
 
     - id: consent-deceptive-design
       title: The consent choice is designed to push one answer
@@ -490,8 +451,8 @@ rules:
       notes: >
           The EDPB guidelines are written for social media platforms and are applied here by analogy:
           they describe how the DPAs read GDPR Art. 5(1)(a), 7 and 25 for any interface. DSA Art. 25
-          binds providers of online platforms, which this shop is not; cite it as the legislator's
-          direction, not as a duty on the shop. Art. 25(2) leaves practices covered by GDPR to GDPR.
+          binds providers of online platforms, which this app is not; cite it as the legislator's
+          direction, not as a duty on the app. Art. 25(2) leaves practices covered by GDPR to GDPR.
           Pairs with `tracking-pixel-before-consent` (nothing loads before the answer) and
           `signup-mandatory-consent-checkbox`.
 
@@ -504,8 +465,7 @@ suggested_rules:
       rule: >
           A material change to the Terms or the privacy notice is told to existing accounts through a
           notice devoted to it (mail or in-app), before it takes effect. Terms: reasonable notice and
-          the freedom to close the account; each order stays a contract under the version shown at
-          its checkout. Privacy: well in advance when the nature of the processing changes (purpose,
+          the freedom to close the account. Privacy: well in advance when the nature of the processing changes (purpose,
           controller, recipients, transfers, how rights are exercised); a new purpose is told before
           it starts. Neither needs a fresh acceptance; a new consent-based purpose asks for that
           consent separately.
