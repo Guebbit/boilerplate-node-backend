@@ -24,6 +24,7 @@ import {
     type ResponseReject
 } from '@infrastructure/http/response';
 import { rejectDatabaseEnvelope } from '@infrastructure/http/errors';
+import { isLostRace } from '@infrastructure/persistence/versioning';
 import type { CallerContext } from '@types';
 import type {
     TwoFactorBackupCodesRegenerated,
@@ -229,7 +230,7 @@ const beginReplace = (
     user: UserDocument,
     handler: TwoFactorMethodHandler,
     context: CallerContext
-): Promise<ResponseSuccess<TwoFactorSetup>> => {
+): Promise<ResponseSuccess<TwoFactorSetup> | ResponseReject> => {
     // Its own id is the AAD the secret is encrypted under, and the id the armed entry takes over.
     const scratch: TwoFactorMethodRecord = { _id: new Types.ObjectId(), method: handler.name };
 
@@ -242,6 +243,11 @@ const beginReplace = (
                 new Date()
             )
             .then(() => generateSuccess(payload))
+            // The app was removed (or the account went) since the code check: nothing is left to replace.
+            .catch((error: unknown) => {
+                if (!isLostRace(error)) throw error;
+                return generateReject(422, [t('account.two-factor.not-enabled')]);
+            })
     );
 };
 

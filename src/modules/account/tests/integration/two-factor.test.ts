@@ -1485,6 +1485,32 @@ describe('replacing the authenticator app', () => {
         expect(signIn.status).toBe(200);
     });
 
+    it('refuses with the module’s own 422 when the app is removed while the replace starts', async () => {
+        const { user, bearer } = await authenticateVerified();
+        const { backupCodes } = await enrollTotp(bearer);
+        const parkPending = userRepository.setPendingAuthenticator.bind(userRepository);
+        // The removal lands between the code check and the write that parks the new secret.
+        const parking = jest
+            .spyOn(userRepository, 'setPendingAuthenticator')
+            .mockImplementationOnce((id, pending) =>
+                userRepository
+                    .updateMany({ _id: id }, { $pull: { twoFactorMethods: { method: 'totp' } } })
+                    .then(() => parkPending(id, pending))
+            );
+
+        const response = await api()
+            .post('/account/2fa/methods/totp/setup')
+            .set('Authorization', bearer)
+            .send({ code: backupCodes[0] });
+
+        // Parked once, by the replace: the refusal comes from that write finding no app, not from a pre-check.
+        expect(parking).toHaveBeenCalledTimes(1);
+        parking.mockRestore();
+        expect(response.status).toBe(422);
+        expect(response.body.errors[0].message).toContain("isn't enabled");
+        expect(await pendingOf(user.id)).toBeUndefined();
+    });
+
     it('swaps the new app in on its confirm: the new secret signs in, the old one no longer does', async () => {
         const { user, bearer } = await authenticateVerified();
         const { secret, backupCodes } = await enrollTotp(bearer);

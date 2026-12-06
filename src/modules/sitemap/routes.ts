@@ -14,5 +14,5 @@ export const router = Router();
 // GET /sitemap/index.xml
 router.get('/index.xml', getSitemapIndex);
 
-// GET /sitemap/products-1.xml — the controller refuses a source or a number the index never lists.
+// GET /sitemap/<source>-1.xml (a module's source, e.g. notes-1.xml) — the controller refuses a source or a number the index never lists.
 router.get('/:source-:page.xml', getSitemapSource);

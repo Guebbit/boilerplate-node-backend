@@ -1,7 +1,7 @@
 /**
  * @module
- * What the sitemap needs from the deployment: the ceiling on one file's size (a product page's
- * address is `products/config.ts`). The shop's static pages are `STATIC_PAGES` below, not configuration:
+ * What the sitemap needs from the deployment: the ceiling on one file's size (a module's own page
+ * address lives in that module's config). The static pages are `STATIC_PAGES` below, not configuration:
  * a page exists or not with the frontend's router, not per deployment.
  *
  * @see docs/modules/sitemap.md#configuration
