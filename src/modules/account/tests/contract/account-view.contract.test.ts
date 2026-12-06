@@ -46,7 +46,7 @@ describe('GET /account abilities', () => {
         );
     });
 
-    it('carries a shop owner’s rules, which narrow nothing', async () => {
+    it('carries a tenant owner’s rules, which narrow nothing', async () => {
         const { bearer } = await authenticateAs('admin');
 
         const response = await api().get('/account').set('Authorization', bearer).expect(200);
@@ -60,7 +60,7 @@ describe('GET /account abilities', () => {
 
     it('keeps the two scopes apart in the one payload', async () => {
         /**
-         * The shop's admin AND the installation's operator — two memberships, the one caller that
+         * The tenant's admin AND the installation's operator — two memberships, the one caller that
          * can prove the lists do not leak into each other.
          */
         const { bearer } = await authenticateAs('admin');
@@ -113,7 +113,7 @@ describe('GET /account abilities', () => {
         expect(response.body.abilities).not.toHaveProperty('subjects');
     });
 
-    it('answers the idle clock beside the account, and leaves a shopper’s timeout absent', async () => {
+    it('answers the idle clock beside the account, and leaves a customer’s timeout absent', async () => {
         const { bearer } = await authenticateAs('user');
 
         const response = await api().get('/account').set('Authorization', bearer).expect(200);

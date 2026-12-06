@@ -12,7 +12,7 @@
 #
 # This file is the deployment. It runs the image built by the `runtime` stage of `docker/Dockerfile`, mounts
 # no source, exposes no database port to the host, and stops at the four services the application
-# cannot run without. Its `setup` service runs `deploy:setup` (indexes plus the shop row) and
+# cannot run without. Its `setup` service runs `deploy:setup` (indexes plus the tenant row) and
 # NEVER the demo seeder — `scenarios/apply.ts` refuses NODE_ENV=production outright, so a
 # production database starts empty and fills with real rows. Telemetry is exported over OTLP to a collector that is deliberately NOT
 # defined here — see the note at the bottom.
@@ -228,7 +228,7 @@ x-app-key-env: &app-key-env
     NODE_MEDIA_S3_SECRET_ACCESS_KEY_FILE: '/run/secrets/media_secret_key'
 
 # The queue, cache and limits clients: `app` and `cron` reach both Redis instances and RabbitMQ,
-# `setup` (indexes and the shop row, Mongo only) does not, and so is given no password.
+# `setup` (indexes and the tenant row, Mongo only) does not, and so is given no password.
 x-backing-env: &backing-env
     NODE_REDIS_PASSWORD_FILE: '/run/secrets/redis_password'
     NODE_RATE_LIMIT_REDIS_PASSWORD_FILE: '/run/secrets/limits_password'
@@ -328,7 +328,7 @@ services:
             # gitignored and throwaway — and it is THIS mount that makes each durable here
             # instead, not the folder name.
             #
-            # `tmp/storage/` holds the stored invoice PDFs and the account exports, which rules
+            # `tmp/storage/` holds the account exports, which rules
             # tmpfs out on its own.
             - storage:/app/tmp/storage
             # `tmp/quarantine/` holds uploads awaiting their scan. `reap:quarantine` counts a file
@@ -593,7 +593,7 @@ services:
                 condition: service_completed_successfully
 
     # Runs once, then exits: `db:sync` reconciles the index set, `access:bootstrap` upserts the one
-    # shop and the preset roles, `db:sync-media` switches the media bucket's website on and carries the
+    # tenant and the preset roles, `db:sync-media` switches the media bucket's website on and carries the
     # fixture images into it. `app`/`cron` both wait on this finishing successfully before they
     # start — the Compose-native form of an orchestrator's initContainer/one-off Job, a shape that
     # carries over unchanged to a Kubernetes deployment of the same image.

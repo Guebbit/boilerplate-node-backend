@@ -158,7 +158,7 @@ services and the rest: [Getting Started — Production](../first-deploy.md#secre
 
 `setup` runs `db:sync` and `access:bootstrap` once, then exits: the equivalent of an `initContainer` or a
 one-off Job. `app`, `worker` and `cron` wait for it to finish successfully, so a fresh deployment has its indexes and its
-shop's row before anything serves a request.
+tenant's row before anything serves a request.
 
 ## Do it
 

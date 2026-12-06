@@ -1,7 +1,7 @@
 /**
  * @module
  * The staff idle timeout: a session whose holder has not made a real request for too long ends,
- * for staff and admins only. A shopper's session is never idled out (NIST AAL1 "MAY"; Shopify and
+ * for staff and admins only. A customer's session is never idled out (NIST AAL1 "MAY"; Shopify and
  * Amazon do not either). Enforced here, by the backend, because a client timer is only a courtesy.
  *
  * @see docs/understand/sessions.md#the-staff-idle-timeout

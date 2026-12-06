@@ -25,7 +25,7 @@ import '@tests/contract';
 import type { Response } from 'supertest';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs } from '@tests/http';
-import { roleReaching } from '@tests/shopper-routes';
+import { roleReaching } from '@tests/customer-routes';
 import { PLAIN_PASSWORD } from '@modules/users/tests/factories';
 import { ZodType } from 'zod';
 import { validPayload, invalidPayloads } from '@tests/contract-data';

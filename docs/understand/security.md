@@ -169,18 +169,7 @@ Redis and failover wrappers are plain objects, so `rateLimitStore` stamps `<name
 Without it, two budgets keyed alike on one request were reported as one hit counted twice, though each counted once
 in its own namespace.
 
-**A third budget, the same shape as neither.** The contact budgets (`contactLimiters`: `submissionLimiter` per address, plus a per-email and a per-address-block budget) guard `tasks`'s
-`POST /tasks` — a public write that causes an outbound email (signup and reset also do, under their own budgets; this one reaches the operator) — and it inverts the rule
-above: `skipSuccessfulRequests` is deliberately **off**. A credential attempt is abusive when it
-FAILS (a wrong guess); a contact-form submission is abusive when it SUCCEEDS (a bot posts a
-well-formed body, gets a `202`, and an operator gets an email). Mounting `credentialLimiters` on
-`POST /tasks` would therefore change nothing at all — it would count zero of the requests that matter.
-`submissionLimiter` spends its budget on every request, success or failure, keyed on the caller's
-address like the global limiter, at a much smaller default (`NODE_SUBMISSION_RATE_LIMIT_MAX=5`) —
-a person files a contact request once. The other two are `NODE_SUBMISSION_RATE_LIMIT_EMAIL_MAX` (5) and
-`NODE_SUBMISSION_RATE_LIMIT_BLOCK_MAX` (20).
-
-**A fourth budget, same shape as the third.** `uploadLimiter` guards every route that accepts an
+**A third budget.** `uploadLimiter` guards every route that accepts an
 image (`upload.single('imageUpload')`, across `users`, `account` and `notes`). The cost here
 isn't a spam email, it's CPU: each upload feeds the `worker.image.digest` pipeline —
 decode/strip-metadata/resize/re-encode via `sharp` — which runs inline when no broker is

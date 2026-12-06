@@ -15,7 +15,7 @@ Make the first admin, publish a disclosure contact and wire the first integratio
 
 ### 1 · The first admin {#the-first-admin}
 
-`setup` gives the database its shop and its preset roles, but nobody starts with a role above
+`setup` gives the database its tenant and its preset roles, but nobody starts with a role above
 `customer` — the first signup racing to become admin is a known vulnerability pattern, so nothing
 does that automatically. Sign up through the app once, then the technician gives that account its
 role by writing the membership into the database by hand. There is no command for it, the first

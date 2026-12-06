@@ -1,6 +1,6 @@
 /**
  * @module
- * The one-shop invariant `Caller`'s discriminated union exists to prove: a stranger, the system
+ * The one-tenant invariant `Caller`'s discriminated union exists to prove: a stranger, the system
  * actor, and any tenant-scope caller all carry the fixed `DEPLOYMENT_TENANT_ID`, never `null` — `null` is
  * platform scope, and only there.
  */
@@ -9,7 +9,7 @@ import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { asOperator, asRole, TEST_TENANT_ID } from '../../support/callers';
 
 describe('anonymousCaller', () => {
-    it('browses the one shop, in tenant scope', () => {
+    it('browses the one site, in tenant scope', () => {
         const stranger = anonymousCaller();
 
         expect(stranger.scope).toBe('tenant');
@@ -18,7 +18,7 @@ describe('anonymousCaller', () => {
 });
 
 describe('SYSTEM_ACTOR', () => {
-    it('carries the one shop rather than no shop', () => {
+    it('carries the one tenant rather than no tenant', () => {
         expect(SYSTEM_ACTOR.tenantId).toBe(DEPLOYMENT_TENANT_ID);
     });
 });
@@ -31,7 +31,7 @@ describe('callerInScope', () => {
         expect(caller.tenantId).toBe(TEST_TENANT_ID);
     });
 
-    it('gives a platform-scope caller no tenant id, even for a caller who also holds a shop role', () => {
+    it('gives a platform-scope caller no tenant id, even for a caller who also holds a site role', () => {
         const caller = callerInScope(asOperator(), 'platform');
 
         expect(caller.scope).toBe('platform');

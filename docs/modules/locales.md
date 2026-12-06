@@ -9,7 +9,7 @@ Language discovery and the API's own message dictionary.
 
 ::: tip At a glance
 **Owns** — which languages this deployment speaks, and the runtime overrides layered over the bundled copy.
-**Depends on** — nothing. No sibling imports it: a reader of the served-language list uses `@infrastructure/i18n`, which this module's writes refresh.
+**Depends on** — nothing. No sibling imports it: [`sitemap`](./sitemap.md) reads the served-language list in `@infrastructure/i18n`, which this module's writes refresh.
 **Breaks if you change** — the `app` field. It decides which of two dictionaries a row patches.
 :::
 
@@ -98,18 +98,19 @@ response still resolves its copy from the files.
 (`200`) and stored, never served: Shopify, WPML and Polylang let an editor translate before
 publishing, and none refuses the write. A tag this deployment has no language for is a `422`.
 
-| Path                                                                                                                          | A switched-off language                                                                                                                                                                                                                                                                                                                                                                                       |
-| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An entity's translated text on a read                                                                                         | Not served: the product's own (default-language) text answers. Only the languages that are on are read (except to staff [previewing it](#previewing-a-draft))                                                                                                                                                                                                                                                 |
-| Free-text search                                                                                                              | Not searched: a draft word finds nothing (except to staff previewing it)                                                                                                                                                                                                                                                                                                                                      |
-| The names copied into a message that outlives its product (an inbox row, the stream, the data export, the back-in-stock mail) | Not copied: a customer can never read a draft title back from a message                                                                                                                                                                                                                                                                                                                                       |
-| A note's titles in its owner's data export                                                                                    | Not in it: only the served languages are read, through the port, which filters again. Never who translated                                                                                                                                                                                                                                                                                                    |
-| A row whose language no longer exists (a write racing a delete)                                                               | Served by nothing, for the same reason: the read is an allow-list of live languages                                                                                                                                                                                                                                                                                                                           |
-| `translations` on `GET /products/{id}`, for a holder of `read:Translation`                                                    | Lists every row but the default's, drafts included                                                                                                                                                                                                                                                                                                                                                            |
-| `GET /locales/{locale}/messages` and the dictionary                                                                           | `404` to everyone but staff holding `display:Locale`                                                                                                                                                                                                                                                                                                                                                          |
-| The manifest, `GET /locales`                                                                                                  | Listed `active: false`, a language with a deployed file (`shared/locales/it.json`) included: the frontend bundles that file, and the flag is how it learns to stop offering it. A registered language is absent for a visitor. Staff holding `display:Locale` see every row                                                                                                                                   |
-| The API itself: negotiation, the dictionary, mail, order snapshots                                                            | Never picks it. `Accept-Language` for it gets the default language, `GET /locales/{locale}/dictionary` answers `404`, mail to a buyer who saved it goes out in the default language, and a snapshot freezes the default language's text. The list the pick is made from is refreshed in the worker that took the write at once, and in the others within one refresh interval (except a staff preview, below) |
-| Cached product responses                                                                                                      | Cleared when the flag changes and when the language is deleted, since both change what is served and no entity was written                                                                                                                                                                                                                                                                                    |
+| Path                                                                               | A switched-off language                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An entity's translated text on a read                                              | Not served: the product's own (default-language) text answers. Only the languages that are on are read (except to staff [previewing it](#previewing-a-draft))                                                                                                                                                                                                                                                 |
+| Free-text search                                                                   | Not searched: a draft word finds nothing (except to staff previewing it)                                                                                                                                                                                                                                                                                                                                      |
+| The names copied into a message that outlives its entity (a mail, the data export) | Not copied: a customer can never read a draft title back from a message                                                                                                                                                                                                                                                                                                                                       |
+| A note's titles in its owner's data export                                         | Not in it: only the served languages are read, through the port, which filters again. Never who translated                                                                                                                                                                                                                                                                                                    |
+| A row whose language no longer exists (a write racing a delete)                    | Served by nothing, for the same reason: the read is an allow-list of live languages                                                                                                                                                                                                                                                                                                                           |
+| `translations` on `GET /notes/{id}`, for a holder of `read:Translation`            | Lists every row but the default's, drafts included                                                                                                                                                                                                                                                                                                                                                            |
+| `GET /locales/{locale}/messages` and the dictionary                                | `404` to everyone but staff holding `display:Locale`                                                                                                                                                                                                                                                                                                                                                          |
+| The manifest, `GET /locales`                                                       | Listed `active: false`, a language with a deployed file (`shared/locales/it.json`) included: the frontend bundles that file, and the flag is how it learns to stop offering it. A registered language is absent for a visitor. Staff holding `display:Locale` see every row                                                                                                                                   |
+| The sitemap                                                                        | Lists the active languages only: the switched-off one has no page and no `hreflang`                                                                                                                                                                                                                                                                                                                           |
+| The API itself: negotiation, the dictionary, mail, order snapshots                 | Never picks it. `Accept-Language` for it gets the default language, `GET /locales/{locale}/dictionary` answers `404`, mail to a buyer who saved it goes out in the default language, and a snapshot freezes the default language's text. The list the pick is made from is refreshed in the worker that took the write at once, and in the others within one refresh interval (except a staff preview, below) |
+| Cached product responses                                                           | Cleared when the flag changes and when the language is deleted, since both change what is served and no entity was written                                                                                                                                                                                                                                                                                    |
 
 Staff holding `display:Locale` see a draft whole: the manifest row and the dictionary (the
 interface), and, by choosing it in the switcher, its translated text on the reads that translate
@@ -134,7 +135,7 @@ its flags are `false` for everyone.
 ### Previewing a draft
 
 A caller holding `display:Locale` whose FIRST `Accept-Language` choice is a draft is answered in it
-by `GET /products`, `POST /products/search`, `GET /products/{id}` and the note reads. The
+by the note reads. The
 sign-in is the preview token: no new parameter, no new header.
 
 |               |                                                                                                                                       |
@@ -213,7 +214,7 @@ every response still resolves its copy from the files.
 
 ## The translations collection
 
-A third axis, unrelated to the two tiers above: not the shop's own UI copy, but content an editor
+A third axis, unrelated to the two tiers above: not the app's own UI copy, but content an editor
 or anyone holding `update:Translation` writes — a product's `title`, its `description`. This
 module owns that collection
 too, though nothing about it is a tier — see
@@ -255,15 +256,14 @@ else about that entity. PUT replaces the whole set (a stored locale the body doe
 deleted; the default language is never one of them), PATCH merges — the same replace/merge split
 `/locales/{locale}/apps/{app}/entries` already uses for its own bulk import (body
 `{ entries: { <key>: text } }`; under PATCH a `null` deletes its key, and a `null` for a key that is not stored does
-nothing; an empty PATCH map changes nothing and answers 200). A product also has its own write
-surface, `POST /products` / `PUT`/`PATCH /products/{id}`,
-which writes the SAME rows but alongside the default-language text, price, stock flags and the
-image, in one request.
+nothing; an empty PATCH map changes nothing and answers 200). A note's own write
+surface, `POST /notes` / `PUT`/`PATCH /notes/{id}`, writes the default-language title only: the
+other languages go through this door.
 
 The read answers the entity's `source` (`{ fields, digest }`, the default-language text) beside
 `translations`, and each row carries `outdated`: true when its `sourceDigest` differs from
 `source.digest`. That is Shopify's `Translation.outdated`. The door holds no digest of its own to
-check a write against: the entity's version (`ETag`) is the one fence, and a price edit therefore
+check a write against: the entity's version (`ETag`) is the one fence, and a title edit therefore
 refuses a stale translation save with a 412 (rare, and accepted: the tag is shared on purpose).
 The generic door applies the entity's own `fieldRules` (its write contract's rules for one locale's
 fields), and stores the parsed value, so it cannot land what the entity's own door would refuse.
@@ -320,7 +320,7 @@ writes `translations` needs every locale in that write to already exist as a reg
 
 ## Removing it
 
-Deleting this module does not break the shop — it becomes monolingual. `@kernel/translation`
+Deleting this module does not break the app — it becomes monolingual. `@kernel/translation`
 ships its own fallback: an empty `translations` batch plans nothing, and one naming any locale —
 the default language included — is a 422. Admin overrides, other languages and `/locales*` are
 simply absent. A product's own row still carries its `title`/`description`, since the read path

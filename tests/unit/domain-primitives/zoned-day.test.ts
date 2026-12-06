@@ -1,5 +1,5 @@
 /**
- * `zonedStartOfDay` — the day edge of the shop's wall clock. The subject is the boundary: the same
+ * `zonedStartOfDay` — the day edge of the site's wall clock. The subject is the boundary: the same
  * instant is two different days in two zones, and a day of 23 or 25 hours (DST) must not move the
  * edge.
  */

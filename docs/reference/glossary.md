@@ -51,7 +51,7 @@ idea has the rest.
 
 | Term           | What it means here                                                                                                                                                                              |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Tenant**     | The shop (or the platform) a role is held in. A membership is always one person, one tenant, one role.                                                                                          |
+| **Tenant**     | The organisation (or the platform) a role is held in. A membership is always one person, one tenant, one role.                                                                                  |
 | **Membership** | The stored ASSIGNMENT of a role to a user in a tenant. A role's own permissions are never stored — they live in `shared/rules/authorization-roles.yaml`, assembled from each module's own file. |
 | **Audience**   | `guest`, `unverified` or `customer`: what a request is before any staff role is added, computed from the session and `verifiedAt`, never stored or granted.                                     |
 

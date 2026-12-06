@@ -47,7 +47,7 @@ beforeAll(() => {
 });
 
 /** The one allowed frontend origin of this file. */
-const FRONTEND = 'https://shop.example';
+const FRONTEND = 'https://app.example';
 
 beforeEach(() => {
     setEnvironment({ NODE_CORS_ORIGIN: FRONTEND, NODE_MAIL_TRANSPORT: 'outbox' });

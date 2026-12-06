@@ -84,12 +84,13 @@ and the kinds differ enormously in what they cost when the upstream moves:
 | `shared-kernel`      | both read and write the same model                                  | **highest** — every change agreed twice          | `account → users` |
 
 Anticorruption layer is deliberately absent from the list. It is the right pattern for a model you
-do not control, and every module here is a sibling in this repo. `payments` does wrap an outside
-provider that way — behind `./providers`.
+do not control, and every module here is a sibling in this repo. Where a module does wrap an
+outside system it does it that way: `account` keeps the OAuth identity providers behind
+`oauth/providers/`, so the rest of the module never sees GitHub's or Google's own shapes.
 
 A domain event is not a fifth kind — it is not an import, so it carries none of the four coupling
-costs above. A context's own event is published by that context alone: `orders` emits
-`order.status_changed`, never a sibling reporting the move on its behalf, the same way `orders` is
+costs above. A context's own event is published by that context alone: `notes` emits
+`note.published`, never a sibling reporting the move on its behalf, the same way `notes` is
 the only writer of the status itself (see [Tactical DDD](./tactical-ddd.md#who-writes-the-status)).
 The dotted arrows in each module's own graph (`<!-- module-graph:… -->`) are this fact, drawn — the
 return path an import graph alone cannot show.
@@ -195,12 +196,12 @@ on the module.
 
 ## What this does not give you
 
-Everything above is about **boundaries and vocabulary**. None of it makes an invalid `Order`
+Everything above is about **boundaries and vocabulary**. None of it makes an invalid `Note`
 unconstructable, and none of it gives a repository a domain object to return. Those are tactical
 patterns and they are genuinely absent.
 
 Two exceptions, both taken because the rule was written down in several places and would
-otherwise stop agreeing with itself: `Money` and the order lifecycle table. Neither needs an aggregate, and
+otherwise stop agreeing with itself: `Money` and the note lifecycle table. Neither needs an aggregate, and
 neither is a step toward one — [Tactical DDD](./tactical-ddd.md) has both.
 
 See [Domain layer](./domain-layer.md) for the `domain/` folder as it stands, and what going

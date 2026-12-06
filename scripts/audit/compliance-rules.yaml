@@ -30,7 +30,7 @@ rules:
       evidence:
           backend:
               - src/app/config-routes.ts (`operator`, `termsVersion` on `GET /config`)
-              - shared/rules/frontend-links.yaml `staticPages`
+              - shared/rules/frontend-links.yaml `staticPages` and src/modules/sitemap/config.ts
               - .env-example `NODE_LEGAL_*`
           frontend:
               - routes `terms` (src/modules/account/routes.ts), `privacy` (cookie section `#cookies`, `BrowserStorageTable`) and `legal` (src/modules/site/routes.ts)
@@ -42,7 +42,7 @@ rules:
           - e-Commerce Directive 2000/31 Art. 5(1) (legal notice)
       notes: >
           The pages are frontend routes. This backend's half is the operator identity and
-          `termsVersion` on `GET /config`. A shipped
+          `termsVersion` on `GET /config`, and the page paths in the sitemap. A shipped
           `<LegalPlaceholder>` (a visible "text missing" warning and Lorem Ipsum) is the designed
           default. Writing the text is the operator's go-live step (frontend INSTALL.md). It goes
           in the view template, with a `NODE_TERMS_VERSION` bump in the same deploy. The
@@ -450,8 +450,7 @@ rules:
           Safeguards present: the buyer is told when a hold is placed, why, until when and what still
           works (mail and an in-app notice on the cart and on the profile); a contact route reaches
           staff who can lift it (POST /purchase-holds/{userId}/lift, which also restarts the count);
-          the processing basis and a legitimate-interest assessment are written down
-          (docs/understand/data-retention-holds.md); the pause is capped at 7 days and flags the account so a
+          the processing basis and a legitimate-interest assessment are written down; the pause is capped at 7 days and flags the account so a
           person reviews it (the held-accounts list, filter review). Verdict: SATISFIED when the
           Art. 22(3) safeguards hold. The house applies them as a precaution while the Art. 22(1)
           scope is open, so the verdict judges the safeguards, not the prohibition. The mail alone
@@ -460,8 +459,7 @@ rules:
           Every run's evidence cell adds this line as written: "Art. 22(1) scope open (WP251 p.21:
           the effect must be comparable to a legal effect). If the pause is significant it is
           prohibited (C-634/21 ¶52) and no Art. 22(2) exception fits, so the fix is a person before
-          the pause. That is the operator's product choice
-          (docs/understand/data-retention-holds.md#the-purchase-hold)." Re-judge the scope question, and report
+          the pause. That is the operator's product choice." Re-judge the scope question, and report
           VIOLATION if it is then judged significant, when the hold loses its 7-day cap, stops ending
           by itself, stops flagging the account for review, or blocks an order already placed
           (cancelling a contract is a legal effect, WP251 p.21).

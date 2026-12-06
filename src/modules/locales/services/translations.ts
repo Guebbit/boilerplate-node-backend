@@ -202,8 +202,7 @@ const withCanonicalKeys = <TValue>(payload: Record<string, TValue>): Record<stri
  * against the `locales` collection, the registry's declared fields, and the default-language
  * refusal: the pre-flight half of a write, with no entity id at all. Every check here is about the
  * LOCALE and the FIELD NAMES, never about a specific row, so this runs the same whether the entity
- * already exists or is still being created in the same request (`productService.create`'s
- * `POST /products`, notably).
+ * already exists or is still being created in the same request.
  *
  * Returns the resolved `target` alongside the plan, so a caller that needs it afterwards — its
  * cache tag, its collection — looks it up here once rather than repeating the same

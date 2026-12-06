@@ -49,12 +49,12 @@ describe('erasing an account removes the jobs held for it', () => {
     it('finds the address in replyTo and in the template data, not only in to', async () => {
         const user = await createUser({ email: 'victim@example.com' });
         await holdJob('worker.email.send', {
-            request: { to: 'support@shop.test', replyTo: 'victim@example.com' },
+            request: { to: 'support@app.test', replyTo: 'victim@example.com' },
             templateName: 'contact',
             data: {}
         });
         await holdJob('worker.email.send', {
-            request: { to: 'support@shop.test' },
+            request: { to: 'support@app.test' },
             templateName: 'notice',
             data: { body: 'Write back to <victim@example.com>.' }
         });
@@ -133,7 +133,7 @@ describe('erasing an account removes the jobs held for it', () => {
     ])('finds the address in free text after %s', async (_name, body) => {
         const user = await createUser({ email: 'victim@example.com' });
         await holdJob('worker.email.send', {
-            request: { to: 'support@shop.test' },
+            request: { to: 'support@app.test' },
             templateName: 'contact',
             data: { body }
         });

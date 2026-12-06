@@ -54,7 +54,7 @@ afterAll(() => {
 /** The served-language title the owner's file carries. */
 const ITALIAN_TITLE = 'Tazza blu';
 
-/** The title of a language the shop has switched off: it is in no export. */
+/** The title of a language the deployment has switched off: it is in no export. */
 const FRENCH_TITLE = 'Tasse secrète';
 
 /** The title of a note that is not the subject's: it is in no export. */

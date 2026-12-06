@@ -127,10 +127,10 @@ describe('GET /webhooks/subscriptions/:id', () => {
         expect(malformed.status).toBe(404);
     });
 
-    it('404s another shop’s subscription as it would an unknown one', async () => {
+    it('404s another tenant’s subscription as it would an unknown one', async () => {
         const { bearer } = await authenticateAsRole('admin');
         const foreign = await webhookSubscriptionRepository.create({
-            tenant: 'another-shop',
+            tenant: 'another-tenant',
             url: 'https://example.test/elsewhere',
             eventTypes: ['user.updated'],
             secrets: [{ id: 's', ciphertext: 'c', createdAt: new Date() }]
@@ -635,7 +635,7 @@ const fileDelivery = (tenant: string, subscriptionId: string) =>
     });
 
 describe('GET /webhooks/deliveries/:id', () => {
-    it('reads one delivery of the caller’s shop, with its replay action', async () => {
+    it('reads one delivery of the caller’s tenant, with its replay action', async () => {
         const { bearer } = await authenticateAsRole('admin');
         const id = await createSubscription(bearer);
         const { tenant } = (await webhookSubscriptionRepository.findById(id))!;
@@ -654,10 +654,10 @@ describe('GET /webhooks/deliveries/:id', () => {
         });
     });
 
-    it('answers 404 for another shop’s delivery, an unknown id and a malformed one', async () => {
+    it('answers 404 for another tenant’s delivery, an unknown id and a malformed one', async () => {
         const { bearer } = await authenticateAsRole('admin');
         const id = await createSubscription(bearer);
-        const foreign = await fileDelivery('another-shop', id);
+        const foreign = await fileDelivery('another-tenant', id);
 
         const statuses = await Promise.all(
             [String(foreign._id), '000000000000000000000000', 'not-an-id'].map((target) =>
@@ -684,7 +684,7 @@ describe('POST /webhooks/deliveries/:id/replay', () => {
             .post('/webhooks/subscriptions')
             .set('Authorization', bearer)
             .send(subscriptionBody());
-        // Filed under the subscription's own tenant — replay only sees the caller's shop.
+        // Filed under the subscription's own tenant — replay only sees the caller's tenant.
         const subscription = await webhookSubscriptionRepository.findById(
             created.body.id as string
         );

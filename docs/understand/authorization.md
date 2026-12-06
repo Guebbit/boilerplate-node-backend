@@ -80,7 +80,7 @@ flowchart LR
 ```
 
 So a staff role lists only the staff sets it adds, and the audience roles in
-`shared/rules/authorization-roles.yaml` hold every own-rows rule of the shop. A rule an account holds
+`shared/rules/authorization-roles.yaml` hold every own-rows rule of the deployment. A rule an account holds
 twice would say one thing in two places, so `tests/unit/kernel/permissions.test.ts` refuses a staff
 role that lists an audience rule. Verifying an address is one write (`verifiedAt`), with nothing to
 promote; an operator who types an address in sets it the same way.
@@ -158,7 +158,7 @@ enforced per rule.
 - **`@modules/access`** stores the ASSIGNMENT half — tenants and memberships, never a role's own
   permissions — with the invariants as refusals: only a holder of `assign:Role` hands out a
   role, and `customer`, `unverified` and `guest` are never granted because they are computed.
-  Removing a shop's last administrator is allowed. It also answers the protection of staff
+  Removing a tenant's last administrator is allowed. It also answers the protection of staff
   accounts (`canChangeAccount`). Routeless — `account`, `api-keys`, `users` and the modules that
   write on a buyer's behalf are its consumers.
 - **`kernel/access/query.ts`** compiles the rules into the Mongo filter every scoped read spreads,
@@ -168,7 +168,7 @@ enforced per rule.
 - Route guards take an action and a subject. `delete:User` and `create:Refund` carry `stepUp: critical`, and the
   guard demands the fresh session and audits that it did.
 
-**Where the boilerplate stops short, on purpose.** It ships one shop, so most collections carry no
+**Where the boilerplate stops short, on purpose.** It ships one site, so most collections carry no
 `tenantId` column and `accessibleFilter` drops that condition — the model is tenant-aware and its
 conformance cases prove it, while these tables are not partitioned. See
 [Tenancy](./tenancy.md) for why, and what a pooled deployment would actually have to change.
@@ -189,7 +189,7 @@ and forcing one abstraction over both makes both worse.
 
 Here that is `@casl/ability`, whose rules compile straight into a Mongo query and can be shipped to
 the browser as the same rules. There it is `spatie/laravel-permission` for the storage half only —
-which roles exist and who holds them, in which shop — with the evaluation and the query fragment
+which roles exist and who holds them, in which tenant — with the evaluation and the query fragment
 hand-written over it, because a package that answers "does this name appear" cannot answer "in this
 scope, on rows matching these conditions".
 

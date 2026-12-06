@@ -151,7 +151,7 @@ into central registries would trade that for a file every domain must edit.
 A module does not have to serve HTTP. `mounts` is optional on the manifest and each entry
 carries its `basePath` and router as a pair, so a domain that owns a collection and no URL is
 a first-class entry rather than a special case. `access` is the example: it owns the tenant and
-membership collections, but nothing in the boilerplate creates a shop or grants a role over the
+membership collections, but nothing in the boilerplate creates a tenant or grants a role over the
 wire, so there is no URL of its own to mount — `account`, `api-keys` and `users` reach it only
 through its barrel. `app/routes.ts` mounts a module only when it declares both, so a router without a mount point (or
 the reverse) is skipped at runtime rather than rejected by the type.

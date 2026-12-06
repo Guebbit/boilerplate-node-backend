@@ -1,6 +1,6 @@
 /**
- * `dayInZone` — the day a shop-calendar rule groups by. The subject is the boundary: the same
- * instant is two different days in UTC and in the shop's zone.
+ * `dayInZone` — the day a calendar rule groups by. The subject is the boundary: the same
+ * instant is two different days in UTC and in the site's zone.
  */
 import { dayInZone } from '@domain-primitives/time';
 

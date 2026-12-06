@@ -99,10 +99,10 @@ destination touches one line there, not every call site.
 ## The domain event bus, and what it is not
 
 `src/kernel/events.ts` is an in-process bus, and it exists for exactly one job: letting two modules
-whose relationship is genuinely mutual talk without importing each other. Deleting a product has to
-empty it out of every cart, while the cart needs the catalogue to price a line. As imports that is a
-cycle; as an event it is `products` emitting and `cart` listening, and the dependency arrow points
-one way only.
+whose relationship is genuinely mutual talk without importing each other. Revoking an account's
+sessions has to revoke the keys that account minted, while the key module needs the account to
+re-check a credential. As imports that is a cycle; as an event it is `account` emitting
+`account.sessions_revoked` and `api-keys` listening, and the dependency arrow points one way only.
 
 It is not a signal in the table above. Nothing reads it, nothing stores it, and it never leaves the
 process — it is a call graph device, and the price it pays is the call graph itself: "find all
@@ -119,7 +119,7 @@ is what a test asserting an event's effect is graded against.
 
 - **Handlers run sequentially and awaited.** An emitter that depends on the effect having happened
   gets it: `emitDomainEvent` resolves once every handler has settled. Fire-and-forget would turn
-  an ordering guarantee into a race. (An event on the [outbox](./outbox.md), like `product.deleted`,
+  an ordering guarantee into a race. (An event on the [outbox](./outbox.md), like `user.erased`,
   is emitted by the relay after the write commits, so its emitter's response does not wait for it.)
 - **A throwing handler is logged and skipped.** It stops neither the remaining handlers nor the
   emitter: a listener must not roll back an operation that was already authorised, and the emitting

@@ -15,7 +15,7 @@ import { createListController } from '@infrastructure/surfaces/create-list-contr
 /**
  * Handles `GET /observability/audit`: a page of the platform's INCIDENT events — security
  * refusals, failed sign-ins, worker failures — filtered by actor, action, outcome, since and until, each
- * address pseudonymised. The operator reads incidents, never what a shop's customers did; that is
+ * address pseudonymised. The operator reads incidents, never what a tenant's customers did; that is
  * the admin's `GET /audit`.
  */
 export const getObservabilityAuditLogs = createListController({

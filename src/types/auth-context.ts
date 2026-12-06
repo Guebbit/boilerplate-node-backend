@@ -26,7 +26,7 @@ export interface AuthContext {
     /**
      * The role names this person holds, one per scope.
      *
-     * A person may run a shop AND operate the installation — those are different jobs with
+     * A person may run a site AND operate the installation — those are different jobs with
      * different keys, and one field could not say which. What stays true is that a REQUEST acts
      * in exactly one scope: `callerForSubject` (`kernel/permissions.ts`) picks the one the key
      * being checked belongs to, so a tenant-scope rule is never
@@ -37,7 +37,7 @@ export interface AuthContext {
      */
     roles: {
         /**
-         * The role held inside the shop, or `null` when no membership row exists — every real
+         * The role held inside the site, or `null` when no membership row exists — every real
          * signup path writes one immediately, so this is a rare, defensive case rather than the
          * common one. `permissions.ts`'s `keysInScope` treats it as "no role", never as a guess:
          * the anonymous baseline, same as a stranger gets, never less. A stranger never reaches
@@ -48,7 +48,7 @@ export interface AuthContext {
         platform: string | null;
     };
     /**
-     * The shop this person belongs to — the one shop every account belongs to, `DEPLOYMENT_TENANT_ID`.
+     * The site this person belongs to — the one site every account belongs to, `DEPLOYMENT_TENANT_ID`.
      *
      * Read from the account and never from a request parameter, which is what makes a
      * cross-tenant read impossible to express by accident rather than merely discouraged.
@@ -129,19 +129,19 @@ export interface SessionClock {
  * handed `undefined` drops its own rule rather than widening — see `resolveConditions`.
  *
  * Discriminated on `scope`: a `'tenant'` caller's `tenantId` is a proven `string`, a `'platform'`
- * caller's is proven `null` — narrowing on `scope` is what lets a module read its shop's id with
+ * caller's is proven `null` — narrowing on `scope` is what lets a module read its site's id with
  * no runtime check and no `!`.
  */
 export type Caller = TenantCaller | PlatformCaller;
 
 /**
- * A caller acting inside a shop. The arm is named so a function that only makes sense in tenant
+ * A caller acting inside a site. The arm is named so a function that only makes sense in tenant
  * scope can DEMAND it — see `TenantCallerContext` — instead of accepting the whole union and
  * narrowing it back at runtime.
  */
 export interface TenantCaller {
     scope: 'tenant';
-    /** The shop this request acts in — every tenant-scope caller has one, the compiler proves it. */
+    /** The site this request acts in — every tenant-scope caller has one, the compiler proves it. */
     tenantId: string;
     /** Who they are, when they are anyone. `null`/absent for a stranger. */
     id?: string | null;
@@ -164,7 +164,7 @@ export interface TenantCaller {
     system: boolean;
 }
 
-/** A caller acting over the installation itself, which has no shop to be scoped to. */
+/** A caller acting over the installation itself, which has no site to be scoped to. */
 export interface PlatformCaller {
     scope: 'platform';
     /** Platform scope is tenant-less by definition. */
@@ -193,7 +193,7 @@ export interface CallerContext {
      * The caller as an authorization decision sees them, in TENANT scope.
      *
      * Tenant scope because that is what an audit row and an analytics event are about: something
-     * that happened inside a shop. Platform work resolves its own caller per key, in the guard,
+     * that happened inside a site. Platform work resolves its own caller per key, in the guard,
      * and never travels on this.
      */
     caller: Caller;
@@ -246,7 +246,7 @@ export interface CallerContext {
 }
 
 /**
- * A {@link CallerContext} whose caller is proven to be acting inside a shop.
+ * A {@link CallerContext} whose caller is proven to be acting inside a site.
  *
  * Exists so a tenant-only module's services can take `context.caller.tenantId` as a `string` and
  * state that requirement in their signature, instead of each one narrowing the union back at

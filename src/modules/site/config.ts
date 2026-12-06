@@ -25,7 +25,7 @@ export const siteConfig = defineConfig({
         NODE_LEGAL_CITY: text({ required: { minLength: 1 } }),
         NODE_LEGAL_ZIP: text({ required: { minLength: 1 } }),
         NODE_LEGAL_COUNTRY: country({ required: { minLength: 1 } }),
-        // Optional for the site; the `shop` module's own check requires it (CRD Art. 6(1)(c)).
+        // Optional for the site; a module that sells to consumers may require it (CRD Art. 6(1)(c)).
         NODE_LEGAL_PHONE: text(),
         // The legal-notice address; unset means the support address (`NODE_SUPPORT_EMAIL`).
         NODE_LEGAL_EMAIL: email()

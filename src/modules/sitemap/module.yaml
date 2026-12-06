@@ -1,0 +1,4 @@
+summary: 'sitemap.xml for search engines: the home page, the static pages and the pages each module lists, once per language.'
+subdomain: generic
+tags: [tier:core]
+dependsOn: []

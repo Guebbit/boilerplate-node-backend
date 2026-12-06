@@ -78,7 +78,7 @@ not an oversight — the table below is what earns each file its place, module s
 | `permissions.ts`                | the declared keys and preset roles, read off the shared YAML the PHP twin reads                                     |
 | `ability.ts`                    | a resolved caller's rules, built once per request from what `permissions.ts` declares                               |
 | `access/query.ts`               | a caller's rules turned into the Mongo filter that enforces them, so no module writes its own                       |
-| `access/tenant.ts`              | the one shop's pinned `_id`, needed by `permissions.ts` before `@modules/access` can be imported                    |
+| `access/tenant.ts`              | the one site's pinned `_id`, needed by `permissions.ts` before `@modules/access` can be imported                    |
 | `module-config.ts`              | the boot-time gate collecting every module's — and no module's — configuration slices                               |
 | `config.ts`                     | the kernel's own variables: step-up windows and the outbox retry policy                                             |
 | `cookies.ts`                    | the session cookie's name and reader, which the auth port and the SSE-only path both consume                        |

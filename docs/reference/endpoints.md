@@ -94,6 +94,12 @@ Two reads. `GET /audit`, behind `read:AuditLog`, is the queryable trail, kept fo
 
 `antibot` on `GET /config` says which human-challenge provider is active; `GET /antibot/challenge` issues the work a self-hosted provider asks for.
 
+## Sitemap
+
+> The domain behind these routes: [`sitemap`](../modules/sitemap.md) · routes and middleware: `src/modules/sitemap/routes.ts`
+
+Public sitemap files for search engines: `GET /sitemap/index.xml`, and one `GET /sitemap/{source}-{page}.xml` per run of each source: `pages` (the static pages) and the pages a module lists (`notes`, `products`).
+
 ## Realtime
 
 Realtime is server → client only, via Server-Sent Events on `GET /observability/events` — ordinary Express routes, so all the usual middleware applies. Event names and payload shapes come from `asyncapi.yaml`; see [Observability Endpoints](./observability.md).

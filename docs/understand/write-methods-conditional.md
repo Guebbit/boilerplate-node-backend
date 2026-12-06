@@ -26,15 +26,15 @@ sequenceDiagram
     participant A as Editor A
     participant B as Editor B
     participant S as API
-    A->>S: GET /products/1
+    A->>S: GET /notes/1
     S-->>A: 200 + ETag "4.k3f9…"
-    B->>S: GET /products/1
+    B->>S: GET /notes/1
     S-->>B: 200 + ETag "4.k3f9…"
-    A->>S: PATCH /products/1<br/>If-Match: "4.k3f9…"
+    A->>S: PATCH /notes/1<br/>If-Match: "4.k3f9…"
     S-->>A: 200 + ETag "5.q81x…"
-    B->>S: PATCH /products/1<br/>If-Match: "4.k3f9…"
+    B->>S: PATCH /notes/1<br/>If-Match: "4.k3f9…"
     S-->>B: 412 PRECONDITION_FAILED — nothing written
-    B->>S: GET /products/1 (re-read, reapply, resend)
+    B->>S: GET /notes/1 (re-read, reapply, resend)
 ```
 
 ### Which resources are versioned
@@ -82,9 +82,7 @@ sequenceDiagram
 
 | Resource                        | Read that sends `ETag`                                                      | Writes that take `If-Match`                                                                              |
 | ------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| product                         | `GET /products/{id}`                                                        | `PUT`, `PATCH`, `DELETE /products/{id}`, `DELETE /products/{id}/hard`                                    |
 | user                            | `GET /users/{id}`                                                           | `PUT`, `PATCH`, `DELETE /users/{id}`, `DELETE /users/{id}/hard`                                          |
-| order                           | `GET /orders/{id}`                                                          | `PUT`, `PATCH`, `DELETE /orders/{id}`, `DELETE /orders/{id}/hard`                                        |
 | the caller's account            | `GET /account`                                                              | `PUT`, `PATCH /account`                                                                                  |
 | notes                           | `GET /notes/{id}`                                                           | `PUT`, `PATCH`, `DELETE /notes/{id}`                                                                     |
 | webhook subscription            | `GET /webhooks/subscriptions/{id}`                                          | `PUT`, `PATCH`, `DELETE /webhooks/subscriptions/{id}`                                                    |
@@ -101,8 +99,8 @@ On a versioned `DELETE`, `If-Match` is optional: without it the delete runs, wit
 nothing and answers 412 (RFC 9110 §13.1.1). Our frontend sends none, so staff deleting from its screens
 are never refused for a stale version.
 
-Not versioned: a resource with one owner or one field (an address in its book), no item read to take a
-tag from (the cart), or its own concurrency rule (cart lines, stock, a task's status doors). A `PUT` or
+Not versioned: a resource with one owner or one field, no item read to take a tag from, or its own
+concurrency rule. A `PUT` or
 `DELETE` with `If-Match` on one of those is simply not declared; the reasons are in
 [`unversioned-writes`](api-standards.md#where-we-differ-and-why).
 

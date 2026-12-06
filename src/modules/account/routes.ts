@@ -1,8 +1,8 @@
 /**
  * @module
  * Express router for the account module: auth (login, signup, refresh, logout), password reset,
- * email verification, and sessions. The address book shares this router's `/account` prefix from
- * its own module — see `@modules/addresses/routes`. Destructive and session-eviction routes
+ * email verification, and sessions. Another module may mount under the same `/account` prefix from
+ * its own routes (`audit-logs` does). Destructive and session-eviction routes
  * (`DELETE /`, `DELETE /sessions`, `DELETE /sessions/:sessionId`) and an email change on `PUT /`
  * additionally require a fresh session (`requireFreshAuth`/`requireFreshAuthWhen`).
  * Mount point: `./module.ts`.

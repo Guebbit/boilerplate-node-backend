@@ -11,7 +11,7 @@ tags:
 
 x-error-codes:
     WEBHOOK_DELIVERY_IN_PROGRESS: { status: 409, description: 'A retry of this delivery is already in flight.' }
-    WEBHOOK_SUBSCRIPTION_LIMIT_REACHED: { status: 409, description: 'This shop already holds the most webhook subscriptions it may; delete one first.' }
+    WEBHOOK_SUBSCRIPTION_LIMIT_REACHED: { status: 409, description: 'This tenant already holds the most webhook subscriptions it may; delete one first.' }
     WEBHOOK_SUBSCRIPTION_ALREADY_ENABLED: { status: 409, description: 'The subscription is already enabled.' }
     WEBHOOK_SUBSCRIPTION_ALREADY_DISABLED: { status: 409, description: 'The subscription is already disabled.' }
     WEBHOOK_EVENT_READ_REQUIRED: { status: 403, description: 'The filter names an event the caller may not read, so a stream of it cannot be handed to a receiver. Each event declares the rule that reads it (`x-read-rule` in `asyncapi.public.yaml`).' }
@@ -23,7 +23,7 @@ paths:
         x-versioned: [post]
         get:
             tags: [Webhooks]
-            summary: List this shop's webhook subscriptions
+            summary: List this tenant's webhook subscriptions
             description: |
                 Newest first unless `sort` says otherwise. Never returns a secret — the ring's
                 plaintext exists only in the response of the call that minted it (`POST` here, or
@@ -114,7 +114,7 @@ paths:
             summary: Get one webhook subscription
             description: |
                 The same shape the list rows carry (and never a secret). 404 for an id outside this
-                shop's subscriptions, whether it never existed or belongs to another shop.
+                tenant's subscriptions, whether it never existed or belongs to another tenant.
             operationId: getWebhookSubscription
             security:
                 - bearerAuth: ['read:WebhookSubscription']
@@ -389,7 +389,7 @@ paths:
         get:
             tags: [Webhooks]
             summary: Get one delivery
-            description: One row of this shop's delivery log, the same shape the list gives it, with `actions.replay`. Another shop's delivery, an unknown id and a malformed one are the same 404.
+            description: One row of this tenant's delivery log, the same shape the list gives it, with `actions.replay`. Another tenant's delivery, an unknown id and a malformed one are the same 404.
             operationId: getWebhookDelivery
             security:
                 - bearerAuth: ['read:WebhookSubscription']

@@ -13,7 +13,7 @@ import { ListAuditEntriesQueryParams } from '@api/schemas.zod';
 import { auditLogService } from '../service';
 import { createListController } from '@infrastructure/surfaces/create-list-controller';
 
-/** Handles `GET /audit`: a page of this shop's own action history, filtered and paged. */
+/** Handles `GET /audit`: a page of this tenant's own action history, filtered and paged. */
 export const getAudit = createListController({
     entity: 'auditEntries',
     /**

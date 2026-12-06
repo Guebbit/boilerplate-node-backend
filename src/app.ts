@@ -93,7 +93,7 @@ export interface AppExtension {
     install?: (app: Express) => void;
     /**
      * A step that runs after {@link AppInstance.boot} and before the socket opens — the demo's
-     * first scenario build, so a readiness probe never sees an unfurnished shop.
+     * first scenario build, so a readiness probe never sees an unfurnished app.
      */
     afterBoot?: () => Promise<void>;
 }

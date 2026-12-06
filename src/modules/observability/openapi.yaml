@@ -140,8 +140,8 @@ paths:
                 Returns the most recent INCIDENT events, newest first, from the persisted audit trail:
                 security refusals (`security.*`), failed sign-ins, a failed second factor or OAuth
                 sign-in, a replayed refresh token, and a webhook subscription
-                disabled for failing. Never what a shop's customers did (orders, payments, accounts,
-                successful sign-ins): that is a shop admin's `GET /audit`.
+                disabled for failing. Never what a tenant's customers did (orders, payments, accounts,
+                successful sign-ins): that is a tenant admin's `GET /audit`.
                 Every `ip` is a keyed digest (`hmac:` and 12 hex characters), comparable across rows
                 but not readable.
                 Entries are retained for a deployment-configured period (180 days by default) and expire after.

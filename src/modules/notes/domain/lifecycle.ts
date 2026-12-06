@@ -19,7 +19,7 @@ import type { LifecycleEvent } from '@domain-primitives/lifecycle';
 export type NoteEvent = 'publish' | 'archive' | 'unarchive';
 
 /**
- * The lifecycle, keyed by event as `orders` keys its own: each is a door,
+ * The lifecycle, keyed by event: each is a door,
  * `POST /notes/{id}/<event>`. A published note is withdrawn by archiving it, never by
  * pretending it was never published, so only an archived one goes back to draft.
  */

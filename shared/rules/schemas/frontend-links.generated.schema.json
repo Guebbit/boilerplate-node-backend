@@ -4,61 +4,23 @@
   "properties": {
     "links": {
       "type": "object",
-      "properties": {
-        "verify": {
-          "type": "string",
-          "minLength": 1
-        },
-        "reset": {
-          "type": "string",
-          "minLength": 1
-        },
-        "setup": {
-          "type": "string",
-          "minLength": 1
-        },
-        "restore": {
-          "type": "string",
-          "minLength": 1
-        },
-        "emailChange": {
-          "type": "string",
-          "minLength": 1
-        },
-        "emailUndo": {
-          "type": "string",
-          "minLength": 1
-        },
-        "export": {
-          "type": "string",
-          "minLength": 1
-        },
-        "privacy": {
-          "type": "string",
-          "minLength": 1
-        },
-        "terms": {
-          "type": "string",
-          "minLength": 1
-        }
+      "propertyNames": {
+        "type": "string"
       },
-      "required": [
-        "verify",
-        "reset",
-        "setup",
-        "restore",
-        "emailChange",
-        "emailUndo",
-        "export",
-        "privacy",
-        "terms"
-      ],
-      "additionalProperties": false
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "staffPages": {
       "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "staticPages": {
       "type": "array",

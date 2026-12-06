@@ -1,7 +1,7 @@
 /**
  * @module
  * The user directory's slice of the demo dataset: `root` is the owner every admin-only route
- * needs a caller for, and the `customer` account is the shopper every scoping rule needs someone
+ * needs a caller for, and the `customer` account is the plain signed-in account every scoping rule needs someone
  * to be scoped against. Alongside them, one account per newer tenant role, the personas and the
  * staff, so each can be logged into and tried on its own rather than only read about. All are in
  * `shared/scenarios/personas.yaml`; ids and credentials come from `@scenarios/accounts`, since
@@ -145,7 +145,7 @@ const emailTwoFactor = (): Pick<
 const namedUsers = PERSONA_NAMES.map((name) => userOf(name));
 
 /**
- * The ten further customers — plain shoppers, built from `SEED_CUSTOMER_IDS` in the same order so
+ * The ten further customers — plain customers, built from `SEED_CUSTOMER_IDS` in the same order so
  * the two stay in sync by construction. Each takes its password from `makeUser`'s own default
  * rather than stating one: none of these ten is a login anybody is meant to type. Images cycle
  * through the same two-photo pool the `root`/`customer` accounts draw from, alternating by

@@ -5,7 +5,7 @@
  *
  * Orphans come from these places:
  * - a refused upload that never reached its close hook (a dropped connection)
- * - a replayed `POST /products` (the ledger answers the first product; the retry's upload stays)
+ * - a replayed create that carries an upload (the ledger answers the first; the retry's upload stays)
  * - a throwaway Mongo (`npm run demo`, e2e) that was reseeded under files on a persistent disk
  *
  * @see docs/reference/ops.md#scheduled-jobs

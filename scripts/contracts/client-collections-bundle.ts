@@ -18,7 +18,7 @@
  *      those pull in `@modules/*` code, which imports the generated `@api/` client — the same
  *      cycle `scripts/contracts/openapi-bundle.ts` had to stop importing `enabledModules` to
  *      avoid. A realistic title, price or description is out of reach here; `npm run demo` plus
- *      the API is how you see the whole shop.
+ *      the API is how you see the whole app.
  *   3. What the contract cannot describe — each module's `probes.ts`, the requests that prove the
  *      API REJECTS things. A spec declares valid calls, so no generator can derive a bogus token.
  *
@@ -94,7 +94,7 @@ const baseValues: ValueSources = {
         email: SUBJECTS.user.email,
         password: SUBJECTS.user.password,
         newPassword: SUBJECTS.user.password,
-        username: 'new-shopper',
+        username: 'new-customer',
         userId: SUBJECTS.user.id,
         admin: false,
         active: true,
@@ -115,7 +115,7 @@ const baseValues: ValueSources = {
             password: SUBJECTS.admin.password
         },
         'POST /account/signup': {
-            username: 'new-shopper',
+            username: 'new-customer',
             email: SUBJECTS.user.email,
             password: SUBJECTS.user.password
         }

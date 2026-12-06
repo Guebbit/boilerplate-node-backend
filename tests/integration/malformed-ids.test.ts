@@ -22,7 +22,7 @@ import { setupTestDb } from '@tests/setup-test-db';
 import { listOperations, readSpec, type Operation, type SchemaNode } from '@tests/spec-walk';
 import { bodyArbitraryFor } from '@tests/spec-arbitraries';
 import { seedWorld, buildUrl, requiredHeadersOf, OBJECT_ID, type World } from '@tests/spec-world';
-import { roleReaching } from '@tests/shopper-routes';
+import { roleReaching } from '@tests/customer-routes';
 import {
     fieldName,
     idBodyFields,

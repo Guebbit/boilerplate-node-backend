@@ -12,7 +12,7 @@ import type { UserDocument } from '../model';
 /**
  * Keeps only the accounts the reaper may take offline: people who hold no staff role. An employee's
  * account ends when the employment does, decided by a person — never by a quiet month — and the
- * shop's only administrator is exactly who a long holiday would otherwise erase.
+ * tenant's only administrator is exactly who a long holiday would otherwise erase.
  *
  * @param accounts - the reaper's candidates for one stage
  */

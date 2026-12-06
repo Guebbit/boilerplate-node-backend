@@ -13,7 +13,7 @@ import { webhooksService } from '../services';
 
 /**
  * GET /webhooks/deliveries/:id
- * One delivery of this tenant's log. A miss, a malformed id and another shop's delivery all answer 404.
+ * One delivery of this tenant's log. A miss, a malformed id and another tenant's delivery all answer 404.
  */
 export const getWebhookDelivery = (request: Request<{ id: string }>, response: Response) => {
     const id = requireId(request, response, { notFound: 'generic.error-item-gone' });

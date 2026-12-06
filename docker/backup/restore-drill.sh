@@ -5,7 +5,7 @@
 #   3. restore the latest files snapshot and verify every byte; when it holds the media mirror, load it
 #      into a THROWAWAY bucket and compare the two
 #   4. `restic check --read-data-subset` on the repository
-#   5. print the elapsed time: that is how long the shop is down on a bad day
+#   5. print the elapsed time: that is how long the site is down on a bad day
 # Exit 0 only when every step passed. Never touches a live database.
 # Design: docs/operate/backups.md#the-restore-drill
 # shellcheck source=common.sh

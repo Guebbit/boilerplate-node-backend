@@ -8,7 +8,7 @@
 import type { Operation } from './spec-walk';
 
 /** Enrolling a second factor on the caller's own account. */
-const SHOPPER_ROUTE_PREFIX = '/account/2fa';
+const CUSTOMER_ROUTE_PREFIX = '/account/2fa';
 
 /**
  * The seeded role that reaches an operation's controller.
@@ -17,4 +17,4 @@ const SHOPPER_ROUTE_PREFIX = '/account/2fa';
  * @returns `user` for such a route, `admin` for every other
  */
 export const roleReaching = (operation: Pick<Operation, 'path'>): 'user' | 'admin' =>
-    operation.path.startsWith(SHOPPER_ROUTE_PREFIX) ? 'user' : 'admin';
+    operation.path.startsWith(CUSTOMER_ROUTE_PREFIX) ? 'user' : 'admin';

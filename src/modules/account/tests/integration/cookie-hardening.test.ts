@@ -15,7 +15,7 @@ import { sessionRowsOf } from '../factories';
 setupTestDb();
 
 /** The one origin `NODE_CORS_ORIGIN` lists for this file. */
-const FRONTEND = 'https://shop.example';
+const FRONTEND = 'https://app.example';
 
 beforeEach(() => {
     setEnvironment({ NODE_CORS_ORIGIN: FRONTEND });

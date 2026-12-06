@@ -183,7 +183,7 @@ describe('listSessions and the account epoch', () => {
 });
 
 describe('listSessions and the staff idle timeout', () => {
-    it('hides a staff session past its idle limit, and keeps a shopper’s however old', async () => {
+    it('hides a staff session past its idle limit, and keeps a customer’s however old', async () => {
         const stale = new Date(Date.now() - 24 * 3_600_000);
         listLive.mockResolvedValue([row(new Types.ObjectId(), { lastUsedAt: stale })]);
 

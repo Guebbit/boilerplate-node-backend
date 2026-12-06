@@ -52,7 +52,7 @@ export const resolveProof = (
              */
             roles,
             /**
-             * The one shop this deployment is — a fixed constant, never anything the request
+             * The one site this deployment is — a fixed constant, never anything the request
              * could name.
              */
             tenantId: DEPLOYMENT_TENANT_ID,

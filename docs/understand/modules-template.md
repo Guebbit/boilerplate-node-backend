@@ -185,8 +185,8 @@ worker. A route that needs a session or a rate limit belongs in `mounts`, never 
 `mounts` is optional, so a domain that owns data but no URL is an ordinary
 entry rather than a special case — `access` declares none and `app/routes.ts` mounts only
 what a module lists. A mount is a pair, `{ basePath, routes }`, and a module may list several:
-`delivery` serves `/delivery` and also `POST /orders/{id}/process` at `/orders`; `payments` serves
-`/payments` and also `POST /orders/{id}/payments`:
+`audit-logs` serves `/audit` and also `GET /account/consultations` at `/account`; `users` mounts two
+routers at `/users`:
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 50}}}%%

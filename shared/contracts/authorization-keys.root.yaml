@@ -81,8 +81,8 @@ implies:
 
 # The two scopes. Never both, never derived from a flag — a caller resolves to exactly one.
 scopes:
-    tenant: Content belonging to one shop.
-    platform: Shared operational data, across shops. A rule on platform data.
+    tenant: Content belonging to one tenant.
+    platform: Shared operational data, across tenants. A rule on platform data.
 
 # Step-up — the third axis, declared on the RULE rather than on a route.
 #

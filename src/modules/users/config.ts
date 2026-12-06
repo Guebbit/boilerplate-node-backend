@@ -11,8 +11,11 @@
 
 import { defineConfig } from '@infrastructure/config/define';
 import { text, withPresence } from '@infrastructure/config/fields';
-import { frontendLink, FRONTEND_LINK_RULES } from '@infrastructure/http/frontend-link';
+import { frontendLink, linkTemplate, ownLinkRows } from '@infrastructure/http/frontend-link';
 import { PII_ENCRYPTION_KEY_FIELD } from '@infrastructure/security/config';
+
+/** The privacy link row from the shared file; a missing or misspelt row stops the boot. */
+const LINKS = ownLinkRows('links', { privacy: linkTemplate });
 
 /**
  * A phone number encrypted under the shipped placeholder is recoverable by anyone who has read
@@ -28,7 +31,7 @@ export const usersConfig = defineConfig({
             minBytes: 32,
             placeholder: 'your-pii-encryption-key-here'
         }),
-        NODE_FRONTEND_LINK_PRIVACY: text({ default: FRONTEND_LINK_RULES.links.privacy })
+        NODE_FRONTEND_LINK_PRIVACY: text({ default: LINKS.privacy })
     }
 });
 

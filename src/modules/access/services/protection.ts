@@ -20,13 +20,13 @@ import { membershipsOf, rolesOfMany } from './memberships';
 export const ROLE_PROTECTED_REASON = 'role_protected';
 
 /**
- * The reasons the shop's own rules write on a `security.forbidden` row — shop business, which the
+ * The reasons the tenant's own rules write on a `security.forbidden` row — tenant business, which the
  * platform operator's incident view leaves out.
  */
-export const SHOP_REFUSAL_REASONS: readonly string[] = [ROLE_PROTECTED_REASON];
+export const TENANT_REFUSAL_REASONS: readonly string[] = [ROLE_PROTECTED_REASON];
 
 /**
- * Does this person hold a staff role, in the shop or over the installation? Read fresh from the
+ * Does this person hold a staff role, in the site or over the installation? Read fresh from the
  * membership rows rather than from a session, because it is asked about the OWNER of an account —
  * somebody who is not making this request.
  *

@@ -36,11 +36,11 @@ describe('GET /config', () => {
     });
 
     it('publishes the support address the contact page shows', async () => {
-        setEnvironment({ NODE_SUPPORT_EMAIL: 'help@shop.example' });
+        setEnvironment({ NODE_SUPPORT_EMAIL: 'help@app.example' });
 
         const response = await api().get('/config');
 
-        expect(response.body.supportEmail).toBe('help@shop.example');
+        expect(response.body.supportEmail).toBe('help@app.example');
     });
 
     it('publishes who runs the site and the Terms version in force', async () => {

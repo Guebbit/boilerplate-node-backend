@@ -60,7 +60,7 @@ export const sessionConfig = defineConfig({
         NODE_SESSION_TIME_SHORT: int({ default: 86_400, min: 1 }),
         NODE_SESSION_TIME_MEDIUM: int({ default: 604_800, min: 1 }),
         NODE_SESSION_TIME_LONG: int({ default: 2_592_000, min: 1 }),
-        // Staff only: a shopper's session never idles out. 0 switches the timeout off.
+        // Staff only: a customer's session never idles out. 0 switches the timeout off.
         NODE_SESSION_IDLE_TIME_STAFF: int({ default: 1800, min: 0 }),
         // Staff only: the longest a session lives from sign-in, however busy. 0 switches it off.
         NODE_SESSION_LIFETIME_STAFF: int({ default: 86_400, min: 0 }),
@@ -161,7 +161,7 @@ export const getExpiryTimeMilliseconds = (remember?: RememberTier) =>
 
 /**
  * How long a staff or admin session may sit without a real request before it ends, in seconds.
- * NIST SP 800-63B AAL2 asks for at most an hour of inactivity; a shopper has no such limit.
+ * NIST SP 800-63B AAL2 asks for at most an hour of inactivity; a customer has no such limit.
  *
  * @returns seconds, `0` when the timeout is off
  */
@@ -169,7 +169,7 @@ export const getStaffIdleTimeSeconds = () => sessionConfig().NODE_SESSION_IDLE_T
 
 /**
  * The longest a staff or admin session lives from sign-in, in seconds, however busy it is. NIST SP
- * 800-63B AAL2 asks for at most 24 hours; a shopper's session keeps the 1 / 7 / 30-day tiers.
+ * 800-63B AAL2 asks for at most 24 hours; a customer's session keeps the 1 / 7 / 30-day tiers.
  *
  * @returns seconds, `0` when the cap is off
  */

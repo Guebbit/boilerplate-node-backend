@@ -17,11 +17,11 @@ restore.
 
 ## The rule: one clock per purpose
 
-| GDPR article          | Says                                                               | Here it means                    |
-| --------------------- | ------------------------------------------------------------------ | -------------------------------- |
-| Art. 5(1)(c)          | collect only what the purpose needs                                | shrink what is stored            |
-| Art. 5(1)(e)          | keep it only as long as the purpose needs it                       | every piece of data gets an end  |
-| Art. 17(3)(b) and (e) | a legal obligation or a legal claim can outlive an erasure request | invoices, returns, the order row |
+| GDPR article          | Says                                                               | Here it means                   |
+| --------------------- | ------------------------------------------------------------------ | ------------------------------- |
+| Art. 5(1)(c)          | collect only what the purpose needs                                | shrink what is stored           |
+| Art. 5(1)(e)          | keep it only as long as the purpose needs it                       | every piece of data gets an end |
+| Art. 17(3)(b) and (e) | a legal obligation or a legal claim can outlive an erasure request | the audit trail                 |
 
 - Both duties apply at once. Collecting less never removes the need for an end date.
 - Retention is judged **per piece of data**, not per account. An account can live on while one of
@@ -44,29 +44,6 @@ flowchart LR
     classDef step fill:#dbeafe,stroke:#2563eb,color:#111827;
     class Active,Archive,Gone step;
 ```
-
-## Orders after the account
-
-Once erasure or inactivity minimisation has started an order's clock, `reap:orders` scrubs the buyer
-(email, both addresses with their country, notes) when the order is past its claim window. The due date
-is derived on every run from the order's current fields, so an order delivered after the erasure follows
-its delivery.
-
-### How long a deployment must keep the records
-
-The invoice buyer clock (`NODE_INVOICE_BUYER_RETENTION_YEARS`) defaults to the longest common EU
-period, so the boilerplate is safe anywhere in the EU. A single-country shop may lower it.
-
-Full detail: [Orders after the account](./data-retention-orders.md#orders-after-the-account).
-
-## Invoices: the tax clock
-
-An invoice or credit note is the legal record of a sale, so it outlives the order, the account and
-the order's own PII clock. What it does not need forever is the buyer. Once the tax period ends,
-`reap:invoices` blanks the buyer block (name, street, city, zip, country) and keeps the numbered
-document: seller, lines, every amount, the order link, and a credit note's link to its invoice.
-
-Full detail: [Invoices: the tax clock](./data-retention-orders.md#invoices-the-tax-clock).
 
 ## Inactive accounts: minimise, don't delete
 
@@ -93,39 +70,6 @@ link mailed to that old address. When the link lapses the purpose is over, so th
 - **The undo itself** still clears it at once; the sweep only covers the case nobody undid.
 
 The states are in [Proving an address](../modules/account.md#proving-an-address).
-
-## Free text on the order timeline
-
-An order's timeline holds one free-text field, `text`: the
-reason a staff member gave for an override. Everything else on a row is an id, a code or a number.
-
-Full detail: [Free text on the order timeline](./data-retention-holds.md#free-text-on-the-order-timeline).
-
-## Free text on returns
-
-A return carries a required `reason` (`withdrawal`, `defective`, `wrong_item`, `other`) and two
-free-text fields.
-
-Full detail: [Free text on returns](./data-retention-holds.md#free-text-on-returns).
-
-## Free text on holds
-
-Staff can put a fulfillment order on hold, with a reason from a closed set and an optional **note**
-(`holdNote`, up to 1000 characters). The reason is a vocabulary; the note is a person typing about a
-person: "customer rang twice, sounded drunk", "address looks like a reseller". That is the same shape
-of risk as a return's `declineMessage`, so it gets the same treatment: an end date of its own.
-
-Full detail: [Free text on holds](./data-retention-holds.md#free-text-on-holds).
-
-## The purchase hold
-
-A hold is a protective pause on one account's checkout after repeated cancellations, or by hand. It
-stores a reason, an end date, an optional note staff wrote for the buyer, who set it and when. The
-mechanics are in the purchase hold. An automatic hold lasts
-at most 7 days, so a machine's decision stays temporary, and it also flags the account for a person
-to look at (`flaggedAt`, a timestamp and nothing else).
-
-Full detail: [The purchase hold](./data-retention-holds.md#the-purchase-hold).
 
 ## Backups and erasure
 
@@ -166,9 +110,7 @@ changed grace setting cannot move it) and `canceled`. After a restore the latest
 clears the lock (even a passed one); cancel, then ask again, stays scheduled. So the purge job never erases
 an account its owner kept, and an erasure asked for after the backup is not lost.
 
-**What a repeat erasure keeps.** The original erasure date, in the ledger row's own `at` and expiry. No other clock starts from an erasure: an order's PII scrub is driven by its delivery or payment dates (the `piiClockStartedAt` mark only says the scrub may run).
-
-**What a restore can leave behind.** A never-paid order's payment attempt can outlive its 30 days by up to one backup age: the erasure's cancel bumped its `updatedAt`, and it holds no `userId`.
+**What a repeat erasure keeps.** The original erasure date, in the ledger row's own `at` and expiry. No other clock starts from an erasure.
 
 **Why not erase from the backups themselves.** restic repositories are immutable by design (and the
 second machine is append-only on purpose): rewriting history to remove one person would remove the
@@ -182,5 +124,4 @@ a deployment with a single backup copy (the newest snapshot is the ledger's off-
 ## Read next
 
 - [Data Protection](./data-protection.md): what is processed, and on what basis.
-- [Data retention: orders and invoices](./data-retention-orders.md)
 - [Data retention: accounts](./data-retention-accounts.md)

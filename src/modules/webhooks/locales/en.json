@@ -1,6 +1,6 @@
 {
     "webhooks": {
-        "subscription-cap-reached": "This shop has reached its webhook subscription limit.",
+        "subscription-cap-reached": "This organisation has reached its webhook subscription limit.",
         "url-refused": "This URL cannot be a webhook target: it must be https, carry no credentials, and resolve only to public addresses.",
         "unknown-event-types": "These event names are not in the catalogue (GET /webhooks/events): {{names}}.",
         "ring-cannot-be-empty": "A subscription must keep at least one active secret.",

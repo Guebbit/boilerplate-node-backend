@@ -4,7 +4,7 @@ name: Outside scan
 # Run by hand after a deploy (docs/operate/first-deploy-staging.md#steps); never on a schedule.
 #
 # Targets:  the repository variable `OUTSIDE_SCAN_TARGETS`, a JSON array of base URLs, e.g.
-#           ["https://api.example.com", "https://shop.example.com"]. There is no URL input on purpose:
+#           ["https://api.example.com", "https://app.example.com"]. There is no URL input on purpose:
 #           a dispatcher cannot aim the runner at a host the operator did not list. An empty or malformed
 #           variable fails the run.
 # Per target, four checks:

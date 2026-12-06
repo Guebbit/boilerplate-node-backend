@@ -76,8 +76,7 @@ export {
 
 /**
  * Core account functions: login, signup, profile, verification, sessions and one-time tokens, the
- * previous-email sweep, OAuth. Two-factor gets its own namespace below. The address book is
- * `@modules/addresses`, a separate module entirely; data export is `./export`, deliberately not
+ * previous-email sweep, OAuth. Two-factor gets its own namespace below. Data export is `./export`, deliberately not
  * part of this object — see this file's own docblock above.
  */
 export const accountService = {

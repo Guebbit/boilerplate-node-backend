@@ -154,7 +154,7 @@ action and subject every other guard takes and verifies that cookie exactly as `
 does — signature **and** presence on the user document — so a revoked or
 logged-out token is rejected, not merely an expired one.
 
-A stream of the caller's own data (`GET /notifications/stream`) asks no rule, only a signed-in
+A stream of the caller's own data (a per-user stream) asks no rule, only a signed-in
 account, so it mounts `requireSessionViaCookie`: the same cookie check, no rule. Its 30-second
 re-check, `stillSignedInViaCookie`, ends the stream on revocation or a ban just as the rule version
 does.

@@ -43,7 +43,7 @@ Full detail: [The four tiers](./modules-tiers.md).
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 45}}}%%
 flowchart TD
-    subgraph MOD["src/modules/orders/"]
+    subgraph MOD["src/modules/notes/"]
         IDX["<b>index.ts</b><br/>the public barrel"]
         MAN["<b>module.ts</b><br/>the manifest"]
         RT["routes.ts"]

@@ -1,7 +1,7 @@
 /**
  * @module
  * Tenants and memberships — the identity-and-access domain `kernel/permissions.ts` and
- * `kernel/ability.ts` ask about. Routeless on purpose: nothing in the boilerplate creates a shop
+ * `kernel/ability.ts` ask about. Routeless on purpose: nothing in the boilerplate creates a site
  * or grants a role over the wire, so there is no URL of its own to mount — see `./model.ts` for
  * why that still makes this a module rather than kernel code.
  *
@@ -22,7 +22,7 @@ export default {
         {
             section: 'roles',
             /**
-             * Scope only — never the tenant id. This deployment ships one shop, so the id adds
+             * Scope only — never the tenant id. This deployment ships one site, so the id adds
              * nothing a subject would recognise, and `role`/`scope` alone already answer "what can
              * this account do", which is what Art. 15 asks for here.
              */

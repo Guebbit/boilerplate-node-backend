@@ -40,7 +40,7 @@ Five details carry the rule:
   A write that names no role is never prompted, and neither is a moderator deactivating a customer.
   `system` is never handed out at all.
 - **An administrator may change another administrator**, and may hand out or take away any role,
-  their own included. Locking the shop out of its last administrator is a technician's edit of the
+  their own included. Locking the tenant out of its last administrator is a technician's edit of the
   database to repair, by decision.
 
 ```mermaid

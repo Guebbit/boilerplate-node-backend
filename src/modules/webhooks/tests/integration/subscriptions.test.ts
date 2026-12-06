@@ -50,7 +50,7 @@ describe('create — the subscription cap boundary', () => {
         expect(rejected[0].status).toBe(409);
         expect(rejected[0].errors[0]).toMatchObject({
             code: 'WEBHOOK_SUBSCRIPTION_LIMIT_REACHED',
-            message: 'This shop has reached its webhook subscription limit.'
+            message: 'This organisation has reached its webhook subscription limit.'
         });
 
         // The loser's row does not linger — the rollback that closes the race actually deletes it.

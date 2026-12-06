@@ -116,7 +116,7 @@ Re-proving replaces the credential in both modes: a new token pair, or a new id,
 
 A staff or admin session that sees no real request for `NODE_SESSION_IDLE_TIME_STAFF` seconds (30
 minutes by default, `0` switches it off) ends: the next request answers `401 SESSION_IDLE`, the
-session is revoked and the refusal is audited. A shopper's session never idles out (NIST AAL1 "MAY";
+session is revoked and the refusal is audited. A customer's session never idles out (NIST AAL1 "MAY";
 Shopify and Amazon do not either); NIST AAL2 asks at most an hour of inactivity of staff, and OWASP
 asks that the server enforce it, so a client timer is only a courtesy.
 
@@ -149,7 +149,7 @@ timestamp with the browser's:
   stamp is written at most once a minute, so "now" is used only when this request writes it; any
   other request reports from the saved one, and the answer never promises time the server will not grant.
 - `lifetimeRemainingSeconds`: the time to the staff cap below, from the family's start. Activity
-  cannot extend it. Absent for a shopper and when the cap is off.
+  cannot extend it. Absent for a customer and when the cap is off.
 - A sign-in answer reports both whole: nothing has been used yet. A refresh carries no `activity`.
 
 Both are whole seconds, rounded down. The client warns before whichever ends first.
@@ -173,7 +173,7 @@ request answers an ordinary `401`, the family is removed, and the person signs i
 | OWASP ASVS 5.0 7.1.1 / 7.3.2    | document both limits and justify a deviation from NIST                        |
 | Google Workspace                | an admin sets a fixed reauthentication of 1 to 24 hours for the Cloud console |
 
-A shopper keeps the 1, 7 and 30-day tiers: a shopper session is password-only (AAL1, 30 days at
+A customer keeps the 1, 7 and 30-day tiers: a customer session is password-only (AAL1, 30 days at
 most) and the shop's money acts already ask for a fresh login. The cap is read on every request from
 the account's stored roles, so a customer promoted mid-session is capped from the next request, and
 the session list shows the earlier end. An everyday cost of the cap is nearly zero, since the idle

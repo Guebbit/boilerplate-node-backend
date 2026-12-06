@@ -222,7 +222,7 @@ COPY --from=build /app/scripts/ops ./scripts/ops
 COPY --from=build /app/public ./public
 COPY --from=build /app/tsconfig.json ./
 
-# The quarantine and the invoice cache land here (promoted images are in the media
+# The quarantine and the stored exports land here (promoted images are in the media
 # bucket). Each must exist and belong to `node` BEFORE its volume is mounted over it
 # (compose.production.yaml mounts one on each); `public/images` stays for a deployment on the local driver.
 RUN mkdir -p public/images tmp/storage tmp/quarantine \

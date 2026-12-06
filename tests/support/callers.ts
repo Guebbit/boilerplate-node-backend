@@ -15,8 +15,8 @@
 import type { AuthContext, Caller, CallerContext, TenantCaller, TenantCallerContext } from '@types';
 import { anonymousCaller, callerInScope, isAudienceName } from '@kernel/permissions';
 
-/** The single shop every fixture belongs to. Multi-tenant behaviour is the conformance suite's. */
-export const TEST_TENANT_ID = 'shop';
+/** The single site every fixture belongs to. Multi-tenant behaviour is the conformance suite's. */
+export const TEST_TENANT_ID = 'default';
 
 /** Identity filler. Nothing authorization-facing reads any of it. */
 const identity = (id: string) => ({
@@ -31,7 +31,7 @@ const identity = (id: string) => ({
 });
 
 /**
- * Someone acting in the shop, as the named persona.
+ * Someone acting in the tenant, as the named persona.
  *
  * @param role - a staff role (`manager`, `support`, `editor`, `moderator`, `admin`, or one a module declares)
  * or an audience (`customer`, `unverified`), which holds no stored role at all. Every persona but
@@ -46,18 +46,18 @@ export const asRole = (role: string, id = 'test-user'): AuthContext => ({
     verified: role !== 'unverified'
 });
 
-/** A shopper. Reads the catalogue and their own orders, and nothing else. */
+/** A customer. Reads their own data, and nothing else. */
 export const asCustomer = (id = 'test-customer'): AuthContext => asRole('customer', id);
 
-/** Unrestricted inside the shop, and only inside it. */
+/** Unrestricted inside the tenant, and only inside it. */
 export const asAdmin = (id = 'test-admin'): AuthContext => asRole('admin', id);
 
-/** Runs the shop: catalogue, orders, locales. Reads stock without moving it. */
+/** Runs the tenant's content: notes, locales, webhooks. */
 export const asManager = (id = 'test-manager'): AuthContext => asRole('manager', id);
 
 /**
  * Operates the installation and is NOT a super-admin: holds no bare key, so it cannot read one
- * shop's orders, customers or messages. The pair to {@link asAdmin} in every scope test.
+ * tenant's orders, customers or messages. The pair to {@link asAdmin} in every scope test.
  */
 export const asOperator = (id = 'test-operator'): AuthContext => ({
     ...identity(id),
@@ -100,5 +100,5 @@ export const callerContextAs = (role: string, id?: string): TenantCallerContext 
     analyticsConsent: false
 });
 
-/** A stranger, as the evaluator sees them: the `guest` role, in the shop. */
+/** A stranger, as the evaluator sees them: the `guest` role, in the tenant. */
 export const strangerCaller = (): Caller => anonymousCaller();

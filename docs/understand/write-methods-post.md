@@ -141,13 +141,13 @@ subscriptions are the example: `GET /webhooks/subscriptions/{id}`.
 
 The item reads, and what each is scoped by:
 
-| Item read                                            | Scoped by                                            |
-| ---------------------------------------------------- | ---------------------------------------------------- |
-| `GET /webhooks/subscriptions/{id}`                   | the shop's own subscriptions                         |
-| `GET /api-keys/{id}`                                 | this shop's credentials, `read:ApiKey`               |
-| `GET /account/sessions/{sessionId}`                  | the caller's own live sessions                       |
-| `GET /locales/{locale}/apps/{app}/entries/{entryId}` | `update:Locale`, the editing screen's key            |
-| `GET /webhooks/deliveries/{id}`                      | this shop's delivery log, `read:WebhookSubscription` |
+| Item read                                            | Scoped by                                              |
+| ---------------------------------------------------- | ------------------------------------------------------ |
+| `GET /webhooks/subscriptions/{id}`                   | the tenant's own subscriptions                         |
+| `GET /api-keys/{id}`                                 | this tenant's credentials, `read:ApiKey`               |
+| `GET /account/sessions/{sessionId}`                  | the caller's own live sessions                         |
+| `GET /locales/{locale}/apps/{app}/entries/{entryId}` | `update:Locale`, the editing screen's key              |
+| `GET /webhooks/deliveries/{id}`                      | this tenant's delivery log, `read:WebhookSubscription` |
 
 A row the caller may not see, an unknown id and a malformed one are the same 404.
 

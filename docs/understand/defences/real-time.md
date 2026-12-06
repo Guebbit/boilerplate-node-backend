@@ -10,9 +10,8 @@ assumption every HTTP guard quietly relies on: **that authorization is decided o
 A socket is authorized once and then lives for hours, during which the role can change, the token
 can be revoked, and the messages keep arriving.
 
-Two surfaces here, both Server-Sent Events: `GET /observability/events`
-(`read:ObservabilitySnapshot` only) and `GET /notifications/stream` (a signed-in
-account, no rule; each frame routed to the one user it is about). SSE rather than WebSocket is itself the design
+One surface here, Server-Sent Events: `GET /observability/events`
+(`read:ObservabilitySnapshot` only). SSE rather than WebSocket is itself the design
 decision most of this page rests on.
 
 ## Why SSE, and why that closes half the family

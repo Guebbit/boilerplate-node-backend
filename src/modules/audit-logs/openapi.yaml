@@ -7,7 +7,7 @@ info:
 tags:
     - name: Audit
       x-family: Core
-      description: The shop's action history — who did what, when, to which row, platform-world rows included, since one deployment is one shop and its staff may read them. Read-only, and separate from Observability's operational audit, which is the platform operator's view.
+      description: The tenant's action history — who did what, when, to which row, platform-world rows included, since one deployment is one tenant and its staff may read them. Read-only, and separate from Observability's operational audit, which is the platform operator's view.
 
 # This module's section of the account data export (`POST /account/export`): the bundler
 # adds it to `AccountExportResponse`. Removing the module removes the section.
@@ -25,10 +25,10 @@ paths:
     /audit:
         get:
             tags: [Audit]
-            summary: The shop's own action history
+            summary: The tenant's own action history
             description: |
                 A filtered, paged read over the same trail `GET /observability/audit` serves — but
-                scoped to one shop and reached with a role a shop actually has, not a platform one.
+                scoped to one tenant and reached with a role a tenant actually has, not a platform one.
                 Newest first. `meta.totalItems` counts every entry matching the filters, not just
                 the page.
 
@@ -156,7 +156,7 @@ components:
                     {
                         type: string,
                         enum: [tenant, platform],
-                        description: 'Which world this action happened in — a shop or the installation.'
+                        description: 'Which world this action happened in — a tenant or the installation.'
                     }
                 action:
                     {

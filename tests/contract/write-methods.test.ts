@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
 import { api, authenticateAs, authenticateAsRole } from '@tests/http';
-import { roleReaching } from '@tests/shopper-routes';
+import { roleReaching } from '@tests/customer-routes';
 import { MISSING_ID } from '@tests/ids';
 import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 

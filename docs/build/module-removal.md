@@ -127,6 +127,10 @@ Deleting a module leaves residue in the shared files. Take it out yourself, then
   modules' files (a role of one module may list sets of another), and drop every case in
   `shared/cases/authorization.cases.yaml` about a subject only that module declared.
   `npm run regenerate` then rebuilds `shared/rules/authorization-roles.yaml`.
+- **The shared link rows go with the module's folder.** Its `frontend-links.yaml` holds the mail
+  links, staff pages and static pages it owns, and `npm run regenerate` rebuilds
+  `shared/rules/frontend-links.yaml` without them. A surviving module that reads one of those rows
+  (`ownLinkRows` in its config) fails at boot naming the row, so it is found by starting the app.
 - **The alert rules on the module's own metrics go**, with their `promtool` cases. A module's own
   `alerts.yaml` and `alerts.test.yaml` go with its folder; <!-- doc-paths:ignore --> clear what the root files
   still read (`docker/observability/prometheus.alert-rules*.root.yaml`), and `npm run regenerate`

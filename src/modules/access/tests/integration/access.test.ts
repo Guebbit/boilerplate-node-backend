@@ -52,10 +52,10 @@ describe('the preset roles', () => {
 });
 
 describe('membership across tenants', () => {
-    it('lets one person hold a different role in each of two shops', async () => {
+    it('lets one person hold a different role in each of two sites', async () => {
         // The requirement the boolean could not express, and the reason this collection exists.
-        const north = await accessService.ensureTenant('north', 'North Shop');
-        const south = await accessService.ensureTenant('south', 'South Shop');
+        const north = await accessService.ensureTenant('north', 'North');
+        const south = await accessService.ensureTenant('south', 'South');
 
         await seedMembership('person-1', String(north._id), 'tenant', 'admin');
         await seedMembership('person-1', String(south._id), 'tenant', 'editor');
@@ -73,10 +73,10 @@ describe('membership across tenants', () => {
     });
 
     it('holds one role per person per place, so a reassignment replaces rather than adds', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
+        const site = await accessService.ensureTenant('default', 'Default');
 
-        await seedMembership('person-1', String(shop._id), 'tenant', 'support');
-        await seedMembership('person-1', String(shop._id), 'tenant', 'manager');
+        await seedMembership('person-1', String(site._id), 'tenant', 'support');
+        await seedMembership('person-1', String(site._id), 'tenant', 'manager');
 
         const held = await accessService.membershipsOf('person-1');
 
@@ -88,10 +88,10 @@ describe('membership across tenants', () => {
         expect(held[0].role).toBe('manager');
     });
 
-    it('separates the two scopes, so one person can run a shop and operate the installation', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
+    it('separates the two scopes, so one person can run a site and operate the installation', async () => {
+        const site = await accessService.ensureTenant('default', 'Default');
 
-        await seedMembership('person-1', String(shop._id), 'tenant', 'admin');
+        await seedMembership('person-1', String(site._id), 'tenant', 'admin');
         await seedMembership('person-1', null, 'platform', 'operator');
 
         const held = await accessService.membershipsOf('person-1');
@@ -102,13 +102,13 @@ describe('membership across tenants', () => {
 
 describe('the invariants', () => {
     it('refuses a role nothing declares', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
+        const site = await accessService.ensureTenant('default', 'Default');
 
         // A member with a role nothing defines can do nothing and looks like a member who can.
         await expect(
             accessService.assignRole(
                 'person-1',
-                String(shop._id),
+                String(site._id),
                 'tenant',
                 'archivist',
                 permissionsOfRole('admin')
@@ -117,66 +117,66 @@ describe('the invariants', () => {
     });
 
     it('refuses a granter who does not hold assign:Role', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
+        const site = await accessService.ensureTenant('default', 'Default');
 
         /**
          * The single most common way these systems fail: a role editor that lets a support agent
          * hand out roles without the one permission that allows it.
          */
         await expect(
-            accessService.assignRole('person-1', String(shop._id), 'tenant', 'admin', ['read:Task'])
+            accessService.assignRole('person-1', String(site._id), 'tenant', 'admin', ['read:Task'])
         ).rejects.toThrow(/privilege-escalation/);
     });
 
     it('lets a holder of assign:Role grant an assignable tenant role', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
+        const site = await accessService.ensureTenant('default', 'Default');
         /**
          * A role's keys are a pure YAML lookup now — no membership or tenant involved in reading
          * what `admin` holds, only in who holds it.
          */
         const granter = permissionsOfRole('admin');
 
-        await accessService.assignRole('person-1', String(shop._id), 'tenant', 'manager', granter);
+        await accessService.assignRole('person-1', String(site._id), 'tenant', 'manager', granter);
 
-        expect(await accessService.rolesOf('person-1', String(shop._id))).toEqual({
+        expect(await accessService.rolesOf('person-1', String(site._id))).toEqual({
             tenant: 'manager',
             platform: null
         });
     });
 
-    it('removes even the last member who can administer a shop, leaving it with none', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
-        await seedMembership('only-owner', String(shop._id), 'tenant', 'admin');
+    it('removes even the last member who can administer a site, leaving it with none', async () => {
+        const site = await accessService.ensureTenant('default', 'Default');
+        await seedMembership('only-owner', String(site._id), 'tenant', 'admin');
 
         await accessService.revokeRole(
             'only-owner',
-            String(shop._id),
+            String(site._id),
             'tenant',
             callerContextAs('admin')
         );
 
-        expect(await accessService.rolesOf('only-owner', String(shop._id))).toEqual({
+        expect(await accessService.rolesOf('only-owner', String(site._id))).toEqual({
             tenant: null,
             platform: null
         });
     });
 
     it('refuses a revoke by a caller who does not hold assign:Role, audited as a failure', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
-        await seedMembership('target', String(shop._id), 'tenant', 'manager');
+        const site = await accessService.ensureTenant('default', 'Default');
+        await seedMembership('target', String(site._id), 'tenant', 'manager');
         const auditSpy = observePort(auditPort.emitAuditEvent);
 
         // A moderator holds many keys, but not the one permission that protects people.
         await expect(
             accessService.revokeRole(
                 'target',
-                String(shop._id),
+                String(site._id),
                 'tenant',
                 callerContextAs('moderator')
             )
         ).rejects.toThrow(AccessInvariantError);
 
-        expect(await accessService.rolesOf('target', String(shop._id))).toEqual({
+        expect(await accessService.rolesOf('target', String(site._id))).toEqual({
             tenant: 'manager',
             platform: null
         });
@@ -190,27 +190,27 @@ describe('the invariants', () => {
     });
 
     it('refuses a revoke by an anonymous caller too', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
-        await seedMembership('target', String(shop._id), 'tenant', 'manager');
+        const site = await accessService.ensureTenant('default', 'Default');
+        await seedMembership('target', String(site._id), 'tenant', 'manager');
 
         await expect(
-            accessService.revokeRole('target', String(shop._id), 'tenant', testCallerContext)
+            accessService.revokeRole('target', String(site._id), 'tenant', testCallerContext)
         ).rejects.toThrow(AccessInvariantError);
     });
 
     it('refuses a grant whose granter is an empty key set: omitting the check is not an option', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
+        const site = await accessService.ensureTenant('default', 'Default');
 
         await expect(
-            accessService.assignRole('person-1', String(shop._id), 'tenant', 'manager', [])
+            accessService.assignRole('person-1', String(site._id), 'tenant', 'manager', [])
         ).rejects.toThrow(/does not hold assign:Role/);
-        expect(await accessService.membershipIn('person-1', String(shop._id), 'tenant')).toBeNull();
+        expect(await accessService.membershipIn('person-1', String(site._id), 'tenant')).toBeNull();
     });
 
     it('surfaces a rejecting delete instead of losing it silently', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
-        await seedMembership('owner-a', String(shop._id), 'tenant', 'admin');
-        await seedMembership('owner-b', String(shop._id), 'tenant', 'admin');
+        const site = await accessService.ensureTenant('default', 'Default');
+        await seedMembership('owner-a', String(site._id), 'tenant', 'admin');
+        await seedMembership('owner-b', String(site._id), 'tenant', 'admin');
         const failure = new Error('mongo is down');
         const spy = jest.spyOn(membershipRepository, 'deleteById').mockRejectedValue(failure);
 
@@ -221,7 +221,7 @@ describe('the invariants', () => {
         await expect(
             accessService.revokeRole(
                 'owner-a',
-                String(shop._id),
+                String(site._id),
                 'tenant',
                 callerContextAs('admin')
             )
@@ -238,32 +238,32 @@ describe('the invariants', () => {
 });
 
 describe('bootstrapAccess', () => {
-    it('creates the shop, with no accounts — the presets need no seeding step', async () => {
-        const tenant = await accessService.bootstrapAccess('Shop');
+    it('creates the site, with no accounts — the presets need no seeding step', async () => {
+        const tenant = await accessService.bootstrapAccess('Default');
 
         expect(tenant.slug).toBe(DEPLOYMENT_TENANT_SLUG);
         /**
-         * Any id will do: bootstrapping the shop alone grants nobody a role, seeded or not — the
+         * Any id will do: bootstrapping the site alone grants nobody a role, seeded or not — the
          * demo's own accounts are `tests/integration/access.test.ts`'s concern, not this module's.
          */
         expect(await accessService.membershipsOf('nobody-yet')).toEqual([]);
     });
 
     it('is idempotent, and keeps the id a first insert set', async () => {
-        const first = await accessService.bootstrapAccess('Shop');
+        const first = await accessService.bootstrapAccess('Default');
         const second = await accessService.bootstrapAccess('A different name');
 
         expect(String(second._id)).toBe(String(first._id));
-        expect(second.name).toBe('Shop');
+        expect(second.name).toBe('Default');
     });
 });
 
 describe('a role lives in exactly one place, the membership row', () => {
     it('an account with no membership resolves to no role, not a guess', async () => {
         // `ensureTenant` alone, no `assignRole` — nobody has ever been placed here.
-        const shop = await accessService.ensureTenant('nomembers', 'No Members Shop');
+        const site = await accessService.ensureTenant('nomembers', 'No Members');
 
-        const roles = await accessService.rolesOf('never-granted', String(shop._id));
+        const roles = await accessService.rolesOf('never-granted', String(site._id));
 
         expect(roles.tenant).toBeNull();
         expect(roles.platform).toBeNull();
@@ -272,19 +272,19 @@ describe('a role lives in exactly one place, the membership row', () => {
     it.each(['customer', 'unverified', 'guest'])(
         'assignRole refuses %s: an audience is computed, never granted',
         async (audience) => {
-            const shop = await accessService.ensureTenant('shop', 'The Shop');
+            const site = await accessService.ensureTenant('default', 'Default');
 
             await expect(
                 accessService.assignRole(
                     'person-1',
-                    String(shop._id),
+                    String(site._id),
                     'tenant',
                     audience,
                     permissionsOfRole('admin')
                 )
             ).rejects.toThrow(AccessInvariantError);
             expect(
-                await accessService.membershipIn('person-1', String(shop._id), 'tenant')
+                await accessService.membershipIn('person-1', String(site._id), 'tenant')
             ).toBeNull();
         }
     );
@@ -292,13 +292,13 @@ describe('a role lives in exactly one place, the membership row', () => {
 
 describe('auditing a role change', () => {
     it('records a successful grant, naming the actor, the target and the role', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
+        const site = await accessService.ensureTenant('default', 'Default');
         const admin = callerContextAs('admin', 'admin-1');
         const auditSpy = observePort(auditPort.emitAuditEvent);
 
         await accessService.assignRole(
             'target-user',
-            String(shop._id),
+            String(site._id),
             'tenant',
             'manager',
             permissionsOfRole('admin'),
@@ -318,13 +318,13 @@ describe('auditing a role change', () => {
     });
 
     it('records a refused escalation as a failure, not silence', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
+        const site = await accessService.ensureTenant('default', 'Default');
         const auditSpy = observePort(auditPort.emitAuditEvent);
 
         await expect(
             accessService.assignRole(
                 'target-user',
-                String(shop._id),
+                String(site._id),
                 'tenant',
                 'admin',
                 ['read:Task'],
@@ -342,14 +342,14 @@ describe('auditing a role change', () => {
     });
 
     it('records a revoke', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
-        await seedMembership('owner-a', String(shop._id), 'tenant', 'admin');
-        await seedMembership('owner-b', String(shop._id), 'tenant', 'admin');
+        const site = await accessService.ensureTenant('default', 'Default');
+        await seedMembership('owner-a', String(site._id), 'tenant', 'admin');
+        await seedMembership('owner-b', String(site._id), 'tenant', 'admin');
         const auditSpy = observePort(auditPort.emitAuditEvent);
 
         await accessService.revokeRole(
             'owner-a',
-            String(shop._id),
+            String(site._id),
             'tenant',
             callerContextAs('admin')
         );
@@ -365,10 +365,10 @@ describe('auditing a role change', () => {
     });
 
     it('audits nothing when no caller context is given — a self-service or system caller', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
+        const site = await accessService.ensureTenant('default', 'Default');
         const auditSpy = observePort(auditPort.emitAuditEvent);
 
-        await seedMembership('target-user', String(shop._id), 'tenant', 'manager');
+        await seedMembership('target-user', String(site._id), 'tenant', 'manager');
 
         expect(auditSpy).not.toHaveBeenCalled();
     });
@@ -376,14 +376,14 @@ describe('auditing a role change', () => {
 
 describe('assignRole inside a caller transaction', () => {
     it('audits no success of its own, leaving that to the caller once it has committed', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
+        const site = await accessService.ensureTenant('default', 'Default');
         const auditSpy = observePort(auditPort.emitAuditEvent);
         const context = callerContextAs('admin');
 
         await withTransaction((session) =>
             accessService.assignRole(
                 'in-tx',
-                String(shop._id),
+                String(site._id),
                 'tenant',
                 'manager',
                 permissionsOfRole('admin'),
@@ -393,26 +393,26 @@ describe('assignRole inside a caller transaction', () => {
         );
         expect(auditSpy).not.toHaveBeenCalled();
 
-        accessService.auditRoleAssigned(context, 'in-tx', 'Manager', String(shop._id), 'tenant');
+        accessService.auditRoleAssigned(context, 'in-tx', 'Manager', String(site._id), 'tenant');
         expect(auditSpy).toHaveBeenCalledWith(
             expect.objectContaining({
                 action: accessAuditActions.ROLE_ASSIGNED,
                 outcome: 'success',
                 targetId: 'in-tx',
-                metadata: { role: 'manager', tenantId: String(shop._id), scope: 'tenant' }
+                metadata: { role: 'manager', tenantId: String(site._id), scope: 'tenant' }
             })
         );
     });
 
     it('rolls its membership back with the transaction', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
+        const site = await accessService.ensureTenant('default', 'Default');
 
         await expect(
             withTransaction((session) =>
                 accessService
                     .assignRole(
                         'rolled-back',
-                        String(shop._id),
+                        String(site._id),
                         'tenant',
                         'manager',
                         permissionsOfRole('admin'),
@@ -492,10 +492,10 @@ describe('grantRefusalAudited', () => {
 
 describe('eraseMemberships', () => {
     it('removes every membership one person holds, and nobody else’s', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
-        await seedMembership('erased', String(shop._id), 'tenant', 'admin');
+        const site = await accessService.ensureTenant('default', 'Default');
+        await seedMembership('erased', String(site._id), 'tenant', 'admin');
         await seedMembership('erased', null, 'platform', 'operator');
-        await seedMembership('bystander', String(shop._id), 'tenant', 'editor');
+        await seedMembership('bystander', String(site._id), 'tenant', 'editor');
 
         await withTransaction((session) => accessService.eraseMemberships('erased', session));
 
@@ -504,8 +504,8 @@ describe('eraseMemberships', () => {
     });
 
     it('is undone with the transaction it joined', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
-        await seedMembership('kept', String(shop._id), 'tenant', 'admin');
+        const site = await accessService.ensureTenant('default', 'Default');
+        await seedMembership('kept', String(site._id), 'tenant', 'admin');
 
         await expect(
             withTransaction((session) =>
@@ -535,13 +535,13 @@ describe('assertCanGrant', () => {
 
 describe('rolesOfMany', () => {
     it('batch-resolves the tenant role for a set of people in one query', async () => {
-        const shop = await accessService.ensureTenant('shop', 'The Shop');
-        await seedMembership('person-1', String(shop._id), 'tenant', 'manager');
-        await seedMembership('person-2', String(shop._id), 'tenant', 'editor');
+        const site = await accessService.ensureTenant('default', 'Default');
+        await seedMembership('person-1', String(site._id), 'tenant', 'manager');
+        await seedMembership('person-2', String(site._id), 'tenant', 'editor');
 
         const roles = await accessService.rolesOfMany(
             ['person-1', 'person-2', 'nobody'],
-            String(shop._id)
+            String(site._id)
         );
 
         expect(roles.get('person-1')).toBe('manager');
@@ -554,30 +554,30 @@ describe('rolesOfMany', () => {
     });
 });
 
-/** One member per role in the shop, as ids named for their role; returns the shop's id. */
+/** One member per role in the site, as ids named for their role; returns the site's id. */
 const seedTeam = async (): Promise<string> => {
-    const shop = await accessService.ensureTenant('shop', 'The Shop');
-    const shopId = String(shop._id);
-    await seedMembership('moderator-1', shopId, 'tenant', 'moderator');
-    await seedMembership('manager-1', shopId, 'tenant', 'manager');
-    await seedMembership('admin-1', shopId, 'tenant', 'admin');
-    await seedMembership('support-1', shopId, 'tenant', 'support');
-    return shopId;
+    const site = await accessService.ensureTenant('default', 'Default');
+    const siteId = String(site._id);
+    await seedMembership('moderator-1', siteId, 'tenant', 'moderator');
+    await seedMembership('manager-1', siteId, 'tenant', 'manager');
+    await seedMembership('admin-1', siteId, 'tenant', 'admin');
+    await seedMembership('support-1', siteId, 'tenant', 'support');
+    return siteId;
 };
 
 describe('membersHolding', () => {
     it('returns the roles that list the set, and the administrators who list everything', async () => {
-        const shop = await seedTeam();
+        const site = await seedTeam();
 
-        const members = await accessService.membersHolding(shop, ['UserBanning']);
+        const members = await accessService.membersHolding(site, ['UserBanning']);
 
         expect(members.toSorted()).toEqual(['admin-1', 'moderator-1']);
     });
 
     it('finds a role by any of the sets named, listed once', async () => {
-        const shop = await seedTeam();
+        const site = await seedTeam();
 
-        const members = await accessService.membersHolding(shop, [
+        const members = await accessService.membersHolding(site, [
             'UserBanning',
             'WebhookManagement'
         ]);
@@ -586,16 +586,16 @@ describe('membersHolding', () => {
     });
 
     it('means administrators only for an empty list of sets', async () => {
-        const shop = await seedTeam();
+        const site = await seedTeam();
 
-        await expect(accessService.membersHolding(shop, [])).resolves.toEqual(['admin-1']);
+        await expect(accessService.membersHolding(site, [])).resolves.toEqual(['admin-1']);
     });
 
-    it('does not reach into another shop', async () => {
-        const shop = await seedTeam();
-        await seedMembership('elsewhere-1', 'another-shop', 'tenant', 'moderator');
+    it('does not reach into another site', async () => {
+        const site = await seedTeam();
+        await seedMembership('elsewhere-1', 'another-site', 'tenant', 'moderator');
 
-        const members = await accessService.membersHolding(shop, ['UserBanning']);
+        const members = await accessService.membersHolding(site, ['UserBanning']);
 
         expect(members).not.toContain('elsewhere-1');
     });

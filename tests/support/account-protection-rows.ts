@@ -17,7 +17,7 @@ import { seedMembership } from '@modules/access/tests/factories';
 export interface Owner {
     /** The account the request is aimed at. */
     user: UserDocument;
-    /** `null` for a plain customer and for the platform-only account, which holds no shop role. */
+    /** `null` for a plain customer and for the platform-only account, which holds no tenant role. */
     role: string | null;
 }
 
@@ -96,7 +96,7 @@ export const UNOWNED_WRITES: Readonly<Record<string, string>> = {
     'users POST /:id/revoke-role': 'judged by the grant (`assign:Role`), which no one else holds'
 };
 
-/** Creates an owner holding `role` in the shop (or nothing, when `role` is `null`). */
+/** Creates an owner holding `role` in the tenant (or nothing, when `role` is `null`). */
 export const createOwner = async (
     name: string,
     role: string | null,

@@ -269,14 +269,6 @@ export default defineConfig({
                                 {
                                     text: 'Accounts',
                                     link: '/understand/data-retention-accounts'
-                                },
-                                {
-                                    text: 'Free text and holds',
-                                    link: '/understand/data-retention-holds'
-                                },
-                                {
-                                    text: 'Orders and invoices',
-                                    link: '/understand/data-retention-orders'
                                 }
                             ]
                         }

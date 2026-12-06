@@ -38,7 +38,7 @@ describe('the seeded model', () => {
         const rootMemberships = await accessService.membershipsOf(SEED_ADMIN_ID);
 
         /**
-         * Two memberships for one person, because running a shop and operating the installation
+         * Two memberships for one person, because running a tenant and operating the installation
          * are two jobs. Which one a request acts as is settled by the key it asks about — this is
          * the account everybody logs in as, so the split is exercised by the demo itself.
          */
@@ -58,7 +58,7 @@ describe('the seeded model', () => {
         ]);
 
         /**
-         * The shopper holds no role at all (a customer is computed from `verifiedAt`); each staff
+         * The customer holds no role at all (a customer is computed from `verifiedAt`); each staff
          * account holds exactly one tenant role, unlike root's two jobs above — the whole point of
          * adding them is a staff account that can be logged into on its own.
          */
@@ -67,7 +67,7 @@ describe('the seeded model', () => {
         expect(moderator?.role).toBe('moderator');
     });
 
-    it('gives each staff account its one shop role, and the operator no shop at all', async () => {
+    it('gives each staff account its one site role, and the operator no site at all', async () => {
         await seedAccessModel();
 
         const shopRoles = await Promise.all(
@@ -77,7 +77,7 @@ describe('the seeded model', () => {
         );
         expect(shopRoles.map((one) => one?.role)).toEqual(['manager', 'support']);
 
-        // A pure platform operator holds no shop's keys — that is what separates it from the admin.
+        // A pure platform operator holds no tenant's keys — that is what separates it from the admin.
         const operatorMemberships = await accessService.membershipsOf(SEED_OPERATOR_ID);
         expect(operatorMemberships.map((one) => ({ scope: one.scope, role: one.role }))).toEqual([
             { scope: 'platform', role: 'operator' }

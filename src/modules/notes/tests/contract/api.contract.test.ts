@@ -97,7 +97,7 @@ describe('POST /notes', () => {
     });
 
     it.each(['user', 'unverified'] as const)(
-        'refuses a shopper (%s) with 403: authoring is staff-only',
+        'refuses a customer (%s) with 403: authoring is staff-only',
         async (persona) => {
             const { bearer } =
                 persona === 'user'

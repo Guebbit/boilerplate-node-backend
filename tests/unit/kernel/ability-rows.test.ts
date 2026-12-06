@@ -27,12 +27,12 @@ describe('permitsOnRows', () => {
     });
 
     it('answers no for a caller with no rule for the subject', () => {
-        const permits = permitsOnRows(callerAs('customer', 'shopper'), 'Note', [
+        const permits = permitsOnRows(callerAs('customer', 'someone'), 'Note', [
             'update',
             'delete'
         ]);
 
-        expect(permits(rowOf('shopper'))).toEqual({ update: false, delete: false });
+        expect(permits(rowOf('someone'))).toEqual({ update: false, delete: false });
     });
 
     it('does not let a row pick the tenant: the caller’s own is used', () => {
@@ -62,6 +62,6 @@ describe('holdsSet', () => {
     });
 
     it('is false for a caller holding none of the set', () => {
-        expect(holdsSet(callerAs('customer', 'shopper'), 'NoteDisplay')).toBe(false);
+        expect(holdsSet(callerAs('customer', 'someone'), 'NoteDisplay')).toBe(false);
     });
 });

@@ -15,7 +15,7 @@ import { runInWaves } from './waves';
 /**
  * Seed `blank`. Read by `scenarios/index.ts`'s `SCENARIOS` registry; never called directly.
  *
- * Roles and the shop membership first — nothing can resolve a caller until a shop exists to be a
+ * Roles and the tenant membership first — nothing can resolve a caller until a tenant exists to be a
  * member of — then the named accounts alongside every `moduleFixtures` entry marked `baseline`
  * (`locales`, today), concurrently: neither reads the other's write. Reading the baseline set off
  * `module-fixtures.ts` rather than listing it by hand here is what keeps `blank` in step with `shop`

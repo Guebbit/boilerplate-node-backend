@@ -8,7 +8,7 @@ info:
 x-personal-data:
     # A role lives in a membership row, not a field on the user document, so `profile`
     # alone does not say what this account may do. Scope only, never the tenant id:
-    # this deployment ships one shop, so the id would name nothing a subject could
+    # this deployment ships one tenant, so the id would name nothing a subject could
     # recognise.
     roles:
         schema:
@@ -38,7 +38,7 @@ components:
 
                 BOTH SCOPES ARE ANSWERED, and that is the whole reason this is not a single rule
                 list. A request resolves to exactly one scope — the one the key it is asking about
-                declares — but a CLIENT renders screens from both at once: a shop's catalogue and
+                declares — but a CLIENT renders screens from both at once: a tenant's catalogue and
                 the installation's health dashboard sit in one navigation. Publishing only the
                 caller's tenant rules would leave every platform screen with no rule to grey out,
                 so it would be gated on a tenant key that happens to correlate, which is exactly
@@ -75,14 +75,14 @@ components:
                 tenantId:
                     type: string
                     description: |
-                        The shop `tenant`'s rules are about. Absent when the caller has no tenant
+                        The tenant that the `tenant` rules are about. Absent when the caller has no tenant
                         membership at all — a pure platform operator administers the installation
-                        rather than acting inside one shop.
+                        rather than acting inside one tenant.
                 tenant:
                     allOf:
                         - $ref: '#/components/schemas/PackedRules'
                     description: |
-                        What the caller may do INSIDE their shop. Empty for a caller with no tenant
+                        What the caller may do INSIDE their tenant. Empty for a caller with no tenant
                         membership.
                 platform:
                     allOf:
@@ -90,7 +90,7 @@ components:
                     description: |
                         What the caller may do ACROSS the installation — health, metrics, the
                         operational audit. Empty for everyone but a platform operator, which is
-                        most callers: an operator is not a super-member and holds no shop's keys.
+                        most callers: an operator is not a super-member and holds no tenant's keys.
                 version:
                     type: integer
                     minimum: 1

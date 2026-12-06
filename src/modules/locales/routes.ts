@@ -218,7 +218,7 @@ router.delete(
 /**
  * Uncached on purpose — see the controller for why the editing screen is the one read that is not.
  * `update:Locale`, not `read:Locale`: every visitor holds the read key — it is how
- * the shop renders in their language — and this is the EDITING screen, which lists every string
+ * the app renders in their language — and this is the EDITING screen, which lists every string
  * including the ones no page has asked for yet.
  */
 router.get(

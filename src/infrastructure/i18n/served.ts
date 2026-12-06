@@ -59,7 +59,7 @@ export const listServedLocales = (): string[] => {
 
 /**
  * The registered draft a client's tag names: a language that is switched off (a deployed file the
- * shop switched off included), never the fallback. Case-blind (the tag is canonicalised), but the exact tag otherwise:
+ * the deployment switched off included), never the fallback. Case-blind (the tag is canonicalised), but the exact tag otherwise:
  * a regional tag is not its base language's draft.
  *
  * @param tag - a BCP-47 tag as a client sent it

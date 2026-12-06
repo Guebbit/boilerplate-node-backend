@@ -14,7 +14,7 @@ what that decision actually costs.
 
 Think of an apartment building. Every unit has its own lock, its own lease, its own mail slot — one
 building, many households who never see each other's rooms. In software, a **tenant** is one
-customer organisation of a system built to serve many: one shop, one law firm, one non-profit.
+customer organisation of a system built to serve many: one site, one law firm, one non-profit.
 
 The building analogy stops there, because software has a choice a real building doesn't: whether
 those households share one structure at all, or each gets its own building. That choice is what the
@@ -136,7 +136,7 @@ sequenceDiagram
 resolved at boot. `AuthContext.tenantId` is a plain, non-nullable `string`; `Caller` is a
 discriminated union on `scope`, so a tenant-scope caller's id is proven by the type, not asserted
 with a runtime `!`. A stranger and the system actor both carry the same constant — everyone browses
-the one shop.
+the one site.
 
 **What a pooled deployment would replace:** this one constant, with a per-request lookup (a
 subdomain, a host header, a claim) — nothing downstream changes, because every rule already reads
@@ -145,7 +145,7 @@ the tenant from the resolved caller rather than from anything the request itself
 ## 6 · Why the code still has tenant columns
 
 The platform/organisation split is real work, silo or not — an "operator" role administers the
-**installation** (health, metrics, every shop), while every other role acts inside **one**
+**installation** (health, metrics, every tenant), while every other role acts inside **one**
 organisation. That split earns its keep regardless of how many organisations exist.
 
 Three collections still carry an explicit column, and each earns it:
@@ -153,7 +153,7 @@ Three collections still carry an explicit column, and each earns it:
 | Collection                                  | Why it stays                                                                                                                  |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `roles`, `memberships`                      | The platform-vs-organisation split — not tenancy scaffolding, the authorization model itself                                  |
-| `webhooksubscriptions`, `webhookdeliveries` | Silo doesn't remove the concept of "whose subscription this is," it just means there's one shop's worth                       |
+| `webhooksubscriptions`, `webhookdeliveries` | Silo doesn't remove the concept of "whose subscription this is," it just means there's one site's worth                       |
 | `apikeys`                                   | The minter's CURRENT roles are re-derived from memberships stored under this id on every check — load-bearing, not decoration |
 
 None of them is on either public API contract — keeping the column costs nothing outside the backend,
@@ -163,7 +163,7 @@ this section doesn't restate it.
 
 **One place it stays half-scoped, deliberately not fixed:** the webhooks fan-out
 (`src/modules/webhooks/services/publish.ts`) matches every enabled subscription against an event
-with no tenant filter at all. Correct here — there is only one shop's subscriptions to match. See
+with no tenant filter at all. Correct here — there is only one site's subscriptions to match. See
 [§10](#_10-·-what-we-deliberately-did-not-build) for what pooled would have to fix about exactly this.
 
 ## 7 · The glossary of the two "tenants"
@@ -206,7 +206,7 @@ a few Mongoose models carry an organisation column.
 
 **A concrete example of what "declined, not merely undone" means:** the webhooks fan-out matches
 every enabled subscription against an event, unconditionally. That is correct in silo — there is
-only one shop's worth of subscriptions — and would be a real leak in pooled: one client's order
+only one site's worth of subscriptions — and would be a real leak in pooled: one client's order
 events delivered to every other client's webhook endpoint. Choosing silo didn't just skip writing a
 filter here; it removed the need for one. Building pooled later means finding every place like this
 one, not just the ones with an obvious column already sitting unused.

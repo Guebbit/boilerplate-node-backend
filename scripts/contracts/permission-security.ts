@@ -111,7 +111,7 @@ const sendsEnrollment = (name: string): boolean => {
  * The codes one permission obliges its operation to list, by status.
  *
  * @param name - the permission name, `<action>:<Subject>`
- * @param where - what to name in the error: `GET /payments`
+ * @param where - what to name in the error: `GET /notes`
  * @throws Error when no rule declares the name
  */
 const codesOfPermission = (name: string, where: string): Record<string, string[]> => {

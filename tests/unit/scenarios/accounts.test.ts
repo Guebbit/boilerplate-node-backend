@@ -105,7 +105,7 @@ describe('seedCredentials', () => {
         expect(seedCredentials.operator.email).toBe('operator@example.com');
     });
 
-    it('publishes the authenticator secret beside every staff login, and beside no shopper’s', () => {
+    it('publishes the authenticator secret beside every staff login, and beside no customer’s', () => {
         for (const staff of [
             'admin',
             'editor',

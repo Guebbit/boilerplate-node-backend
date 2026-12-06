@@ -9,7 +9,7 @@ import { correlationDigest } from '@infrastructure/security/pseudonymise';
 
 /**
  * An entry as the platform operator sees it: the address is replaced by a digest, so repeated
- * attempts from one address still correlate without the operator reading a shop's visitors' IPs.
+ * attempts from one address still correlate without the operator reading a tenant's visitors' IPs.
  *
  * @param item - the stored entry
  */

@@ -42,7 +42,7 @@ const declaredCatalog = (): string[] => declaredWebhookEvents(REGISTERED_OWNERS)
 const createCatchAllSubscription = () => {
     const { entry } = mintRingSecret();
     return webhookSubscriptionRepository.create({
-        tenant: 'shop',
+        tenant: 'default',
         url: 'https://example.test/inbox',
         eventTypes: ['*'],
         consecutiveFailures: 0,

@@ -34,9 +34,9 @@ import {
  *
  * `tenantId` is the only one, and it is here rather than absent from the rules for a reason worth
  * stating: the MODEL is tenant-aware and its conformance cases prove it, while this deployment's
- * collections are not partitioned, because it ships one shop. Compiling `tenantId` into a query
+ * collections are not partitioned, because it ships one site. Compiling `tenantId` into a query
  * over a collection that has no such field would match nothing and lock everybody out, so this
- * function is what lets one shop run the tenant-aware model and never notice it.
+ * function is what lets one site run the tenant-aware model and never notice it.
  *
  * Deleting this list is NOT what makes a deployment pooled, however much it looks like the one
  * switch. It is the smallest part: most collections carry no organisation column, most modules

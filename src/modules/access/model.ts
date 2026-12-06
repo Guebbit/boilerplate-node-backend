@@ -1,6 +1,6 @@
 /**
  * @module
- * The two collections the authorization model is stored in: who the shops are, and who holds
+ * The two collections the authorization model is stored in: who the sites are, and who holds
  * which role where.
  *
  * Own module: ROUTELESS ON PURPOSE. Tenants and memberships are an identity-and-access domain with
@@ -26,7 +26,7 @@ import type { Document, Model } from 'mongoose';
 import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '@types';
 
 /**
- * One shop — and this deployment holds exactly one, deliberately, because serving many clients is
+ * One site — and this deployment holds exactly one, deliberately, because serving many clients is
  * a deployment concern here rather than an application one. There are no others to notice: a
  * second client gets a second stack and a second database.
  *
@@ -64,7 +64,7 @@ export interface MembershipDocument extends Document {
     updatedAt?: Date;
 }
 
-/** The shop schema backing {@link TenantDocument}. */
+/** The site schema backing {@link TenantDocument}. */
 const tenantSchema = new Schema<TenantDocument>(
     {
         slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -93,16 +93,16 @@ membershipSchema.index({ userId: 1, tenantId: 1, scope: 1 }, { unique: true });
 /** Lookups the resolver makes on every authenticated request. */
 membershipSchema.index({ userId: 1 });
 
-/** "Who holds one of these roles in this shop" — what a staff notice asks to find its audience. */
+/** "Who holds one of these roles in this site" — what a staff notice asks to find its audience. */
 membershipSchema.index({ tenantId: 1, role: 1 });
 
-/** The shop collection, typed for the store. */
+/** The site collection, typed for the store. */
 export type TenantModel = Model<TenantDocument>;
 
 /** The "who holds which role, where" collection, typed for the store. */
 export type MembershipModel = Model<MembershipDocument>;
 
-/** The shop rows. */
+/** The site rows. */
 export const tenantModel: TenantModel = model<TenantDocument>('Tenant', tenantSchema);
 
 /** The membership rows the resolver reads to answer "which role, in which scope". */

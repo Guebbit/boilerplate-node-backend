@@ -16,25 +16,17 @@ one here would only go stale. What follows is the **rules** the generated graph 
 today's shape as an example.
 :::
 
-Every arrow is an import across a module boundary, through the target's barrel. `cart` is the
-busiest node on the graph — its edges are on [the map](../modules/start.md#the-map) — and that is not
-a smell to refactor away: a checkout is the one operation that genuinely needs the catalogue, the
-customer, the order it becomes, the method and address it ships to, and the payment that settles it.
-`access` and `shop` sit at the opposite end: reached by several modules, `access` reaching none and
-`shop` only `account`.
-
-`inventory` is worth reading as a shape rather than a node. It sits one level above `products`, and
-`cart`, `orders`, `delivery`, `returns` and `shop-tasks` depend on it, because it owns the only
-writes to the three stock counters (`onHand`, `reserved`, `backordered`): `cart` reads what can be
-sold, `orders` holds, commits (inside `markPaid`), ships and releases units, `returns` puts received
-goods back, and `delivery` and `shop-tasks` listen to its events.
+Every arrow is an import across a module boundary, through the target's barrel. `access` and `users`
+sit at the reached end: `account`, `api-keys`, `audit-logs` and `users` reach `access`, `account` and
+`api-keys` reach `users`, `observability` reaches `audit-logs`, and `access` reaches none. `notes`, `locales`, `site`, `sitemap`, `webhooks` and `antibot` import
+no sibling at all; a module that needs another's data asks its barrel, never its files.
 
 The reverse direction is domain events, and it is a **separate** graph on purpose — an event edge is
 exactly the edge that would have made the import graph a cycle:
 
-| Event                           | Emitted by  | Handled by                   |
-| ------------------------------- | ----------- | ---------------------------- |
-| `inventory.reservation_expired` | `inventory` | `orders` (cancels the order) |
+| Event                      | Emitted by | Handled by                          |
+| -------------------------- | ---------- | ----------------------------------- |
+| `account.sessions_revoked` | `account`  | `api-keys` (revokes what it minted) |
 
 That is one example. Every module page's generated neighbourhood graph (see
 [the Modules overview](../modules/start.md)) draws its own event edges as dotted arrows.

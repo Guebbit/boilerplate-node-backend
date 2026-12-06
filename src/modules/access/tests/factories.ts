@@ -26,7 +26,7 @@ export { accessAuditActions } from '../audit';
  * member who can do nothing.
  *
  * @param userId - the person
- * @param tenantId - the shop, or `null` for a platform role
+ * @param tenantId - the site, or `null` for a platform role
  * @param scope - which half of the model the role belongs to
  * @param role - the role name
  */

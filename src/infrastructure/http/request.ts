@@ -323,7 +323,7 @@ export const readInput = <TId extends string = never>(
  *
  * `scope: 'platform'` here is not a claim about which world the request acts in — `permissions: []`
  * makes every scope-gated check fail alike — it is the branch of the union that needs no tenant id,
- * and this file (infrastructure) may not import the kernel's constant for the one shop's `_id`.
+ * and this file (infrastructure) may not import the kernel's constant for the one site's `_id`.
  */
 const STRANGER: Caller = {
     id: null,
@@ -416,7 +416,7 @@ export const tenantCallerContextOf = (
     if (context.caller.scope !== 'tenant') {
         throw new Error(
             '[request] tenantCallerContextOf on a platform-scope caller. This route is mounted ' +
-                'without a tenant-scoped `requirePermission`, so nothing proved a shop to act in.'
+                'without a tenant-scoped `requirePermission`, so nothing proved a site to act in.'
         );
     }
 

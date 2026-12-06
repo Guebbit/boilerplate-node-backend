@@ -84,6 +84,14 @@ const STEPS: readonly Step[] = [
             "shared/rules/authorization-roles.yaml, from the root file and every module's authorization-roles.yaml — read by kernel/permissions.ts at boot, and the shared-rules step below imports the kernel"
     },
     {
+        name: 'frontend links',
+        command: ['tsx', 'scripts/contracts/frontend-links-bundle.ts'],
+        checks: true,
+        install: true,
+        because:
+            "shared/rules/frontend-links.yaml, from the root file and every module's frontend-links.yaml — the shared-rules step below reads it, and the frontend gets it by sync"
+    },
+    {
         name: 'personas',
         command: ['tsx', 'scripts/contracts/personas-bundle.ts'],
         checks: true,

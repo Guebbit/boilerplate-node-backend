@@ -16,6 +16,7 @@
  * webhook          ./events.ts, the webhooks catalogue          publicEvents
  * translations     (the repository's `translatable`)            translatables
  * cover image      ./services/cover.ts, ./controllers/put-note-cover.ts  imageTargets
+ * sitemap          ./sitemap.ts                                 sitemapSources
  * typed setting    ./config.ts                                  config
  * demo seed        ../../../scenarios/notes.ts               (the scenario table)
  * metrics, probes, analytics   ./metrics.ts, ./probes.ts, ./analytics.ts   (found by name)
@@ -40,6 +41,7 @@ import { notesRateLimits } from './rate-limits';
 import { noteTranslationFieldRules } from './model';
 import { noteRepository } from './repository';
 import { router } from './routes';
+import { notesSitemapSource } from './sitemap';
 
 /**
  * The public (webhook-visible) events: `webhooks` projects them through `kernel/registry.ts`'s
@@ -61,6 +63,8 @@ export default {
     config: [notesConfig.slice],
     rateLimits: notesRateLimits,
     publicEvents,
+    // The published notes, listed in the sitemap through `kernel/registry.ts`, so `sitemap` never imports this module.
+    sitemapSources: { notes: notesSitemapSource },
     // Where the image pipeline writes a finished digest back, keyed by the job's `collection`.
     imageTargets: { [NOTE_IMAGE_COLLECTION]: { writeback: noteRepository.writebackImage } },
     // `title` is the default-language column; other languages live in `locales`' own rows, which go with the note.

@@ -138,7 +138,7 @@ const mailedGreeting = (template: string): string => {
 
 /**
  * `username` is a free display name. A mail to an address nobody has proven would print text of the
- * caller's choosing in a stranger's inbox, from the shop's own domain.
+ * caller's choosing in a stranger's inbox, from the operator's own domain.
  */
 describe('the name in a mailed greeting', () => {
     it('prints the name in a reset mail to a VERIFIED address', async () => {

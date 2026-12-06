@@ -45,21 +45,23 @@ The repositories are linked by that history, so a merge forward is an ordinary m
 
 A fix lands in **the lowest tier that has the code**, then flows forward.
 
-| The code lives in      | Fix it in | It then reaches              |
-| ---------------------- | --------- | ---------------------------- |
-| kernel, infrastructure | empty     | core, then the shop          |
-| a core module          | core      | the shop                     |
-| a shop module          | the shop  | nowhere: it is the last tier |
+| The code lives in                   | Fix it in       | It then reaches                 |
+| ----------------------------------- | --------------- | ------------------------------- |
+| kernel, infrastructure              | empty           | core, then the shop             |
+| a core module                       | core            | the shop                        |
+| a shop module                       | the shop        | nowhere: it is the last tier    |
+| a shared file only a later tier has | that later tier | nowhere: no earlier tier has it |
 
 Core is one commit on top of the empty tier, and the shop is joined to core by one `-s ours` merge, so the
 merge base of each pair is the earlier tier's 1.0. A later merge forward therefore never replays the cut.
 
 A deletion in an earlier tier that a later tier still uses is settled once, in the later tier:
 
-1. **The later tier imports it as code:** a change in the later tier first moves its own copy under its own
-   module. The merge then deletes nothing it needs. This is the default.
-2. **The later tier only keeps it** (a doc, an asset, a build line): merge with `--no-commit`, restore the path
-   with `git checkout HEAD -- <path>`, and name it in the merge message.
+1. **The later tier imports code that holds one module's rule:** a change in the later tier first moves that
+   code under the module it belongs to. The merge then deletes nothing it needs. This is the default.
+2. **The later tier only keeps it, or reads it as plain shared code** (a doc, an asset, a build line, or a
+   file no module owns): merge with `--no-commit`, restore the path with `git checkout HEAD -- <path>`, and
+   name it in the merge message.
 3. **The later tier changed the file since the base:** that is a modify/delete conflict. Resolve it to the
    later tier's copy.
 

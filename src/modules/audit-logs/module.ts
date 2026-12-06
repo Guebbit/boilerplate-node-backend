@@ -1,9 +1,9 @@
 /**
  * @module
  * The queryable audit trail: who did what, kept for the retention window the TTL index enforces.
- * Three readers: `GET /audit` (this module's own router, gated on `read:AuditLog`) for a shop's own
+ * Three readers: `GET /audit` (this module's own router, gated on `read:AuditLog`) for a tenant's own
  * staff, `GET /observability/audit` (the `observability` module) for the platform operator
- * across every shop, and `GET /account/consultations` for the person: only when staff opened
+ * across every tenant, and `GET /account/consultations` for the person: only when staff opened
  * their data, never who. See `docs/modules/audit-logs.md` for why one collection serves all of
  * them rather than three. Nothing imports this module for its write side: `emitAuditEvent` call sites talk to
  * `@infrastructure/observability/audit`, and this module installs itself as that sink from its own

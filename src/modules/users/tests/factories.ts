@@ -72,8 +72,8 @@ export const createUser = (overrides: UserOverrides = {}, role?: string): Promis
  * Insert the demo's `root` — the account every operator test signs in as.
  *
  * TWO ROLES, because that is what the seeded `root` holds and because the two scopes are two
- * jobs: unrestricted inside the shop, and operator over the installation. A fixture carrying only
- * the first would pass every shop test and fail every observability one, which is a fixture that
+ * jobs: unrestricted inside the tenant, and operator over the installation. A fixture carrying only
+ * the first would pass every tenant test and fail every observability one, which is a fixture that
  * disagrees with the deployment it is standing in for. Both are memberships now — `admin` through
  * {@link createUser}'s own `role` parameter, `operator` the same way `seedAccessModel` writes
  * `root`'s: through `assignRole`, tenant-less (`tenantId: null`, matching `platform`'s own

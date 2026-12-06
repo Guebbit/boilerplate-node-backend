@@ -1,8 +1,7 @@
 /**
  * @module
  * Who runs the site, read live off `siteConfig`: the provider identity a visitor is entitled to
- * (e-Commerce Directive Art. 5(1), GDPR Art. 13(1)(a)). `GET /config` publishes it; `invoicing` and
- * `orders` print it. Owned by `site`, not by `shop`: a site without the shop still has an operator.
+ * (e-Commerce Directive Art. 5(1), GDPR Art. 13(1)(a)). `GET /config` publishes it; other modules print it.
  *
  * @see docs/modules/site.md#operator-identity
  */

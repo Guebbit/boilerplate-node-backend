@@ -8,7 +8,7 @@ audience: [developer]
 Headless. The tenant and membership model every role check reads, owned apart from account and users so neither has to.
 
 ::: tip At a glance
-**Owns** — the tenant and membership collections: who the shops are, and who holds which role,
+**Owns** — the tenant and membership collections: who the tenants are, and who holds which role,
 where.
 **Depends on** — nothing. It sits low enough in the graph that [`account`](./account.md),
 [`api-keys`](./api-keys.md) and [`users`](./users.md) all import it, never the reverse.
@@ -66,7 +66,7 @@ evaluator — [Authorization](../understand/authorization.md) explains the model
 
 ## The story
 
-**Routeless on purpose.** Nothing in the boilerplate creates a shop or grants a role over the
+**Routeless on purpose.** Nothing in the boilerplate creates a tenant or grants a role over the
 wire — a deployment ships with one tenant, fixed at build time (`DEPLOYMENT_TENANT_ID`, which
 stays in `kernel/access/tenant.ts`, imported directly rather than looked up), and every role a
 person can hold comes from `shared/rules/authorization-roles.yaml`, never from a request. So there is no
@@ -86,7 +86,7 @@ omits both.
 ::: tip Roles are data, permissions are code
 A role's PERMISSIONS live in `shared/rules/authorization-roles.yaml` — assembled from the root file and each
 module's own `authorization-roles.yaml`, the same result the PHP twin reads byte-for-byte — never in this module's own collection. What this module stores is the other
-half: WHO holds a role, in which shop, at which scope. `assignRole` validates a name against the
+half: WHO holds a role, in which tenant, at which scope. `assignRole` validates a name against the
 presets before writing a membership, so a role that exists nowhere can never be silently assigned;
 `isUnrestrictedRole` (`@kernel/permissions`) asks those same presets whether a held name counts as
 an administrator, rather than matching against a hardcoded list here. One fact, one home, on each
@@ -112,7 +112,7 @@ computed from the session and `verifiedAt` (see
 to grant and a signup has no role to assign.
 
 ::: info The last administrator CAN be removed
-Revoking, demoting or deleting a shop's last administrator is allowed, and leaves the shop with
+Revoking, demoting or deleting a tenant's last administrator is allowed, and leaves the tenant with
 none. A refusal would only guard against an operator who knows what they are doing, and the repair
 is one database write: give somebody an administrator membership again, with the command under
 [The first admin](../operate/first-deploy.md#the-first-admin).
@@ -154,7 +154,7 @@ never the places it is asked.
 
 ## Who does the work a set names
 
-`membersHolding(tenantId, sets)` answers "who is this notice for": every member of the shop whose
+`membersHolding(tenantId, sets)` answers "who is this notice for": every member of the tenant whose
 role lists one of the permission sets, plus every unrestricted role (admin, by property, never by
 name). An empty list of sets means administrators only. Roles are matched in memory from the shared
 file; the database is asked once, for the members of those roles, through the

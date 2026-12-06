@@ -31,17 +31,12 @@ purpose any more, and keep the login. That step is on by default.
 passive in `cookie` mode; `jwt` mode stamps it at login and refresh only) or the latest API-key use. An account driven only through its API keys is a live
 integration, not an idle account.
 
-| Data on an inactive account | Its purpose                  | On inactivity                                                                                |
-| --------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------- |
-| login (email, password)     | letting the person come back | kept                                                                                         |
-| profile, wishlist           | the account's own content    | kept                                                                                         |
-| saved address book          | a faster next checkout       | deleted — re-entered on the next order                                                       |
-| orders' addresses and notes | showing order history        | the [claim-window clock](./data-retention.md#orders-after-the-account) starts, as on erasure |
-| invoices                    | the tax record               | untouched ([own clock](./data-retention.md#invoices-the-tax-clock))                          |
-| return free text            | the legal-claims window      | its own clock, below                                                                         |
+| Data on an inactive account | Its purpose                  | On inactivity |
+| --------------------------- | ---------------------------- | ------------- |
+| login (email, password)     | letting the person come back | kept          |
+| profile                     | the account's own content    | kept          |
 
-A banned account is minimised like any other: minimising drops data and deletes nothing, so a ban is no
-reason to keep the address book.
+A banned account is minimised like any other: minimising drops data and deletes nothing.
 
 Each module says what it drops through its `personalData.minimise` hook, the twin of the erase
 hook ([modules](./modules.md)). No warning mail: nothing goes that the customer cannot re-enter.
@@ -77,15 +72,13 @@ stateDiagram-v2
 The grace is `NODE_ACCOUNT_DELETION_GRACE_DAYS` (30 by default, 1 to 31). `purgeAt` is **stored**, not
 derived, so changing the knob never moves a date already promised (the AIP-164 `purge_time`).
 
-| While the account is locked | What happens                                                                                                                                                                                      |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sessions, refresh           | dead at once (the session epoch moves in the same save)                                                                                                                                           |
-| API keys                    | suspended, back on restore, erased at the purge                                                                                                                                                   |
-| cart, wishlist              | kept intact, restored or erased with the account                                                                                                                                                  |
-| orders in flight            | untouched; transactional mails continue (Art. 6(1)(b)); the purge cancels the never-paid ones and detaches the paid ones ([when they are scrubbed](./data-retention.md#orders-after-the-account)) |
-| optional mails              | none (stock alerts, the note notice)                                                                                                                                                              |
-| password reset              | still works; it does not restore by itself                                                                                                                                                        |
-| signup with the same email  | refused until the purge                                                                                                                                                                           |
+| While the account is locked | What happens                                            |
+| --------------------------- | ------------------------------------------------------- |
+| sessions, refresh           | dead at once (the session epoch moves in the same save) |
+| API keys                    | suspended, back on restore, erased at the purge         |
+| optional mails              | none (the note notice)                                  |
+| password reset              | still works; it does not restore by itself              |
+| signup with the same email  | refused until the purge                                 |
 
 Three ways back, all conditional on `purgeAt > now`: the mailed link, signing in (the answer is a
 `DeletionPending` claim check, redeemed at `POST /account/login/restore`), and staff

@@ -40,11 +40,11 @@ const run = (origin: string | undefined) => {
 
 beforeEach(() => {
     jest.mocked(recordAudit).mockClear();
-    setEnvironment({ NODE_CORS_ORIGIN: 'https://shop.example,https://admin.example' });
+    setEnvironment({ NODE_CORS_ORIGIN: 'https://app.example,https://admin.example' });
 });
 
 describe('requireAllowedOrigin', () => {
-    it.each(['https://shop.example', 'https://admin.example'])('lets %s through', (origin) => {
+    it.each(['https://app.example', 'https://admin.example'])('lets %s through', (origin) => {
         const { next } = run(origin);
 
         expect(next).toHaveBeenCalledTimes(1);
@@ -56,8 +56,8 @@ describe('requireAllowedOrigin', () => {
 
     it.each([
         'https://evil.example',
-        'https://shop.example.evil.example',
-        'http://shop.example',
+        'https://app.example.evil.example',
+        'http://app.example',
         'null'
     ])('refuses %s with 403 and never calls next', (origin) => {
         const { next, response } = run(origin);
@@ -67,7 +67,7 @@ describe('requireAllowedOrigin', () => {
     });
 
     it('leaves an audit row naming the route and the origin, and none for a pass', () => {
-        run('https://shop.example');
+        run('https://app.example');
         expect(recordAudit).not.toHaveBeenCalled();
 
         run('https://evil.example');

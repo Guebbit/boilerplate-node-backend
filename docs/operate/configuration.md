@@ -64,19 +64,13 @@ in every process there.
    else sets it (npm, a script).
 
 ```ts
-// src/modules/products/config.ts
-export const productsConfig = defineConfig({
-    name: 'products',
+// src/modules/notes/config.ts
+export const notesConfig = defineConfig({
+    name: 'notes',
     shape: {
-        NODE_VAT_RATE_DEFAULT: decimal({
-            default: 0.22,
-            min: 0,
-            lessThan: 1,
-            required: { minLength: 1 }
-        })
+        NODE_NOTE_BODY_MAX_LENGTH: int({ default: 5000, min: 1, max: 20_000 })
     }
 });
-export const vatRateDefault = (): number => productsConfig().NODE_VAT_RATE_DEFAULT;
 ```
 
 | Builder                        | Reads                                                                 |

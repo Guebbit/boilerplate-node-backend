@@ -63,7 +63,7 @@ describe('GET /observability/events', () => {
  */
 describe('the recheck of an open stream', () => {
     const [ACTION, SUBJECT] = ['read', 'ObservabilitySnapshot'] as const;
-    const FRONTEND = 'https://shop.example';
+    const FRONTEND = 'https://app.example';
 
     beforeEach(() => {
         setEnvironment({ NODE_CORS_ORIGIN: FRONTEND });
