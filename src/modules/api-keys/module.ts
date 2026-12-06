@@ -23,12 +23,18 @@ import { onDomainEvent } from '@kernel/events';
 import { ACCOUNT_AUTHENTICATOR_REMOVED, ACCOUNT_SESSIONS_REVOKED } from '@modules/account';
 
 /**
+ * The resolver as one object for the module's lifetime: registering it again is a no-op, a
+ * fresh object each time would trip the kernel's two-sign-in-modules throw.
+ */
+const credentialResolver = { fromBearerToken };
+
+/**
  * Installs the credential resolver once this module is known to be enabled — registering it
  * at import time would let anything that merely imports this file (a type, a test) enable
  * `sk_...` authentication for the whole app.
  */
 const onRegistered = (): void => {
-    registerCredentialResolver({ fromBearerToken });
+    registerCredentialResolver(credentialResolver);
 };
 
 /** This module's manifest entry. */
