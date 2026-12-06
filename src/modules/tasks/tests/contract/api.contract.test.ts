@@ -56,13 +56,13 @@ describe('POST /tasks', () => {
         expect(stored?.status).toBe('new');
     });
 
-    it('keeps the category and order number a visitor chose', async () => {
+    it('keeps the category and reference a visitor chose', async () => {
         const response = await api()
             .post('/tasks')
-            .send({ ...CONTACT_PAYLOAD, category: 'privacy', orderNumber: 'ORD-9' });
+            .send({ ...CONTACT_PAYLOAD, category: 'privacy', reference: 'ORD-9' });
 
         expect(response.status).toBe(202);
-        expect(await findAllTasks()).toMatchObject([{ category: 'privacy', orderNumber: 'ORD-9' }]);
+        expect(await findAllTasks()).toMatchObject([{ category: 'privacy', reference: 'ORD-9' }]);
     });
 
     it('422s a category outside the list', async () => {
@@ -127,8 +127,8 @@ describe('POST /tasks — the contract bounds the form restates nothing of', () 
         expect(response.body.errors[0].details).toEqual({ field });
     });
 
-    it('refuses a whitespace-only orderNumber and name, naming the field', async () => {
-        for (const field of ['orderNumber', 'name']) {
+    it('refuses a whitespace-only reference and name, naming the field', async () => {
+        for (const field of ['reference', 'name']) {
             const response = await api()
                 .post('/tasks')
                 .send({ ...CONTACT_PAYLOAD, [field]: '   ' });

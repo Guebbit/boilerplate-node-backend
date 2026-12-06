@@ -98,8 +98,8 @@ implies:
 
 # The two scopes. Never both, never derived from a flag — a caller resolves to exactly one.
 scopes:
-    tenant: Content belonging to one shop.
-    platform: Shared operational data, across shops. A rule on platform data.
+    tenant: Content belonging to one tenant.
+    platform: Shared operational data, across tenants. A rule on platform data.
 
 # Step-up — the third axis, declared on the RULE rather than on a route.
 #
@@ -512,7 +512,7 @@ rules:
       subject: WebhookSubscription
       module: webhooks
       scope: tenant
-      description: Read this shop's webhook subscriptions, delivery log and event catalogue.
+      description: Read this tenant's webhook subscriptions, delivery log and event catalogue.
     - action: create
       subject: WebhookSubscription
       module: webhooks
@@ -524,7 +524,7 @@ rules:
       scope: tenant
       description: >-
           Change a subscription, switch it on or off, rotate or drop a secret from its ring, and
-          replay a delivery. The blast radius of all of them is the same — a party this shop did
+          replay a delivery. The blast radius of all of them is the same — a party this tenant did
           not intend gets signed deliveries, or the right one stops getting them — so they share
           one key.
     - action: delete
@@ -539,7 +539,7 @@ rules:
       module: api-keys
       scope: tenant
       credential: false
-      description: List this shop's machine-to-machine credentials. Never returns a key's secret.
+      description: List this tenant's machine-to-machine credentials. Never returns a key's secret.
     - action: create
       subject: ApiKey
       module: api-keys
@@ -561,7 +561,7 @@ rules:
     # -- observability -------------------------------------------------------------------------
     # The only platform-scope module in the boilerplate, and it is what makes the invariant
     # testable here rather than only in a downstream project: health, metrics and the operational
-    # audit are about the INSTALLATION, not about one shop's content.
+    # audit are about the INSTALLATION, not about one tenant's content.
     - action: read
       subject: ObservabilitySnapshot
       module: observability
@@ -856,7 +856,7 @@ sets:
 
     - name: ApiKeyDisplay
       module: api-keys
-      description: List the shop's credentials.
+      description: List the tenant's credentials.
       rules:
           - read:ApiKey
     - name: ApiKeyManagement
@@ -874,7 +874,7 @@ sets:
 
     - name: NoteAuthoring
       module: notes
-      description: Read, write, edit and remove one's own notes. Staff-only, since a shopper authors no storefront content.
+      description: Read, write, edit and remove one's own notes. Staff-only, since a visitor authors no site content.
       rules:
           - read:Note
           - create:Note

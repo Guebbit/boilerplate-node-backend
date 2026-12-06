@@ -5,7 +5,7 @@
  * application; a reporting module asks for the move, this file decides whether it still applies
  * and announces it once it lands.
  *
- * @see docs/understand/tactical-ddd.md#who-writes-the-status
+ * @see docs/modules/orders-status-and-timeline.md#placement-and-permission
  */
 
 import { announceInTransaction, announceWithin, type OutboxAnnouncements } from '@kernel/outbox';

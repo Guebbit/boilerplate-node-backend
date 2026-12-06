@@ -107,7 +107,7 @@ describe('POST /tasks with Zammad on', () => {
                 subject: 'Where is my parcel',
                 message: 'Line one\n<script>alert(1)</script>',
                 category: 'order',
-                orderNumber: 'ORD-1'
+                reference: 'ORD-1'
             })
             .expect(202);
         await zammadService.settleHandovers();
@@ -118,9 +118,9 @@ describe('POST /tasks with Zammad on', () => {
         const ticket = await readTicket(zammad, id);
         expect(ticket).toMatchObject({
             state: 'new',
-            shop_category: 'order',
-            order_number: 'ORD-1',
-            shop_sender_verified: false
+            contact_category: 'order',
+            reference: 'ORD-1',
+            sender_verified: false
         });
         // The dedup stamp is the pending row's own id.
         expect(ticket.request_ref).toMatch(/^[0-9a-f]{24}$/);
@@ -147,8 +147,8 @@ describe('POST /tasks with Zammad on', () => {
         expect(ticketIds).toHaveLength(2);
         for (const id of ticketIds) {
             const ticket = await readTicket(zammad, id);
-            expect(ticket).toMatchObject({ customer_id: customerId, shop_sender_verified: true });
-            expect(ticket.shop_account).toContain(user.id);
+            expect(ticket).toMatchObject({ customer_id: customerId, sender_verified: true });
+            expect(ticket.account_link).toContain(user.id);
         }
         expect(await zammadCustomerModel.find().lean()).toMatchObject([
             { userId: user._id, zammadUserId: customerId }

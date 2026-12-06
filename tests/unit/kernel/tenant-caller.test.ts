@@ -9,7 +9,7 @@ import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
 import { asOperator, asRole, TEST_TENANT_ID } from '../../support/callers';
 
 describe('anonymousCaller', () => {
-    it('browses the one shop, in tenant scope', () => {
+    it('browses the one site, in tenant scope', () => {
         const stranger = anonymousCaller();
 
         expect(stranger.scope).toBe('tenant');
@@ -31,7 +31,7 @@ describe('callerInScope', () => {
         expect(caller.tenantId).toBe(TEST_TENANT_ID);
     });
 
-    it('gives a platform-scope caller no tenant id, even for a caller who also holds a shop role', () => {
+    it('gives a platform-scope caller no tenant id, even for a caller who also holds a site role', () => {
         const caller = callerInScope(asOperator(), 'platform');
 
         expect(caller.scope).toBe('platform');

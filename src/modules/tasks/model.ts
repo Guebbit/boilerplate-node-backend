@@ -136,7 +136,7 @@ export const taskSchema = new Schema<TaskDocument, TaskModel>(
             type: String,
             enum: Object.values(TaskCategory)
         },
-        orderNumber: {
+        reference: {
             type: String
         },
         /** The record a system task is about. */

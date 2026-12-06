@@ -34,7 +34,7 @@ export interface ZammadContactDocument extends Document {
     subject?: string;
     message?: string;
     category?: string;
-    orderNumber?: string;
+    reference?: string;
     /** The signed-in sender's account, when there was one. */
     subjectId?: Types.ObjectId;
     /** Failed attempts so far. */
@@ -65,7 +65,7 @@ export const zammadContactSchema = new Schema<ZammadContactDocument>(
         subject: { type: String },
         message: { type: String },
         category: { type: String },
-        orderNumber: { type: String },
+        reference: { type: String },
         subjectId: { type: Schema.Types.ObjectId, ref: 'User' },
         attempts: { type: Number, default: 0, required: true },
         nextAttemptAt: { type: Date, required: true },

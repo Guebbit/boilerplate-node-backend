@@ -58,7 +58,7 @@ const staff = (role: string, email: string, locale = 'en') =>
         role
     );
 
-/** `userId` reading the bell as `role`, in the deployment's shop. */
+/** `userId` reading the bell as `role`, in the deployment's site. */
 const bellOf = (role: string, userId: string) =>
     settleOutboxNudges()
         .then(() =>

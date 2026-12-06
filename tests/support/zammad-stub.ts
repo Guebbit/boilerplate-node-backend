@@ -219,7 +219,7 @@ export const startZammadStub = (options: { fieldsExist?: boolean } = {}): Promis
         const users = new Map<number, StubUser>();
         const privacyTasks: StubPrivacyTask[] = [];
         const roles = new Map<number, StubRole>([
-            [9, { id: 9, name: 'Shop integration', group_ids: {} }]
+            [9, { id: 9, name: 'App integration', group_ids: {} }]
         ]);
         const groups = new Map<number, StubGroup>([
             [1, { id: 1, name: 'Support' }],

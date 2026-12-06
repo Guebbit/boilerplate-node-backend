@@ -49,7 +49,7 @@ rules:
 sets:
     - name: NoteAuthoring
       module: notes
-      description: Read, write, edit and remove one's own notes. Staff-only, since a shopper authors no storefront content.
+      description: Read, write, edit and remove one's own notes. Staff-only, since a visitor authors no site content.
       rules:
           - read:Note
           - create:Note

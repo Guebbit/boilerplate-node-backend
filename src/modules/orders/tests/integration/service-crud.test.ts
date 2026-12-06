@@ -766,7 +766,7 @@ describe('update', () => {
      * action instead.
      * `email` is the one field left, so that is the whole of what this suite has to prove.
      *
-     * @see docs/understand/tactical-ddd.md#who-writes-the-status
+     * @see docs/modules/orders-status-and-timeline.md#placement-and-permission
      */
     it('changes the email', async () => {
         const { order } = await seedOrder();

@@ -89,13 +89,13 @@ signed in it also records the account (`subjectId`, read from the session token 
 along. No token files the message as anonymous; a token that names no live session is refused `401`, so the client refreshes and sends it again as the person).
 
 A visitor may add a **category** (`order`, `cancellation`, `return`, `payment`, `account`,
-`privacy`, `other`) and the order number they typed (`orderNumber`, free text, never checked
-against an order). Both are the filer's own words, so the export includes them.
+`privacy`, `other`) and the reference they typed (`reference`: an order number, a booking…; free text, never checked
+against anything). Both are the filer's own words, so the export includes them.
 
 ## The list row {#the-list-row}
 
 `GET /tasks` and `POST /tasks/search` answer a `TaskListItem`: the sender's name and email, subject,
-a `messagePreview` of the first 160 characters, category, order number, assignee, due date, status
+a `messagePreview` of the first 160 characters, category, reference, assignee, due date, status
 and `actions`. The whole message, the staff notes and the sender's account are `GET /tasks/{id}`, the
 audited read. See [a list row is a list item](../reference/responses.md#a-list-row-is-a-list-item).
 
@@ -149,7 +149,7 @@ Full detail: [Task notices and the staff badge](./tasks-notices.md#who-is-told).
 An open task (`new` or `in_progress`) past its `dueAt` is announced once as `task.overdue`, by
 the daily job `sweep:tasks-overdue` (06:40 UTC, ten minutes after the staff digest). The same
 sweep announces once, three days ahead, an open task about to fall due as `task.due_soon`. The
-sweep lives here, not in the shop's openers, because every kind has the same clock.
+sweep lives here, not in a module's openers, because every kind has the same clock.
 
 Full detail: [Task notices and the staff badge](./tasks-notices.md#the-overdue-reminder).
 

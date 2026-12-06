@@ -1,7 +1,7 @@
 /**
  * @module
  * What each situation `tasks` itself owns opens — `src/modules/tasks/domain/system.ts`. Pure: no
- * mocks, no database. The shop's openers are tested beside the module that owns them.
+ * mocks, no database. A module's own openers are tested beside the module that owns them.
  */
 
 import { PERMISSION_SETS } from '@kernel/permissions';

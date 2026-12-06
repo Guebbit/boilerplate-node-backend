@@ -123,15 +123,15 @@ describe('create', () => {
         expect(task.name).toBeUndefined();
     });
 
-    it('keeps the category and the order number the visitor gave, trimmed', async () => {
+    it('keeps the category and the reference the visitor gave, trimmed', async () => {
         const task = await taskService.create({
             ...makePayload(),
             category: 'account',
-            orderNumber: '  ORD-1042  '
+            reference: '  ORD-1042  '
         });
 
         expect(task.category).toBe('account');
-        expect(task.orderNumber).toBe('ORD-1042');
+        expect(task.reference).toBe('ORD-1042');
     });
 
     it('owes a privacy request an answer in one calendar month, any other message in the SLA', async () => {
@@ -149,7 +149,7 @@ describe('create', () => {
         const task = await taskService.create(makePayload());
 
         expect(task.category).toBeUndefined();
-        expect(task.orderNumber).toBeUndefined();
+        expect(task.reference).toBeUndefined();
     });
 
     it('keeps a name that is only whitespace-padded', async () => {

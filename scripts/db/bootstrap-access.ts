@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * @module
- * Give a fresh production database its shop — `npm run tool -- access:bootstrap`.
+ * Give a fresh production database its default site — `npm run tool -- access:bootstrap`.
  *
  * The counterpart to `scenarios/apply.ts` that is actually safe in production: the write here is an
  * upsert keyed on the fixed `DEPLOYMENT_TENANT_ID`, so running this against an already-seeded
@@ -22,12 +22,12 @@ import { accessService } from '@modules/access';
 import { logger } from '@infrastructure/adapters/logger';
 import { runScript } from '../run-script';
 
-/** Connect, upsert the shop, and log its id for the operator's records. */
+/** Connect, upsert the site, and log its id for the operator's records. */
 const main = (): Promise<void> =>
     startJob()
-        .then(() => accessService.bootstrapAccess('Shop'))
+        .then(() => accessService.bootstrapAccess('Default'))
         .then((tenant) => {
-            logger.info(`Access model bootstrapped: shop "${String(tenant._id)}".`);
+            logger.info(`Access model bootstrapped: site "${String(tenant._id)}".`);
         });
 
 // `undefined`: a deploy-time setup script, not a `docker/crontab` job — see `run-script.ts`.

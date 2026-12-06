@@ -30,7 +30,7 @@ const validKeysDocument = {
     version: 1,
     actions: ['read', 'display'],
     implies: { display: ['read'] },
-    scopes: { tenant: 'Content belonging to one shop.', platform: 'Shared operational data.' },
+    scopes: { tenant: 'Content belonging to one site.', platform: 'Shared operational data.' },
     rules: [
         {
             module: 'notes',
@@ -223,7 +223,7 @@ describe('the real shared authorization files', () => {
 
     /**
      * The mirror case: admin is tenant-scoped only, so it must never pick up a platform rule —
-     * holding one would let a shop's own role reach across the tenant/platform wall the two-scope
+     * holding one would let a site's own role reach across the tenant/platform wall the two-scope
      * split exists to prevent.
      */
     it('grants admin no platform rule', () => {

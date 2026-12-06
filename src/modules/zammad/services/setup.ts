@@ -1,7 +1,7 @@
 /**
  * @module
  * `zammad:setup`: create or update our ticket fields in Zammad, idempotently. Zammad drops a field
- * it does not know silently, so without these the category, order number and dedup stamp would
+ * it does not know silently, so without these the category, reference and dedup stamp would
  * never be stored. Run once by the technician with an ADMIN token used only here; the runtime
  * token has no `admin.object` and needs none, because setting a field at create is plain data.
  *
@@ -31,13 +31,13 @@ interface FieldSpec {
 }
 
 /**
- * The fields, from the bundled enum. `shop_category` lists every `TaskCategory` the build has, so
+ * The fields, from the bundled enum. `contact_category` lists every `TaskCategory` the build has, so
  * the options cannot drift from the code.
  */
 const fieldSpecs = (): FieldSpec[] => [
     {
-        name: 'shop_category',
-        display: 'Shop category',
+        name: 'contact_category',
+        display: 'Contact category',
         data_type: 'select',
         data_option: {
             options: Object.fromEntries(Object.values(TaskCategory).map((value) => [value, value])),
@@ -48,8 +48,8 @@ const fieldSpecs = (): FieldSpec[] => [
         }
     },
     {
-        name: 'order_number',
-        display: 'Order number',
+        name: 'reference',
+        display: 'Reference',
         data_type: 'input',
         data_option: { type: 'text', maxlength: 120, null: true }
     },
@@ -60,7 +60,7 @@ const fieldSpecs = (): FieldSpec[] => [
         data_option: { type: 'text', maxlength: 64, null: true }
     },
     {
-        name: 'shop_sender_verified',
+        name: 'sender_verified',
         display: 'Sender verified',
         data_type: 'boolean',
         data_option: {
@@ -71,8 +71,8 @@ const fieldSpecs = (): FieldSpec[] => [
         }
     },
     {
-        name: 'shop_account',
-        display: 'Shop account',
+        name: 'account_link',
+        display: 'Account link',
         data_type: 'input',
         data_option: { type: 'url', maxlength: 250, null: true }
     }
@@ -149,7 +149,7 @@ const ensureLastContactSetting = async (settings: ZammadSettings): Promise<strin
  * The role the integration user holds. The installer creates it by this exact name and gives it to
  * the integration user (`docs/modules/zammad.md#setup`, step 5); setup finds it by the name.
  */
-const INTEGRATION_ROLE = 'Shop integration';
+const INTEGRATION_ROLE = 'App integration';
 
 /** A role as Zammad lists it: the group access it grants, by group id. */
 const roleRow = z.object({

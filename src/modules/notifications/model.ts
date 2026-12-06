@@ -40,7 +40,7 @@ interface NotificationCommon extends Document {
     audience: NotificationAudience;
     readAt?: Date;
     createdAt: Date;
-    /** Staff rows only: the shop the notice is about; the read filters by the caller's shop. */
+    /** Staff rows only: the site the notice is about; the read filters by the caller's site. */
     tenantId?: string;
     /** Staff rows only: permission sets that earned it. Checked at read time; never on the wire. */
     sets?: string[];

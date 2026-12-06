@@ -37,8 +37,8 @@ describe('the signed-in-sender rule', () => {
         const [ticket] = zammad().tickets;
         expect(ticket.body).toMatchObject({
             customer_id: 'guess:ada@example.com',
-            shop_sender_verified: true,
-            shop_account: expect.stringContaining(user.id)
+            sender_verified: true,
+            account_link: expect.stringContaining(user.id)
         });
         expect(await zammadCustomerModel.find().lean()).toMatchObject([
             { userId: user._id, zammadUserId: ticket.customer_id }
@@ -81,8 +81,8 @@ describe('the signed-in-sender rule', () => {
 
         await send('ada@example.com', user.id);
 
-        expect(zammad().tickets[0].body).toMatchObject({ shop_sender_verified: false });
-        expect(zammad().tickets[0].body).not.toHaveProperty('shop_account');
+        expect(zammad().tickets[0].body).toMatchObject({ sender_verified: false });
+        expect(zammad().tickets[0].body).not.toHaveProperty('account_link');
         expect(await zammadCustomerModel.countDocuments()).toBe(0);
     });
 
@@ -93,7 +93,7 @@ describe('the signed-in-sender rule', () => {
 
         expect(zammad().tickets[0].body).toMatchObject({
             customer_id: 'guess:someone-else@example.com',
-            shop_sender_verified: false
+            sender_verified: false
         });
         expect(await zammadCustomerModel.countDocuments()).toBe(0);
     });
@@ -103,7 +103,7 @@ describe('the signed-in-sender rule', () => {
 
         expect(zammad().tickets[0].body).toMatchObject({
             customer_id: 'guess:guest@example.com',
-            shop_sender_verified: false
+            sender_verified: false
         });
         expect(await zammadCustomerModel.countDocuments()).toBe(0);
     });

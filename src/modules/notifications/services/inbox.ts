@@ -46,7 +46,7 @@ export const notificationsListStaffNotices = (userId: string): Promise<StaffNoti
 
 /**
  * Whether a row may be shown to a caller now. A person's own message always; a work notice only to
- * a member of the shop who still holds one of the permission sets that earned it, so a role taken
+ * a member of the site who still holds one of the permission sets that earned it, so a role taken
  * away takes the notices with it without a write.
  */
 const visibleTo = (row: NotificationDocument, caller: Caller): boolean =>
@@ -56,7 +56,7 @@ const visibleTo = (row: NotificationDocument, caller: Caller): boolean =>
         callerHoldsAnySet(caller, row.sets ?? []));
 
 /**
- * The caller's inbox, newest first: their own messages plus the work notices of their shop that
+ * The caller's inbox, newest first: their own messages plus the work notices of their site that
  * they currently hold the sets for. Empty and absent are the same state.
  *
  * @param caller - the reader in tenant scope (`request.caller`); `id` must be set

@@ -53,7 +53,7 @@ describe('accessibleFilter on core subjects', () => {
         });
     });
 
-    it('narrows the platform operator like a customer: never a reader of one shop’s rows', () => {
+    it('narrows the platform operator like a customer: never a reader of one site’s rows', () => {
         expect(accessibleFilter(asOperator(OWNER), 'Note')).toEqual({
             $expr: { $eq: [0, 1] }
         });

@@ -5,7 +5,7 @@
  * against a table copied wrong, since the copy and the expectation repeat the same mistake.
 
  *
- * @see docs/understand/tactical-ddd.md#_1-the-order-lifecycle
+ * @see docs/modules/orders-status-and-timeline.md#what-the-lifecycle-table-owns
  */
 
 import { OrderStatus } from '@types';

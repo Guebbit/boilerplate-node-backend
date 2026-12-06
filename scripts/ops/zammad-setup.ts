@@ -4,8 +4,8 @@
  * the retention clock rests on, and give the integration role read access to every group —
  * `npm run tool -- zammad:setup`.
  *
- * Why: Zammad drops a field it does not know, so without `shop_category`, `order_number`,
- * `request_ref`, `shop_sender_verified` and `shop_account` the hand-over would store nothing of them.
+ * Why: Zammad drops a field it does not know, so without `contact_category`, `reference`,
+ * `request_ref`, `sender_verified` and `account_link` the hand-over would store nothing of them.
  * What: the fields are built from the bundled `TaskCategory` enum. Idempotent: a second run updates
  * what exists and creates nothing. Creating a field makes Zammad restart itself once.
  *
@@ -13,7 +13,7 @@
  * a `NODE_` variable: the app never reads it, and the runtime token has no `admin.object`.
  * The setting is `ticket_last_contact_behaviour = based_on_customer_reaction`, written only when
  * Zammad holds another value, and reported in `settingsChanged`.
- * The role is `Shop integration` (docs Setup step 5): `read` on every group, `create` on the intake
+ * The role is `App integration` (docs Setup step 5): `read` on every group, `create` on the intake
  * group only, added only where missing and listed in `roleGranted`. The run FAILS (exit 1) when the role
  * is missing or any group is still unreadable afterwards; a passing run writes the "groups verified"
  * marker in OUR database that retention checks, so this script needs the app's database settings.

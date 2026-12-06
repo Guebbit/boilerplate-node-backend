@@ -7,7 +7,7 @@ info:
 tags:
     - name: Tasks
       x-family: Core
-      description: Situations someone must take and close — what visitors tell the shop, and what the system opens for staff.
+      description: Situations someone must take and close — what visitors tell the team, and what the system opens for staff.
 
 # The error codes this module answers, with the status each is sent with.
 x-error-codes:
@@ -604,9 +604,9 @@ components:
                     type: string
                 category:
                     $ref: '#/components/schemas/TaskCategory'
-                orderNumber:
+                reference:
                     type: string
-                    description: The order the visitor said this is about, as they typed it. Not checked against any order.
+                    description: Reference (order, booking…) the visitor said this is about, as they typed it. Not checked against anything.
                 link:
                     $ref: '#/components/schemas/TaskLink'
                 routeSet:
@@ -680,11 +680,11 @@ components:
                     maxLength: 5000
                 category:
                     $ref: '#/components/schemas/TaskCategory'
-                orderNumber:
+                reference:
                     type: string
                     minLength: 1
                     maxLength: 40
-                    description: The order the visitor says this is about, free text. Not checked against any order.
+                    description: Reference (order, booking…) the visitor says this is about, free text. Not checked against anything.
                 website:
                     type: string
                     maxLength: 200
@@ -767,9 +767,9 @@ components:
                     description: The message cut to 160 characters, ending in `…` when it was longer. The whole message is `GET /tasks/{id}`.
                 category:
                     $ref: '#/components/schemas/TaskCategory'
-                orderNumber:
+                reference:
                     type: string
-                    description: The order the visitor said this is about, as they typed it. Not checked against any order.
+                    description: Reference (order, booking…) the visitor said this is about, as they typed it. Not checked against anything.
                 assigneeId:
                     $ref: '../../../shared/contracts/openapi.root.yaml#/components/schemas/Id'
                 assigneeName:
@@ -857,8 +857,9 @@ components:
                     type: string
                 category:
                     $ref: '#/components/schemas/TaskCategory'
-                orderNumber:
+                reference:
                     type: string
+                    description: Reference (order, booking…) the visitor gave, as they typed it.
                 status:
                     $ref: '#/components/schemas/TaskStatus'
                 notes:

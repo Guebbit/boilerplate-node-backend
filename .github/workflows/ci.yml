@@ -1094,7 +1094,7 @@ jobs:
               # nothing. Creating the fields makes Zammad restart itself once: wait for the NEW process (the
               # container's start time moves), or the suites would meet the dying one. Two tokens: the
               # integration user's and an admin's (the field setup, settings, throwaway users).
-              # The integration user holds exactly the role `Shop integration` (`ticket.agent`,
+              # The integration user holds exactly the role `App integration` (`ticket.agent`,
               # `admin.data_privacy`, no group access until `zammad:setup` grants it), as
               # docs/modules/zammad.md#setup step 5 has the installer make it, so the suites run with what
               # production runs with, not the admin's reach. `zammad:setup` also leaves a marker in OUR
@@ -1104,7 +1104,7 @@ jobs:
                   field() { node -e 'let b="";process.stdin.on("data",(c)=>{b+=c}).on("end",()=>{const v=JSON.parse(b)[process.argv[1]];if(v===undefined){process.exit(1)}process.stdout.write(String(v))})' "$1"; }
                   mint() { curl -fsS -u 'drill-admin@example.com:Drill-Admin-Pass-2026' -H 'Content-Type: application/json' -d "{\"name\":\"$1\",\"permission\":$2}" "$base/user_access_token" | field token; }
                   admin_auth='drill-admin@example.com:Drill-Admin-Pass-2026'
-                  role_id=$(curl -fsS -u "$admin_auth" -H 'Content-Type: application/json' -d "{\"name\":\"Shop integration\",\"active\":true,\"permissions\":[\"ticket.agent\",\"admin.data_privacy\"]}" "$base/roles" | field id)
+                  role_id=$(curl -fsS -u "$admin_auth" -H 'Content-Type: application/json' -d "{\"name\":\"App integration\",\"active\":true,\"permissions\":[\"ticket.agent\",\"admin.data_privacy\"]}" "$base/roles" | field id)
                   curl -fsS -u "$admin_auth" -H 'Content-Type: application/json' -d "{\"login\":\"integration@helpdesk.invalid\",\"email\":\"integration@helpdesk.invalid\",\"password\":\"$(openssl rand -hex 24)\",\"role_ids\":[$role_id]}" "$base/users" >/dev/null
                   # The token comes from the Rails console, as docs/modules/zammad.md#setup step 6 has the installer
                   # do it: a user mints tokens only for themselves, and the access-token permission is off in production.

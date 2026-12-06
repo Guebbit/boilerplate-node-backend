@@ -1,7 +1,7 @@
 /**
  * @module
  * An erasure that deletes contact messages tells the support mailbox, once, by `[#ref]` alone:
- * the mailbox copies are not the shop's to delete. Driven through the real erasure doors of
+ * the mailbox copies are not the site's to delete. Driven through the real erasure doors of
  * `users`, so the notice is proven to survive the transaction and the deferred step.
  */
 

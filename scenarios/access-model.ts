@@ -1,6 +1,6 @@
 /**
  * @module
- * The seed's access model: the shop, and the accounts of `scenarios/accounts.ts` placed in it.
+ * The seed's access model: the site, and the accounts of `scenarios/accounts.ts` placed in it.
  * Apart from `accounts.ts` because this half drives the `access` module and that file is only ids
  * and logins, which a build with no module (the generated client collections) still reads.
  *
@@ -13,17 +13,17 @@ import { personas, PERSONA_NAMES } from './personas-schema';
 import { SEED_IDS } from './accounts';
 
 /**
- * The whole access model, seeded: one shop, the presets, and the seed accounts placed in it.
+ * The whole access model, seeded: one site, the presets, and the seed accounts placed in it.
  * Called by both the furnished seed and `seedBlank` — the two scenarios agree on who these accounts are.
  *
- * Each account's memberships are `personas.yaml`'s. `admin` is the shop's owner AND the
+ * Each account's memberships are `personas.yaml`'s. `admin` is the site's owner AND the
  * installation's operator — two memberships, because they are two jobs; every other account
  * holds at most one, so each can be logged into and tried on its own. A customer holds none: it
  * is computed from `verifiedAt`, never granted.
  */
 export const seedAccessModel = (): Promise<void> =>
     accessService
-        .bootstrapAccess('The Demo Shop')
+        .bootstrapAccess('Demo')
         .then((tenant) =>
             Promise.all(
                 PERSONA_NAMES.flatMap((name) =>

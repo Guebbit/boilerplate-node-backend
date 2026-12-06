@@ -75,10 +75,11 @@ The two axes are independent: `access` is `generic` (§4) AND `core` (this secti
 | `core` | ships with every deployment, whatever the next project turns this boilerplate into |
 | `shop` | the demo e-commerce domain's own worked example — deletable on its own             |
 
-Unlike `subdomain`, this line is **enforced, not aspirational**:
-`.dependency-cruiser.cjs`'s `core-cannot-reach-shop` rule fails closed on a `core`
-module importing a `shop` one, the same way `module-coupling-<name>` fails closed on an
-undeclared sibling import. `webhooks` is labelled `core`: delivery, retries and signing are
+Unlike `subdomain`, this line is enforced for **imports** only: `tsc` checks them, and
+`.dependency-cruiser.cjs`'s `core-cannot-reach-shop` rule, keyed on the `tier:` tags, fails closed on a
+`core` module importing a `shop` one, the same way `module-coupling-<name>` fails closed on an
+undeclared sibling import. Shop words in a core module are kept out by review and the DDD audit, not
+by a tool. `webhooks` is labelled `core`: delivery, retries and signing are
 generic, and each module declares its own public events on its manifest (`publicEvents`,
 `kernel/registry.ts`'s `resolvePublicEvents`), so `webhooks` subscribes to whatever is registered
 instead of importing `orders`/`payments` event constants directly. `notes` is `core` too: a real

@@ -24,7 +24,7 @@ const createContactTaskSchema = CreateContactTaskBody.extend({
     email: trimmedInto(CreateContactTaskBody.shape.email),
     subject: trimmedInto(CreateContactTaskBody.shape.subject),
     message: trimmedInto(CreateContactTaskBody.shape.message),
-    orderNumber: trimmedInto(CreateContactTaskBody.shape.orderNumber.unwrap()).optional()
+    reference: trimmedInto(CreateContactTaskBody.shape.reference.unwrap()).optional()
 });
 
 /**

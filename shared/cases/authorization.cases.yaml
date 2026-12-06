@@ -32,15 +32,15 @@ cases:
     # The scope invariant, both directions. These two are the reason the file exists.
     # =============================================================================================
 
-    - name: a platform operator cannot read a shop's content
+    - name: a platform operator cannot read a site's content
       caller: { id: op_1, scope: platform, tenantId: null, permissions: [read:ObservabilitySnapshot] }
       action: read
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_1 }
+      resource: { tenantId: tenant_1, userId: usr_1 }
       expect: deny
 
-    - name: a shop admin cannot read platform operational data
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, role: admin, audience: customer }
+    - name: a site admin cannot read platform operational data
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, role: admin, audience: customer }
       action: read
       subject: ObservabilitySnapshot
       resource: {}
@@ -54,7 +54,7 @@ cases:
       expect: allow
 
     - name: holding every declared tenant rule still never satisfies a bare manage action
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, role: admin, audience: customer }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, role: admin, audience: customer }
       action: manage
       subject: ObservabilitySnapshot
       resource: {}
@@ -63,7 +63,7 @@ cases:
     # These two are the same invariant reached by a mis-seeded role rather than by a wildcard: a
     # concrete rule from the wrong scope must be INERT, not merely unreachable through a route.
     - name: a tenant caller holding a platform rule by mistake is still denied
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [read:ObservabilitySnapshot] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [read:ObservabilitySnapshot] }
       action: read
       subject: ObservabilitySnapshot
       resource: {}
@@ -73,67 +73,67 @@ cases:
       caller: { id: op_1, scope: platform, tenantId: null, permissions: [read:Product] }
       action: read
       subject: Product
-      resource: { tenantId: shop_1, active: true }
+      resource: { tenantId: tenant_1, active: true }
       expect: deny
 
     # =============================================================================================
-    # Tenancy. A caller resolved into one shop can never reach another, whatever they hold.
+    # Tenancy. A caller resolved into one site can never reach another, whatever they hold.
     # =============================================================================================
 
-    - name: a shop admin cannot read another shop's order
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, role: admin, audience: customer }
+    - name: a site admin cannot read another site's order
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, role: admin, audience: customer }
       action: read
       subject: Order
-      resource: { tenantId: shop_2, userId: usr_9 }
+      resource: { tenantId: tenant_2, userId: usr_9 }
       expect: deny
 
-    - name: a shop admin can read their own shop's order
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, role: admin, audience: customer }
+    - name: a site admin can read their own site's order
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, role: admin, audience: customer }
       action: read
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_9 }
+      resource: { tenantId: tenant_1, userId: usr_9 }
       expect: allow
 
-    - name: a manager cannot update a product belonging to another shop
-      caller: { id: usr_2, scope: tenant, tenantId: shop_1, permissions: [update:Product] }
+    - name: a manager cannot update a product belonging to another site
+      caller: { id: usr_2, scope: tenant, tenantId: tenant_1, permissions: [update:Product] }
       action: update
       subject: Product
-      resource: { tenantId: shop_2, active: true }
+      resource: { tenantId: tenant_2, active: true }
       expect: deny
 
     - name: a manager may read a customer's payment
-      caller: { id: usr_2, scope: tenant, tenantId: shop_1, permissions: [display:Payment] }
+      caller: { id: usr_2, scope: tenant, tenantId: tenant_1, permissions: [display:Payment] }
       action: read
       subject: Payment
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: allow
 
     - name: a manager may not refund a payment
-      caller: { id: usr_2, scope: tenant, tenantId: shop_1, permissions: [display:Payment] }
+      caller: { id: usr_2, scope: tenant, tenantId: tenant_1, permissions: [display:Payment] }
       action: create
       subject: Refund
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: deny
 
     - name: a support desk that reads every order may not export them
-      caller: { id: usr_2, scope: tenant, tenantId: shop_1, permissions: [display:Order] }
+      caller: { id: usr_2, scope: tenant, tenantId: tenant_1, permissions: [display:Order] }
       action: export
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_9 }
+      resource: { tenantId: tenant_1, userId: usr_9 }
       expect: deny
 
     - name: a manager holding the export rule may export orders
-      caller: { id: usr_2, scope: tenant, tenantId: shop_1, permissions: [export:Order] }
+      caller: { id: usr_2, scope: tenant, tenantId: tenant_1, permissions: [export:Order] }
       action: export
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_9 }
+      resource: { tenantId: tenant_1, userId: usr_9 }
       expect: allow
 
-    - name: the same person, member of two shops, is one caller in one of them at a time
-      caller: { id: usr_2, scope: tenant, tenantId: shop_2, permissions: [update:Product] }
+    - name: the same person, member of two sites, is one caller in one of them at a time
+      caller: { id: usr_2, scope: tenant, tenantId: tenant_2, permissions: [update:Product] }
       action: update
       subject: Product
-      resource: { tenantId: shop_2, active: true }
+      resource: { tenantId: tenant_2, active: true }
       expect: allow
 
     # =============================================================================================
@@ -143,85 +143,85 @@ cases:
     # =============================================================================================
 
     - name: a customer cannot read someone else's order
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [read:Order, read:Payment] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [read:Order, read:Payment] }
       action: read
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: deny
 
     - name: a customer can read their own order
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [read:Order, read:Payment] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [read:Order, read:Payment] }
       action: read
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_1 }
+      resource: { tenantId: tenant_1, userId: usr_1 }
       expect: allow
 
     - name: a customer cannot read someone else's payment
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [read:Payment] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [read:Payment] }
       action: read
       subject: Payment
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: deny
 
     - name: a caller with no id cannot read an order by owning nothing
-      caller: { id: null, scope: tenant, tenantId: shop_1, permissions: [read:Order] }
+      caller: { id: null, scope: tenant, tenantId: tenant_1, permissions: [read:Order] }
       action: read
       subject: Order
-      resource: { tenantId: shop_1, userId: null }
+      resource: { tenantId: tenant_1, userId: null }
       expect: deny
 
     # `display:Order` and `display:Payment` carry no owner condition, so the support desk and
     # the warehouse can read an order or a payment that is never their own — without the family's
     # old `manage` wildcard, which would also have handed them delete.
     - name: a caller holding display:Order reads an order that is not their own
-      caller: { id: usr_3, scope: tenant, tenantId: shop_1, permissions: [display:Order] }
+      caller: { id: usr_3, scope: tenant, tenantId: tenant_1, permissions: [display:Order] }
       action: read
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: allow
 
     - name: display:Order alone does not let that caller delete the order
-      caller: { id: usr_3, scope: tenant, tenantId: shop_1, permissions: [display:Order] }
+      caller: { id: usr_3, scope: tenant, tenantId: tenant_1, permissions: [display:Order] }
       action: delete
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: deny
 
     # The notes module's two doors, the smallest worked case of own rows against every row: the
     # plain action narrowed by an owner condition, and the staff action (`admin`) with none.
     - name: a caller can edit their own note
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [update:Note] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [update:Note] }
       action: update
       subject: Note
-      resource: { tenantId: shop_1, userId: usr_1 }
+      resource: { tenantId: tenant_1, userId: usr_1 }
       expect: allow
 
     - name: a caller holding only update:Note cannot edit someone else's note
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [update:Note] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [update:Note] }
       action: update
       subject: Note
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: deny
 
     - name: a caller holding admin:Note edits a note that is not their own
-      caller: { id: usr_3, scope: tenant, tenantId: shop_1, permissions: [admin:Note] }
+      caller: { id: usr_3, scope: tenant, tenantId: tenant_1, permissions: [admin:Note] }
       action: update
       subject: Note
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: allow
 
     - name: update:Note alone does not let that caller delete the note
-      caller: { id: usr_3, scope: tenant, tenantId: shop_1, permissions: [update:Note] }
+      caller: { id: usr_3, scope: tenant, tenantId: tenant_1, permissions: [update:Note] }
       action: delete
       subject: Note
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: deny
 
     - name: a caller holding display:Payment reads a payment that is not their own
-      caller: { id: usr_4, scope: tenant, tenantId: shop_1, permissions: [display:Payment] }
+      caller: { id: usr_4, scope: tenant, tenantId: tenant_1, permissions: [display:Payment] }
       action: read
       subject: Payment
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: allow
 
     # =============================================================================================
@@ -229,38 +229,38 @@ cases:
     # =============================================================================================
 
     - name: a guest cannot read an inactive product
-      caller: { id: null, scope: tenant, tenantId: shop_1, permissions: [read:Product, read:Locale] }
+      caller: { id: null, scope: tenant, tenantId: tenant_1, permissions: [read:Product, read:Locale] }
       action: read
       subject: Product
-      resource: { tenantId: shop_1, active: false }
+      resource: { tenantId: tenant_1, active: false }
       expect: deny
 
     - name: a guest can read a published product
-      caller: { id: null, scope: tenant, tenantId: shop_1, permissions: [read:Product, read:Locale] }
+      caller: { id: null, scope: tenant, tenantId: tenant_1, permissions: [read:Product, read:Locale] }
       action: read
       subject: Product
-      resource: { tenantId: shop_1, active: true }
+      resource: { tenantId: tenant_1, active: true }
       expect: allow
 
     - name: a signed-in customer sees exactly what a guest sees of the catalogue
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [read:Product] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [read:Product] }
       action: read
       subject: Product
-      resource: { tenantId: shop_1, active: false }
+      resource: { tenantId: tenant_1, active: false }
       expect: deny
 
     - name: display:Product reads an inactive product, unlike read:Product
-      caller: { id: usr_3, scope: tenant, tenantId: shop_1, permissions: [display:Product] }
+      caller: { id: usr_3, scope: tenant, tenantId: tenant_1, permissions: [display:Product] }
       action: read
       subject: Product
-      resource: { tenantId: shop_1, active: false }
+      resource: { tenantId: tenant_1, active: false }
       expect: allow
 
     - name: a guest cannot read an inactive locale
-      caller: { id: null, scope: tenant, tenantId: shop_1, permissions: [read:Locale] }
+      caller: { id: null, scope: tenant, tenantId: tenant_1, permissions: [read:Locale] }
       action: read
       subject: Locale
-      resource: { tenantId: shop_1, active: false }
+      resource: { tenantId: tenant_1, active: false }
       expect: deny
 
     # =============================================================================================
@@ -268,82 +268,82 @@ cases:
     # =============================================================================================
 
     - name: the support desk may update an account
-      caller: { id: usr_4, scope: tenant, tenantId: shop_1, permissions: [read:User, update:User] }
+      caller: { id: usr_4, scope: tenant, tenantId: tenant_1, permissions: [read:User, update:User] }
       action: update
       subject: User
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: the support desk may not ban an account
       # `ban` split out of `update` so correcting a profile never locks a person out.
-      caller: { id: usr_4, scope: tenant, tenantId: shop_1, permissions: [read:User, update:User] }
+      caller: { id: usr_4, scope: tenant, tenantId: tenant_1, permissions: [read:User, update:User] }
       action: ban
       subject: User
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: ban:User bans an account
-      caller: { id: usr_9, scope: tenant, tenantId: shop_1, permissions: [read:User, ban:User] }
+      caller: { id: usr_9, scope: tenant, tenantId: tenant_1, permissions: [read:User, ban:User] }
       action: ban
       subject: User
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: ban:User does not edit a profile
-      caller: { id: usr_9, scope: tenant, tenantId: shop_1, permissions: [read:User, ban:User] }
+      caller: { id: usr_9, scope: tenant, tenantId: tenant_1, permissions: [read:User, ban:User] }
       action: update
       subject: User
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: read:PurchaseHold reads the held accounts
-      caller: { id: usr_4, scope: tenant, tenantId: shop_1, permissions: [read:PurchaseHold] }
+      caller: { id: usr_4, scope: tenant, tenantId: tenant_1, permissions: [read:PurchaseHold] }
       action: read
       subject: PurchaseHold
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: read:PurchaseHold cannot pause a checkout
-      caller: { id: usr_4, scope: tenant, tenantId: shop_1, permissions: [read:PurchaseHold] }
+      caller: { id: usr_4, scope: tenant, tenantId: tenant_1, permissions: [read:PurchaseHold] }
       action: update
       subject: PurchaseHold
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: update:PurchaseHold pauses a checkout
-      caller: { id: usr_9, scope: tenant, tenantId: shop_1, permissions: [update:PurchaseHold] }
+      caller: { id: usr_9, scope: tenant, tenantId: tenant_1, permissions: [update:PurchaseHold] }
       action: update
       subject: PurchaseHold
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: ban:User does not pause a checkout
       # The pause is its own key: banning an account and holding its checkout are two decisions.
-      caller: { id: usr_9, scope: tenant, tenantId: shop_1, permissions: [read:User, ban:User] }
+      caller: { id: usr_9, scope: tenant, tenantId: tenant_1, permissions: [read:User, ban:User] }
       action: update
       subject: PurchaseHold
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: the support desk may not erase an account
-      caller: { id: usr_4, scope: tenant, tenantId: shop_1, permissions: [read:User, update:User] }
+      caller: { id: usr_4, scope: tenant, tenantId: tenant_1, permissions: [read:User, update:User] }
       action: delete
       subject: User
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: the warehouse may record a stock movement
-      caller: { id: usr_5, scope: tenant, tenantId: shop_1, permissions: [create:StockMovement] }
+      caller: { id: usr_5, scope: tenant, tenantId: tenant_1, permissions: [create:StockMovement] }
       action: create
       subject: StockMovement
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: the warehouse may read a draft product, so the stock form can list it
-      caller: { id: usr_5, scope: tenant, tenantId: shop_1, permissions: [display:Product, read:StockLevel] }
+      caller: { id: usr_5, scope: tenant, tenantId: tenant_1, permissions: [display:Product, read:StockLevel] }
       action: read
       subject: Product
-      resource: { tenantId: shop_1, active: false }
+      resource: { tenantId: tenant_1, active: false }
       expect: allow
 
     - name: the warehouse may not delete a product
@@ -351,12 +351,12 @@ cases:
           {
               id: usr_5,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               permissions: [display:Product, read:StockLevel, create:StockMovement, update:Shipment]
           }
       action: delete
       subject: Product
-      resource: { tenantId: shop_1, active: true }
+      resource: { tenantId: tenant_1, active: true }
       expect: deny
 
     - name: the warehouse may not change a price
@@ -364,42 +364,42 @@ cases:
           {
               id: usr_5,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               permissions: [display:Product, read:StockLevel, create:StockMovement, update:Shipment]
           }
       action: update
       subject: Product
-      resource: { tenantId: shop_1, active: true }
+      resource: { tenantId: tenant_1, active: true }
       expect: deny
 
     - name: a customer may not advance a consignment
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [read:Product] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [read:Product] }
       action: update
       subject: Shipment
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: the warehouse may advance a consignment
-      caller: { id: usr_5, scope: tenant, tenantId: shop_1, permissions: [update:Shipment] }
+      caller: { id: usr_5, scope: tenant, tenantId: tenant_1, permissions: [update:Shipment] }
       action: update
       subject: Shipment
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     # `start:Shipment` is narrower than `update:Order` on purpose: the warehouse can
     # begin fulfillment without being handed the run of the order record.
     - name: the warehouse may start fulfilling a paid order
-      caller: { id: usr_5, scope: tenant, tenantId: shop_1, permissions: [start:Shipment] }
+      caller: { id: usr_5, scope: tenant, tenantId: tenant_1, permissions: [start:Shipment] }
       action: start
       subject: Shipment
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: advancing a consignment does not also let the warehouse start fulfillment
-      caller: { id: usr_5, scope: tenant, tenantId: shop_1, permissions: [update:Shipment] }
+      caller: { id: usr_5, scope: tenant, tenantId: tenant_1, permissions: [update:Shipment] }
       action: start
       subject: Shipment
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     # =============================================================================================
@@ -408,24 +408,24 @@ cases:
     # =============================================================================================
 
     - name: read does not imply update
-      caller: { id: usr_4, scope: tenant, tenantId: shop_1, permissions: [read:Task] }
+      caller: { id: usr_4, scope: tenant, tenantId: tenant_1, permissions: [read:Task] }
       action: update
       subject: Task
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: there is no write rule, so update and delete are answered separately
-      caller: { id: usr_4, scope: tenant, tenantId: shop_1, permissions: [read:Task, update:Task] }
+      caller: { id: usr_4, scope: tenant, tenantId: tenant_1, permissions: [read:Task, update:Task] }
       action: delete
       subject: Task
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: a payment cannot be deleted, because no rule grants it — not even holding every other payment rule
-      caller: { id: usr_3, scope: tenant, tenantId: shop_1, permissions: [read:Payment, display:Payment, create:Payment, create:Refund] }
+      caller: { id: usr_3, scope: tenant, tenantId: tenant_1, permissions: [read:Payment, display:Payment, create:Payment, create:Refund] }
       action: delete
       subject: Payment
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: deny
 
     # =============================================================================================
@@ -433,31 +433,31 @@ cases:
     # =============================================================================================
 
     - name: a caller holding no rules at all is denied
-      caller: { id: usr_6, scope: tenant, tenantId: shop_1, permissions: [] }
+      caller: { id: usr_6, scope: tenant, tenantId: tenant_1, permissions: [] }
       action: read
       subject: Product
-      resource: { tenantId: shop_1, active: true }
+      resource: { tenantId: tenant_1, active: true }
       expect: deny
 
     - name: an audit row cannot be updated, because no rule grants it — not even holding every audit rule
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [read:AuditLog] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [read:AuditLog] }
       action: update
       subject: AuditLog
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: an audit row can be read by a holder of read:AuditLog
-      caller: { id: usr_3, scope: tenant, tenantId: shop_1, permissions: [read:AuditLog] }
+      caller: { id: usr_3, scope: tenant, tenantId: tenant_1, permissions: [read:AuditLog] }
       action: read
       subject: AuditLog
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: an unknown subject is denied rather than defaulted, even for the most privileged caller
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, role: admin, audience: customer }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, role: admin, audience: customer }
       action: read
       subject: NoSuchThing
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     # =============================================================================================
@@ -472,12 +472,12 @@ cases:
           {
               id: usr_7,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               role: editor
           }
       action: create
       subject: Product
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: an editor sees a draft the storefront does not
@@ -485,12 +485,12 @@ cases:
           {
               id: usr_7,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               role: editor
           }
       action: read
       subject: Product
-      resource: { tenantId: shop_1, active: false }
+      resource: { tenantId: tenant_1, active: false }
       expect: allow
 
     - name: an editor may not read an order
@@ -498,12 +498,12 @@ cases:
           {
               id: usr_7,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               role: editor
           }
       action: read
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_1 }
+      resource: { tenantId: tenant_1, userId: usr_1 }
       expect: deny
 
     - name: an editor may not read an account
@@ -511,12 +511,12 @@ cases:
           {
               id: usr_7,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               role: editor
           }
       action: read
       subject: User
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     # =============================================================================================
@@ -529,24 +529,24 @@ cases:
     # =============================================================================================
 
     - name: create:Locale registers a language
-      caller: { id: usr_8, scope: tenant, tenantId: shop_1, permissions: [create:Locale] }
+      caller: { id: usr_8, scope: tenant, tenantId: tenant_1, permissions: [create:Locale] }
       action: create
       subject: Locale
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: display:Locale reads a draft language nobody has published yet
-      caller: { id: usr_8, scope: tenant, tenantId: shop_1, permissions: [display:Locale] }
+      caller: { id: usr_8, scope: tenant, tenantId: tenant_1, permissions: [display:Locale] }
       action: read
       subject: Locale
-      resource: { tenantId: shop_1, active: false }
+      resource: { tenantId: tenant_1, active: false }
       expect: allow
 
     - name: create:Locale does not add a product
-      caller: { id: usr_8, scope: tenant, tenantId: shop_1, permissions: [create:Locale] }
+      caller: { id: usr_8, scope: tenant, tenantId: tenant_1, permissions: [create:Locale] }
       action: create
       subject: Product
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: the dictionary rules do not update a price, even together
@@ -554,19 +554,19 @@ cases:
           {
               id: usr_8,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               permissions: [update:Locale, update:Translation]
           }
       action: update
       subject: Product
-      resource: { tenantId: shop_1, active: true }
+      resource: { tenantId: tenant_1, active: true }
       expect: deny
 
     - name: read:Translation reads a product's translations
-      caller: { id: usr_8, scope: tenant, tenantId: shop_1, permissions: [read:Translation] }
+      caller: { id: usr_8, scope: tenant, tenantId: tenant_1, permissions: [read:Translation] }
       action: read
       subject: Translation
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: an editor holding only the product rules may not read a translation
@@ -574,12 +574,12 @@ cases:
           {
               id: usr_7,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               permissions: [display:Product, create:Product, update:Product, delete:Product]
           }
       action: read
       subject: Translation
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     # =============================================================================================
@@ -592,12 +592,12 @@ cases:
           {
               id: usr_9,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               role: moderator
           }
       action: ban
       subject: User
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: a moderator may read any order, not only their own
@@ -605,12 +605,12 @@ cases:
           {
               id: usr_9,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               role: moderator
           }
       action: read
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: allow
 
     - name: a moderator may refund a payment
@@ -618,12 +618,12 @@ cases:
           {
               id: usr_9,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               role: moderator
           }
       action: create
       subject: Refund
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: allow
 
     - name: a moderator may not read the action history
@@ -631,12 +631,12 @@ cases:
           {
               id: usr_9,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               role: moderator
           }
       action: read
       subject: AuditLog
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: a moderator may not change what a product costs
@@ -644,12 +644,12 @@ cases:
           {
               id: usr_9,
               scope: tenant,
-              tenantId: shop_1,
+              tenantId: tenant_1,
               role: moderator
           }
       action: update
       subject: Product
-      resource: { tenantId: shop_1, active: true }
+      resource: { tenantId: tenant_1, active: true }
       expect: deny
 
     # =============================================================================================
@@ -660,64 +660,64 @@ cases:
     # =============================================================================================
 
     - name: update:Translation does not reach the dictionary it writes against
-      caller: { id: usr_10, scope: tenant, tenantId: shop_1, permissions: [update:Translation] }
+      caller: { id: usr_10, scope: tenant, tenantId: tenant_1, permissions: [update:Translation] }
       action: delete
       subject: Locale
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: update:Locale does not reach an entity's translated words
-      caller: { id: usr_11, scope: tenant, tenantId: shop_1, permissions: [update:Locale] }
+      caller: { id: usr_11, scope: tenant, tenantId: tenant_1, permissions: [update:Locale] }
       action: update
       subject: Translation
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: read:StockLevel does not grant recording a movement
       # `read:StockLevel` is about a StockLevel and `create:StockMovement` about a
       # StockMovement — one module, two subjects, and no rule reaches across.
-      caller: { id: usr_12, scope: tenant, tenantId: shop_1, permissions: [read:StockLevel] }
+      caller: { id: usr_12, scope: tenant, tenantId: tenant_1, permissions: [read:StockLevel] }
       action: create
       subject: StockMovement
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: a warehouse holder may set a product's preorder limit
       # The control for the two denies below: `update:StockLevel` is the rule that guards the edit.
-      caller: { id: usr_15, scope: tenant, tenantId: shop_1, permissions: [update:StockLevel] }
+      caller: { id: usr_15, scope: tenant, tenantId: tenant_1, permissions: [update:StockLevel] }
       action: update
       subject: StockLevel
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: recording a movement does not grant editing the level
-      caller: { id: usr_16, scope: tenant, tenantId: shop_1, permissions: [create:StockMovement] }
+      caller: { id: usr_16, scope: tenant, tenantId: tenant_1, permissions: [create:StockMovement] }
       action: update
       subject: StockLevel
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: read:StockLevel does not grant editing the level
-      caller: { id: usr_17, scope: tenant, tenantId: shop_1, permissions: [read:StockLevel] }
+      caller: { id: usr_17, scope: tenant, tenantId: tenant_1, permissions: [read:StockLevel] }
       action: update
       subject: StockLevel
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: a credential reader may not mint one
       # The escalation this pair guards against: a caller holding only the family's read must not
       # pass a check for its write, however that check is spelled.
-      caller: { id: usr_13, scope: tenant, tenantId: shop_1, permissions: [read:ApiKey] }
+      caller: { id: usr_13, scope: tenant, tenantId: tenant_1, permissions: [read:ApiKey] }
       action: create
       subject: ApiKey
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: a webhook reader may not delete a subscription
-      caller: { id: usr_14, scope: tenant, tenantId: shop_1, permissions: [read:WebhookSubscription] }
+      caller: { id: usr_14, scope: tenant, tenantId: tenant_1, permissions: [read:WebhookSubscription] }
       action: delete
       subject: WebhookSubscription
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     # =============================================================================================
@@ -726,75 +726,75 @@ cases:
     # =============================================================================================
 
     - name: a moderator may update an order
-      caller: { id: usr_9, scope: tenant, tenantId: shop_1, role: moderator }
+      caller: { id: usr_9, scope: tenant, tenantId: tenant_1, role: moderator }
       action: update
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: allow
 
     - name: a moderator may not delete an order
-      caller: { id: usr_9, scope: tenant, tenantId: shop_1, role: moderator }
+      caller: { id: usr_9, scope: tenant, tenantId: tenant_1, role: moderator }
       action: delete
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: deny
 
     - name: a moderator may not place an order on someone's behalf
-      caller: { id: usr_9, scope: tenant, tenantId: shop_1, role: moderator }
+      caller: { id: usr_9, scope: tenant, tenantId: tenant_1, role: moderator }
       action: create
       subject: Order
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     # Staff are customers too: the audience's rules are unioned with the role's, so what a staff
     # member holds on top is only the staff rules. The caller below is an administrator.
     - name: an administrator may check out
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, role: admin, audience: customer }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, role: admin, audience: customer }
       action: checkout
       subject: Cart
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: a verified manager may check out, beside the staff rules the role adds
-      caller: { id: usr_2, scope: tenant, tenantId: shop_1, permissions: [checkout:Cart, read:Order, display:Order] }
+      caller: { id: usr_2, scope: tenant, tenantId: tenant_1, permissions: [checkout:Cart, read:Order, display:Order] }
       action: checkout
       subject: Cart
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     - name: an account whose address is unproven may not check out
-      caller: { id: usr_3, scope: tenant, tenantId: shop_1, permissions: [read:Order] }
+      caller: { id: usr_3, scope: tenant, tenantId: tenant_1, permissions: [read:Order] }
       action: checkout
       subject: Cart
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: a staff member holding both order rules reads their own order and a stranger's
-      caller: { id: usr_2, scope: tenant, tenantId: shop_1, permissions: [read:Order, display:Order] }
+      caller: { id: usr_2, scope: tenant, tenantId: tenant_1, permissions: [read:Order, display:Order] }
       action: read
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_9 }
+      resource: { tenantId: tenant_1, userId: usr_9 }
       expect: allow
 
     - name: a customer cannot change an account, the users rules not being in their audience
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [checkout:Cart, read:Order, read:Payment] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [checkout:Cart, read:Order, read:Payment] }
       action: update
       subject: User
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: only a role manager may assign a role
-      caller: { id: usr_2, scope: tenant, tenantId: shop_1, role: moderator }
+      caller: { id: usr_2, scope: tenant, tenantId: tenant_1, role: moderator }
       action: assign
       subject: Role
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: an administrator may assign a role
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, role: admin, audience: customer }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, role: admin, audience: customer }
       action: assign
       subject: Role
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: allow
 
     # =============================================================================================
@@ -805,38 +805,38 @@ cases:
     # =============================================================================================
 
     - name: a customer's own-rows read does not open the staff display of orders
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [read:Order] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [read:Order] }
       action: display
       subject: Order
-      resource: { tenantId: shop_1 }
+      resource: { tenantId: tenant_1 }
       expect: deny
 
     - name: the staff display of orders also answers a plain read of a stranger's order
-      caller: { id: usr_2, scope: tenant, tenantId: shop_1, permissions: [display:Order] }
+      caller: { id: usr_2, scope: tenant, tenantId: tenant_1, permissions: [display:Order] }
       action: read
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_9 }
+      resource: { tenantId: tenant_1, userId: usr_9 }
       expect: allow
 
     - name: the staff display of orders is not a write
-      caller: { id: usr_2, scope: tenant, tenantId: shop_1, permissions: [display:Order] }
+      caller: { id: usr_2, scope: tenant, tenantId: tenant_1, permissions: [display:Order] }
       action: update
       subject: Order
-      resource: { tenantId: shop_1, userId: usr_9 }
+      resource: { tenantId: tenant_1, userId: usr_9 }
       expect: deny
 
     - name: the staff admin of notes removes someone else's note
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [admin:Note] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [admin:Note] }
       action: delete
       subject: Note
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: allow
 
     - name: the staff admin of notes does not read them
-      caller: { id: usr_1, scope: tenant, tenantId: shop_1, permissions: [admin:Note] }
+      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [admin:Note] }
       action: read
       subject: Note
-      resource: { tenantId: shop_1, userId: usr_2 }
+      resource: { tenantId: tenant_1, userId: usr_2 }
       expect: deny
 
     # =============================================================================================
@@ -846,9 +846,9 @@ cases:
     # =============================================================================================
 
     - name: an own-rows rule held by a caller with no id matches nothing, not even an unowned row
-      caller: { id: null, scope: tenant, tenantId: shop_1, permissions: [read:Order] }
+      caller: { id: null, scope: tenant, tenantId: tenant_1, permissions: [read:Order] }
       action: read
       subject: Order
-      resource: { tenantId: shop_1, userId: null, deletedAt: null }
+      resource: { tenantId: tenant_1, userId: null, deletedAt: null }
       expect: deny
 

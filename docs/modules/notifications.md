@@ -182,7 +182,7 @@ flowchart LR
   `{ userId, dedupeKey }` index, so a redelivered event writes nothing, pushes nothing and mails
   nothing a second time.
 - **Read at read time.** The row stores the sets that earned it; `GET /notifications` shows it only
-  to a member of the same shop who holds one of them _now_. A role taken away hides the notices
+  to a member of the same site who holds one of them _now_. A role taken away hides the notices
   without a write; a promotion shows only what was written after it. `read-all` and delete cover
   both kinds.
 - **Retention.** Work notices have their own cap (`NODE_NOTIFICATIONS_STAFF_MAX_PER_USER`) and a TTL

@@ -143,7 +143,7 @@ client and the paired frontend both depend on: [Success Responses](../reference/
 | Add or delete a domain                                     | [Adding & Removing a Module](../build/module-lifecycle.md) |
 | Change an endpoint's contract                              | [OpenAPI Workflow](../build/openapi-workflow.md)           |
 | Know which tool does what, and why it is here              | [Tools Explained](tools-explained.md)                      |
-| Understand why the code is tenant-aware but ships one shop | [Tenancy](./tenancy.md)                                    |
+| Understand why the code is tenant-aware but ships one site | [Tenancy](./tenancy.md)                                    |
 
 ---
 

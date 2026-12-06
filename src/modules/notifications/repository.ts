@@ -78,7 +78,7 @@ export const notificationRepository: Repository<
             .exec(),
 
     /**
-     * A user's work notices, newest first; of one shop when `tenantId` is given, of every shop
+     * A user's work notices, newest first; of one site when `tenantId` is given, of every site
      * (the data export) when not. Bounded by the staff cap, so never paged.
      */
     listStaff: async (userId: string, tenantId?: string) =>

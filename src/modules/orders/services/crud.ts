@@ -207,7 +207,7 @@ export const create = async (
  * move here to refuse or apply, and no partial write between an email save and a status move to
  *  guard against.
  *
- * @see docs/understand/tactical-ddd.md#who-writes-the-status
+ * @see docs/modules/orders-status-and-timeline.md#placement-and-permission
  *
  * @internal The raw write beneath `updateById`, which loads the order by id and records the audit
  * row. A sibling that edits an order goes through the door, so the row is never skipped.

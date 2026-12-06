@@ -86,7 +86,7 @@ export const presentTaskListItem = (task: Task): TaskListItem => ({
     subject: task.subject,
     messagePreview: previewOf(task.message),
     ...(task.category === undefined ? {} : { category: task.category }),
-    ...(task.orderNumber === undefined ? {} : { orderNumber: task.orderNumber }),
+    ...(task.reference === undefined ? {} : { reference: task.reference }),
     ...(task.assigneeId === undefined ? {} : { assigneeId: task.assigneeId }),
     ...(task.assigneeName === undefined ? {} : { assigneeName: task.assigneeName }),
     ...(task.dueAt === undefined ? {} : { dueAt: task.dueAt }),

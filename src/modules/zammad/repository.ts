@@ -51,7 +51,7 @@ const CONTACT_PERSONAL_FIELDS = {
     subject: '',
     message: '',
     category: '',
-    orderNumber: '',
+    reference: '',
     subjectId: '',
     leaseToken: '',
     leaseExpiresAt: ''
@@ -70,7 +70,7 @@ export const addPendingContact = (message: ContactMessage): Promise<ZammadContac
         subject: message.subject,
         message: message.message,
         ...(message.category ? { category: message.category } : {}),
-        ...(message.orderNumber ? { orderNumber: message.orderNumber } : {}),
+        ...(message.reference ? { reference: message.reference } : {}),
         ...(message.subjectId ? { subjectId: toObjectId(message.subjectId) } : {}),
         ...(message.suspectedSpam ? { suspectedSpam: true } : {}),
         attempts: 0,

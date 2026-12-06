@@ -379,6 +379,53 @@ one is split across the rates of what it pays back, and each rate's share has it
 once (`services/credit-breakdown.ts`). Several partial notes each round their own share, so their
 VAT can differ from the invoice's by a minor unit in total; every document is self-consistent.
 
+## Per-rate VAT, and where shipping's own split goes
+
+`orders/domain/tax.ts`'s `orderTaxBreakdown` answers three questions from the same pass over an
+order's frozen lines, not three separate ones:
+
+- **Per line** (`lines[]`) — goods only, what `netTotal` sums. `taxTotal` does not stay goods-only:
+  it folds in shipping's own apportioned tax on top of the lines' — see `shippingNetAmount`/
+  `shippingTaxAmount` below for the goods/shipping split `netTotal` keeps but `taxTotal` doesn't.
+- **Shipping's own split** (`shippingNetAmount`/`shippingTaxAmount`) — delivery carries no VAT
+  rate of its own; it is taxed as ancillary to what it delivers, apportioned pro-rata across the
+  lines by their own gross value (`apportion`, the same "remainder to the largest weight" rule
+  `domain-primitives/money.ts` has), then taxed at _each line's own rate_. Two lines at different rates
+  split shipping's cost between them and pay two different amounts of tax on their own halves.
+- **Per rate** (`taxSummary[]`) — one row per DISTINCT rate charged on the order, goods and
+  shipping folded into the same row, since shipping was never a rate of its own to begin with.
+  This is what an invoice actually has to print: a customer does not care which line shipping's
+  22%-taxed share came from, only that the 22% column reconciles.
+
+```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 40}}}%%
+flowchart LR
+    L1["line @ 22%"] --> R22["taxSummary<br/><i>rate 0.22</i>"]
+    L2["line @ 10%"] --> R10["taxSummary<br/><i>rate 0.10</i>"]
+    S["shippingCost"] -->|apportion, by gross value| SA["share @ 22%"] --> R22
+    S -->|apportion, by gross value| SB["share @ 10%"] --> R10
+
+    classDef row fill:#dcfce7,stroke:#16a34a,color:#111827;
+    class R22,R10 row;
+```
+
+VAT is rounded ONCE per rate, on that rate's whole gross total (EN 16931 BR-CO-17), and only then
+split down to shipping and lines by the same `apportion` rule. Summing per-line rounded amounts
+would drift: three 0.10 lines at 22% carry 0.05 of VAT, not 0.06. The order response and the
+invoice call the same function, so they cannot disagree.
+
+Reconciliation is exact, in integer minor units, never approximated: summed `taxSummary.netAmount`
+is `netTotal + shippingNetAmount`, summed `taxAmount` is `taxTotal`, and summed `grossAmount` is
+the order's own `totalPrice` — `orders/tests/unit/tax.test.ts` asserts both reconciliations with a
+fixed multi-rate, multi-line example each, not a single hand-picked total.
+
+The invoice needs a fourth shape `orderTaxBreakdown` also returns but the wire contract never
+sees: `shippingByRate`, shipping's slice of `taxSummary` broken back OUT per rate — "shipping,
+taxed at 22%: €4.10 net, €0.90 tax" as its own printed row. `model.ts` does not copy it onto a
+serialized order. `invoicing`'s `issue-invoice.ts` and `services/credit-breakdown.ts` call
+`orderTaxBreakdown` and freeze `shippingByRate` onto the invoicing document; `emails.ts`, `render.ts`
+and `domain/credit-shares.ts` read it from there.
+
 ## VAT category codes
 
 EN 16931's category codes distinguish a 0%-rated line (`Z`) from an exempt one (`E`) — a

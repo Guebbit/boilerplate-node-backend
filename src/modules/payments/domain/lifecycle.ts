@@ -9,7 +9,7 @@
  * where each transition lands. Each set is an ARRAY so it serves as the `$in` of the conditional
  * write as well as a membership test.
  *
- * @see docs/understand/tactical-ddd.md#who-writes-the-status
+ * @see docs/modules/orders-status-and-timeline.md#placement-and-permission
  */
 
 import { addMoney, subtractMoney, toMinorUnits, type Money } from '@domain-primitives/money';

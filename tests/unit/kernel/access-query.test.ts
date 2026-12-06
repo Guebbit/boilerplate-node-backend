@@ -70,7 +70,7 @@ describe('accessibleFilter', () => {
     it('drops the tenant discriminator, which this deployment does not store', () => {
         /**
          * The model is tenant-aware and its conformance cases prove it; these collections are not
-         * partitioned, because the boilerplate ships one shop. Compiling `tenantId` into a query
+         * partitioned, because the boilerplate ships one site. Compiling `tenantId` into a query
          * over a collection with no such field would match nothing and lock everybody out.
          */
         expect(JSON.stringify(accessibleFilter(asManager(), 'Product'))).not.toContain('tenantId');

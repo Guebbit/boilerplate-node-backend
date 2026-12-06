@@ -6,7 +6,7 @@
  * announces `order.status_overridden` so `delivery` can bring its own records in step — `orders`
  * never touches a shipment itself.
  *
- * @see docs/understand/tactical-ddd.md#who-writes-the-status
+ * @see docs/modules/orders-status-and-timeline.md#placement-and-permission
  */
 
 import { t } from '@infrastructure/i18n';

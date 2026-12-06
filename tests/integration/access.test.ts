@@ -67,7 +67,7 @@ describe('the seeded model', () => {
         expect(moderator?.role).toBe('moderator');
     });
 
-    it('gives each staff account its one shop role, and the operator no shop at all', async () => {
+    it('gives each staff account its one site role, and the operator no site at all', async () => {
         await seedAccessModel();
 
         const shopRoles = await Promise.all(

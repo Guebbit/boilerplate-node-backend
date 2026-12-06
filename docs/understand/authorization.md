@@ -181,7 +181,7 @@ enforced per rule.
 - Route guards take an action and a subject. `delete:User` and `create:Refund` carry `stepUp: critical`, and the
   guard demands the fresh session and audits that it did.
 
-**Where the boilerplate stops short, on purpose.** It ships one shop, so most collections carry no
+**Where the boilerplate stops short, on purpose.** It ships one site, so most collections carry no
 `tenantId` column and `accessibleFilter` drops that condition — the model is tenant-aware and its
 conformance cases prove it, while these tables are not partitioned. See
 [Tenancy](./tenancy.md) for why, and what a pooled deployment would actually have to change.

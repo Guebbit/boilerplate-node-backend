@@ -7,7 +7,7 @@ info:
 tags:
     - name: Notifications
       x-family: Core
-      description: The signed-in user's in-app notifications, their own and the shop's work notices for staff.
+      description: The signed-in user's in-app notifications, their own and the site's work notices for staff.
 
 # This module's section of the account data export (`POST /account/export`): the bundler
 # adds it to `AccountExportResponse`. Removing the module removes the section.
@@ -33,7 +33,7 @@ paths:
             summary: List notifications
             description: >-
                 The caller's own inbox, newest first, plus the work notices (`audience: staff`) of
-                their shop whose permission sets they hold right now: a staff member who loses a role
+                their site whose permission sets they hold right now: a staff member who loses a role
                 stops seeing the notices that role earned, and a member promoted later sees only
                 those written after. A notification stays until its owner deletes it
                 (`DELETE /notifications/{id}`, `DELETE /notifications`), the per-user cap

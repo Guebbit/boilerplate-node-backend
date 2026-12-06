@@ -16,7 +16,7 @@
  * auth-scoped order read) and reacts to `ORDER_STATUS_CHANGED` on its own — this module has no
  * import of, or wiring for, `invoicing` at all.
  *
- * @see docs/understand/tactical-ddd.md#_1-the-order-lifecycle
+ * @see docs/modules/orders-status-and-timeline.md#what-the-lifecycle-table-owns
  * @see docs/modules/invoicing.md#its-neighbourhood
  */
 

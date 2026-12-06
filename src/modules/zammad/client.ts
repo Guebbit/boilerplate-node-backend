@@ -158,12 +158,12 @@ export interface TicketRequest {
     subject: string;
     message: string;
     category?: string;
-    orderNumber?: string;
+    reference?: string;
     /** Whether the typed address is the signed-in account's verified one. */
     senderVerified: boolean;
     /** The pending row's id: the dedup stamp. */
     requestRef: string;
-    /** A link to the shop account in our admin, for a verified sender. */
+    /** A link to the account in our admin, for a verified sender. */
     accountLink?: string;
     /**
      * The email check refused the address: the ticket is filed closed, tagged
@@ -254,11 +254,11 @@ export const createTicket = (request: TicketRequest): Promise<CreatedTicket> => 
             sender: 'Customer',
             ...(from ? { from } : {})
         },
-        ...(request.category ? { shop_category: request.category } : {}),
-        ...(request.orderNumber ? { order_number: request.orderNumber } : {}),
-        shop_sender_verified: request.senderVerified,
+        ...(request.category ? { contact_category: request.category } : {}),
+        ...(request.reference ? { reference: request.reference } : {}),
+        sender_verified: request.senderVerified,
         request_ref: request.requestRef,
-        ...(request.accountLink ? { shop_account: request.accountLink } : {})
+        ...(request.accountLink ? { account_link: request.accountLink } : {})
     };
 
     /** One create call; `closed` files the ticket already closed. */

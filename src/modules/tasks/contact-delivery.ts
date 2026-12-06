@@ -19,7 +19,7 @@ export interface ContactMessage {
     subject: string;
     message: string;
     category?: string;
-    orderNumber?: string;
+    reference?: string;
     /** The signed-in sender's account id; absent for an anonymous sender. */
     subjectId?: string;
     /**

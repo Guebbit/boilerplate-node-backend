@@ -51,8 +51,10 @@ sequenceDiagram
   cannot return more than was paid. A miss re-reads and re-checks.
 - **Exact sums.** Amounts are summed in integer minor units (`toMinorUnits`/`toDecimalString` from
   `@domain-primitives/money`), never by adding decimals. They rest as `Decimal128`
-  ([Money at rest](../understand/tactical-ddd.md#at-rest-decimal128)); a refund with more places than
-  the currency's minor unit is refused (`fitsCurrency`).
+  ([Money at rest](../understand/tactical-ddd-money.md#at-rest-decimal128)); a refund with more places than
+  the currency's minor unit is refused (`fitsCurrency`). An aggregation that returns stored money row
+  by row (`payments/repository.ts#aggregateRefundRows`) revives it with `stringifyDecimals`; the
+  serializer pads it on the way out.
 - **One key per record.** `refund:{paymentId}:{refundId}` — a retry of a refund is safe at the
   provider, and two different partial refunds are never mistaken for one.
 - **The order's status commits with the settlement.** `order.paymentStatus` (`partially_refunded`

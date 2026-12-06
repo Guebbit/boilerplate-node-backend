@@ -86,18 +86,18 @@ describe('the tasks section of an export', () => {
         expect(await collect(subject(false))).toEqual([]);
     });
 
-    it('exports the category and order number the filer gave: their own words', async () => {
+    it('exports the category and reference the filer gave: their own words', async () => {
         await taskService.create({
             email: 'victim@example.com',
             subject: 'About my order',
             message: 'where is it',
             category: 'other',
-            orderNumber: 'ORD-7'
+            reference: 'ORD-7'
         });
 
         const section = (await collect(subject(true))) as object[];
 
-        expect(section[0]).toMatchObject({ category: 'other', orderNumber: 'ORD-7' });
+        expect(section[0]).toMatchObject({ category: 'other', reference: 'ORD-7' });
     });
 
     it('exports status, respondedAt and the note’s words and time, but never who wrote it', async () => {

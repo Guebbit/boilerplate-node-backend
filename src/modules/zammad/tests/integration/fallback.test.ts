@@ -51,7 +51,7 @@ const submitWhileDown = async () => {
         subject: 'Where is my parcel',
         message: 'My private words.',
         category: 'privacy',
-        orderNumber: 'ORD-9'
+        reference: 'ORD-9'
     });
     await zammadService.settleHandovers();
 };
@@ -85,12 +85,12 @@ describe('after the last retry', () => {
 
         const tasks = await findAllTasks();
         expect(
-            tasks.map(({ email, subject, message, category, orderNumber, status }) => ({
+            tasks.map(({ email, subject, message, category, reference, status }) => ({
                 email,
                 subject,
                 message,
                 category,
-                orderNumber,
+                reference,
                 status
             }))
         ).toEqual([
@@ -99,7 +99,7 @@ describe('after the last retry', () => {
                 subject: 'Where is my parcel',
                 message: 'My private words.',
                 category: 'privacy',
-                orderNumber: 'ORD-9',
+                reference: 'ORD-9',
                 status: 'new'
             }
         ]);

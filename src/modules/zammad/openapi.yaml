@@ -55,8 +55,9 @@ components:
                     type: string
                 category:
                     type: string
-                orderNumber:
+                reference:
                     type: string
+                    description: Reference (order, booking…) the visitor gave, as they typed it.
                 createdAt:
                     type: string
                     format: date-time

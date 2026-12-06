@@ -41,7 +41,7 @@ export const collectPersonalData = (subject: PersonalDataSubject) =>
             subject: contact.subject ?? '',
             message: contact.message ?? '',
             ...(contact.category ? { category: contact.category } : {}),
-            ...(contact.orderNumber ? { orderNumber: contact.orderNumber } : {}),
+            ...(contact.reference ? { reference: contact.reference } : {}),
             ...(contact.createdAt ? { createdAt: contact.createdAt.toISOString() } : {})
         })),
         ...(customer ? { customerId: customer.zammadUserId } : {}),

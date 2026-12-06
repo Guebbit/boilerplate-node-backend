@@ -127,7 +127,7 @@ its entries can be in — not five demo rows so much as five points on a small g
 | `empty`        | `ja`                        | Registered and not yet translated at all.                                                                                                                 |
 
 `locales` finishes seeding before the rest of `moduleFixtures` runs concurrently — see
-[Strategic DDD](../understand/strategic-ddd.md#reading-the-map) — because `products.seed()` writes its
+[Strategic DDD](../understand/strategic-ddd.md#where-the-map-lives) — because `products.seed()` writes its
 rows' `translations` through a path that requires every locale in that write (`it`) to already exist
 as a registered row first.
 

@@ -96,9 +96,7 @@ const storeContactTask = (
                     subject: payload.subject.trim(),
                     message: payload.message.trim(),
                     ...(payload.category ? { category: payload.category } : {}),
-                    ...(payload.orderNumber?.trim()
-                        ? { orderNumber: payload.orderNumber.trim() }
-                        : {}),
+                    ...(payload.reference?.trim() ? { reference: payload.reference.trim() } : {}),
                     source: TaskSource.visitor,
                     kind: TaskKind.contact,
                     routeSet: CONTACT_ROUTE_SET,
@@ -160,9 +158,7 @@ export const submit = (payload: CreateContactTaskRequest, subjectId?: string): P
                   subject: payload.subject.trim(),
                   message: payload.message.trim(),
                   ...(payload.category ? { category: payload.category } : {}),
-                  ...(payload.orderNumber?.trim()
-                      ? { orderNumber: payload.orderNumber.trim() }
-                      : {}),
+                  ...(payload.reference?.trim() ? { reference: payload.reference.trim() } : {}),
                   ...(subjectId ? { subjectId } : {}),
                   ...(signal === 'email' ? { suspectedSpam: true as const } : {}),
                   receivedAt: new Date()
@@ -203,7 +199,7 @@ export const mailMainMailbox = (taskId: string, reminder?: ContactReminder): Pro
             ? contactWaitingEmail(getDefaultLocale(), { id: String(task._id), reminder })
             : contactRequestEmail(getDefaultLocale(), {
                   id: String(task._id),
-                  orderNumber: task.orderNumber,
+                  reference: task.reference,
                   name: task.name,
                   email: task.email,
                   subject: task.subject,

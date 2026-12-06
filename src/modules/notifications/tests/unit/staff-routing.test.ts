@@ -2,7 +2,7 @@
  * @module
  * The routing table is the audit of "who is told" for the notices every project has: every one has
  * a route, names permission sets that exist, and a notice that mails has the words to do it in
- * every served language. The shop's notices are audited beside the module that owns them.
+ * every served language. Another module's notices are audited beside the module that owns them.
  */
 import { PERMISSION_SETS } from '@kernel/permissions';
 import { staffNoticeEmail } from '@modules/notifications/emails';

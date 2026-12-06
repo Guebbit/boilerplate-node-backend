@@ -78,7 +78,7 @@ Otherwise it is a field of `PUT` / `PATCH`.
 
 Being back in stock does not make `active` an action: availability is derived from the product's
 terms and its stock, whichever of five fields or a stock receipt changed it. The same test is written from the domain
-side in [`tactical-ddd.md`](tactical-ddd.md#action-endpoints-execute-update-does-not-decide).
+side in [the orders page](../modules/orders-status-and-timeline.md#action-endpoints-execute-update-does-not-decide).
 
 ### A line is written through its parent
 

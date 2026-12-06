@@ -70,7 +70,7 @@ describe('the Zammad adapter against a real Zammad', () => {
             subject: 'Contract: create',
             message: 'Line one\n<b>not bold</b>',
             category: 'other',
-            orderNumber: 'ORD-1',
+            reference: 'ORD-1',
             senderVerified: false,
             requestRef
         });
@@ -334,7 +334,7 @@ describe('the Zammad adapter against a real Zammad', () => {
                     name: `privacy-${run}`,
                     calendar_id: calendars[0]?.id,
                     first_response_time: 60,
-                    condition: { 'ticket.shop_category': { operator: 'is', value: ['privacy'] } }
+                    condition: { 'ticket.contact_category': { operator: 'is', value: ['privacy'] } }
                 },
                 z.unknown()
             );

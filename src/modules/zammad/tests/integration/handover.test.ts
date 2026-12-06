@@ -43,7 +43,7 @@ describe('POST /tasks with Zammad on', () => {
                 subject: 'Where is my parcel',
                 message: 'Line one\n<script>alert(1)</script>',
                 category: 'other',
-                orderNumber: 'ORD-1'
+                reference: 'ORD-1'
             })
             .expect(202);
         await zammadService.settleHandovers();
@@ -54,9 +54,9 @@ describe('POST /tasks with Zammad on', () => {
             title: 'Where is my parcel',
             group: 'Support',
             customer_id: 'guess:ada@example.com',
-            shop_category: 'other',
-            order_number: 'ORD-1',
-            shop_sender_verified: false,
+            contact_category: 'other',
+            reference: 'ORD-1',
+            sender_verified: false,
             article: {
                 type: 'web',
                 sender: 'Customer',

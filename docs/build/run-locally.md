@@ -178,7 +178,7 @@ See [Deploy and rollback](../operate/deploy-and-rollback.md).
 
 | Local                                           | Production                                      |
 | ----------------------------------------------- | ----------------------------------------------- |
-| `db:bootstrap` — indexes **plus** the demo shop | `deploy:setup` — indexes plus an empty shop row |
+| `db:bootstrap` — indexes **plus** the demo data | `deploy:setup` — indexes plus an empty site row |
 | Demo accounts with published passwords          | No seeded accounts at all                       |
 | Wiped and rebuilt freely                        | Real rows; `scenario:apply` is refused          |
 

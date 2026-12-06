@@ -21,7 +21,7 @@ export interface ContactRequest {
     subject: string;
     message: string;
     category?: string;
-    orderNumber?: string;
+    reference?: string;
     createdAt?: string;
     /** Which reminder this is, when it is not the first announcement. */
     reminder?: ContactReminder;
@@ -55,7 +55,7 @@ export const contactRequestEmail = (
      * in the mailbox at a glance.
      */
     const tags = contact.category === 'privacy' ? ' [privacy]' : '';
-    const orderNumber = contact.orderNumber ?? t('tasks.email-contact.not-available');
+    const reference = contact.reference ?? t('tasks.email-contact.not-available');
     const title = t(`tasks.email-contact.title${wording}`, { ref, email: contact.email });
     return {
         template: 'tasks.contact',
@@ -71,7 +71,7 @@ export const contactRequestEmail = (
             `${t('tasks.email-contact.label-email')}: ${contact.email}`,
             `${t('tasks.email-contact.label-subject')}: ${contact.subject}`,
             `${t('tasks.email-contact.label-category')}: ${category}`,
-            `${t('tasks.email-contact.label-order-number')}: ${orderNumber}`,
+            `${t('tasks.email-contact.label-reference')}: ${reference}`,
             '',
             contact.message,
             '',
@@ -85,7 +85,7 @@ export const contactRequestEmail = (
             labelEmail: t('tasks.email-contact.label-email'),
             labelSubject: t('tasks.email-contact.label-subject'),
             labelCategory: t('tasks.email-contact.label-category'),
-            labelOrderNumber: t('tasks.email-contact.label-order-number'),
+            labelReference: t('tasks.email-contact.label-reference'),
             labelLink: t('tasks.email-contact.label-link'),
             labelMessage: t('tasks.email-contact.label-message'),
             labelCreatedAt: t('tasks.email-contact.label-created-at'),
@@ -98,7 +98,7 @@ export const contactRequestEmail = (
             subject: contact.subject,
             message: contact.message,
             category,
-            orderNumber,
+            reference,
             link,
             createdAt: contact.createdAt
         }

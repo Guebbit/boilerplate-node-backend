@@ -483,7 +483,7 @@ export const permissionsOfRole = (name: string): readonly string[] => {
  * declared in `shared/rules/authorization-roles.yaml`, so "what may a stranger do" is answered in the
  * same file and by the same evaluator as every other role. Tenant scope, because an
  * unauthenticated request never acts over the installation — a stranger still browses the one
- * shop, `DEPLOYMENT_TENANT_ID`.
+ * site, `DEPLOYMENT_TENANT_ID`.
  */
 export const anonymousCaller = (): Caller => ({
     id: null,
@@ -540,7 +540,7 @@ export const assertDeclared = (action: string, subject: string): DeclaredRule =>
  *           reported as an empty list rather than as a refusal.
  * Platform: the platform role's rules alone. Folding bare tenant rules into a PLATFORM caller is the
  *           privilege confusion the two-scope split exists to prevent — an operator administers
- *           the installation and reads no shop's rows.
+ *           the installation and reads no site's rows.
  *
  * Exported for `@modules/api-keys`' own floor check — re-deriving a minter's CURRENT permissions is
  * the same "never trust a cached list" shape this file's own callers already need.
@@ -575,7 +575,7 @@ const SYSTEM_ACTOR_ID = 'system';
  * builds for a key on every use.
  *
  * @param id - who they are, `null`/`undefined` for a stranger
- * @param tenantId - the shop this caller acts in, or `null` for a platform caller
+ * @param tenantId - the site this caller acts in, or `null` for a platform caller
  * @param scope - which of the two worlds this caller acts in
  * @param permissions - every rule this caller currently holds in `scope`
  */
@@ -595,7 +595,7 @@ export const assembleCaller = (
     };
     /**
      * `tenantId` and `scope` are correlated by every caller of this function (`null` only ever
-     * paired with 'platform', a shop id only ever paired with 'tenant') — a correlation runtime
+     * paired with 'platform', a site id only ever paired with 'tenant') — a correlation runtime
      * code guarantees but the type checker cannot see across four independent parameters.
      */
     return assembled as Caller;
@@ -606,7 +606,7 @@ export const assembleCaller = (
  * resolves through.
  *
  * Overloaded on `scope`, because the argument already decides the arm: a literal `'tenant'` gets a
- * `TenantCaller` whose `tenantId` is a `string`, so a caller built for a shop needs no narrowing
+ * `TenantCaller` whose `tenantId` is a `string`, so a caller built for a site needs no narrowing
  * back. A `scope` only known at runtime still gets the union.
  *
  * @param context - the resolved session
@@ -618,7 +618,7 @@ export function callerInScope(context: AuthContext, scope: AuthorizationScope): 
 export function callerInScope(context: AuthContext, scope: AuthorizationScope): Caller {
     /**
      * Platform scope is tenant-less by definition; carrying a tenantId here would let a platform
-     * rule be narrowed by a shop it does not belong to.
+     * rule be narrowed by a site it does not belong to.
      */
     const tenantId = scope === 'platform' ? null : context.tenantId;
     const held = scope === 'platform' ? context.roles.platform : context.roles.tenant;
@@ -708,7 +708,7 @@ const holdsEveryDeclaredRule = (
  * The application acting on nobody's behalf — a sweep, a job, a domain event with no request
  * behind it.
  *
- * Unrestricted inside the shop, because that is what these jobs do: an inactive account
+ * Unrestricted inside the site, because that is what these jobs do: an inactive account
  * is reaped regardless of whose it is, and narrowing the read to "own rows" would
  * make the sweep find nothing and report success. Its id is `system` rather than a user's, which
  * is the same word the audit trail already uses for the actor on these paths.
@@ -772,7 +772,7 @@ export const systemCallerContext = (subject: PermissionSubject): CallerContext =
  * "does it hold every rule its scope declares", which stays true through any renaming.
  *
  * @param name - a role name, or `null`/`undefined` for an account with none in that scope
- * @param scope - which world the question is about; the shop unless stated
+ * @param scope - which world the question is about; the site unless stated
  */
 export const isUnrestrictedRole = (
     name: string | null | undefined,

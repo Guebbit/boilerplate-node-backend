@@ -98,7 +98,7 @@ const sendTicket = (row: ZammadContactDocument, sender: Sender): Promise<Created
             subject: row.subject ?? '',
             message: row.message ?? '',
             ...(row.category ? { category: row.category } : {}),
-            ...(row.orderNumber ? { orderNumber: row.orderNumber } : {}),
+            ...(row.reference ? { reference: row.reference } : {}),
             senderVerified: sender.userId !== undefined,
             requestRef,
             ...(row.suspectedSpam ? { suspectedSpam: true } : {}),
@@ -296,7 +296,7 @@ const fallBack = (row: ZammadContactDocument): Promise<void> => {
                               subject: row.subject ?? '',
                               message: row.message ?? '',
                               ...(category ? { category } : {}),
-                              ...(row.orderNumber ? { orderNumber: row.orderNumber } : {})
+                              ...(row.reference ? { reference: row.reference } : {})
                           },
                           row.subjectId ? String(row.subjectId) : undefined
                       )

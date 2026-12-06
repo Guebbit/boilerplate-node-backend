@@ -5,7 +5,7 @@ rules:
       module: api-keys
       scope: tenant
       credential: false
-      description: List this shop's machine-to-machine credentials. Never returns a key's secret.
+      description: List this tenant's machine-to-machine credentials. Never returns a key's secret.
     - action: create
       subject: ApiKey
       module: api-keys
@@ -27,7 +27,7 @@ rules:
 sets:
     - name: ApiKeyDisplay
       module: api-keys
-      description: List the shop's credentials.
+      description: List the tenant's credentials.
       rules:
           - read:ApiKey
     - name: ApiKeyManagement

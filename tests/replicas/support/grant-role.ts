@@ -5,7 +5,7 @@
  * copies. The sign-up route only ever makes a customer, so a case that needs a role the shop does
  * not hand out reaches the stores directly. Run as
  * `node --import tsx <this file> <userId> <role> [platform]` with the copies' environment; the
- * optional `platform` makes it a tenant-less operator-side role instead of a shop one.
+ * optional `platform` makes it a tenant-less operator-side role instead of a site one.
  *
  * @see docs/build/replicas-testing.md#the-multi-copy-suite
  */

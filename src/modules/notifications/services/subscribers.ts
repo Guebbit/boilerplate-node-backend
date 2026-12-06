@@ -5,7 +5,7 @@
  * function per event, each a mapping from a payload to the work notice to write — the module's
  * `subscribe()` wires them to the bus, and the writing itself stays in `./staff`.
  *
- * Notices a project adds (the shop's) live in the module that adds them and call
+ * Notices a project adds live in the module that adds them and call
  * `notificationsService.notifyStaff` / `create` with their own routing.
  */
 

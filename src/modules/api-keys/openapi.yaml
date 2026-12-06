@@ -25,7 +25,7 @@ paths:
     /api-keys:
         get:
             tags: [ApiKeys]
-            summary: List this shop's machine-to-machine credentials
+            summary: List this tenant's machine-to-machine credentials
             description: Newest first unless `sort` says otherwise. Never returns a credential's secret — that exists only in the response of the call that minted it.
             operationId: listApiKeys
             security:
@@ -99,7 +99,7 @@ paths:
         get:
             tags: [ApiKeys]
             summary: Get a machine-to-machine credential
-            description: One credential of this shop, with the same `status` the list gives it. Never its secret — that exists only in the response of the call that minted it. Another shop's credential, an unknown id and a malformed one are the same 404.
+            description: One credential of this tenant, with the same `status` the list gives it. Never its secret — that exists only in the response of the call that minted it. Another tenant's credential, an unknown id and a malformed one are the same 404.
             operationId: getApiKey
             security:
                 - bearerAuth: ['read:ApiKey']

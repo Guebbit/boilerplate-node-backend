@@ -22,16 +22,16 @@ describe('setupTicketFields', () => {
         const report = await zammadService.setupTicketFields(zammad().token);
 
         expect(report.created.toSorted()).toEqual([
-            'order_number',
+            'account_link',
+            'contact_category',
+            'reference',
             'request_ref',
-            'shop_account',
-            'shop_category',
-            'shop_sender_verified'
+            'sender_verified'
         ]);
         expect(report.updated).toEqual([]);
         expect(zammad().migrations()).toBe(1);
 
-        const category = zammad().attributes.get('shop_category');
+        const category = zammad().attributes.get('contact_category');
         expect(category?.body).toMatchObject({
             object: 'Ticket',
             data_type: 'select',
@@ -147,7 +147,7 @@ describe('the integration role', () => {
         expect(roleWrites()).toHaveLength(writesAfterFirst);
 
         // A role that holds `full` on a group needs nothing more there.
-        zammad().roles.set(9, { id: 9, name: 'Shop integration', group_ids: { '1': ['full'] } });
+        zammad().roles.set(9, { id: 9, name: 'App integration', group_ids: { '1': ['full'] } });
         const third = await zammadService.setupTicketFields(zammad().token);
         expect(third.roleGranted).toEqual(['Billing: +read']);
         expect(zammad().roles.get(9)?.group_ids['1']).toEqual(['full']);
@@ -179,7 +179,7 @@ describe('the integration role', () => {
         zammad().roles.clear();
 
         await expect(zammadService.setupTicketFields(zammad().token)).rejects.toThrow(
-            /no role named "Shop integration"/u
+            /no role named "App integration"/u
         );
         expect(await groupsVerified()).toBe(false);
     });

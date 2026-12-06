@@ -97,10 +97,10 @@ describe('contactRequestEmail', () => {
         expect(contactRequestEmail('en', REQUEST).subject).not.toContain('[privacy]');
     });
 
-    it('carries the order number, a link to the item and a plain-text part with the message', () => {
-        const mail = contactRequestEmail('en', { ...REQUEST, orderNumber: '2026-000041' });
+    it('carries the reference, a link to the item and a plain-text part with the message', () => {
+        const mail = contactRequestEmail('en', { ...REQUEST, reference: '2026-000041' });
 
-        expect(mail.data.orderNumber).toBe('2026-000041');
+        expect(mail.data.reference).toBe('2026-000041');
         expect(mail.data.link).toContain(`/tasks/${REQUEST.id}`);
         expect(mail.text).toContain(REQUEST.message);
         expect(mail.text).toContain('2026-000041');

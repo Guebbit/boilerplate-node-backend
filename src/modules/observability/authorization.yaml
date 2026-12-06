@@ -2,7 +2,7 @@ rules:
     # -- observability -------------------------------------------------------------------------
     # The only platform-scope module in the boilerplate, and it is what makes the invariant
     # testable here rather than only in a downstream project: health, metrics and the operational
-    # audit are about the INSTALLATION, not about one shop's content.
+    # audit are about the INSTALLATION, not about one tenant's content.
     - action: read
       subject: ObservabilitySnapshot
       module: observability

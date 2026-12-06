@@ -22,7 +22,7 @@ export interface NotificationOverrides {
     severity?: NotificationDocument['severity'];
     /** Stamped read; leave out for unread. */
     readAt?: Date;
-    /** Makes it a work notice of this shop, earned by these permission sets. Omit for an own message. */
+    /** Makes it a work notice of this site, earned by these permission sets. Omit for an own message. */
     staff?: { tenantId: string; sets: string[]; dedupeKey?: string };
     /** Pins the age, so a test can order rows without waiting between inserts. */
     createdAt?: Date;

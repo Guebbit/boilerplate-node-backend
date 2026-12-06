@@ -76,7 +76,7 @@ const toExportTask = (task: Lean<TaskDocument>): ExportTask => ({
     subject: task.subject,
     message: task.message,
     ...(task.category ? { category: task.category } : {}),
-    ...(task.orderNumber ? { orderNumber: task.orderNumber } : {}),
+    ...(task.reference ? { reference: task.reference } : {}),
     status: task.status,
     notes: exportNotesOf(task),
     ...(task.respondedAt ? { respondedAt: task.respondedAt.toISOString() } : {}),

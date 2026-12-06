@@ -7,7 +7,7 @@
  *
  * It also carries work notices for staff (`audience: staff`): `./staff-routing` says who hears
  * what for the notices every project has, `access` and `users` say who that is today. A module
- * that adds notices (the shop's) writes them through `notificationsService` with its own routing.
+ * that adds notices writes them through `notificationsService` with its own routing.
  *
  * @see docs/modules/notifications.md#its-neighbourhood
  */

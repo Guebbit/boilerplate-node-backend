@@ -55,7 +55,7 @@ const staff = (role: string, email: string, locale = 'en') =>
         role
     );
 
-/** `userId` reading the bell as `role`, in the deployment's shop. */
+/** `userId` reading the bell as `role`, in the deployment's site. */
 const readerAs = (role: string, userId: string) =>
     callerInScope({ ...asRole(role, userId), tenantId: DEPLOYMENT_TENANT_ID }, 'tenant');
 
@@ -164,7 +164,7 @@ describe('what the bell shows follows the reader’s role now', () => {
         ).resolves.toMatchObject({ data: { id: notice?.id } });
     });
 
-    it('never shows a notice of one shop to a reader in another', async () => {
+    it('never shows a notice of one site to a reader in another', async () => {
         const manager = await staff('manager', 'manager@example.com');
         await emitDomainEvent(WEBHOOK_SUBSCRIPTION_AUTO_DISABLED, disabled());
 

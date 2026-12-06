@@ -5,7 +5,7 @@ audience: [developer, architect]
 
 # Tactical DDD: money
 
-Money as a value object, from cents to the invoice.
+Money as a value object, from cents to the response.
 
 ## 3. Money
 
@@ -32,9 +32,9 @@ convert for. Every intermediate is an integer, so the sum is exact and
 order-independent — no accumulator can round differently depending on the sequence it saw the lines
 in. The rounding rule exists once, in this file.
 
-`money.ts` owns ROUNDING; `totals.ts` owns COMPOSITION. `orderTotal({ items, shippingCost })` is
-what the customer owes, and every place that needs that figure reads it rather than adding the two
-numbers itself, so the payment intent cannot charge the lines and forget the shipping.
+`money.ts` owns ROUNDING and the arithmetic (`addMoney`, `scaleMoney`). A module that composes an
+amount reads these rather than adding numbers itself, so no two places can total the same lines
+differently.
 
 ### At rest: Decimal128
 
@@ -62,7 +62,7 @@ flowchart LR
 - **On the wire.** Every amount is a decimal string padded to its currency's ISO 4217 places (`"19.90"` EUR, `"1000"` JPY, `"1.500"` KWD), so two equal amounts are equal strings. `Decimal128` drops trailing zeros and `$inc`/`$sum` lose the scale, so `applySerialization` pads every money path last, from the schema's `moneyPath` list, with the document's own currency (products use the live shop currency). `toDecimalString` moves digits, never divides. A JSON number is refused with 422; more places than the currency has is refused with 422; rates (`taxRate`) stay numbers.
 - **Not every aggregation is revived.** A lean read and `toJSON` hand back decimal text. An aggregation's
   output is whatever its pipeline shaped, so a pipeline that returns stored money row by row
-  (`payments/repository.ts#aggregateRefundRows`) revives it with `stringifyDecimals`; the serializer pads it on the way out.
+  revives it with `stringifyDecimals`; the serializer pads it on the way out.
 
 ### Which decimals a currency has
 
@@ -97,8 +97,8 @@ examples. It found the `-0` case.
 
 ### Why it lives in `src/domain-primitives/`
 
-Money arithmetic is not one module's business: `orders`, `payments`, `returns`, `invoicing`,
-`cart` and `stats`, among others, all add, scale or convert amounts. A type that many modules need
+Money arithmetic is not one module's business: any module that prices things adds, scales
+or converts amounts. A type that many modules need
 has no single owner, so it sits in its own tier, `src/domain-primitives/`.
 
 There is also a hard constraint. The domain layer may not import `@kernel/*`, `@infrastructure/*`,
@@ -122,59 +122,12 @@ flowchart TD
     class K,I,S banned;
 ```
 
-### Per-rate VAT, and where shipping's own split goes
-
-`orders/domain/tax.ts`'s `orderTaxBreakdown` answers three questions from the same pass over an
-order's frozen lines, not three separate ones:
-
-- **Per line** (`lines[]`) — goods only, what `netTotal` sums. `taxTotal` does not stay goods-only:
-  it folds in shipping's own apportioned tax on top of the lines' — see `shippingNetAmount`/
-  `shippingTaxAmount` below for the goods/shipping split `netTotal` keeps but `taxTotal` doesn't.
-- **Shipping's own split** (`shippingNetAmount`/`shippingTaxAmount`) — delivery carries no VAT
-  rate of its own; it is taxed as ancillary to what it delivers, apportioned pro-rata across the
-  lines by their own gross value (`apportion`, the same "remainder to the largest weight" rule
-  `domain-primitives/money.ts` has), then taxed at _each line's own rate_. Two lines at different rates
-  split shipping's cost between them and pay two different amounts of tax on their own halves.
-- **Per rate** (`taxSummary[]`) — one row per DISTINCT rate charged on the order, goods and
-  shipping folded into the same row, since shipping was never a rate of its own to begin with.
-  This is what an invoice actually has to print: a customer does not care which line shipping's
-  22%-taxed share came from, only that the 22% column reconciles.
-
-```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 40}}}%%
-flowchart LR
-    L1["line @ 22%"] --> R22["taxSummary<br/><i>rate 0.22</i>"]
-    L2["line @ 10%"] --> R10["taxSummary<br/><i>rate 0.10</i>"]
-    S["shippingCost"] -->|apportion, by gross value| SA["share @ 22%"] --> R22
-    S -->|apportion, by gross value| SB["share @ 10%"] --> R10
-
-    classDef row fill:#dcfce7,stroke:#16a34a,color:#111827;
-    class R22,R10 row;
-```
-
-VAT is rounded ONCE per rate, on that rate's whole gross total (EN 16931 BR-CO-17), and only then
-split down to shipping and lines by the same `apportion` rule. Summing per-line rounded amounts
-would drift: three 0.10 lines at 22% carry 0.05 of VAT, not 0.06. The order response and the
-invoice call the same function, so they cannot disagree.
-
-Reconciliation is exact, in integer minor units, never approximated: summed `taxSummary.netAmount`
-is `netTotal + shippingNetAmount`, summed `taxAmount` is `taxTotal`, and summed `grossAmount` is
-the order's own `totalPrice` — `orders/tests/unit/tax.test.ts` asserts both reconciliations with a
-fixed multi-rate, multi-line example each, not a single hand-picked total.
-
-The invoice needs a fourth shape `orderTaxBreakdown` also returns but the wire contract never
-sees: `shippingByRate`, shipping's slice of `taxSummary` broken back OUT per rate — "shipping,
-taxed at 22%: €4.10 net, €0.90 tax" as its own printed row. `model.ts` does not copy it onto a
-serialized order. `invoicing`'s `issue-invoice.ts` and `services/credit-breakdown.ts` call
-`orderTaxBreakdown` and freeze `shippingByRate` onto the invoicing document; `emails.ts`, `render.ts`
-and `domain/credit-shares.ts` read it from there.
-
 ### Currency is an argument, not part of the type
 
 A currency's minor unit is not always a hundredth (JPY has none, KWD has three), so
 `toMinorUnits(value, currency)` and `toDecimalString(amount, currency)` take the code they convert
-for, and `orderTotal` takes the order's own `currency`. The `Money` brand itself carries no
-currency, so `addMoney` cannot refuse a mismatch: the shop is single-currency per deployment
+for. The `Money` brand itself carries no
+currency, so `addMoney` cannot refuse a mismatch: a deployment is single-currency
 (`NODE_DEFAULT_CURRENCY`), and a tag on the type would have one possible value.
 
 The day two currencies mix in one sum, the currency belongs **on this type** rather than beside

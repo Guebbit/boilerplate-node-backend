@@ -53,7 +53,7 @@ const staff = (role: string, email: string) =>
         role
     );
 
-/** `userId` reading the bell as `role`, in the deployment's shop, overdue notices only. */
+/** `userId` reading the bell as `role`, in the deployment's site, overdue notices only. */
 const overdueBellOf = (role: string, userId: string) =>
     notificationsService
         .listVisible(

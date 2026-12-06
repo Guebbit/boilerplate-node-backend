@@ -220,7 +220,7 @@ const resolveShipping = async (
         return { ok: true, shippingMethod, address: undefined };
     }
 
-    const address = await addressService.forCheckout(userId, addressId);
+    const address = await addressService.resolve(userId, addressId);
     if (address === null)
         return {
             ok: false,
@@ -272,7 +272,7 @@ const resolveBilling = async (
     if (billingAddressId === undefined && shippingAddress)
         return { ok: true, billingAddress: shippingAddress };
 
-    const billingAddress = await addressService.forCheckout(userId, billingAddressId);
+    const billingAddress = await addressService.resolve(userId, billingAddressId);
     if (billingAddress === null)
         return {
             ok: false,

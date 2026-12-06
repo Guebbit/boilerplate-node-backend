@@ -242,7 +242,7 @@ input to that currency's minor unit. Read through `shopCurrency()`.
 A price may have no more decimal places than that currency's minor unit (ISO 4217, pinned in
 `domain-primitives/money.ts`): 19.999 EUR is a 422 on create, `PUT` and `PATCH`, because it would be
 stored as typed and charged as 20.00. The price is stored as a `Decimal128`
-([Money at rest](../understand/tactical-ddd.md#at-rest-decimal128)); the API still sends a plain number.
+([Money at rest](../understand/tactical-ddd-money.md#at-rest-decimal128)); the API still sends a plain number.
 
 ## Translated content
 

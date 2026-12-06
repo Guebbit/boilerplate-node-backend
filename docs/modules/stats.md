@@ -123,7 +123,7 @@ Money is grouped by currency and never converted. Every figure leaves as a decim
 (`NODE_DEFAULT_CURRENCY`), so a second group appears only after a config change. Money is stored as
 Decimal128, so Mongo's plain `$sum` is exact; one conversion to minor units per currency follows in
 code (`domain-primitives/money.ts#toMinorUnits`, reading the sum as text). See
-[Money at rest](../understand/tactical-ddd.md#at-rest-decimal128).
+[Money at rest](../understand/tactical-ddd-money.md#at-rest-decimal128).
 
 ## Dates and the time zone
 

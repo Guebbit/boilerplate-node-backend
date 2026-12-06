@@ -159,13 +159,7 @@ export default defineConfig({
                             text: 'Tactical DDD',
                             link: '/understand/tactical-ddd',
                             collapsed: true,
-                            items: [
-                                { text: 'Money', link: '/understand/tactical-ddd-money' },
-                                {
-                                    text: 'The order lifecycle',
-                                    link: '/understand/tactical-ddd-order-lifecycle'
-                                }
-                            ]
+                            items: [{ text: 'Money', link: '/understand/tactical-ddd-money' }]
                         },
                         {
                             text: 'Request Flow',

@@ -18,7 +18,7 @@ import { assertCanRevoke, validateGrant } from './grants';
 import { auditRoleAssigned, auditRoleChange, auditRoleRevoked } from './role-audit';
 
 /**
- * Create a shop, or return the one already carrying that slug.
+ * Create a site, or return the one already carrying that slug.
  *
  * `id` is optional and only {@link bootstrapAccess} passes one — the fixed
  * `DEPLOYMENT_TENANT_ID` every deployment reads directly, so the row keeps the same id across an
@@ -177,7 +177,7 @@ export const eraseMemberships = (userId: string, session: ClientSession): Promis
     membershipRepository.deleteByUserId(userId, session).then(() => undefined);
 
 /**
- * The two role names a person holds, and the shop they hold the first one in — `null` for a scope
+ * The two role names a person holds, and the site they hold the first one in — `null` for a scope
  * where no membership row exists, which is the honest answer: this person holds no role there.
  *
  * No fallback: a role lives in exactly one place, the membership row. `permissions.ts`'s
@@ -219,16 +219,16 @@ export const rolesOfMany = (
               );
 
 /**
- * The one shop this boilerplate ships.
+ * The one site this boilerplate ships.
  *
  * A single-tenant deployment runs the whole model with one of these and never notices the rest —
  * and a downstream multi-tenant app adds rows without touching the kernel, the guards or the
  * evaluator. That is the point of being tenant-aware before there is a second tenant.
  */
-export const DEPLOYMENT_TENANT_SLUG = 'shop';
+export const DEPLOYMENT_TENANT_SLUG = 'default';
 
 /**
- * The shop, with no accounts in it — what a fresh deployment needs to boot. The presets need no
+ * The site, with no accounts in it — what a fresh deployment needs to boot. The presets need no
  * seeding step: `kernel/permissions.ts` reads them from `shared/rules/authorization-roles.yaml` at
  * import, so they exist the moment the process starts.
  *
@@ -241,14 +241,14 @@ export const bootstrapAccess = (name: string): Promise<TenantDocument> =>
     ensureTenant(DEPLOYMENT_TENANT_SLUG, name, DEPLOYMENT_TENANT_ID);
 
 /**
- * Who does the work a permission set names: every member of the shop whose role lists one of
+ * Who does the work a permission set names: every member of the site whose role lists one of
  * `sets`, plus every unrestricted role (admin, by property, never by name). `sets: []` therefore
  * means administrators only.
  *
  * Roles come from the shared file and are matched in memory; the database is asked once, for the
  * members of those roles. A role that cannot be assigned (`system`) never matches.
  *
- * @param tenantId - the shop
+ * @param tenantId - the site
  * @param sets - permission set names (`UserBanning`, ...), as `shared/rules/authorization-roles.yaml` lists them
  * @returns the member ids, without duplicates
  */

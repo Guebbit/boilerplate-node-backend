@@ -113,7 +113,7 @@ const remove = (
  * means they named an entry that isn't theirs or doesn't exist — checkout must refuse this, not
  * silently ship nowhere. Collapsing the two would let a stale id downgrade to "no address".
  */
-const forCheckout = (userId: string, addressId?: string): Promise<AddressItem | null | undefined> =>
+const resolve = (userId: string, addressId?: string): Promise<AddressItem | null | undefined> =>
     addressBookRepository.findByUserId(userId).then((book) => {
         if (addressId !== undefined)
             return book?.items.find((item) => String(item._id) === addressId) ?? null;
@@ -144,7 +144,7 @@ export const addressService = {
     update,
     setDefault,
     remove,
-    forCheckout,
+    resolve,
     removeByUserId,
     minimise,
     reencrypt: reencryptAddressBooks

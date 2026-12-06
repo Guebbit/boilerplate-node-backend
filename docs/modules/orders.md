@@ -300,8 +300,7 @@ flowchart LR
 
 Every one of these edges is still written by `orders` alone — `delivery`, `payments` and an admin
 override all ASK for a move, never assign the field themselves. See
-[Tactical DDD](../understand/tactical-ddd.md#who-writes-the-status) for the placement rule and
-[Who writes the status](#who-writes-the-status) below for the permission rule and the override.
+[Order status and timeline](./orders-status-and-timeline.md#placement-and-permission) for the placement rule, the permission rule and the override.
 
 ## Who writes the status {#who-writes-the-status}
 

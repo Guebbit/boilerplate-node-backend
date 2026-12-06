@@ -15,7 +15,7 @@
 import type { AuthContext, Caller, CallerContext, TenantCaller, TenantCallerContext } from '@types';
 import { anonymousCaller, callerInScope, isAudienceName } from '@kernel/permissions';
 
-/** The single shop every fixture belongs to. Multi-tenant behaviour is the conformance suite's. */
+/** The single site every fixture belongs to. Multi-tenant behaviour is the conformance suite's. */
 export const TEST_TENANT_ID = 'shop';
 
 /** Identity filler. Nothing authorization-facing reads any of it. */

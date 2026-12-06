@@ -1,4 +1,4 @@
-summary: "An optional help desk: hands contact-form messages to a self-hosted Zammad, and keeps its copy of a customer inside the shop's erasure, export and profile rules."
+summary: "An optional help desk: hands contact-form messages to a self-hosted Zammad, and keeps its copy of a customer inside the site's erasure, export and profile rules."
 subdomain: generic
 tags: [tier:shop]
 dependsOn:

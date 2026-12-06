@@ -96,7 +96,7 @@ describe('POST /account/export', () => {
      * carry a `null` (the shared contract afterEach would also catch one; this names the path).
      */
     it('holds no null anywhere in an account that has something in every section', async () => {
-        await accessService.ensureTenant(DEPLOYMENT_TENANT_SLUG, 'Export shop');
+        await accessService.ensureTenant(DEPLOYMENT_TENANT_SLUG, 'Export site');
         const { user, bearer } = await authenticateAs('admin');
         const product = await createProduct({ price: '25.00', onHand: 5 });
         const soldOut = await createProduct({ onHand: 0 });

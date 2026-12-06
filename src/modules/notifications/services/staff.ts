@@ -1,7 +1,7 @@
 /**
  * @module
  * Work notices: finding who must hear about something and telling them. The audience is "members
- * of the shop whose role does this work, who can act today" (`access` for the roles, `users` for
+ * of the site whose role does this work, who can act today" (`access` for the roles, `users` for
  * the accounts), each told once per situation however often the event is delivered.
  *
  * Writing the row is the notice; the mail is a courtesy a failure cannot undo, so a mail that
@@ -27,7 +27,7 @@ import { notificationsCreateStaffOnce } from './inbox';
 
 /** What every work notice carries, whichever module writes it. */
 interface StaffNoticeFacts {
-    /** The shop it happened in; its members are the audience. */
+    /** The site it happened in; its members are the audience. */
     tenantId: string;
     /** The code and the ids it needs. Ids only: the screen it points at has the rest. */
     body: StaffNoticeBody;
@@ -73,10 +73,10 @@ const tell = (contact: StaffContact, notice: StaffNotice): Promise<void> =>
     });
 
 /**
- * The members of the shop whose role does this work and who can act today, with where to reach
+ * The members of the site whose role does this work and who can act today, with where to reach
  * them. Shared by a notice told once and by the digest's daily rewrite.
  *
- * @param tenantId - the shop
+ * @param tenantId - the site
  * @param sets - the permission sets whose holders do the work (empty: administrators only)
  */
 export const staffRecipients = (
@@ -88,7 +88,7 @@ export const staffRecipients = (
         .then((members) => userService.staffContacts(members));
 
 /**
- * Tell every member of the shop who does this work and can act today.
+ * Tell every member of the site who does this work and can act today.
  *
  * Recipients are told one after another: an audience is a handful of people, and one failing
  * write must not hide the others' behind a parallel rejection.

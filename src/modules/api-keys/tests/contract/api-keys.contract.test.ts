@@ -29,7 +29,7 @@ const IN_A_WEEK = (): string => new Date(Date.now() + 7 * 24 * 3_600_000).toISOS
  * comment.
  */
 beforeEach(async () => {
-    await accessService.ensureTenant(DEPLOYMENT_TENANT_SLUG, 'Contract test shop');
+    await accessService.ensureTenant(DEPLOYMENT_TENANT_SLUG, 'Contract test site');
 });
 
 describe('GET /api-keys', () => {

@@ -5,7 +5,7 @@
  * to, on the edge itself so nothing can drift. `updateStatusIfIn` in `../repository.ts` makes one
  * racing writer win — this table only decides which `from` set it is handed.
  *
- * @see docs/understand/tactical-ddd.md#who-writes-the-status
+ * @see docs/modules/orders-status-and-timeline.md#placement-and-permission
  */
 
 import { OrderStatus } from '@types';

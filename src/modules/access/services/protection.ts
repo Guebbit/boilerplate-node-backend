@@ -26,7 +26,7 @@ export const ROLE_PROTECTED_REASON = 'role_protected';
 export const SHOP_REFUSAL_REASONS: readonly string[] = [ROLE_PROTECTED_REASON];
 
 /**
- * Does this person hold a staff role, in the shop or over the installation? Read fresh from the
+ * Does this person hold a staff role, in the site or over the installation? Read fresh from the
  * membership rows rather than from a session, because it is asked about the OWNER of an account —
  * somebody who is not making this request.
  *

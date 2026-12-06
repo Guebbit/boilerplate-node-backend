@@ -130,7 +130,9 @@ nothing left to move.
 Nothing above `providers/` knows which processor is wired in. The fake is what lets the whole
 checkout-to-paid path run in tests and in the demo profile without a sandbox account — including
 the 3-D Secure challenge and the webhook, which it imposes exactly as a real provider would.
-Swapping in a real processor is one file behind an interface that already exists.
+Swapping in a real processor is one file behind an interface that already exists. It is the
+anticorruption layer of [Strategic DDD](../understand/strategic-ddd.md#_2-context-map-—-how-a-module-reaches-its-siblings):
+the processor's own shapes stop at `./providers`.
 :::
 
 ::: warning The card never reaches this server

@@ -352,7 +352,7 @@ paths:
                 Replaces the order identified by `{id}` in the path (RFC 9110 §9.3.4). `email` is
                 the only writable field — `status` moves only through an action endpoint
                 (`POST /orders/{id}/cancel`, `POST /orders/{id}/override-status`), never a field
-                on this body. See `docs/understand/tactical-ddd.md#who-writes-the-status`.
+                on this body. See `docs/modules/orders-status-and-timeline.md#placement-and-permission`.
             operationId: replaceOrderById
             security:
                 - bearerAuth: ['update:Order']
@@ -383,7 +383,7 @@ paths:
                 Updates the order identified by `{id}` in the path, merging — an omitted `email`
                 leaves the stored one untouched. `status` moves only through an action endpoint
                 (`POST /orders/{id}/cancel`, `POST /orders/{id}/override-status`), never a field
-                on this body. See `docs/understand/tactical-ddd.md#who-writes-the-status`.
+                on this body. See `docs/modules/orders-status-and-timeline.md#placement-and-permission`.
             operationId: updateOrderById
             security:
                 - bearerAuth: ['update:Order']

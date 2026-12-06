@@ -8,7 +8,7 @@ audience: [anyone]
 The `/observability/*` routes expose operational data for dashboards and monitoring tooling.
 
 **None of these are public.** Every one of them is a PLATFORM-scope route: they answer about the
-installation, not about one shop, so the key they check is `read:ObservabilitySnapshot` and a
+installation, not about one site, so the key they check is `read:ObservabilitySnapshot` and a
 shop's own unrestricted role can never satisfy it — see
 [Authorization](../understand/authorization.md). `/observability/events` and `/observability/metrics`
 each carry their own guard rather than a bearer token, because neither caller can present one: an
