@@ -10,7 +10,7 @@ Business events (signup, a note published) leave the app through one helper, whi
 ## Why it is here
 
 Product analytics answers **business** questions — "how many visitors finish signing up?" — where
-[Prometheus](../operate/prometheus.md) answers operational ones and [Tempo](../operate/tempo.md) answers
+Prometheus answers operational ones and Tempo answers
 per-request ones. Signup, login and note events show where that
 belongs without polluting every file.
 
@@ -106,7 +106,7 @@ the setting lets through only who was never asked. There is deliberately no part
 join back to the person intact. It would also break the default provider: Umami keys visitors on
 an IP + user-agent hash, and an event sent without `X-Forwarded-For` is attributed to the API's
 own address, collapsing all such traffic onto one "visitor". If you want counts that do not
-depend on consent, add a Prometheus counter next to the emit — see `docs/operate/prometheus.md`.
+depend on consent, add a Prometheus counter next to the emit — see [Add monitoring from core](../operate/add-monitoring-from-core.md).
 
 Consent travels through `CallerContext` the same way `ip`/`userAgent` do. For a logged-in caller
 it is the stored `users.analyticsConsent`, once the account has answered (`analyticsConsentAt` records
@@ -310,4 +310,3 @@ the API itself and an entire product's traffic would collapse onto one "visitor"
 ## Read next
 
 - [Events & Logging](./events-and-logging.md) — analytics vs audit vs logs, and when to use which
-- [Frontend Observability](../operate/frontend-observability.md) — the browser half, which reports to the same Umami

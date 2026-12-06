@@ -32,35 +32,11 @@ cases:
     # The scope invariant, both directions. These two are the reason the file exists.
     # =============================================================================================
 
-    - name: a site admin cannot read platform operational data
-      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, role: admin, audience: customer }
-      action: read
-      subject: ObservabilitySnapshot
-      resource: {}
-      expect: deny
 
-    - name: a platform operator can read platform operational data
-      caller: { id: op_1, scope: platform, tenantId: null, permissions: [read:ObservabilitySnapshot] }
-      action: read
-      subject: ObservabilitySnapshot
-      resource: {}
-      expect: allow
 
-    - name: holding every declared tenant rule still never satisfies a bare manage action
-      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, role: admin, audience: customer }
-      action: manage
-      subject: ObservabilitySnapshot
-      resource: {}
-      expect: deny
 
     # These two are the same invariant reached by a mis-seeded role rather than by a wildcard: a
     # concrete rule from the wrong scope must be INERT, not merely unreachable through a route.
-    - name: a tenant caller holding a platform rule by mistake is still denied
-      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [read:ObservabilitySnapshot] }
-      action: read
-      subject: ObservabilitySnapshot
-      resource: {}
-      expect: deny
 
     # The notes module's two doors, the smallest worked case of own rows against every row: the
     # plain action narrowed by an owner condition, and the staff action (`admin`) with none.
@@ -96,52 +72,15 @@ cases:
     # Visibility. A third axis, and a property of the row rather than of the caller.
     # =============================================================================================
 
-    - name: a guest cannot read an inactive locale
-      caller: { id: null, scope: tenant, tenantId: tenant_1, permissions: [read:Locale] }
-      action: read
-      subject: Locale
-      resource: { tenantId: tenant_1, active: false }
-      expect: deny
 
     # =============================================================================================
     # The separated actions. This is what `write` could not express, and why it is not an action.
     # =============================================================================================
 
-    - name: the support desk may update an account
-      caller: { id: usr_4, scope: tenant, tenantId: tenant_1, permissions: [read:User, update:User] }
-      action: update
-      subject: User
-      resource: { tenantId: tenant_1 }
-      expect: allow
 
-    - name: the support desk may not ban an account
-      # `ban` split out of `update` so correcting a profile never locks a person out.
-      caller: { id: usr_4, scope: tenant, tenantId: tenant_1, permissions: [read:User, update:User] }
-      action: ban
-      subject: User
-      resource: { tenantId: tenant_1 }
-      expect: deny
 
-    - name: ban:User bans an account
-      caller: { id: usr_9, scope: tenant, tenantId: tenant_1, permissions: [read:User, ban:User] }
-      action: ban
-      subject: User
-      resource: { tenantId: tenant_1 }
-      expect: allow
 
-    - name: ban:User does not edit a profile
-      caller: { id: usr_9, scope: tenant, tenantId: tenant_1, permissions: [read:User, ban:User] }
-      action: update
-      subject: User
-      resource: { tenantId: tenant_1 }
-      expect: deny
 
-    - name: the support desk may not erase an account
-      caller: { id: usr_4, scope: tenant, tenantId: tenant_1, permissions: [read:User, update:User] }
-      action: delete
-      subject: User
-      resource: { tenantId: tenant_1 }
-      expect: deny
 
     # =============================================================================================
     # `read` is not a subset of anything else, and there is no rule for an action a subject never
@@ -152,19 +91,7 @@ cases:
     # Nothing is granted by default, and the audit trail is not writable by anyone.
     # =============================================================================================
 
-    - name: an audit row cannot be updated, because no rule grants it — not even holding every audit rule
-      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, permissions: [read:AuditLog] }
-      action: update
-      subject: AuditLog
-      resource: { tenantId: tenant_1 }
-      expect: deny
 
-    - name: an audit row can be read by a holder of read:AuditLog
-      caller: { id: usr_3, scope: tenant, tenantId: tenant_1, permissions: [read:AuditLog] }
-      action: read
-      subject: AuditLog
-      resource: { tenantId: tenant_1 }
-      expect: allow
 
     - name: an unknown subject is denied rather than defaulted, even for the most privileged caller
       caller: { id: usr_1, scope: tenant, tenantId: tenant_1, role: admin, audience: customer }
@@ -179,18 +106,6 @@ cases:
     # `shared/rules/authorization-roles.yaml`.
     # =============================================================================================
 
-    - name: an editor may not read an account
-      caller:
-          {
-              id: usr_7,
-              scope: tenant,
-              tenantId: tenant_1,
-              role: editor
-          }
-      action: read
-      subject: User
-      resource: { tenantId: tenant_1 }
-      expect: deny
 
     # =============================================================================================
     # The dictionary rules ON THEIR OWN — `Locale` and `Translation`.
@@ -201,19 +116,7 @@ cases:
     # are the reason such a role remains expressible at all.
     # =============================================================================================
 
-    - name: create:Locale registers a language
-      caller: { id: usr_8, scope: tenant, tenantId: tenant_1, permissions: [create:Locale] }
-      action: create
-      subject: Locale
-      resource: { tenantId: tenant_1 }
-      expect: allow
 
-    - name: display:Locale reads a draft language nobody has published yet
-      caller: { id: usr_8, scope: tenant, tenantId: tenant_1, permissions: [display:Locale] }
-      action: read
-      subject: Locale
-      resource: { tenantId: tenant_1, active: false }
-      expect: allow
 
     - name: read:Translation reads a product's translations
       caller: { id: usr_8, scope: tenant, tenantId: tenant_1, permissions: [read:Translation] }
@@ -227,31 +130,7 @@ cases:
     # follow `shared/rules/authorization-roles.yaml`. The action history is the admin's alone.
     # =============================================================================================
 
-    - name: a moderator may ban an account
-      caller:
-          {
-              id: usr_9,
-              scope: tenant,
-              tenantId: tenant_1,
-              role: moderator
-          }
-      action: ban
-      subject: User
-      resource: { tenantId: tenant_1 }
-      expect: allow
 
-    - name: a moderator may not read the action history
-      caller:
-          {
-              id: usr_9,
-              scope: tenant,
-              tenantId: tenant_1,
-              role: moderator
-          }
-      action: read
-      subject: AuditLog
-      resource: { tenantId: tenant_1 }
-      expect: deny
 
     # =============================================================================================
     # `locales` declares two families — `locales.*` and `translations.*` — sharing one module but
@@ -259,52 +138,14 @@ cases:
     # other's subject.
     # =============================================================================================
 
-    - name: update:Translation does not reach the dictionary it writes against
-      caller: { id: usr_10, scope: tenant, tenantId: tenant_1, permissions: [update:Translation] }
-      action: delete
-      subject: Locale
-      resource: { tenantId: tenant_1 }
-      expect: deny
 
-    - name: update:Locale does not reach an entity's translated words
-      caller: { id: usr_11, scope: tenant, tenantId: tenant_1, permissions: [update:Locale] }
-      action: update
-      subject: Translation
-      resource: { tenantId: tenant_1 }
-      expect: deny
 
-    - name: a credential reader may not mint one
-      # The escalation this pair guards against: a caller holding only the family's read must not
-      # pass a check for its write, however that check is spelled.
-      caller: { id: usr_13, scope: tenant, tenantId: tenant_1, permissions: [read:ApiKey] }
-      action: create
-      subject: ApiKey
-      resource: { tenantId: tenant_1 }
-      expect: deny
 
-    - name: a webhook reader may not delete a subscription
-      caller: { id: usr_14, scope: tenant, tenantId: tenant_1, permissions: [read:WebhookSubscription] }
-      action: delete
-      subject: WebhookSubscription
-      resource: { tenantId: tenant_1 }
-      expect: deny
 
     # Staff are customers too: the audience's rules are unioned with the role's, so what a staff
     # member holds on top is only the staff rules. The caller below is an administrator.
 
-    - name: only a role manager may assign a role
-      caller: { id: usr_2, scope: tenant, tenantId: tenant_1, role: moderator }
-      action: assign
-      subject: Role
-      resource: { tenantId: tenant_1 }
-      expect: deny
 
-    - name: an administrator may assign a role
-      caller: { id: usr_1, scope: tenant, tenantId: tenant_1, role: admin, audience: customer }
-      action: assign
-      subject: Role
-      resource: { tenantId: tenant_1 }
-      expect: allow
 
     # =============================================================================================
     # The staff actions. `display` is every row where `read` is the caller's own, `admin` is edit or

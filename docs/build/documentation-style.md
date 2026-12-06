@@ -83,9 +83,6 @@ audience: [developer]
 
 ## Why it is built this way
 
-| Choice | Why | What it costs |
-| ------ | --- | ------------- |
-
 ## Read next
 
 - <the page that goes deeper>
@@ -128,9 +125,6 @@ audience: [anyone]
 # <The thing being listed>
 
 <One line: what the table covers and what generates it, if anything.>
-
-| Name | What it is | Where it is defined |
-| ---- | ---------- | ------------------- |
 ```
 
 ### Troubleshooting
@@ -144,9 +138,6 @@ audience: [staff]
 # <When X happens>
 
 <One line: who this is for.>
-
-| You see | Because | Do this |
-| ------- | ------- | ------- |
 
 ## Still stuck
 
@@ -225,7 +216,6 @@ to everyone who has not opened the tree. This is the only check that looks for i
 | Directories count as targets       | `src/infrastructure/` resolves without naming a file.                                        |
 | The paired repo's name resolves    | Over THERE, which makes citing it by package name instead of directory name a finding.       |
 | Code citations are checked too     | A `docs/…md#anchor` in code, tests, configs, root docs, YAML or `.env-example` must resolve. |
-| `npm run <x>` is checked too       | Any page, fenced or inline: `x` must be a script here or in the paired frontend.             |
 | `<!-- doc-paths:ignore -->`        | Skips the whole line, for prose that names an absent path on purpose (a rename table).       |
 
 The code-citation half only asks whether a link is dead (page tracked, anchor a heading, same

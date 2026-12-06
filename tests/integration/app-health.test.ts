@@ -78,7 +78,7 @@ describe('System routes', () => {
 describe('GET /livez and GET /readyz across the process lifecycle', () => {
     /**
      * The phase only moves forward (`readiness.ts`), and `src/app.ts`'s auto-start is skipped under
-     * `NODE_ENV=test` (see `tests/support/http.ts`'s own docblock), so this process starts in
+     * `NODE_ENV=test`, so this process starts in
      * 'booting' and never calls `markServerListening` on its own. One case walks the whole path,
      * because separate cases would pass only in file order, and the suite also runs shuffled.
      */

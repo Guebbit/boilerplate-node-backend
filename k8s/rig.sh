@@ -139,14 +139,11 @@ create_secrets_and_edge() {
     step "namespace, generated secrets and the edge address"
     k apply -f k8s/base/namespace.yaml >/dev/null
     local args=() name
-    for name in token_access token_refresh totp_encryption_key pii_encryption_key \
-        webhook_secret_encryption_key pseudonym_key metrics_token device_cookie_secret smtp_password \
-        media_secret_key; do
+    for name in pii_encryption_key pseudonym_key smtp_password media_secret_key; do
         args+=("--from-literal=$name=$(openssl rand -hex 32)")
     done
     # The integration secrets are optional: an empty value is unset (src/infrastructure/config/secret-files.ts).
-    for name in oauth_google_client_secret oauth_github_client_secret \
-        antibot_altcha_secret antibot_turnstile_secret posthog_personal_api_key; do
+    for name in antibot_altcha_secret antibot_turnstile_secret posthog_personal_api_key; do
         args+=("--from-literal=$name=")
     done
     k -n "$NAMESPACE" create secret generic app-secrets "${args[@]}" >/dev/null

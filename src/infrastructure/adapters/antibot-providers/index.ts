@@ -2,8 +2,7 @@
  * @module
  * Rung 3 of the anti-automation ladder: the human-challenge port. Which implementation answers is
  * a deployment decision (`NODE_ANTIBOT_PROVIDER`), not a code path — the boilerplate ships `none`
- * and a live project adds one file plus one line to the registry below. The vendor shortlist and
- * what each costs a deployment live in `docs/modules/antibot.md`.
+ * and a live project adds one file plus one line to the registry below.
  */
 
 import { createProviderRegistry, requireProvider } from '@infrastructure/runtime/provider-registry';
@@ -52,8 +51,6 @@ export interface ChallengeParameters {
  * token against the vendor's own endpoint (never by decoding it locally), send the secret from
  * the environment rather than from the request, and treat a network failure as `refused` rather
  * than as a pass.
- *
- * @see docs/modules/antibot.md#choosing-a-provider
  */
 export interface HumanChallengeProvider {
     /** The name `NODE_ANTIBOT_PROVIDER` selects, and the one `antibot` on `GET /config` publishes. */

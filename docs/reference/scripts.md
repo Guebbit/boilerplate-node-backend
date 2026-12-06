@@ -9,8 +9,7 @@ audience: [anyone]
 entry. Most of it never ships — `scripts/ops/` and `scripts/db/` are the two exceptions,
 because those run against a live deployment rather than from a developer's terminal;
 The `runtime` stage of `docker/Dockerfile` copies all of `scripts/ops/`, `scripts/run-script.ts`, `scripts/cli.ts`, `scripts/tool.ts` and four named
-files from `scripts/db/` (`index-sync.ts`, `sync-indexes.ts`, `cache-clear.ts`,
-`bootstrap-access.ts`) into the production image and nothing else under `scripts/`. `scripts/eslint/` holds the lint rules this codebase wrote for itself, `scripts/audit/`
+files from `scripts/db/` (`index-sync.ts`, `sync-indexes.ts`, `cache-clear.ts`) into the production image and nothing else under `scripts/`. `scripts/eslint/` holds the lint rules this codebase wrote for itself, `scripts/audit/`
 holds the AI audit prompts beside the scripts they run, and `.husky/` holds the git hooks.
 
 Every script's user-facing name and when to run it is on
@@ -44,7 +43,7 @@ scripts/
 ```
 
 The demo profile and the data it serves live in `scenarios/`, outside `scripts/` entirely —
-see [Data](./data.md) and [Demo profile](../build/demo-profile.md).
+see [Data](./data.md) and Demo profile.
 
 The folder's word is not repeated in the filename: `scripts/mutation/run-diff.ts`, not a
 mutation-prefixed name. Deliberately NOT aligned with the `npm run` namespaces — those group by
@@ -101,7 +100,5 @@ classes are the StudlyCase spelling of these names. Abbreviations are a lint err
 | `scripts/ops/`        | The scheduled jobs and the operator tools `npm run tool` runs; ships whole in the production image                                                                            | [Scheduled jobs](./ops.md#scheduled-jobs)                                                               |
 | `scripts/scaffold/`   | Adding a module: `scaffold:module`                                                                                                                                            | [Module scaffolder](../build/module-scaffolder.md)                                                      |
 | `scripts/setup/`      | `npm run setup`: a fresh clone to a filled-in `.env`                                                                                                                          | [Run it locally](../build/run-locally.md)                                                               |
-| `scripts/security/`   | Rebuilding the committed security data: the breached-password list (run by hand, never shipped)                                                                               | [Authentication defences](../understand/defences/authentication.md)                                     |
 | `.husky/` (repo root) | The git hooks: `pre-commit` (regenerate, formatting, the light gate), `pre-merge-commit` (the same script, on a conflict-free merge) and `commit-msg` (commitlint)            | [Testing and docs](../build/testing-and-docs.md)                                                        |
 | `scripts/eslint/`     | The repo's own lint rules, written when a cross-cutting test turned out to be a rule                                                                                          | [Testing and docs](../build/testing-and-docs.md)                                                        |
-| `scenarios/`          | Outside `scripts/`: the demo records and flows, with the runner that builds them                                                                                              | [Data](./data.md#the-demo-records) · [Demo profile](../build/demo-profile.md)                           |

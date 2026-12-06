@@ -1,7 +1,7 @@
 /**
  * @module
  * MongoDB connection lifecycle. The demo profile's snapshot machinery (empty, capture, restore) is
- * `scenarios/support/database-snapshot.ts` — a different concern, needed by only two callers.
+ * the demo snapshot — a different concern, needed by only two callers.
  *
  * @see docs/understand/mongodb-mongoose.md#a-time-limit-on-every-query
  */

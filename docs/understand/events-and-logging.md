@@ -26,13 +26,12 @@ flowchart LR
     METRICS["metric counters"] --> PROM[("Prometheus")]
     TRACES["withSpan"] --> TEMPO[("Tempo")]
 
-    STREAM["streamObservabilityMetrics"] ==> SSE["SSE · admin dashboard"]
     QUEUE["enqueueEmail<br/>publishToQueue"] ==> RMQ["RabbitMQ · workers"]
 
     classDef sig fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef sink fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef cross fill:#ede9fe,stroke:#7c3aed,color:#111827;
-    class LOG,AUDIT,ANALYTICS,METRICS,TRACES,STREAM,QUEUE sig;
+    class LOG,AUDIT,ANALYTICS,METRICS,TRACES,QUEUE sig;
     class STDOUT,LOKI,MONGO,SINK,PROM,TEMPO sink;
     class SSE,RMQ cross;
 ```
@@ -43,15 +42,14 @@ them belongs on a code path whose correctness depends on the write succeeding.
 
 ## The signals at a glance
 
-| Signal                | Entry point                                                             | Where it goes                                            | Who reads it               | Detailed page                                                               |
-| --------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------- |
-| **Application log**   | `logger` — `@infrastructure/adapters/logger`                            | stdout → Alloy → Loki                                    | you, debugging             | [Winston & Audit Logs](../operate/winston.md)                               |
-| **Audit trail**       | `emitAuditEvent` — `@infrastructure/observability/audit`                | `auditLogger` → stdout → Loki, **and** Mongo `auditlogs` | admins, compliance         | [Winston & Audit Logs](../operate/winston.md#audit-events)                  |
-| **Product analytics** | `emitAnalyticsEvent` — `@infrastructure/observability/analytics`        | Umami (default), PostHog, or none                        | product, marketing         | [Product Analytics](./analytics.md)                                         |
-| **Metrics**           | counters in `metrics-http.ts` / each module's `metrics.ts`              | Prometheus registry → `GET /observability/metrics`       | ops, alerting              | [Prometheus](../operate/prometheus.md)                                      |
-| **Traces**            | `withSpan` — `@infrastructure/observability/tracer`                     | OTel Collector → Tempo                                   | you, debugging across hops | [OpenTelemetry](../operate/opentelemetry.md) · [Tempo](../operate/tempo.md) |
-| **Live metrics feed** | `streamObservabilityMetrics` — `@modules/observability/services/stream` | SSE frames on `GET /observability/events`                | the admin dashboard        | [Frontend Observability](../operate/frontend-observability.md)              |
-| **Queue jobs**        | `enqueueEmail`, `publishToQueue` — `@infrastructure/adapters/*`         | RabbitMQ → `src/infrastructure/adapters/*.worker.ts`     | the workers themselves     | [RabbitMQ](./rabbitmq.md) · [Email & PDF](./email-and-rendering.md)         |
+| Signal                | Entry point                                                      | Where it goes                                            | Who reads it               | Detailed page                                                       |
+| --------------------- | ---------------------------------------------------------------- | -------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------- |
+| **Application log**   | `logger` — `@infrastructure/adapters/logger`                     | stdout → Alloy → Loki                                    | you, debugging             | [Winston & Audit Logs](../operate/winston.md)                       |
+| **Audit trail**       | `emitAuditEvent` — `@infrastructure/observability/audit`         | `auditLogger` → stdout → Loki, **and** Mongo `auditlogs` | admins, compliance         | [Winston & Audit Logs](../operate/winston.md#audit-events)          |
+| **Product analytics** | `emitAnalyticsEvent` — `@infrastructure/observability/analytics` | Umami (default), PostHog, or none                        | product, marketing         | [Product Analytics](./analytics.md)                                 |
+| **Metrics**           | counters in `metrics-http.ts` / each module's `metrics.ts`       | Prometheus registry → `GET /observability/metrics`       | ops, alerting              | Prometheus                                                          |
+| **Traces**            | `withSpan` — `@infrastructure/observability/tracer`              | OTel Collector → Tempo                                   | you, debugging across hops | [OpenTelemetry](../operate/opentelemetry.md) · Tempo                |
+| **Queue jobs**        | `enqueueEmail`, `publishToQueue` — `@infrastructure/adapters/*`  | RabbitMQ → `src/infrastructure/adapters/*.worker.ts`     | the workers themselves     | [RabbitMQ](./rabbitmq.md) · [Email & PDF](./email-and-rendering.md) |
 
 Only the last two cross a process boundary. The rest are one-way recordings that never come back.
 
@@ -96,6 +94,32 @@ the port and the `audit-logs` module registers the implementation at boot
 (`registerAuditSink`), the same shape as `ImageStore`. The practical payoff: swapping the
 destination touches one line there, not every call site.
 
+### Every action
+
+`npm run regenerate`, checked by `npm run check`. Every action this build can emit, its owning
+module, and, where a call site names one, the `targetType` it audits. `—` means no call site
+attaches a target; `(varies)` means the action is fired against more than one, from a generic
+helper that takes the target as a runtime parameter.
+
+<!-- audit-actions:start -->
+
+| Module           | Action                             | Value                              | Target type |
+| ---------------- | ---------------------------------- | ---------------------------------- | ----------- |
+| `infrastructure` | `SECURITY_API_KEY_REVOKED`         | `security.api_key.revoked`         | —           |
+| `infrastructure` | `SECURITY_FORBIDDEN`               | `security.forbidden`               | —           |
+| `infrastructure` | `SECURITY_RATE_LIMIT_HIT`          | `security.rate_limit_hit`          | —           |
+| `infrastructure` | `SECURITY_REAUTH_REQUIRED`         | `security.reauth_required`         | —           |
+| `infrastructure` | `SECURITY_TOKEN_INVALID_SIGNATURE` | `security.token.invalid_signature` | —           |
+| `infrastructure` | `SECURITY_TOKEN_MALFORMED`         | `security.token.malformed`         | —           |
+| `infrastructure` | `SECURITY_UNAUTHORIZED`            | `security.unauthorized`            | —           |
+| `notes`          | `NOTE_COVER_CHANGED`               | `note.cover_changed`               | `note`      |
+| `notes`          | `NOTE_CREATED`                     | `note.created`                     | `note`      |
+| `notes`          | `NOTE_DELETED`                     | `note.deleted`                     | `note`      |
+| `notes`          | `NOTE_STATUS_CHANGED`              | `note.status_changed`              | `note`      |
+| `notes`          | `NOTE_UPDATED`                     | `note.updated`                     | `note`      |
+
+<!-- audit-actions:end -->
+
 ## The domain event bus, and what it is not
 
 `src/kernel/events.ts` is an in-process bus, and it exists for exactly one job: letting two modules
@@ -137,7 +161,7 @@ in-process hop in front of a durable queue is backwards. Cache invalidation want
 async fan-out: it should happen immediately after the write, in the same process.
 
 `webhooks` is the case where cross-process fan-out genuinely was needed, and it does not grow this
-bus into a broker either: `webhooks/services/publish.ts` listens the same way any in-process
+bus into a broker either: a delivery publisher listens the same way any in-process
 subscriber does, but writes a durable delivery row BEFORE it publishes to the queue — a fire-and-forget
 publish that fails leaves the row `pending` for `sweep:webhook-retries` to pick up, never lost. That
 durable-row-then-publish shape is the pattern to copy, not a bus grown wider. See
@@ -170,8 +194,5 @@ log lines explaining it are one `app.request.id` query apart.
 ## Read next
 
 - [Winston & Audit Logs](../operate/winston.md)
-- [Observability Stack Reference](../operate/observability-reference.md) — the infrastructure the signals land in
-- [Observability Endpoints](../reference/observability.md)
 - [Product Analytics](./analytics.md)
-- [Prometheus](../operate/prometheus.md)
 - [RabbitMQ](./rabbitmq.md)

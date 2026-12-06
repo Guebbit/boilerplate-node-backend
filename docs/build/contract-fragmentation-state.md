@@ -72,8 +72,8 @@ every step that adds references, dropping the components nothing reaches and the
 uses: a deleted module leaves nothing orphaned behind. A security scheme no operation names goes
 with them.
 
-**The data export's schema is assembled the same way.** `AccountExportResponse` lives in
-`account/openapi.yaml` as a stub (`exportedAt`, `profile`). Each module that contributes a
+**The data export's schema is assembled the same way.** The export response lives in
+its owning module's `openapi.yaml` as a stub. Each module that contributes a
 section declares it beside its paths:
 
 ```yaml

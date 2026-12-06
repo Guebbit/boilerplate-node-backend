@@ -20,8 +20,6 @@
  * | `scenarios/support/doubles/<module>/register.ts` | `registerDouble`      | `registerModuleDoubles` |
  * | `scenarios/support/doubles/<module>/development.ts` | `registerDevelopmentDouble` | `registerModuleDevelopmentDoubles` |
  * | `scenarios/support/doubles/<module>/levers.ts`   | `installLever`        | `installModuleLevers`   |
- *
- * @see docs/build/demo-profile.md#how-a-scenario-is-built
  */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -145,7 +143,7 @@ const renderFixtureRegistry = (repoRoot: string): string => {
     const fixtures = renderCollection(
         modules,
         'moduleFixtureTable',
-        "Each module's `shop` fixtures, by module name — `scenarios/module-fixtures.ts` types and reads them."
+        "Each module's seed fixtures, by module name."
     );
     return [HEADER, fixtures.imports.join('\n'), '', fixtures.declaration, ''].join('\n');
 };
@@ -170,7 +168,7 @@ const renderScenarioRegistry = (repoRoot: string): string => {
     const table = renderCollection(
         named,
         'scenarioFixtures',
-        'Every `<name>.scenario.ts`, by name — `scenarios/index.ts` adds `blank` and registers them.'
+        'Every `<name>.scenario.ts`, by name.'
     );
     return [HEADER, table.imports.join('\n'), '', table.declaration, ''].join('\n');
 };

@@ -1,6 +1,6 @@
 /**
  * Zod-schema-driven payload generator for request bodies, used by
- * `tests/contract/request-contract.test.ts` to answer a question the hand-written factories
+ * the request-contract test to answer a question the hand-written factories
  * (a module's `tests/factories.ts`) don't: "does the API honour its own contract for *any* legal
  * input", not "does this specific scenario behave correctly". Deterministic tests must keep
  * using the hand-written factories; this is additive.

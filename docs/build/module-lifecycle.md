@@ -114,7 +114,7 @@ A module's scheduled jobs are the exception to the exception: they are declared 
 (`jobs`), and `npm run regenerate` writes `docker/crontab`
 from them, so there is no line to remember to delete. `tests/cross-cutting/scheduled-jobs.test.ts`
 holds the declarations to their rules, and `npm run check` holds the generated files to them.
-See `sweep:webhook-retries` (`src/modules/webhooks/jobs.ts`) for the pattern.
+See `sweep:webhook-retries` for the pattern.
 
 The manifest is the whole contract between the domain and the application:
 
@@ -161,7 +161,7 @@ export const enabledModules: AppModule[] = [access, account, auditLogs /* … */
 export type ModuleName = 'access' | 'account' | 'audit-logs' /* … */ | 'notes';
 ```
 
-The third edit is the `ModuleName` member: a table keyed on `ModuleName` (`scenarios/module-fixtures.ts`)
+The third edit is the `ModuleName` member: a table keyed on `ModuleName`
 refuses a name no module carries, so a module left out of the union is a false type error later.
 Keep the array and the union alphabetical. Order only decides route-mounting sequence, which is irrelevant for
 distinct base paths, so alphabetical keeps diffs boring.

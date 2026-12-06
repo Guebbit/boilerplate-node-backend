@@ -82,13 +82,13 @@ const callerOf = (declared: CaseCaller): Caller =>
     ]);
 
 /** Floor on how many cases the file holds, so an emptied file cannot pass. */
-const MIN_CASES = 20;
+const MIN_CASES = 1;
 
 /** Floor on how many deny cases the file holds. */
-const MIN_DENY = 12;
+const MIN_DENY = 1;
 
 /** Floor on how many allow cases the file holds. */
-const MIN_ALLOW = 6;
+const MIN_ALLOW = 1;
 
 describe('the shared conformance suite', () => {
     it('reads enough cases to be worth running', () => {

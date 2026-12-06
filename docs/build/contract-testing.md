@@ -70,14 +70,14 @@ it('matches the contract for an unrestricted caller', async () => {
 });
 ```
 
-Two recurring shapes across the per-module `api.contract.test.ts` files:
+Two recurring shapes across the per-module contract test files:
 
 - **Role branches, both sides.** A suite asserts a by-id read for both an unrestricted caller and a scoped one — the suite exists specifically because those two branches once returned _different shapes_ (the scoped path aggregated computed totals in, the unscoped path did a plain `findById` and didn't), and nothing before this layer crossed HTTP to notice. `authenticateAs('admin' | 'user')` covers those two; `authenticateAsRole('editor')` and friends drive any other preset role through the same HTTP surface.
 - **Credential-leak guards as explicit assertions, backed by the contract as the general case.** `users`' suite keeps a hand-written `assertNoCredentials()` (checks the serialized JSON for `password` and a password hash prefix) alongside the automatic contract check. The explicit check is a readable statement of intent; the contract check is what makes it general — `openapi.yaml`'s `User` schema declares `additionalProperties: false`, so _any_ undeclared field fails, not just the two named here.
 
-Who is refused is not a module file's job. The authorization sweep (`tests/contract/authorization-contract.test.ts`) sends every route that mounts an identity guard a callerless request, and every guarded route a request as each tenant persona (the two audiences with no stored role, and every preset role, the administrator included), and holds the answer to the role file. `tests/cross-cutting/identity-guards-follow-the-spec.test.ts` holds the other half: that no route is missing the guard its `security` names, and no route locks what the spec calls open. A module's contract file therefore asserts a 401 or a 403 only when it checks more than the status: an error `code`, a row left untouched, a refusal decided after the row is loaded (an ownership-aware rule, a stale session asked to re-authenticate). Malformed path, body and query ids are owned the same way by `tests/integration/malformed-ids.test.ts`, with the same exceptions: a module test sends one only when it checks more than the status, or when it is the route's only contract test of that 404 or 422.
+Who is refused is not a module file's job. The authorization sweep sends every route that mounts an identity guard a callerless request, and every guarded route a request as each tenant persona (the two audiences with no stored role, and every preset role, the administrator included), and holds the answer to the role file. `tests/cross-cutting/identity-guards-follow-the-spec.test.ts` holds the other half: that no route is missing the guard its `security` names, and no route locks what the spec calls open. A module's contract file therefore asserts a 401 or a 403 only when it checks more than the status: an error `code`, a row left untouched, a refusal decided after the row is loaded (an ownership-aware rule, a stale session asked to re-authenticate).
 
-Whose rows a caller is shown is not a module file's job either. The ownership sweeps (`tests/contract/ownership-contract.test.ts`) take every id a customer can send and aim another customer's at the route. They hold the other half for lists: every customer read with no id in its path, and every `…/search`, must be in `OWNED_LIST` with a case or in `NOT_A_LIST` with a reason (`tests/support/owned-ids.ts`), and a new one in neither fails by name. A list case seeds two rows for customer A and one for B through the spec-world seeders, reads as A, and fails if B's marker is in the answer, if A's count moved when B gained a row, if `meta.totalItems` or the pages of size 1 disagree with it, or if B's email or order number as a filter widens it. Counts, the cart, the live stream and the writes that act on "all of mine" have cases of their own. The personal-data export is a list too: `tests/cross-cutting/personal-data-export-isolation.test.ts` seeds A and B in every section with a seeder, downloads A's export and searches it for B. A module adds the seeder for its section to its `tests/spec-world.ts` (`personalData: '<section>'`) or says in that test why it has none. A module's own contract file therefore does not assert "never lists someone else's".
+Whose rows a caller is shown is not a module file's job either. The ownership sweeps take every id a customer can send and aim another customer's at the route. They hold the other half for lists: every customer read with no id in its path, and every `…/search`, must be in `OWNED_LIST` with a case or in `NOT_A_LIST` with a reason, and a new one in neither fails by name. A list case seeds two rows for customer A and one for B through the spec-world seeders, reads as A, and fails if B's marker is in the answer, if A's count moved when B gained a row, if `meta.totalItems` or the pages of size 1 disagree with it, or if B's email or order number as a filter widens it. Counts, the cart, the live stream and the writes that act on "all of mine" have cases of their own. A module's own contract file therefore does not assert "never lists someone else's".
 
 Every file still drives the 404 and 422 branches through the real route: the automatic check judges those against their OWN documented schema (`GetUsers404Response`, not the success one), so a `Problem` body that drifts from what's declared is exactly as much a contract break as a success response would be.
 
@@ -95,19 +95,14 @@ flowchart LR
 **A module's contract suite is co-located with the module**, one file per domain, so it is deleted
 along with it. Only the specs that belong to no domain live centrally.
 
-| Path                                                         | Contents                                                                                                                        |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/support/contract.ts`                                  | Patches `supertest` to capture every response and judge it in one `afterEach`                                                   |
-| `tests/support/response-contract.ts`                         | The judge itself: matches a response's method+path+status to its generated Zod schema and parses the body                       |
-| `src/modules/<name>/tests/contract/api.contract.test.ts`     | One per routed module. Everything under that module's `basePath`                                                                |
-| `src/modules/users/tests/contract/…`                         | `/users` — the credential-leak guard, `assertNoCredentials()`                                                                   |
-| `tests/contract/system.test.ts`                              | `/` — the one route that belongs to no module                                                                                   |
-| `tests/contract/ownership-*.test.ts`                         | Another customer's id, and another customer's rows in a list, answer as if they did not exist                                   |
-| `tests/cross-cutting/personal-data-export-isolation.test.ts` | One account's export holds nothing of another's, for every module's section                                                     |
-| `tests/contract/route-spec-parity.test.ts`                   | Every mounted route is in the spec, and every spec operation is mounted                                                         |
-| `tests/contract/request-contract.test.ts`                    | The other half — see [Contract-Derived Request Data](./contract-request-data.md)                                                |
-| `tests/contract/soft-delete-restore.test.ts`                 | Every `POST …/{id}/restore` in the spec: delete, hidden, repeat, restore, 409, hard delete, 404                                 |
-| `tests/support/http.ts`                                      | `api()`, `authenticateAs()`, `loginBearer()`, `bearerForCookie()` — shared with [Integration Testing](./integration-testing.md) |
+| Path                                       | Contents                                                                                                  |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `tests/support/contract.ts`                | Patches `supertest` to capture every response and judge it in one `afterEach`                             |
+| `tests/support/response-contract.ts`       | The judge itself: matches a response's method+path+status to its generated Zod schema and parses the body |
+| `src/modules/users/tests/contract/…`       | `/users` — the credential-leak guard, `assertNoCredentials()`                                             |
+| `tests/contract/system.test.ts`            | `/` — the one route that belongs to no module                                                             |
+| `tests/contract/ownership-*.test.ts`       | Another customer's id, and another customer's rows in a list, answer as if they did not exist             |
+| `tests/contract/route-spec-parity.test.ts` | Every mounted route is in the spec, and every spec operation is mounted                                   |
 
 ## Both session modes
 
@@ -121,10 +116,8 @@ are `jwt`-only. It asks for the credential in a way that works in either mode:
 | A signed-in account, from `POST /account/login` | `authenticateAs()` or `loginBearer(email)`: `transport: "bearer"` makes `cookie` mode answer with a `ses_…` id |
 | A bearer for a session a cookie names           | `bearerForCookie(cookie)`: a `ses_…` id is its own bearer, a refresh token is exchanged                        |
 | A session that proved only what the test says   | `mintSession(userId, { amr })` (`account`'s `tests/factories.ts`): goes through the strategy                   |
-| What a re-proof claimed (`amr`)                 | `claimedAmr(response, userId)` (`account`'s contract `support.ts`): the token's claim, or the row              |
 
-A case that is about one mode's own machinery (refresh rotation, the origin check) lives in
-`account`'s `session-modes.test.ts`, which names the mode it is about.
+A case that is about one mode's own machinery lives in a file that names the mode it is about.
 
 ## Commands
 

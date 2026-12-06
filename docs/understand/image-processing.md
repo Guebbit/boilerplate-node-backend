@@ -93,7 +93,6 @@ and a wrong type answers 415 with the contract's list in `details.accepted`.
 | Queue name                                       | `src/infrastructure/adapters/queue.ts` → `IMAGE_QUEUE`                                            |
 | Worker registration                              | `src/app/workers.ts`                                                                              |
 | Module writeback registration                    | `src/kernel/registry.ts` → `ImageTarget`, `resolveImageTargets`                                   |
-| `users`/`account` writeback                      | `src/modules/users/repository.ts` → `writebackImage`                                              |
 | `notes` writeback (the copyable template)        | `src/modules/notes/repository.ts` → `writebackImage`                                              |
 | Remote avatar re-host (OAuth signup)             | `src/infrastructure/adapters/remote-image.ts` → `rehostRemoteImage`                               |
 | Quarantine reaper                                | `reap:quarantine`                                                                                 |
@@ -174,7 +173,7 @@ a record with no image at all, which has no `imageUrl` and is drawn with the fro
 - **A provider avatar is re-hosted once, at OAuth signup** (`adapters/remote-image.ts`): downloaded
   through the SSRF guard (https only, pinned DNS, no redirect, 5 s, size-capped), digested like an
   upload, and stored locally. The provider's url is never kept, so no render sends a viewer's IP to
-  that host. `rehostRemoteImage` rejects on any failure; the signup (`account/services/oauth.ts`)
+  that host. `rehostRemoteImage` rejects on any failure; the signup
   catches it, logs a warning and creates the account without an image.
 
 ## Configuration
@@ -225,7 +224,7 @@ refused with the matching `LIMIT_*` code (400 for a count or a field name, 413 f
 - **`npm run job reap:orphaned-images`** — deletes a promoted image or thumbnail no current document
   references and that is over an hour old. Scheduled nightly. Two things leave orphans: a refused
   upload whose request died before the close hook ran (a refused one is deleted by that hook, see
-  below), and a repeated `npm run demo`/e2e cycle that reseeds an EPHEMERAL Mongo under files on a
+  below), and a repeated e2e cycle that reseeds an EPHEMERAL Mongo under files on a
   persistent `public/images/`. Reference-based rather than age-based — see the script's own
   docblock for why a promoted image cannot be swept the way quarantine is.
 

@@ -16,15 +16,14 @@ editing.
 
 This stack is **container-first**: the shipped `.env` uses compose service hostnames. Host mode is supported and has its own scripts; it is the secondary path.
 
-| Profile (compose) | Containers                                                                   |
-| ----------------- | ---------------------------------------------------------------------------- |
-| default (lean)    | `app`, `worker`, `cron`, `database`, `cache`, `limits`, `queue`              |
-| `observability`   | tempo, otel-collector, prometheus, alertmanager, gatus, loki, grafana, alloy |
-| `analytics`       | umami, umami-db, umami-init                                                  |
-| `docs`            | this site                                                                    |
-| `integrations`    | webhook-tester, webhook-tester-tls, mailpit                                  |
+| Profile (compose) | Containers                                                      |
+| ----------------- | --------------------------------------------------------------- |
+| default (lean)    | `app`, `worker`, `cron`, `database`, `cache`, `limits`, `queue` |
+| `analytics`       | umami, umami-db, umami-init                                     |
+| `docs`            | this site                                                       |
+| `integrations`    | webhook-tester, webhook-tester-tls, mailpit                     |
 
-`npm run compose:up:full` starts `observability`, `analytics` and `docs`; set `COMPOSE_PROFILES` in `.env` to keep any of them across every restart. The `bundled` value `.env-example` ships belongs to the production compose file.
+`npm run compose:up:full` starts `analytics` and `docs`; set `COMPOSE_PROFILES` in `.env` to keep any of them across every restart. The `bundled` value `.env-example` ships belongs to the production compose file.
 
 ## Steps {#first-run}
 
@@ -50,9 +49,7 @@ flowchart TD
 What `setup` touches, and what it leaves for you, is on
 [First run: `npm run setup`](../operate/configuration.md#first-run-npm-run-setup).
 
-On Podman, also set `CONTAINER_LOGS_PATH` and `CONTAINER_LOG_DRIVER` in `.env`
-(see `.env-example` → _log collection_) — only read once the `observability` profile is
-running. Nothing to set on Docker.
+On Podman, also set `CONTAINER_LOG_DRIVER` in `.env` (see `.env-example` → _container logs_). Nothing to set on Docker.
 
 That is the whole setup. The `app` container runs `npm run db:bootstrap` before starting the
 server, so the database is indexed and seeded on first boot — you get demo users and
@@ -65,7 +62,6 @@ below.
 ```bash
 curl http://localhost:3000/                          # health probe — also returns trace headers
 curl http://localhost:3000/config                    # the public configuration
-curl http://localhost:3000/observability/metrics      # Prometheus exposition
 ```
 
 | What                | Where                    | Notes                                                      |
@@ -86,18 +82,6 @@ owns `8080–8099`, which is what lets both stacks be up at once.
 `app`, `worker` and `cron` restart on failure at most five times, so a boot refusal (a bad variable, a
 development setting in the wrong place) ends as `Exited (1)` in `podman ps -a` instead of looping.
 `npm run compose -- logs app`: the first lines name the refusal.
-
-### Rehearse the dead man's switch
-
-The alert pipeline watches itself: Alertmanager pings an outside watcher (Gatus) every minute, and
-silence is the alarm. Locally Gatus mails Mailpit, so you can see it work before you rely on it
-(`compose:up:full`, plus the `integrations` profile for Mailpit):
-
-1. `npm run compose -- stop alertmanager`
-2. Within about 3 minutes the mail lands in Mailpit (`http://localhost:8025`): `alertmanager-heartbeat` is missing.
-3. `npm run compose -- start alertmanager`: the next ping resolves it, and Gatus mails the resolution.
-
-The full chain, and the production setup on a second machine, are in [Gatus](../operate/gatus.md).
 
 ## Explore the API without writing a client
 
@@ -121,7 +105,6 @@ not the data, it is which mongod receives it and who put it there.
 
 ```mermaid
 flowchart LR
-    Demo["npm run demo"] --> Throwaway[("throwaway mongod\nin a temp dir")]
     Compose["npm run compose:restart\n(app container)"] --> Volume[("boilerplate_mongodb_volume\ndatabase container")]
     HostDev["npm run host -- dev"] --> Volume
 
@@ -138,7 +121,6 @@ flowchart LR
 
 | You ran                   | Mongo it talks to                                       | Who seeded it                                                     | Survives a restart            |
 | ------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------- |
-| `npm run demo`            | a throwaway mongod, private to that one process         | `scenarios/run-server.ts`, in-process, before listening           | No — gone with the process    |
 | `npm run compose:restart` | the `database` container's `boilerplate_mongodb_volume` | the **`app` container**, running `db:bootstrap` before its server | Yes — until `compose down -v` |
 | `npm run host -- dev`     | that same volume, over the published port               | **nobody** — this path seeds nothing                              | Yes                           |
 
@@ -168,8 +150,7 @@ npm run host -- db:bootstrap
 
 `db:sync` is idempotent. The seeder is not — it builds its history by driving the real endpoints —
 so it **skips a database that already holds anything** and exits 0. That is what keeps the second
-`compose up` from giving the demo a second history. `npm run scenario:apply:reset` empties and
-rebuilds on purpose.
+`compose up` from giving the demo a second history.
 
 A deployment never runs any of it: `docker/deploy.sh <client>` starts the stack and its one-shot
 `setup` runs `db:sync` and then `access:bootstrap` (the same scripts as `npm run deploy:setup`, started with `node --import tsx` because the image has no npm), which upserts the shop row and
@@ -183,7 +164,7 @@ See [Deploy and rollback](../operate/deploy-and-rollback.md).
 | Wiped and rebuilt freely                        | Real rows; `scenario:apply` is refused          |
 
 What the dataset actually contains, and how the rows inside it are produced rather than written,
-is [The demo profile](./demo-profile.md#how-a-scenario-is-built).
+is The demo profile.
 
 ## Running on the host instead
 

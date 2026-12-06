@@ -12,20 +12,10 @@
 # connection on both paths, and records each run's outcome for /observability/health.
 #
 # No output redirects: supercronic hands each job's stdout/stderr straight to its own
-# (`-passthrough-logs`), which is the container's log stream Alloy ships.
+# (`-passthrough-logs`), which is the container's log stream.
 # Deletes quarantined upload files past their retention window.
 0 2 * * * cd /app && node --import tsx scripts/ops/run-job.ts reap:quarantine
 # Deletes a stored image or thumbnail no document names, once it is over an hour old.
 3 2 * * * cd /app && node --import tsx scripts/ops/run-job.ts reap:orphaned-images
 # Publishes every due outbox event — the backstop for the writer's own after-commit nudge.
 * * * * * cd /app && node --import tsx scripts/ops/run-job.ts sweep:outbox
-# Minimises an account inactive past NODE_INACTIVE_MINIMISE_DAYS; with deletion turned on, warns, then soft-, then hard-deletes one inactive past NODE_INACTIVE_ACCOUNT_DAYS.
-5 2 * * * cd /app && node --import tsx scripts/ops/run-job.ts reap:inactive-accounts
-# Forgets the previous email of an account whose undo link has lapsed (sessions and one-time tokens delete themselves at their own expiry date).
-7 2 * * * cd /app && node --import tsx scripts/ops/run-job.ts reap:previous-emails
-# Deletes built data exports (file and row) past NODE_ACCOUNT_EXPORT_TTL_DAYS; the account can ask again.
-9 2 * * * cd /app && node --import tsx scripts/ops/run-job.ts reap:account-exports
-# Erases, cascade included, every account whose owner asked to delete it and whose grace (NODE_ACCOUNT_DELETION_GRACE_DAYS) has run out, then mails the goodbye.
-13 * * * * cd /app && node --import tsx scripts/ops/run-job.ts reap:scheduled-deletions
-# Re-enqueues a webhook delivery whose `nextAttemptAt` has come — the delayed-retry story's other half.
-* * * * * cd /app && node --import tsx scripts/ops/run-job.ts sweep:webhook-retries

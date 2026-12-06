@@ -19,9 +19,9 @@ In production `app` also carries ceilings (`mem_limit: 1g`, `memswap_limit: 1g`,
 
 ### Scheduler
 
-| Container | Image               | Port(s) | Role                                                                                                                 | Read next                           |
-| --------- | ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `cron`    | `docker/Dockerfile` | none    | Runs `docker/crontab` with supercronic, the production scheduler. One replica, so two passes of one job cannot race. | [Runtime](../understand/runtime.md) |
+| Container | Image                                                           | Port(s)                      | Role                                                                                                                                | Read next                           |
+| --------- | --------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `app`     | `docker/Dockerfile` (node:26.13.1-trixie-slim + baked `mongod`) | `NODE_PORT` (default `3000`) | Runs the Express API. In dev: bind-mounted source, hot-reload. Depends on `database`, `cache`, `limits`, `queue`, `otel-collector`. | [Runtime](../understand/runtime.md) |
 
 ### Core data
 
@@ -50,49 +50,24 @@ another host): `init` (a one-shot that creates the repositories folder), `rest` 
 
 All of them run read-only, with every capability dropped, as uid 1000.
 
-### Browser telemetry (production, opt-in)
-
-| Container    | Profile | Role                                                                                                                                | Read next                                                                    |
-| ------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `alloy-faro` | `faro`  | Alloy's Faro receiver for the frontend: logs only, to the `monitoring` profile's Loki. One port, on the loopback, behind your proxy | [Browser telemetry](../operate/first-deploy-monitoring.md#browser-telemetry) |
-
-### Observability stack
-
-Behind the `observability` profile: start it with `--profile observability` or `npm run compose:up:full`.
-Versions are in `compose.override.yaml`, not here; `docker/observability/validate-configs.sh` (CI `alert-rules` job) checks the Loki and production Alloy configs against the image their compose file names. Dev-only configs are not checked: a bad one fails on `compose up`.
-
-| Container        | Role                                                                                                                                                                                                                 |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `otel-collector` | Single ingestion point for all OTLP telemetry from the app. Fans out traces to Tempo.                                                                                                                                |
-| `tempo`          | Stores distributed traces received from the OTel Collector. Queried by Grafana.                                                                                                                                      |
-| `prometheus`     | Scrapes `/observability/metrics` from the app every 15 s. Evaluates alert rules. 7-day retention.                                                                                                                    |
-| `alertmanager`   | Receives firing alerts from Prometheus. Routes/groups notifications by the `ALERT_*` knobs; email goes to mailpit by default in local dev.                                                                           |
-| `gatus`          | Stand-in for the off-host heartbeat service: mails mailpit when Alertmanager's `Watchdog` pings stop.                                                                                                                |
-| `loki`           | Stores log lines shipped by Alloy. Queried by Grafana via LogQL. 7-day retention.                                                                                                                                    |
-| `alloy`          | Tails container log files and pushes entries to Loki, and receives browser telemetry (Grafana Faro) from the frontend, fanning it into Loki and the OTel Collector. Needs `CONTAINER_LOGS_PATH` in `.env` on Podman. |
-| `grafana`        | Unified UI: explore traces (Tempo), metrics (Prometheus), and logs (Loki). Anonymous admin access in local dev.                                                                                                      |
-
-Images are in `compose.override.yaml`; the host ports are [the host port map](./pairing-and-ports.md#host-port-map).
-
 ### Analytics and docs (opt-in)
 
 Behind the `analytics` profile: `umami` (self-hosted product analytics, see [Product Analytics](../understand/analytics.md)), its `umami-db` Postgres and a one-shot `umami-init`. Behind the `docs` profile: `docs`, the VitePress site on Nginx (`DOCS_PORT`, default `3090`).
 
 ### Integrations (opt-in)
 
-One of four groups behind a compose **profile** in `compose.override.yaml`: `observability`, `analytics`,
+One of three groups behind a compose **profile** in `compose.override.yaml`: `analytics`,
 `docs` and `integrations`. A plain `up` starts none of them, and `npm run compose:up:full` starts the
-first three. This one is started on its own:
+first two. This one is started on its own:
 
 ```bash
 npm run compose -- --profile integrations up -d
 ```
 
-| Container            | Image                                      | Port(s)                                                  | Role                                                                                                                                         | Read next                                                          |
-| -------------------- | ------------------------------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `webhook-tester`     | `ghcr.io/tarampampam/webhook-tester:2.3.0` | none published; reached through the proxy below          | Self-hosted webhook.site. A sink for outbound webhooks in development, showing each captured request with its headers. In-memory, no volume. | [Ports](./pairing-and-ports.md#host-port-map)                      |
-| `webhook-tester-tls` | `caddy:2.11.9-alpine`                      | `WEBHOOK_TESTER_PORT` (default `3070`), loopback         | The TLS door in front of `webhook-tester`: a webhook URL must be `https://`. Serves the committed demo certificate.                          | [HTTPS in the demo](../modules/webhooks.md#https-in-the-demo)      |
-| `mailpit`            | `axllent/mailpit`                          | `MAILPIT_SMTP_PORT` (`1025`), `MAILPIT_UI_PORT` (`8025`) | Local SMTP sink with a web inbox, for live e2e runs. Loopback only, in-memory, no volume.                                                    | [E-mail guard](../understand/email-and-rendering.md#the-e2e-guard) |
+| Container        | Image                                      | Port(s)                                                  | Role                                                                                                                                         | Read next                                                          |
+| ---------------- | ------------------------------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `webhook-tester` | `ghcr.io/tarampampam/webhook-tester:2.3.0` | none published; reached through the proxy below          | Self-hosted webhook.site. A sink for outbound webhooks in development, showing each captured request with its headers. In-memory, no volume. | [Ports](./pairing-and-ports.md#host-port-map)                      |
+| `mailpit`        | `axllent/mailpit`                          | `MAILPIT_SMTP_PORT` (`1025`), `MAILPIT_UI_PORT` (`8025`) | Local SMTP sink with a web inbox, for live e2e runs. Loopback only, in-memory, no volume.                                                    | [E-mail guard](../understand/email-and-rendering.md#the-e2e-guard) |
 
 Nothing under `src/` imports either of them, names it, or fails when it is absent — it receives, and that is
 all. It is demo furniture in the same sense as the seeded notes, which is why it is gated

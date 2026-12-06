@@ -11,7 +11,6 @@
 # else the one in `.env`, else `../boilerplate-vue-frontend`.
 # Every container is named `boilerplate-e2e-*`, carries `crew=boilerplate` and is removed by exact name on
 # exit, failure included (CLAUDE.md § Containers). Nothing is pruned.
-# Docs: docs/build/demo-profile.md#the-s3-rig
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -91,9 +90,8 @@ export NODE_MEDIA_DRIVER=s3 NODE_MEDIA_S3_ENDPOINT=http://127.0.0.1:3900 NODE_ME
 export NODE_MEDIA_S3_ACCESS_KEY_ID="$KEY_ID" NODE_MEDIA_S3_SECRET_ACCESS_KEY="$KEY_SECRET"
 export NODE_FRONTEND_URL=http://localhost:8085 NODE_CORS_ORIGIN=http://localhost:8085
 export NODE_RABBITMQ_URL=amqp://guest:guest@127.0.0.1:5672 E2E_RABBITMQ_MANAGEMENT_URL=http://guest:guest@127.0.0.1:15672
-export NODE_RATE_LIMIT_REDIS_URL=redis://127.0.0.1:6379 NODE_RATE_LIMIT_MAX=100000 NODE_AUTH_RATE_LIMIT_MAX=1000 NODE_AUTH_RATE_LIMIT_ADDRESS_MAX=1000
+export NODE_RATE_LIMIT_REDIS_URL=redis://127.0.0.1:6379 NODE_RATE_LIMIT_MAX=100000
 export NODE_MAIL_TRANSPORT=smtp NODE_SMTP_HOST=127.0.0.1 NODE_SMTP_PORT=1025 NODE_SMTP_REQUIRE_TLS=false NODE_SMTP_USER=x NODE_SMTP_PASS=x NODE_SMTP_SENDER='Shop <noreply@example.test>'
-export NODE_WEBHOOK_DEMO_SINK_URL=https://127.0.0.1:3070
 
 echo "== the fixture images into the bucket"
 # The fixture images (`public/images/system/*`) live in `public/`; with the s3 driver the bucket serves them.

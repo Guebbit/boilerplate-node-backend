@@ -7,7 +7,7 @@
  * listening, and closed gracefully on a signal.
  *
  * Deliberately thin: `createApp` stays free of any opinion about whether the process that built
- * it wants to serve traffic at all — `tests/support/http.ts` and `scenarios/apply.ts` are the
+ * it wants to serve traffic at all — the test HTTP harness and the seed runner are the
  * two callers that do not, and neither needed an environment variable to say so once "build" and
  * "serve" were two different files.
  */

@@ -73,7 +73,7 @@ filters unequal on its own, with nobody needing to remember to touch the cache k
 ## Draft previews
 
 A third case beside `scopeKey`'s `true` and `false`: the draft-preview flag. A staff caller whose
-first `Accept-Language` choice is a switched-off language is answered in it ([previewing a draft](../modules/locales.md#previewing-a-draft)), and that answer must never meet a
+first `Accept-Language` choice is a switched-off language is answered in it (previewing a draft), and that answer must never meet a
 visitor.
 
 |          | Behaviour                                                                                   |
@@ -209,7 +209,7 @@ This is **cache-aside**: reads fill the cache, and whoever writes the data is re
 invalidating it. `invalidateCache` (in `src/infrastructure/http/middlewares/cache.ts`) does that for every write the
 API handles.
 
-Nothing does it for writes that never reach Express — `npm run scenario:apply`, a one-off `scripts/ops/` script, a
+Nothing does it for writes that never reach Express — a one-off `scripts/ops/` script, a
 `mongosh` session, a GUI. Those change Mongo while Redis keeps serving the answer it computed
 beforehand, which is how a freshly-seeded database can still render as an empty product list.
 
@@ -289,5 +289,4 @@ difference shows up as a `warn` on boot in the second case and silence in the fi
 - [Scaling & Graceful Shutdown](scaling.md) — where the workers sharing this cache come from
 - [Request Flow](request-flow.md)
 - [MongoDB & Mongoose](./mongodb-mongoose.md)
-- [Prometheus](../operate/prometheus.md)
 - [OpenTelemetry](../operate/opentelemetry.md) — Redis spans show every command

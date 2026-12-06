@@ -4,7 +4,7 @@
  *
  * - A route the spec marks as needing a credential mounts the guard that scheme names. Without
  *   this, a route that loses its `isAuth` simply drops out of the authorization sweep's list
- *   (`tests/contract/authorization-contract.test.ts` picks routes BY the guard) instead of
+ *   instead of
  *   failing.
  * - A route that mounts an identity guard is one the spec marks as needing a credential. An
  *   undocumented lock is a route a client was never told about.

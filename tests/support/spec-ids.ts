@@ -2,7 +2,7 @@
  * Where `openapi.yaml` puts an id: the places a request can carry one, found by the shared `Id`
  * schema's pattern rather than by a hand-kept list.
  *
- * `malformed-ids.test.ts` walks these to prove the one-answer-per-position rule on every route the
+ * the malformed-ids sweep walks these to prove the one-answer-per-position rule on every route the
  * spec declares, including ones added after this file was written.
  */
 import { CONTRACT_ID_PATTERN } from '@infrastructure/http/ids';

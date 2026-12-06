@@ -145,10 +145,9 @@ describe('the preset roles', () => {
      * description, and the contract suite). This pins today's fact so a second platform rule being
      * declared — which would make it false — is a deliberate change to notice, not a surprise.
      */
-    it('marks operator unrestricted in platform scope, today — one declared platform rule', () => {
+    it('declares no platform rule on this tier, so operator holds nothing to be unrestricted over', () => {
         const platformRules = PERMISSION_RULES.filter((rule) => rule.scope === 'platform');
-        expect(platformRules).toHaveLength(1);
-        expect(isUnrestrictedRole('operator', 'platform')).toBe(true);
+        expect(platformRules).toHaveLength(0);
     });
 });
 
@@ -162,6 +161,6 @@ describe('assertDeclared', () => {
     });
 
     it('returns the declared rule for one that exists', () => {
-        expect(assertDeclared('read', 'User').id).toBe(ruleId('read', 'User'));
+        expect(assertDeclared('read', 'Note').id).toBe(ruleId('read', 'Note'));
     });
 });

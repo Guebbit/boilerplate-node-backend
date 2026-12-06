@@ -15,16 +15,13 @@ everyone else?"
 
 ## Accounts and content at scale
 
-| Attack                           | How it works                                                                      | This boilerplate                                                                                                                                                                                                                                |
-| -------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fake account creation            | signup without friction; disposable emails                                        | `signupLimiters` on signup — a per-identity, a per-address and a per-address-block budget, every request counted (not only failures) — `account/rate-limits.ts`, `account/routes.ts`. Disposable-address refusal is rung 2 of the ladder below. |
-| Scraping                         | no bot management; the public API mirrored                                        | Every listing is paginated and capped at 100 rows per page, with `page` capped too, so there is no ONE call that returns the catalogue — `infrastructure/http/schemas.ts`                                                                       |
-| API scraping via mobile app keys | a key extracted from a mobile bundle is reused to mirror the API at machine speed | No surface: there is no mobile client and no shipped API key to extract — a key is minted by a person for their own program. See [API key leakage](api-surface.md#bulk-access-and-quotas).                                                      |
-| Credential stuffing              | leaked pairs replayed at scale                                                    | See [Guessing the credential](authentication.md#guessing-the-credential), plus the conditional challenge described below.                                                                                                                       |
-| CAPTCHA bypass                   | solver farms, ML solvers, replayed tokens                                         | Assumed, not denied: rung 3 below buys an attacker's TIME and MONEY, not immunity. A challenge that claims to stop solver farms is selling something.                                                                                           |
-| Review / vote manipulation       | no proof of purchase, no velocity checks                                          | No surface: there are no ratings, reviews or votes.                                                                                                                                                                                             |
-| Click / ad fraud                 | fake impressions and clicks                                                       | No surface: nothing here is monetised by impressions.                                                                                                                                                                                           |
-| SMS pumping                      | toll fraud through an SMS endpoint                                                | No surface: no SMS factor exists — see [The second factor](authentication.md#the-second-factor).                                                                                                                                                |
+| Attack                           | How it works                                                                      | This boilerplate                                                                                                                                                                           |
+| -------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Scraping                         | no bot management; the public API mirrored                                        | Every listing is paginated and capped at 100 rows per page, with `page` capped too, so there is no ONE call that returns the catalogue — `infrastructure/http/schemas.ts`                  |
+| API scraping via mobile app keys | a key extracted from a mobile bundle is reused to mirror the API at machine speed | No surface: there is no mobile client and no shipped API key to extract — a key is minted by a person for their own program. See [API key leakage](api-surface.md#bulk-access-and-quotas). |
+| CAPTCHA bypass                   | solver farms, ML solvers, replayed tokens                                         | Assumed, not denied: rung 3 below buys an attacker's TIME and MONEY, not immunity. A challenge that claims to stop solver farms is selling something.                                      |
+| Review / vote manipulation       | no proof of purchase, no velocity checks                                          | No surface: there are no ratings, reviews or votes.                                                                                                                                        |
+| Click / ad fraud                 | fake impressions and clicks                                                       | No surface: nothing here is monetised by impressions.                                                                                                                                      |
 
 ## Why the table above is weaker than it looks
 
@@ -70,7 +67,7 @@ vendor is a name away behind `NODE_ANTIBOT_PROVIDER`, and its public parameters 
 on) are read from `antibot` on `GET /config` so the frontend knows whether to render a challenge at all.
 Turnstile ships as the worked example, and so does ALTCHA, a self-hosted proof-of-work provider
 (`NODE_ANTIBOT_PROVIDER=altcha`) for a deployment that wants no third party at all — see
-[antibot](../../modules/antibot.md#choosing-a-provider).
+antibot.
 
 ## Login's conditional challenge
 
@@ -84,7 +81,5 @@ one rule: **put the cost on the behaviour, not on the person.**
 
 ## Read next
 
-- [Authentication](authentication.md#guessing-the-credential) — the budgets rung 1 extends
 - [Denial of service](denial-of-service.md) — the availability side of the same limits
 - [Business logic](business-logic.md#abuse-of-a-legitimate-feature) — abuse that needs no automation
-- [antibot](../../modules/antibot.md) — the module, and how to choose a provider

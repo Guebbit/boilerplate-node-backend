@@ -131,7 +131,7 @@ Separately from the subject's own export, staff holding `export:Order` (manager,
 step-up gated, audited, rate-limited and row-capped) can take the order list out as a CSV carrying
 each customer's email — why that is acceptable, and how it is guarded.
 
-The export is a background job that mails a link ([account: data export](../modules/account.md#data-export)),
+The export is a background job that mails a link (account: data export),
 built one section at a time. Each paged collection it walks (api keys)
 goes through the shared `readAll(fetchPage, pageSize)` helper until a short page signals done, so
 there is no row ceiling and no silently truncated answer. The audit trail reads by cursor instead,
@@ -163,8 +163,7 @@ exactly this:
 
 - `GET /audit?actor=<id>` — everything one account did or had done to it.
 - `GET /audit?action=<action>` — every occurrence of one action across accounts, for
-  the audit vocabulary each module owns (`account/audit.ts`, `users/audit.ts`, …). `auth.login`,
-  `admin.user.erased` and `auth.data_export.downloaded` are usually the first three worth checking.
+  the audit vocabulary each module owns.
   `GET /observability/audit` is the incident feed only (security refusals, failed sign-ins), not
   this full ledger.
 - `GET /audit?credential=sk_…` — everything one API key did, by its public name; the question for a
@@ -187,14 +186,12 @@ Environment variables this plan introduces or depends on. **Bold** rows must be 
 non-placeholder value before serving EU/EEA traffic; the rest ship safe defaults, listed where each one is documented. Retention
 windows are not repeated here — they live in the [processing register](#processing-register-art-30).
 
-| Variable                                                                          | What it governs                                                                                  |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| **`NODE_TOKEN_ACCESS`**, **`NODE_TOKEN_REFRESH`**, `NODE_TOKEN_ROTATION_GRACE_MS` | Token signing secrets and the rotation grace: [account sessions](../modules/account-sessions.md) |
-| `NODE_REAUTH_TIME_CRITICAL`, `NODE_REAUTH_TIME_SENSITIVE`                         | Step-up freshness windows: [sessions](./sessions.md#asking-for-the-password-again)               |
-| `NODE_LOG_PERSONAL_FIELDS`                                                        | How personal fields enter the logs: [winston](../operate/winston.md)                             |
-| `NODE_ACCOUNT_DELETION_GRACE_DAYS`                                                | Deletion grace: [data retention](./data-retention.md#self-deletion-a-grace-under-one-month)      |
-| `NODE_ERASURE_LEDGER_RETENTION_DAYS`                                              | Erasure-ledger retention: [backups](../operate/backups.md#erasures-after-a-restore)              |
-| **`NODE_ANALYTICS_REQUIRE_CONSENT`**                                              | Whether analytics capture waits for consent: [analytics](analytics.md)                           |
+| Variable                             | What it governs                                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `NODE_LOG_PERSONAL_FIELDS`           | How personal fields enter the logs: [winston](../operate/winston.md)                        |
+| `NODE_ACCOUNT_DELETION_GRACE_DAYS`   | Deletion grace: [data retention](./data-retention.md#self-deletion-a-grace-under-one-month) |
+| `NODE_ERASURE_LEDGER_RETENTION_DAYS` | Erasure-ledger retention: [backups](../operate/backups.md#erasures-after-a-restore)         |
+| **`NODE_ANALYTICS_REQUIRE_CONSENT`** | Whether analytics capture waits for consent: [analytics](analytics.md)                      |
 
 ## What this page is not
 

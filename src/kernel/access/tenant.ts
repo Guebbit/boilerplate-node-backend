@@ -9,7 +9,7 @@
 /**
  * The one site's pinned `_id` — same format and vintage as `@scenarios/accounts`'s ids.
  *
- * Named for the DEPLOYMENT, not the demo: `scripts/db/bootstrap-access.ts` ships in the production image and
+ * Named for the DEPLOYMENT, not the demo: the bootstrap script ships in the production image and
  * addresses the site through this, so a `DEMO_` prefix would
  * describe the one scenario that is guaranteed absent there.
  *

@@ -82,7 +82,7 @@ export interface SearchSpec {
     /**
      * Matched as a boolean, and the value must already BE one.
      *
-     * Controllers decode first (`get-users.ts` coerces `active`, `readInput`'s `booleans` does
+     * Controllers decode first (a list handler coerces `active`, `readInput`'s `booleans` does
      * the same for bodies) because `?active=false` arrives as the truthy string `'false'`.
      * Coercing again here would only hide a controller that forgot to.
      */
@@ -523,7 +523,7 @@ export function createRepository<TDocument extends Document, TWire>(
      * anything but 24 hex chars), and without `async` that throw would escape before the
      * caller's `.then().catch()` is even built — Express then answers with an unauthenticated
      * 500 instead of a handled rejection (`POST /notes/search` with `{"id": ""}`, found by
-     * `tests/fuzz/endpoints.fuzz.test.ts`).
+     * the endpoint fuzz test).
      */
     const search = async (
         filters: object = {},

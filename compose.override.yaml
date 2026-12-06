@@ -1,13 +1,6 @@
-# How each container's stdout is stored on the host, and therefore whether Alloy can read it.
-#
-# Alloy tails log FILES. Docker writes them by default (`json-file`), podman does not: its
-# default here is `journald`, which keeps log lines in the systemd journal and writes no file at
-# all — so Alloy tails a glob that matches nothing, Loki stays empty, and Grafana's log panels
-# are blank with no error anywhere. `k8s-file` is podman's file-based driver and writes the CRI
-# format `alloy.logs.config.alloy` already parses.
-#
-# Anchored rather than repeated: every service needs the same driver, because Alloy scrapes the
-# whole directory and a service left on the default would simply be missing from the logs.
+# How each container's stdout is stored on the host. Docker writes a file by default (`json-file`),
+# podman defaults to `journald`: pick one driver for every service so the logs sit in the same
+# place whichever engine runs the stack. Anchored rather than repeated, so no service is missed.
 x-logging: &container-logging
     driver: ${CONTAINER_LOG_DRIVER:-json-file}
 
@@ -58,36 +51,17 @@ services:
             # The `limits` instance: rate-limit counters and single-use claims, never evicted.
             NODE_RATE_LIMIT_REDIS_URL: 'redis://limits:6379'
             NODE_RABBITMQ_URL: 'amqp://guest:guest@queue:5672'
-            # Per-IP rate limits, sized for one person browsing. A live E2E run drives the whole
-            # frontend suite from a single address and exceeds both budgets, at which point the API
-            # answers 429 and the failures read as "login is broken" rather than "out of allowance".
-            # Declared here so a run can raise them from the shell — `NODE_RATE_LIMIT_MAX=1000
-            # NODE_AUTH_RATE_LIMIT_MAX=1000 NODE_AUTH_RATE_LIMIT_ADDRESS_MAX=1000 npm run
-            # compose:restart` — instead of editing `.env`. The defaults match `.env`, so an
-            # ordinary `up` is unchanged. Three buckets, deliberately decoupled: the credential
-            # ones are what make password guessing expensive, so widening the global one must
-            # never widen them. Never raise any of them in a deployed environment.
+            # The per-IP rate limit, sized for one person browsing. A live E2E run drives the whole
+            # frontend suite from a single address and exceeds it, at which point the API answers
+            # 429. Declared here so a run can raise it from the shell — `NODE_RATE_LIMIT_MAX=1000
+            # npm run compose:restart` — instead of editing `.env`. The default matches `.env`, so
+            # an ordinary `up` is unchanged. Never raise it in a deployed environment.
             NODE_RATE_LIMIT_MAX: '${NODE_RATE_LIMIT_MAX:-100}'
-            NODE_AUTH_RATE_LIMIT_MAX: '${NODE_AUTH_RATE_LIMIT_MAX:-10}'
-            # The credential budget is a PAIR — per account named, and per address calling — so
-            # raising only the one above just moves which bucket a live run trips over. Both are
-            # declared here for the same reason: a run raises them from the shell, never in `.env`.
-            NODE_AUTH_RATE_LIMIT_ADDRESS_MAX: '${NODE_AUTH_RATE_LIMIT_ADDRESS_MAX:-30}'
-            # Observability: send traces to OTel Collector, which fans out to backends. Empty by
-            # default — the `observability` profile is opt-in, and an empty value is a documented
-            # no-op (docs/operate/first-deploy.md).
+            # OpenTelemetry: the OTLP endpoint traces go to. Empty by default, and an empty value is a
+            # documented no-op (docs/operate/first-deploy.md).
             OTEL_EXPORTER_OTLP_ENDPOINT: '${OTEL_EXPORTER_OTLP_ENDPOINT:-}'
             NODE_SERVICE_NAME: '${NODE_SERVICE_NAME:-api}'
-            # The three URLs `GET /observability/health` reports as `integrations.loki`,
-            # `integrations.umami` and `integrations.faro`. They are declarative — the app never
-            # calls them — but they are set here rather than left to `.env` because this file is
-            # what starts those three containers. Left unset, health answered `false` for all
-            # three while they were running in this very stack, which makes the one endpoint you
-            # would check to find out what is wired up the least trustworthy thing in it.
-            # Host-facing URLs, not service names: they describe what a browser can reach.
-            NODE_LOKI_HOST: 'http://localhost:${LOKI_PORT:-3100}'
             NODE_UMAMI_HOST: 'http://localhost:${UMAMI_PORT:-3080}'
-            NODE_FARO_COLLECTOR_URL: 'http://localhost:${ALLOY_FARO_PORT:-12347}/collect'
             # Where `emitAnalyticsEvent` delivers (see infrastructure/observability/analytics).
             # `none` by default — the `analytics` profile is opt-in; set `umami` (needs the
             # website id and the host below) once that profile is running, or `posthog` for an
@@ -254,8 +228,7 @@ services:
     # (`queue`), so without this service a mail would sit in the queue and never arrive.
     # See docs/understand/rabbitmq.md#where-the-code-lives.
     #
-    # It listens on `NODE_WORKER_PORT` inside the container: `GET /livez` is its health check and
-    # `GET /observability/metrics` the Prometheus scrape (docker/observability/prometheus.config.yaml).
+    # It listens on `NODE_WORKER_PORT` inside the container: `GET /livez` is its health check.
     # No host port is published, so it never competes with `app`'s.
     worker:
         logging: *container-logging
@@ -485,10 +458,9 @@ services:
             --maxmemory ${NODE_REDIS_MAXMEMORY:-256mb}
             --maxmemory-policy ${NODE_REDIS_MAXMEMORY_POLICY:-allkeys-lru}
         ports:
-            # Every data and observability port below binds loopback, hard-coded: Redis has no auth,
-            # RabbitMQ is `guest`/`guest`, Grafana is an anonymous Admin, Umami is `admin`/`umami`.
-            # On café Wi-Fi anyone could otherwise read queued reset links or take Grafana. Only
-            # the API and the Faro receiver follow `NODE_HOST`, since a device on the LAN may need them.
+            # Every data port below binds loopback, hard-coded: Redis has no auth, RabbitMQ is
+            # `guest`/`guest`, Umami is `admin`/`umami`. On café Wi-Fi anyone could otherwise read
+            # queued reset links. Only the API follows `NODE_HOST`, since a device on the LAN may need it.
             - '127.0.0.1:${NODE_REDIS_PORT:-6379}:6379'
 
     # The `limits` Redis: rate-limit counters and single-use claims (a spent ALTCHA solution).
@@ -523,209 +495,6 @@ services:
             - '127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672' # Management UI
         volumes:
             - rabbitmq_volume:/var/lib/rabbitmq
-
-    # Tempo: stores OpenTelemetry traces. Receives OTLP/gRPC from the OTel Collector.
-    tempo:
-        logging: *container-logging
-        profiles: ['observability']
-        image: docker.io/grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044
-        restart: unless-stopped
-        command: ['-config.file=/etc/tempo/tempo.yaml']
-        volumes:
-            - ./docker/observability/tempo.config.yaml:/etc/tempo/tempo.yaml:Z
-            - tempo_volume:/var/tempo
-        # Port 4318 is no longer exposed to the host — the collector talks to Tempo internally.
-
-    # OTel Collector: single ingestion point for all telemetry signals from the app.
-    # Receives OTLP/HTTP on :4318 and OTLP/gRPC on :4317, then fans out to Tempo.
-    otel-collector:
-        logging: *container-logging
-        profiles: ['observability']
-        image: docker.io/otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea
-        restart: unless-stopped
-        command: ['--config=/etc/otel-collector-config.yaml']
-        volumes:
-            - ./docker/observability/otel-collector.config.yaml:/etc/otel-collector-config.yaml:Z
-        ports:
-            - '127.0.0.1:${OTEL_OTLP_HTTP_PORT:-4318}:4318' # OTLP/HTTP (used by the app)
-            - '127.0.0.1:${OTEL_OTLP_GRPC_PORT:-4317}:4317' # OTLP/gRPC (optional direct use)
-        depends_on:
-            - tempo
-
-    # Prometheus: scrapes /metrics from the app and stores numeric time-series.
-    prometheus:
-        logging: *container-logging
-        profiles: ['observability']
-        restart: unless-stopped
-        command:
-            - '--config.file=/etc/prometheus/prometheus.yml'
-            - '--storage.tsdb.retention.time=7d'
-        volumes:
-            - ./docker/observability/prometheus.config.yaml:/etc/prometheus/prometheus.yml:Z
-            - ./docker/observability/prometheus.alert-rules.yaml:/etc/prometheus/rules/alerts.yml:Z
-            - ./docker/observability/prometheus.infra-rules.yaml:/etc/prometheus/rules/infra.yml:Z
-            - prometheus_volume:/prometheus
-            # Written by `npm run setup`, read-only here — see prometheus.config.yaml's own comment.
-            - ./tmp/secrets/prometheus-metrics-token:/etc/prometheus/secrets/metrics-token:ro,Z
-        ports:
-            - '127.0.0.1:${PROMETHEUS_PORT:-9090}:9090'
-        depends_on:
-            - alertmanager
-
-    # Alertmanager: receives firing alerts from Prometheus and routes notifications.
-    alertmanager:
-        logging: *container-logging
-        profiles: ['observability']
-        restart: unless-stopped
-        # Renders the routing template from the environment below, then starts Alertmanager on it.
-        # Why: Alertmanager reads no env vars itself. docs/operate/prometheus.md#alert-routing
-        entrypoint:
-            - '/bin/sh'
-            - '/etc/alertmanager/render.sh'
-            - '/etc/alertmanager/template.yml'
-            - '/tmp/alertmanager.yml'
-            - '/tmp/alertmanager-secrets'
-        command:
-            - '/bin/alertmanager'
-            - '--config.file=/tmp/alertmanager.yml'
-            - '--storage.path=/alertmanager'
-        environment:
-            # Local defaults deliver to mailpit (`integrations` profile). Set a knob to the empty
-            # string in `.env` to switch its route off; unset keeps the default.
-            ALERT_EMAIL_TO: '${ALERT_EMAIL_TO-ops@example.test}'
-            ALERT_EMAIL_FROM: '${ALERT_EMAIL_FROM-alertmanager@example.test}'
-            ALERT_WEBHOOK_URL: '${ALERT_WEBHOOK_URL:-}'
-            # The phone push. ntfy defaults to the local `ntfy` below, so the drill works with no
-            # `.env`; Telegram and Pushover have no local stand-in and stay off until set.
-            # docs/operate/prometheus.md#phone-push
-            ALERT_NTFY_URL: '${ALERT_NTFY_URL-http://ntfy/boilerplate-alerts}'
-            ALERT_NTFY_TOKEN: '${ALERT_NTFY_TOKEN:-}'
-            ALERT_TELEGRAM_BOT_TOKEN: '${ALERT_TELEGRAM_BOT_TOKEN:-}'
-            ALERT_TELEGRAM_CHAT_ID: '${ALERT_TELEGRAM_CHAT_ID:-}'
-            ALERT_PUSHOVER_USER_KEY: '${ALERT_PUSHOVER_USER_KEY:-}'
-            ALERT_PUSHOVER_TOKEN: '${ALERT_PUSHOVER_TOKEN:-}'
-            # Default: the local `gatus` below, so the heartbeat drill works without any .env.
-            ALERT_HEARTBEAT_URL: '${ALERT_HEARTBEAT_URL-http://gatus:8080/api/v1/endpoints/dev_alertmanager-heartbeat/external?success=true}'
-            ALERT_HEARTBEAT_TOKEN: '${ALERT_HEARTBEAT_TOKEN-dev-heartbeat-token}'
-            # The sink is mailpit, never the app's real SMTP server: a drill must not send real mail.
-            NODE_SMTP_HOST: 'mailpit'
-            NODE_SMTP_PORT: '1025'
-            ALERT_SMTP_REQUIRE_TLS: 'false'
-        volumes:
-            - ./docker/observability/alertmanager-render.sh:/etc/alertmanager/render.sh:ro,Z
-            - ./docker/observability/alertmanager.config.template.yaml:/etc/alertmanager/template.yml:ro,Z
-        ports:
-            - '127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093'
-
-    # ntfy: a local push server, the stand-in for the operator's own, so the whole critical-alert
-    # path can be proven without a phone: `curl http://localhost:3073/boilerplate-alerts/json?poll=1`.
-    # Development only: production gets a recipe, not a service (docs/operate/prometheus.md#phone-push).
-    # https://docs.ntfy.sh/config/
-    ntfy:
-        logging: *container-logging
-        profiles: ['observability']
-        image: docker.io/binwiederhier/ntfy:v2.38.1@sha256:038da2be5e668fee6d36a62884eea48975e1b71c29a56964e5298c1b9165a573
-        restart: unless-stopped
-        command: ['serve']
-        environment:
-            # Messages kept in a file, so a restart does not lose what a phone has not fetched.
-            NTFY_CACHE_FILE: '/var/cache/ntfy/cache.db'
-            NTFY_BASE_URL: 'http://localhost:${NTFY_PORT:-3073}'
-        healthcheck:
-            # The documented probe: /v1/health answers {"healthy":true}.
-            test:
-                [
-                    'CMD-SHELL',
-                    'wget -q --tries=1 http://localhost:80/v1/health -O - | grep -Eo ''"healthy"\s*:\s*true'' || exit 1'
-                ]
-            interval: 10s
-            timeout: 5s
-            retries: 5
-        volumes:
-            - ntfy_volume:/var/cache/ntfy
-        ports:
-            # Loopback only: whoever can read a topic can read the alerts.
-            - '127.0.0.1:${NTFY_PORT:-3073}:80'
-
-    # Gatus: stands in for the off-host heartbeat service. Alertmanager pings it every minute; when
-    # the pings stop (stop `alertmanager` to drill it) it mails mailpit (`integrations` profile).
-    # In production it runs on another machine: docs/operate/gatus.md.
-    # https://github.com/TwiN/gatus#external-endpoints
-    gatus:
-        logging: *container-logging
-        profiles: ['observability']
-        image: docker.io/twinproduction/gatus:v5.38.0@sha256:085ed63da963728965d00a3c78aa6167e3bf135218485b893201758e079e8415
-        restart: unless-stopped
-        volumes:
-            - ./docker/observability/gatus.dev.config.yaml:/config/config.yaml:ro,Z
-        ports:
-            - '127.0.0.1:${GATUS_PORT:-3071}:8080'
-
-    # Loki: stores log lines shipped by Alloy. Grafana queries it for log exploration.
-    loki:
-        logging: *container-logging
-        profiles: ['observability']
-        restart: unless-stopped
-        command: ['-config.file=/etc/loki/loki-config.yaml']
-        volumes:
-            - ./docker/observability/loki.config.yaml:/etc/loki/loki-config.yaml:Z
-            - loki_volume:/var/loki
-        ports:
-            - '127.0.0.1:${LOKI_PORT:-3100}:3100'
-
-    # Grafana: single UI to explore traces (Tempo), metrics (Prometheus), and logs (Loki).
-    grafana:
-        logging: *container-logging
-        profiles: ['observability']
-        image: docker.io/grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
-        restart: unless-stopped
-        environment:
-            GF_AUTH_ANONYMOUS_ENABLED: 'true'
-            GF_AUTH_ANONYMOUS_ORG_ROLE: 'Admin'
-            GF_AUTH_DISABLE_LOGIN_FORM: 'true'
-        volumes:
-            - ./docker/observability/grafana.datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:Z
-            - ./docker/observability/grafana.dashboard-providers.yaml:/etc/grafana/provisioning/dashboards/dashboards.yaml:Z
-            - ./docker/observability/grafana/dashboards:/var/lib/grafana/dashboards:Z
-        ports:
-            - '127.0.0.1:${GRAFANA_PORT:-3001}:3000'
-        depends_on:
-            - tempo
-            - prometheus
-            - loki
-
-    # Alloy: two jobs in one process, each its own file under /etc/alloy/conf.d.
-    #   faro.alloy  browser-facing collector for the frontend (Grafana Faro Web SDK): errors, logs,
-    #               web-vitals and traces in, Loki and the OTel Collector -> Tempo out.
-    #   logs.alloy  tails the container log files and ships them to Loki. The same file the
-    #               production stack runs, so dev and prod share one log pipeline.
-    alloy:
-        logging: *container-logging
-        profiles: ['observability']
-        restart: unless-stopped
-        # Root, because the engine's log files are root-owned (rootless podman maps it to your user).
-        user: root
-        command:
-            - 'run'
-            - '--server.http.listen-addr=0.0.0.0:12345'
-            - '--storage.path=/tmp/alloy'
-            # A directory: every `.alloy` file in it is one configuration.
-            # https://grafana.com/docs/alloy/latest/reference/cli/run/
-            - '/etc/alloy/conf.d'
-        volumes:
-            - ./docker/observability/alloy.config.alloy:/etc/alloy/conf.d/faro.alloy:Z
-            - ./docker/observability/alloy.logs.config.alloy:/etc/alloy/conf.d/logs.alloy:Z
-            # The only part of this stack that differs between docker and podman: where the host
-            # keeps container logs. Mounted at one fixed path whichever engine runs, which is why
-            # the log config can hardcode its globs. Docker's path is the default.
-            - ${CONTAINER_LOGS_PATH:-/var/lib/docker/containers}:/var/log/host-containers:ro
-        ports:
-            # `NODE_HOST`, like the API: a phone on the LAN testing the frontend posts telemetry here.
-            - '${NODE_HOST:-127.0.0.1}:${ALLOY_FARO_PORT:-12347}:12347' # Faro receiver — the frontend posts telemetry here
-            - '127.0.0.1:${ALLOY_UI_PORT:-12345}:12345' # Alloy UI — inspect the ingest pipeline while debugging
-        depends_on:
-            - loki
-            - otel-collector
 
     # Umami: self-hosted product analytics (pageviews + custom events) — replaces PostHog cloud.
     # The frontend loads its tracking script from this origin; events land in umami-db.
@@ -811,73 +580,6 @@ services:
             # frontend also claimed — for its own docs AND for its e2e vite server.
             - '127.0.0.1:${DOCS_PORT:-3090}:80'
 
-    # webhook-tester: a self-hosted webhook.site. Somewhere for outbound webhooks to be delivered
-    # TO during development — and specifically somewhere that shows the request headers, which is
-    # what makes a signature checkable by eye.
-    #
-    # Receives only. Nothing under `src/` imports it, names it, or fails when it is absent.
-    #
-    # Profile-gated, so a plain `up` is unchanged: `--profile integrations` starts it.
-    # https://github.com/tarampampam/webhook-tester
-    #
-    # WARNING: owned by the webhooks module — delete it when removing the module
-    # (docs/modules/webhooks.md)
-    webhook-tester:
-        logging: *container-logging
-        profiles: ['integrations']
-        image: ghcr.io/tarampampam/webhook-tester:2.3.0@sha256:85818267b450d3d386cad6510c561e09b974183ed2832c373bc83b125fc1b221
-        restart: unless-stopped
-        # The image entrypoint is `/bin/app start`, so no command override is needed. Every flag
-        # has an env equivalent, and these are read by the CONTAINER — none of them reach the app.
-        environment:
-            # A POST to /<any-uuid> creates that session on arrival. Without it a human has to open
-            # the UI and click "new URL" first, which a seeded subscription cannot do.
-            AUTO_CREATE_SESSIONS: 'true'
-            # In-memory on purpose: a restart clearing captured requests is right for a demo sink,
-            # and it keeps the container stateless, so there is no volume to declare below.
-            STORAGE_DRIVER: 'memory'
-            # Structured lines, so Alloy ships them to Loki parsed rather than as opaque text.
-            LOG_FORMAT: 'json'
-        # No published port: the host reaches it only through `webhook-tester-tls` below, because
-        # every webhook URL is https — the contract refuses any other scheme.
-        healthcheck:
-            # The image ships its own probe for this. It is `scratch`-based: no shell, no curl and
-            # no node, so the `node -e` form the app service uses is not available here.
-            test: ['CMD', '/bin/app', 'start', 'healthcheck']
-            interval: 2m
-            timeout: 5s
-            retries: 3
-            start_period: 10s
-
-    # webhook-tester-tls: the TLS door in front of `webhook-tester`. A webhook URL must be https
-    # (`^https://` in the contract), so the sink is reached through this proxy and never directly.
-    #
-    # Serves the committed demo leaf certificate (`scenarios/support/tls/`), valid for 127.0.0.1
-    # and this service's own name. The development doubles trust it
-    # (`scenarios/support/doubles/webhook-sink.ts`) whenever a sink URL is set. Nothing else trusts it.
-    #
-    # Remake and trust recipe: docs/modules/webhooks.md#https-in-the-demo
-    # https://caddyserver.com/docs/caddyfile/directives/reverse_proxy
-    #
-    # WARNING: owned by the webhooks module — delete it when removing the module
-    # (docs/modules/webhooks.md)
-    webhook-tester-tls:
-        logging: *container-logging
-        profiles: ['integrations']
-        image: docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-        restart: unless-stopped
-        depends_on:
-            - webhook-tester
-        command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
-        volumes:
-            # Read-only. `Z` relabels for SELinux, as the `app` bind mount above does.
-            - ./docker/webhook-tester-tls.Caddyfile:/etc/caddy/Caddyfile:ro,Z
-            - ./scenarios/support/tls:/certs:ro,Z
-        ports:
-            # Loopback only. 3070 sits in this repo's 3000-3099 block — see
-            # docs/build/pairing-and-ports.md.
-            - '127.0.0.1:${WEBHOOK_TESTER_PORT:-3070}:8443'
-
     # mailpit: a local SMTP sink with a web inbox. Somewhere for the app's mail to be delivered TO
     # during a live e2e run, so reset links and 2FA codes are readable and nothing leaves the machine.
     #
@@ -906,12 +608,8 @@ services:
 volumes:
     boilerplate_mongodb_volume:
     media_volume:
-    tempo_volume:
     rabbitmq_volume:
-    prometheus_volume:
-    loki_volume:
     umami_db_volume:
-    ntfy_volume:
 
 # Commands:
 # podman ps: list running containers (-a for all)

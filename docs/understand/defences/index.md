@@ -70,7 +70,6 @@ Information disclosure feeds entry, entry feeds escalation, escalation feeds imp
 | ----------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | [Injection](injection.md)                             | untrusted data interpreted as code — SQL, NoSQL, shell, template, CRLF | closed by one type gate at the boundary                               |
 | [Client-side](client-side.md)                         | XSS, CSRF, clickjacking, open redirect — attacks in the browser        | mostly the frontend's; the shared rows are here                       |
-| [Authentication](authentication.md)                   | credentials, sessions, JWTs, 2FA, OAuth                                | the most-invested family in the repo                                  |
 | [Authorization](authorization.md)                     | IDOR, privilege escalation, forced browsing, workflow bypass           | one app-wide assertion, not a local one per module                    |
 | [Business logic and money](business-logic.md)         | races, replays, money arithmetic                                       | closed                                                                |
 | [Files, uploads and paths](files-and-uploads.md)      | traversal, unrestricted upload, image bombs, stored XSS                | three gates in a fixed order                                          |

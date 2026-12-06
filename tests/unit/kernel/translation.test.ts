@@ -1,7 +1,7 @@
 /**
  * The translation port: register/resolve/remove/search, and `applyTranslations` — the overlay a
  * read path runs on an already wire-shaped page. `localeCandidatesFor`'s own cases live in
- * `tests/unit/infrastructure/i18n/catalog.test.ts` — pure locale-chain maths, no port, no
+ * the catalog test — pure locale-chain maths, no port, no
  * registration, so it stays with `@infrastructure/i18n` rather than moving here with the port.
  *
  * Mirrors `overrides.test.ts` in spirit — unregistered has to be a safe, ordinary state, since a

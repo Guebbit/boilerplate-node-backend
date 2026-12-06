@@ -5,7 +5,7 @@
  *            controller's rejection path) and the assertion is what reached `status()`/`json()`.
  * Do not:    test a whole endpoint with them. A stub answers "what did this function try to
  *            send", never "what does the API return": it skips routing, the middleware chain,
- *            auth, serialization and the global error handler. That is `tests/support/http.ts`,
+ *            auth, serialization and the global error handler. That is the test HTTP harness,
  *            which drives the real app over supertest.
  * Chaining:  Express's response API is fluent (`response.status(404).json(body)`). A bare
  *            `jest.fn()` returns `undefined`, so `.json(...)` throws before recording and the

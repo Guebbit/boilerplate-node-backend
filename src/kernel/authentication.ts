@@ -94,21 +94,31 @@ export interface CredentialResolver {
 let credentialResolver: CredentialResolver | undefined;
 
 /**
- * Install the resolver. Called once, by the owning module's `onRegistered`.
+ * Install the resolver. Called by the owning module's `onRegistered`.
+ * The same object again is a no-op; a different one is two sign-in modules in one build, which
+ * would let the later one silently replace the first, so it throws.
  *
- * @param implementation - the module's resolver
+ * @param implementation - the module's resolver, one constant object per module
+ * @throws {Error} when a different resolver is already installed
  */
 export const registerAuthResolver = (implementation: AuthResolver): void => {
+    if (resolver !== undefined && resolver !== implementation) {
+        throw new Error('two sign-in modules installed');
+    }
     resolver = implementation;
 };
 
 /**
- * Install the credential resolver. Called once, by `api-keys/module.ts`'s `onRegistered` — mirrors
- * {@link registerAuthResolver}.
+ * Install the credential resolver. Called by a credential module's `onRegistered` — mirrors
+ * {@link registerAuthResolver}, including the throw on a second, different object.
  *
- * @param implementation - the module's resolver
+ * @param implementation - the module's resolver, one constant object per module
+ * @throws {Error} when a different resolver is already installed
  */
 export const registerCredentialResolver = (implementation: CredentialResolver): void => {
+    if (credentialResolver !== undefined && credentialResolver !== implementation) {
+        throw new Error('two sign-in modules installed');
+    }
     credentialResolver = implementation;
 };
 

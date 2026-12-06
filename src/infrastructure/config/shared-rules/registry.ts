@@ -18,7 +18,6 @@ import { jobsSchema } from './jobs';
 import { logRedactionSchema } from './log-redaction';
 import { metricsSchema } from './metrics';
 import { outboxSchema } from './outbox';
-import { passwordHashSchema } from './password-hash';
 import { rateLimitsSchema } from './rate-limits';
 import { semanticLogNamesSchema } from './semantic-log-names';
 
@@ -138,7 +137,6 @@ export const SHARED_RULES: Readonly<Record<string, SharedRuleEntry>> = {
             ]
         }
     },
-    'password-hash': { schema: passwordHashSchema },
     'rate-limits': {
         schema: rateLimitsSchema,
         generate: {

@@ -7,11 +7,6 @@
  * 2. Fills every still-placeholder secret the boot gate would refuse (`fillableKeys` reads that
  *    list off the enabled modules and the app-level checks, so a new module's secret is covered
  *    automatically), with a fresh `randomBytes(32)` value each.
- * 3. Hands Prometheus its own copy of `NODE_METRICS_TOKEN`, since it has no access to `.env` and
- *    reads its scrape credential from a file instead (`credentials_file` in
- *    `docker/observability/prometheus.config.yaml`, mounted by `compose.override.yaml`). Written
- *    unconditionally, so the bind mount always finds a real file — an absent one, Docker/Podman
- *    silently creates as a directory instead, and Prometheus fails to read it.
  *
  * Prints only key NAMES, never values.
  *
@@ -28,7 +23,7 @@ import {
     writeFileSync
 } from 'node:fs';
 import path from 'node:path';
-import { fillPlaceholders, readEnvironmentValue } from './environment-file';
+import { fillPlaceholders } from './environment-file';
 import { fillableKeys } from './required-keys';
 import { REPO_ROOT as ROOT } from '../modules-on-disk';
 
@@ -37,9 +32,6 @@ const ENV_EXAMPLE = path.join(ROOT, '.env-example');
 
 /** The developer's local environment file (gitignored). */
 const ENV_FILE = path.join(ROOT, '.env');
-
-/** Where the Prometheus metrics token is written for the local observability stack. */
-const METRICS_TOKEN_FILE = path.join(ROOT, 'tmp', 'secrets', 'prometheus-metrics-token');
 
 /** Copies `.env-example` to `.env`, but only when `.env` does not exist yet. */
 const ensureEnvironmentFile = (): boolean => {
@@ -79,7 +71,3 @@ if (filled.length > 0) {
 } else {
     console.log('[setup] nothing to fill — every secret is already set.');
 }
-
-// Mirror the metrics token into its own file, which the Prometheus container reads.
-writeSecretFile(METRICS_TOKEN_FILE, readEnvironmentValue(after, 'NODE_METRICS_TOKEN') ?? '');
-console.log(`[setup] ${path.relative(ROOT, METRICS_TOKEN_FILE)} written for Prometheus.`);

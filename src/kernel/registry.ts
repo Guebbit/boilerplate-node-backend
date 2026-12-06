@@ -15,7 +15,7 @@ import type { ClientSession } from 'mongoose';
 import { assertModuleConfig } from '@kernel/module-config';
 import type { ConfigSlice } from '@infrastructure/config/define';
 import { markDomainEventsWired } from '@kernel/events';
-import type { AccountView, Config, RateLimitBudget } from '@types';
+import type { Config, RateLimitBudget } from '@types';
 import type { AuditAction } from '@infrastructure/observability/audit';
 import type { ReencryptReport } from '@infrastructure/security/reencrypt';
 import type { JobKind } from '@infrastructure/adapters/job-kinds';
@@ -190,7 +190,7 @@ export interface PublicEventProjection {
  * A module's declaration that firing one of its domain events is also a public, webhook-visible
  * integration event.
  *
- * `webhooks/services/publish.ts` may not import the modules that publish (the
+ * a webhook publisher may not import the modules that publish (the
  * boundary the module groups draw) — the same wall {@link ImageTarget} and
  * {@link TranslatableTarget} are built around — so it cannot know which domain events exist to
  * listen for. A module registers this instead, keyed under `publicEvents` on its manifest by the
@@ -326,7 +326,7 @@ export interface JobDeclaration {
  * {@link ImageTarget} and {@link TranslatableTarget} are built around — so `account`, which
  * assembles the export, cannot read every sibling's data directly either without importing them
  * all, which is exactly the cycle risk this manifest field removes. A module declares its own
- * section instead; `account/module.ts`'s own `onRegistered` hook resolves every enabled module's
+ * section instead; a module's own `onRegistered` hook resolves every enabled module's
  * sections once the list is known, the way `locales` builds its `translatables` lookup.
  */
 export interface PersonalDataSection {
@@ -517,24 +517,10 @@ export interface AppModule {
     publicConfig?: () => Promise<Partial<Config>>;
 
     /**
-     * What this module adds to the account answer: `GET /account` and the three sign-in answers
-     * (`AuthTokens.account`). `account` merges every module's answer for the signed-in person, so it
-     * names no module. The members must be the ones this module's own `openapi.root.yaml` adds to the
-     * contract's `AccountView`, the same rule as {@link publicConfig}, so a build without the module
-     * neither answers nor declares them. Rejecting fails the whole answer. Most modules add nothing.
-     *
-     * @param userId - whose account the answer is about
-     * @see docs/build/contract-fragmentation-other-bundles.md#extending-another-modules-contract
-     */
-    accountView?: (userId: string) => Promise<Partial<AccountView>>;
-
-    /**
      * The totals this module adds to the observability overview, keyed by the figure's own name:
      * the answer shows it as `<module>.<name>`, see {@link resolveFigures}. Each reads a whole-number
      * total, never one person's data, from the database on every call. A rejection costs that one
      * figure, not the answer. Most modules add none.
-     *
-     * @see docs/modules/observability.md#overview-figures
      */
     figures?: Readonly<Record<string, () => Promise<number>>>;
 
@@ -544,8 +530,6 @@ export interface AppModule {
      * that count as a consultation in a person's data export, and the "purpose" it shows. A module
      * whose detail read calls `recordStaffRead` declares its action here, or the read is recorded
      * but never reaches the export. Most modules have none.
-     *
-     * @see docs/modules/audit-logs.md#the-person-can-see-who-looked
      */
     staffReadPurposes?: Readonly<Partial<Record<AuditAction, string>>>;
 
@@ -696,7 +680,7 @@ export const resolveConsumers = (appModules: AppModule[]): readonly ModuleConsum
  * Built from the passed-in list for the same reason {@link resolveImageTargets} is: this file
  * must stay free of any `src/modules/*` import, so the translation resolver — which needs exactly
  * this lookup and may not import a module directly — can depend on `kernel/registry` without a
- * cycle. `locales/module.ts`'s own `onRegistered` hook builds the lookup once every module is
+ * cycle. a module's own `onRegistered` hook builds the lookup once every module is
  * known, the same way `app/workers.ts` builds `imageTargets`.
  *
  * @param appModules - the enabled module list
@@ -719,9 +703,9 @@ export const resolveTranslatables = (
  * event name.
  *
  * Built from the passed-in list for the same reason {@link resolveImageTargets} is: this file must
- * stay free of any `src/modules/*` import, so `webhooks/module.ts`'s own `onRegistered` hook —
+ * stay free of any `src/modules/*` import, so a module's own `onRegistered` hook —
  * which needs exactly this lookup and may not import the publishing modules directly — can depend on
- * `kernel/registry` without a cycle, the same pattern `locales/module.ts` follows for
+ * `kernel/registry` without a cycle, the same pattern a module follows for
  * `translatables`.
  *
  * @param appModules - the enabled module list
@@ -743,7 +727,7 @@ export const resolvePublicEvents = (
  * Every registered module's {@link SitemapSource}s, flattened into one lookup keyed by source name.
  *
  * Built from the passed-in list for the same reason {@link resolvePublicEvents} is: this file must
- * stay free of any `src/modules/*` import, so `sitemap/module.ts`'s own `onRegistered` hook can
+ * stay free of any `src/modules/*` import, so a module's own `onRegistered` hook can
  * depend on `kernel/registry` without a cycle.
  *
  * @param appModules - the enabled module list
@@ -814,10 +798,9 @@ export const resolveLanguageNeutralReads = (appModules: readonly AppModule[]): s
  * `'none'` contributes nothing.
  *
  * Built from the passed-in list for the same reason {@link resolveImageTargets} is: this file must
- * stay free of any `src/modules/*` import. `account/module.ts`'s own `onRegistered` hook builds
- * this once every module is known, the same way `locales/module.ts` builds its `translatables`
- * lookup — see `modules/account/services/personal-data-registry.ts`.
- *
+ * stay free of any `src/modules/*` import. a module's own `onRegistered` hook builds
+ * this once every module is known, the same way a module builds its `translatables`
+ * lookup —  *
  * @param appModules - the enabled module list
  */
 export const resolvePersonalDataSections = (
@@ -828,25 +811,11 @@ export const resolvePersonalDataSections = (
     );
 
 /**
- * Every enabled module's {@link AppModule.accountView}, in declaration order: a module with none
- * contributes nothing.
- *
- * `account`'s `onRegistered` builds this once every module is known, the same pattern
- * {@link resolvePersonalDataSections} follows, so `account` imports no sibling to merge its answer.
- *
- * @param appModules - the enabled module list
- */
-export const resolveAccountViews = (
-    appModules: readonly AppModule[]
-): readonly NonNullable<AppModule['accountView']>[] =>
-    appModules.flatMap((appModule) => (appModule.accountView ? [appModule.accountView] : []));
-
-/**
  * Every enabled module's {@link AppModule.figures}, merged into one lookup keyed
  * `<module>.<name>`: the prefix holds by construction, so two modules may use the same short name.
  *
  * `observability`'s `onRegistered` builds this once every module is known, the same pattern
- * {@link resolveAccountViews} follows, so it imports no sibling to read their totals.
+ * {@link resolvePersonalDataSections} follows, so it imports no sibling to read their totals.
  *
  * @param appModules - the enabled module list
  * @throws {Error} when one module name repeats a figure, through two manifests of that name
@@ -867,8 +836,8 @@ export const resolveFigures = (
  * Every registered module's {@link PersonalDataSection.erase}, flattened — a section with
  * none contributes nothing, the same way `'none'` does for {@link resolvePersonalDataSections}.
  *
- * `users/module.ts`'s own `onRegistered` hook builds this once every module is known and hands it
- * to `users/services/remove.ts`'s hard-delete path, the same pattern `resolvePersonalDataSections` and
+ * a module's own `onRegistered` hook builds this once every module is known and hands it
+ * to a hard-delete path's hard-delete path, the same pattern `resolvePersonalDataSections` and
  * `account`'s registry follow — this file stays free of any `src/modules/*` import either way.
  *
  * @param appModules - the enabled module list

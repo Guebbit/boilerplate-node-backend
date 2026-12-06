@@ -196,7 +196,7 @@ observability's `DependencyStatus`, out of it.
 
 It is a consequence of the floor, not a rule of its own. `webhooks` has a 4-state delivery status and no
 transition table: its moves are atomic claims in `repository.ts`, a database concern. Its `domain/`
-exists for the retry ladder and auto-disable limits (`backoff.ts`, `rules.generated.ts`) and the
+exists for the retry ladder and auto-disable limits and the
 event filter.
 
 No rule that clears the floor means no folder, and never an empty one: creating a folder to match a

@@ -41,14 +41,6 @@ const subscriptionsOf = (appModule: AppModule): string[] => {
 beforeEach(() => jest.mocked(onDomainEvent).mockClear());
 
 describe('module subscriptions', () => {
-    it('finds modules that subscribe at all', () => {
-        /**
-         * The canary. An empty sweep must mean "no module listens to anything", which would itself
-         * be a finding — not "the sweep broke and every assertion below passed vacuously".
-         */
-        expect(subscribers().length).toBeGreaterThan(0);
-    });
-
     it('registers at least one handler per declared hook', () => {
         const inert = subscribers()
             .filter((appModule) => subscriptionsOf(appModule).length === 0)

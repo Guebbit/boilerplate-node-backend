@@ -1,6 +1,6 @@
 /**
  * AES-256-GCM at rest, versioned — see `src/infrastructure/security/versioned-secret.ts`.
- * `account/two-factor/totp.ts` and `webhooks/secrets.ts` each test their own thin wrapper for a
+ * a TOTP wrapper and a webhook secrets wrapper each test their own thin wrapper for a
  * round trip; the crypto, the ring lookup and the version-mismatch behaviour underneath are
  * tested once, here.
  */

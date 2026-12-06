@@ -158,11 +158,11 @@ Three collections still carry an explicit column, and each earns it:
 
 None of them is on either public API contract — keeping the column costs nothing outside the backend,
 and removing it would be a two-module refactor with no functional gain.
-[API Keys](../modules/api-keys.md#the-story) already states the tenant-scoped-only design in full;
+API Keys already states the tenant-scoped-only design in full;
 this section doesn't restate it.
 
-**One place it stays half-scoped, deliberately not fixed:** the webhooks fan-out
-(`src/modules/webhooks/services/publish.ts`) matches every enabled subscription against an event
+**One place it stays half-scoped, deliberately not fixed:** a webhooks-style fan-out
+matches every enabled subscription against an event
 with no tenant filter at all. Correct here — there is only one site's subscriptions to match. See
 [§10](#_10-·-what-we-deliberately-did-not-build) for what pooled would have to fix about exactly this.
 
@@ -175,7 +175,7 @@ The word means two different things in this codebase, and confusing them costs a
 2. **The industry sense** — a customer of a SaaS product, the sense every section above uses.
 
 The translation keyspace (`demo-be`, `demo-fe`, `mobile`) is not a tenant at all: it is an `app`,
-enumerated in `src/modules/locales/apps.ts` and published at `GET /locales/apps`. Nothing to do
+enumerated by the locales module. Nothing to do
 with an organisation.
 
 ## 8 · Hands-on: two clients on your laptop

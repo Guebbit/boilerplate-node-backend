@@ -116,8 +116,8 @@ stored. `notes` is the minimal worked case: `Note.actions` is flags `{ publish, 
 the events from the domain's table and the two keys asked of the kernel per row (`permitsOnRows`), so
 the own-rows condition in `authorization.yaml` stays its only encoding. `User.actions` is the
 account-side case: one flag per endpoint (`restore`, `activate`, `deactivate`…), assembled in
-`users/services/actions.ts` from the caller's keys, `access`'s pure `mayChangeAccount` and the row's
-own state, and only mapped by the presenter ([users](../modules/users.md#actions)):
+a service from the caller's keys, `access`'s pure `mayChangeAccount` and the row's
+own state, and only mapped by the presenter (users):
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 40}}}%%

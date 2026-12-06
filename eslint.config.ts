@@ -844,7 +844,7 @@ export default defineConfig(
      *
      * This block is the general rule and applies to a module's whole tree, minus the three files
      * that are the exception by definition — `model.ts` declares the schema, `repository.ts` is
-     * the door, `demo.ts` is a seeder whose entire job is bulk-writing fixtures past the domain
+     * the door, the demo seeder is a seeder whose entire job is bulk-writing fixtures past the domain
      * rules (already documented as an exception elsewhere) — and minus `tests/**`, where reaching
      * the model directly is how a schema contract gets asserted at all.
      *
@@ -1358,7 +1358,7 @@ export default defineConfig(
                         },
 
                         /**
-                         * Friend files. `users/friends/account.ts` is the one file of `users` that
+                         * Friend files. a friend file is the one file of `users` that
                          * `account` may import besides the barrel; the owner publishes it for ONE
                          * named friend, and the template lets only that module in. A friend uses
                          * only its friend object: `account` may not also import the public one.
@@ -1403,7 +1403,7 @@ export default defineConfig(
                          * the one door above grants a sibling module — see the element descriptor
                          * above for why that trade is fine here specifically. It also reaches its
                          * own files freely, the same way `infrastructure` and `kernel` do below —
-                         * `scenarios/furnished.scenario.ts` reads `scenarios/module-fixtures.ts` directly.
+                         * the furnished scenario reads the module fixtures directly.
                          */
                         {
                             from: { element: { type: 'scenarios' } },
@@ -1421,31 +1421,6 @@ export default defineConfig(
                                         ]
                                     }
                                 }
-                            }
-                        },
-
-                        /**
-                         * `scenarios/apply.ts` (the CLI), `scenarios/run-server.ts` (the
-                         * demo-profile server) and `scenarios/run-live.ts` (the live e2e server)
-                         * are the files under `scenarios/` that are not data: they boot the real app
-                         * (`scenarios/run-server.ts`, `scenarios/run-live.ts`) and read the module registry
-                         * (`scenarios/apply.ts`) the way only the
-                         * composition root and the registry's own file-layer categories otherwise
-                         * may. Scoped to exactly these paths so the data files above stay unable
-                         * to reach either.
-                         */
-                        {
-                            from: {
-                                element: {
-                                    type: 'scenarios',
-                                    fileInternalPath: ['apply.ts', 'run-server.ts', 'run-live.ts']
-                                }
-                            },
-                            allow: {
-                                to: [
-                                    { element: { type: 'app' } },
-                                    { file: { categories: ['composition-root', 'registry'] } }
-                                ]
                             }
                         },
 
@@ -1638,7 +1613,7 @@ export default defineConfig(
      * catch here.
      */
     {
-        files: ['scripts/**/*.ts', 'scenarios/run-server.ts', 'scenarios/tools/**/*.ts'],
+        files: ['scripts/**/*.ts'],
         ignores: ['scripts/eslint/**/*.ts'],
         languageOptions: {
             globals: {

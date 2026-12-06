@@ -115,7 +115,7 @@ ensure_repository() {
 }
 
 # Tells the off-host Gatus whether the job worked. Empty URL = off, no warning.
-# The URL is the external endpoint WITH `?success=true` (same shape as ALERT_HEARTBEAT_URL);
+# The URL is the external endpoint WITH `?success=true`;
 # failure swaps it for `success=false` and adds the reason.
 # https://github.com/TwiN/gatus#external-endpoints
 heartbeat() {

@@ -14,7 +14,7 @@
  *   2. Where the values come from — `scenarios/subjects.ts` for the credentials and each module's
  *      `scenarios/values/<module>.ts` for its own rows, so a generated request asks for a
  *      product that exists and sends credentials that work. Only ids and credentials: nothing
- *      here can import a module's own fixtures (`scenarios/notes.ts` and friends), because
+ *      here can import a module's own fixtures, because
  *      those pull in `@modules/*` code, which imports the generated `@api/` client — the same
  *      cycle `scripts/contracts/openapi-bundle.ts` had to stop importing `enabledModules` to
  *      avoid. A realistic title, price or description is out of reach here; `npm run demo` plus

@@ -3,7 +3,7 @@
  * ordinary API response, and a spoofed `X-Forwarded-For` buys no fresh rate-limit bucket when
  * `NODE_TRUST_PROXY_HOPS` is `0` (the deployment default).
  *
- * The trust-proxy case drives the real app, unlike `identity-rate-limit.test.ts`'s address-block
+ * The trust-proxy case drives the real app, unlike an identity rate-limit test's address-block
  * cases: those prove a limiter's own budget arithmetic against a trivial harness with
  * `appAnswering`'s `trustProxyHop` set by the test, which is a property of `express-rate-limit`,
  * not of this repo's code. This file's job is proving `src/app/security.ts` itself applied
@@ -24,7 +24,7 @@ const remainingOf = (response: Response): number =>
 describe('helmet', () => {
     /**
      * One case on a plain API response, not a full-set assertion — that breaks on every helmet
-     * upgrade and teaches nothing. `upload-security.test.ts` already covers the STATIC asset path,
+     * upgrade and teaches nothing. the upload-security test already covers the STATIC asset path,
      * which `src/app/static-assets.ts` configures deliberately differently (a relaxed
      * `Cross-Origin-Resource-Policy`); this is the gap, the ordinary JSON path.
      */

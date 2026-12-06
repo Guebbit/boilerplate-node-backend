@@ -18,7 +18,7 @@ import { coreAuditActions } from './audit-actions.generated';
  * (`auth.*`, `note.*`) and a typo at a call site can't silently defeat an alert.
  *
  * Only the app-level actions live here — every domain action belongs to its own module
- * (`modules/account/audit.ts`, etc.), because `infrastructure` must not know which domains exist.
+ *, because `infrastructure` must not know which domains exist.
  * These are the exception: the guards emit them for requests refused before any domain saw
  * them, so no module could own them. The list is `shared/rules/audit-actions.yaml`.
  */
@@ -29,7 +29,7 @@ type CoreAuditAction = (typeof coreAuditActions)[keyof typeof coreAuditActions];
 
 /**
  * Module name → that module's action strings. Augmented per module (declaration merging), so
- * `infrastructure` never imports from a module — see `modules/account/audit.ts` for the shape.
+ * `infrastructure` never imports from a module — for the shape.
  * `app` holds the app-level actions, so the map is never empty and a build with no module still
  * has a union to read.
  *
@@ -47,7 +47,7 @@ export type AuditAction = AuditActionMap[keyof AuditActionMap];
 
 /**
  * Every privilege level an entry can record. Written here, not read off the audit-logs contract,
- * because the emitter exists in a build without that module; `audit-logs/model.ts` holds this list
+ * because the emitter exists in a build without that module; the audit-log model holds this list
  * and the contract's `actorRole` enum equal at compile time.
  */
 export const AUDIT_ACTOR_ROLES = ['admin', 'user', 'anonymous', 'system'] as const;

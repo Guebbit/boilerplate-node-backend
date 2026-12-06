@@ -22,9 +22,9 @@ describe('the declared jobs', () => {
     it('finds the jobs it means to check', () => {
         /**
          * A canary: an empty list must mean "the registry moved", not "everything agreed".
-         * Exact floor for the core alone: the jobs no module owns plus `account`'s, `users`', `tasks`' overdue sweep and `webhooks`'.
+         * The empty tier has only the jobs no module owns.
          */
-        expect(JOBS.length).toBeGreaterThanOrEqual(8);
+        expect(JOBS.length).toBeGreaterThan(0);
     });
 
     it('names each job once', () => {
@@ -55,12 +55,9 @@ describe('the declared jobs', () => {
         expect(job.staleAfter).toBeDefined();
     });
 
-    it.each(JOBS.filter((job) => job.lease).map((job) => [job.name, job] as const))(
-        '%s holds its lease for a positive time',
-        (_name, job) => {
-            expect(job.lease!.ttlMs).toBeGreaterThan(0);
-        }
-    );
+    it('holds every lease for a positive time', () => {
+        expect(JOBS.filter((job) => job.lease && job.lease.ttlMs <= 0)).toEqual([]);
+    });
 });
 
 /**

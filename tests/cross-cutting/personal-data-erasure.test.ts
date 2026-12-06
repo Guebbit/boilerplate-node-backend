@@ -10,7 +10,7 @@ import { isDeployed, MODULES_ROOT } from '@tests/paths';
  * hook inside one transaction, so a module that holds such a model and declares no hook leaves the
  * person's rows behind, silently, in the one place nobody looks. This pins the declaration: its
  * presence, not its correctness (each module's own tests hold that; the real cascade is
- * `tests/integration/erasure.test.ts`).
+ * the erasure test).
  *
  * Read as text, not by loading the modules: the question is what a developer wrote down, and a
  * module that fails to load would otherwise vanish from the check instead of failing it.

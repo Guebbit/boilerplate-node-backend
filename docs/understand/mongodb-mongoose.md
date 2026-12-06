@@ -184,55 +184,18 @@ match every document.
   and the jest bootstrap (`tests/support/setup.ts`). `configureMongoose()` repeats the call.
 - **What it does not cover.** An operator on a declared path (`{ email: { $ne: null } }`). That is
   a separate hardening, not built.
-- **Tests:** `tests/integration/persistence/strict-query.test.ts`.
 
 ## Seeds
 
-Seeds populate the database with **known test data** for local development.
-The seed runner lives in `scenarios/apply.ts` and uses the Mongoose repository layer (not raw Mongo), so pre-save hooks (e.g. password hashing) run normally.
+This tier has no seed runner: a test builds the rows it needs, and a deployment starts empty.
 
-The dataset is split by ROLE, and the split matters:
+| File                    | Holds                                                                                                                                                                                                                                                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scenarios/accounts.ts` | The **shared literals** — the named accounts' ids and credentials. Outside `src/` entirely, since only the generated client collection needs them                                                                                                     |
+| `scenarios/subjects.ts` | The **named ids** a consumer that cannot import module code still needs — a generated API client collection, a future `GET /__test/scenario`. Imports only the plain literals of `@scenarios/accounts`, so it resolves before `api.generated/` exists |
 
-| File                              | Holds                                                                                                                                                                                                                                                 |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/modules/<name>/factories.ts` | The **builder** — `makeNote(overrides)`. States only what the schema requires; anything carrying a `default:` is deliberately left out, so a row records what the model really does. Shared with that module's tests, which is what a factory is for  |
-| `scenarios/<name>.ts`             | The **records** — the demo notes, the accounts, the languages. Built from the factory, but living outside `src/` entirely: `scenarios/index.ts` tables it by name, and `scenarios/apply.ts` walks that table                                          |
-| `scenarios/accounts.ts`           | The **shared literals** — the seed accounts' ids and credentials, plus the write that gives them their roles. Outside `src/` entirely, like the records above, since only scenario files need a piece of them                                         |
-| `scenarios/subjects.ts`           | The **named ids** a consumer that cannot import module code still needs — a generated API client collection, a future `GET /__test/scenario`. Imports only the plain literals of `@scenarios/accounts`, so it resolves before `api.generated/` exists |
-
-### Conformance is a test, not a build step
-
-No generated dataset file publishes what the API answers for a seeded row. Instead,
-`tests/integration/scenarios/furnished.test.ts` seeds the `furnished` scenario against a real database
-and checks the seeded rows directly, in `npm test`.
-
-The client collection (`npm run contracts:bundle -- bruno`) still need
-values that reference REAL rows, but only ids and credentials:
-`scripts/contracts/client-collections-bundle.ts` reads those from `scenarios/subjects.ts` rather
-than importing a module's fixtures directly, which would reintroduce the same `@api/` import cycle
-`scripts/contracts/openapi-bundle.ts` had to stop triggering (see
-[Contract Ownership & Fragmentation](../build/contract-fragmentation.md)). A generated example carries no realistic title, price
-or description — `npm run demo` plus the API is how you see the whole app.
-
-### Commands
-
-| Script                                | What it does                                                                                         |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `npm run scenario:apply [name]`       | Seed an empty database with a scenario (`furnished` by default, or `blank`). Refuses a non-empty one |
-| `npm run scenario:apply:reset [name]` | Empty the database first, then seed                                                                  |
-
-### What gets seeded
-
-Two named scenarios, registered in `scenarios/index.ts`:
-
-- **`furnished`** (the default) — the access model, then every module's starting rows
-  (`scenarios/module-fixtures.ts`). See [Demo profile](../build/demo-profile.md#how-a-scenario-is-built).
-- **`blank`** — the roles, the named accounts and the locales only.
-
-The accounts each scenario creates are listed in [Demo profile](../build/demo-profile.md#the-named-accounts).
-
-Fixed `ObjectId` values are used so the data is repeatable and predictable across resets — and so
-each record can date itself, since an ObjectId's leading bytes are a timestamp.
+Fixed `ObjectId` values are used so the data is repeatable and predictable — and so each record can
+date itself, since an ObjectId's leading bytes are a timestamp.
 
 ---
 

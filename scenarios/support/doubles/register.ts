@@ -18,7 +18,6 @@ import { registerMailTransport } from '@infrastructure/adapters/mail-transports'
 import { logMailTransport } from './mail-log';
 import { outboxMailTransport } from './mail-outbox';
 import { registerModuleDoubles } from './modules.generated';
-import { registerWebhookSinkExemption } from './webhook-sink';
 
 /**
  * Registers every double a process may use. Safe to call more than once: a registry entry is
@@ -28,5 +27,4 @@ export const registerDoubles = (): void => {
     registerModuleDoubles();
     registerMailTransport('log', logMailTransport);
     registerMailTransport('outbox', outboxMailTransport);
-    registerWebhookSinkExemption();
 };

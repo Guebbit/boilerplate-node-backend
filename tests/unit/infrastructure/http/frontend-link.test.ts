@@ -113,9 +113,6 @@ describe('frontendLink — the origin', () => {
 
 describe('ownLinkRows — a module checks the rows it reads', () => {
     it('returns the rows asked for', () => {
-        expect(ownLinkRows('links', { verify: linkTemplate }).verify).toBe(
-            'verify-email/confirm#token={token}'
-        );
         expect(ownLinkRows('links', { notePublished: linkTemplate }).notePublished).toBe(
             'notes/published/{id}'
         );

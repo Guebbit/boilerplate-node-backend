@@ -39,14 +39,16 @@ Every rule this module declares and who holds it, role by role. The rule is what
 
 <!-- permissions:start -->
 
-| Rule           | Set                             | `guest` | `unverified` | `customer` | `manager` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                              |
-| -------------- | ------------------------------- | ------- | ------------ | ---------- | --------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | --------------------------------------------------------------------------------- |
-| `read:Note`    | `NoteAuthoring`                 | —       | —            | —          | ✅ own    | ✅ own    | ✅ own   | ✅ own      | ✅ own  | —          | —          | Read the caller's own notes, drafts included.                                     |
-| `create:Note`  | `NoteAuthoring`                 | —       | —            | —          | ✅        | ✅        | ✅       | ✅          | ✅      | —          | —          | Write a new note of one's own.                                                    |
-| `update:Note`  | `NoteAuthoring`                 | —       | —            | —          | ✅ own    | ✅ own    | ✅ own   | ✅ own      | ✅ own  | —          | —          | Edit the caller's own notes, and move them through draft, published and archived. |
-| `delete:Note`  | `NoteAuthoring`                 | —       | —            | —          | ✅ own    | ✅ own    | ✅ own   | ✅ own      | ✅ own  | —          | —          | Remove the caller's own notes.                                                    |
-| `display:Note` | `NoteDisplay`, `NoteManagement` | —       | —            | —          | —         | —         | —        | ✅          | ✅      | —          | —          | Read every note, whoever owns it.                                                 |
-| `admin:Note`   | `NoteManagement`                | —       | —            | —          | —         | —         | —        | —           | ✅      | —          | —          | Edit or remove any note, whoever owns it.                                         |
+| Rule                 | Set                             | `guest` | `unverified` | `customer` | `manager` | `support` | `editor` | `moderator` | `admin` | `operator` | Credential | What it lets them do                                                                                                                                                                                                           |
+| -------------------- | ------------------------------- | ------- | ------------ | ---------- | --------- | --------- | -------- | ----------- | ------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `read:Translation`   | `TranslationDisplay`            | —       | —            | —          | ✅        | —         | ✅       | —           | ✅      | —          | ✅         | Read an entity's translated fields, in the admin shape (every locale at once).                                                                                                                                                 |
+| `update:Translation` | `TranslationManagement`         | —       | —            | —          | ✅        | —         | ✅       | —           | ✅      | —          | ✅         | Write an entity's translated fields. Never grants a write on the entity itself — that is `update:Product`, and the two are stacked on the product write route precisely so one alone cannot turn a rewording into a repricing. |
+| `read:Note`          | `NoteAuthoring`                 | —       | —            | —          | ✅ own    | ✅ own    | ✅ own   | ✅ own      | ✅ own  | —          | —          | Read the caller's own notes, drafts included.                                                                                                                                                                                  |
+| `create:Note`        | `NoteAuthoring`                 | —       | —            | —          | ✅        | ✅        | ✅       | ✅          | ✅      | —          | —          | Write a new note of one's own.                                                                                                                                                                                                 |
+| `update:Note`        | `NoteAuthoring`                 | —       | —            | —          | ✅ own    | ✅ own    | ✅ own   | ✅ own      | ✅ own  | —          | —          | Edit the caller's own notes, and move them through draft, published and archived.                                                                                                                                              |
+| `delete:Note`        | `NoteAuthoring`                 | —       | —            | —          | ✅ own    | ✅ own    | ✅ own   | ✅ own      | ✅ own  | —          | —          | Remove the caller's own notes.                                                                                                                                                                                                 |
+| `display:Note`       | `NoteDisplay`, `NoteManagement` | —       | —            | —          | —         | —         | —        | ✅          | ✅      | —          | —          | Read every note, whoever owns it.                                                                                                                                                                                              |
+| `admin:Note`         | `NoteManagement`                | —       | —            | —          | —         | —         | —        | —           | ✅      | —          | —          | Edit or remove any note, whoever owns it.                                                                                                                                                                                      |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
 Credential: ✅ when an API key can be minted with the rule. Generated from the rules and sets in
@@ -81,7 +83,7 @@ the app listens.
 `notes` registers a `sitemapSources` entry, `notes` (`src/modules/notes/sitemap.ts`), so a search
 engine finds every **published** note at `notes/published/{id}`, the `notePublished` row of its
 `frontend-links.yaml`. A draft or an archived note has no public page and is not listed. `lastmod`
-is the note's `updatedAt`. The [sitemap](./sitemap.md) imports nothing from here: it reads the
+is the note's `updatedAt`. The sitemap imports nothing from here: it reads the
 source through the registry.
 
 ## Personal data
@@ -113,5 +115,4 @@ of `module.ts` is the alert.
 ## Read next
 
 - [Modules](../understand/modules.md) — what a module is, and how to copy this one.
-- [webhooks](./webhooks.md) — where `note.published` goes outside the app.
 - [Authorization](../understand/authorization.md) — what the rules in the table above are.

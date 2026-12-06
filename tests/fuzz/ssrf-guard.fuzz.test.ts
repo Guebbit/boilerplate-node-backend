@@ -5,7 +5,7 @@
  *
  * Here:     not under `src/modules/webhooks/tests/fuzz/`: the guard is infrastructure and
  *           `webhooks` is its only caller, not its owner. Deleting that module must not delete the
- *           guard's only tests. `webhook-ssrf.fuzz.test.ts` there keeps what belongs to
+ *           guard's only tests. a webhook SSRF fuzz test there keeps what belongs to
  *           `deliverWebhook` (redirect, timeout, plain HTTP), which reaches this guard on its own path.
  * Table:    deterministic, not a `fast-check` arbitrary: every case has one correct answer (refuse
  *           or don't), and the inputs worth having are the known bypass techniques, not byte soup.

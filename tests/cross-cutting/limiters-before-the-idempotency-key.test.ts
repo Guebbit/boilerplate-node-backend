@@ -12,7 +12,7 @@
  *
  * Also: a contract operation declares `IdempotencyKeyHeader` exactly when its route mounts
  * `idempotencyKey`, and any key middleware has a declared header. The required header is swept
- * live in `tests/contract/request-contract.test.ts`.
+ * live in the request-contract test.
  */
 import { effectiveRouteTable, guardsOn } from '@tests/routes';
 import { everyMountedRoute } from '@tests/contract-routes';

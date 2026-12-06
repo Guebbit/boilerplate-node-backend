@@ -36,20 +36,17 @@ off to `npm run` — see [Database & seed scripts](#database-seed-scripts). `com
 
 ## Runtime scripts
 
-| Script              | Job                                                                                                                                                                                                                                                   | Read more                                                     |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `dev`               | watch-mode local runtime, one process, from `src/main.ts` — expects the compose hostnames from `.env`                                                                                                                                                 | [Runtime](../understand/runtime.md)                           |
-| `demo`              | the real API, self-contained: in-memory Mongo, seeded, cache/queue disabled — what the paired frontend's dev and e2e run against                                                                                                                      | [Demo profile](../build/demo-profile.md)                      |
-| `e2e:serve`         | the single-process runtime with `NODE_E2E_RUN=1`, for the frontend's end-to-end runs                                                                                                                                                                  | [Demo profile](../build/demo-profile.md)                      |
-| `e2e:live`          | the live e2e server: the real stack (Mongo, Redis, RabbitMQ) plus the demo's `POST /__test/restore`, built once at boot and replayed per spec. Loopback only, `NODE_E2E_RUN` required; needs `e2e:worker` beside it and `E2E_RABBITMQ_MANAGEMENT_URL` | [Demo profile](../build/demo-profile.md#the-live-entry)       |
-| `e2e:worker`        | the queue consumers with `NODE_E2E_RUN=1`: a live run that has a broker starts it beside `e2e:serve` or `e2e:live`                                                                                                                                    | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
-| `e2e:worker:heavy`  | the heavy-role consumers (image digest, data export), port 3011: a live run starts it beside `e2e:worker`                                                                                                                                             | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
-| `host`              | prefix wrapper: `npm run host -- dev` runs any script against `127.0.0.1` datastores                                                                                                                                                                  | [Runtime](../understand/runtime.md)                           |
-| `start`             | start one process (`src/main.ts`) without watch mode; what the image runs                                                                                                                                                                             | [Runtime](../understand/runtime.md)                           |
-| `debug`             | start with Node inspector break-on-start                                                                                                                                                                                                              | [Runtime](../understand/runtime.md)                           |
-| `dev:docker`        | hot reload inside Docker/Podman                                                                                                                                                                                                                       | [Docker & Podman](../build/docker-and-podman.md)              |
-| `dev:worker`        | the queue consumers (`src/worker.ts`) with watch mode; needs a broker, and the default `dev` setup has none                                                                                                                                           | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
-| `dev:worker:docker` | the same, hot reloaded inside Docker/Podman: what the dev compose `worker` service runs                                                                                                                                                               | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| Script              | Job                                                                                                                | Read more                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `dev`               | watch-mode local runtime, one process, from `src/main.ts` — expects the compose hostnames from `.env`              | [Runtime](../understand/runtime.md)                           |
+| `e2e:worker`        | the queue consumers with `NODE_E2E_RUN=1`: a live run that has a broker starts it beside `e2e:serve` or `e2e:live` | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| `e2e:worker:heavy`  | the heavy-role consumers (image digest, data export), port 3011: a live run starts it beside `e2e:worker`          | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| `host`              | prefix wrapper: `npm run host -- dev` runs any script against `127.0.0.1` datastores                               | [Runtime](../understand/runtime.md)                           |
+| `start`             | start one process (`src/main.ts`) without watch mode; what the image runs                                          | [Runtime](../understand/runtime.md)                           |
+| `debug`             | start with Node inspector break-on-start                                                                           | [Runtime](../understand/runtime.md)                           |
+| `dev:docker`        | hot reload inside Docker/Podman                                                                                    | [Docker & Podman](../build/docker-and-podman.md)              |
+| `dev:worker`        | the queue consumers (`src/worker.ts`) with watch mode; needs a broker, and the default `dev` setup has none        | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| `dev:worker:docker` | the same, hot reloaded inside Docker/Podman: what the dev compose `worker` service runs                            | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
 
 ## Validation scripts
 
@@ -107,20 +104,16 @@ Two stages, and they run in this order: **bundle** the committed documents from 
 fragments, then **generate** code from the bundles. Full cheat sheet in [Regenerating After a
 Change](../build/regenerating.md).
 
-| Script                      | Stage    | Job                                                                                                                                                                     | Read more                                                                     |
-| --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `contracts:bundle`          | bundle   | rebuild the bundles (`openapi.yaml`, `asyncapi.yaml`, `asyncapi.public.yaml`) from their fragments; name a target to narrow it                                          | [Contract Fragmentation](../build/contract-fragmentation.md)                  |
-| `gen:permission-vocabulary` | generate | `api.generated/permission-vocabulary.ts` from `shared/authorization-keys.generated.yaml`; `regenerate` runs it before the first bundle                                  | [Permission Vocabulary](permission-vocabulary.md)                             |
-| `gen:api`                   | generate | `rm -rf ./api.generated`, then regenerate types + Zod schemas from `openapi.yaml` via orval, plus the error codes, the request content types and the permission actions | [OpenAPI Workflow](../build/openapi-workflow.md)                              |
-| `gen:asyncapi`              | generate | regenerate `src/types/asyncapi.generated.ts` from `asyncapi.yaml`                                                                                                       | [AsyncAPI Workflow](../build/asyncapi-workflow.md)                            |
-| `lint:openapi`              | verify   | lint the bundled `openapi.yaml` with Spectral                                                                                                                           | [OpenAPI Workflow](../build/openapi-workflow.md)                              |
-| `lint:openapi:modules`      | verify   | lint each `src/modules/*/openapi.yaml` **on its own**, against `shared/contracts/spectral.modules.yaml`                                                                 | [Contract Fragmentation](../build/contract-fragmentation.md)                  |
-| `lint:asyncapi`             | verify   | validate both bundles — `asyncapi.yaml` and `asyncapi.public.yaml`                                                                                                      | [AsyncAPI Workflow](../build/asyncapi-workflow.md)                            |
-| `lint:asyncapi:names`       | verify   | refuse British spellings in channel, message, schema, property and enum names of `asyncapi.yaml`, against `shared/contracts/spectral.asyncapi.names.yaml`               | [OpenAPI Workflow](../build/openapi-workflow.md#names-are-us-english-rule-n6) |
-| `lint:asyncapi:modules`     | verify   | the same for each section document, against `shared/contracts/spectral.asyncapi.modules.yaml`                                                                           | [AsyncAPI Workflow](../build/asyncapi-workflow.md)                            |
-| `sync:frontend`             | generate | copy the shared documents into the paired frontend checkout, so the spec-identity check can go green                                                                    | [Contract Fragmentation](../build/contract-fragmentation.md)                  |
-| `regenerate`                | generate | every generator, in dependency order, then the sync — the one command to run after changing a generator input; `-- --check` verifies                                    | [Regenerating After a Change](../build/regenerating.md)                       |
-| `check:generated`           | generate | the pre-commit hook's check: export the index, regenerate there, fail if a committed generated file changed; never stages                                               | [Regenerating After a Change](../build/regenerating.md#the-pre-commit-hook)   |
+| Script                      | Stage    | Job                                                                                                                                                                     | Read more                                                                   |
+| --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `gen:permission-vocabulary` | generate | `api.generated/permission-vocabulary.ts` from `shared/authorization-keys.generated.yaml`; `regenerate` runs it before the first bundle                                  | [Permission Vocabulary](permission-vocabulary.md)                           |
+| `gen:api`                   | generate | `rm -rf ./api.generated`, then regenerate types + Zod schemas from `openapi.yaml` via orval, plus the error codes, the request content types and the permission actions | [OpenAPI Workflow](../build/openapi-workflow.md)                            |
+| `lint:openapi`              | verify   | lint the bundled `openapi.yaml` with Spectral                                                                                                                           | [OpenAPI Workflow](../build/openapi-workflow.md)                            |
+| `lint:openapi:modules`      | verify   | lint each `src/modules/*/openapi.yaml` **on its own**, against `shared/contracts/spectral.modules.yaml`                                                                 | [Contract Fragmentation](../build/contract-fragmentation.md)                |
+| `lint:asyncapi:modules`     | verify   | the same for each section document, against `shared/contracts/spectral.asyncapi.modules.yaml`                                                                           | [AsyncAPI Workflow](../build/asyncapi-workflow.md)                          |
+| `sync:frontend`             | generate | copy the shared documents into the paired frontend checkout, so the spec-identity check can go green                                                                    | [Contract Fragmentation](../build/contract-fragmentation.md)                |
+| `regenerate`                | generate | every generator, in dependency order, then the sync — the one command to run after changing a generator input; `-- --check` verifies                                    | [Regenerating After a Change](../build/regenerating.md)                     |
+| `check:generated`           | generate | the pre-commit hook's check: export the index, regenerate there, fail if a committed generated file changed; never stages                                               | [Regenerating After a Change](../build/regenerating.md#the-pre-commit-hook) |
 
 The `:modules` pair exists because each module's contract is a valid document on its own, so it can
 be linted where it is written rather than only after bundling.
@@ -141,9 +134,17 @@ for exactly which is which.
 
 ## Docs scripts
 
-| Script                                     | Job                                                 | Read more                                      |
-| ------------------------------------------ | --------------------------------------------------- | ---------------------------------------------- |
-| `docs:dev` / `docs:build` / `docs:preview` | local docs authoring, production build, and preview | [Testing & Docs](../build/testing-and-docs.md) |
+| Script              | Job                                                                                                                | Read more                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `dev`               | watch-mode local runtime, one process, from `src/main.ts` — expects the compose hostnames from `.env`              | [Runtime](../understand/runtime.md)                           |
+| `e2e:worker`        | the queue consumers with `NODE_E2E_RUN=1`: a live run that has a broker starts it beside `e2e:serve` or `e2e:live` | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| `e2e:worker:heavy`  | the heavy-role consumers (image digest, data export), port 3011: a live run starts it beside `e2e:worker`          | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| `host`              | prefix wrapper: `npm run host -- dev` runs any script against `127.0.0.1` datastores                               | [Runtime](../understand/runtime.md)                           |
+| `start`             | start one process (`src/main.ts`) without watch mode; what the image runs                                          | [Runtime](../understand/runtime.md)                           |
+| `debug`             | start with Node inspector break-on-start                                                                           | [Runtime](../understand/runtime.md)                           |
+| `dev:docker`        | hot reload inside Docker/Podman                                                                                    | [Docker & Podman](../build/docker-and-podman.md)              |
+| `dev:worker`        | the queue consumers (`src/worker.ts`) with watch mode; needs a broker, and the default `dev` setup has none        | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| `dev:worker:docker` | the same, hot reloaded inside Docker/Podman: what the dev compose `worker` service runs                            | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
 
 The generated tables in `docs/` — the module graph, the role matrix, the dependency map, the
 rate-limit budgets, the audit actions, the jobs — have no script of their own: `regenerate` writes
@@ -160,14 +161,12 @@ the history by driving the real endpoints, so a second run over
 the same database would give the app a second history. It skips a database that already holds
 anything and says so; `scenario:apply:reset` is how you rebuild on purpose.
 
-| Script                 | Job                                                                                                                       | Read more                                                           |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `db:sync`              | add the indexes the schemas declare (never drops by surprise); `-- --check` plans, `-- --prune` also drops the undeclared | [Data](data.md)                                                     |
-| `scenario:apply`       | build the demo dataset (skipped if anything is present; refused outside `development`/`test`)                             | [Demo profile](../build/demo-profile.md)                            |
-| `scenario:apply:reset` | empty the database and the rate-limit counters, then build it                                                             | [Demo profile](../build/demo-profile.md)                            |
-| `db:sync-media`        | turn the media bucket's website on and upload the committed fixture images it lacks; does nothing on the `local` driver   | [Image processing](../understand/image-processing.md#configuration) |
-| `db:bootstrap`         | the index sync with `--prune` (`db:sync` loads the development doubles), then `db:sync-media`, then `scenario:apply`      | runs on container boot                                              |
-| `deploy:setup`         | `db:sync` followed by the `access:bootstrap` tool — a deployment's first run                                              | [Deployment hardening](../operate/deployment-hardening.md)          |
+| Script          | Job                                                                                                                       | Read more                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `db:sync`       | add the indexes the schemas declare (never drops by surprise); `-- --check` plans, `-- --prune` also drops the undeclared | [Data](data.md)                                                     |
+| `db:sync-media` | turn the media bucket's website on and upload the committed fixture images it lacks; does nothing on the `local` driver   | [Image processing](../understand/image-processing.md#configuration) |
+| `db:bootstrap`  | the index sync with `--prune` (`db:sync` loads the development doubles), then `db:sync-media`, then `scenario:apply`      | runs on container boot                                              |
+| `deploy:setup`  | `db:sync` followed by the `access:bootstrap` tool — a deployment's first run                                              | [Deployment hardening](../operate/deployment-hardening.md)          |
 
 `scenario:apply` calls the `db:cache:clear` tool's logic itself after building. Run the
 script by hand after editing the database another way (`mongosh`, a GUI) — those writes never
@@ -236,15 +235,13 @@ the tools this build holds, each with the first line of its file's header; an un
 non-zero with the same list. A tool the checkout or image does not ship (`scripts/security/`,
 `scenarios/`) is left off the list. The production image has no npm: there, `node --import tsx scripts/tool.ts <name>` from `/app`. Through the `host` prefix: `npm run host -- tool -- db:cache:clear`.
 
-| Tool                         | Job                                                                                        | Read more                                                      |
-| ---------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| `reencrypt`                  | re-encrypt every stored secret onto the newest key of its ring; `--dry-run` writes nothing | [Key rotation](../operate/key-rotation.md)                     |
-| `config:check`               | judge the environment and exit; `cron` runs it before its scheduler                        | [Health checks](../operate/health-checks.md)                   |
-| `access:bootstrap`           | upsert the tenant row; no accounts, no demo data                                           | [Deployment hardening](../operate/deployment-hardening.md)     |
-| `db:cache:clear`             | drop every cached response under the app's prefix                                          | [Redis cache](../understand/redis-cache.md)                    |
-| `ops:reapply-erasures`       | erase again the accounts the erasure ledger names, on a restored database                  | [Data retention](../understand/data-retention.md)              |
-| `refresh:breached-passwords` | rebuild the committed breached-password list the signup/password check reads               | [Breached passwords](../understand/defences/authentication.md) |
-| `scenario:tls`               | regenerate the webhook sink's TLS material (the development doubles trust it)              | [Demo profile](../build/demo-profile.md)                       |
+| Tool                   | Job                                                                                        | Read more                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `reencrypt`            | re-encrypt every stored secret onto the newest key of its ring; `--dry-run` writes nothing | [Key rotation](../operate/key-rotation.md)                 |
+| `config:check`         | judge the environment and exit; `cron` runs it before its scheduler                        | [Health checks](../operate/health-checks.md)               |
+| `access:bootstrap`     | upsert the tenant row; no accounts, no demo data                                           | [Deployment hardening](../operate/deployment-hardening.md) |
+| `db:cache:clear`       | drop every cached response under the app's prefix                                          | [Redis cache](../understand/redis-cache.md)                |
+| `ops:reapply-erasures` | erase again the accounts the erasure ledger names, on a restored database                  | [Data retention](../understand/data-retention.md)          |
 
 ## Related pages
 

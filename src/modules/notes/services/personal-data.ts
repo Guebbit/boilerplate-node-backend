@@ -10,14 +10,13 @@
  */
 
 import type { ClientSession } from 'mongoose';
-import type { ExportNote } from '@types';
 import { imageStore } from '@infrastructure/adapters/image-store';
 import { getFallbackLocale, listServedLocales } from '@infrastructure/i18n';
 import { toObjectId } from '@infrastructure/persistence/create-repository';
 import { MAX_CONFIGURED_PAGE_SIZE, readAll } from '@infrastructure/persistence/search';
 import type { AfterErase, PersonalDataSubject } from '@kernel/registry';
 import { removeTranslations, resolveTranslations } from '@kernel/translation';
-import { presentNoteExport } from '../presenter';
+import { presentNoteExport, type ExportNote } from '../presenter';
 import { noteRepository } from '../repository';
 
 /**

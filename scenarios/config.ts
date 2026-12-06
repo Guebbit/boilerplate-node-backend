@@ -1,12 +1,10 @@
 /**
  * @module
  * The seeder's and the demo's own variables, as config slices: the `NODE_SEED_*` variables, each
- * with its committed, public fallback, and the demo webhook sink's address.
+ * with its committed, public fallback.
  *
  * Not part of the app's boot gate — the seeder is a script, not the app, and production has none of
  * these — but read through the same layer, so a blank value means "unset" here as everywhere.
- *
- * @see docs/build/demo-profile.md#the-named-accounts
  */
 
 import { defineConfig } from '@infrastructure/config/define';
@@ -86,15 +84,3 @@ export const seedPasswords = (): Record<PersonaName, string> => {
         // `PERSONA_NAMES` lists every `PersonaName`, so every key of the record is present.
     ) as Record<PersonaName, string>;
 };
-
-/**
- * Where the demo's webhook sink listens. Read by the seeder (the subscription it writes points
- * here) and by the development doubles (which exempt this origin from the SSRF address check, since the
- * sink is on loopback or a private compose address) — never by production code.
- */
-export const demoSinkConfig = defineConfig({
-    name: 'scenario-webhook-sink',
-    shape: {
-        NODE_WEBHOOK_DEMO_SINK_URL: text()
-    }
-});

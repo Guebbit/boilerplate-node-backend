@@ -5,7 +5,7 @@
  * `Model.updateOne`, an aggregate — so nothing is counted twice and nothing is missed.
  * `GET /observability/metrics/overview` reads the histogram's `_count` by name.
  *
- * @see docs/operate/prometheus.md#what-observability-metrics-exposes
+ * @see docs/operate/add-monitoring-from-core.md#what-empty-keeps
  */
 
 import type { Connection, mongo } from 'mongoose';

@@ -1,6 +1,6 @@
 /**
  * The cases the PHP twin's crypto must answer identically: `shared/cases/crypto.cases.yaml`, run
- * against this repository's pseudonyms, HKDF subkeys, versioned secrets and argon2id verifier.
+ * against this repository's pseudonyms, HKDF subkeys and versioned secrets.
  */
 
 import { z } from 'zod';
@@ -10,7 +10,6 @@ import {
     decryptVersionedSecret,
     parseVersionedKeyRing
 } from '@infrastructure/security/versioned-secret';
-import { verifyPassword } from '@infrastructure/security/password-hash';
 import { setEnvironment } from '@tests/environment';
 import { caseBase, describeCases } from '@tests/cases';
 
@@ -41,12 +40,6 @@ const cryptoCase = z.discriminatedUnion('kind', [
         aad: z.string(),
         stored: z.string(),
         expect: z.string()
-    }),
-    caseBase.extend({
-        kind: z.literal('verify-password'),
-        password: z.string(),
-        stored: z.string(),
-        expect: z.boolean()
     })
 ]);
 
@@ -76,10 +69,6 @@ describeCases('crypto', cryptoCase, (one) => {
             if (one.expect === 'reject') expect(open).toThrow();
             else expect(open()).toBe(one.expect);
             break;
-        }
-        case 'verify-password': {
-            // Async case: the harness awaits the returned promise.
-            return expect(verifyPassword(one.password, one.stored)).resolves.toBe(one.expect);
         }
     }
 });

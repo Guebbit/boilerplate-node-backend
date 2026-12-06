@@ -21,11 +21,7 @@ import path from 'node:path';
 const TOOLS: ReadonlyMap<string, string> = new Map([
     ['reencrypt', 'scripts/ops/reencrypt.ts'],
     ['config:check', 'scripts/ops/check-config.ts'],
-    ['access:bootstrap', 'scripts/db/bootstrap-access.ts'],
-    ['ops:reapply-erasures', 'scripts/ops/reapply-erasures.ts'],
-    ['refresh:breached-passwords', 'scripts/security/refresh-breached-passwords.ts'],
-    ['db:cache:clear', 'scripts/db/cache-clear.ts'],
-    ['scenario:tls', 'scenarios/tools/generate-webhook-sink-tls.ts']
+    ['db:cache:clear', 'scripts/db/cache-clear.ts']
 ]);
 
 /** The repository root: this file sits in `scripts/`, one level down. */

@@ -56,7 +56,7 @@ A path the contract declares, asked with a method it does not give it, answers *
 - **Not declared per operation.** The 405 belongs to a request that matched no operation, so no
   operation's `responses` could carry it; its code, `METHOD_NOT_ALLOWED`, is in the contract's
   `x-error-codes`.
-- **Swept over the whole spec.** `tests/integration/method-not-allowed.test.ts` asks every path of
+- **Swept over the whole spec.** A method-not-allowed test asks every path of
   `openapi.yaml` with every verb it does not declare and expects 405 plus the exact `Allow`. It
   asks as an admin. The early 405 guard runs before a module's own auth, so an undeclared method
   on a no-parameter path, or one a more specific template shadows, answers 405 whoever asks; `OPTIONS` already gives `Allow` to anyone.

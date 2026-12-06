@@ -8,7 +8,7 @@ import { t } from '@infrastructure/i18n';
  * every module's uncaught throw and every body-parser rejection unwinds through it, so it stays
  * a root-level suite rather than moving into any one module.
  *
- * `src/modules/account/tests/integration/auth-hardening.test.ts` covers the other hardening
+ * a module's auth-hardening test covers the other hardening
  * property, the credential-endpoint rate limiter and the antibot challenge gate, which
  * genuinely belongs to the account module instead.
  */

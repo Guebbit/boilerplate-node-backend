@@ -16,36 +16,13 @@ It activates only when the relevant env vars are configured.
 | Concern        | File                                                                                                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | SMTP transport | `src/infrastructure/adapters/mailer.ts`                                                                                                                                         |
-| Email triggers | Each owning module's service calls its own builder in `emails.ts` — see [Mails we send](#mails-we-send) for the full list                                                       |
-| Email copy     | `src/modules/<name>/emails.ts`                                                                                                                                                  |
 | HTML templates | `src/modules/<name>/templates/*.ejs` — one directory per owning module (`AppModule.templates`); `shared/templates/layouts/*.ejs` holds only the include partials no module owns |
 
 ## Mails we send
 
 One row per template (`src/modules/<name>/templates/*.ejs`, collected by `registerTemplateDirectories` in `src/infrastructure/adapters/template-registry.ts`). The invoice and credit-note documents are PDFs, not mail, and the `partials/` are includes. The module page describes each flow; this table is the list.
 
-| Template                              | Module                                      | Sent when                                                                                                | Who gets it              |
-| ------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `account.verify-request`              | [account](../modules/account.md)            | signup, re-send, or a requested address change                                                           | the address being proven |
-| `account.email-change-notice`         | [account](../modules/account.md)            | an address change is requested                                                                           | the OLD address          |
-| `account.reset-request`               | [account](../modules/account.md)            | a password reset is requested                                                                            | the account's address    |
-| `account.setup-request`               | [account](../modules/account.md)            | an admin created the account with no password (links Terms + privacy)                                    | the new user             |
-| `account.reset-confirm`               | [account](../modules/account.md)            | a reset actually changed the password                                                                    | the account owner        |
-| `account.password-changed`            | [account](../modules/account.md)            | a signed-in password change                                                                              | the account owner        |
-| `account.two-factor-code`             | [account](../modules/account-two-factor.md) | a login with the email second factor, setting that factor up, or "Confirm it's you" with an emailed code | the account owner        |
-| `account.two-factor-changed`          | [account](../modules/account-two-factor.md) | a factor is added, replaced or removed, 2FA is turned off, or the codes replaced                         | the account owner        |
-| `account.two-factor-locked`           | [account](../modules/account-two-factor.md) | too many wrong codes lock the 2FA checks, or stop the app and emailed codes                              | the account owner        |
-| `account.two-factor-backup-code-used` | [account](../modules/account-two-factor.md) | a backup code signs someone in, or confirms it is them for a guarded action, with the count left         | the account owner        |
-| `account.reauth-code`                 | [account](../modules/account-sessions.md)   | step-up for an account with no password                                                                  | the account owner        |
-| `account.sign-in-method-changed`      | [account](../modules/account-oauth.md)      | a provider is connected to, or removed from, an existing account                                         | the account owner        |
-| `account.deletion-scheduled`          | [account](../modules/account.md)            | an account deletion is requested                                                                         | the account owner        |
-| `account.restored`                    | [account](../modules/account.md)            | a scheduled deletion is cancelled                                                                        | the account owner        |
-| `account.deleted`                     | [account](../modules/account.md)            | the purge job erases the account                                                                         | the account owner        |
-| `account.inactivity-warning`          | [account](../modules/account.md)            | the inactivity reaper's first stage                                                                      | the account owner        |
-| `account.export-ready`                | [account](../modules/account.md)            | a data export finished                                                                                   | the account owner        |
-| `account.export-failed`               | [account](../modules/account.md)            | a data export did not finish                                                                             | the account owner        |
-| `api-keys.minted`                     | [api-keys](../modules/api-keys.md)          | a credential is created                                                                                  | the minter               |
-| `api-keys.revoked`                    | [api-keys](../modules/api-keys.md)          | credentials are revoked wholesale                                                                        | the account owner        |
+No module on this tier sends a mail, so there are no rows. A module that does adds one row per template here.
 
 Kept by hand: a change that adds, removes or re-times a mail updates this table in the same change.
 
@@ -90,8 +67,6 @@ How each caller gets its transport:
 - **A test run** is set to `log` by `tests/support/setup-environment.ts`, whatever the shell says:
   `dotenv/config` may have loaded real credentials, and a stray test would deliver actual mail
   with them. A suite that wants another names it.
-- **`scenarios/apply.ts`** sets `log` for the same reason a staging box would: seeding PLACES
-  orders, so every one of them wants to email a recipient the seeder invented.
 
 ### Boot rules
 
@@ -149,7 +124,7 @@ as its parent. Both are optional, and a value that is not a bracketed address is
 
 Every SMTP step (dialling the server, its greeting, silence on an open socket) times out after 10 seconds, so a hung mail server frees its worker slot and the job is retried like any other transient failure (`smtp-transport.ts`).
 
-Every send is wrapped in an OTel span (`withSpan`) so failures show up in [Tempo](../operate/tempo.md) alongside the request that triggered them.
+Every send is wrapped in an OTel span (`withSpan`) so failures show up in Tempo alongside the request that triggered them.
 
 ### Templates interpolate, they do not translate
 
@@ -160,7 +135,6 @@ The consequences are worth knowing:
 - Templates contain no `t(...)` calls. `<%= greeting %>`, never `<%= t('…') %>`.
 - The workers import no i18n at all, and cannot silently send an email in the boot language.
 - A template that grows a line grows a field in the one `emails.ts` that builds it — and a variable that is never supplied is an EJS `ReferenceError`, not a blank line.
-- `tests/unit/infrastructure/adapters/mailer-templates.test.ts` renders every template, in every supported locale, through those builders — which is where a missing key surfaces.
 
 ### Using a hosted provider
 

@@ -221,7 +221,7 @@ dependency is compromised.
 | Private ranges      | block outbound to `10/8`, `172.16/12`, `192.168/16` except the compose network                                                                                                                         |
 | Default-deny egress | allow only the OAuth providers, the SMTP host, the analytics collector, the webhook subscribers' hosts, and the phone-push targets that are on: `api.telegram.org`, `api.pushover.net`, your ntfy host |
 
-The phone-push targets are Alertmanager's own calls, made from the monitoring stack, not the app's, so they belong on that network's allowlist ([phone push](prometheus.md#phone-push)). The allowlist is short precisely because the app's outbound surface is small — that is what makes
+The phone-push targets are Alertmanager's own calls, made from the monitoring stack, not the app's, so they belong on that network's allowlist (phone push). The allowlist is short precisely because the app's outbound surface is small — that is what makes
 default-deny practical here rather than aspirational.
 
 ## Network segmentation
@@ -304,7 +304,7 @@ What a deployment inherits:
 ## Clock
 
 Token expiry, TOTP windows and log ordering all assume the clock is right. The TOTP verifier
-tolerates small drift by design (`account/two-factor/totp.ts`), but nothing tolerates a host that
+tolerates small drift by design, but nothing tolerates a host that
 is minutes out.
 
 Run NTP (`systemd-timesyncd` or `chrony`) and alert on offset. In a container, the clock is the
@@ -328,8 +328,7 @@ client-side by default — a stolen bucket or a leaked snapshot of the _backup_ 
 exposure. This recipe is only about the LIVE `mongo-data` volume the running database writes to.
 
 **Field-level encryption for PII that needs it beyond this** is a separate, narrower control —
-`@infrastructure/security/versioned-secret.ts`, the same primitive `account/two-factor/totp.ts`
-uses; see [Secrets at rest](../understand/defences/crypto-and-secrets.md#secrets-at-rest).
+`@infrastructure/security/versioned-secret.ts`; see [Secrets at rest](../understand/defences/crypto-and-secrets.md#secrets-at-rest).
 
 **Considered and deferred:** swapping the base image to
 [Percona Server for MongoDB](https://docs.percona.com/percona-server-for-mongodb/8.0/index.html)

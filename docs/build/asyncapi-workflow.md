@@ -24,11 +24,6 @@ Current scope of `asyncapi.yaml`:
 
 The async contract is published twice, from one set of sources:
 
-| File                   | Holds                                                 | Who reads it                                    |
-| ---------------------- | ----------------------------------------------------- | ----------------------------------------------- |
-| `asyncapi.yaml`        | every channel — SSE, the queues, the domain events    | this repo: `gen:asyncapi`, `lint:asyncapi`      |
-| `asyncapi.public.yaml` | every channel except the queues and the domain events | the paired frontend, as its own `asyncapi.yaml` |
-
 The queues are backend-only because a browser can neither publish to nor consume from RabbitMQ. A
 frontend holding `EmailJobPayload` would carry the shape of a message it cannot send, and read as a
 contract it is expected to honour. So the split is by SECTION. `SHARED_SECTIONS`
@@ -104,11 +99,9 @@ including why each bundle uses the verb it does.
 
 ## Servers declared
 
-| Name                 | Protocol | Purpose                                                       | Declared in                               | In the public bundle |
-| -------------------- | -------- | ------------------------------------------------------------- | ----------------------------------------- | -------------------- |
-| `sseLocal`           | `http`   | SSE observability stream                                      | `src/modules/observability/asyncapi.yaml` | yes                  |
-| `subscriberEndpoint` | `https`  | A webhook subscriber's own URL (a variable server)            | `src/modules/webhooks/asyncapi.yaml`      | yes                  |
-| `rabbitmqLocal`      | `amqp`   | Async job queues (email, image digest, and each module's own) | `shared/contracts/asyncapi.workers.yaml`  | no                   |
+| Name            | Protocol | Purpose                                                       | Declared in                              | In the public bundle |
+| --------------- | -------- | ------------------------------------------------------------- | ---------------------------------------- | -------------------- |
+| `rabbitmqLocal` | `amqp`   | Async job queues (email, image digest, and each module's own) | `shared/contracts/asyncapi.workers.yaml` | no                   |
 
 ## Generated TypeScript types
 
@@ -145,11 +138,6 @@ This script is NOT byte-identical to `scripts/contracts/generate-asyncapi-types.
 `boilerplate-vue-frontend`, though both write the same path: the frontend's copy also emits an inlined-JSON-Schema map for its own runtime SSE-frame
 validation, which this backend copy has no use for and emits queue-payload Zod validators instead.
 What both copies still share is the input format and the channel/message-naming machinery.
-
-| Repo     | Command                                                                                  | Reads                                                          |
-| -------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Backend  | `tsx scripts/contracts/generate-asyncapi-types.ts --out src/types/asyncapi.generated.ts` | this repo's `asyncapi.yaml` — every channel                    |
-| Frontend | `tsx scripts/contracts/generate-asyncapi-types.ts --out src/types/asyncapi.generated.ts` | its `asyncapi.yaml`, which is a copy of `asyncapi.public.yaml` |
 
 The INPUT differs too: only this repo's output carries the queue payload
 types (`EmailJobPayload`, `ImageDigestJobPayload`, each module's own like
@@ -204,8 +192,8 @@ Everything else is module-owned, declared in that module's own private `asyncapi
 
 - **`worker.webhook.deliver`** — outbound webhook delivery, consumed by `webhooks`' own worker
 - **`worker.account.export`** — one account's data export build, consumed by `account`'s own
-  worker (`src/modules/account/asyncapi.internal.yaml`); with no broker the build runs inline after
-  the `202`. See [account: data export](../modules/account.md#data-export)
+  worker; with no broker the build runs inline after
+  the `202`. See account: data export
 
 Every queue's NAME is its channel name: `src/infrastructure/adapters/queue.ts` exports `EMAIL_QUEUE`
 and `IMAGE_QUEUE` as aliases of `WORKER_CHANNELS.EMAIL_SEND`/`WORKER_CHANNELS.IMAGE_DIGEST`, and a
@@ -258,7 +246,7 @@ flowchart LR
 - **It stays out of `asyncapi.public.yaml`.** The section is in `ASYNC_SECTION_ORDER` and never in `SHARED_SECTIONS`, so the frontend never receives it. A domain event is not a promise to an API client; a webhook event is, and those are `asyncapi.webhooks.yaml`.
 - **The reader is tolerant.** A payload's Zod schema drops a field it does not know (an `additionalProperties: false` becomes no `.strict()` for `outbox` and `in-process` channels, as for the queues): a row written by the newer build during a rolling deploy is still read by the older one.
 - **A bad row fails like a consumer would.** An unknown name, or a payload that fails its schema, makes the dispatch fail: the row is retried with backoff, then parked `dead` (an alert and an administrators' notice). Retried, not dead at once, because the retry may land on the newer build that knows the event. See [the outbox](../understand/outbox.md#using-it).
-- **A closed set is declared once.** A payload field with a closed set of values `$ref`s the owning module's `openapi.yaml` schema when there is one (`OrderStatus`). Where the set is the module's own rule table, the code derives its type from the table and a compile-time check proves it against the generated enum (`REASONS_MATCH_CONTRACT` in `account/domain/revocation.ts`); `CancelCause` is simply the generated `OrderCancelCause`.
+- **A closed set is declared once.** A payload field with a closed set of values `$ref`s the owning module's `openapi.yaml` schema when there is one (`OrderStatus`).
 - **Adding an event** is a channel, an operation, a message and a payload in the module's fragment, a name constant in `events.ts`, then `npm run regenerate`. The compiler then knows the name and the payload everywhere.
 
 ## Naming convention
@@ -283,7 +271,7 @@ Every channel here describes something that crosses a process boundary — a fra
 
 ## Realtime event names
 
-All SSE and queue names used at runtime come from the `OBSERVABILITY_CHANNELS` and `WORKER_CHANNELS` constants generated into `src/types/asyncapi.generated.ts` — the SSE frame names in `src/modules/observability/services/stream.ts` (and the notifications module's own stream), the queue names in `src/infrastructure/adapters/queue.ts`.  
+All SSE and queue names used at runtime come from the `OBSERVABILITY_CHANNELS` and `WORKER_CHANNELS` constants generated into `src/types/asyncapi.generated.ts` — the SSE frame names in the module that owns the stream, the queue names in `src/infrastructure/adapters/queue.ts`.  
 There are no handwritten duplicate string constants — `asyncapi.yaml` is the single source of truth.
 
 ## CI enforcement

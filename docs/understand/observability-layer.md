@@ -5,7 +5,7 @@ audience: [developer, architect]
 
 # The Observability Layer
 
-[Observability Stack Reference](../operate/observability-reference.md) maps the **external stack** —
+Observability Stack Reference maps the **external stack** —
 Prometheus, Loki, Tempo, Grafana, the OTel collector — and its config. This page is about the
 **code in this repo**: what the layer is made of, and which seams hold it together.
 
@@ -27,16 +27,13 @@ flowchart LR
     class E out;
 ```
 
-| Signal          | Mechanism (infrastructure)                                                                                                                                                                                                           | What a module contributes                                                       | Where it goes                                                   |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| **Logs**        | `adapters/logger.ts` — Winston, JSON, two loggers                                                                                                                                                                                    | nothing; every tier just logs                                                   | stdout → Alloy → Loki                                           |
-| **Metrics**     | `observability/metrics-registry.ts` — the shared registry; `observability/metrics-http.ts` — HTTP counters, latency histogram                                                                                                        | `<module>/metrics.ts` declares counters **onto the shared registry**            | `GET /observability/metrics`, scraped by Prometheus             |
-| **Traces**      | `observability/tracer.ts` — a thin wrapper over the OTel API (`withSpan`, `getActiveSpanContext`)                                                                                                                                    | nothing declared; spans are taken where useful                                  | OTLP → collector → Tempo                                        |
-| **Audit**       | `observability/audit.ts` — the action vocabulary, `emitAuditEvent`, and the sink port                                                                                                                                                | `<module>/audit.ts` augments the action map; `audit-logs` **installs the sink** | a log line always; a Mongo row when the sink is registered      |
-| **Analytics**   | `observability/analytics/` — the provider port + `umami` (default), `posthog`, `none`                                                                                                                                                | `<module>/analytics.ts` declares the names that module emits                    | the configured provider                                         |
-| **Readiness**   | `modules/observability/services/dependency-health.ts` (no I/O) + `job-health.ts` (one `leases` query) — the module's own, reading each adapter's connection state directly                                                           | —                                                                               | `GET /observability/health`                                     |
-| **Live stream** | `modules/observability/services/stream.ts` — SSE, 5 s updates, 15 s heartbeat — the module's own                                                                                                                                     | —                                                                               | `GET /observability/events`, shape pinned by `asyncapi.yaml`    |
-| **The module**  | `src/modules/observability/` — readiness (`dependency-health.ts`), job health, the process snapshot, the SSE hub and the scrape guard (`metrics-scraper.ts`) are its own files; controllers plus a thin `services/` folder, no model | —                                                                               | `/observability/{health,metrics,metrics/overview,audit,events}` |
+| Signal        | Mechanism (infrastructure)                                                                                                    | What a module contributes                                                       | Where it goes                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **Logs**      | `adapters/logger.ts` — Winston, JSON, two loggers                                                                             | nothing; every tier just logs                                                   | stdout → Alloy → Loki                                      |
+| **Metrics**   | `observability/metrics-registry.ts` — the shared registry; `observability/metrics-http.ts` — HTTP counters, latency histogram | `<module>/metrics.ts` declares counters **onto the shared registry**            | `GET /observability/metrics`, scraped by Prometheus        |
+| **Traces**    | `observability/tracer.ts` — a thin wrapper over the OTel API (`withSpan`, `getActiveSpanContext`)                             | nothing declared; spans are taken where useful                                  | OTLP → collector → Tempo                                   |
+| **Audit**     | `observability/audit.ts` — the action vocabulary, `emitAuditEvent`, and the sink port                                         | `<module>/audit.ts` augments the action map; `audit-logs` **installs the sink** | a log line always; a Mongo row when the sink is registered |
+| **Analytics** | `observability/analytics/` — the provider port + `umami` (default), `posthog`, `none`                                         | `<module>/analytics.ts` declares the names that module emits                    | the configured provider                                    |
 
 ## The four properties any change has to preserve
 
@@ -45,12 +42,12 @@ flowchart LR
    file enumerates domains, so deleting a module takes its counters and actions with it.
 
 2. **The dashboard reads counters by NAME, never by import.**
-   `get-observability-metrics-overview.ts` calls `metricsRegistry.getSingleMetric('auth_login_total')`
+   an overview read calls `metricsRegistry.getSingleMetric('auth_login_total')`
    and reports zero when the metric is absent. That is the single most important line in the module:
    it is why the one component whose job is to report on every domain imports **none** of them.
    The totals that are not counters reach it the other way round: each module declares its own
    (`AppModule.figures`) and the overview collects them at boot, so neither direction imports a
-   domain. See [What other modules add to the overview](../modules/observability.md#overview-figures).
+   domain. See What other modules add to the overview.
 
 3. **Audit fails open, deliberately, in two layers.** The log line is the compliance record and goes
    out first; the queryable Mongo row is a convenience the sink adds, fire-and-forget, swallowing its
@@ -61,11 +58,10 @@ flowchart LR
 
 4. **Liveness, readiness and the detailed snapshot are three different endpoints, on purpose.**
 
-    | Endpoint                    | Answers                                                                                                         | Cost                                                                                                       | Who probes it                                                                                      |
-    | --------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-    | `GET /livez`                | Is the process alive at all?                                                                                    | Nothing — no I/O                                                                                           | The container HEALTHCHECK (Docker/Swarm treat HEALTHCHECK as liveness)                             |
-    | `GET /readyz`               | Should this instance receive traffic RIGHT NOW? (`runtime/readiness.ts`: booted, not draining, Mongo connected) | One in-memory phase read + one Mongoose `readyState` read — no I/O                                         | A load balancer, on a fixed interval — exempt from the global rate limiter for exactly that reason |
-    | `GET /observability/health` | Can this instance serve, and what specifically is missing?                                                      | The job half (`job-health.ts`) runs one `leases` query; the rest reads each adapter's own connection state | An operator, a dashboard, or anything that wants the WHY behind a `/readyz` failure                |
+    | Endpoint      | Answers                                                                                                         | Cost                                                               | Who probes it                                                                                      |
+    | ------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+    | `GET /livez`  | Is the process alive at all?                                                                                    | Nothing — no I/O                                                   | The container HEALTHCHECK (Docker/Swarm treat HEALTHCHECK as liveness)                             |
+    | `GET /readyz` | Should this instance receive traffic RIGHT NOW? (`runtime/readiness.ts`: booted, not draining, Mongo connected) | One in-memory phase read + one Mongoose `readyState` read — no I/O | A load balancer, on a fixed interval — exempt from the global rate limiter for exactly that reason |
 
     `GET /` is the client-facing ping (the frontend's API-down banner), not an orchestrator probe.
     Which check each container runs is on [Health checks](../operate/health-checks.md).
@@ -97,12 +93,9 @@ Both for transport reasons rather than contract ones:
 - `GET /observability/events` — SSE never completes, so supertest hangs on it. Its payload is
   `asyncapi.yaml`'s to pin anyway.
 - `GET /observability/metrics` — the 200 needs `NODE_METRICS_TOKEN` in the process environment.
-  `src/modules/observability/tests/unit/metrics-scraper.test.ts` covers it there instead, including
-  the deny-by-default 503 that fires when the token is unset.
+  a unit test covers it there instead.
 
 ## Read next
 
-- [Observability Stack Reference](../operate/observability-reference.md) — the external stack and its config
-- [Observability Endpoints](../reference/observability.md) — what each route returns
 - [Events & Logging](./events-and-logging.md) — the log pipeline
 - [Product Analytics](./analytics.md) — event names, and which side emits them

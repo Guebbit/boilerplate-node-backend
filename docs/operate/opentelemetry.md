@@ -48,22 +48,10 @@ flowchart LR
     SDK --> DB[Mongoose query]
     SDK --> Redis[Redis command]
     SDK --> Collector[OTel Collector]
-    Collector --> Tempo[Tempo]
-    Tempo --> Grafana[Grafana trace view]
+    Collector --> Backend[Your trace backend]
 ```
 
 The **OTel Collector** decouples the app from backend choices. You can add exporters (Jaeger, OTLP/cloud) in the collector config without touching app code.
-
-## OTel Collector config
-
-The collector config lives at `docker/observability/otel-collector.config.yaml`.
-
-It currently:
-
-- Receives OTLP/HTTP on `:4318` and OTLP/gRPC on `:4317`
-- Batches spans via the `batch` processor
-- Exports traces to Tempo via OTLP/gRPC
-- Feeds the same spans to the `service_graph` connector, which derives the `traces_service_graph_request_*` metrics (exposed on `:8889` for Prometheus) behind Grafana's Service Graph tab
 
 ## How logs and traces correlate
 
@@ -74,10 +62,8 @@ This means the three signals stay linked without extra effort:
 1. A request comes in → OTel opens a root span and sets the active `trace_id`.
 2. Winston picks up the active context → every log line for this request gets `trace_id=abc123`.
 3. Mongoose queries and Redis commands fire → OTel wraps each as a child span under the same trace.
-4. The request ends → all spans are flushed to the OTel Collector → Tempo.
-5. [Loki](./loki.md) has the log lines. [Tempo](./tempo.md) has the span tree. Both share the same `trace_id`.
-
-In [Grafana](./grafana.md): find the log line in Loki Explore → click the `trace_id` link → land on the exact Tempo trace. Or go the other way: find a slow Tempo span → click "Loki logs" → see the surrounding log lines. → [Trace ↔ log correlation](./loki.md#trace-log-correlation)
+4. The request ends → all spans are flushed to the collector you point `OTEL_EXPORTER_OTLP_ENDPOINT` at.
+5. Your log store has the log lines and your trace backend has the span tree. Both share the same `trace_id`.
 
 ## Who may name a trace
 
@@ -94,7 +80,6 @@ The API is reachable by anyone, so it never adopts a caller's `traceparent` as i
 - **[Winston](./winston.md)** — OTel injects `trace_id` into Winston's context automatically. Every log line carries the trace ID for free. → [How logs and traces correlate](#how-logs-and-traces-correlate)
 - **[MongoDB & Mongoose](../understand/mongodb-mongoose.md)** — every `find`, `save`, `aggregate` call becomes a child span with DB name, collection, and operation. Slow queries appear as wide bars in the Tempo trace tree, immediately visible alongside the HTTP span.
 - **[Redis Cache](../understand/redis-cache.md)** — every Redis command (`GET` for cache reads, `SET` for writes, `DEL` for invalidations) becomes a child span. A cache hit appears as a short Redis span with no following Mongoose span — the trace makes the cache benefit visible.
-- **[Tempo](./tempo.md)** — spans are batched by the OTel Collector and written to Tempo. Tempo is the storage backend; Grafana is the query UI.
 
 ## External references
 
@@ -103,7 +88,4 @@ The API is reachable by anyone, so it never adopts a caller's `traceparent` as i
 
 ## Read next
 
-- [Observability Reference](./observability-reference.md)
-- [Tempo](./tempo.md)
-- [Grafana](./grafana.md)
 - [Winston & Audit Logs](./winston.md)

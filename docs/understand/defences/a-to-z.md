@@ -11,12 +11,10 @@ One row per attack, with what stops it.
 
 | Attack                                         | Answered in                                                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Account lockout as DoS                         | [Authentication](authentication.md#guessing-the-credential)                                      |
 | Account lockout DoS                            | [Denial of service](denial-of-service.md#holding-a-resource)                                     |
 | Address parser differentials                   | [Email and notifications](email.md#mail-this-app-sends)                                          |
 | Admin functionality in client bundle           | [Authorization](authorization.md#function-level-may-you-call-this-at-all)                        |
 | Aggregation / pipeline injection               | [Injection](injection.md#into-a-database-query)                                                  |
-| alg: none                                      | [Authentication](authentication.md#jwt-specifically)                                             |
 | Algorithmic complexity                         | [Denial of service](denial-of-service.md#expensive-work-from-a-cheap-request)                    |
 | Alias / nesting abuse                          | [The API surface](api-surface.md#graphql)                                                        |
 | Amount sign / unit tricks                      | [Business logic and money](business-logic.md#arithmetic-and-money)                               |
@@ -42,7 +40,6 @@ One row per attack, with what stops it.
 | Browser cache poisoning                        | [HTTP, proxies and caches](http-and-caches.md#caches)                                            |
 | Browser extension abuse                        | [Supply chain](supply-chain.md#things-served-from-elsewhere)                                     |
 | Browser fingerprinting                         | [Client-side](client-side.md#data-the-browser-holds)                                             |
-| Brute force                                    | [Authentication](authentication.md#guessing-the-credential)                                      |
 | Buffer overflow / use-after-free               | [Runtime and language level](runtime.md#native-code)                                             |
 | Buffer over-read / uninitialised memory        | [Runtime and language level](runtime.md#native-code)                                             |
 | Build-pipeline compromise                      | [Supply chain](supply-chain.md#the-build-and-the-image)                                          |
@@ -79,16 +76,11 @@ One row per attack, with what stops it.
 | Content-type / extension confusion             | [Files, uploads and paths](files-and-uploads.md#what-gets-stored)                                |
 | Content-type sniffing                          | [The API surface](api-surface.md#shapes-and-parsers)                                             |
 | Context-dependent authorization gaps           | [Authorization](authorization.md#order-and-state)                                                |
-| Cookie flag omissions                          | [Authentication](authentication.md#taking-the-session)                                           |
 | Cookie flag omissions                          | [Client-side](client-side.md#rows-that-need-both-halves)                                         |
-| Cookie tossing                                 | [Authentication](authentication.md#taking-the-session)                                           |
 | CORS misconfiguration                          | [Client-side](client-side.md#rows-that-need-both-halves)                                         |
 | Coupon / voucher reuse                         | [Business logic and money](business-logic.md#concurrency)                                        |
-| Credential leakage                             | [Authentication](authentication.md#knowing-an-account-exists)                                    |
-| Credential stuffing                            | [Authentication](authentication.md#guessing-the-credential)                                      |
 | Credential stuffing                            | [Automation and abuse](automation-and-abuse.md#accounts-and-content-at-scale)                    |
 | CRLF injection                                 | [Injection](injection.md#into-a-protocol-or-a-document)                                          |
-| Cross-purpose key use                          | [Authentication](authentication.md#jwt-specifically)                                             |
 | Cross-purpose key use                          | [Cryptography, secrets and transport](crypto-and-secrets.md#randomness-and-keys)                 |
 | Cross-site leaks (XS-Leaks)                    | [Client-side](client-side.md#cross-origin-reading-and-navigation)                                |
 | Cross-site request forgery (CSRF)              | [Client-side](client-side.md#rows-that-need-both-halves)                                         |
@@ -100,7 +92,6 @@ One row per attack, with what stops it.
 | Debug / diagnostic endpoints                   | [Information disclosure](disclosure.md#the-server-talking-about-itself)                          |
 | Debugger / inspector exposed                   | [Runtime and language level](runtime.md#configuration-from-the-environment)                      |
 | Decompression bomb                             | [Files, uploads and paths](files-and-uploads.md#what-the-bytes-do-once-accepted)                 |
-| Default / hard-coded credentials               | [Authentication](authentication.md#guessing-the-credential)                                      |
 | Default / weak DB credentials                  | [The data layer](data-layer.md#reaching-the-store)                                               |
 | Dependency confusion                           | [Supply chain](supply-chain.md#the-package-itself)                                               |
 | Directory listing                              | [Information disclosure](disclosure.md#outside-the-application)                                  |
@@ -113,7 +104,6 @@ One row per attack, with what stops it.
 | Early hints / 103 confusion                    | [HTTP, proxies and caches](http-and-caches.md#cheap-request-expensive-server)                    |
 | ECB mode                                       | [Cryptography, secrets and transport](crypto-and-secrets.md#using-a-primitive-wrongly)           |
 | Email bombing / resend abuse                   | [Email and notifications](email.md#how-much-mail)                                                |
-| Email-change without re-verification           | [Authentication](authentication.md#recovery-and-changing-the-credential)                         |
 | Email header injection                         | [Injection](injection.md#into-a-protocol-or-a-document)                                          |
 | Email / SMS bombing                            | [Denial of service](denial-of-service.md#making-the-server-do-the-work-outward)                  |
 | Email spoofing                                 | [Email and notifications](email.md#mail-claiming-to-be-this-app)                                 |
@@ -177,14 +167,12 @@ One row per attack, with what stops it.
 | Insecure direct file access                    | [Authorization](authorization.md#object-level-whose-row-is-it)                                   |
 | Insecure direct file access                    | [Files, uploads and paths](files-and-uploads.md#where-it-gets-stored-and-where-it-is-read-from)  |
 | Insecure direct object reference (IDOR) / BOLA | [Authorization](authorization.md#object-level-whose-row-is-it)                                   |
-| Insecure "keep me logged in"                   | [Authentication](authentication.md#taking-the-session)                                           |
 | Insecure randomness                            | [Cryptography, secrets and transport](crypto-and-secrets.md#randomness-and-keys)                 |
 | Insecure temp files                            | [Files, uploads and paths](files-and-uploads.md#what-gets-stored)                                |
 | Insider threat                                 | [Human and social](human-and-social.md#getting-it-from-the-staff)                                |
 | Install scripts                                | [Supply chain](supply-chain.md#the-install)                                                      |
 | Insufficient anti-automation                   | [Business logic and money](business-logic.md#abuse-of-a-legitimate-feature)                      |
 | Insufficient logging and monitoring            | [Infrastructure, configuration and deployment](infrastructure.md#seeing-it-happen)               |
-| Insufficient session expiry                    | [Authentication](authentication.md#taking-the-session)                                           |
 | Insufficient work factor                       | [Cryptography, secrets and transport](crypto-and-secrets.md#hashing-passwords)                   |
 | Integer overflow in native code                | [Runtime and language level](runtime.md#native-code)                                             |
 | Integer overflow / precision loss              | [Business logic and money](business-logic.md#arithmetic-and-money)                               |
@@ -193,9 +181,7 @@ One row per attack, with what stops it.
 | IP-based trust                                 | [Authorization](authorization.md#trusting-something-the-client-controls)                         |
 | IV / nonce reuse                               | [Cryptography, secrets and transport](crypto-and-secrets.md#using-a-primitive-wrongly)           |
 | JNDI / lookup injection                        | [Injection](injection.md#into-the-operating-system-or-the-runtime)                               |
-| Key confusion                                  | [Authentication](authentication.md#jwt-specifically)                                             |
 | Key confusion / algorithm confusion            | [Cryptography, secrets and transport](crypto-and-secrets.md#using-a-primitive-wrongly)           |
-| kid / jku / x5u injection                      | [Authentication](authentication.md#jwt-specifically)                                             |
 | Lack of network segmentation                   | [Infrastructure, configuration and deployment](infrastructure.md#the-network-and-the-platform)   |
 | Large request bodies                           | [Denial of service](denial-of-service.md#expensive-work-from-a-cheap-request)                    |
 | LDAP injection                                 | [Injection](injection.md#into-a-database-query)                                                  |
@@ -206,7 +192,6 @@ One row per attack, with what stops it.
 | Log exposure                                   | [Information disclosure](disclosure.md#logs-and-telemetry)                                       |
 | Login CSRF                                     | [Client-side](client-side.md#rows-that-need-both-halves)                                         |
 | Log injection / forging                        | [Injection](injection.md#into-a-protocol-or-a-document)                                          |
-| Magic-link flaws                               | [Authentication](authentication.md#recovery-and-changing-the-credential)                         |
 | Malicious packages                             | [Supply chain](supply-chain.md#the-package-itself)                                               |
 | Mass assignment / autobinding                  | [Injection](injection.md#into-a-path-or-a-model)                                                 |
 | Mass assignment on write                       | [The API surface](api-surface.md#shapes-and-parsers)                                             |
@@ -220,10 +205,7 @@ One row per attack, with what stops it.
 | Method override abuse                          | [HTTP, proxies and caches](http-and-caches.md#headers-and-the-proxy)                             |
 | Metrics / health endpoints exposed             | [Information disclosure](disclosure.md#logs-and-telemetry)                                       |
 | MFA fatigue                                    | [Human and social](human-and-social.md#getting-it-from-the-staff)                                |
-| MFA fatigue / push bombing                     | [Authentication](authentication.md#the-second-factor)                                            |
-| Missing claims validation                      | [Authentication](authentication.md#jwt-specifically)                                             |
 | Missing egress controls                        | [Infrastructure, configuration and deployment](infrastructure.md#the-network-and-the-platform)   |
-| Missing invalidation                           | [Authentication](authentication.md#taking-the-session)                                           |
 | Missing origin check                           | [Real-time and messaging](real-time.md#opening-the-stream)                                       |
 | Missing or optional TLS                        | [Cryptography, secrets and transport](crypto-and-secrets.md#transport)                           |
 | Missing rate limit on sensitive functions      | [Authorization](authorization.md#function-level-may-you-call-this-at-all)                        |
@@ -235,17 +217,10 @@ One row per attack, with what stops it.
 | Mixed content                                  | [Cryptography, secrets and transport](crypto-and-secrets.md#transport)                           |
 | Multi-step / workflow bypass                   | [Authorization](authorization.md#order-and-state)                                                |
 | Mutation without CSRF protection               | [The API surface](api-surface.md#graphql)                                                        |
-| No revocation                                  | [Authentication](authentication.md#jwt-specifically)                                             |
 | NoSQL injection                                | [Injection](injection.md#into-a-database-query)                                                  |
 | Notification content leakage                   | [Email and notifications](email.md#mail-this-app-sends)                                          |
 | Notification / webhook floods                  | [Denial of service](denial-of-service.md#making-the-server-do-the-work-outward)                  |
 | No WAF / rate limiting at the edge             | [Infrastructure, configuration and deployment](infrastructure.md#the-network-and-the-platform)   |
-| OAuth — account linking confusion              | [Authentication](authentication.md#federated-login)                                              |
-| OAuth — implicit flow token leakage            | [Authentication](authentication.md#federated-login)                                              |
-| OAuth — missing PKCE                           | [Authentication](authentication.md#federated-login)                                              |
-| OAuth — missing state                          | [Authentication](authentication.md#federated-login)                                              |
-| OAuth — redirect_uri manipulation              | [Authentication](authentication.md#federated-login)                                              |
-| OAuth — scope / consent abuse                  | [Authentication](authentication.md#federated-login)                                              |
 | ObjectId / UUID v1 leakage                     | [The data layer](data-layer.md#the-query)                                                        |
 | Open redirect                                  | [Client-side](client-side.md#cross-origin-reading-and-navigation)                                |
 | Open-redirect-assisted phishing                | [Human and social](human-and-social.md#getting-the-credential-from-the-person)                   |
@@ -254,17 +229,11 @@ One row per attack, with what stops it.
 | ORM / query-builder injection                  | [Injection](injection.md#into-a-database-query)                                                  |
 | Orphaned / residual data                       | [The data layer](data-layer.md#the-query)                                                        |
 | OS command injection                           | [Injection](injection.md#into-the-operating-system-or-the-runtime)                               |
-| OTP / 2FA bypass — attempt cap                 | [Authentication](authentication.md#the-second-factor)                                            |
-| OTP / 2FA bypass — replay                      | [Authentication](authentication.md#the-second-factor)                                            |
-| OTP / 2FA bypass — response tampering          | [Authentication](authentication.md#the-second-factor)                                            |
-| OTP / 2FA bypass — step skipping               | [Authentication](authentication.md#the-second-factor)                                            |
 | Outdated / vulnerable components               | [Infrastructure, configuration and deployment](infrastructure.md#seeing-it-happen)               |
 | Over-permissive cloud IAM                      | [Infrastructure, configuration and deployment](infrastructure.md#the-network-and-the-platform)   |
 | Over-privileged DB account                     | [The data layer](data-layer.md#reaching-the-store)                                               |
 | Padding oracle                                 | [Cryptography, secrets and transport](crypto-and-secrets.md#using-a-primitive-wrongly)           |
 | Parameter tampering                            | [Authorization](authorization.md#trusting-something-the-client-controls)                         |
-| Password-reset poisoning                       | [Authentication](authentication.md#recovery-and-changing-the-credential)                         |
-| Password spraying                              | [Authentication](authentication.md#guessing-the-credential)                                      |
 | Path normalisation bypass                      | [Authorization](authorization.md#bypassing-the-check-rather-than-passing-it)                     |
 | Path resolution quirks                         | [Runtime and language level](runtime.md#the-language-s-own-sharp-edges)                          |
 | Path traversal                                 | [Files, uploads and paths](files-and-uploads.md#where-it-gets-stored-and-where-it-is-read-from)  |
@@ -272,9 +241,7 @@ One row per attack, with what stops it.
 | Permissive CORS                                | [Infrastructure, configuration and deployment](infrastructure.md#headers-the-browser-acts-on)    |
 | Phishing                                       | [Human and social](human-and-social.md#getting-the-credential-from-the-person)                   |
 | postMessage abuse                              | [Client-side](client-side.md#cross-origin-reading-and-navigation)                                |
-| Pre-account-takeover                           | [Authentication](authentication.md#federated-login)                                              |
 | Pre-account-takeover                           | [Email and notifications](email.md#the-address-itself)                                           |
-| Predictable session tokens                     | [Authentication](authentication.md#taking-the-session)                                           |
 | Pretexting support                             | [Human and social](human-and-social.md#getting-it-from-the-staff)                                |
 | Protocol DoS (L3/L4)                           | [Denial of service](denial-of-service.md#volume)                                                 |
 | Protocol smuggling via SSRF                    | [Server-side request forgery](ssrf.md#making-the-server-fetch)                                   |
@@ -292,24 +259,19 @@ One row per attack, with what stops it.
 | Referer / origin-based access control          | [Authorization](authorization.md#trusting-something-the-client-controls)                         |
 | Referral / promo abuse                         | [Business logic and money](business-logic.md#abuse-of-a-legitimate-feature)                      |
 | Referrer leakage                               | [Information disclosure](disclosure.md#identifiers-and-urls)                                     |
-| Refresh-token misuse — reuse                   | [Authentication](authentication.md#jwt-specifically)                                             |
 | Regex injection                                | [Injection](injection.md#into-a-pattern)                                                         |
-| Remember-me token flaws                        | [Authentication](authentication.md#taking-the-session)                                           |
 | Remote file inclusion (RFI)                    | [Files, uploads and paths](files-and-uploads.md#where-it-gets-stored-and-where-it-is-read-from)  |
 | Replay of one-time actions                     | [Business logic and money](business-logic.md#order-of-operations)                                |
 | Replication-lag inconsistencies                | [The data layer](data-layer.md#the-query)                                                        |
 | Request tunnelling                             | [HTTP, proxies and caches](http-and-caches.md#two-parsers-disagreeing)                           |
-| Reset via security questions                   | [Authentication](authentication.md#recovery-and-changing-the-credential)                         |
 | Resource-limit misconfiguration                | [Denial of service](denial-of-service.md#what-no-rate-limiter-can-bound)                         |
 | Retry storms                                   | [Denial of service](denial-of-service.md#volume)                                                 |
 | Reverse-proxy path confusion                   | [Authorization](authorization.md#bypassing-the-check-rather-than-passing-it)                     |
 | Reverse-proxy path confusion                   | [HTTP, proxies and caches](http-and-caches.md#two-parsers-disagreeing)                           |
 | Review / vote manipulation                     | [Automation and abuse](automation-and-abuse.md#accounts-and-content-at-scale)                    |
 | Rounding and precision                         | [Business logic and money](business-logic.md#arithmetic-and-money)                               |
-| SAML — signature wrapping                      | [Authentication](authentication.md#federated-login)                                              |
 | Scraping                                       | [Automation and abuse](automation-and-abuse.md#accounts-and-content-at-scale)                    |
 | Second-order SQLi                              | [Injection](injection.md#into-a-database-query)                                                  |
-| Secrets at rest in plaintext                   | [Authentication](authentication.md#the-second-factor)                                            |
 | Secrets at rest in plaintext                   | [Cryptography, secrets and transport](crypto-and-secrets.md#secrets-at-rest)                     |
 | Secrets in database                            | [The data layer](data-layer.md#secrets-stored-with-the-data)                                     |
 | Secrets in environment                         | [Cryptography, secrets and transport](crypto-and-secrets.md#secrets-at-rest)                     |
@@ -322,11 +284,8 @@ One row per attack, with what stops it.
 | Server-side includes (SSI) injection           | [Injection](injection.md#into-a-template)                                                        |
 | Server-side template injection (SSTI)          | [Injection](injection.md#into-a-template)                                                        |
 | Service-worker abuse                           | [Client-side](client-side.md#script-execution-in-the-origin)                                     |
-| Session fixation                               | [Authentication](authentication.md#taking-the-session)                                           |
-| Session hijacking / sidejacking                | [Authentication](authentication.md#taking-the-session)                                           |
 | Shoulder surfing / device theft                | [Human and social](human-and-social.md#getting-it-from-the-staff)                                |
 | Side-channel timing                            | [Information disclosure](disclosure.md#the-response-saying-more-than-the-ui-shows)               |
-| SIM swap                                       | [Authentication](authentication.md#the-second-factor)                                            |
 | SIM swap                                       | [Human and social](human-and-social.md#getting-it-from-the-staff)                                |
 | Slow HTTP                                      | [Denial of service](denial-of-service.md#holding-a-resource)                                     |
 | Slow HTTP (Slowloris, slow POST, slow read)    | [HTTP, proxies and caches](http-and-caches.md#cheap-request-expensive-server)                    |
@@ -338,7 +297,6 @@ One row per attack, with what stops it.
 | Spear phishing / whaling                       | [Human and social](human-and-social.md#getting-the-credential-from-the-person)                   |
 | SQL injection (SQLi)                           | [Injection](injection.md#into-a-database-query)                                                  |
 | SSL stripping / downgrade                      | [Cryptography, secrets and transport](crypto-and-secrets.md#transport)                           |
-| SSO misconfiguration                           | [Authentication](authentication.md#federated-login)                                              |
 | SSRF — basic                                   | [Server-side request forgery](ssrf.md#making-the-server-fetch)                                   |
 | SSRF — blind                                   | [Server-side request forgery](ssrf.md#making-the-server-fetch)                                   |
 | SSRF — DNS rebinding                           | [Server-side request forgery](ssrf.md#making-the-server-fetch)                                   |
@@ -363,7 +321,6 @@ One row per attack, with what stops it.
 | Third-party scripts                            | [Supply chain](supply-chain.md#things-served-from-elsewhere)                                     |
 | Time / clock drift                             | [Infrastructure, configuration and deployment](infrastructure.md#a-boot-that-refuses)            |
 | Time-of-check / time-of-use (TOCTOU)           | [Authorization](authorization.md#bypassing-the-check-rather-than-passing-it)                     |
-| Timing attack on comparison                    | [Authentication](authentication.md#knowing-an-account-exists)                                    |
 | Timing side channel                            | [Cryptography, secrets and transport](crypto-and-secrets.md#hashing-passwords)                   |
 | Tracking pixels / privacy                      | [Email and notifications](email.md#mail-this-app-sends)                                          |
 | Trusted-proxy misconfiguration                 | [HTTP, proxies and caches](http-and-caches.md#headers-and-the-proxy)                             |
@@ -384,7 +341,6 @@ One row per attack, with what stops it.
 | Unsafe eval / Function                         | [Runtime and language level](runtime.md#the-language-s-own-sharp-edges)                          |
 | Unsigned / unverified artefacts                | [Supply chain](supply-chain.md#the-build-and-the-image)                                          |
 | Unverified email at signup                     | [Email and notifications](email.md#the-address-itself)                                           |
-| User / account enumeration                     | [Authentication](authentication.md#knowing-an-account-exists)                                    |
 | Vendor / SaaS breach                           | [Supply chain](supply-chain.md#things-served-from-elsewhere)                                     |
 | Verbose error messages                         | [Information disclosure](disclosure.md#the-server-talking-about-itself)                          |
 | Version banners                                | [Information disclosure](disclosure.md#the-server-talking-about-itself)                          |
@@ -398,9 +354,6 @@ One row per attack, with what stops it.
 | Weak key length                                | [Cryptography, secrets and transport](crypto-and-secrets.md#randomness-and-keys)                 |
 | Weak Math.random / Date.now tokens             | [Runtime and language level](runtime.md#the-language-s-own-sharp-edges)                          |
 | Weak password hashing                          | [Cryptography, secrets and transport](crypto-and-secrets.md#hashing-passwords)                   |
-| Weak password policy                           | [Authentication](authentication.md#guessing-the-credential)                                      |
-| Weak reset tokens                              | [Authentication](authentication.md#recovery-and-changing-the-credential)                         |
-| Weak secret                                    | [Authentication](authentication.md#jwt-specifically)                                             |
 | Weak TLS configuration                         | [Cryptography, secrets and transport](crypto-and-secrets.md#transport)                           |
 | Web cache deception                            | [Client-side](client-side.md#rows-that-need-both-halves)                                         |
 | Web cache deception                            | [HTTP, proxies and caches](http-and-caches.md#caches)                                            |

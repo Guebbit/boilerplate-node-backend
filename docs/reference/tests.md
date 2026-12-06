@@ -192,8 +192,8 @@ green and checked nothing.
 - A race with two legal outcomes: read every value first, then one `toEqual` against the whole
   outcome each order allows. A hybrid then matches neither.
 - A check that only holds when a module is deployed: `expect(found > 0).toBe(isDeployed('x'))`.
-- A branch with no honest unconditional form takes a described `eslint-disable`. There are two
-  (`malformed-ids.test.ts`, `spec-identity.test.ts`); a third is a sign to rewrite, not to disable.
+- A branch with no honest unconditional form takes a described `eslint-disable`. There is one
+  (`spec-identity.test.ts`); a second is a sign to rewrite, not to disable.
 
 ---
 
@@ -227,7 +227,6 @@ is not obvious from the path; `ls tests/unit/<path>` is the complete list.
 | `tests/unit/kernel/`            | The registry, permissions and ability, access queries, authentication and bearer seams, events, the outbox, step-up, the config gate                            |
 | `tests/unit/app/`               | `src/app/`: config, error handling, the entry point, process error handlers, security.txt, server timeouts, telemetry, trust proxy                              |
 | `tests/unit/domain-primitives/` | Money, time, postal address, lifecycle                                                                                                                          |
-| `tests/unit/i18n/`              | The locale an email is rendered in                                                                                                                              |
 | `tests/unit/scenarios/`         | `scenarios/`: accounts, personas, waves, seed, the fake OAuth provider, the webhook sink, the demo clock                                                        |
 | `tests/unit/scripts/<folder>/`  | One subfolder per `scripts/` folder: contracts, docs, eslint (the lint rules), hooks, mutation, pairing, scaffold, security, setup, testing, audit, db, modules |
 | `tests/unit/support/`           | The harness's own helpers: the file sandbox, expect-warning, the response-contract and spec-walk checks                                                         |
@@ -239,14 +238,11 @@ Boots the application against an in-memory MongoDB and drives it as a client wou
 | Folder                           | What lives here                                                                                                                                                       | Read next                                               |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, conditional writes, erasure, outbox, security middleware, upload security, webhook rules | [Integration testing](../build/integration-testing.md)  |
-| `tests/integration/concurrency/` | Races: two requests that must not both win (account deletion)                                                                                                         | [Integration testing](../build/integration-testing.md)  |
 | `tests/integration/kernel/`      | The outbox and session failure paths, through the kernel                                                                                                              | [Outbox](../understand/outbox.md)                       |
 | `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                     | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
-| `tests/integration/scenarios/`   | The demo scenarios applied, restored and served                                                                                                                       | [Demo profile](../build/demo-profile.md)                |
 | `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                         | [Data](./data.md)                                       |
-| `tests/integration/journeys/`    | One user across modules (next section)                                                                                                                                | below                                                   |
 
-## `tests/integration/journeys/` — one user across modules
+## Journeys — one user across modules
 
 A journey walks one story through the REST API with no browser and asserts the **end state across
 modules**: money, stock, documents, audit and mail agree. It does not mirror the frontend's
@@ -291,9 +287,12 @@ happen in a single process.
 RabbitMQ does with the arguments the unit suite only asserts we pass. `worker-shutdown.test.ts`
 spawns two real `src/worker.ts` processes and sends one SIGTERM mid-job.
 
-| Folder          | What lives here                                                             | Read next                                                                            |
-| --------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `tests/broker/` | The queue adapter against a real RabbitMQ; a worker's graceful stop mid-job | [RabbitMQ](../understand/rabbitmq.md) · [Broker testing](../build/broker-testing.md) |
+| Folder                           | What lives here                                                                                                                                                       | Read next                                               |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, conditional writes, erasure, outbox, security middleware, upload security, webhook rules | [Integration testing](../build/integration-testing.md)  |
+| `tests/integration/kernel/`      | The outbox and session failure paths, through the kernel                                                                                                              | [Outbox](../understand/outbox.md)                       |
+| `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                     | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
+| `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                         | [Data](./data.md)                                       |
 
 ## `tests/storage/` — a real S3 server
 
@@ -301,9 +300,12 @@ The S3 image store runs the same spec as the filesystem one, against a throwaway
 through the container engine (`CONTAINER_ENGINE`, default podman; it refuses to skip without one).
 Not in `npm test`: `npm run test:storage`, in `complete:manual` and the `storage` CI job.
 
-| Folder           | What lives here                                                      | Read next                                                           |
-| ---------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `tests/storage/` | One `ImageStore` spec over both stores, plus what only S3 can answer | [Image processing](../understand/image-processing.md#configuration) |
+| Folder                           | What lives here                                                                                                                                                       | Read next                                               |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, conditional writes, erasure, outbox, security middleware, upload security, webhook rules | [Integration testing](../build/integration-testing.md)  |
+| `tests/integration/kernel/`      | The outbox and session failure paths, through the kernel                                                                                                              | [Outbox](../understand/outbox.md)                       |
+| `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                     | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
+| `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                         | [Data](./data.md)                                       |
 
 ## `tests/contract/` and `tests/fuzz/`
 
@@ -316,10 +318,15 @@ Not in `npm test`: `npm run test:storage`, in `complete:manual` and the `storage
 
 No assertions live here. These are what the suites are built from.
 
-| Folder                    | What lives here                                                                                                                                                                                                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `tests/support/`          | Jest's bootstrap (global setup/teardown, per-worker setup, the environment and its resets), the in-memory Mongo, the HTTP harness (`tests/support/api.ts` the bare app, `http.ts` its sign-in helpers), the file sandbox, fail-on-warning, and the helpers every suite imports |
-| `tests/support/fixtures/` | Localhost TLS certificate and key for the tests that need HTTPS                                                                                                                                                                                                                |
+| Folder                          | What lives here                                                                                                                                                 |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/infrastructure/`    | One subfolder per `src/infrastructure/` folder: adapters, config, http (and middlewares), i18n, observability, persistence, runtime, security, surfaces         |
+| `tests/unit/kernel/`            | The registry, permissions and ability, access queries, authentication and bearer seams, events, the outbox, step-up, the config gate                            |
+| `tests/unit/app/`               | `src/app/`: config, error handling, the entry point, process error handlers, security.txt, server timeouts, telemetry, trust proxy                              |
+| `tests/unit/domain-primitives/` | Money, time, postal address, lifecycle                                                                                                                          |
+| `tests/unit/scenarios/`         | `scenarios/`: accounts, personas, waves, seed, the fake OAuth provider, the webhook sink, the demo clock                                                        |
+| `tests/unit/scripts/<folder>/`  | One subfolder per `scripts/` folder: contracts, docs, eslint (the lint rules), hooks, mutation, pairing, scaffold, security, setup, testing, audit, db, modules |
+| `tests/unit/support/`           | The harness's own helpers: the file sandbox, expect-warning, the response-contract and spec-walk checks                                                         |
 
 `ls tests/support` is the list: each file's own `@module` header says what it is.
 
@@ -344,7 +351,7 @@ flowchart LR
 ```
 
 A seed or a boot logs enough for this to happen within seconds. Spawn asynchronously and `await`
-the result: `tests/integration/scenarios/apply.test.ts` is the worked example.
+the result.
 
 ### A test leaves no files behind
 
@@ -403,6 +410,9 @@ scripts: JavaScript for the k6 Go runtime, not this project's TypeScript. Jest's
 `*.test.ts` and never sees them, and `eslint.config.ts` ignores the directory outright, because
 they import from `k6/http` — a specifier that resolves only inside k6.
 
-| Folder        | What lives here                                                                                    | Read next                                |
-| ------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `tests/load/` | k6 scripts: one URL at constant load, and the anonymous read path (`npm run bench` runs the first) | [Load testing](../build/load-testing.md) |
+| Folder                           | What lives here                                                                                                                                                       | Read next                                               |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, conditional writes, erasure, outbox, security middleware, upload security, webhook rules | [Integration testing](../build/integration-testing.md)  |
+| `tests/integration/kernel/`      | The outbox and session failure paths, through the kernel                                                                                                              | [Outbox](../understand/outbox.md)                       |
+| `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                     | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
+| `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                         | [Data](./data.md)                                       |

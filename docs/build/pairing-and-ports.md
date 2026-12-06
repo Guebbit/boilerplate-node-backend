@@ -160,19 +160,18 @@ flowchart TD
 
 `NODE_SEED_ADMIN_PASSWORD` / `NODE_SEED_USER_PASSWORD` / `NODE_SEED_EDITOR_PASSWORD` /
 `NODE_SEED_MODERATOR_PASSWORD` (and the persona and staff overrides, see
-[Demo profile](./demo-profile.md#the-persona-accounts)) are resolved here and SERVED: the demo
+Demo profile) are resolved here and SERVED: the demo
 profile's `GET /__test/scenario` answers with every seeded login, and the frontend's
 `boilerplate-vue-frontend/tests/support/e2e/scenario.ts` reads them rather than keeping literals
 of its own. Override a
 password here and the paired suite follows on its next run, with nothing to edit on the other side.
 
-A deployed backend mounts no `/__test/*`; only the `scenarios/` entries do. The live e2e entry
-(`npm run e2e:live`) is one of them, so the frontend's `LIVE_RESET_COMMAND` asks it the same two
+A deployed backend mounts no `/__test/*`. A live e2e entry would, so the frontend's `LIVE_RESET_COMMAND` asks it the same two
 questions the demo is asked (`POST /__test/restore`, then `GET /__test/scenario`) and writes the
 answer to `{describeTo}`. The antibot run keeps the old path: `scenario:apply --describe-to=<file>`
 writes exactly what the route serves.
 
-See [Demo profile](./demo-profile.md#how-a-scenario-is-built).
+See Demo profile.
 
 ## The shared-file list, and what earns a place on it
 
@@ -188,14 +187,12 @@ resolution, and `npm run sync:frontend` applies it without asking. Editing the c
 this list is worst at describing and best at catching: the next regeneration reverts it, and the
 diff looks like the backend broke something.
 
-| Produced here                                          | Lands over there as                                                                                                                                                                                               |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `openapi.yaml`                                         | `openapi.yaml`                                                                                                                                                                                                    |
-| `asyncapi.public.yaml`                                 | `asyncapi.yaml` — the shared subset is the whole of the async contract as far as that repo is concerned                                                                                                           |
-| `shared/authorization-keys.generated.yaml`             | `<frontend>/contracts/authorization-keys.generated.yaml` — read there only for `actions:`, see [Permission Vocabulary](../reference/permission-vocabulary.md)                                                     |
-| `shared/rules/frontend-links.yaml`                     | `<frontend>/contracts/frontend-links.yaml` — the paths mail and sitemap links point at; the frontend's router spec walks every one, so a renamed route fails there instead of as a 404 in an inbox                |
-| `shared/rules/cookies.yaml`                            | `<frontend>/contracts/cookies.yaml` — every cookie the backend sets; the frontend's browser-storage inventory is built from it and its own file, and the build fails when a row has no place in the display order |
-| `scenarios/support/tls/webhook-sink-{ca,cert,key}.pem` | `<frontend>/scripts/e2e/tls/` — the demo webhook sink's test CA and leaf: this side trusts the CA, the frontend's Cypress sink serves the leaf. See [HTTPS in the demo](../modules/webhooks.md#https-in-the-demo) |
+| Produced here                              | Lands over there as                                                                                                                                                                                               |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `openapi.yaml`                             | `openapi.yaml`                                                                                                                                                                                                    |
+| `shared/authorization-keys.generated.yaml` | `<frontend>/contracts/authorization-keys.generated.yaml` — read there only for `actions:`, see [Permission Vocabulary](../reference/permission-vocabulary.md)                                                     |
+| `shared/rules/frontend-links.yaml`         | `<frontend>/contracts/frontend-links.yaml` — the paths mail and sitemap links point at; the frontend's router spec walks every one, so a renamed route fails there instead of as a 404 in an inbox                |
+| `shared/rules/cookies.yaml`                | `<frontend>/contracts/cookies.yaml` — every cookie the backend sets; the frontend's browser-storage inventory is built from it and its own file, and the build fails when a row has no place in the display order |
 
 There is no analytics event catalogue on the list: pageviews are automatic and everything with a
 request behind it is reported from the handler here that decided it. See

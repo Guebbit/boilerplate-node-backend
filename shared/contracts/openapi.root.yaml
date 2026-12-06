@@ -1107,7 +1107,7 @@ components:
                 # Inlined rather than `$ref`ing `Email`: that schema is shared with WRITABLE
                 # request bodies, and `readOnly` belongs to this field's use here, not to every one
                 # of them. A client shows it as a banner, never writes it — the request body's own
-                # `email` is what starts a change (see docs/modules/account.md#proving-an-address).
+                # `email` is what starts a change.
                 pendingEmail:
                     type: string
                     format: email

@@ -175,7 +175,7 @@ like `p`.
 
 ### Signals everywhere
 
-[Winston](../operate/winston.md), [Prometheus](../operate/prometheus.md), [OpenTelemetry](../operate/opentelemetry.md), and [Grafana](../operate/grafana.md) make it easier to debug the same request from multiple angles. Each log line carries a `trace_id` that links back to the full trace in Grafana → Tempo.
+[Winston](../operate/winston.md), Prometheus, [OpenTelemetry](../operate/opentelemetry.md), and Grafana make it easier to debug the same request from multiple angles. Each log line carries a `trace_id` that links back to the full trace in Grafana → Tempo.
 
 Full detail: [Cross-cutting strategies](./request-flow-strategies.md).
 
@@ -235,8 +235,7 @@ A refusal that carries no text of its own (a bare 404 from the catch-all, a 409,
 
 Every controller ends its chain with a `.catch()` that calls `rejectDatabaseError`, so nothing
 routinely relies on this branch. But a controller added later may forget one, and forgetting is
-silent. `tests/fuzz/endpoints.fuzz.test.ts` walks every spec operation and is what catches the next
-one. A malformed id is not that case: it is answered before the database by `requireId` and
+silent. A fuzz run over every spec operation is what catches the next one. A malformed id is not that case: it is answered before the database by `requireId` and
 
 ### The 500 branch says nothing
 

@@ -61,7 +61,6 @@ Two things deliberately do **not** go to YAML:
 | Its TS (opt-in) | `<out>.generated.ts`, an `as const` file built from the YAML, gitignored            |
 | Cases           | `shared/cases/<name>.cases.yaml`                                                    |
 | Cases test      | `tests/cross-cutting/<name>-conformance.test.ts`, through `tests/support/cases.ts`  |
-| Moved verbatim  | `shared/rules/breached-passwords.txt`, `shared/locales/*.json`                      |
 
 `shared/**` is byte-identical in both repos. The twin picks the files up from there; nothing here
 writes to the twin.

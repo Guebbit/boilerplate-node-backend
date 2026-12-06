@@ -8,7 +8,7 @@ audience: [operator]
 The deployment shape of this stack, not the development one. `compose.override.yaml` (loaded with `compose.yaml` when you run no `-f`) bind-mounts the
 working tree and brings up the whole observability estate because seeing everything is the point
 of a dev box. `compose.production.yaml` is the other half, always run as `-f compose.yaml -f compose.production.yaml`: it runs the **built** image, binds
-the API port to loopback only, and keeps to what a host needs: `app`, `worker`, `worker-heavy`, `cron`, the one-shot `setup`, the datastores (`database`, `cache`, `limits`, `queue`), with `database`, `cache`, `limits` and `queue` in the `bundled` profile, on by default (`COMPOSE_PROFILES=bundled` in `.env-example`), and three opt-in profiles: `backup` (the backup job), `restore-drill` (the restore drill) and `monitoring` (`prometheus`, `alertmanager`, `loki`, `node-exporter`, `alloy`) — see [Monitoring and alerts](./first-deploy-monitoring.md#monitoring-and-alerts).
+the API port to loopback only, and keeps to what a host needs: `app`, `worker`, `worker-heavy`, `cron`, the one-shot `setup`, the datastores (`database`, `cache`, `limits`, `queue`), with `database`, `cache`, `limits` and `queue` in the `bundled` profile, on by default (`COMPOSE_PROFILES=bundled` in `.env-example`), and two opt-in profiles: `backup` (the backup job) and `restore-drill` (the restore drill).
 
 ## Before you start
 
@@ -57,7 +57,7 @@ it selects `clients/acme/.env` below. Unset, the stack refuses to start rather t
 run a second client on the same host, repeat with a different name and a different `NODE_PORT` —
 nothing is shared between them.
 
-Then edit `clients/acme/.env` and set real values. One early choice: `NODE_SESSION_MODE`, how people stay signed in (`jwt`, the default, or `cookie`), which decides whether the two signing secrets are needed at all — see [Choosing the session mode](../modules/account-sessions.md#choosing-the-session-mode). Changing it later signs everyone out. The credentials and keys are **not** in this file
+Then edit `clients/acme/.env` and set real values. One early choice: `NODE_SESSION_MODE`, how people stay signed in (`jwt`, the default, or `cookie`), which decides whether the two signing secrets are needed at all — see Choosing the session mode. Changing it later signs everyone out. The credentials and keys are **not** in this file
 (see [Secrets](#secrets)); delete their lines from your copy. Delete the `NODE_SEED_*` demo
 passwords too: production never seeds, and they would sit in the app's environment for nothing. Rather than a hand-copied list here —
 which goes stale the moment a new setting is added — boot itself tells you what it needs: start the
@@ -170,13 +170,9 @@ done
   `posthog_personal_api_key`. Fill in the ones you use; an **empty file is unset**, which is how
   an optional secret stays optional. Delete the matching `NODE_*` lines from the client's `.env`: a
   plain `NODE_X=value` left there is still read, and shows in `docker inspect` ([the empty-file
-  rule](configuration.md#secrets-as-files)). `NODE_SMTP_PASS` also reaches `alertmanager`, as the same file.
-- **Alerts and heartbeats** (monitoring and backup profiles): `alert_webhook_url`,
-  `alert_heartbeat_token` and the phone-push files (`alert_ntfy_url`, `alert_ntfy_token`,
-  `alert_telegram_bot_token`, `alert_pushover_user_key`, `alert_pushover_token`) reach
-  `alertmanager`, `backup_heartbeat_token` reaches `backup`; empty is unset
-  ([phone push](prometheus.md#phone-push)). A push channel's URL is a credential, so it is a file too. The heartbeat URLs
-  (`ALERT_HEARTBEAT_URL`, `BACKUP_HEARTBEAT_URL`) stay in `.env`: the token is the credential.
+  rule](configuration.md#secrets-as-files)).
+- **The backup heartbeat** (backup profile): `backup_heartbeat_token` reaches `backup`; empty is unset.
+  The heartbeat URL (`BACKUP_HEARTBEAT_URL`) stays in `.env`: the token is the credential.
 - **Public values stay in `.env`:** the OAuth client IDs, the Turnstile site key and the public `NODE_POSTHOG_API_KEY` ingestion key.
 - **RabbitMQ:** the 4.x image refuses `RABBITMQ_DEFAULT_PASS_FILE`, so the password goes into a
   config file the broker reads; **Redis** gets it the same way, never on a command line.
@@ -279,9 +275,9 @@ Mount a volume or lose uploads on redeploy: [Proxy, uploads and backups](./first
 
 Turn on the backup profile: [Proxy, uploads and backups](./first-deploy-proxy-and-storage.md#backups).
 
-## Monitoring and alerts
+## Monitoring
 
-Enable the monitoring set and prove an alert: [Monitoring and alerts](./first-deploy-monitoring.md#monitoring-and-alerts).
+This tier ships no monitoring tools: [Add monitoring from core](./add-monitoring-from-core.md).
 
 ## A staging copy
 
@@ -293,7 +289,7 @@ Rehearse on a second stack named `staging`: [A staging copy](./first-deploy-stag
 | ------------------------------------------------ | ----------------------------------------------------------------- |
 | Create the first admin                           | [After the first deploy](./first-deploy-after-launch.md)          |
 | Put TLS in front, keep uploads, back up          | [Proxy, uploads and backups](./first-deploy-proxy-and-storage.md) |
-| Watch it                                         | [Monitoring and alerts](./first-deploy-monitoring.md)             |
+| Watch it                                         | [Add monitoring from core](./add-monitoring-from-core.md)         |
 | Rehearse first                                   | [A staging copy](./first-deploy-staging.md)                       |
 | Run the dev stack instead                        | [Getting Started](../build/run-locally.md)                        |
 | Understand every container, dev or production    | [Docker & Podman](../build/docker-and-podman.md)                  |

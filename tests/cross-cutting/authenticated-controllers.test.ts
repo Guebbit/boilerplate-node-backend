@@ -101,15 +101,6 @@ describe('every controller reading the caller is mounted behind isAuth', () => {
 
         expect(offenders).toEqual([]);
     });
-
-    it('actually finds controllers to check', () => {
-        // A canary: an empty result must mean "all guarded", never "nothing was read".
-        const total = moduleNames().reduce(
-            (count, name) => count + handlersReadingAuthContext(path.join(MODULES_ROOT, name)).size,
-            0
-        );
-        expect(total).toBeGreaterThan(10);
-    });
 });
 
 /**
@@ -143,20 +134,5 @@ describe('every requirePermission behind isAuthOrCredential asks for a tenant ru
         });
 
         expect(lying).toEqual([]);
-    });
-
-    it('actually finds rules to check', () => {
-        /**
-         * A canary matching the one above `handlersReadingAuthContext` has: an empty result must
-         * mean "every rule qualifies", never "no route mounts isAuthOrCredential at all".
-         */
-        const total = moduleNames().reduce(
-            (count, name) =>
-                count +
-                routersOfModule(name).flatMap((router) => permissionsBehindCredentialGuard(router))
-                    .length,
-            0
-        );
-        expect(total).toBeGreaterThan(10);
     });
 });

@@ -21,9 +21,8 @@ sequenceDiagram
 ```
 
 `NODE_TOKEN_ACCESS` and `NODE_TOKEN_REFRESH` are each an ordered, comma-separated **ring** of
-secrets, newest first — `account/session/config.ts`'s `getAccessTokenRing`/`getRefreshTokenRing`.
-`account/session/jwt.ts` signs every new token with `ring[0]` and stamps a `kid` header
-(`account/session/key-ring.ts#keyId`, a truncated SHA-256 of the secret itself, never its index —
+secrets, newest first. A signer uses `ring[0]` for every new token and stamps a `kid` header
+(a truncated SHA-256 of the secret itself, never its index —
 reordering the ring on rotation must not silently repoint an old `kid` at a different key).
 Verifying looks the claimed `kid` up in the ring and checks the signature against that one member;
 a `kid` naming no current member rejects as an ordinary bad token (401), not a 500 — it is a
@@ -46,7 +45,7 @@ writes with the label of the entry that wrote it, and a decrypt looks up the STO
 assuming `ring[0]`. An operator writes no label; a `name:` prefix on an entry is accepted and ignored.
 Two keys written without labels, or with the same one, therefore can no longer make old data unreadable.
 
-A delivered code (`account/two-factor/delivered-codes.ts`) is the one exception: it is never
+A delivered code is the one exception: it is never
 persisted across a rotation (`DELIVERED_CODE_TTL_MS` is ten minutes), so it always signs and
 verifies against `ring[0]`. A rotation mid-flight invalidates a code in transit, the same trade the
 JWT rotation makes for a session mid-refresh.

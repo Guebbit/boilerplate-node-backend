@@ -39,8 +39,8 @@ export const RUNTIME_GROUPS: DependencyGroup[] = [
     {
         name: 'Security and auth',
         purpose:
-            'request guardrails, capability-based authorization, password hashing, anti-bot ' +
-            'proof-of-work, blocking disposable email domains at signup, TOTP two-factor codes, and the SSRF ' +
+            'request guardrails, capability-based authorization, anti-bot ' +
+            'proof-of-work, blocking disposable email domains at signup, and the SSRF ' +
             'guard’s resolved-IP range checks',
         readMore: '[Security](../understand/security.md)',
         match: [
@@ -52,8 +52,7 @@ export const RUNTIME_GROUPS: DependencyGroup[] = [
             '@casl/mongoose',
             'altcha-lib',
             'disposable-email-domains-js',
-            'ipaddr.js',
-            'otplib'
+            'ipaddr.js'
         ]
     },
     {
@@ -87,8 +86,8 @@ export const RUNTIME_GROUPS: DependencyGroup[] = [
         name: 'Observability',
         purpose: 'tracing, metrics, structured logs, and optional product analytics',
         readMore:
-            '[OpenTelemetry](../operate/opentelemetry.md), [Tempo](../operate/tempo.md), [Grafana](../operate/grafana.md), ' +
-            '[Prometheus](../operate/prometheus.md), [Winston & Audit Logs](../operate/winston.md), ' +
+            '[OpenTelemetry](../operate/opentelemetry.md), [Winston & Audit Logs](../operate/winston.md), ' +
+            '[Add monitoring from core](../operate/add-monitoring-from-core.md), ' +
             '[Product Analytics](../understand/analytics.md)',
         match: ['@opentelemetry/*', 'prom-client', 'winston', 'posthog-node']
     },
@@ -138,7 +137,7 @@ export const DEV_GROUPS: DependencyGroup[] = [
             'supertest',
             'mongodb-memory-server',
             /**
-             * The demo profile's `Date`-only clock (`scenarios/support/demo-clock.ts`); jest's own
+             * The demo profile's `Date`-only clock; jest's own
              * fake timers depend on the same package.
              */
             '@sinonjs/fake-timers'

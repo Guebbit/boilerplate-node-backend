@@ -21,9 +21,9 @@ The security tools in use and the decisions behind them; the narrower topics liv
 ## Auth architecture (current backend pattern)
 
 A deployment runs one of two session modes, picked by `NODE_SESSION_MODE` and explained in
-[Two ways to stay signed in](sessions.md). The default, `jwt`, is a **split-token model**.
+Two ways to stay signed in. The default, `jwt`, is a **split-token model**.
 
-Full detail: [Auth architecture (current backend pattern)](./security-auth.md).
+Full detail: Auth architecture (current backend pattern).
 
 ## Where token verification happens
 
@@ -50,12 +50,12 @@ So the operator's incident feed does not list 401s: a signed-in person's expired
 audit log stream (`log_type: audit`, `event.name: security.unauthorized`).
 See [Audit events](../operate/winston.md#audit-events).
 
-Full detail: [Where token verification happens](./security-auth.md).
+Full detail: Where token verification happens.
 
 ## Signing-key rotation
 
 `NODE_TOKEN_ACCESS` and `NODE_TOKEN_REFRESH` are each an ordered, comma-separated **ring** of
-secrets, newest first — `account/session/config.ts`'s `getAccessTokenRing`/`getRefreshTokenRing`.
+secrets, newest first.
 
 Full detail: [Signing-key rotation](../operate/key-rotation.md#signing-keys).
 
@@ -88,7 +88,7 @@ API has no person behind it, and handing it a person's password would put every 
 audit trail under that person's name while carrying their whole reach. `api-keys` is the answer: a
 revocable, opaque credential a person MINTS, scoped to a subset of their own permissions.
 
-Full detail: [Machine-to-machine credentials](./security-m2m.md).
+Full detail: Machine-to-machine credentials.
 
 ## Security properties provided
 
@@ -105,15 +105,15 @@ Full detail: [Machine-to-machine credentials](./security-m2m.md).
 
 ## Login → auth → refresh request flow
 
-The `jwt` mode flow. `cookie` mode has no refresh step: the cookie authenticates every request, and the diagram is on [its own page](sessions.md#cookie-mode-one-random-id).
+The `jwt` mode flow. `cookie` mode has no refresh step: the cookie authenticates every request, and the diagram is on its own page.
 
-Full detail: [Login → auth → refresh request flow](./security-auth.md).
+Full detail: Login → auth → refresh request flow.
 
 ## Two-factor authentication
 
 The attacker's side of the second factor. The registry's shape, the enrollment state machine and
 what a user document carries are on
-[Two-factor authentication](../modules/account-two-factor.md).
+Two-factor authentication.
 
 ### The challenge is a claim check, not a code
 
@@ -132,10 +132,10 @@ attempt. The **code** is the separate secret, and where it comes from is what a 
 
 `GET /account/oauth/{provider}/callback` checks `twoFactorEnabledAt` the way `postLogin` does: an
 account with an armed factor gets the login challenge instead of a session, so 2FA guards every
-way in, not the password path alone. See [OAuth](../modules/account-oauth.md) for that path's own
+way in, not the password path alone. See OAuth for that path's own
 defences.
 
-Full detail: [Two-factor authentication](./security-two-factor.md).
+Full detail: Two-factor authentication.
 
 ## The rate-limit budgets
 
@@ -240,29 +240,12 @@ See [shared rules](shared-rules.md#rule-data-the-twin-will-need-yaml-generated-t
 
 <!-- rate-limit-budgets:start -->
 
-| Budget                                       | Namespace               | Owner            | Env var                                    | Default | Window                      | Keyed by                                                                                                                  | Audited          |
-| -------------------------------------------- | ----------------------- | ---------------- | ------------------------------------------ | ------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Mail to one mailbox                          | `mail-recipient`        | `account`        | `NODE_MAIL_RECIPIENT_RATE_LIMIT_MAX`       | 10      | 86400000ms                  | the recipient mailbox: lowercased, `+tag` dropped, dots dropped for Gmail, pseudonymised                                  | yes              |
-| Credential guesses — per account             | `credentials-identity`  | `account`        | `NODE_AUTH_RATE_LIMIT_MAX`                 | 10      | 900000ms                    | the submitted email or username (normalised and pseudonymised); not counted when the body names none                      | yes              |
-| Credential guesses — failing device cookie   | `credentials-device`    | `account`        | `NODE_AUTH_RATE_LIMIT_DEVICE_MAX`          | 10      | 900000ms                    | address (IPv6 /56)                                                                                                        | yes              |
-| Credential guesses — per address             | `credentials-address`   | `account`        | `NODE_AUTH_RATE_LIMIT_ADDRESS_MAX`         | 30      | 900000ms                    | address (IPv6 /56)                                                                                                        | yes              |
-| Credential guesses — per address block       | `credentials-block`     | `account`        | `NODE_AUTH_RATE_LIMIT_BLOCK_MAX`           | 100     | 900000ms                    | address block (IPv4 /24, IPv6 /48)                                                                                        | yes              |
-| Credential guesses — per signed-in account   | `credentials-signed-in` | `account`        | `NODE_AUTH_RATE_LIMIT_SIGNED_IN_MAX`       | 10      | 900000ms                    | the authenticated account                                                                                                 | yes              |
-| Password-strength checks                     | `password-check`        | `account`        | `NODE_PASSWORD_CHECK_RATE_LIMIT_MAX`       | 20      | `NODE_RATE_LIMIT_WINDOW_MS` | address (IPv6 /56)                                                                                                        | yes              |
-| Password-strength checks — per address block | `password-check-block`  | `account`        | `NODE_PASSWORD_CHECK_RATE_LIMIT_BLOCK_MAX` | 60      | `NODE_RATE_LIMIT_WINDOW_MS` | address block (IPv4 /24, IPv6 /48)                                                                                        | yes              |
-| Signups — per email                          | `signup-identity`       | `account`        | `NODE_SIGNUP_RATE_LIMIT_MAX`               | 5       | `NODE_RATE_LIMIT_WINDOW_MS` | the submitted email or username, normalised and pseudonymised (falls back to address block when absent)                   | yes              |
-| Signups — per address                        | `signup-address`        | `account`        | `NODE_SIGNUP_RATE_LIMIT_ADDRESS_MAX`       | 15      | `NODE_RATE_LIMIT_WINDOW_MS` | address (IPv6 /56)                                                                                                        | yes              |
-| Signups — per address block                  | `signup-block`          | `account`        | `NODE_SIGNUP_RATE_LIMIT_BLOCK_MAX`         | 40      | `NODE_RATE_LIMIT_WINDOW_MS` | address block (IPv4 /24, IPv6 /48)                                                                                        | yes              |
-| Password resets — per email                  | `reset-identity`        | `account`        | `NODE_RESET_RATE_LIMIT_MAX`                | 5       | `NODE_RATE_LIMIT_WINDOW_MS` | the submitted email or username, normalised and pseudonymised (falls back to address block when absent)                   | yes              |
-| Password resets — per address                | `reset-address`         | `account`        | `NODE_RESET_RATE_LIMIT_ADDRESS_MAX`        | 15      | `NODE_RATE_LIMIT_WINDOW_MS` | address (IPv6 /56)                                                                                                        | yes              |
-| Password resets — per address block          | `reset-block`           | `account`        | `NODE_RESET_RATE_LIMIT_BLOCK_MAX`          | 40      | `NODE_RATE_LIMIT_WINDOW_MS` | address block (IPv4 /24, IPv6 /48)                                                                                        | yes              |
-| MFA challenge guesses                        | `mfa-challenge`         | `account`        | `NODE_MFA_CHALLENGE_MAX`                   | 5       | 600000ms                    | the challenge string, hashed: from the body, else the OAuth continuation cookie (falls back to address block when absent) | yes              |
-| MFA code deliveries                          | `mfa-send`              | `account`        | `NODE_MFA_SEND_MAX`                        | 3       | 600000ms                    | the challenge string, hashed: from the body, else the OAuth continuation cookie (falls back to address block when absent) | yes              |
-| MFA code deliveries — per account            | `mfa-account-send`      | `account`        | `NODE_MFA_ACCOUNT_SEND_MAX`                | 5       | 3600000ms                   | the authenticated account                                                                                                 | yes              |
-| Note creation                                | `note-create`           | `notes`          | `NODE_NOTE_RATE_LIMIT_MAX`                 | 30      | `NODE_RATE_LIMIT_WINDOW_MS` | the authenticated account                                                                                                 | yes              |
-| Browsing (global)                            | `global`                | `infrastructure` | `NODE_RATE_LIMIT_MAX`                      | 100     | `NODE_RATE_LIMIT_WINDOW_MS` | address (IPv6 /56)                                                                                                        | no               |
-| Api-key requests                             | `api-key`               | `infrastructure` | `NODE_API_KEY_RATE_LIMIT_MAX`              | 120     | `NODE_RATE_LIMIT_WINDOW_MS` | the api-key credential                                                                                                    | first per window |
-| Image uploads                                | `uploads`               | `infrastructure` | `NODE_UPLOAD_RATE_LIMIT_MAX`               | 20      | `NODE_RATE_LIMIT_WINDOW_MS` | the uploader: the api-key credential, else the authenticated account (falls back to address block when neither resolved)  | yes              |
+| Budget            | Namespace     | Owner            | Env var                       | Default | Window                      | Keyed by                                                                                                                 | Audited          |
+| ----------------- | ------------- | ---------------- | ----------------------------- | ------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Note creation     | `note-create` | `notes`          | `NODE_NOTE_RATE_LIMIT_MAX`    | 30      | `NODE_RATE_LIMIT_WINDOW_MS` | the authenticated account                                                                                                | yes              |
+| Browsing (global) | `global`      | `infrastructure` | `NODE_RATE_LIMIT_MAX`         | 100     | `NODE_RATE_LIMIT_WINDOW_MS` | address (IPv6 /56)                                                                                                       | no               |
+| Api-key requests  | `api-key`     | `infrastructure` | `NODE_API_KEY_RATE_LIMIT_MAX` | 120     | `NODE_RATE_LIMIT_WINDOW_MS` | the api-key credential                                                                                                   | first per window |
+| Image uploads     | `uploads`     | `infrastructure` | `NODE_UPLOAD_RATE_LIMIT_MAX`  | 20      | `NODE_RATE_LIMIT_WINDOW_MS` | the uploader: the api-key credential, else the authenticated account (falls back to address block when neither resolved) | yes              |
 
 <!-- rate-limit-budgets:end -->
 
@@ -288,7 +271,7 @@ RateLimit: "global";r=97;t=41, "credentials-identity";r=9;t=880, "credentials-ad
   `Retry-After` only.
 - After a lockout, this account's later windows double (up to 7200 s), so `t` and `Retry-After`
   can exceed `w`. `t` / `Retry-After` is the real wait; `w` is the base window. The doubling is in
-  [authentication](defences/authentication.md).
+  authentication.
 - We write them ourselves instead of using express-rate-limit's `draft-8` writer: that one always
   adds `pk`, a truncated unsalted hash of the caller's key (an IPv4 address for the global brake).
   `pk` identifies the caller, so no identifier of the caller is sent.
@@ -358,7 +341,7 @@ Every budget above bounds a CALLER. A mail bomb is bounded by its VICTIM: signup
 email change, both resends, and a data export can each be pointed at a stranger's address, and `victim+1@x`,
 `victim+2@x`, … each look like a new address to a budget keyed on the submitted string.
 
-**One budget on the canonical mailbox, used by every flow that mails** (`account/mail-budget.ts`):
+**One budget on the canonical mailbox, used by every flow that mails**:
 
 - **Canonical:** lowercase, the `+tag` dropped, dots dropped for Gmail (and `googlemail.com` read as
   `gmail.com`) — `canonicalMailbox`. For budgets only: storage and uniqueness are untouched, since
@@ -480,10 +463,6 @@ That is why auth, headers, origin checks, and rate limiting stay near routes and
 ## Read next
 
 - [Request Flow](request-flow.md)
-- [api-keys](../modules/api-keys.md) — machine-to-machine credentials, in full
-- [Sessions](../modules/account-sessions.md) — the token mechanics, and the freshness claims
-- [Two-factor authentication](../modules/account-two-factor.md) — the registry and its state machine
-- [OAuth](../modules/account-oauth.md) — the provider port and the CSRF handshake
 - [Winston & Audit Logs](../operate/winston.md)
 - [API overview](../build/api-contracts.md#rest-patterns-used-here)
 - [Data Protection](data-protection.md) — what personal data this stores, under what

@@ -63,9 +63,7 @@ flowchart TD
 ```
 
 **Where it is applied.** `mayChangeAccount` (the pure rule), `canChangeAccount` and `roleProtectedRefusal` in
-`@modules/access` answer it; `users` asks before it edits, erases or restores an account, and `assignRole` refuses a grant
-from a caller without the rule. The read side tells a client the same thing: the `actions` block on
-a user already has the protection applied, so a screen renders only what would be accepted.
+a module that stores accounts answer it, and it asks before it edits, erases or restores one.
 It is asked of the loaded account's own id, so the spelling of the id in the request decides nothing.
 
 Orders, payments, returns and parcels have **no rank at all**: holding the permission is enough, on

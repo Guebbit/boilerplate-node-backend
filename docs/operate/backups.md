@@ -182,13 +182,12 @@ weekly, against its own disk. It stays dormant until someone starts it there.
 
 ### 3 · The heartbeat {#the-heartbeat}
 
-`BACKUP_HEARTBEAT_URL` is a [Gatus](./gatus.md) external endpoint, with `?success=true` in it, the
-same shape as `ALERT_HEARTBEAT_URL`. Every run pings it: green on success, red (`success=false`
+`BACKUP_HEARTBEAT_URL` is a Gatus external endpoint, with `?success=true` in it. Every run pings it: green on success, red (`success=false`
 and the reason) on failure. Gatus raises the alarm when a ping is **late** too, so a dead container,
 a dead host and a failing job all end in the same alert.
 
 ```yaml
-# on the Gatus machine: a second external endpoint per client (docs/operate/gatus.md)
+# on the Gatus machine: a second external endpoint per client
 - name: acme-backup
   group: clients
   token: ANOTHER_LONG_RANDOM_TOKEN

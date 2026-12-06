@@ -15,7 +15,6 @@
 #                  storage (`<namespace>:<field path>:<owning id>`), so a label in a case is not a
 #                  promise about a real one: ciphertext never moves between twins.
 #                  See docs/understand/defences/crypto-and-secrets.md.
-#   verify-password  argon2id PHC string; the stored parameters win over any current default.
 cases:
     - name: a log pseudonym is the HMAC under the log subkey
       kind: pseudonym
@@ -150,23 +149,3 @@ cases:
       aad: webhooks:secret:507f1f77bcf86cd799439013
       stored: '1bc4aa731b3ec127:2425262728292a2b2c2d2e2f:c09ed8ff88cd95aa3d74a34c949280ac:beed43bfa0aff8cfd03521f2b303'
       expect: whsec_c2VjcmV0
-    - name: an argon2id hash at the current cost verifies
-      kind: verify-password
-      password: correct horse battery staple
-      stored: '$argon2id$v=19$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$gYJZtjEAJqjg26xdLmknq8/bB7MiWPrE9hsYuA+SkIU'
-      expect: true
-    - name: a wrong password does not verify
-      kind: verify-password
-      password: correct horse battery stapl
-      stored: '$argon2id$v=19$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$gYJZtjEAJqjg26xdLmknq8/bB7MiWPrE9hsYuA+SkIU'
-      expect: false
-    - name: a hash carries its own parameters, so a cheaper old one still verifies
-      kind: verify-password
-      password: 'pässwörd ☃'
-      stored: '$argon2id$v=19$m=64,t=3,p=1$EBESExQVFhcYGRobHB0eHw$t6JKRMAipAP0urxpRI697kVXv89humKCjFbAGASowOs'
-      expect: true
-    - name: a value that is not an argon2id PHC string never verifies
-      kind: verify-password
-      password: correct horse battery staple
-      stored: '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234'
-      expect: false

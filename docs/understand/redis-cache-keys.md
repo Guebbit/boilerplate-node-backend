@@ -168,7 +168,7 @@ The routes: `/config`, `/shop`, `/payments/methods`, `/delivery/methods`, `/prod
 `attachLocale` runs before routing, so it cannot read a flag off the route that will match. Each
 module lists its own reads (`AppModule.languageNeutralReads`), `locales` hands the merged list to
 `middlewares/locale.ts` at boot, and each cached route also declares `languageNeutral: true` on its
-`setCache`. `tests/integration/language-neutral-routes.test.ts` fails when a module's list and its
+`setCache`. A test fails when a module's list and its
 routes differ, and checks that two `Accept-Language` values get one body and one entry.
 
 `/shop`, `/payments/methods` and `/delivery/methods` mount `environmentCache`: their bodies come

@@ -1,7 +1,7 @@
 /**
  * The property `npm run setup` exists for: a fresh clone's `.env-example`, with every placeholder
  * `fillableKeys` knows about filled in, must actually boot — `assertModuleConfig` must not
- * throw. `NODE_METRICS_TOKEN`'s `minLength: 0` (may stay unset) must not count as missing.
+ * throw.
  */
 import { parse as parseDotenv } from 'dotenv';
 import { readFileSync } from 'node:fs';

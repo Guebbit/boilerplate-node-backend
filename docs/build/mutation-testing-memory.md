@@ -50,10 +50,8 @@ part, `.claude/skills/`, is pointer files no test reads (see [AI Auditing](./ai-
 The rule the two share: a directory the suite does not read belongs here — the sandbox needs what the TESTS read, not what the repository happens to contain.
 
 `ignorePatterns` must **not** list `public/**`, even though `tmp/`, `dist/` and
-`docs/` are all excluded there — the sandbox is the only filesystem the tests see, and
-`tests/unit/scenarios/scenario-images.test.ts` asserts every seed row's `imageUrl` resolves to a
-committed file under `public/images/seed/`. Leave it out of `ignorePatterns` and Stryker refuses to
-start at all.
+`docs/` are all excluded there — the sandbox is the only filesystem the tests see, and a test that
+serves a file under `public/` fails when the sandbox has no copy of it.
 
 ## What to be wary of — per-file setup costs {#per-file-setup-costs}
 
@@ -143,13 +141,12 @@ Two more things kept finished files in memory, and both happen only under Stryke
 
 Measured 2026-10-07, heap after each file of Stryker's initial run (`--dryRunOnly`):
 
-| Mutated file (related test files) | Heap cap | Neither fix              | Collection only                          | Both                             |
-| --------------------------------- | -------- | ------------------------ | ---------------------------------------- | -------------------------------- |
-| a model file (124)                | 4 GB     | out of memory by file 23 | finished, 0.6–3.2 GB                     | —                                |
-| `users/model.ts` (205)            | 8 GB     | out of memory            | out of memory by file 27, +420 MB a file | finished, levels off near 4.4 GB |
+| Mutated file (related test files) | Heap cap | Neither fix              | Collection only      | Both |
+| --------------------------------- | -------- | ------------------------ | -------------------- | ---- |
+| a model file (124)                | 4 GB     | out of memory by file 23 | finished, 0.6–3.2 GB | —    |
 
 The first row hid the first cause: few of `tasks`'s test files run its model during a test, so few
-records were made. `users/model.ts` is exercised by nearly every test file, so nearly every file
+records were made. a widely shared model is exercised by nearly every test file, so nearly every file
 stayed. A plain `jest --runInBand` shows neither: there is no Stryker namespace, and with
 `--logHeapUsage` plus `--expose-gc` jest collects after each file itself.
 

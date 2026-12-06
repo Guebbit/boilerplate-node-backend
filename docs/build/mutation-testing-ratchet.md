@@ -49,8 +49,8 @@ far more product code than this — but that code is written once, by whoever fo
 fork inherits _unchanged_ is the core: the cache adapter, the queue adapter, the upload pipeline,
 the auth service, the error interpreter. A bug there ships to every project that ever started here.
 
-So the order is by **blast radius**, not by percentage. the account login service (`src/modules/account/services/login.ts` since the split) at 53% mattered more
-than a lower-scoring model, because every application has logins and not every one has that model.
+So the order is by **blast radius**, not by percentage. a sign-in service at 53% mattered more
+than a lower-scoring model, because every application has sign-ins and not every one has that model.
 
 ### `total` versus `covered` — two different jobs
 

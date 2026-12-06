@@ -4,7 +4,7 @@
  * Here: how many notes were created.
  * Delete it if: the module counts nothing (and drop the `.inc()` call).
  *
- * @see docs/operate/prometheus.md#what-observability-metrics-exposes
+ * @see docs/operate/add-monitoring-from-core.md#what-empty-keeps
  */
 
 import { Counter } from 'prom-client';

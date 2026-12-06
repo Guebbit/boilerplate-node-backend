@@ -8,7 +8,7 @@
  * @see docs/understand/layers.md#example-from-this-repo
  */
 
-import type { Note, NoteActions, ExportNote } from '@types';
+import type { Note, NoteActions } from '@types';
 import { carryVersion } from '@infrastructure/persistence/versioning';
 import type { NoteDocument } from './model';
 
@@ -43,6 +43,14 @@ export const presentNoteRow = (row: Note, actions: NoteActions): Note =>
         ...row,
         actions
     });
+
+/**
+ * A note as a data export carries it: the stored row without its per-caller `actions`, plus the
+ * titles in the other served languages when it has any.
+ */
+export type ExportNote = Omit<Note, 'actions'> & {
+    translations?: Record<string, { title: string }>;
+};
 
 /**
  * A row as the account data export carries it: no `actions`, which is per caller.

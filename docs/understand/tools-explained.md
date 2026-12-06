@@ -162,11 +162,7 @@ Full detail: [Data layer](./tools-explained-core.md).
 
 **Problem it solves.** HTTP is request-response: the client asks, the server answers. For live dashboards the server needs to push without waiting for a poll, which is wasteful and adds latency proportional to the poll interval. SSE gets that push for the common server → client case with no new protocol, no upgrade handshake, and no extra dependency.
 
-**In this repo.** `GET /observability/events` streams live process metrics — an initial snapshot, then updates every 5 s and a heartbeat every 15 s. It is an ordinary Express route (`src/modules/observability/services/stream.ts`), so all the usual middleware applies. Event names and payload shapes come from `asyncapi.yaml`.
-
 **Why not WebSockets.** This boilerplate has no bidirectional realtime layer on purpose. WebSockets bypass Express entirely (they are handled on the HTTP server's `'upgrade'` event), so auth, rate limiting and request logging all have to be re-implemented for them; and because a connection is pinned to one copy, anything shared between connections needs a Redis/NATS backplane. That is a real architectural commitment, not scaffolding — so it is left to you rather than half-shipped as a demo. If you need it, add `ws` and an `'upgrade'` listener in `src/app.ts`. The backplane is yours to write: `src/infrastructure/adapters/cache.ts` opens one Redis client for commands and nothing else — a subscriber has to be a second connection, because a client in subscribe mode accepts no other commands.
-
-→ [Observability Endpoints](../reference/observability.md)
 
 ---
 
@@ -222,7 +218,7 @@ Observability is the ability to understand what a running system is doing from i
 
 **What it is.** Grafana is an open-source observability UI. It connects to data sources (Prometheus, Tempo, Loki, and many others), renders dashboards and charts from queries, and lets you explore metrics, traces, and logs side by side.
 
-Full detail: [Observability stack](./tools-explained-observability.md).
+Full detail: Observability stack.
 
 ## Project workflow tools
 

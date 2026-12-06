@@ -147,13 +147,13 @@ One table, two readers: `tests/support/contract-data.ts` reads it too, so a tric
 
 ## What it does not cover
 
-`multipart/form-data` operations are skipped. Their bodies are files, and `fast-check` has nothing useful to say about a PNG; the upload path is covered by `tests/integration/upload-security.test.ts`, which drives real magic-byte checks. A test asserts that the skipped set stays small, so "skipped" cannot quietly become "skipped everything".
+`multipart/form-data` operations are skipped. Their bodies are files, and `fast-check` has nothing useful to say about a PNG; the upload path is covered by its own integration test, which drives real magic-byte checks. A test asserts that the skipped set stays small, so "skipped" cannot quietly become "skipped everything".
 
 It also drives **one request at a time**. `create order → pay → cancel → pay again` is a real class of bug — a status check that only runs on the happy path, a reservation released twice — and nothing above can see it, because nothing above remembers the response of one request while building the next.
 
 ## Negative mode
 
-`tests/fuzz/negative.fuzz.test.ts` is the other direction: values the spec does **not** allow, in the
+The negative fuzz test is the other direction: values the spec does **not** allow, in the
 path and query parameters the 422 sweeps do not reach. One parameter per request is swapped for a
 hostile value (control bytes, injection shapes, a JSON object, an emoji, 5000 characters) or an
 edge value (`''`, `1e999`, `NaN`). Two assertions:
@@ -164,8 +164,7 @@ edge value (`''`, `1e999`, `NaN`). Two assertions:
 
 A second block asks every list read with query-string shapes no schema describes (`a[$ne]=1`,
 repeated keys, a malformed `%`). The operation list comes from the spec walk, so a new route is
-covered with no list to update. The sibling sweep for wrong methods is
-`tests/integration/method-not-allowed.test.ts` (405 plus `Allow` on every path).
+covered with no list to update. The sibling sweep for wrong methods asserts 405 plus `Allow` on every path.
 
 ### Considered and not chosen
 
@@ -183,7 +182,7 @@ covered with no list to update. The sibling sweep for wrong methods is
 Neither is fuzzed. Each is covered by a test that builds the state it needs:
 
 - **Sequences:** the lifecycle tests in each module's `tests/contract/` and `tests/integration/`, which walk a note through draft, publish and archive over real HTTP.
-- **Cross-user access:** `tests/contract/ownership-contract.test.ts`. Customer B sends every id customer A owns, in the path, the body or a list filter, and must get the same answer as for an id that does not exist. The list of such ids is derived from the routes and the contract, so a route added tomorrow is caught.
+- **Cross-user access:** the ownership sweep. Customer B sends every id customer A owns, in the path, the body or a list filter, and must get the same answer as for an id that does not exist. The list of such ids is derived from the routes and the contract, so a route added tomorrow is caught.
 
 ## Where the per-request fuzzer runs
 
@@ -199,16 +198,12 @@ it passes the oracle, but it locks `authenticateAs` out and the fuzzing quietly 
 
 ## File map
 
-| Path                                 | Contents                                                                                                                                 |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/fuzz/endpoints.fuzz.test.ts`  | The driver: three callers per operation, the two assertions, the self-tripwire                                                           |
-| `tests/fuzz/negative.fuzz.test.ts`   | Negative mode: hostile path and query values, never 5xx, 4xx where the schema is closed                                                  |
-| `tests/support/spec-walk.ts`         | Parses `openapi.yaml`, resolves `$ref` and folds `allOf`, enumerates operations, owns `SUPPORTED_KEYWORDS`                               |
-| `tests/support/spec-world.ts`        | The seeded rows a path parameter names, shared with the request-contract walk; each module seeds its own, from its `tests/spec-world.ts` |
-| `tests/support/spec-arbitraries.ts`  | JSON Schema → `fast-check` arbitrary, and the hostile-value tables                                                                       |
-| `tests/support/http.ts`              | The supertest harness and `authenticateAs`, shared with the integration and contract suites                                              |
-| `tests/support/response-contract.ts` | `assertResponseMatchesContract` — judges one response against its operation+status Zod schema                                            |
-| `.github/workflows/fuzz.yml`         | The nightly schedule and manual dispatch                                                                                                 |
+| Path                                 | Contents                                                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `tests/support/spec-walk.ts`         | Parses `openapi.yaml`, resolves `$ref` and folds `allOf`, enumerates operations, owns `SUPPORTED_KEYWORDS` |
+| `tests/support/spec-arbitraries.ts`  | JSON Schema → `fast-check` arbitrary, and the hostile-value tables                                         |
+| `tests/support/response-contract.ts` | `assertResponseMatchesContract` — judges one response against its operation+status Zod schema              |
+| `.github/workflows/fuzz.yml`         | The nightly schedule and manual dispatch                                                                   |
 
 ## Commands
 

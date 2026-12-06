@@ -18,7 +18,6 @@ What differs from dev, how to put TLS in front, where uploads live, and the firs
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Source bind-mounted, `tsx` watches for changes          | Source baked into the image at build time                                                                                                |
 | API port published to `${NODE_HOST:-127.0.0.1}`         | API port published to `127.0.0.1` only                                                                                                   |
-| Full observability stack included                       | Only with the `monitoring` profile — see [Monitoring and alerts](./first-deploy-monitoring.md#monitoring-and-alerts)                     |
 | One app process, hot reloaded (`dev:docker`)            | The image runs `src/main.ts`: one process per container, always; scale with orchestrator replicas                                        |
 | Runs as whatever user starts compose                    | Runs as the non-root `node` user inside the image, `read_only` root filesystem, all Linux capabilities dropped                           |
 | Mongo is a single-member replica set with no auth       | Mongo is a single-node replica set (`rs0`), a scoped `readWrite` app user behind a root account, both Redis instances require a password |
@@ -101,7 +100,7 @@ Where uploads live, and why: [Uploads and the media bucket](./deployment-hardeni
 endpoint is published on `127.0.0.1:3074` (`MEDIA_WEB_PORT`); the proxy sends `/images/*` there, with the
 `Host` set to `media.web.garage` (the bucket is picked by it), and adds `Cross-Origin-Resource-Policy:
 cross-origin` and `X-Content-Type-Options: nosniff`, which Garage does not send. Only `GET` and `HEAD`
-go through. Both snippets are checked by `docker/observability/validate-configs.sh`:
+go through. Both snippets are checked by `docker/proxy/validate-configs.sh`:
 
 - nginx: `docker/proxy/media.nginx.conf`, included inside the `server { }` that proxies to the app;
 - Caddy: `docker/proxy/media.Caddyfile`, `import`ed inside the site block.
@@ -117,7 +116,7 @@ Before the first real customer, in this order:
    an append-only restic server that refuses deletes. [Backup server](backup-server.md) has the steps.
 2. **The knobs** in `clients/acme/.env`: `COMPOSE_PROFILES=bundled,backup`,
    `BACKUP_REPOSITORY=rest:https://<second machine>:8000/acme/`, `BACKUP_PRUNE=false`, and
-   `BACKUP_HEARTBEAT_URL` if you run Gatus ([one endpoint per client](gatus.md#backup-freshness)). The secrets are in [Secrets](./first-deploy.md#secrets); keep a copy of
+   `BACKUP_HEARTBEAT_URL` if you run Gatus (one endpoint per client). The secrets are in [Secrets](./first-deploy.md#secrets); keep a copy of
    `restic_password` off the host.
 3. **Run the restore drill once**: `docker compose ... --profile restore-drill run --rm restore-drill`.
    It restores the latest snapshot into a throwaway Mongo and says how long that took.

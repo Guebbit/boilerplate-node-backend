@@ -158,7 +158,7 @@ export const shutdownInfra = (
 ) =>
     /**
      * `Promise.resolve(server)` starts the chain uniformly whether or not a server was passed
-     * (a CLI that boots without listening, such as scenarios/apply.ts, gets here without one).
+     * (a CLI that boots without listening, such as the seed runner, gets here without one).
      */
     Promise.resolve(server)
         .then((s) => {

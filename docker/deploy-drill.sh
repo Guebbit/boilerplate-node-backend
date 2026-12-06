@@ -4,8 +4,7 @@
 #   2. deploy a broken image (the same image with a CMD that exits): refused, and the first image
 #      is running again ("auto-rollback" in the log, exit 1)
 #   3. deploy a second good image, then `--rollback`: the first image runs again ("rollback")
-# In 1 and 3 the `worker` is also healthy, is the broker's one consumer of the mail queue and serves
-# its Prometheus scrape behind the token, and the `worker-heavy` is the one consumer of the image queue.
+# In 1 and 3 the `worker` is also healthy, is the broker's one consumer of the mail queue, and the `worker-heavy` is the one consumer of the image queue.
 # The client has generated secrets and lives under `clients/` (gitignored); the stack, its volumes,
 # the drill images and the client directory are all removed at the end, whatever happened.
 # Every container carries `crew=boilerplate` (CLAUDE.md § Containers), from the overlay deploy.sh layers on.
@@ -103,21 +102,6 @@ assert_heavy_worker_consuming() {
     die "worker.image.digest has '${consumers:-no}' consumers, expected exactly 1 (the worker-heavy)"
 }
 
-# Fails unless the worker serves its Prometheus scrape behind the same bearer token as the API: two
-# alert counters move only in the worker, and nothing else would notice a scrape that went missing.
-# Run inside the container, where the token file is mounted and the port is the worker's own.
-assert_worker_scrape() {
-    $ENGINE exec "$(container_of worker)" node -e "
-        const port = process.env.NODE_WORKER_PORT || 3010;
-        const url = 'http://127.0.0.1:' + port + '/observability/metrics';
-        const token = require('node:fs').readFileSync('/run/secrets/metrics_token', 'utf8').trim();
-        Promise.all([fetch(url), fetch(url, { headers: { Authorization: 'Bearer ' + token } })])
-            .then(([anonymous, scraper]) => process.exit(anonymous.status === 401 && scraper.status === 200 ? 0 : 1))
-            .catch(() => process.exit(1));
-    " || die "the worker's /observability/metrics did not answer 401 without the token and 200 with it"
-    echo "the worker's scrape answers 401 without the token and 200 with it"
-}
-
 # Proves the two prunes of docker/deploy-prune.sh delete only the client's own old images. Two clients on one
 # host, tiny local images (no deploy, no stack): client A's prune must leave client B's images, B's rollback
 # tag included, and the unscoped names the other drills use (`boilerplate-backup:drill`,
@@ -177,19 +161,18 @@ assert_alive
 drill_assert_labelled "$CLIENT" || die "a container of the stack has no crew=boilerplate label"
 assert_worker_consuming
 assert_heavy_worker_consuming
-assert_worker_scrape
 
 # `app`, `worker`, `worker-heavy`, `cron` and `setup` read the whole client `.env`, so a plain `NODE_X=value` left in it would
 # show in `inspect`, even though the file wins over it (secret-files.ts). Production refused to boot above without
-# the device-cookie and SMTP files; this proves no value, only the paths, reached the containers.
+# the PII-key and SMTP files; this proves no value, only the paths, reached the containers.
 step "no secret value in the environment of app, worker, worker-heavy, cron or setup"
 for service in app worker worker-heavy cron setup; do
     env_dump="$($ENGINE inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(container_of "$service")")"
-    echo "$env_dump" | grep -qx 'NODE_DEVICE_COOKIE_SECRET_FILE=/run/secrets/device_cookie_secret' ||
-        die "$service has no NODE_DEVICE_COOKIE_SECRET_FILE"
+    echo "$env_dump" | grep -qx 'NODE_PII_ENCRYPTION_KEY_FILE=/run/secrets/pii_encryption_key' ||
+        die "$service has no NODE_PII_ENCRYPTION_KEY_FILE"
     echo "$env_dump" | grep -qx 'NODE_SMTP_PASS_FILE=/run/secrets/smtp_password' ||
         die "$service has no NODE_SMTP_PASS_FILE"
-    if echo "$env_dump" | grep -qE '^(NODE_DEVICE_COOKIE_SECRET|NODE_SMTP_PASS)='; then
+    if echo "$env_dump" | grep -qE '^(NODE_PII_ENCRYPTION_KEY|NODE_SMTP_PASS)='; then
         die "$service holds a secret value in its environment"
     fi
 done

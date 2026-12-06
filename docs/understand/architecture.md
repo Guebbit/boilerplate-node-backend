@@ -52,13 +52,12 @@ flowchart LR
 
 ## What each block owns
 
-| Block               | Owns                                                                                                                                                            | Avoids                  |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| Contract layer      | public request/event shapes and source-of-truth docs — see [OpenAPI Workflow](../build/openapi-workflow.md)                                                     | hidden behavior drift   |
-| Entry layer         | routes, middlewares, protocol glue, [auth](security.md) gates                                                                                                   | deep business decisions |
-| Business core       | orchestration, validation ([Zod](runtime.md)), reusable rules                                                                                                   | Express or AMQP details |
-| Persistence         | query shape, [schema mapping](mongodb-mongoose.md), storage access                                                                                              | HTTP response logic     |
-| Cross-cutting tools | [logs](../operate/winston.md), [traces](../operate/opentelemetry.md), [metrics](../operate/prometheus.md), [queues](rabbitmq.md), [cache](redis-cache.md) hooks | owning product rules    |
+| Block          | Owns                                                                                                        | Avoids                  |
+| -------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Contract layer | public request/event shapes and source-of-truth docs — see [OpenAPI Workflow](../build/openapi-workflow.md) | hidden behavior drift   |
+| Entry layer    | routes, middlewares, protocol glue, [auth](security.md) gates                                               | deep business decisions |
+| Business core  | orchestration, validation ([Zod](runtime.md)), reusable rules                                               | Express or AMQP details |
+| Persistence    | query shape, [schema mapping](mongodb-mongoose.md), storage access                                          | HTTP response logic     |
 
 ## Why this page exists next to Layers
 

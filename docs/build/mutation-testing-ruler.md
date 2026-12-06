@@ -33,7 +33,7 @@ and `bson`'s 17 MiB buffer makes each leftover file expensive. The cause and the
 
 ### What is still excluded, and why
 
-`stryker.json` restricts the Jest config Stryker drives to exclude `tests/contract/`, `tests/fuzz/`, both of those trees' per-module homes, and `tests/integration/journeys/`:
+`stryker.json` restricts the Jest config Stryker drives to exclude `tests/contract/`, `tests/fuzz/` and both of those trees' per-module homes:
 
 ```json
 "jest": {
@@ -43,7 +43,6 @@ and `bson`'s 17 MiB buffer makes each leftover file expensive. The cause and the
             "<rootDir>/tests/contract/",
             "<rootDir>/tests/fuzz/",
             "<rootDir>/src/modules/[^/]+/tests/contract/",
-            "<rootDir>/tests/integration/journeys/",
             "<rootDir>/tests/cross-cutting/contract-bundles.test.ts",
             "<rootDir>/tests/replicas/",
             "<rootDir>/tests/broker/",
@@ -63,7 +62,7 @@ produces a score that moves on its own, which is the one thing a ratchet cannot 
 
 **Journeys stay excluded** for the contract suite's reason: each one boots the whole app, so
 `enableFindRelatedTests` relates it to nearly every file, and a one-line change would drag the
-lot in. See [Journeys](../reference/tests.md#tests-integration-journeys-—-one-user-across-modules).
+lot in. See [Journeys](../reference/tests.md).
 
 `tests/replicas/` boots separate copies of the app against a Redis and is not part of `npm test` either; neither is
 `tests/broker/`, which needs a real RabbitMQ, and `tests/storage/`, which needs a real S3 server. `tmp/` and
@@ -167,7 +166,7 @@ The three outcomes are different findings, and the columns keep them apart:
 | **Survived**    | a test ran it and nothing noticed             | sharpen the assertion                      |
 | **No coverage** | nothing ran it                                | write a test, or accept the runner's reach |
 
-Two shapes of unreached code show up differently, and it is worth knowing which you are looking at. Code that runs at **import time** — a route table literal, a schema built at module scope — executes as soon as any test imports the module, so its mutants are _covered_ and come back as **survivors**: `users/routes.ts` reports 36 of them. A **function body** only executes when called, so an uncalled one comes back as **no coverage**. Zero survivors alongside a high no-coverage count is the signature of a file nothing invokes.
+Two shapes of unreached code show up differently, and it is worth knowing which you are looking at. Code that runs at **import time** — a route table literal, a schema built at module scope — executes as soon as any test imports the module, so its mutants are _covered_ and come back as **survivors**: a route table can report dozens. A **function body** only executes when called, so an uncalled one comes back as **no coverage**. Zero survivors alongside a high no-coverage count is the signature of a file nothing invokes.
 
 Controllers illustrate why a blanket exclusion is the wrong instrument. They were once excluded wholesale on the assumption that only contract and integration tests reach them — but several are unit-tested directly as plain functions with fake `req`/`res` objects (`post-login`, `get-refresh-token`, `delete-account`, `post-account-restore`, `get-observability-metrics-overview`). The exclusion was therefore hiding real, working coverage as well as honest gaps.
 

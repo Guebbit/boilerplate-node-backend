@@ -35,9 +35,7 @@ absence.
 Enforced from both sides. `eslint-plugin-boundaries` (element type `'scenarios'`) gives it its own
 policies rather than folding it into `modules`, and `.dependency-cruiser.cjs`'s
 `src-cannot-reach-scenarios` rule is the reverse direction: no file under `src/` may import
-`scenarios/` at all, with no exception. The demo's control surface (`POST /__test/restore` and
-the rest) lives in `scenarios/support/demo.ts` and reaches the app the other way round:
-`scenarios/run-server.ts` passes it to `createApp` as an `extension`, so `src/` never imports it.
+`scenarios/` at all, with no exception.
 
 See [Data](../reference/data.md#the-demo-records) for what actually lives there.
 
@@ -75,24 +73,14 @@ One of those files is usually internal — here `present.ts`, whose helpers the 
 caller asks for by name. Export its **types** from the barrel, not its helpers.
 
 `account` took the same step, and then a second one: two namespaces behind one `index.ts`, not one
-— `accountService` and `twoFactorService`. `export.ts` stays out of both on purpose (see the
-barrel's own docblock). A single
+— `accountService` and `twoFactorService`. A single
 object meant every caller of `accountService.login` was, to TypeScript, also coupled to 2FA;
 splitting along file boundaries removes that coupling without adding new ones, since
 neither group calls the other.
 
 Inside `services/`, one file per flow, as `account` does:
 
-| Files                                                                          | The flow                                                      |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `signup.ts`, `login.ts`, `logout.ts`, `refresh.ts`                             | getting in, getting out, staying in                           |
-| `password-reset-request.ts`, `password-reset.ts`, `password.ts`                | asking for a reset link, spending it, changing                |
-| `account-deletion.ts`, `purge-deletions.ts`                                    | locking the account, restoring it, and erasing it at the end  |
-| `email-change.ts`, `verification.ts`, `profile.ts`                             | the address, its proof, and the other profile fields          |
-| `two-factor-enrollment.ts`, `two-factor-challenge.ts`, `two-factor-lockout.ts` | `twoFactorService`: managing factors, the login step, the cap |
-| `two-factor-outcomes.ts`                                                       | internal: what the 2FA flows say back                         |
-
-`tokens.ts` is the one worth reading for the reason a
+A token service is the one worth reading for the reason a
 split like this pays off in the first place:
 what makes a one-time token live — right type, not expired — is one function there, because a flow
 that forgot the expiry comparison would ship a link that worked forever.
@@ -101,20 +89,11 @@ repository to re-derive it.
 
 `locales` is another, and it carries the constraint worth knowing before a split like it: its rules
 answer with a rejection, not a verdict, so they stay in `services/` and the pure ones have nowhere
-below it to go. `keys.ts` is where they live instead — the internal file, in
+below it to go. a `keys` file is where they live instead — the internal file, in
 `present.ts`'s role.
 
-| File              | What is in it                                                         |
-| ----------------- | --------------------------------------------------------------------- |
-| `keys.ts`         | the rules a key must pass to be stored and rendered (internal)        |
-| `capabilities.ts` | which languages the deployment offers, static tier and dynamic merged |
-| `languages.ts`    | registering, editing and removing a language                          |
-| `entries.ts`      | one language's rows: the editing page, the writes and the bulk import |
-| `messages.ts`     | the two reads that hand out stored copy                               |
-
 **Files over the threshold that are not split** are a judgement, not a list kept here: `wc -l`
-answers which they are, today. `account/services/oauth.ts` is the standing example — sign-in, sign-up and the refusal of an unlinked
-address, the one choreography every provider funnels through.
+answers which they are, today. A sign-in service that every provider funnels through is the usual example.
 
 The number's job is to make the split feel sanctioned instead of furtive, and a threshold silently
 re-fitted to whatever the largest file measures is not a threshold. Read 300 as the line past which a split needs no
@@ -191,7 +170,7 @@ layer above, and may never import from them. ESLint enforces this.
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
 | `infrastructure/runtime` | runs once at startup: env validation, DB connect, [OTel SDK](../operate/opentelemetry.md), graceful shutdown — three files are reached per request, not only at boot: `environment.ts`'s parsing helpers (every module's own `config.ts`), `provider-registry.ts` (`resolve()`) and `readiness.ts` (the health probes) | a request-scoped mechanism of its own — every module's `config.ts` reads its slice per call, so a test can override one setting without reloading the module; the slice parses once per process (see [configuration](../operate/configuration.md)) |
 | `infrastructure/adapters` | the substrate's I/O — anything that talks to something outside this process: [cache](redis-cache.md), [queue](rabbitmq.md), mailer, storage, [logger](../operate/winston.md), filesystem, PDF, image-signature sniffing | anything that talks only to this process's own memory |
-| `infrastructure/observability` | [metrics](../operate/prometheus.md), [tracing](../operate/opentelemetry.md) helpers, audit, analytics, SSE stream | anything a caller reads back — signals go out, they are not an API |
+| `infrastructure/observability` | metrics, [tracing](../operate/opentelemetry.md) helpers, audit, analytics, SSE stream | anything a caller reads back — signals go out, they are not an API |
 | `infrastructure/http` | Express-coupled request/response helpers, and in `middlewares/` the domain-free pipeline: cache, locale, rate limiting, access logs, observability context, route flags | anything that would still make sense with no `Request` and no `Response` — including anything that knows a service envelope, an audit action or a not-found key, which is a module's convention, a rung above protocol substrate |
 | `infrastructure/surfaces` | one shared implementation per [route surface](./request-input.md) — the delete, restore, read-one, paged-list, search and update controller shapes each module's controller is a short spec against | anything with a single caller — a shape only one module needs is that module's controller, not a surface |
 | `infrastructure/persistence` | mongoose substrate every collection shares: the base repository, search/pagination filters, the serialization transform | anything that knows what a document _means_ |
@@ -213,7 +192,7 @@ the application's.
 
 `account/oauth/providers/` is the one in the tree. It declares what an identity provider must do
 (a registry, errors, the state cookie) and selects on the provider's `NODE_OAUTH_<NAME>_CLIENT_ID` pair:
-`github.ts` and `google.ts` are both real; the `fake` used in dev and tests is a
+A provider file per vendor is real; a `fake` used in dev and tests is a
 [test double](../build/test-doubles.md), outside `src/`. It is not
 `infrastructure` for the reason the table above gives: a substrate that knew what an
 OAuth handshake was would be holding a business rule.

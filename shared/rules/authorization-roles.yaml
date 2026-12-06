@@ -59,11 +59,7 @@ roles:
       sets:
           - TranslationDisplay
           - TranslationManagement
-          - LocaleDisplay
-          - LocaleManagement
           - NoteAuthoring
-          - WebhookDisplay
-          - WebhookManagement
 
     - name: support
       scope: tenant
@@ -73,8 +69,6 @@ roles:
           account. Touches accounts with no staff role only, and never a credential.
       sets:
           - NoteAuthoring
-          - UserDisplay
-          - UserEditing
 
     - name: editor
       scope: tenant
@@ -85,8 +79,6 @@ roles:
       sets:
           - TranslationDisplay
           - TranslationManagement
-          - LocaleDisplay
-          - LocaleManagement
           - NoteAuthoring
 
     - name: moderator
@@ -99,14 +91,6 @@ roles:
           - NoteAuthoring
           # Other people's notes are readable, never editable: the demo's read-only persona.
           - NoteDisplay
-          - UserDisplay
-          - UserCreation
-          - UserEditing
-          - UserBanning
-          # Erasing an account. Held explicitly rather than through a wildcard, so that this role
-          # gaining it was a decision somebody made rather than a rule it absorbed. The route still
-          # demands a freshly proved session — `delete:User` carries `stepUp: critical`.
-          - UserErasure
 
     - name: admin
       scope: tenant
@@ -119,21 +103,8 @@ roles:
       sets: &admin_sets
           - TranslationDisplay
           - TranslationManagement
-          - RoleManagement
-          - ApiKeyDisplay
-          - ApiKeyManagement
-          - AuditDisplay
-          - LocaleDisplay
-          - LocaleManagement
           - NoteAuthoring
           - NoteManagement
-          - UserDisplay
-          - UserCreation
-          - UserEditing
-          - UserBanning
-          - UserErasure
-          - WebhookDisplay
-          - WebhookManagement
 
     # The principal background/scheduled work runs as — a cleanup
     # sweep, a reaper — never `admin` itself, so an audit row can say "a sweep did this" and never
@@ -162,8 +133,7 @@ roles:
       description: >-
           Runs the installation: health, metrics and incidents, IP addresses pseudonymised. Not a
           super-admin: it holds no staff rule, so it reads no one's data.
-      sets:
-          - ObservabilityDisplay
+      sets: []
 
 # The audience roles: what a request IS before any staff role is added. Never stored, never
 # granted, never a row in a membership — `kernel/permissions.ts#audienceOf` picks one per request
@@ -179,8 +149,7 @@ audience:
         title: A stranger
         description: >-
             Nobody is signed in. Holds only what the public pages need to render.
-        sets:
-            - LocaleStorefront
+        sets: []
 
     # A session whose address is not proven yet. Everything `customer` is, minus what a proven
     # address adds: the account follows from being signed in.
@@ -188,8 +157,7 @@ audience:
         title: A signed-up account, address unproven
         description: >-
             What `customer` is minus what a proven address adds.
-        sets:
-            - LocaleStorefront
+        sets: []
 
     # A session whose address is proven.
     customer:
@@ -197,5 +165,4 @@ audience:
         description: >-
             Every signed-in account whose address is proven, staff included. What is listed is what
             everyone may read.
-        sets:
-            - LocaleStorefront
+        sets: []

@@ -28,7 +28,7 @@ jest.mock('@infrastructure/persistence/job-store', () => ({
 /** The logger, so a case can assert what was logged. */
 const loggerMock = { info: jest.fn(), debug: jest.fn(), warn: jest.fn(), error: jest.fn() };
 
-/** Getter, not a property: see `mailer-dispatch.test.ts` for why the factory must not read the const early. */
+/** Getter, not a property: for why the factory must not read the const early. */
 jest.mock('@infrastructure/adapters/logger', () => ({
     __esModule: true,
     get logger() {

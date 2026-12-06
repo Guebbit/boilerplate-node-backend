@@ -4,7 +4,7 @@
  * Registers against the shared registry the same way every module's own `metrics.ts` does — see
  * `metrics-registry.ts`.
  *
- * @see docs/operate/prometheus.md#what-observability-metrics-exposes
+ * @see docs/operate/add-monitoring-from-core.md#what-empty-keeps
  */
 
 import { Counter } from 'prom-client';

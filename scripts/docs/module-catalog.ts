@@ -52,6 +52,11 @@ const TIER_HEADINGS: readonly {
     blurb: string;
 }[] = [
     {
+        tier: 'empty',
+        heading: 'Empty',
+        blurb: 'The skeleton: the kernel, one example domain and one shared admin key to sign in with. Nothing else ships here.'
+    },
+    {
         tier: 'core',
         heading: 'Core',
         blurb: 'Ships with every deployment, whatever the project becomes.'

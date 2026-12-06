@@ -11,7 +11,7 @@
  *          opened by an account the drill grants the operator role in Mongo); a pod with no allow
  *          rule cannot open a connection to app, mongo or cache, while the worker, worker-heavy
  *          and cron labels still reach mongo and cache (NetworkPolicy, k8s/base/networkpolicy.yaml).
- * Reuses:  the replicas suite's client, stream reader and `grant-role.ts` (`tests/replicas/support`).
+ * Reuses:  the replicas suite's client, stream reader and a grant-role script (`tests/replicas/support`).
  *
  * @see docs/build/kubernetes-testing.md
  */
@@ -384,7 +384,7 @@ const drill = async (): Promise<Check[]> => {
         const { bearer, cookie } = await signUpAndLogIn(EDGE, name);
 
         // The drain stream is observability's, read by an operator; sign-up only makes a customer, so
-        // the account is granted the role in Mongo, as an operator's seed would (grant-role.ts).
+        // the account is granted the role in Mongo, as an operator's seed would (a grant-role script).
         const me = await call(EDGE, '/account', { headers: jsonHeaders(bearer) });
         // Narrowing: the account contract answers its own `id`.
         const { id } = me.body as { id: string };

@@ -91,7 +91,7 @@ single file. The limit belongs above the baseline, as a backstop for a leak, not
 
 ## The depth knobs
 
-All four are read in `tests/support/knobs.ts` (`TEST_RACE_SIZE` in `tests/support/race.ts`) and promoted from `.env` by `jest.config.js` — an
+All four are read in `tests/support/knobs.ts` (`TEST_RACE_SIZE`) and promoted from `.env` by `jest.config.js` — an
 allowlist, never a wholesale merge, so a live rate limit in `.env` can never reach a worker.
 Nothing under `src/` reads them: **a knob changes what a suite asks, never what the code answers.**
 

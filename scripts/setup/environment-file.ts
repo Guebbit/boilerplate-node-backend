@@ -46,10 +46,3 @@ export const fillPlaceholders = (
 
     return { content: lines.join('\n'), filled };
 };
-
-/** `KEY`'s current value in a dotenv file's text, or `undefined` when the line is absent/commented. */
-export const readEnvironmentValue = (content: string, key: string): string | undefined =>
-    content
-        .split('\n')
-        .find((line) => line.startsWith(`${key}=`))
-        ?.slice(key.length + 1);

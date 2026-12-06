@@ -36,11 +36,7 @@ way a handle does. What it never publishes, no matter how convenient:
 - **A repository.** `productRepository` leaving the barrel is a handle on a collection: whoever
   holds it can create, update and delete rows of a module it does not own, with that module's
   service — and every rule, event, counter and audit line the service carries — bypassed. A sibling
-  read moves to a service function instead. `modules/users/index.ts` states the case in its header:
-
-    > `userRepository` and the model's runtime stay inside even so. A sibling goes through
-    > `userService`; `account`'s own steps sit behind `friends/account.ts`, which the barrel does
-    > not publish.
+  read moves to a service function instead. A module's barrel header states the case.
 
 - **A step beneath a guarded door.** The work a service does once another function has checked
   scope, ownership or state (`payments`' `settlePayment`, `inventory`'s `applyTransition`).
@@ -56,13 +52,12 @@ way a handle does. What it never publishes, no matter how convenient:
     the barrel publishes the door, not the write. When a sibling has a legitimate reason to hold the
     loaded document, the module names a narrower door for it: `users` serves `account` through
     `updateOwnProfile`, `scheduleOwnDeletion`, `restoreOwnAccount`, `eraseScheduledDeletion`, `softDeleteInactive` and `eraseInactive`, see
-    [users](../modules/users.md#the-doors-a-sibling-module-may-use).
+    users.
 
     **A step exactly one other module must call** is not published in the barrel either. The owner
     gives that module a **friend file**, `src/modules/<owner>/friends/<friend>.ts`, and the
     boundaries policy lets only the module named in the file's name import it (the template
-    `friends/<the importer's module>.ts` in `eslint.config.ts`). One exists:
-    `users/friends/account.ts` (`accountUserService`, everything `account` calls). A friend file opens with why that module is the friend, and the step it carries is
+    `friends/<the importer's module>.ts` in `eslint.config.ts`). A friend file opens with why that module is the friend, and the step it carries is
     tagged `@internal` so the barrel can never re-export it. A friend uses only its friend object:
     a second policy refuses `account` the public `userService`, so a new `account`-only function can
     only be added to `accountUserService`, and making something public is a deliberate step for
@@ -77,8 +72,7 @@ way a handle does. What it never publishes, no matter how convenient:
   [Modules](./modules.md#the-module-template). Its RETURN TYPE leaves the barrel the same way
   the model's does, `export type * from './presenter'`; the function itself never does, in any
   form. A sibling that needs the transform asks the service for it, the same door it already goes
-  through for a repository read — `userService.toAccount` is `users/presenter.ts`'s
-  `presentAccount`, reached this way by `account`.
+  through for a repository read — the service re-exports the presenter's function under a name of its own.
 - **Wiring** — `routes.ts`, `controllers/`, `module.ts`, `probes.ts`, `metrics.ts`, `analytics.ts`,
   `audit.ts`. The app registers these; a sibling never calls them.
 - **`factories.ts`.** A builder writes past the domain rules a service enforces — the same
@@ -103,7 +97,7 @@ sibling could want, so its barrel publishes services nothing has needed to impor
 module's own page). The widest is `users`, and it is wide
 because it is the `users` end of the one shared-kernel relationship in the repo — `account`
 authenticates the record `users` administers. The credentials stay on that record deliberately;
-the reasoning is in [account-two-factor](../modules/account-two-factor.md#what-the-user-document-carries).
+the reasoning is in account-two-factor.
 
 ---
 

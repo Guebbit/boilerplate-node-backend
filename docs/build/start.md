@@ -26,7 +26,6 @@ flowchart LR
 - [Start a New Project](./new-project.md)
 - [Docker & Podman](./docker-and-podman.md)
 - [Pairing & Ports](./pairing-and-ports.md)
-- [The demo profile](./demo-profile.md)
 
 ## Change it
 

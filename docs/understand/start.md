@@ -130,7 +130,7 @@ surely as no barrel would, since there is nothing in it to reach for.
 - **Modular domains**: every domain lives in one folder under `src/modules/`, and adding one is a folder plus its registration in `src/modules.ts`, and at most three hand-kept lists ([the central edits](../build/module-scaffolder.md#the-central-edits)); removing one is `rm -rf`. See [Modules](./modules.md).
 - **Layered backend**: routes → middlewares → controllers → services → repositories → models, _inside_ each module. See [Layers](./layers.md).
 - **Database isolation**: [Mongoose](mongodb-mongoose.md) queries stay near repositories, not scattered through controllers.
-- **Fail-open optional infrastructure**: [Redis](redis-cache.md), [Winston](../operate/winston.md), [Tempo](../operate/tempo.md), and [product analytics](analytics.md) improve behavior when configured, but the app keeps running when they are disabled.
+- **Fail-open optional infrastructure**: [Redis](redis-cache.md), [Winston](../operate/winston.md), Tempo, and [product analytics](analytics.md) improve behavior when configured, but the app keeps running when they are disabled.
 - **Promise-oriented style**: the codebase often prefers promise chaining over large `async` / `await` + `try/catch` blocks.
 - **Boilerplate over product detail**: examples are intentionally generic so the same shape can be reused in other variants.
 
@@ -152,7 +152,6 @@ surely as no barrel would, since there is nothing in it to reach for.
 | Know which rules are shared data and how a backend loads them      | [Shared rules](./shared-rules.md)                                           |
 | Look up what a domain term means in one module                     | [Glossary](../reference/glossary.md)                                        |
 | Know who may do what, and which rows they see                      | [Authorization](./authorization.md)                                         |
-| Know how people stay signed in, and which of two ways to pick      | [Two ways to stay signed in](./sessions.md)                                 |
 | Know every attack a site can receive, and what stops each one      | [Web Attacks & Defences](../understand/defences/index.md)                   |
 | Know what personal data is processed, and under what basis         | [Data Protection](./data-protection.md)                                     |
 | Know why each piece of personal data is kept as long as it is      | [Data Retention](./data-retention.md)                                       |

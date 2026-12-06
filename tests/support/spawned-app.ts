@@ -68,8 +68,6 @@ export const bootableEnvironment = ({
     NODE_PORT: String(port),
     PORT: String(port),
     NODE_DB_URI: dbUri,
-    NODE_TOKEN_ACCESS: '84860f6e3faa80b96e22593ea147c55d721af62475d82804a40610b892e84f80',
-    NODE_TOKEN_REFRESH: '7097d82e55f0e74f39c83dbaab4b2197dc63b4a560559ffa9c104c7aee5ef290',
     /**
      * `NODE_ENV: 'development'` above means `assertModuleConfig` runs for real —
      * unlike every other suite, which sets `NODE_ENV=test` and skips it. They are set here
@@ -77,21 +75,8 @@ export const bootableEnvironment = ({
      * boot without them (`src/kernel/module-config.ts`).
      */
     NODE_URL: `http://127.0.0.1:${String(port)}`,
-    NODE_TOTP_ENCRYPTION_KEY: '92f71a95c55be9af2dace04afc34b7b8da824f58b7225bc8e289da7f6677581a',
-    NODE_WEBHOOK_SECRET_ENCRYPTION_KEY:
-        'd31c29a41dec73b1cb2a6c16030c377e997176fee0fa4a2101a623f6093a44a7',
     NODE_PII_ENCRYPTION_KEY: 'bdb9857044f9d079163b02211f0c7415a971033780165f3e37667a0a2fe01359',
-    /**
-     * The site's legal identity is required at boot too (`site/config.ts`). Same
-     * values `.env-example` ships, so the child boots the way a fresh checkout does.
-     */
-    NODE_LEGAL_COUNTRY: 'IT',
-    NODE_LEGAL_NAME: 'Example S.r.l.',
-    NODE_LEGAL_STREET: 'Via Roma 1',
-    NODE_LEGAL_CITY: 'Milano',
-    NODE_LEGAL_ZIP: '20100',
     NODE_SUPPORT_EMAIL: 'support@example.com',
-    NODE_LEGAL_PHONE: '+39 02 1234567',
     /**
      * The access line is `info`: a developer's `.env` set higher would hide it, and
      * the ready line (`Server listening on port`, waited for in `tests/replicas/support/copies.ts`)

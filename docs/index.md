@@ -78,8 +78,8 @@ flowchart TD
 - **API**: REST API.
 - **Framework**: [Express](./understand/runtime.md).
 - **Database**: [MongoDB + Mongoose](./understand/mongodb-mongoose.md).
-- **Observability**: [Observability Reference](./operate/observability-reference.md), [Prometheus](./operate/prometheus.md), [OpenTelemetry](./operate/opentelemetry.md), and [Grafana](./operate/grafana.md).
-- **Real-time / outbound**: [SSE metrics stream](./reference/observability.md) and [email + PDF rendering](./understand/email-and-rendering.md).
+- **Observability**: Observability Reference, Prometheus, [OpenTelemetry](./operate/opentelemetry.md), and Grafana.
+- **Outbound**: [email + PDF rendering](./understand/email-and-rendering.md).
 - **Process model**: [Scaling & graceful shutdown](./understand/scaling.md).
 - **Contracts**: [`openapi.yaml`](./build/openapi-workflow.md#openapi-is-the-source-of-truth) + [`asyncapi.yaml`](./build/asyncapi-workflow.md#asyncapi-is-the-async-contract-source-of-truth).
 - **Shape**: layered code explained in [Theory](./understand/start.md) and the dedicated [Layers](./understand/layers.md) page.
@@ -156,5 +156,5 @@ flowchart LR
 - Want the app shape? Start at [Theory Overview](./understand/start.md) and [Layers](./understand/layers.md).
 - Want a specific dependency? Start at [Tools](./understand/tool-map.md) and jump to the tool page you need.
 - Want the `package.json` map? Read [Package Dependencies](./reference/package-dependencies.md) and [Package Scripts](./reference/package-scripts.md).
-- Want observability? Start with [Observability Reference](./operate/observability-reference.md), then jump to [Prometheus](./operate/prometheus.md), [OpenTelemetry](./operate/opentelemetry.md), and [Grafana](./operate/grafana.md).
+- Want observability? Start with Observability Reference, then jump to Prometheus, [OpenTelemetry](./operate/opentelemetry.md), and Grafana.
 - Want to change payloads or routes? Start in [API Overview](./build/api-contracts.md) and keep [`openapi.yaml`](./build/openapi-workflow.md#openapi-is-the-source-of-truth) first.

@@ -16,22 +16,50 @@ every upload. [Image processing](docs/understand/image-processing.md) has the wh
 
 ---
 
-## This repository: core
+## This repository: the empty tier
 
-This is `boilerplate-node-backend-core`, the core tier. It holds the base modules and no shop: `access`,
-`account`, `antibot`, `api-keys`, `audit-logs`, `locales`, `observability`, `site`, `users` and `webhooks`,
-plus the `notes` module to copy. There are no products, cart, orders, payments or help desk, and nothing in
-the seed depends on them.
+This is `boilerplate-node-backend`, the empty tier: the kernel, one example domain to copy (`notes`) and
+`admin-key`, one shared key to sign in with. There are no accounts, no users, no roles screen, no mail
+and no webhooks. **It is a skeleton, not a legal or working site**: nothing here is a privacy policy, a
+terms page or an operator identity, and you write those for your own project.
 
-It is for people who want the kernel and the accounts, access and observability work already
-done, and will add their own domain on top.
+Two other repositories hold more:
 
-Two other repositories hold more or less:
-
-- `poc-shop-backend`: core plus the shop, seeded with products, users and orders.
-- `boilerplate-node-backend`: the empty tier, the kernel and the `notes` module.
+- `boilerplate-node-backend-core`: this tier plus accounts, access, users, api keys, audit logs, locales,
+  webhooks, observability and the site pages.
+- `poc-shop-backend`: core plus the shop.
 
 How the three relate, and where a fix lands: [Branches and forks](docs/understand/branches-and-forks.md).
+
+### The admin key
+
+Nobody can sign in until you set a key. It is optional on purpose: it is the one way to sign in on this
+tier, and a fork that adds real accounts removes it (two sign-in modules refuse to start together).
+
+```bash
+openssl rand -hex 32       # put the output in .env as NODE_ADMIN_KEY=
+```
+
+A request with `Authorization: Bearer <the key>` is the administrator of the site, with every right. Check
+the key and decide whether you want it: it is shared, it has no second factor, and it never expires.
+Without it every guarded route answers 401. See [admin-key](docs/modules/admin-key.md).
+
+### Switch on
+
+The empty tier ships everything below switched off. One line and one command or variable each:
+
+- **Sign-in (the admin key)** — `openssl rand -hex 32`, then `NODE_ADMIN_KEY=<the output>` in `.env`. Send
+  `Authorization: Bearer <the key>`; the paired frontend's key screen asks for it once per browser tab.
+  [admin-key](docs/modules/admin-key.md)
+- **Umami analytics** — `npm run compose:up:full` starts the `analytics` profile, and `NODE_ANALYTICS_PROVIDER=umami`
+  in `.env` makes the app send to it (compose defaults to `none`). The frontend's `VITE_UMAMI_SRC` and
+  `VITE_UMAMI_WEBSITE_ID` name the tracker. [Product analytics](docs/understand/analytics.md)
+- **OpenTelemetry tracing** — set `OTEL_EXPORTER_OTLP_ENDPOINT`, e.g. `http://localhost:4318`. Unset, no trace
+  leaves the app. [OpenTelemetry](docs/operate/opentelemetry.md)
+- **Browser crash reports (Faro)** — set the frontend's `VITE_FARO_URL` to a Faro receiver's collect URL. The empty
+  tier ships no receiver: it comes from core. [Add monitoring from core](docs/operate/add-monitoring-from-core.md)
+- **The monitoring stack** (Prometheus, Grafana, Loki, Tempo, alerts) — not in this tier.
+  [Add monitoring from core](docs/operate/add-monitoring-from-core.md) lists what to copy from core.
 
 ---
 
@@ -46,17 +74,16 @@ npm run compose:up         # podman by default, CONTAINER_ENGINE=docker for Dock
 ```
 
 That is the whole setup. The `app` container runs `npm run db:bootstrap` before starting, so the
-database is indexed and seeded on first boot — you get demo users rather than empty lists.
+database is indexed on first boot.
 
 ```bash
 curl http://localhost:3000/            # health probe, with trace headers
 ```
 
-Tempo, Loki, Prometheus, Grafana, Alloy and Umami are opt-in — the things that make this stack
-worth cloning, but a weight most machines don't want running by default:
+Umami analytics and the docs site are opt-in, a weight most machines don't want running by default:
 
 ```bash
-npm run compose:up:full   # adds observability + analytics + the docs site (18 containers)
+npm run compose:up:full   # adds analytics + the docs site
 ```
 
 `compose:restart` and `compose:rebuild` honour the same profiles: set `COMPOSE_PROFILES` in `.env`

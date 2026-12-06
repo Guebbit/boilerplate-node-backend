@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The `backup` service's start: turns the knobs into a crontab, then becomes supercronic.
 # An empty BACKUP_REPOSITORY writes an empty crontab: the container idles, healthy, and no boot
-# warning is printed (same as an empty ALERT_HEARTBEAT_URL).
+# warning is printed.
 # Design: docs/operate/backups.md#the-knobs
 set -euo pipefail
 

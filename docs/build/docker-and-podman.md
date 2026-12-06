@@ -25,42 +25,20 @@ flowchart LR
             Redis[("cache\nRedis cache :6379")]
             RabbitMQ["queue\nRabbitMQ AMQP :5672\nUI :15672"]
         end
-
-        subgraph ObsStack["Observability stack"]
-            OTelCol["otel-collector\nOTLP ingestion\n:4317 gRPC · :4318 HTTP"]
-            Tempo["tempo\nTrace storage"]
-            Prometheus["prometheus\nMetrics scraping :9090"]
-            Alertmanager["alertmanager\nAlert routing :9093"]
-            Alloy["alloy\nLog collection + Faro"]
-            Loki["loki\nLog storage :3100"]
-            Grafana["grafana\nUI dashboard :3001"]
-        end
     end
 
     Host --> App
     App --> MongoDB
     App --> Redis
     App --> RabbitMQ
-    App -->|"OTLP/HTTP traces"| OTelCol
-    OTelCol --> Tempo
-    Prometheus -->|"scrape /observability/metrics"| App
-    Prometheus -->|"firing alerts"| Alertmanager
-    Alloy --> Loki
-    Tempo --> Grafana
-    Prometheus --> Grafana
-    Loki --> Grafana
 
     classDef host fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef app fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef data fill:#dcfce7,stroke:#16a34a,color:#111827;
-    classDef obs fill:#ede9fe,stroke:#7c3aed,color:#111827;
-    classDef ui fill:#fce7f3,stroke:#db2777,color:#111827;
 
     class Host host;
     class App app;
     class MongoDB,Redis,RabbitMQ data;
-    class OTelCol,Tempo,Prometheus,Alertmanager,Alloy,Loki obs;
-    class Grafana ui;
 ```
 
 ## What is implemented
@@ -68,7 +46,7 @@ flowchart LR
 | Area                | Current implementation                                                                                                                                                                                                                                                                    |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | App image           | `docker/Dockerfile` two app targets (plus the internal `build` and the `docs` site): `dev` (Debian, glibc, a baked `mongod`; the gate runs here — see [Running the gate in a container](#running-the-gate-in-a-container)) and `runtime` (`node:26.13.1-alpine`, the only one that ships) |
-| Local orchestration | `compose.yaml` and `compose.override.yaml` (loaded together) define app, cron, MongoDB, two Redis instances, RabbitMQ, and opt-in profiles: observability, analytics, docs, integrations                                                                                                  |
+| Local orchestration | `compose.yaml` and `compose.override.yaml` (loaded together) define app, cron, MongoDB, two Redis instances, RabbitMQ, and opt-in profiles: analytics, docs, integrations                                                                                                                 |
 | Dev workflow        | bind mount source code into `/app`, keep `node_modules` inside the container, hot-reload the one-process dev command                                                                                                                                                                      |
 | Podman support      | `compose:restart` and `compose:rebuild` run `${CONTAINER_ENGINE:-podman} compose`; export `CONTAINER_ENGINE=docker` to switch                                                                                                                                                             |
 
@@ -181,7 +159,5 @@ Until then, Docker/Podman compose is the simpler mental model.
 
 - [Runtime](../understand/runtime.md)
 - [RabbitMQ](../understand/rabbitmq.md)
-- [Prometheus](../operate/prometheus.md)
-- [Grafana](../operate/grafana.md)
 - [Package Scripts](../reference/package-scripts.md)
 - [Health checks](../operate/health-checks.md)

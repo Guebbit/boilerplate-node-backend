@@ -25,7 +25,6 @@ audience: [developer, architect]
 | Durable fallback queue    | `src/infrastructure/persistence/job-store.ts` (the `jobs` collection), drained by `job-drain.ts`    |
 | Email worker (domainless) | `src/infrastructure/adapters/email.worker.ts`                                                       |
 | Image digest worker       | `src/infrastructure/adapters/image.worker.ts`                                                       |
-| Webhook delivery (module) | `src/modules/webhooks/services/enqueue.ts` (publish), `attempt.ts` (consume)                        |
 | Worker registration       | `src/app/workers.ts` (domainless queues) + `kernel/registry.ts`'s `resolveConsumers` (module-owned) |
 | Worker process            | `src/worker.ts` (entry) → `src/app/worker-process.ts` (`createWorker`)                              |
 | Startup hook (web)        | `src/app.ts` → `startQueue`: publishes only                                                         |
@@ -87,7 +86,7 @@ or return is sent from an outbox-event listener — see [outbox.md](outbox.md#cu
 - **Broker configured but down** → the job is held in the durable fallback queue and a worker sends it: see [When the broker is down](#when-the-broker-is-down).
 - **No broker configured** → calls `sendTemplatedEmail()` directly, at the cost of request latency.
 
-Callers include `account/services/mail.ts` (reset, verification, restore links). `grep -rn enqueueEmail src` is the live list.
+`grep -rn enqueueEmail src` is the live list.
 
 ## Job lifecycle
 

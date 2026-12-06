@@ -2,7 +2,7 @@
  * `rateLimitStore`: which store a limiter counts in, and everything that follows from Redis being
  * lazy, shared and allowed to fail.
  *
- * Sibling:  `rate-limit-store.test.ts`, kept apart on purpose. That file runs the real `RedisStore`
+ * Sibling:  the rate-limit-store test, kept apart on purpose. That file runs the real `RedisStore`
  *           against a fake low-level `redis` client to guard the `connecting`-promise handshake
  *           race. This one mocks `RedisStore` itself, since which store gets built, URL-resolution
  *           priority, lazy construction and the init-failure regression need direct control of

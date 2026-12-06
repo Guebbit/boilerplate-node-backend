@@ -6,7 +6,7 @@
  * rest of the file exists to preserve.
  *
  * Calling it is the side effect (registering modules, mounting middleware), not IMPORTING it —
- * `tests/support/http.ts` calls it once for the `app` object alone, `scenarios/apply.ts` calls
+ * the test HTTP harness calls it once for the `app` object alone, the seed runner calls
  * `boot()` but never `start()`. Nothing here decides to serve traffic: `src/serve.ts` is the one
  * place that calls `start()` and wires it to the process signals, for whichever entry point
  * (`main.ts`) actually wants a listening server.
@@ -60,7 +60,7 @@ export interface AppInstance {
     /**
      * The database, the cache, the queue and its workers, then i18n and the validation messages
      * that read through it — everything a request needs answering except a socket to arrive on.
-     * Separate from {@link AppInstance.start} for one caller — `scenarios/apply.ts` seeds through
+     * Separate from {@link AppInstance.start} for one caller — the seed runner seeds through
      * the repositories, needs the connections and no listener, and must not bind `NODE_PORT` on a
      * container boot.
      */
@@ -80,7 +80,7 @@ export interface AppInstance {
 
 /**
  * What a process may bolt on without the application knowing why: extra routes, and a step between
- * boot and listening. The demo profile's control surface is the only user (`scenarios/run-server.ts`
+ * boot and listening. The demo profile's control surface is the only user (the demo server
  * passes it); production passes none, so nothing here is reachable in a deployment.
  */
 export interface AppExtension {
@@ -106,7 +106,7 @@ export interface AppOptions {
      *
      * Process-wide, because the config slices are: the last app built wins. Read-at-import
      * settings (a limiter's budget) only see it if it was installed before the first import of
-     * this file — `scenarios/apply.ts` does that with `installEnvironment` itself.
+     * this file — the seed runner does that with `installEnvironment` itself.
      */
     env?: EnvironmentOverrides;
     /** Extra routes and a post-boot step. Absent for every profile but the demo one. */
@@ -154,7 +154,7 @@ export const createApp = (options: AppOptions = {}): AppInstance => {
                     const { NODE_PORT: port, NODE_HOST: host } = serverConfig();
                     /**
                      * Unset by default, which binds every interface — the shape every profile but
-                     * the demo one wants. `run-server.ts` sets it to loopback: the demo profile's
+                     * the demo one wants. the demo server sets it to loopback: the demo profile's
                      * tokens are signed with a public, hard-coded secret, so binding every interface
                      * would let anyone on the LAN mint one.
                      */

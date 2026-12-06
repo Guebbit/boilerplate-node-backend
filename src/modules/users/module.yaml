@@ -1,5 +1,0 @@
-summary: 'Admin-side user management; the self-service half is account.'
-subdomain: generic
-tags: [tier:core]
-dependsOn:
-    - access # assignRole/revokeRole/rolesOf, the role half of a user's write ops

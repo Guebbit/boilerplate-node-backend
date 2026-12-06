@@ -3,7 +3,7 @@
  *
  * Risk:      a password hash or stored session digest is as good as its account, and the only
  *            thing between one and a response body is a string in an `omit` list
- *            (`users/model.ts` passes `omit: ['password', …]`, `account/model.ts`
+ *            (a user model passes `omit: ['password', …]`, an account model
  *            `omit: ['tokenHash']`). A new schema field is one line; the `omit` entry beside it is
  *            a second line nothing asks for.
  * Not enough: `select: false` is a query default. It keeps a field out of reads that do not ask,
@@ -35,32 +35,7 @@ const CREDENTIAL_SHAPE = /password|token|secret|salt|apikey|api_key|credential|p
  * Empty today. An entry needs a reason and a reviewer: the whole value of the rule above is that
  * it fires on things nobody thought about, and every exemption is a small hole in that.
  */
-const PUBLISHABLE: { model: string; key: string; because: string }[] = [
-    {
-        model: 'WebhookSubscription',
-        key: 'secretIds',
-        because:
-            'Opaque ring ids only — never the ciphertext or a decrypted secret. This is what ' +
-            'lets an admin name a specific entry for `DELETE .../secrets/:secretId` after ' +
-            '`POST .../secrets` without the response ever carrying anything that could ' +
-            'sign a delivery.'
-    },
-    {
-        model: 'WebhookSubscription',
-        key: 'retiringSecrets',
-        because:
-            'Ring entry ids paired with the instant each stops signing — never the ciphertext ' +
-            'or a decrypted secret. It is what lets a client say when a rotation ends without ' +
-            'knowing the overlap window.'
-    },
-    {
-        model: 'AuditLog',
-        key: 'actorCredentialId',
-        because:
-            "The key's public prefix (`sk_a1b2c3d4`), never the secret or its hash. An audit " +
-            'row names the credential so a reader can tell a key from the person who minted it.'
-    }
-];
+const PUBLISHABLE: { model: string; key: string; because: string }[] = [];
 
 /**
  * Registers every module's schemas, so `mongoose.models` is the whole catalogue.
@@ -85,13 +60,6 @@ const registerAllModels = (): void => {
  */
 const subSchema = (type: mongoose.SchemaType): mongoose.Schema | undefined =>
     'schema' in type ? type.schema! : undefined;
-
-/** Every schema path whose NAME is credential-shaped, including one level of subdocument. */
-const sensitivePaths = (schema: mongoose.Schema): string[] =>
-    Object.entries(schema.paths).flatMap(([name, type]) => {
-        const nested = Object.keys(subSchema(type)?.paths ?? {}).map((child) => `${name}.${child}`);
-        return [name, ...nested].filter((candidate) => CREDENTIAL_SHAPE.test(candidate));
-    });
 
 /**
  * Values that fill every credential-shaped path of a schema, and nothing else.
@@ -137,15 +105,10 @@ describe('credential-shaped fields', () => {
 
     it('finds the models it means to check', () => {
         /**
-         * A canary, and the important one here: if no model held a credential-shaped field the
-         * sweep below would pass over nothing at all and report a system with no secrets in it.
+         * A canary: an empty `mongoose.models` would make the sweep below pass over nothing. This
+         * tier holds one model and no secret, so the sweep guards what a fork adds.
          */
-        expect(Object.keys(mongoose.models).length).toBeGreaterThanOrEqual(8);
-
-        const guarded = Object.values(mongoose.models).filter(
-            (model) => sensitivePaths(model.schema).length > 0
-        );
-        expect(guarded.length).toBeGreaterThanOrEqual(1);
+        expect(Object.keys(mongoose.models).length).toBeGreaterThanOrEqual(1);
     });
 
     it('keeps every one of them out of the serialized document', () => {

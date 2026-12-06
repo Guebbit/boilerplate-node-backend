@@ -66,16 +66,8 @@ describe('npm run tool', () => {
         const listing = String(mockLog.mock.calls[0]?.[0]);
         expect(listing).toMatch(/config:check\s+Judge the environment and exit/u);
         // One line per tool: a wrong path in the map would drop its line without any other symptom.
-        expect(listing.split('\n').slice(1)).toHaveLength(7);
-        for (const name of [
-            'reencrypt',
-            'config:check',
-            'access:bootstrap',
-            'ops:reapply-erasures',
-            'refresh:breached-passwords',
-            'db:cache:clear',
-            'scenario:tls'
-        ])
+        expect(listing.split('\n').slice(1)).toHaveLength(3);
+        for (const name of ['reencrypt', 'config:check', 'db:cache:clear'])
             expect(listing).toContain(name);
         expect(mockExit).not.toHaveBeenCalled();
     });
@@ -90,7 +82,6 @@ describe('npm run tool', () => {
 
         const listing = String(mockLog.mock.calls[0]?.[0]);
         expect(listing).not.toContain('scenario:images');
-        expect(listing).toContain('scenario:tls');
     });
 
     it('hands the tool its own arguments, without the tool name', async () => {

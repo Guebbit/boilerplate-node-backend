@@ -247,10 +247,6 @@ export default defineConfig({
                                 {
                                     text: 'Core and data',
                                     link: '/understand/tools-explained-core'
-                                },
-                                {
-                                    text: 'Observability',
-                                    link: '/understand/tools-explained-observability'
                                 }
                             ]
                         },
@@ -290,10 +286,6 @@ export default defineConfig({
                                 {
                                     text: 'Client-side',
                                     link: '/understand/defences/client-side'
-                                },
-                                {
-                                    text: 'Authentication',
-                                    link: '/understand/defences/authentication'
                                 },
                                 {
                                     text: 'Authorization',
@@ -369,8 +361,7 @@ export default defineConfig({
                             link: '/build/docker-and-podman-reference'
                         },
                         { text: 'Containers: Podman', link: '/build/docker-and-podman-podman' },
-                        { text: 'Pairing & Ports', link: '/build/pairing-and-ports' },
-                        { text: 'The demo profile', link: '/build/demo-profile' }
+                        { text: 'Pairing & Ports', link: '/build/pairing-and-ports' }
                     ]
                 },
                 {
@@ -606,20 +597,11 @@ export default defineConfig({
                     text: 'Observe',
                     items: [
                         {
-                            text: 'Observability Stack Reference',
-                            link: '/operate/observability-reference'
+                            text: 'Add monitoring from core',
+                            link: '/operate/add-monitoring-from-core'
                         },
-                        { text: 'Grafana', link: '/operate/grafana' },
-                        { text: 'Prometheus', link: '/operate/prometheus' },
-                        { text: 'Loki', link: '/operate/loki' },
-                        { text: 'Tempo', link: '/operate/tempo' },
                         { text: 'OpenTelemetry', link: '/operate/opentelemetry' },
-                        { text: 'Gatus', link: '/operate/gatus' },
-                        { text: 'Winston & Audit Logs', link: '/operate/winston' },
-                        {
-                            text: 'Frontend Observability',
-                            link: '/operate/frontend-observability'
-                        }
+                        { text: 'Winston & Audit Logs', link: '/operate/winston' }
                     ]
                 }
             ],
@@ -633,7 +615,6 @@ export default defineConfig({
                     items: [
                         { text: 'Endpoints', link: '/reference/endpoints' },
                         { text: 'GET /config — the boot answer', link: '/reference/config' },
-                        { text: 'Observability Endpoints', link: '/reference/observability' },
                         { text: 'Error Responses', link: '/reference/errors' },
                         { text: 'Success Responses', link: '/reference/responses' },
                         { text: 'Sorting a List', link: '/reference/sorting' },

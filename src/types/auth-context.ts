@@ -57,7 +57,7 @@ export interface AuthContext {
     imageUrl?: string;
     /**
      * Epoch seconds this session last actually proved itself — carried from the token's own
-     * required `auth_time` claim, never derived here. See `TokenData` in `account/session/jwt.ts`.
+     * required `auth_time` claim, never derived here. See `TokenData` in a session token module.
      * `requireFreshAuth` is what reads this; nothing else should need to.
      */
     authTime: number;
@@ -97,8 +97,6 @@ export interface AuthContext {
 
 /**
  * The two stamps a session's countdowns run from, as the request that read them saw them.
- *
- * @see docs/understand/sessions.md#the-staff-idle-timeout
  */
 export interface SessionClock {
     /**

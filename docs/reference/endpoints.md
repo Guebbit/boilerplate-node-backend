@@ -32,82 +32,13 @@ A minimal root endpoint used to verify the process is alive, and `GET /config`: 
 
 An unknown path answers 404. A path the contract knows, asked with a method it does not give it, answers 405 with an `Allow` header ([why and how](../understand/write-methods.md#a-known-path-with-the-wrong-method)).
 
-## Observability
+## Notes
 
-> The domain behind these routes: [`observability`](../modules/observability.md) · routes and middleware: `src/modules/observability/routes.ts`
+> The domain behind these routes: [`notes`](../modules/notes.md) · routes and middleware: `src/modules/notes/routes.ts`
 
-Endpoints for health checks, metrics, and audit logs. None of these is public. The live dashboard's SSE stream needs `read:ObservabilitySnapshot` (by session cookie, since an `EventSource` cannot set a header), Prometheus scrapes `/observability/metrics` with a static token, and the rest need `read:ObservabilitySnapshot` and are intended for internal tooling. See the dedicated [Observability Endpoints](./observability.md) page for response shapes and tool links.
-
-## Account & Auth
-
-> The domain behind these routes: [`account`](../modules/account.md) · routes and middleware: `src/modules/account/routes.ts`
-
-Two ways to stay signed in, picked per deployment (`session` on `GET /config` says which; [the two modes](../understand/sessions.md)). In `jwt` mode login returns a short-lived access `token` and sets a long-lived refresh cookie, and `POST /account/refresh` issues a new access token without re-authenticating. In `cookie` mode login sets one HttpOnly `__Host-session` cookie (or, for a client that asks for `transport: bearer`, returns a `sessionToken` to send as `Authorization: Bearer ses_…`), and there is nothing to refresh. Password reset is a two-step flow: request sends an email with a signed link, confirm validates it and updates the password. Email verification follows the same two-step shape — signup sends the first link automatically, and `verified` on the `User` is informational only (no endpoint refuses an unverified account).
-
-Expired sessions and one-time tokens need no sweep: each row carries its own expiry date and the
-database deletes it. The one nightly job here, `reap:previous-emails`
-(`services/previous-email-cleanup.ts`), forgets the previous address of an account whose undo link
-has lapsed. There is no endpoint for it: a manual run is `npm run job reap:previous-emails` (inside a running container:
-`cd /app && node --import tsx scripts/ops/run-job.ts reap:previous-emails`).
-
-## Users (staff)
-
-> The domain behind these routes: [`users`](../modules/users.md) · routes and middleware: `src/modules/users/routes.ts`
-
-Full user management, behind `read:User` / `create:User` / `update:User` / `delete:User` per route; the action doors have their own keys: `ban:User` (activate, deactivate) and `assign:Role` (assign and revoke a role). The equivalent self-service actions (profile read, account deletion) live under `/account`.
-
-The three `/hard` routes are not extra operations in disguise. Each mounts the same handler as its
-`:id` sibling behind `routeFlag('hardDelete')`, so the destructive variant has a URL of its own —
-which is what makes it something a client asks for deliberately rather than a query string it can
-set by accident.
-
-## Locales
-
-> The domain behind these routes: [`locales`](../modules/locales.md) · routes and middleware: `src/modules/locales/routes.ts`
-
-Language discovery and the API's own message dictionary. Public and uncached-by-token on purpose:
-an unauthenticated client that has just failed to reach the API is exactly who needs the
-dictionary, so requiring a token would make it unavailable in the one case it exists for. Both
-responses are cached for an hour — the copy changes only on deploy.
-
-## Webhooks
-
-> The domain behind these routes: [`webhooks`](../modules/webhooks.md) · routes and middleware: `src/modules/webhooks/routes.ts`
-
-Subscription CRUD (`/webhooks/subscriptions`, including secret rotation), the delivery log (`GET /webhooks/deliveries`) and the event catalogue (`GET /webhooks/events`, served from `asyncapi.public.yaml`). Reachable by a session or an API key.
-
-## API keys
-
-> The domain behind these routes: [`api-keys`](../modules/api-keys.md) · routes and middleware: `src/modules/api-keys/routes.ts`
-
-Mint, list, read one and revoke machine credentials (`/api-keys`), each behind `read:ApiKey`, `create:ApiKey` or `delete:ApiKey`. Only a digest of the token is stored.
-
-## Audit
-
-> The domain behind these routes: [`audit-logs`](../modules/audit-logs.md) · routes and middleware: `src/modules/audit-logs/routes.ts`, `src/modules/audit-logs/account-routes.ts`
-
-Two reads. `GET /audit`, behind `read:AuditLog`, is the queryable trail, kept for the window its TTL index enforces. `GET /account/consultations` (mounted at `/account`) is the caller's own list of when staff opened their data: a session only, no API key.
-
-## Antibot
-
-> The domain behind these routes: [`antibot`](../modules/antibot.md) · routes and middleware: `src/modules/antibot/routes.ts`
-
-`antibot` on `GET /config` says which human-challenge provider is active; `GET /antibot/challenge` issues the work a self-hosted provider asks for.
-
-## Sitemap
-
-> The domain behind these routes: [`sitemap`](../modules/sitemap.md) · routes and middleware: `src/modules/sitemap/routes.ts`
-
-Public sitemap files for search engines: `GET /sitemap/index.xml`, and one `GET /sitemap/{source}-{page}.xml` per run of each source: `pages` (the static pages) and the pages a module lists (`notes`, `products`).
-
-## Realtime
-
-Realtime is server → client only, via Server-Sent Events on `GET /observability/events` — ordinary Express routes, so all the usual middleware applies. Event names and payload shapes come from `asyncapi.yaml`; see [Observability Endpoints](./observability.md).
-
-There is no WebSocket endpoint. SSE covers the push case without upgrade handling and works unchanged with several copies, since each stream is served entirely by the copy that accepted it. The notifications stream has a Redis pub/sub backplane, so a frame written in another process still reaches it (how); the observability stream does not. Adding bidirectional messaging means adding `ws` plus an `'upgrade'` listener on the HTTP server in `src/app.ts`, since a connection is pinned to one copy.
+A note's life is `draft`, `published`, `archived`: each step is its own route (`POST /notes/{id}/publish`, `/archive`, `/unarchive`), not a field a client sets, so the guard of a transition is the guard of one URL. `PUT` and `PATCH` change the content, never the status. Every write needs the sign-in the deployment has: on this tier the [admin key](../modules/admin-key.md) as a bearer token, and a request without it answers 401.
 
 ## Read next
 
-- [Observability Endpoints](./observability.md)
 - [API overview](../build/api-contracts.md#rest-patterns-used-here)
 - [OpenAPI Workflow](../build/openapi-workflow.md)

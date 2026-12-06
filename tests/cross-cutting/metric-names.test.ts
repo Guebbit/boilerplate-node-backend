@@ -2,9 +2,9 @@
  * A metric name is an identifier three places agree on, and only one is type-checked.
  *
  * Declared:   in a module's `metrics.ts`, registered on the shared registry.
- * Named by:   `observability/controllers/get-observability-metrics-overview.ts`, which reads
- *             three by STRING (it may not import a domain), and Prometheus, Grafana and every
- *             alert, which live outside this repo and cannot be refactored with it.
+ * Named by:   Prometheus, Grafana and every alert, which live outside this repo and cannot be
+ *             refactored with it. A fork that adds an overview endpoint reading names by string
+ *             adds its own case here.
  * Failure:    a rename compiles, lints and passes every unit test. `getSingleMetric` answers
  *             `undefined`, the overview reports the counter as absent (a shape it handles on
  *             purpose, for a DELETED module), and the dashboard goes flat rather than red.
@@ -22,16 +22,10 @@ import path from 'node:path';
 import { MODULES_ROOT } from '@tests/paths';
 import { infrastructureMetricData } from '@infrastructure/observability/metrics.generated';
 
-/** The overview controller file, read as text. */
-const OVERVIEW_CONTROLLER = path.join(
-    MODULES_ROOT,
-    'observability/controllers/get-observability-metrics-overview.ts'
-);
-
 /**
  * Comments out, so a note between `new Counter({` and its `name:` does not hide a declaration.
  *
- * `account/metrics.ts` carries exactly that — a line explaining the naming convention, sitting
+ * a module's metrics file carries exactly that — a line explaining the naming convention, sitting
  * where the pattern below expects the first field — and the sweep read straight past the counter
  * the overview endpoint depends on most.
  */
@@ -71,46 +65,14 @@ const declarations = (): Declaration[] => [
     }))
 ];
 
-/**
- * The names the overview endpoint reads by string.
- *
- * Read from source text rather than from an export, because there is no export to read: the
- * literals are the point. A constant listing them would be one more thing to keep in step, and the
- * controller would still be free to spell a name inline.
- */
-const namesReadByLiteral = (): string[] =>
-    [
-        ...withoutComments(readFileSync(OVERVIEW_CONTROLLER, 'utf8')).matchAll(
-            /readCounter\('([^']+)'\)/g
-        )
-    ].map(([, name]) => name);
-
 describe('metric names', () => {
     it('finds the metrics and the readers it means to check', () => {
         /**
          * A canary: a renamed file or a changed call shape would otherwise make every case below a
          * sweep over an empty list, which passes and proves nothing.
          */
-        expect(metricFiles().length).toBeGreaterThanOrEqual(3);
-        expect(declarations().length).toBeGreaterThanOrEqual(12);
-        expect(namesReadByLiteral().length).toBeGreaterThanOrEqual(3);
-    });
-
-    it('resolves every name the overview endpoint reads by string', () => {
-        /**
-         * The live one. `getSingleMetric` answering `undefined` is indistinguishable from a module
-         * that was removed, so the endpoint cannot tell a rename from a deletion — and neither can
-         * anyone reading its output.
-         */
-        const declared = new Set(declarations().map(({ name }) => name));
-        const unresolved = namesReadByLiteral()
-            .filter((name) => !declared.has(name))
-            .map(
-                (name) =>
-                    `${name} — read by get-observability-metrics-overview.ts, declared by no module`
-            );
-
-        expect(unresolved).toEqual([]);
+        expect(metricFiles().length).toBeGreaterThanOrEqual(1);
+        expect(declarations().length).toBeGreaterThan(0);
     });
 
     it('registers every metric on the shared registry', () => {

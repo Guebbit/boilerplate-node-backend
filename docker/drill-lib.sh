@@ -10,18 +10,9 @@
 # the app boots without it. Every other secret the compose file names gets a random value, so a secret
 # added to compose.production.yaml is generated here with no edit.
 DRILL_EMPTY_SECRETS="restic_repository_env
-oauth_google_client_secret
-oauth_github_client_secret
 antibot_altcha_secret
 antibot_turnstile_secret
 posthog_personal_api_key
-alert_webhook_url
-alert_heartbeat_token
-alert_ntfy_url
-alert_ntfy_token
-alert_telegram_bot_token
-alert_pushover_user_key
-alert_pushover_token
 backup_heartbeat_token"
 
 # Creates `clients/$1` with a secret file per `secrets:` entry of compose.production.yaml and an `.env`.
@@ -49,13 +40,7 @@ NODE_SMTP_PORT=$smtp_port
 NODE_SMTP_REQUIRE_TLS=$smtp_require_tls
 NODE_SMTP_USER=drill@example.com
 NODE_SMTP_SENDER="Drill <drill@example.com>"
-NODE_LEGAL_COUNTRY=IT
-NODE_LEGAL_NAME=Deploy Drill S.r.l.
-NODE_LEGAL_STREET=Via Roma 1
-NODE_LEGAL_CITY=Bologna
-NODE_LEGAL_ZIP=40121
 NODE_SUPPORT_EMAIL=support@example.com
-NODE_LEGAL_PHONE=+39 051 555 0100
 E
 }
 

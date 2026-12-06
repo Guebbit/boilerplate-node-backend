@@ -40,7 +40,7 @@ const { app } = createApp();
 
 /**
  * The verbs a contract route declares, upper-case, as supertest names them in lower case. Local, not
- * `tests/support/ownership-sweep.ts`'s `Verb`: that file reaches modules, and this test must stay
+ * the ownership sweep's `Verb`: that file reaches modules, and this test must stay
  * in a build with none.
  */
 type Verb = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

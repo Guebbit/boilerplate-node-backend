@@ -80,23 +80,22 @@ spec:
                       allowPrivilegeEscalation: false
                       capabilities:
                           drop: [ALL]
-                  # The worker's own port (NODE_WORKER_PORT, default 3010): `GET /livez` for the probes and
-                  # the Prometheus scrape at /observability/metrics (the Service below). Liveness is
+                  # The worker's own port (NODE_WORKER_PORT, default 3010): `GET /livez` for the probes. Liveness is
                   # "the process answers", never a dependency (docs/operate/health-checks.md).
                   ports:
-                      - name: metrics
+                      - name: http
                         containerPort: 3010
                   startupProbe:
                       httpGet:
                           path: /livez
-                          port: metrics
+                          port: http
                       periodSeconds: 5
                       timeoutSeconds: 5
                       failureThreshold: 36
                   livenessProbe:
                       httpGet:
                           path: /livez
-                          port: metrics
+                          port: http
                       periodSeconds: 30
                       timeoutSeconds: 5
                       failureThreshold: 3
@@ -125,24 +124,3 @@ spec:
                 - name: data
                   persistentVolumeClaim:
                       claimName: data
----
-# The stable address a scraper (a Prometheus Service discovery, a ServiceMonitor) finds the worker
-# at. Two alert counters (`queue_jobs_dead_lettered_total`, `webhook_delivery_attempts_total`) move
-# only in the worker, so the scrape must reach it: path `/observability/metrics`, bearer token =
-# the `metrics_token` secret, the same as the API's. The default-deny NetworkPolicy blocks the
-# scraper until its own allow rule exists (docs/operate/deployment-hardening.md#on-kubernetes).
-apiVersion: v1
-kind: Service
-metadata:
-    name: worker
-    labels:
-        app.kubernetes.io/name: worker
-        boilerplate/stage: app
-spec:
-    type: ClusterIP
-    selector:
-        app.kubernetes.io/name: worker
-    ports:
-        - name: metrics
-          port: 3010
-          targetPort: metrics

@@ -88,7 +88,7 @@ promote; an operator who types an address in sets it the same way.
 **The staff role is the one part that can be switched off.** It contributes nothing while the
 account has no authenticator app armed, so an account that holds `admin` and no app is a customer
 that can enrol. See
-[Staff need an authenticator app](../modules/account-two-factor.md#staff-need-an-authenticator-app).
+Staff need an authenticator app.
 
 Using a basket needs no rule: every signed-in account shops, staff included, so the cart routes,
 a reorder and a wishlist's move into the cart ask only for a signed-in session. Placing an order
@@ -111,12 +111,6 @@ evaluator answers it (`own` where a condition pins the rule to the caller's own 
 freshly proved session is demanded, and whether an API key can be minted with it).
 `npm run regenerate` rewrites them; `npm run check` fails the build on drift.
 
-| Module                                                              | Module                                             | Module                                             |
-| ------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------- |
-| [locales](../modules/locales.md#who-can-do-what) (and translations) | [users](../modules/users.md#who-can-do-what)       | [access](../modules/access.md#who-can-do-what)     |
-| [audit-logs](../modules/audit-logs.md#who-can-do-what)              | [webhooks](../modules/webhooks.md#who-can-do-what) | [api-keys](../modules/api-keys.md#who-can-do-what) |
-| [observability](../modules/observability.md#who-can-do-what)        | [the role matrix](#the-role-matrix)                |                                                    |
-
 ## The role matrix
 
 <!-- role-matrix:start -->
@@ -124,19 +118,19 @@ freshly proved session is demanded, and whether an API key can be minted with it
 The roles after the evaluator has had them, the `customer` audience folded into every
 signed-in row. This is what a route guard and a listing actually answer.
 
-| Role         | locales     | core | users   | access | audit-logs | webhooks | api-keys | observability | notes            |
-| ------------ | ----------- | ---- | ------- | ------ | ---------- | -------- | -------- | ------------- | ---------------- |
-| `guest`      | r           | —    | —       | —      | —          | —        | —        | —             | —                |
-| `unverified` | r           | —    | —       | —      | —          | —        | —        | —             | —                |
-| `customer`   | r           | —    | —       | —      | —          | —        | —        | —             | —                |
-| `manager`    | RDISPLAYCUD | RU   | —       | —      | —          | RCUD     | —        | —             | rCud             |
-| `support`    | r           | —    | RU      | —      | —          | —        | —        | —             | rCud             |
-| `editor`     | RDISPLAYCUD | RU   | —       | —      | —          | —        | —        | —             | rCud             |
-| `moderator`  | r           | —    | RCUBAND | —      | —          | —        | —        | —             | RCudDISPLAY      |
-| `admin`      | RDISPLAYCUD | RU   | RCUBAND | ASSIGN | R          | RCUD     | RCD      | —             | RCUDDISPLAYADMIN |
-| `operator`   | —           | —    | —       | —      | —          | —        | —        | R             | —                |
+| Role         | core | notes            |
+| ------------ | ---- | ---------------- |
+| `guest`      | —    | —                |
+| `unverified` | —    | —                |
+| `customer`   | —    | —                |
+| `manager`    | RU   | rCud             |
+| `support`    | —    | rCud             |
+| `editor`     | RU   | rCud             |
+| `moderator`  | —    | RCudDISPLAY      |
+| `admin`      | RU   | RCUDDISPLAYADMIN |
+| `operator`   | —    | —                |
 
-UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `display` `ban` `assign` `admin` written out in full · — nothing
+UPPERCASE — a rule with no condition, every row · lowercase — narrowed to the caller’s own or the published rows · `r` read · `c` create · `u` update · `d` delete · `display` `admin` written out in full · — nothing
 
 Read down a column to see who touches one part of the app; read across a row to see one
 person’s whole job. `operator` is the only row outside the tenant entirely: it runs the
@@ -155,9 +149,6 @@ enforced per rule.
   **`shared/cases/authorization.cases.yaml`** — dozens of cases, most of them denials, run by both backends. All three byte-identical in the PHP twin.
 - **`kernel/permissions.ts`** turns an account's audience and its two role names into the rules for
   ONE scope, expanding sets; **`kernel/ability.ts`** builds the CASL ability and answers `holds`.
-- **`@modules/access`** stores the ASSIGNMENT half — tenants and memberships, never a role's own
-  permissions — with the invariants as refusals: only a holder of `assign:Role` hands out a
-  role, and `customer`, `unverified` and `guest` are never granted because they are computed.
   Removing a tenant's last administrator is allowed. It also answers the protection of staff
   accounts (`canChangeAccount`). Routeless — `account`, `api-keys`, `users` and the modules that
   write on a buyer's behalf are its consumers.
@@ -199,5 +190,4 @@ widened scope does not fail a test that only checks the right thing is allowed.
 ## Read next
 
 - [Authorization: the model](./authorization-model.md): the permission model in full.
-- [Two ways to stay signed in](./sessions.md)
 - [Security](./security.md)

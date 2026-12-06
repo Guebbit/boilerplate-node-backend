@@ -309,7 +309,7 @@ const getChannel = (): ConfirmChannel | undefined => {
 
 /**
  * What this adapter's connection is doing, for `GET /observability/health`. No I/O — see the
- * header of `modules/observability/services/dependency-health.ts` for why a health endpoint never
+ * header of the dependency-health read for why a health endpoint never
  * dials the broker; `ready`/`unavailable` cover every "not disabled" state, `connecting` included,
  * since amqplib's recovery makes no distinction visible from out here.
  */
@@ -516,7 +516,7 @@ export const retryQueueOf = (queue: string): string => `${queue}.retry`;
  * Every worker queue's current dead-letter depth, read live off the broker.
  *
  * Why:      the one part of `GET /observability/health`'s `queues` field that DOES do I/O (see
- *           `modules/observability/services/dependency-health.ts`'s header for why the rest never
+ *           the dependency-health read's header for why the rest never
  *           does) — a queue's parked count exists nowhere else in this process, unlike every
  *           other dependency's state, which is already tracked in memory.
  * Channel:  a dedicated, short-lived one, never {@link getChannel}'s shared one. `assertQueue` on

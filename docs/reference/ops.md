@@ -40,7 +40,6 @@ flowchart LR
 | `compose*.yaml` (repo root) | The shared base, the development stack (auto-loaded beside it), its production shape (built image, no dev tooling), the backup server's second machine, and the shared proxy for several client stacks | [Docker & Podman](../build/docker-and-podman.md) · [First deploy](../operate/first-deploy.md) |
 | `docker/`                   | The Dockerfiles, the container scripts (Mongo init and replica-set bootstrap, `deploy.sh`, `boot-check.sh`, `ensure-deps.sh`), the generated `crontab`, the nginx and Caddy configs                    | [Deploy and rollback](../operate/deploy-and-rollback.md)                                      |
 | `docker/backup/`            | The backup container's scripts: entrypoint, one backup run, weekly maintenance                                                                                                                         | [Backups](../operate/backups.md)                                                              |
-| `docker/observability/`     | The Prometheus, Alertmanager, Loki, Tempo, Alloy and Grafana configs the stack mounts                                                                                                                  | [Observability](../operate/grafana.md)                                                        |
 | `.dockerignore`             | What never enters the build context, `.git` included (the in-container `complete` gate mounts it read-only instead)                                                                                    | [Docker & Podman](../build/docker-and-podman.md)                                              |
 
 ## Images
@@ -53,16 +52,9 @@ flowchart LR
 
 One config per service in the chain. Each is mounted into its container by the compose file.
 
-| Service in the chain    | Its config under `docker/observability/`                                                                     | Read next                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| OpenTelemetry collector | Receivers, processors and exporters for traces                                                               | [OpenTelemetry](../operate/opentelemetry.md)    |
-| Tempo                   | Storage and retention for traces                                                                             | [Tempo](../operate/tempo.md)                    |
-| Prometheus              | The scrape configuration (dev and production), the alert rules, and the rules about the alerting path itself | [Prometheus](../operate/prometheus.md)          |
-| Alertmanager            | Where a firing alert goes: the config template and its render and route-test scripts                         | [Alerting](../operate/prometheus.md)            |
-| Loki and Alloy          | Loki's storage and schema; Alloy's browser-facing intake and container-log pipeline                          | [Loki](../operate/loki.md)                      |
-| Grafana                 | Provisioned data sources, the dashboard providers and the dashboards themselves                              | [Grafana](../operate/grafana.md)                |
-| Gatus                   | The development status page's checks                                                                         | [Gatus](../operate/gatus.md)                    |
-| Umami                   | The analytics database initialisation                                                                        | [Product Analytics](../understand/analytics.md) |
+| Service in the chain | Its config under `docker/observability/` | Read next                                       |
+| -------------------- | ---------------------------------------- | ----------------------------------------------- |
+| Umami                | The analytics database initialisation    | [Product Analytics](../understand/analytics.md) |
 
 `ls docker/observability` is the file list; the compose file mounts each into its container.
 
@@ -90,16 +82,11 @@ its own supercronic, so the backup secrets stay out of the `cron` container. See
 
 <!-- jobs:start -->
 
-| Job                                    | Schedule (UTC) | Leased | What it does                                                                                                                                                                |
-| -------------------------------------- | -------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run job reap:quarantine`          | 02:00 nightly  | No     | Deletes quarantined upload files past their retention window.                                                                                                               |
-| `npm run job reap:orphaned-images`     | 02:03 nightly  | No     | Deletes a stored image or thumbnail no document names, once it is over an hour old.                                                                                         |
-| `npm run job sweep:outbox`             | every minute   | No     | Publishes every due outbox event — the backstop for the writer's own after-commit nudge.                                                                                    |
-| `npm run job reap:inactive-accounts`   | 02:05 nightly  | Yes    | Minimises an account inactive past NODE_INACTIVE_MINIMISE_DAYS; with deletion turned on, warns, then soft-, then hard-deletes one inactive past NODE_INACTIVE_ACCOUNT_DAYS. |
-| `npm run job reap:previous-emails`     | 02:07 nightly  | Yes    | Forgets the previous email of an account whose undo link has lapsed (sessions and one-time tokens delete themselves at their own expiry date).                              |
-| `npm run job reap:account-exports`     | 02:09 nightly  | No     | Deletes built data exports (file and row) past NODE_ACCOUNT_EXPORT_TTL_DAYS; the account can ask again.                                                                     |
-| `npm run job reap:scheduled-deletions` | `13 * * * *`   | Yes    | Erases, cascade included, every account whose owner asked to delete it and whose grace (NODE_ACCOUNT_DELETION_GRACE_DAYS) has run out, then mails the goodbye.              |
-| `npm run job sweep:webhook-retries`    | every minute   | No     | Re-enqueues a webhook delivery whose `nextAttemptAt` has come — the delayed-retry story's other half.                                                                       |
+| Job                                | Schedule (UTC) | Leased | What it does                                                                             |
+| ---------------------------------- | -------------- | ------ | ---------------------------------------------------------------------------------------- |
+| `npm run job reap:quarantine`      | 02:00 nightly  | No     | Deletes quarantined upload files past their retention window.                            |
+| `npm run job reap:orphaned-images` | 02:03 nightly  | No     | Deletes a stored image or thumbnail no document names, once it is over an hour old.      |
+| `npm run job sweep:outbox`         | every minute   | No     | Publishes every due outbox event — the backstop for the writer's own after-commit nudge. |
 
 <!-- jobs:end -->
 
@@ -107,7 +94,7 @@ The nightly jobs are staggered a few minutes apart so they do not all land on th
 once. `sweep:webhook-retries` and `sweep:outbox`
 run on a different schedule entirely, every minute, because the
 sweep interval IS the retry granularity for what each covers — see
-[webhooks](../modules/webhooks.md#the-delivery-path).
+webhooks.
 `tests/cross-cutting/scheduled-jobs.test.ts` holds the declarations to their rules (a unique name, a
 five-field schedule, a `reap:`/`sweep:` prefix) and `npm run check` holds the generated files
 to the declarations, so a job that exists in one place and not the other cannot reach `main`.
@@ -135,7 +122,7 @@ success or not).
 
 **How long a job may go without a success** is its own `staleAfter`, in seconds, declared with its
 schedule. Every process exports it as `job_stale_after_seconds{task="…"}`, and two alerts compare each
-job's last success to it (`docker/observability/prometheus.alert-rules.root.yaml`): `ScheduledJobStale`
+job's last success to it: `ScheduledJobStale`
 for a job that may go a day or more, `FrequentSweepStale` for one that may not. Neither names a job.
 
 - **Not declared:** two days, 172800 (`DEFAULT_STALE_AFTER_SECONDS`). A nightly job declares nothing.
@@ -175,11 +162,9 @@ Past the TTL indexes, retention is a job, not a timer on a row: the reapers and 
 table above, and each script's header says what it matches and why it is safe to repeat. What each
 one removes or unsets, and why (the inactive-account step and its two dials), is
 [Data Retention](../understand/data-retention.md). The sweeps that heal other state belong to their
-module: the webhook retries in [webhooks](../modules/webhooks.md#the-delivery-path).
+module: the webhook retries in webhooks.
 
-Log lines are Loki's retention, not Mongo's: `docker/observability/loki.config.yaml` sets
-`retention_period: 168h` (7 days) for the local stack. A production deployment tunes this
-independently — it is the one retention window this repo does not read from `.env`.
+Log lines are the log store's retention, not Mongo's; this repo does not read that window from `.env`.
 
 The lawful basis behind each of these windows, and the subject-request and breach runbooks that
 sit on top of them, are in [Data Protection](../understand/data-protection.md).
@@ -220,9 +205,10 @@ stays out of the notify job, so its green cannot close a sweep that never ran.
 `public/` is served by the static handler, which is also why `.gitignore` excludes uploads from it
 — anything a user uploads lands in a tracked directory.
 
-| Pattern            | What it is                                                                                       | Read next |
-| ------------------ | ------------------------------------------------------------------------------------------------ | --------- |
-| `public/favicon/*` | The favicon set and its manifests — every size and format a browser or mobile launcher asks for. | —         |
+| Pattern                          | What it is                                                                                                                                                                                                                      | Read next                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `src/modules/*/templates/*.ejs`  | One template per email a module sends, or the PDF a module renders (today, `invoicing`'s), named for the module and the event that sends it — collected via `AppModule.templates`, so deleting the module deletes them with it. | [Email & PDF Rendering](../understand/email-and-rendering.md) · [Modules](./src-modules.md) |
+| `shared/templates/layouts/*.ejs` | The shared wrappers those templates include: the email head and the common footer — owned by no module, the same reasoning `shared/contracts` is. Styling lives here so a template holds only its own content.                  | [Email & PDF Rendering](../understand/email-and-rendering.md)                               |
 
 ## The docs site itself
 

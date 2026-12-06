@@ -8,8 +8,6 @@
  *          Prettier's layout of the `state:` maps included.
  * Shape:   a fragment is `accounts:` with one block per account, each starting with `after:`,
  *          the account it follows. `after` places the block and is not written out.
- *
- * @see docs/build/demo-profile.md#the-named-accounts
  */
 
 import { readFileSync } from 'node:fs';

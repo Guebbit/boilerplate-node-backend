@@ -62,11 +62,6 @@ const config: KnipConfig = {
         '@stryker-mutator/jest-runner',
         // Provides `spectral:oas` and `spectral:asyncapi` to `shared/contracts/spectral*.yaml`.
         '@stoplight/spectral-rulesets'
-    ],
-    // System tools a script spawns.
-    ignoreBinaries: [
-        // `scenarios/tools/generate-webhook-sink-tls.ts` shells out to it.
-        'openssl'
     ]
 };
 

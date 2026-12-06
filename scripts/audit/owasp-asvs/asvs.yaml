@@ -465,32 +465,28 @@ rules:
       section: 'Cookie Setup'
       applies_when: null
       rule: 'Verify that cookies have the ''Secure'' attribute set, and if the ''\__Host-'' prefix is not used for the cookie name, the ''__Secure-'' prefix must be used for the cookie name.'
-      evidence:
-          [docs/understand/defences/authentication.md#how-a-session-is-held-and-why-that-shape]
+      evidence: []
     - id: asvs-3-3-2
       req: 3.3.2
       level: 2
       section: 'Cookie Setup'
       applies_when: null
       rule: "Verify that each cookie's 'SameSite' attribute value is set according to the purpose of the cookie, to limit exposure to user interface redress attacks and browser-based request forgery attacks, commonly known as cross-site request forgery (CSRF)."
-      evidence:
-          [docs/understand/defences/authentication.md#how-a-session-is-held-and-why-that-shape]
+      evidence: []
     - id: asvs-3-3-3
       req: 3.3.3
       level: 2
       section: 'Cookie Setup'
       applies_when: null
       rule: "Verify that cookies have the '__Host-' prefix for the cookie name unless they are explicitly designed to be shared with other hosts."
-      evidence:
-          [docs/understand/defences/authentication.md#how-a-session-is-held-and-why-that-shape]
+      evidence: []
     - id: asvs-3-3-4
       req: 3.3.4
       level: 2
       section: 'Cookie Setup'
       applies_when: null
       rule: "Verify that if the value of a cookie is not meant to be accessible to client-side scripts (such as a session token), the cookie must have the 'HttpOnly' attribute set and the same value (e. g. session token) must only be transferred to the client via the 'Set-Cookie' header field."
-      evidence:
-          [docs/understand/defences/authentication.md#how-a-session-is-held-and-why-that-shape]
+      evidence: []
     - id: asvs-3-4-1
       req: 3.4.1
       level: 1
@@ -805,535 +801,371 @@ rules:
       section: 'Authentication Documentation'
       applies_when: null
       rule: 'Verify that application documentation defines how controls such as rate limiting, anti-automation, and adaptive response, are used to defend against attacks such as credential stuffing and password brute force. The documentation must make clear how these controls are configured and prevent malicious account lockout.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#guessing-the-credential,
-              docs/understand/security-auth.md
-          ]
+      evidence: []
     - id: asvs-6-1-2
       req: 6.1.2
       level: 2
       section: 'Authentication Documentation'
       applies_when: null
       rule: 'Verify that a list of context-specific words is documented in order to prevent their use in passwords. The list could include permutations of organization names, product names, system identifiers, project codenames, department or role names, and similar.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#guessing-the-credential,
-              docs/understand/security-auth.md
-          ]
+      evidence: []
     - id: asvs-6-1-3
       req: 6.1.3
       level: 2
       section: 'Authentication Documentation'
       applies_when: null
       rule: 'Verify that, if the application includes multiple authentication pathways, these are all documented together with the security controls and authentication strength which must be consistently enforced across them.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#guessing-the-credential,
-              docs/understand/security-auth.md
-          ]
+      evidence: []
     - id: asvs-6-2-1
       req: 6.2.1
       level: 1
       section: 'Password Security'
       applies_when: null
       rule: 'Verify that user set passwords are at least 8 characters in length although a minimum of 15 characters is strongly recommended.'
-      evidence:
-          [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
-              docs/understand/defences/authentication.md#guessing-the-credential
-          ]
+      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
     - id: asvs-6-2-2
       req: 6.2.2
       level: 1
       section: 'Password Security'
       applies_when: null
       rule: 'Verify that users can change their password.'
-      evidence:
-          [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
-              docs/understand/defences/authentication.md#guessing-the-credential
-          ]
+      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
     - id: asvs-6-2-3
       req: 6.2.3
       level: 1
       section: 'Password Security'
       applies_when: null
       rule: "Verify that password change functionality requires the user's current and new password."
-      evidence:
-          [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
-              docs/understand/defences/authentication.md#guessing-the-credential
-          ]
+      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
     - id: asvs-6-2-4
       req: 6.2.4
       level: 1
       section: 'Password Security'
       applies_when: null
       rule: "Verify that passwords submitted during account registration or password change are checked against an available set of, at least, the top 3000 passwords which match the application's password policy, e.g. minimum length."
-      evidence:
-          [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
-              docs/understand/defences/authentication.md#guessing-the-credential
-          ]
+      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
     - id: asvs-6-2-5
       req: 6.2.5
       level: 1
       section: 'Password Security'
       applies_when: null
       rule: 'Verify that passwords of any composition can be used, without rules limiting the type of characters permitted. There must be no requirement for a minimum number of upper or lower case characters, numbers, or special characters.'
-      evidence:
-          [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
-              docs/understand/defences/authentication.md#guessing-the-credential
-          ]
+      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
     - id: asvs-6-2-6
       req: 6.2.6
       level: 1
       section: 'Password Security'
       applies_when: null
       rule: 'Verify that password input fields use type=password to mask the entry. Applications may allow the user to temporarily view the entire masked password, or the last typed character of the password.'
-      evidence:
-          [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
-              docs/understand/defences/authentication.md#guessing-the-credential
-          ]
+      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
     - id: asvs-6-2-7
       req: 6.2.7
       level: 1
       section: 'Password Security'
       applies_when: null
       rule: 'Verify that "paste" functionality, browser password helpers, and external password managers are permitted.'
-      evidence:
-          [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
-              docs/understand/defences/authentication.md#guessing-the-credential
-          ]
+      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
     - id: asvs-6-2-8
       req: 6.2.8
       level: 1
       section: 'Password Security'
       applies_when: null
       rule: "Verify that the application verifies the user's password exactly as received from the user, without any modifications such as truncation or case transformation."
-      evidence:
-          [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
-              docs/understand/defences/authentication.md#guessing-the-credential
-          ]
+      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
     - id: asvs-6-2-9
       req: 6.2.9
       level: 2
       section: 'Password Security'
       applies_when: null
       rule: 'Verify that passwords of at least 64 characters are permitted.'
-      evidence:
-          [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
-              docs/understand/defences/authentication.md#guessing-the-credential
-          ]
+      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
     - id: asvs-6-2-10
       req: 6.2.10
       level: 2
       section: 'Password Security'
       applies_when: null
       rule: "Verify that a user's password stays valid until it is discovered to be compromised or the user rotates it. The application must not require periodic credential rotation."
-      evidence:
-          [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
-              docs/understand/defences/authentication.md#guessing-the-credential
-          ]
+      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
     - id: asvs-6-2-11
       req: 6.2.11
       level: 2
       section: 'Password Security'
       applies_when: null
       rule: 'Verify that the documented list of context specific words is used to prevent easy to guess passwords being created.'
-      evidence:
-          [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
-              docs/understand/defences/authentication.md#guessing-the-credential
-          ]
+      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
     - id: asvs-6-2-12
       req: 6.2.12
       level: 2
       section: 'Password Security'
       applies_when: null
       rule: 'Verify that passwords submitted during account registration or password changes are checked against a set of breached passwords.'
-      evidence:
-          [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
-              docs/understand/defences/authentication.md#guessing-the-credential
-          ]
+      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
     - id: asvs-6-3-1
       req: 6.3.1
       level: 1
       section: 'General Authentication Security'
       applies_when: null
       rule: "Verify that controls to prevent attacks such as credential stuffing and password brute force are implemented according to the application's security documentation."
-      evidence:
-          [
-              docs/understand/defences/authentication.md#guessing-the-credential,
-              docs/understand/defences/authentication.md#knowing-an-account-exists
-          ]
+      evidence: []
     - id: asvs-6-3-2
       req: 6.3.2
       level: 1
       section: 'General Authentication Security'
       applies_when: null
       rule: 'Verify that default user accounts (e.g., "root", "admin", or "sa") are not present in the application or are disabled.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#guessing-the-credential,
-              docs/understand/defences/authentication.md#knowing-an-account-exists
-          ]
+      evidence: []
     - id: asvs-6-3-3
       req: 6.3.3
       level: 2
       section: 'General Authentication Security'
       applies_when: null
       rule: 'Verify that either a multi-factor authentication mechanism or a combination of single-factor authentication mechanisms, must be used in order to access the application. For L3, one of the factors must be a hardware-based authentication mechanism which provides compromise and impersonation resistance against phishing attacks while verifying the intent to authenticate by requiring a user-initiated action (such as a button press on a FIDO hardware key or a mobile phone). Relaxing any of the considerations in this requirement requires a fully documented rationale and a comprehensive set of mitigating controls.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#guessing-the-credential,
-              docs/understand/defences/authentication.md#knowing-an-account-exists
-          ]
+      evidence: []
     - id: asvs-6-3-4
       req: 6.3.4
       level: 2
       section: 'General Authentication Security'
       applies_when: null
       rule: 'Verify that, if the application includes multiple authentication pathways, there are no undocumented pathways and that security controls and authentication strength are enforced consistently.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#guessing-the-credential,
-              docs/understand/defences/authentication.md#knowing-an-account-exists
-          ]
+      evidence: []
     - id: asvs-6-4-1
       req: 6.4.1
       level: 1
       section: 'Authentication Factor Lifecycle and Recovery'
       applies_when: null
       rule: 'Verify that system generated initial passwords or activation codes are securely randomly generated, follow the existing password policy, and expire after a short period of time or after they are initially used. These initial secrets must not be permitted to become the long term password.'
-      evidence: [docs/understand/defences/authentication.md#recovery-and-changing-the-credential]
+      evidence: []
     - id: asvs-6-4-2
       req: 6.4.2
       level: 1
       section: 'Authentication Factor Lifecycle and Recovery'
       applies_when: null
       rule: 'Verify that password hints or knowledge-based authentication (so-called "secret questions") are not present.'
-      evidence: [docs/understand/defences/authentication.md#recovery-and-changing-the-credential]
+      evidence: []
     - id: asvs-6-4-3
       req: 6.4.3
       level: 2
       section: 'Authentication Factor Lifecycle and Recovery'
       applies_when: null
       rule: 'Verify that a secure process for resetting a forgotten password is implemented, that does not bypass any enabled multi-factor authentication mechanisms.'
-      evidence: [docs/understand/defences/authentication.md#recovery-and-changing-the-credential]
+      evidence: []
     - id: asvs-6-4-4
       req: 6.4.4
       level: 2
       section: 'Authentication Factor Lifecycle and Recovery'
       applies_when: null
       rule: 'Verify that if a multi-factor authentication factor is lost, evidence of identity proofing is performed at the same level as during enrollment.'
-      evidence: [docs/understand/defences/authentication.md#recovery-and-changing-the-credential]
+      evidence: []
     - id: asvs-6-5-1
       req: 6.5.1
       level: 2
       section: 'General Multi-factor authentication requirements'
       applies_when: null
       rule: 'Verify that lookup secrets, out-of-band authentication requests or codes, and time-based one-time passwords (TOTPs) are only successfully usable once.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#the-second-factor,
-              docs/understand/security-two-factor.md
-          ]
+      evidence: []
     - id: asvs-6-5-2
       req: 6.5.2
       level: 2
       section: 'General Multi-factor authentication requirements'
       applies_when: null
       rule: "Verify that, when being stored in the application's backend, lookup secrets with less than 112 bits of entropy (19 random alphanumeric characters or 34 random digits) are hashed with an approved password storage hashing algorithm that incorporates a 32-bit random salt. A standard hash function can be used if the secret has 112 bits of entropy or more."
-      evidence:
-          [
-              docs/understand/defences/authentication.md#the-second-factor,
-              docs/understand/security-two-factor.md
-          ]
+      evidence: []
     - id: asvs-6-5-3
       req: 6.5.3
       level: 2
       section: 'General Multi-factor authentication requirements'
       applies_when: null
       rule: 'Verify that lookup secrets, out-of-band authentication code, and time-based one-time password seeds, are generated using a Cryptographically Secure Pseudorandom Number Generator (CSPRNG) to avoid predictable values.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#the-second-factor,
-              docs/understand/security-two-factor.md
-          ]
+      evidence: []
     - id: asvs-6-5-4
       req: 6.5.4
       level: 2
       section: 'General Multi-factor authentication requirements'
       applies_when: null
       rule: 'Verify that lookup secrets and out-of-band authentication codes have a minimum of 20 bits of entropy (typically 4 random alphanumeric characters or 6 random digits is sufficient).'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#the-second-factor,
-              docs/understand/security-two-factor.md
-          ]
+      evidence: []
     - id: asvs-6-5-5
       req: 6.5.5
       level: 2
       section: 'General Multi-factor authentication requirements'
       applies_when: null
       rule: 'Verify that out-of-band authentication requests, codes, or tokens, as well as time-based one-time passwords (TOTPs) have a defined lifetime. Out of band requests must have a maximum lifetime of 10 minutes and for TOTP a maximum lifetime of 30 seconds.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#the-second-factor,
-              docs/understand/security-two-factor.md
-          ]
+      evidence: []
     - id: asvs-6-6-1
       req: 6.6.1
       level: 2
       section: 'Out-of-Band authentication mechanisms'
       applies_when: 'A mailed or texted one-time code is used for login or recovery.'
       rule: 'Verify that authentication mechanisms using the Public Switched Telephone Network (PSTN) to deliver One-time Passwords (OTPs) via phone or SMS are offered only when the phone number has previously been validated, alternate stronger methods (such as Time based One-time Passwords) are also offered, and the service provides information on their security risks to users. For L3 applications, phone and SMS must not be available as options.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#the-second-factor,
-              docs/understand/defences/email.md#mail-this-app-sends
-          ]
+      evidence: [docs/understand/defences/email.md#mail-this-app-sends]
     - id: asvs-6-6-2
       req: 6.6.2
       level: 2
       section: 'Out-of-Band authentication mechanisms'
       applies_when: 'A mailed or texted one-time code is used for login or recovery.'
       rule: 'Verify that out-of-band authentication requests, codes, or tokens are bound to the original authentication request for which they were generated and are not usable for a previous or subsequent one.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#the-second-factor,
-              docs/understand/defences/email.md#mail-this-app-sends
-          ]
+      evidence: [docs/understand/defences/email.md#mail-this-app-sends]
     - id: asvs-6-6-3
       req: 6.6.3
       level: 2
       section: 'Out-of-Band authentication mechanisms'
       applies_when: 'A mailed or texted one-time code is used for login or recovery.'
       rule: 'Verify that a code based out-of-band authentication mechanism is protected against brute force attacks by using rate limiting. Consider also using a code with at least 64 bits of entropy.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#the-second-factor,
-              docs/understand/defences/email.md#mail-this-app-sends
-          ]
+      evidence: [docs/understand/defences/email.md#mail-this-app-sends]
     - id: asvs-6-8-1
       req: 6.8.1
       level: 2
       section: 'Authentication with an Identity Provider'
       applies_when: 'The app logs a user in through an identity provider (social login).'
       rule: "Verify that, if the application supports multiple identity providers (IdPs), the user's identity cannot be spoofed via another supported identity provider (eg. by using the same user identifier). The standard mitigation would be for the application to register and identify the user using a combination of the IdP ID (serving as a namespace) and the user's ID in the IdP."
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-6-8-2
       req: 6.8.2
       level: 2
       section: 'Authentication with an Identity Provider'
       applies_when: 'The app logs a user in through an identity provider (social login).'
       rule: 'Verify that the presence and integrity of digital signatures on authentication assertions (for example on JWTs or SAML assertions) are always validated, rejecting any assertions that are unsigned or have invalid signatures.'
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-6-8-3
       req: 6.8.3
       level: 2
       section: 'Authentication with an Identity Provider'
       applies_when: 'The app logs a user in through an identity provider (social login).'
       rule: 'Verify that SAML assertions are uniquely processed and used only once within the validity period to prevent replay attacks.'
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-6-8-4
       req: 6.8.4
       level: 2
       section: 'Authentication with an Identity Provider'
       applies_when: 'The app logs a user in through an identity provider (social login).'
       rule: "Verify that, if an application uses a separate Identity Provider (IdP) and expects specific authentication strength, methods, or recentness for specific functions, the application verifies this using the information returned by the IdP. For example, if OIDC is used, this might be achieved by validating ID Token claims such as 'acr', 'amr', and 'auth_time' (if present). If the IdP does not provide this information, the application must have a documented fallback approach that assumes that the minimum strength authentication mechanism was used (for example, single-factor authentication using username and password)."
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-7-1-1
       req: 7.1.1
       level: 2
       section: 'Session Management Documentation'
       applies_when: null
       rule: "Verify that the user's session inactivity timeout and absolute maximum session lifetime are documented, are appropriate in combination with other controls, and that the documentation includes justification for any deviations from NIST SP 800-63B re-authentication requirements."
-      evidence:
-          [
-              docs/understand/sessions.md,
-              docs/understand/defences/authentication.md#how-a-session-is-held-and-why-that-shape
-          ]
+      evidence: []
     - id: asvs-7-1-2
       req: 7.1.2
       level: 2
       section: 'Session Management Documentation'
       applies_when: null
       rule: 'Verify that the documentation defines how many concurrent (parallel) sessions are allowed for one account as well as the intended behaviors and actions to be taken when the maximum number of active sessions is reached.'
-      evidence:
-          [
-              docs/understand/sessions.md,
-              docs/understand/defences/authentication.md#how-a-session-is-held-and-why-that-shape
-          ]
+      evidence: []
     - id: asvs-7-1-3
       req: 7.1.3
       level: 2
       section: 'Session Management Documentation'
       applies_when: null
       rule: 'Verify that all systems that create and manage user sessions as part of a federated identity management ecosystem (such as SSO systems) are documented along with controls to coordinate session lifetimes, termination, and any other conditions that require re-authentication.'
-      evidence:
-          [
-              docs/understand/sessions.md,
-              docs/understand/defences/authentication.md#how-a-session-is-held-and-why-that-shape
-          ]
+      evidence: []
     - id: asvs-7-2-1
       req: 7.2.1
       level: 1
       section: 'Fundamental Session Management Security'
       applies_when: null
       rule: 'Verify that the application performs all session token verification using a trusted, backend service.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#how-a-session-is-held-and-why-that-shape,
-              docs/understand/defences/authentication.md#jwt-specifically
-          ]
+      evidence: []
     - id: asvs-7-2-2
       req: 7.2.2
       level: 1
       section: 'Fundamental Session Management Security'
       applies_when: null
       rule: 'Verify that the application uses either self-contained or reference tokens that are dynamically generated for session management, i.e. not using static API secrets and keys.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#how-a-session-is-held-and-why-that-shape,
-              docs/understand/defences/authentication.md#jwt-specifically
-          ]
+      evidence: []
     - id: asvs-7-2-3
       req: 7.2.3
       level: 1
       section: 'Fundamental Session Management Security'
       applies_when: null
       rule: 'Verify that if reference tokens are used to represent user sessions, they are unique and generated using a cryptographically secure pseudo-random number generator (CSPRNG) and possess at least 128 bits of entropy.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#how-a-session-is-held-and-why-that-shape,
-              docs/understand/defences/authentication.md#jwt-specifically
-          ]
+      evidence: []
     - id: asvs-7-2-4
       req: 7.2.4
       level: 1
       section: 'Fundamental Session Management Security'
       applies_when: null
       rule: 'Verify that the application generates a new session token on user authentication, including re-authentication, and terminates the current session token.'
-      evidence:
-          [
-              docs/understand/defences/authentication.md#how-a-session-is-held-and-why-that-shape,
-              docs/understand/defences/authentication.md#jwt-specifically
-          ]
+      evidence: []
     - id: asvs-7-3-1
       req: 7.3.1
       level: 2
       section: 'Session Timeout'
       applies_when: null
       rule: 'Verify that there is an inactivity timeout such that re-authentication is enforced according to risk analysis and documented security decisions.'
-      evidence: [docs/understand/sessions.md]
+      evidence: []
     - id: asvs-7-3-2
       req: 7.3.2
       level: 2
       section: 'Session Timeout'
       applies_when: null
       rule: 'Verify that there is an absolute maximum session lifetime such that re-authentication is enforced according to risk analysis and documented security decisions.'
-      evidence: [docs/understand/sessions.md]
+      evidence: []
     - id: asvs-7-4-1
       req: 7.4.1
       level: 1
       section: 'Session Termination'
       applies_when: null
       rule: 'Verify that when session termination is triggered (such as logout or expiration), the application disallows any further use of the session. For reference tokens or stateful sessions, this means invalidating the session data at the application backend. Applications using self-contained tokens will need a solution such as maintaining a list of terminated tokens, disallowing tokens produced before a per-user date and time or rotating a per-user signing key.'
-      evidence:
-          [
-              docs/understand/sessions.md,
-              docs/understand/defences/authentication.md#taking-the-session
-          ]
+      evidence: []
     - id: asvs-7-4-2
       req: 7.4.2
       level: 1
       section: 'Session Termination'
       applies_when: null
       rule: 'Verify that the application terminates all active sessions when a user account is disabled or deleted (such as an employee leaving the company).'
-      evidence:
-          [
-              docs/understand/sessions.md,
-              docs/understand/defences/authentication.md#taking-the-session
-          ]
+      evidence: []
     - id: asvs-7-4-3
       req: 7.4.3
       level: 2
       section: 'Session Termination'
       applies_when: null
       rule: 'Verify that the application gives the option to terminate all other active sessions after a successful change or removal of any authentication factor (including password change via reset or recovery and, if present, an MFA settings update).'
-      evidence:
-          [
-              docs/understand/sessions.md,
-              docs/understand/defences/authentication.md#taking-the-session
-          ]
+      evidence: []
     - id: asvs-7-4-4
       req: 7.4.4
       level: 2
       section: 'Session Termination'
       applies_when: null
       rule: 'Verify that all pages that require authentication have easy and visible access to logout functionality.'
-      evidence:
-          [
-              docs/understand/sessions.md,
-              docs/understand/defences/authentication.md#taking-the-session
-          ]
+      evidence: []
     - id: asvs-7-4-5
       req: 7.4.5
       level: 2
       section: 'Session Termination'
       applies_when: null
       rule: 'Verify that application administrators are able to terminate active sessions for an individual user or for all users.'
-      evidence:
-          [
-              docs/understand/sessions.md,
-              docs/understand/defences/authentication.md#taking-the-session
-          ]
+      evidence: []
     - id: asvs-7-5-1
       req: 7.5.1
       level: 2
       section: 'Defenses Against Session Abuse'
       applies_when: null
       rule: 'Verify that the application requires full re-authentication before allowing modifications to sensitive account attributes which may affect authentication such as email address, phone number, MFA configuration, or other information used in account recovery.'
-      evidence:
-          [
-              docs/understand/sessions.md,
-              docs/understand/defences/authentication.md#recovery-and-changing-the-credential
-          ]
+      evidence: []
     - id: asvs-7-5-2
       req: 7.5.2
       level: 2
       section: 'Defenses Against Session Abuse'
       applies_when: null
       rule: 'Verify that users are able to view and (having authenticated again with at least one factor) terminate any or all currently active sessions.'
-      evidence:
-          [
-              docs/understand/sessions.md,
-              docs/understand/defences/authentication.md#recovery-and-changing-the-credential
-          ]
+      evidence: []
     - id: asvs-7-6-1
       req: 7.6.1
       level: 2
       section: 'Federated Re-authentication'
       applies_when: 'The app logs a user in through an identity provider (social login).'
       rule: 'Verify that session lifetime and termination between Relying Parties (RPs) and Identity Providers (IdPs) behave as documented, requiring re-authentication as necessary such as when the maximum time between IdP authentication events is reached.'
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-7-6-2
       req: 7.6.2
       level: 2
       section: 'Federated Re-authentication'
       applies_when: 'The app logs a user in through an identity provider (social login).'
       rule: "Verify that creation of a session requires either the user's consent or an explicit action, preventing the creation of new application sessions without user interaction."
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-8-1-1
       req: 8.1.1
       level: 1
@@ -1416,140 +1248,140 @@ rules:
       section: 'Token source and integrity'
       applies_when: 'The app issues or accepts self-contained tokens (JWT).'
       rule: "Verify that self-contained tokens are validated using their digital signature or MAC to protect against tampering before accepting the token's contents."
-      evidence: [docs/understand/defences/authentication.md#jwt-specifically]
+      evidence: []
     - id: asvs-9-1-2
       req: 9.1.2
       level: 1
       section: 'Token source and integrity'
       applies_when: 'The app issues or accepts self-contained tokens (JWT).'
       rule: "Verify that only algorithms on an allowlist can be used to create and verify self-contained tokens, for a given context. The allowlist must include the permitted algorithms, ideally only either symmetric or asymmetric algorithms, and must not include the 'None' algorithm. If both symmetric and asymmetric must be supported, additional controls will be needed to prevent key confusion."
-      evidence: [docs/understand/defences/authentication.md#jwt-specifically]
+      evidence: []
     - id: asvs-9-1-3
       req: 9.1.3
       level: 1
       section: 'Token source and integrity'
       applies_when: 'The app issues or accepts self-contained tokens (JWT).'
       rule: "Verify that key material that is used to validate self-contained tokens is from trusted pre-configured sources for the token issuer, preventing attackers from specifying untrusted sources and keys. For JWTs and other JWS structures, headers such as 'jku', 'x5u', and 'jwk' must be validated against an allowlist of trusted sources."
-      evidence: [docs/understand/defences/authentication.md#jwt-specifically]
+      evidence: []
     - id: asvs-9-2-1
       req: 9.2.1
       level: 1
       section: 'Token content'
       applies_when: 'The app issues or accepts self-contained tokens (JWT).'
       rule: "Verify that, if a validity time span is present in the token data, the token and its content are accepted only if the verification time is within this validity time span. For example, for JWTs, the claims 'nbf' and 'exp' must be verified."
-      evidence: [docs/understand/defences/authentication.md#jwt-specifically]
+      evidence: []
     - id: asvs-9-2-2
       req: 9.2.2
       level: 2
       section: 'Token content'
       applies_when: 'The app issues or accepts self-contained tokens (JWT).'
       rule: "Verify that the service receiving a token validates the token to be the correct type and is meant for the intended purpose before accepting the token's contents. For example, only access tokens can be accepted for authorization decisions and only ID Tokens can be used for proving user authentication."
-      evidence: [docs/understand/defences/authentication.md#jwt-specifically]
+      evidence: []
     - id: asvs-9-2-3
       req: 9.2.3
       level: 2
       section: 'Token content'
       applies_when: 'The app issues or accepts self-contained tokens (JWT).'
       rule: "Verify that the service only accepts tokens which are intended for use with that service (audience). For JWTs, this can be achieved by validating the 'aud' claim against an allowlist defined in the service."
-      evidence: [docs/understand/defences/authentication.md#jwt-specifically]
+      evidence: []
     - id: asvs-9-2-4
       req: 9.2.4
       level: 2
       section: 'Token content'
       applies_when: 'The app issues or accepts self-contained tokens (JWT).'
       rule: 'Verify that, if a token issuer uses the same private key for issuing tokens to different audiences, the issued tokens contain an audience restriction that uniquely identifies the intended audiences. This will prevent a token from being reused with an unintended audience. If the audience identifier is dynamically provisioned, the token issuer must validate these audiences in order to make sure that they do not result in audience impersonation.'
-      evidence: [docs/understand/defences/authentication.md#jwt-specifically]
+      evidence: []
     - id: asvs-10-1-1
       req: 10.1.1
       level: 2
       section: 'Generic OAuth and OIDC Security'
       applies_when: 'A federated or token-issuing flow exists (social login, a bearer token the API accepts).'
       rule: 'Verify that tokens are only sent to components that strictly need them. For example, when using a backend-for-frontend pattern for browser-based JavaScript applications, access and refresh tokens shall only be accessible for the backend.'
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-10-1-2
       req: 10.1.2
       level: 2
       section: 'Generic OAuth and OIDC Security'
       applies_when: 'A federated or token-issuing flow exists (social login, a bearer token the API accepts).'
       rule: "Verify that the client only accepts values from the authorization server (such as the authorization code or ID Token) if these values result from an authorization flow that was initiated by the same user agent session and transaction. This requires that client-generated secrets, such as the proof key for code exchange (PKCE) 'code_verifier', 'state' or OIDC 'nonce', are not guessable, are specific to the transaction, and are securely bound to both the client and the user agent session in which the transaction was started."
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-10-2-1
       req: 10.2.1
       level: 2
       section: 'OAuth Client'
       applies_when: 'The app acts as an OAuth client (social login).'
       rule: "Verify that, if the code flow is used, the OAuth client has protection against browser-based request forgery attacks, commonly known as cross-site request forgery (CSRF), which trigger token requests, either by using proof key for code exchange (PKCE) functionality or checking the 'state' parameter that was sent in the authorization request."
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-10-2-2
       req: 10.2.2
       level: 2
       section: 'OAuth Client'
       applies_when: 'The app acts as an OAuth client (social login).'
       rule: "Verify that, if the OAuth client can interact with more than one authorization server, it has a defense against mix-up attacks. For example, it could require that the authorization server return the 'iss' parameter value and validate it in the authorization response and the token response."
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-10-3-1
       req: 10.3.1
       level: 2
       section: 'OAuth Resource Server'
       applies_when: 'The API accepts access tokens as a resource server (m2m clients).'
       rule: "Verify that the resource server only accepts access tokens that are intended for use with that service (audience). The audience may be included in a structured access token (such as the 'aud' claim in JWT), or it can be checked using the token introspection endpoint."
-      evidence: [docs/understand/security-m2m.md]
+      evidence: []
     - id: asvs-10-3-2
       req: 10.3.2
       level: 2
       section: 'OAuth Resource Server'
       applies_when: 'The API accepts access tokens as a resource server (m2m clients).'
       rule: "Verify that the resource server enforces authorization decisions based on claims from the access token that define delegated authorization. If claims such as 'sub', 'scope', and 'authorization_details' are present, they must be part of the decision."
-      evidence: [docs/understand/security-m2m.md]
+      evidence: []
     - id: asvs-10-3-3
       req: 10.3.3
       level: 2
       section: 'OAuth Resource Server'
       applies_when: 'The API accepts access tokens as a resource server (m2m clients).'
       rule: "Verify that if an access control decision requires identifying a unique user from an access token (JWT or related token introspection response), the resource server identifies the user from claims that cannot be reassigned to other users. Typically, it means using a combination of 'iss' and 'sub' claims."
-      evidence: [docs/understand/security-m2m.md]
+      evidence: []
     - id: asvs-10-3-4
       req: 10.3.4
       level: 2
       section: 'OAuth Resource Server'
       applies_when: 'The API accepts access tokens as a resource server (m2m clients).'
       rule: "Verify that, if the resource server requires specific authentication strength, methods, or recentness, it verifies that the presented access token satisfies these constraints. For example, if present, using the OIDC 'acr', 'amr' and 'auth_time' claims respectively."
-      evidence: [docs/understand/security-m2m.md]
+      evidence: []
     - id: asvs-10-5-1
       req: 10.5.1
       level: 2
       section: 'OIDC Client'
       applies_when: 'The app acts as an OIDC client (social login).'
       rule: "Verify that the client (as the relying party) mitigates ID Token replay attacks. For example, by ensuring that the 'nonce' claim in the ID Token matches the 'nonce' value sent in the authentication request to the OpenID Provider (in OAuth2 refereed to as the authorization request sent to the authorization server)."
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-10-5-2
       req: 10.5.2
       level: 2
       section: 'OIDC Client'
       applies_when: 'The app acts as an OIDC client (social login).'
       rule: "Verify that the client uniquely identifies the user from ID Token claims, usually the 'sub' claim, which cannot be reassigned to other users (for the scope of an identity provider)."
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-10-5-3
       req: 10.5.3
       level: 2
       section: 'OIDC Client'
       applies_when: 'The app acts as an OIDC client (social login).'
       rule: 'Verify that the client rejects attempts by a malicious authorization server to impersonate another authorization server through authorization server metadata. The client must reject authorization server metadata if the issuer URL in the authorization server metadata does not exactly match the pre-configured issuer URL expected by the client.'
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-10-5-4
       req: 10.5.4
       level: 2
       section: 'OIDC Client'
       applies_when: 'The app acts as an OIDC client (social login).'
       rule: "Verify that the client validates that the ID Token is intended to be used for that client (audience) by checking that the 'aud' claim from the token is equal to the 'client_id' value for the client."
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-10-5-5
       req: 10.5.5
       level: 2
       section: 'OIDC Client'
       applies_when: 'The app acts as an OIDC client (social login).'
       rule: "Verify that, when using OIDC back-channel logout, the relying party mitigates denial of service through forced logout and cross-JWT confusion in the logout flow. The client must verify that the logout token is correctly typed with a value of 'logout+jwt', contains the 'event' claim with the correct member name, and does not contain a 'nonce' claim. Note that it is also recommended to have a short expiration (e.g., 2 minutes)."
-      evidence: [docs/understand/defences/authentication.md#federated-login]
+      evidence: []
     - id: asvs-11-1-1
       req: 11.1.1
       level: 2

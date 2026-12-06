@@ -170,4 +170,3 @@ Related: [The Observability Layer](../understand/observability-layer.md), [Docke
 ## Read next
 
 - [Deploy and rollback](./deploy-and-rollback.md)
-- [Observability Stack Reference](./observability-reference.md)

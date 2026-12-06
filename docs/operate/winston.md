@@ -90,9 +90,9 @@ into an underscore: read `user.id` as `user_id`. Alloy extracts the `service` la
 
 ## Audit events
 
-An auditable action writes one JSON line on `auditLogger` (`log_type: "audit"`, an `event.name`, an `app.audit.outcome`) and, for most, a row in Mongo. The line goes to stdout and on to [Loki](./loki.md) like every other log.
+An auditable action writes one JSON line on `auditLogger` (`log_type: "audit"`, an `event.name`, an `app.audit.outcome`) and, for most, a row in Mongo. The line goes to stdout and on to Loki like every other log.
 
-The actions, the line-or-row rule, where an entry ends up and its retention live with the module that stores them: [audit-logs](../modules/audit-logs.md#audit-events).
+The actions, the line-or-row rule, where an entry ends up and its retention live with the module that stores them: audit-logs.
 
 ## Configuration
 
@@ -109,7 +109,7 @@ The actions, the line-or-row rule, where an entry ends up and its retention live
 
 ## Personal data
 
-A second, separate list — `PERSONAL_FIELDS` (`email`, `ip`, `phone`, `street`, `zip`, `fullname`) — covers fields that are personal data without being credentials. A mail recipient is logged under `email`; `to` is the transition key of a `{ from, to }` change and stays readable. Data minimisation applies to logs the same as it applies to collections, and these flow into Winston, and from there into [Loki](./loki.md), same as everything else.
+A second, separate list — `PERSONAL_FIELDS` (`email`, `ip`, `phone`, `street`, `zip`, `fullname`) — covers fields that are personal data without being credentials. A mail recipient is logged under `email`; `to` is the transition key of a `{ from, to }` change and stays readable. Data minimisation applies to logs the same as it applies to collections, and these flow into Winston, and from there into Loki, same as everything else.
 
 Kept apart from `SENSITIVE_FIELDS` on purpose: a credential is always replaced outright, never hashed or kept readable (a key's shape keeps only its public prefix, which is not secret). A personal field defaults to **hashed** instead (`NODE_LOG_PERSONAL_FIELDS=hash`, HMAC-SHA256 under the `log` subkey of `NODE_PSEUDONYM_KEY`, truncated to 12 hex characters, `hmac:`-prefixed — not `sha256:`, since the algorithm name alone can't tell a reader the digest is keyed) — the same input always produces the same digest, so a trace stays followable ("did this user's requests all fail the same way") without the log line being readable on its own. The hash is keyed rather than bare: an unkeyed `sha256(email)` or `sha256(ip)` is brute-forced from a breach list or the whole IPv4 space in seconds, which is GDPR pseudonymisation in name only. `redact` drops it entirely, like a credential; `plain` leaves it untouched, for local development where the log never leaves the machine.
 
@@ -120,16 +120,13 @@ The private setting (`hash`) is the default deliberately: a boilerplate's defaul
 ## Works with
 
 - **[OpenTelemetry](./opentelemetry.md)** — the OTel SDK automatically injects the active `trace_id` into Winston's logging context on every request. You write nothing; every log line just has it. → full explanation: [How logs and traces correlate](./opentelemetry.md#how-logs-and-traces-correlate)
-- **[Loki](./loki.md)** — Winston writes JSON to stdout; Alloy tails those lines and ships them to Loki. The `trace_id` on each line is what enables jumping from a log entry straight to a Tempo trace. → [Trace ↔ log correlation](./loki.md#trace-log-correlation)
 
 ## External references
 
 - [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) — guidance for what audit/security logs should capture
-- [winston-loki transport](https://github.com/JaniAnttonen/winston-loki) — drop-in if you want to push logs directly to [Loki](./loki.md) instead of via Alloy
+- [winston-loki transport](https://github.com/JaniAnttonen/winston-loki) — drop-in if you want to push logs directly to Loki instead of via Alloy
 
 ## Read next
 
 - [Events & Logging](../understand/events-and-logging.md) — how these two streams relate to analytics, metrics and queue jobs
 - [OpenTelemetry](./opentelemetry.md)
-- [Tempo](./tempo.md)
-- [Grafana](./grafana.md)

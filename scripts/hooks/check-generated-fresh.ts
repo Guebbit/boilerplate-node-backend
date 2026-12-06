@@ -6,8 +6,7 @@
  *
  * Which files: whatever `regenerate` writes that is not gitignored (the shared-rules schemas,
  * `shared/authorization-keys.generated.yaml`, `shared/rules/authorization-roles.yaml`, `shared/rules/frontend-links.yaml`,
- * `shared/scenarios/personas.yaml`, `docker/observability/prometheus.alert-rules.yaml` and its `.test.yaml`,
- * `docker/crontab`, the tables inside `docs/`). The core is `stale-generated-files.ts`.
+ * `shared/scenarios/personas.yaml`, `docker/crontab`, the tables inside `docs/`). The core is `stale-generated-files.ts`.
  *
  * @see docs/build/regenerating.md#the-pre-commit-hook
  */

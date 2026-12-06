@@ -45,7 +45,7 @@ export type TranslationFieldChanges = Record<string, string | null>;
 
 /**
  * What produced a translation row's fields. The kernel's own vocabulary for `locales`' contract
- * enum of the same name (held equal by `locales/model.ts`), so this file names no module's schema.
+ * enum of the same name (held equal by the locales model), so this file names no module's schema.
  */
 export type TranslationOrigin = 'machine' | 'human';
 

@@ -19,9 +19,6 @@ the contract and still be refused here.
 | a **body field**   | **422** `VALIDATION_ERROR`, `details.field` names the field           | 404 from the service    |
 | a **query filter** | **422** `VALIDATION_ERROR`, `details.field` names the field           | an empty list           |
 
-`tests/integration/malformed-ids.test.ts` owns the test of this table: it sends every position its
-malformed spellings, so a module test repeats one only when it checks more than the status.
-
 ```mermaid
 flowchart TD
     A["id arrives"] --> B{"where?"}
@@ -51,9 +48,6 @@ flowchart TD
   rule is this backend's alone and never reaches the contract.
 - **Why not 404 everywhere.** A 404 on `POST /cart/items` reads like a mistyped path, it cannot name the
   field (one body can carry several ids), and `quantity: -1` is already a 422 naming its field.
-
-`tests/integration/malformed-ids.test.ts` walks every id site `openapi.yaml` declares and holds it
-to the table, so a route added later is covered on its first run.
 
 ## The database error interpreter
 
@@ -96,8 +90,7 @@ correctness one.
 Request bodies are validated by Zod schemas generated from `openapi.yaml`, inside the controller (`parseBody`), before any service runs,
 so a Mongoose validator firing means the model is enforcing something the contract does not.
 For example, a display name of one space satisfies `minLength: 1`, then the schema's `trim`
-reduces it to `''` and `required` refuses it — a 500 for a stray space, which
-`tests/fuzz/endpoints.fuzz.test.ts` finds.
+reduces it to `''` and `required` refuses it — a 500 for a stray space.
 
 Closing it **at the contract** is still the better fix where the constraint can be expressed there.
 This branch is the floor under that, across every model at once.
@@ -106,8 +99,6 @@ This branch is the floor under that, across every model at once.
 
 In this function, carrying a comment naming which driver raises it and why its status is what it
 is — not in a controller, and not as a `try`/`catch` at the call site.
-`tests/fuzz/endpoints.fuzz.test.ts` is what surfaces these: a 500 out of it is this class of error
-until something proves otherwise.
 
 ## What an unhandled error tells the client
 
@@ -142,8 +133,7 @@ form field that broke the rule, the item also carries `details.field`.
 
 Every controller ends its chain with a `.catch()` that calls `rejectDatabaseError`, so nothing
 routinely relies on this branch. But a controller added later may forget one, and forgetting is
-silent. `tests/fuzz/endpoints.fuzz.test.ts` walks every spec operation and is what catches the next
-one. A malformed id is not that case: it is answered before the database by `requireId` and
+silent. A fuzz run over every spec operation is what catches the next one. A malformed id is not that case: it is answered before the database by `requireId` and
 `parseBody`, and a `CastError` reaching this branch means a route skipped them.
 
 ### The 500 branch says nothing

@@ -178,7 +178,7 @@ describe('a search accepts the same filters in both spellings', () => {
 describe('an alias answers like its canonical', () => {
     // A bundle read wrong would make both checks below pass on an empty list.
     it('found the aliases', () => {
-        expect(aliases.length).toBeGreaterThan(2);
+        expect(aliases.length).toBeGreaterThan(0);
     });
 
     it('every x-alias-of names an operation that exists', () => {

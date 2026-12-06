@@ -379,7 +379,7 @@ describe('the staff gate', () => {
 
 describe('the system caller', () => {
     it('has not answered the consent question: a job is not a person who said no', () => {
-        expect(systemCallerContext('User').analyticsConsent).toBeUndefined();
+        expect(systemCallerContext('Note').analyticsConsent).toBeUndefined();
         expect(SYSTEM_ACTOR).not.toHaveProperty('analyticsConsent');
     });
 });

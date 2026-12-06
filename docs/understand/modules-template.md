@@ -37,7 +37,7 @@ src/modules/<name>/
 
 A handler file in `controllers/` starts with the HTTP method it serves (`get-`, `post-`, `put-`,
 `patch-`, `delete-`), or with `update-` for a PUT + PATCH group; the subject comes before the verb
-(`post-account-restore.ts`, `post-subscription-enable.ts`). A factory group may share one file
+(`put-note-cover.ts`). A factory group may share one file
 (`post-note-event.ts` holds three handlers), and a helper that is not a handler keeps its own name. A read of the whole collection is `get-<xs>.ts` and a read of
 one record is `get-<x>.ts` (`get-notes.ts` / `get-note.ts`): the pair the scaffolder writes.
 Never `get-<x>-item.ts` or `get-<x>-by-id.ts`; the exported handler keeps the operationId's name.
@@ -74,13 +74,11 @@ column, and the manifest entry, to drop it.
 | Capability                 | Files (all in `src/modules/notes/` unless said)                                  | Manifest entry                         | What `notes` does with it                                                                                                                                                                                                |
 | -------------------------- | -------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Events and a subscriber    | `events.ts`; for a subscriber see `api-keys`' `subscribe` in `module.ts`         | `subscribe`                            | publishes `note.published` on the outbox; nothing here listens (a subscriber to another module's event would be a dependency), `api-keys` shows the one-line `onDomainEvent` handler                                     |
-| Mail                       | none here: see `account`'s `emails.ts` and `templates/`                          | the manifest's `templates`             | sends no mail: the template stays standalone, `account` shows how a module sends one                                                                                                                                     |
 | Rate limits                | `rate-limits.ts`                                                                 | `rateLimits`                           | a budget on creating notes                                                                                                                                                                                               |
 | A public webhook           | `events.ts`, the module's own `asyncapi.webhooks.yaml`                           | `publicEvents`                         | a `note.published` webhook                                                                                                                                                                                               |
 | Translatable fields        | the `locales` port's methods on `repository.ts`                                  | `translatables`                        | the title, per language, and its rows go with the record: `removeTranslations` in the delete and in `erase`; a text search finds the translated title too; `fieldRules` is the title as its own PATCH contract bounds it |
 | An uploaded image          | `services/cover.ts`, `controllers/put-note-cover.ts`, the route and path         | `imageTargets`                         | a cover image                                                                                                                                                                                                            |
 | A typed setting            | `config.ts`                                                                      | `config`                               | the longest body a note may have                                                                                                                                                                                         |
-| Demo records               | `scenarios/notes.ts`, found by `npm run regenerate`                              | (the scenario table)                   | a few seeded notes for the demo profile                                                                                                                                                                                  |
 | Metrics, probes, analytics | `metrics.ts`, `probes.ts`, `analytics.ts`                                        | (found by name, not declared)          | one counter, one probe, one event                                                                                                                                                                                        |
 | Personal data              | `services/personal-data.ts`                                                      | `personalData` (`collect` and `erase`) | exports the person's notes with their served titles; erases them and their translations                                                                                                                                  |
 | An action endpoint         | `services/transition.ts`, `controllers/post-note-event.ts`, the routes and paths | (the route)                            | `POST /notes/{id}/publish\|archive\|unarchive`, one door per event; the write is conditional, so of two racers one lands (409 for the other)                                                                             |
@@ -157,7 +155,7 @@ exactly one module imports it:
 None of this is hand-kept. [Package Dependencies](../reference/package-dependencies.md) derives who
 imports what straight from the source tree, and a module that owns one gets a `## Libraries`
 section on its own page — why this library, what was rejected — the same shape
-[`antibot`](../modules/antibot.md#choosing-a-provider) already uses to justify its provider choice.
+`antibot` already uses to justify its provider choice.
 
 ## The manifest
 

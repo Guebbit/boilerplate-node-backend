@@ -13,20 +13,13 @@ If you pair it with the Vue frontend, that repository has its own `INSTALL.md`.
 ## Required to boot
 
 - [ ] Secrets: [Secrets](docs/operate/first-deploy.md#secrets), [First run](docs/operate/configuration.md#first-run-npm-run-setup)
-- [ ] The operator's legal identity: [Operator identity](docs/modules/site.md)
-- [ ] Session mode: [Choosing the session mode](docs/modules/account-sessions.md#choosing-the-session-mode)
 - [ ] A domain and TLS: [Reverse proxy](docs/operate/first-deploy.md#putting-a-reverse-proxy-in-front)
-- [ ] The first admin: [The first admin](docs/operate/first-deploy.md#the-first-admin)
+- [ ] The admin key: [The admin key](docs/modules/admin-key.md#what-it-does) (`openssl rand -hex 32` into `NODE_ADMIN_KEY`; unset, nobody can sign in)
 
 ## Features, each off until you act
 
 - [ ] Mail over SMTP: [SMTP configuration](docs/understand/email-and-rendering.md#smtp-configuration), [hosted provider](docs/understand/email-and-rendering.md#using-a-hosted-provider), [SPF, DKIM, DMARC](docs/operate/deployment-hardening.md#email-authentication-spf-dkim-dmarc)
-- [ ] Social login: register an app per provider, then sign in once with each by hand: [Registering the provider apps](docs/modules/account-oauth.md#registering-the-apps)
-- [ ] Human challenge: [Choosing a provider](docs/modules/antibot.md#choosing-a-provider)
-- [ ] Breached-password lookups: [Guessing the credential](docs/understand/defences/authentication.md#guessing-the-credential)
 - [ ] Analytics: [Configuration](docs/understand/analytics.md#configuration)
-- [ ] Alerts that reach a person: [Monitoring and alerts](docs/operate/first-deploy.md#monitoring-and-alerts)
-- [ ] An outside watcher on a second machine: [Gatus](docs/operate/gatus.md#production-the-second-machine), rehearsed locally first: [Rehearse the dead man's switch](docs/build/run-locally.md#rehearse-the-dead-man-s-switch)
 - [ ] Backups, and a restore drill: [Backups](docs/operate/first-deploy.md#backups)
 - [ ] Uploads on a volume: [Uploaded images](docs/operate/first-deploy.md#uploaded-images-do-not-outlive-the-container)
 - [ ] A disclosure contact: [Publish a disclosure contact](docs/operate/first-deploy.md#publish-a-disclosure-contact)
@@ -41,7 +34,6 @@ Production with test data, to check what the test suite cannot: [A staging copy]
 - [ ] Boot it: [First run](docs/operate/first-deploy.md#first-run)
 - [ ] Every service healthy, no password in the app's environment: [Check it worked](docs/operate/first-deploy.md#check-it-worked)
 - [ ] Walk the main path by hand, from signup to a published note (and again after every deploy): [A staging copy](docs/operate/first-deploy.md#a-staging-copy)
-- [ ] Fire one alert on purpose and see it arrive: [Monitoring and alerts](docs/operate/first-deploy.md#monitoring-and-alerts)
 - [ ] Reboot the VM, and every service comes back by itself: [Surviving a reboot](docs/operate/first-deploy.md#surviving-a-reboot)
 - [ ] Scan it from another machine: only 80 and 443 answer, TLS is clean: [A staging copy](docs/operate/first-deploy.md#a-staging-copy)
 - [ ] Now and then, delete it and build it again: [A staging copy](docs/operate/first-deploy.md#a-staging-copy)

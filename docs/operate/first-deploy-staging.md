@@ -52,7 +52,6 @@ flowchart TD
     - log in, create a note and publish it;
     - delete the account.
 6. **The three things only a real host can show:**
-    - an alert reaches you: [Prove it once](./first-deploy-monitoring.md#monitoring-and-alerts);
     - a reboot brings everything back: [Surviving a reboot](./first-deploy.md#surviving-a-reboot);
     - from outside, only 80 and 443 answer, TLS is clean and the headers survive the proxy: run the
       `outside-scan` workflow (Actions, "Run workflow") after setting the

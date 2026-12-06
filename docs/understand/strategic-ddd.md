@@ -103,7 +103,7 @@ its own `module.yaml#dependsOn` — a plain array of names, one per module folde
 of reach each edge is, and why it exists, stays in prose: a `# why` comment beside each edge in
 `module.yaml`, the `module.ts` docblock for what crosses and what is deliberately not in the import
 graph, and the kind label itself on the module pages
-(`account.md`, `users.md`).
+.
 
 A typed `dependsOn: { module, as, because }[]` manifest field is deliberately not used: nothing
 would read it at runtime and nothing would enforce it, and it would duplicate the relationship KIND
@@ -120,8 +120,7 @@ The twin makes the opposite call, and correctly: `boilerplate-php-laravel-backen
 `dependsOn` edges because `ModuleRegistry::inDependencyOrder()` sorts the seeders with them —
 an `orders` row has foreign keys to a product and a user, so the graph decides who is written
 first. Mongo has no foreign keys. This repo's seeding order is a small `after` graph of its own
-(`scenarios/waves.ts`, run from `scenarios/furnished.scenario.ts`; today only `products` waits, for
-`locales`), separate from `dependsOn` — which is why the same field is documentation here and
+(a seeder's own ordering), separate from `dependsOn` — which is why the same field is documentation here and
 load-bearing there.
 
 ## 3. Ubiquitous language — per context, not per app

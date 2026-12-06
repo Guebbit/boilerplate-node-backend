@@ -84,7 +84,7 @@ flowchart TD
 
 ### Signals everywhere
 
-[Winston](../operate/winston.md), [Prometheus](../operate/prometheus.md), [OpenTelemetry](../operate/opentelemetry.md), and [Grafana](../operate/grafana.md) make it easier to debug the same request from multiple angles. Each log line carries a `trace_id` that links back to the full trace in Grafana → Tempo.
+[Winston](../operate/winston.md), Prometheus, [OpenTelemetry](../operate/opentelemetry.md), and Grafana make it easier to debug the same request from multiple angles. Each log line carries a `trace_id` that links back to the full trace in Grafana → Tempo.
 
 ## PUT replaces, PATCH merges
 

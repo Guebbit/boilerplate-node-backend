@@ -230,13 +230,13 @@ const MODULE_START = '<!-- permissions:start -->';
 const MODULE_END = '<!-- permissions:end -->';
 
 /**
- * The docs page of a module's rules. `core`'s translation rules are documented with the locales
- * that carry them.
+ * The docs page of a module's rules. `core`'s translation rules are documented with `notes`, the
+ * one domain this tier has that writes translated fields.
  *
  * @param module - the `module` a rule declares
  * @returns the page's name under `docs/modules/`
  */
-const pageOf = (module: string): string => (module === 'core' ? 'locales' : module);
+const pageOf = (module: string): string => (module === 'core' ? 'notes' : module);
 
 /** The modules whose rules a page documents, keyed by that page. */
 const modulesByPage = (): Map<string, string[]> => {

@@ -76,7 +76,7 @@ The core stack and the data layer, tool by tool.
 
 **Problem it solves.** A signed token lets another service check a login without calling this one, and a short-lived one limits what a leak is worth. It does **not** save a database read here: every request still looks the account and its roles up, so the token's "no lookup" benefit is not one this repo collects. argon2id prevents a leaked password hash from being reversed quickly.
 
-**In this repo.** One of two session modes, picked by `NODE_SESSION_MODE` ([Two ways to stay signed in](sessions.md)). `jwt` (default): a short-lived access token (Bearer header) plus a long-lived refresh token (HttpOnly cookie), the refresh token also stored server-side so it can be revoked. `cookie`: one random session id kept hashed in the database, no JWT at all. argon2id hashes passwords at user creation and verifies them at login.
+**In this repo.** One of two session modes, picked by `NODE_SESSION_MODE` (Two ways to stay signed in). `jwt` (default): a short-lived access token (Bearer header) plus a long-lived refresh token (HttpOnly cookie), the refresh token also stored server-side so it can be revoked. `cookie`: one random session id kept hashed in the database, no JWT at all. argon2id hashes passwords at user creation and verifies them at login.
 
 → [Security](./security.md)
 

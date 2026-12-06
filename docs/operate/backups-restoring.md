@@ -149,7 +149,7 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
     Put the missing key back in the ring and run it again. If the key is gone for good, take a backup
     first, then clear only those values and tell the people to enter them again; for a phone:
     `db.users.updateOne({ _id: ObjectId("<id>") }, { $unset: { phone: "" } })`. A lost TOTP secret is
-    a person locked out of their second factor: [the procedure](./locked-out-account.md).
+    a person locked out of their second factor: the procedure.
 
 5. **Start the stack** and look: log in, fetch an image. Mail, the purge job
    and webhooks only ever see the already-erased state.

@@ -49,11 +49,8 @@ is the one runtime door from `src/` to `scenarios/`: under `development` it impo
 | Who loads the doubles                                                  | How                                                                                                   |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `dev`, `dev:docker`, `e2e:serve`, `debug`, the `tests/replicas` copies | `src/main.ts` awaits the loader after `startTracing()` and before `serve`                             |
-| `e2e:live`                                                             | `scenarios/run-live.ts` does the same, in the same order as `src/main.ts`                             |
 | `dev:worker`, `dev:worker:docker`, `e2e:worker`                        | `src/worker.ts` awaits the loader after `startTracing()` and before it builds the worker              |
 | every `db:*`, `ops/*`, `job` script, the dev `cron` container          | `runScript` awaits it before `assertProcessConfig()`; the cron container needs nothing but `NODE_ENV` |
-| `demo`                                                                 | `scenarios/run-server.ts` imports the file first: it forces `NODE_ENV` itself, after imports          |
-| `scenario:apply`                                                       | `scenarios/apply.ts` imports the file: it forces `NODE_MAIL_TRANSPORT=log` whatever `NODE_ENV` is     |
 | jest                                                                   | `tests/support/setup.ts` calls `registerDoubles()`; `NODE_ENV=test` makes the loader a no-op          |
 
 The production image copies no `scenarios/`. `NODE_ENV=development` there refuses to boot, and the
@@ -84,8 +81,6 @@ The registries live on `globalThis` under a `Symbol.for` key (`createSharedProvi
 
 | Left `src/`                                                      | Now                                                                                                                              |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| the `/__test/*` routes and the restore machinery                 | `scenarios/support/demo.ts`; `run-server.ts` hands it to `createApp` as an `extension`                                           |
-| the demo clock                                                   | `scenarios/support/demo-clock.ts`                                                                                                |
 | the webhook sink's SSRF exemption (`NODE_WEBHOOK_DEMO_SINK_URL`) | registered by the development doubles through `src/infrastructure/adapters/ssrf-exemptions.ts`, as a whole origin, port included |
 
 Production code therefore has no demo flag and no exemption in the SSRF guard, and the only code
@@ -107,4 +102,3 @@ Deleting a module deletes its doubles folder; the next generation drops its entr
 ## Read next
 
 - [Email & rendering](../understand/email-and-rendering.md#which-transport-and-who-decides)
-- [Demo profile](./demo-profile.md)

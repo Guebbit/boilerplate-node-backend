@@ -185,24 +185,20 @@ module.exports = {
             }
         ],
         /**
-         * `otplib`'s own packages ship a working CJS build, but two of their transitive deps —
-         * `@scure/base`, `@noble/hashes` — do not. Jest's module runtime predates Node 22's
-         * synchronous `require(esm)` and still trips on their `export` syntax; downlevelling just
-         * the module syntax, only for these two scopes, is narrower than adopting a Babel preset
-         * in a codebase that otherwise has none.
+         * The ESM-only packages the pattern below lets through (`sitemap`, `@mdit-vue`) ship
+         * `export` syntax. Jest's module runtime predates Node 22's synchronous `require(esm)` and
+         * still trips on it; downlevelling just the module syntax, only for those scopes, is
+         * narrower than adopting a Babel preset in a codebase that otherwise has none.
          */
         '^.+\\.jsx?$': ['babel-jest', { plugins: ['@babel/plugin-transform-modules-commonjs'] }]
     },
     /**
-     * Default is "ignore everything under node_modules", carved open for `@scure`/`@noble` and for
-     * the ESM-only OAuth/JWT stack (`jose`, `openid-client` and its `oauth4webapi`), `sitemap` and
+     * Default is "ignore everything under node_modules", carved open for `sitemap` and
      * `@mdit-vue` (the docs checker's heading slugger, which a unit test imports).
-     * Not anchored to "right after node_modules": `@noble/hashes` sometimes lands nested in its own
-     * unhoisted copy, so the check is "does either scope appear anywhere past this point".
+     * Not anchored to "right after node_modules": a package sometimes lands nested in its own
+     * unhoisted copy, so the check is "does the name appear anywhere past this point".
      */
-    transformIgnorePatterns: [
-        'node_modules/(?!.*(?:@(?:scure|noble|mdit-vue)|(?:jose|oauth4webapi|openid-client|sitemap)/))'
-    ],
+    transformIgnorePatterns: ['node_modules/(?!.*(?:@mdit-vue|sitemap/))'],
     moduleNameMapper: {
         '^@api/(.*)$': '<rootDir>/api.generated/$1',
         '^@types$': '<rootDir>/src/types',

@@ -78,7 +78,7 @@ not an oversight — the table below is what earns each file its place, module s
 | `permissions.ts`                | the declared keys and preset roles, read off the shared YAML the PHP twin reads                                     |
 | `ability.ts`                    | a resolved caller's rules, built once per request from what `permissions.ts` declares                               |
 | `access/query.ts`               | a caller's rules turned into the Mongo filter that enforces them, so no module writes its own                       |
-| `access/tenant.ts`              | the one site's pinned `_id`, needed by `permissions.ts` before `@modules/access` can be imported                    |
+| `access/tenant.ts`              | the one site's pinned `_id`, needed by `permissions.ts` before any module can be imported                           |
 | `module-config.ts`              | the boot-time gate collecting every module's — and no module's — configuration slices                               |
 | `config.ts`                     | the kernel's own variables: step-up windows and the outbox retry policy                                             |
 | `cookies.ts`                    | the session cookie's name and reader, which the auth port and the SSE-only path both consume                        |
@@ -97,17 +97,16 @@ same inversion as the auth port; the file's own header carries the full argument
 Delete `src/modules/` and every file in the table above loses its reason to exist. Everything else
 that is domain-free is `infrastructure`, no matter where it sits in the request lifecycle:
 
-| Feature                     | Home                                                | Why it is not kernel                                                                         |
-| --------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| response cache, `noStore`   | `infrastructure/http/middlewares/cache.ts`          | Express caching; no module needed                                                            |
-| locale negotiation          | `infrastructure/http/middlewares/locale.ts`         | wraps `infrastructure/i18n`; no module needed                                                |
-| observability context       | `infrastructure/http/request.ts`                    | built per request, not seeded by a middleware                                                |
-| access logging              | `infrastructure/http/middlewares/request-logger.ts` | reads tracer + metrics labels                                                                |
-| rate limiting               | `infrastructure/http/middlewares/rate-limit.ts`     | generic HTTP hardening                                                                       |
-| Prometheus scrape guard     | `src/modules/observability/metrics-scraper.ts`      | guards one module's own route, not shared — see [observability](../modules/observability.md) |
-| conditional handler toggle  | `infrastructure/http/middlewares/route-flag.ts`     | imports nothing but Express                                                                  |
-| email queue consumer        | `infrastructure/adapters/email.worker.ts`           | the consumer half of `adapters/mailer.ts`                                                    |
-| worker registration at boot | `app/workers.ts`                                    | names which queues _this_ build drains                                                       |
+| Feature                     | Home                                                | Why it is not kernel                          |
+| --------------------------- | --------------------------------------------------- | --------------------------------------------- |
+| response cache, `noStore`   | `infrastructure/http/middlewares/cache.ts`          | Express caching; no module needed             |
+| locale negotiation          | `infrastructure/http/middlewares/locale.ts`         | wraps `infrastructure/i18n`; no module needed |
+| observability context       | `infrastructure/http/request.ts`                    | built per request, not seeded by a middleware |
+| access logging              | `infrastructure/http/middlewares/request-logger.ts` | reads tracer + metrics labels                 |
+| rate limiting               | `infrastructure/http/middlewares/rate-limit.ts`     | generic HTTP hardening                        |
+| conditional handler toggle  | `infrastructure/http/middlewares/route-flag.ts`     | imports nothing but Express                   |
+| email queue consumer        | `infrastructure/adapters/email.worker.ts`           | the consumer half of `adapters/mailer.ts`     |
+| worker registration at boot | `app/workers.ts`                                    | names which queues _this_ build drains        |
 
 The test that keeps this honest: a `kernel` file may be imported by a module, but its **purpose**
 must dissolve if modules do. Being domain-free is not enough — most of `infrastructure` is

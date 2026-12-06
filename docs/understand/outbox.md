@@ -147,8 +147,8 @@ A handler on the bus receives `(payload, meta)`. Rules:
 - **Throw (or reject) to ask for a retry.** The bus logs it and answers `false`; the relay
   reschedules. Do not swallow errors you want retried.
 - **Be idempotent on `meta.eventId` where a duplicate does harm** (stock, money, webhook fan-out);
-  a mail may repeat, see [rabbitmq.md](rabbitmq.md). `webhooks/services/publish.ts` is the
-  reference: a unique index plus "duplicate key means already done".
+  a mail may repeat, see [rabbitmq.md](rabbitmq.md). A unique index plus
+  "duplicate key means already done" is the pattern.
   `payments` is the second example: the payment records every `order.canceled` event id it
   handled, even one with nothing to refund, and a redelivery of a known id returns before any
   write. It must be the payment that remembers, not the refund record: staff can void a refund.

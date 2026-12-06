@@ -177,7 +177,10 @@ const asyncDocument = (
     components: { messages: Record<string, unknown>; schemas: Record<string, unknown> };
 } => parseYaml(readCommittedBundle(bundleByName(name)));
 
-describe.each([['asyncapi'], ['asyncapi-public']])('the %s bundle', (name) => {
+/**
+ * Only the full bundle: this tier has no SSE channel, so the public bundle has no channels to check.
+ */
+describe.each([['asyncapi']])('the %s bundle', (name) => {
     it('parses, and every channel declares a message every operation can reach', () => {
         /**
          * The generated realtime types are an output of these documents, so a bundle that parses
@@ -255,59 +258,9 @@ describe.each([['asyncapi'], ['asyncapi-public']])('the %s bundle', (name) => {
     });
 });
 
-/** A channel the public bundle must not carry: a queue, or a domain event. */
-const backendOnly = (channel: string): boolean =>
-    channel.startsWith('worker.') || channel.startsWith('domain.');
-
-describe('the public AsyncAPI bundle', () => {
-    it('carries the SSE channels and none of the backend-only ones', () => {
-        /**
-         * What the split is for. The frontend holds this file as its `asyncapi.yaml` and generates
-         * its types from it, so a queue that leaked in would hand a browser the payload shape of a
-         * message it can neither publish nor consume — and, worse, would read as a contract it is
-         * expected to honour.
-         */
-        const full = Object.keys(asyncDocument('asyncapi').channels);
-        const shared = Object.keys(asyncDocument('asyncapi-public').channels);
-
-        expect(shared).toEqual(full.filter((channel) => !backendOnly(channel)));
-        expect(full.some((channel) => channel.startsWith('worker.'))).toBe(true);
-    });
-
-    it('never carries the domain events, which are not a promise to an API client', () => {
-        /**
-         * A domain event is the modules' own business: the outbox validates against it and no
-         * client subscribes to it. The partner-facing webhook catalogue is a different section.
-         */
-        const full = Object.keys(asyncDocument('asyncapi').channels);
-        const shared = Object.keys(asyncDocument('asyncapi-public').channels);
-
-        expect(full.some((channel) => channel.startsWith('domain.'))).toBe(true);
-        expect(shared.filter((channel) => channel.startsWith('domain.'))).toEqual([]);
-    });
-
-    it('is a strict subset of the full contract, preamble included', () => {
-        /**
-         * Two bundles from one set of sections: anything the shared half says, the full one says
-         * identically. A drift here means the merge stopped being the same merge.
-         */
-        const full = asyncDocument('asyncapi');
-        const shared = asyncDocument('asyncapi-public');
-
-        for (const [channel, definition] of Object.entries(shared.channels))
-            expect(full.channels[channel]).toEqual(definition);
-        for (const [server, definition] of Object.entries(shared.servers))
-            expect(full.servers[server]).toEqual(definition);
-        for (const [operationId, definition] of Object.entries(shared.operations))
-            expect(full.operations[operationId]).toEqual(definition);
-        for (const [message, definition] of Object.entries(shared.components.messages))
-            expect(full.components.messages[message]).toEqual(definition);
-    });
-});
-
 describe('the domain-events section', () => {
     /** The in-process events, as decided: every other domain event is stored through the outbox. */
-    const IN_PROCESS_EVENTS = ['outbox.event_dead', 'webhook.subscription_auto_disabled'];
+    const IN_PROCESS_EVENTS = ['outbox.event_dead'];
 
     /** Every `domain.*` channel of the full bundle, by key. */
     const domainChannels = Object.entries(asyncDocument('asyncapi').channels).filter(([key]) =>
@@ -337,7 +290,7 @@ describe('the domain-events section', () => {
         expect([...generatedTypes.DOMAIN_EVENT_NAMES].toSorted()).toEqual(addresses);
     });
 
-    it('stores every event except the six decided in-process ones', () => {
+    it('stores every event except the decided in-process ones', () => {
         const inProcess = domainChannels
             .filter(([, channel]) => channel['x-transport'] === 'in-process')
             .map(([, channel]) => channel.address)

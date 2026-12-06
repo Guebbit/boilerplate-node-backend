@@ -5,8 +5,6 @@
  * scenario files seed rows that belong to these people and import the id from here. The
  * password stays PLAINTEXT — the schema's pre-save hook hashes it. The paired frontend's e2e reads
  * each login from the scenario description (`seedCredentials`), so it keeps no copy.
- *
- * @see docs/build/demo-profile.md#the-named-accounts
  */
 
 import { seedPasswords, seedPasswordsConfig } from './config';
@@ -28,7 +26,7 @@ export const SEED_MODERATOR_ID = '65df1a2b3c4d5e6f7a8b9c03';
 
 /**
  * The five persona accounts — each is a customer in one particular state the e2e journeys start
- * from. Same id format as {@link SEED_ADMIN_ID}; `scenarios/users.ts` builds the rows.
+ * from. Same id format as {@link SEED_ADMIN_ID}; the users scenario builds the rows.
  */
 export const SEED_UNVERIFIED_ID = '65df1a2b3c4d5e6f7a8b9c10';
 

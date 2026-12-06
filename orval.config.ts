@@ -6,7 +6,7 @@ import { defineConfig } from 'orval';
  * Full output reference: https://orval.dev/docs/reference/configuration/output
  *
  * This project only consumes generated TS types (@api/models, e.g. src/types/index.ts)
- * and Zod validators (@api/schemas.zod, e.g. src/modules/users/model.ts) - there's no in-repo
+ * and Zod validators (@api/schemas.zod, e.g. a module model) - there's no in-repo
  * consumer of an HTTP-calling client (fetch/axios/react-query/...), so 'zod' is the only
  * client generated. `schemas` still produces the raw model interfaces regardless of
  * client choice, so a single block covers both needs.
@@ -53,7 +53,7 @@ export default defineConfig({
                      * One schema per DOCUMENTED STATUS (`Login200Response`, `Login422Response`, …)
                      * instead of one per operation. Without this, only the single "success" branch
                      * gets a schema at all — `tests/support/contract.ts` and the fuzz suite
-                     * (`tests/fuzz/endpoints.fuzz.test.ts`) both need to judge an ERROR response
+                     * both need to judge an ERROR response
                      * (a 401, a 422) against its own declared shape too.
                      * https://orval.dev/docs/reference/configuration/output#generateeachhttpstatus
                      */

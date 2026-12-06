@@ -67,9 +67,9 @@ and the headers schema every event shares; each event is declared by the module 
 fail the bundle.
 
 Each channel also carries `x-read-rule`: `public`, or the declared tenant rule (no conditions) a subscriber
-must hold to receive that event. `webhooks/services/catalog.ts` reads it at boot and refuses a channel
+must hold to receive that event. a module that serves the catalogue reads it at boot and refuses a channel
 without a usable one; the bundler passes it through untouched into `asyncapi.public.yaml`
-([who may subscribe to what](../modules/webhooks.md#who-may-subscribe-to-what)).
+(who may subscribe to what).
 
 A payload field with a closed set of values `$ref`s the owning module's own REST schema
 (`./openapi.yaml#/components/schemas/ReturnReason`) rather than copying its enum. The bundle has to
@@ -161,8 +161,7 @@ write.**
 
 Each module's seed records live in `scenarios/<name>.ts`, collected by `npm run regenerate` and imported by
 nothing under `src/` — no fragment, no text concatenation. What the API actually answers for a
-seeded row is not published to a file: a test seeds it against a real database
-(`tests/integration/scenarios/furnished.test.ts`). The one thing consumers can read is
+seeded row is not published to a file: a test seeds it against a real database. The one thing consumers can read is
 `scenarios/subjects.ts`: the named ids and credentials a consumer that cannot import module code
 (a generated client collection) needs to point at a specific seeded row.
 

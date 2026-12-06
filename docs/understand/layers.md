@@ -214,11 +214,11 @@ compile is a real dependency another module declared on it, which is exactly wha
 
 Three signals, only one wired end-to-end by default:
 
-- **Traces** ([Tempo](../operate/tempo.md), via [OpenTelemetry](../operate/opentelemetry.md)) — the timeline of one request, every DB and Redis call, every error.
+- **Traces** (Tempo, via [OpenTelemetry](../operate/opentelemetry.md)) — the timeline of one request, every DB and Redis call, every error.
 - **Logs** ([Winston](../operate/winston.md) → stdout) — slim per-request access logs and error logs, each carrying the `trace_id` that links back to a trace.
-- **Metrics** (`/observability/metrics`, opt-in) — [Prometheus](../operate/prometheus.md) exposition for HTTP rates/latency and a few business counters.
+- **Metrics** (`/observability/metrics`, opt-in) — Prometheus exposition for HTTP rates/latency and a few business counters.
 
-When something breaks, the log line gives you a `trace_id`, you paste it in [Grafana](../operate/grafana.md) → Tempo, and you get the full picture.
+When something breaks, the log line gives you a `trace_id`, you paste it in Grafana → Tempo, and you get the full picture.
 
 Those are the three that leave the process. The application emits four more — audit, analytics, the SSE metrics feed and queue jobs — and [Events & Logging](events-and-logging.md) is the map of all seven and when to use which.
 

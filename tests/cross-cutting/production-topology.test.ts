@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
-import { composeImage } from '@tests/compose-image';
 import { REPO_ROOT } from '@tests/paths';
 
 /**
@@ -119,23 +118,12 @@ const dockerfile = [stageOf('build'), stageOf('runtime')].join('\n');
 const OWN_CODE_SERVICES = ['app', 'worker', 'worker-heavy', 'cron', 'setup'] as const;
 
 /**
- * The services that hold data or expose an unauthenticated UI: the bundled stores (`profiles:
- * [bundled]`, which a deployment may replace with managed instances but which are the crown
- * jewels while they are here) and the `monitoring` profile's four, whose Prometheus and
- * Alertmanager web UIs have no login.
+ * The services that hold data: the bundled stores (`profiles: [bundled]`, which a deployment may
+ * replace with managed instances but which are the crown jewels while they are here).
  *
  * Reachable on the compose network by design, and from nowhere else.
  */
-const BACKING_SERVICES = [
-    'database',
-    'cache',
-    'limits',
-    'queue',
-    'prometheus',
-    'alertmanager',
-    'loki',
-    'alloy'
-] as const;
+const BACKING_SERVICES = ['database', 'cache', 'limits', 'queue'] as const;
 
 /**
  * The host interface a port mapping binds, or `undefined` when it names none — which is compose's
@@ -450,121 +438,6 @@ const environmentOf = (name: string): Record<string, string> => {
     return environment ?? {};
 };
 
-describe('the monitoring profile', () => {
-    const MONITORING = ['prometheus', 'alertmanager', 'loki', 'alloy'];
-
-    /** Off by default: a plain `up` must not start four more services. */
-    it.each(MONITORING)('%s starts only under the monitoring profile', (name) => {
-        expect(compose.services[name].profiles).toEqual(['monitoring']);
-    });
-
-    it.each(MONITORING)('%s drops every capability and gains no privilege', (name) => {
-        expect(compose.services[name].cap_drop).toEqual(['ALL']);
-        expect(compose.services[name].security_opt).toContain('no-new-privileges:true');
-    });
-
-    /**
-     * No target, no off-host copy: the optional audit-forward file defaults to /dev/null (a valid,
-     * do-nothing Alloy config), so nothing leaves the host until an operator names a file.
-     */
-    it('mounts no audit target by default', () => {
-        const volumes = (compose.services.alloy as { volumes?: string[] }).volumes ?? [];
-        const auditMount = volumes.find((volume) => volume.endsWith('/audit-forward.alloy:ro'));
-
-        expect(auditMount).toBe(
-            '${ALLOY_AUDIT_FORWARD_CONFIG:-/dev/null}:/etc/alloy/conf.d/audit-forward.alloy:ro'
-        );
-    });
-
-    /** One credential, one rotation: Prometheus reads the file the app reads its own token from. */
-    it('hands the metrics token to Prometheus, and its own secrets to Alertmanager', () => {
-        const holders = Object.entries(mountedSecrets())
-            .filter(([name, secrets]) => MONITORING.includes(name) && secrets.length > 0)
-            .map(([name, secrets]) => [name, secrets]);
-
-        expect(holders).toEqual([
-            ['prometheus', ['metrics_token']],
-            [
-                'alertmanager',
-                [
-                    'smtp_password',
-                    'alert_webhook_url',
-                    'alert_heartbeat_token',
-                    'alert_ntfy_url',
-                    'alert_ntfy_token',
-                    'alert_telegram_bot_token',
-                    'alert_pushover_user_key',
-                    'alert_pushover_token'
-                ]
-            ]
-        ]);
-    });
-
-    /**
-     * Alloy runs as root over the engine's whole container directory and Loki stores what it ships.
-     * A secret mounted into either would sit inside what the log shipper can read.
-     */
-    it('mounts no secret into the log shipper or the log store', () => {
-        const { alloy, loki } = mountedSecrets();
-
-        expect(alloy ?? []).toEqual([]);
-        expect(loki ?? []).toEqual([]);
-    });
-});
-
-describe('the faro profile: the browser-telemetry receiver, off by default', () => {
-    const faro = compose.services['alloy-faro'];
-
-    const faroConfig = readFileSync(
-        path.join(REPO_ROOT, 'docker', 'observability', 'alloy.faro.production.alloy'),
-        'utf8'
-    );
-
-    /** A plain `up`, and `monitoring` alone, must not open a port for the internet's browsers. */
-    it('starts only under its own profile, hardened like the monitoring set', () => {
-        expect(faro.profiles).toEqual(['faro']);
-        expect(faro.read_only).toBe(true);
-        expect(faro.cap_drop).toEqual(['ALL']);
-        expect(faro.security_opt).toContain('no-new-privileges:true');
-    });
-
-    /** It listens; it never reads the host. A log mount or a secret here would be readable by whoever posts. */
-    it('mounts only its own config: no container logs, no volume, no secret', () => {
-        expect(faro.volumes).toEqual([
-            './docker/observability/alloy.faro.production.alloy:/etc/alloy/conf.d/faro.alloy:ro'
-        ]);
-        expect(faro.secrets ?? []).toEqual([]);
-    });
-
-    /** The proxy snippet is its one door: the port is on the loopback, so it needs no listing in `BACKING_SERVICES`. */
-    it('publishes one port, on the loopback', () => {
-        expect((faro.ports ?? []).map((port) => hostInterfaceOf(port))).toEqual(['127.0.0.1']);
-    });
-
-    it('waits for the Loki it writes to', () => {
-        expect(compose.services.loki.profiles).toEqual(['monitoring']);
-        expect(faro.depends_on).toEqual(['loki']);
-    });
-
-    /** One pin for Alloy: a bump in `compose.yaml` that missed this service would run two versions. */
-    it('runs the image the base compose file pins for alloy', () => {
-        expect(faro.image).toBe(composeImage('compose.yaml', 'alloy'));
-    });
-
-    /** The three properties that make a public endpoint safe to leave open: who, how big, how often. */
-    it('takes its origins from the environment and sends logs only, rate-limited', () => {
-        expect(faroConfig).toMatch(
-            /cors_allowed_origins\s*=\s*string\.split\(sys\.env\("ALLOY_FARO_ALLOWED_ORIGINS"\)/u
-        );
-        expect(faroConfig).toMatch(/max_allowed_payload_size/u);
-        expect(faroConfig).toMatch(/rate_limiting\s*\{\s*enabled\s*=\s*true/u);
-        expect(faroConfig).not.toMatch(/^\s*traces\s*=/mu);
-        expect(environmentOf('alloy-faro').ALLOY_FARO_ALLOWED_ORIGINS).toBe(
-            '${ALLOY_FARO_ALLOWED_ORIGINS:-}'
-        );
-    });
-});
-
 describe('each service gets only its own secrets', () => {
     /**
      * The Mongo root account is for creating the app's own user and for starting the replica set.
@@ -638,11 +511,7 @@ describe('each service gets only its own secrets', () => {
     it('hands no secret value to any service through its environment', () => {
         const valueCarriers = Object.keys(compose.services).flatMap((name) =>
             Object.keys(environmentOf(name))
-                .filter((variable) =>
-                    /(?:PASS|PASSWORD|SECRET|TOKEN)$|^ALERT_(?:WEBHOOK_URL|NTFY_URL|PUSHOVER_USER_KEY)$/.test(
-                        variable
-                    )
-                )
+                .filter((variable) => /(?:PASS|PASSWORD|SECRET|TOKEN)$/.test(variable))
                 .map((variable) => `${name}: ${variable}`)
         );
 
@@ -786,18 +655,12 @@ describe('the Kubernetes manifests, compose, the rig and boot-check name the sam
     for (const variable of BACKING_PASSWORDS) composeFiles.delete(variable);
 
     /**
-     * boot-check.sh names its throwaway files short (`totp`, `pii`) and sets only the variables the
+     * boot-check.sh names its throwaway files short (`pii`, `pseudonym`) and sets only the variables the
      * production gate needs to boot. The map is explicit: the short name is not derivable from the variable.
      */
     const BOOT_CHECK_FILE_NAMES: Record<string, string> = {
-        NODE_TOKEN_ACCESS_FILE: 'token_access',
-        NODE_TOKEN_REFRESH_FILE: 'token_refresh',
-        NODE_TOTP_ENCRYPTION_KEY_FILE: 'totp',
         NODE_PII_ENCRYPTION_KEY_FILE: 'pii',
-        NODE_WEBHOOK_SECRET_ENCRYPTION_KEY_FILE: 'webhook',
-        NODE_PSEUDONYM_KEY_FILE: 'pseudonym',
-        NODE_METRICS_TOKEN_FILE: 'metrics',
-        NODE_DEVICE_COOKIE_SECRET_FILE: 'device_cookie'
+        NODE_PSEUDONYM_KEY_FILE: 'pseudonym'
     };
     const bootCheckFiles = secretFilesOfEnv(
         [...bootCheck.matchAll(/-e (NODE_[A-Z0-9_]+_FILE=\/run\/secrets\/\S+)/g)]

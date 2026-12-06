@@ -180,7 +180,7 @@ const readEventEdgesInFile = (source: string, subscriber: string): EventEdge[] =
  * never varies — `onDomainEvent(CONST, …)` with `CONST` imported from a sibling's barrel.
  *
  * The subscription itself does not have to sit in `module.ts` — webhooks' five all live in
- * `services/publish.ts`, reached through `subscribe: subscribeToWebhookEvents` — so every one of
+ * a publisher, reached through `subscribe: subscribeToWebhookEvents` — so every one of
  * the module's own files is a candidate, not just its manifest.
  */
 const readEventEdges = (): EventEdge[] => {

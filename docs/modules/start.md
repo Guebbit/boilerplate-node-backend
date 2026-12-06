@@ -20,7 +20,7 @@ this site is the horizontal one.
 | :::                                               |
 
 The division is one rule: **a horizontal page owns a mechanism, a module page owns a decision.**
-[Audit logs](./audit-logs.md#audit-events) explains what an audit action is; the
+Audit logs explains what an audit action is; the
 module's own page lists which of its writes are audited and links back. Neither says the other's half.
 
 The test that keeps it honest is the one this architecture is already built on — delete
@@ -45,50 +45,21 @@ outside the markers, including the warning below, is written by hand.
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 26, 'rankSpacing': 52}}}%%
 flowchart TD
-    access
-    account
-    antibot
-    api_keys["api-keys"]
-    audit_logs["audit-logs"]
-    locales
+    admin_key["admin-key"]
     notes
-    observability
-    site
-    sitemap
-    users
-    webhooks
 
-    account --> access
-    account --> users
-    api_keys --> access
-    api_keys --> account
-    api_keys --> users
-    audit_logs --> access
-    observability --> audit_logs
-    users --> access
 
     classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef isolated fill:#f4f4f5,stroke:#a1a1aa,color:#52525b,stroke-dasharray:4 3;
-    class access,account,api_keys,audit_logs,observability,users generic;
-    class antibot,locales,notes,site,sitemap,webhooks isolated;
+    class admin_key,notes isolated;
 ```
 
-|                 | Reaches                | Reached by                           |
-| --------------- | ---------------------- | ------------------------------------ |
-| `access`        | —                      | account, api-keys, audit-logs, users |
-| `account`       | access, users          | api-keys                             |
-| `api-keys`      | access, account, users | —                                    |
-| `users`         | access                 | account, api-keys                    |
-| `audit-logs`    | access                 | observability                        |
-| `observability` | audit-logs             | —                                    |
-| `antibot`       | —                      | —                                    |
-| `locales`       | —                      | —                                    |
-| `notes`         | —                      | —                                    |
-| `site`          | —                      | —                                    |
-| `sitemap`       | —                      | —                                    |
-| `webhooks`      | —                      | —                                    |
+|             | Reaches | Reached by |
+| ----------- | ------- | ---------- |
+| `admin-key` | —       | —          |
+| `notes`     | —       | —          |
 
 <!-- module-graph:end -->
 
@@ -136,22 +107,17 @@ appears here by declaring them.
 
 <!-- module-list:start -->
 
+### Empty
+
+The skeleton: the kernel, one example domain and one shared admin key to sign in with. Nothing else ships here.
+
+- [`admin-key`](./admin-key.md) — One shared admin key in the environment, accepted as a bearer token. The empty tier's only way to sign in; optional, and refused as soon as a second sign-in module is installed.
+
 ### Core
 
 Ships with every deployment, whatever the project becomes.
 
-- [`access`](./access.md) — Headless. The tenant and membership model every role check reads, owned apart from account and users so neither has to.
-- [`account`](./account.md) — Who is making this request: signup, login, sessions, two-factor, OAuth and the account lifecycle. Deeper: [OAuth](./account-oauth.md), [OAuth registration, outcomes and endpoints](./account-oauth-flow.md), [Proving an address, deletion and data export](./account-proof-and-export.md), [Sessions](./account-sessions.md), [Cookie mode and where sessions live](./account-sessions-cookie.md), [JWT mode: tokens, keys and claims](./account-sessions-jwt.md), [Freshness and step-up](./account-sessions-step-up.md), [Two-factor authentication](./account-two-factor.md).
-- [`antibot`](./antibot.md) — The human-challenge port, and the endpoint that tells a frontend which provider is active.
-- [`api-keys`](./api-keys.md) — Long-lived programmatic credentials, scoped to the same permission model a session uses.
-- [`audit-logs`](./audit-logs.md) — Owns the audit trail; the read endpoint is its own, the platform operator's view lives in observability.
-- [`locales`](./locales.md) — Language discovery and the API's own message dictionary.
 - [`notes`](./notes.md) — The module to copy when starting a new domain, and the anchor of the core tests: a small note with a draft, published, archived life. It SHOULD stay standalone (no dependency either way) and SHOULD NOT change shape lightly.
-- [`observability`](./observability.md) — Health, metrics, the platform operator's audit read and the SSE stream.
-- [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes and invoices and order mails print.
-- [`sitemap`](./sitemap.md) — sitemap.xml for search engines: the home page, the static pages and the pages each module lists, once per language.
-- [`users`](./users.md) — Admin-side user management; the self-service half is account. Deeper: [Sibling doors and erasure](./users-siblings-and-erasure.md).
-- [`webhooks`](./webhooks.md) — Outbound event delivery to a subscriber's own URL. Deeper: [Webhook delivery, switches and updates](./webhooks-delivery.md).
 
 <!-- module-list:end -->
 

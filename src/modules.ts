@@ -12,34 +12,11 @@
  */
 
 import type { AppModule } from '@kernel/registry';
-import access from './modules/access/module';
-import account from './modules/account/module';
-import antibot from './modules/antibot/module';
-import apiKeys from './modules/api-keys/module';
-import auditLogs from './modules/audit-logs/module';
-import locales from './modules/locales/module';
+import adminKey from './modules/admin-key/module';
 import notes from './modules/notes/module';
-import observability from './modules/observability/module';
-import site from './modules/site/module';
-import sitemap from './modules/sitemap/module';
-import users from './modules/users/module';
-import webhooks from './modules/webhooks/module';
 
 /** Every module this build serves, in the one list the app tier, docs and scripts all walk. */
-export const enabledModules: AppModule[] = [
-    access,
-    account,
-    antibot,
-    apiKeys,
-    auditLogs,
-    locales,
-    notes,
-    observability,
-    site,
-    sitemap,
-    users,
-    webhooks
-];
+export const enabledModules: AppModule[] = [adminKey, notes];
 
 /**
  * The names of the modules this build mounts: what decides whether a contract path is a path this
@@ -65,7 +42,7 @@ export const enabledModuleDirectories = (kind: 'locales' | 'templates'): string[
 /**
  * Every name a module in this build can carry — what a module table may key itself on instead of
  * `string`, so naming one this build does not mount is a compile error rather than a test that has
- * to run first (`scenarios/index.ts`'s `moduleFixtures`).
+ * to run first (the scenario index's `moduleFixtures`).
  *
  * Hand-listed rather than read off {@link enabledModules}: `AppModule.name` is `string`, and a
  * plain object literal widens a literal property to its declared field type regardless — there is
@@ -73,16 +50,4 @@ export const enabledModuleDirectories = (kind: 'locales' | 'templates'): string[
  * adding a module already; this one carries an alphabetical order to keep it boring, same as the
  * array above.
  */
-export type ModuleName =
-    | 'access'
-    | 'account'
-    | 'antibot'
-    | 'api-keys'
-    | 'audit-logs'
-    | 'locales'
-    | 'notes'
-    | 'observability'
-    | 'site'
-    | 'sitemap'
-    | 'users'
-    | 'webhooks';
+export type ModuleName = 'admin-key' | 'notes';

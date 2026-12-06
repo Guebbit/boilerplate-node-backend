@@ -18,7 +18,7 @@
  * cover image      ./services/cover.ts, ./controllers/put-note-cover.ts  imageTargets
  * sitemap          ./sitemap.ts                                 sitemapSources
  * typed setting    ./config.ts                                  config
- * demo seed        ../../../scenarios/notes.ts               (the scenario table)
+ * demo seed        ../../../scenarios/<name>.ts               (the scenario table)
  * metrics, probes, analytics   ./metrics.ts, ./probes.ts, ./analytics.ts   (found by name)
  * action endpoint   ./services/transition.ts, ./controllers/post-note-event.ts   (the route)
  * capabilities     ./services/actions.ts, ./domain/lifecycle.ts  (`actions` on the wire)

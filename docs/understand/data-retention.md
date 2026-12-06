@@ -69,7 +69,7 @@ link mailed to that old address. When the link lapses the purpose is over, so th
   A link that was spent or revoked ends the window early, and the same test catches that too.
 - **The undo itself** still clears it at once; the sweep only covers the case nobody undid.
 
-The states are in [Proving an address](../modules/account.md#proving-an-address).
+The states are in Proving an address.
 
 ## Backups and erasure
 

@@ -84,7 +84,7 @@ the complications. It is also the anchor of the core tests, so it SHOULD stay st
 Start the tour here rather than in a shop module for the same reason. [Its page](../modules/notes.md) says what it does, the header of each of its files says its role in any module, and
 [the module template](./modules.md#the-module-template) lists what each optional capability costs.
 
-**Take away:** compare it with `src/modules/users/module.ts`, which declares `subscribe` and whose
+**Take away:** compare it with a module that declares `subscribe` and whose
 docblock explains what it reaches for. That is the whole difference between a leaf domain and a
 connected one.
 

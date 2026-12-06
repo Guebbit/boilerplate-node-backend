@@ -46,29 +46,27 @@ flowchart TD
 
 ### The folder map
 
-| Page                                      | Covers                                                                                                                  |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| [Repository Root](./root.md)              | Everything with no directory above it — configs, manifests, tool entry points                                           |
-| [App, Kernel & Types](./src-app.md)       | `src/app/`, `src/kernel/`, `src/types/`, `src/domain-primitives/`, `shared/locales/`, and the entry files of `src/`     |
-| [Infrastructure](./src-infrastructure.md) | `src/infrastructure/` — adapters, http, observability, persistence, runtime                                             |
-| [Modules](./src-modules.md)               | The file shapes a module is built from, and which module has which                                                      |
-| [Contracts](./contracts.md)               | `openapi.yaml`, `asyncapi.yaml`, `shared/contracts/`, generated `api.generated/`, collection exports, Spectral rulesets |
-| [Data](./data.md)                         | `scripts/db/` — the index sync, cache tools, and `scenarios/` — the demo records                                        |
-| [Scripts & Hooks](./scripts.md)           | `scripts/` folder by folder, `.husky/`                                                                                  |
-| [Tests](./tests.md)                       | `tests/` suite by suite, the co-located module suites, `tests/load/`                                                    |
-| [Ops & Assets](./ops.md)                  | `docker/`, `.github/`, compose files, `public/`, the scheduled jobs                                                     |
+| Page                                      | Covers                                                                                                              |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [Repository Root](./root.md)              | Everything with no directory above it — configs, manifests, tool entry points                                       |
+| [App, Kernel & Types](./src-app.md)       | `src/app/`, `src/kernel/`, `src/types/`, `src/domain-primitives/`, `shared/locales/`, and the entry files of `src/` |
+| [Infrastructure](./src-infrastructure.md) | `src/infrastructure/` — adapters, http, observability, persistence, runtime                                         |
+| [Modules](./src-modules.md)               | The file shapes a module is built from, and which module has which                                                  |
+| [Data](./data.md)                         | `scripts/db/` — the index sync, cache tools, and `scenarios/` — the demo records                                    |
+| [Scripts & Hooks](./scripts.md)           | `scripts/` folder by folder, `.husky/`                                                                              |
+| [Tests](./tests.md)                       | `tests/` suite by suite, the co-located module suites, `tests/load/`                                                |
+| [Ops & Assets](./ops.md)                  | `docker/`, `.github/`, compose files, `public/`, the scheduled jobs                                                 |
 
 ### The API lookups
 
-| Page                                          | Covers                                                       |
-| --------------------------------------------- | ------------------------------------------------------------ |
-| [Endpoints](./endpoints.md)                   | Why each domain's routes are shaped as they are              |
-| [`GET /config`](./config.md)                  | The one public answer a client boots from                    |
-| [Observability endpoints](./observability.md) | The `/observability/*` routes and who may call them          |
-| [Success responses](./responses.md)           | The shape of an answer: a resource, a list, no body          |
-| [Error responses](./errors.md)                | Problem details, the `errors` extension, headers on an error |
-| [Sorting a list](./sorting.md)                | The `sort` parameter and which fields each list allows       |
-| [Field limits](./field-limits.md)             | The `maxLength` every string carries, by kind                |
+| Page                                | Covers                                                       |
+| ----------------------------------- | ------------------------------------------------------------ |
+| [Endpoints](./endpoints.md)         | Why each domain's routes are shaped as they are              |
+| [`GET /config`](./config.md)        | The one public answer a client boots from                    |
+| [Success responses](./responses.md) | The shape of an answer: a resource, a list, no body          |
+| [Error responses](./errors.md)      | Problem details, the `errors` extension, headers on an error |
+| [Sorting a list](./sorting.md)      | The `sort` parameter and which fields each list allows       |
+| [Field limits](./field-limits.md)   | The `maxLength` every string carries, by kind                |
 
 ### The other lookups
 
