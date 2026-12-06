@@ -16,7 +16,7 @@ import { toObjectId } from '@infrastructure/persistence/create-repository';
 import { MAX_CONFIGURED_PAGE_SIZE, readAll } from '@infrastructure/persistence/search';
 import type { AfterErase, PersonalDataSubject } from '@kernel/registry';
 import { removeTranslations, resolveTranslations } from '@kernel/translation';
-import { presentNoteExport, type ExportNote } from '../presenter';
+import { presentNoteExport } from '../presenter';
 import { noteRepository } from '../repository';
 
 /**
@@ -61,7 +61,9 @@ const titlesInOtherLanguages = (
  *
  * @param subject - who the export is about
  */
-export const collectPersonalData = (subject: PersonalDataSubject): Promise<ExportNote[]> =>
+export const collectPersonalData = (
+    subject: PersonalDataSubject
+): Promise<ReturnType<typeof presentNoteExport>[]> =>
     readAll(
         (page) =>
             noteRepository
