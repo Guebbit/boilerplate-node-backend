@@ -5,10 +5,6 @@ audience: [developer]
 
 # Contract-Derived Request Data
 
-::: warning Not on the empty tier
-The walk this page describes (the request-contract test and the world seeder each module ships) is not carried here; core has it, and its support files stay. Read the page as the design a fork restores.
-:::
-
 Does the API accept every payload its contract allows, and reject what it forbids? Data is generated from the contract itself.
 
 [Contract Testing](./contract-testing.md) answers "does the _response_ match `openapi.yaml`?" This page is the mirror image, and structurally different rather than just "the same idea applied to requests": for every write endpoint, does the API accept every payload its own contract declares legal, and reject exactly what it declares illegal? Neither question can be answered by hand-written factories (`tests/support/factories/*`) — they encode one known-good scenario each. This layer generates data **from the contract itself**, so it can ask "for _any_ legal input", not "for this one".

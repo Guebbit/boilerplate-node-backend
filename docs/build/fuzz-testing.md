@@ -5,10 +5,6 @@ audience: [developer]
 
 # Spec-Driven Fuzzing
 
-::: warning Not on the empty tier
-The driver tests (the endpoint fuzzer and the negative fuzzer) are not carried here: only `tests/fuzz/ssrf-guard.fuzz.test.ts` is. The support code this page describes (`spec-walk.ts`, `spec-arbitraries.ts`) stays, so a fork restores the drivers from core. The commands below name the drivers.
-:::
-
 Every other suite tests endpoints somebody thought about. This one tests the endpoints **nobody thought about** — including the ones added after it was written.
 
 It walks `openapi.yaml`, generates requests for every operation it finds, throws them at the real app, and asserts two things: the server never answers **5xx**, and every response **matches the contract**.
@@ -97,17 +93,16 @@ caller). Same field schemas, different content type and a different reading of `
 it is its own route through the body parser. A test asserts the set is non-empty and all `PATCH`,
 the same guard the multipart set has.
 
-## Three callers
+## Two callers
 
-Each operation is fuzzed three times over:
+Each operation is fuzzed twice over:
 
-| Caller         | What it proves                                                                           |
-| -------------- | ---------------------------------------------------------------------------------------- |
-| an admin       | the deepest code paths never 5xx and always answer on-contract                           |
-| a plain role   | the surface refused to a role without the key is refused on-contract, never with a crash |
-| no credentials | every operation the spec marks as secured answers exactly 401, never a 5xx               |
+| Caller         | What it proves                                                             |
+| -------------- | -------------------------------------------------------------------------- |
+| the admin key  | the deepest code paths never 5xx and always answer on-contract             |
+| no credentials | every operation the spec marks as secured answers exactly 401, never a 5xx |
 
-The two refused callers run a quarter of the requests: a refusal rarely depends on the body.
+The empty tier has one identity, so the third caller the full tier fuzzes, a plain role, has nobody to be. The refused caller runs a quarter of the requests: a refusal rarely depends on the body.
 
 ## The two assertions
 
@@ -186,7 +181,7 @@ covered with no list to update. The sibling sweep for wrong methods asserts 405 
 Neither is fuzzed. Each is covered by a test that builds the state it needs:
 
 - **Sequences:** the lifecycle tests in each module's `tests/contract/` and `tests/integration/`, which walk a note through draft, publish and archive over real HTTP.
-- **Cross-user access:** the ownership sweep (core's). One caller sends every id another owns, in the path, the body or a list filter, and must get the same answer as for an id that does not exist. The list of such ids is derived from the routes and the contract, so a route added tomorrow is caught.
+- **Cross-user access:** the ownership sweep, which the empty tier does not run: it needs a second caller. On the full tier one caller sends every id another owns, in the path, the body or a list filter, and must get the same answer as for an id that does not exist. The list of such ids is derived from the routes and the contract, so a route added tomorrow is caught.
 
 ## Where the per-request fuzzer runs
 

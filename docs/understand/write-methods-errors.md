@@ -77,7 +77,7 @@ runs with `preflightContinue: true`, so ONE handler (`answerOptions`, mounted ri
 - **Same `Allow` for an allowed, a refused and an absent Origin.** A refused Origin gets no
   `Access-Control-*` headers, so the browser still fails the call.
 - **`Allow` lists `OPTIONS`**, the same as the 405.
-- **A literal path wins**: `/notes/search` answers `POST, OPTIONS`, not the `/notes/{id}` set.
+- **A literal path wins**: `/notes/search` answers `OPTIONS, POST`, not the `/notes/{id}` set.
 - **`Accept-Patch`** is the media types the contract declares for that path's `PATCH` body.
 - **A module this build does not serve** is a 404 for a plain `OPTIONS`, like any other method.
 

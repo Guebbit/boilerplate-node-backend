@@ -72,7 +72,7 @@ it('matches the contract for the admin key', async () => {
 });
 ```
 
-Who is refused is not a module file's job. `tests/cross-cutting/identity-guards-follow-the-spec.test.ts` holds that no route is missing the guard its `security` names, and no route locks what the spec calls open. The sweeps that send every route a request as each persona, and that aim one customer's ids at another's, are core's: the empty tier has one identity, so there is no second caller to send.
+Who is refused is not a module file's job. `tests/cross-cutting/identity-guards-follow-the-spec.test.ts` holds that no route is missing the guard its `security` names, and no route locks what the spec calls open. The sweeps that send every route a request as each persona, and that aim one customer's ids at another's, are not run on the empty tier: it has one identity, so there is no second caller to send. The sweeps that need only one caller (request-contract, write-methods, the fuzzers, malformed ids, wrong methods, bad bodies, idempotency, conditional writes) run here, signed in with the admin key.
 
 Every file still drives the 404 and 422 branches through the real route: the automatic check judges those against their OWN documented schema (`GetNote404Response`, not the success one), so a `Problem` body that drifts from what's declared is exactly as much a contract break as a success response would be.
 
