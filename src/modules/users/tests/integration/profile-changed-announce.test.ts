@@ -5,13 +5,14 @@
  */
 
 import { withTransaction } from '@infrastructure/runtime/database';
+import { encryptPii } from '@infrastructure/security/pii-encryption';
 import { setupTestDb } from '@tests/setup-test-db';
 import { callerContextAs } from '@tests/callers';
 import { outboxEventModel } from '@kernel/outbox';
 import { createUser } from '@modules/users/tests/factories';
 import { userService } from '@modules/users/services';
 import { accountUserService } from '../../friends/account';
-import { userModel } from '../../model';
+import { phoneAad, userModel } from '../../model';
 
 setupTestDb();
 
@@ -57,6 +58,27 @@ describe('user.profile_changed', () => {
         );
 
         expect(await payloads()).toMatchObject([{ changed: ['phone'] }]);
+    });
+
+    it('is written when clearing a phone that can no longer be read', async () => {
+        const user = await createUser({ email: 'cleared@example.com', username: 'clearedphone' });
+        // Sealed for another account: stored, but unreadable for this one.
+        await userModel.updateOne(
+            { _id: user.id },
+            { $set: { phone: encryptPii('+391234567890', phoneAad('another')) } }
+        );
+
+        await userService.updateById(user.id, { phone: null }, callerContextAs('admin'));
+
+        expect(await payloads()).toMatchObject([{ changed: ['phone'] }]);
+    });
+
+    it('is not written when clearing a phone that was never set', async () => {
+        const user = await createUser({ email: 'nophone@example.com', username: 'nophone' });
+
+        await userService.updateById(user.id, { phone: null }, callerContextAs('admin'));
+
+        expect(await changedRows()).toHaveLength(0);
     });
 
     it('is not written for a preference alone', async () => {

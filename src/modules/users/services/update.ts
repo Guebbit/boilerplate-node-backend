@@ -113,7 +113,11 @@ const rectifiedFields = (
             : !!data.imageUrl && data.imageUrl !== user.imageUrl;
     const moved: Record<Exclude<UserChangedField, 'email'>, boolean> = {
         username: data.username !== undefined && data.username !== user.username,
-        phone: data.phone !== undefined && (data.phone ?? undefined) !== storedPhone,
+        // `null` clears whatever is stored, readable or not: an unreadable phone still goes away.
+        phone:
+            data.phone === null
+                ? user.phone !== undefined
+                : data.phone !== undefined && data.phone !== storedPhone,
         website: data.website !== undefined && (data.website ?? undefined) !== user.website,
         imageUrl: imageMoved
     };
