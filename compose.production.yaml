@@ -12,7 +12,7 @@
 #
 # This file is the deployment. It runs the image built by the `runtime` stage of `docker/Dockerfile`, mounts
 # no source, exposes no database port to the host, and stops at the four services the application
-# cannot run without. Its `setup` service runs `deploy:setup` (indexes plus the tenant row) and
+# cannot run without. Its `setup` service runs `deploy:setup` (the indexes and the media bucket) and
 # NEVER the demo seeder — `scenarios/apply.ts` refuses NODE_ENV=production outright, so a
 # production database starts empty and fills with real rows. Telemetry is exported over OTLP to a collector that is deliberately NOT
 # defined here — see the note at the bottom.
@@ -179,7 +179,7 @@ x-app-key-env: &app-key-env
     NODE_MEDIA_S3_SECRET_ACCESS_KEY_FILE: '/run/secrets/media_secret_key'
 
 # The queue, cache and limits clients: `app` and `cron` reach both Redis instances and RabbitMQ,
-# `setup` (indexes and the tenant row, Mongo only) does not, and so is given no password.
+# `setup` (indexes and the media bucket, Mongo only) does not, and so is given no password.
 x-backing-env: &backing-env
     NODE_REDIS_PASSWORD_FILE: '/run/secrets/redis_password'
     NODE_RATE_LIMIT_REDIS_PASSWORD_FILE: '/run/secrets/limits_password'
@@ -533,8 +533,7 @@ services:
             setup:
                 condition: service_completed_successfully
 
-    # Runs once, then exits: `db:sync` reconciles the index set, `access:bootstrap` upserts the one
-    # tenant and the preset roles, `db:sync-media` switches the media bucket's website on and carries the
+    # Runs once, then exits: `db:sync` reconciles the index set, `db:sync-media` switches the media bucket's website on and carries the
     # fixture images into it. `app`/`cron` both wait on this finishing successfully before they
     # start — the Compose-native form of an orchestrator's initContainer/one-off Job, a shape that
     # carries over unchanged to a Kubernetes deployment of the same image.
@@ -568,14 +567,14 @@ services:
         <<: *hardening
 
         volumes:
-            # Same reasoning as `app`'s own mount — `db:sync`/`access:bootstrap` connect to Mongo too.
+            # Same reasoning as `app`'s own mount — `db:sync`/`db:sync-media` connect to Mongo too.
             - mongo-ca-dir:/ca-dir:ro
 
         command:
             [
                 'sh',
                 '-c',
-                'node --import tsx scripts/db/sync-indexes.ts && node --import tsx scripts/db/bootstrap-access.ts && node --import tsx scripts/db/sync-media.ts'
+                'node --import tsx scripts/db/sync-indexes.ts && node --import tsx scripts/db/sync-media.ts'
             ]
         # A one-shot job: its exit code is the signal, which `depends_on: service_completed_successfully`
         # already reads. It declares no healthcheck, and the image carries none.
@@ -746,7 +745,7 @@ services:
     # A one-shot: calls rs.initiate() once the real, replSet-enabled mongod is up, then waits for
     # PRIMARY before exiting — see docker/mongo-rs-init.sh for why this cannot live in
     # docker-entrypoint-initdb.d. `setup` depends on this finishing successfully, since db:sync and
-    # access:bootstrap both need a set that can take writes.
+    # db:sync-media both need a set that can take writes.
     mongo-rs-init:
         logging: *logging
         networks: [default]

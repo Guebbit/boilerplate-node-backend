@@ -217,7 +217,7 @@ COPY --from=build /app/shared ./shared
 COPY --from=build /app/scripts/run-script.ts /app/scripts/cli.ts /app/scripts/tool.ts ./scripts/
 COPY --from=build /app/scripts/db/index-sync.ts \
     /app/scripts/db/sync-indexes.ts /app/scripts/db/cache-clear.ts \
-    /app/scripts/db/bootstrap-access.ts /app/scripts/db/sync-media.ts ./scripts/db/
+    /app/scripts/db/sync-media.ts ./scripts/db/
 COPY --from=build /app/scripts/ops ./scripts/ops
 COPY --from=build /app/public ./public
 COPY --from=build /app/tsconfig.json ./

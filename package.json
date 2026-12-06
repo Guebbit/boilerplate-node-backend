@@ -63,7 +63,7 @@
         "db:sync": "tsx scripts/db/sync-indexes.ts",
         "db:sync-media": "tsx scripts/db/sync-media.ts",
         "db:bootstrap": "npm run db:sync -- --prune && npm run db:sync-media",
-        "deploy:setup": "npm run db:sync && npm run tool -- access:bootstrap",
+        "deploy:setup": "npm run db:sync && npm run db:sync-media",
         "job": "tsx scripts/ops/run-job.ts",
         "tool": "tsx scripts/tool.ts",
         "compose": "${CONTAINER_ENGINE:-podman} compose",

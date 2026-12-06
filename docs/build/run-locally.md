@@ -153,15 +153,15 @@ so it **skips a database that already holds anything** and exits 0. That is what
 `compose up` from giving the demo a second history.
 
 A deployment never runs any of it: `docker/deploy.sh <client>` starts the stack and its one-shot
-`setup` runs `db:sync` and then `access:bootstrap` (the same scripts as `npm run deploy:setup`, started with `node --import tsx` because the image has no npm), which upserts the shop row and
+`setup` runs `db:sync` and then `db:sync-media` (the same scripts as `npm run deploy:setup`, started with `node --import tsx` because the image has no npm), which reconcile indexes and the media bucket and
 nothing else, and `scenario:apply` refuses outright unless `NODE_ENV` is `development` or `test`.
 See [Deploy and rollback](../operate/deploy-and-rollback.md).
 
-| Local                                           | Production                                      |
-| ----------------------------------------------- | ----------------------------------------------- |
-| `db:bootstrap` — indexes **plus** the demo data | `deploy:setup` — indexes plus an empty site row |
-| Demo accounts with published passwords          | No seeded accounts at all                       |
-| Wiped and rebuilt freely                        | Real rows; `scenario:apply` is refused          |
+| Local                                           | Production                                     |
+| ----------------------------------------------- | ---------------------------------------------- |
+| `db:bootstrap` — indexes **plus** the demo data | `deploy:setup` — indexes plus the media bucket |
+| Demo accounts with published passwords          | No seeded accounts at all                      |
+| Wiped and rebuilt freely                        | Real rows; `scenario:apply` is refused         |
 
 What the dataset actually contains, and how the rows inside it are produced rather than written,
 is The demo profile.

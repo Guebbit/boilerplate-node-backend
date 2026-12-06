@@ -166,7 +166,7 @@ anything and says so; `scenario:apply:reset` is how you rebuild on purpose.
 | `db:sync`       | add the indexes the schemas declare (never drops by surprise); `-- --check` plans, `-- --prune` also drops the undeclared | [Data](data.md)                                                     |
 | `db:sync-media` | turn the media bucket's website on and upload the committed fixture images it lacks; does nothing on the `local` driver   | [Image processing](../understand/image-processing.md#configuration) |
 | `db:bootstrap`  | the index sync with `--prune` (`db:sync` loads the development doubles), then `db:sync-media`, then `scenario:apply`      | runs on container boot                                              |
-| `deploy:setup`  | `db:sync` followed by the `access:bootstrap` tool — a deployment's first run                                              | [Deployment hardening](../operate/deployment-hardening.md)          |
+| `deploy:setup`  | `db:sync` followed by `db:sync-media` — a deployment's first run                                                          | [Deployment hardening](../operate/deployment-hardening.md)          |
 
 `scenario:apply` calls the `db:cache:clear` tool's logic itself after building. Run the
 script by hand after editing the database another way (`mongosh`, a GUI) — those writes never
@@ -235,13 +235,12 @@ the tools this build holds, each with the first line of its file's header; an un
 non-zero with the same list. A tool the checkout or image does not ship (`scripts/security/`,
 `scenarios/`) is left off the list. The production image has no npm: there, `node --import tsx scripts/tool.ts <name>` from `/app`. Through the `host` prefix: `npm run host -- tool -- db:cache:clear`.
 
-| Tool                   | Job                                                                                        | Read more                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `reencrypt`            | re-encrypt every stored secret onto the newest key of its ring; `--dry-run` writes nothing | [Key rotation](../operate/key-rotation.md)                 |
-| `config:check`         | judge the environment and exit; `cron` runs it before its scheduler                        | [Health checks](../operate/health-checks.md)               |
-| `access:bootstrap`     | upsert the tenant row; no accounts, no demo data                                           | [Deployment hardening](../operate/deployment-hardening.md) |
-| `db:cache:clear`       | drop every cached response under the app's prefix                                          | [Redis cache](../understand/redis-cache.md)                |
-| `ops:reapply-erasures` | erase again the accounts the erasure ledger names, on a restored database                  | [Data retention](../understand/data-retention.md)          |
+| Tool               | Job                                                                                        | Read more                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `reencrypt`        | re-encrypt every stored secret onto the newest key of its ring; `--dry-run` writes nothing | [Key rotation](../operate/key-rotation.md)                 |
+| `config:check`     | judge the environment and exit; `cron` runs it before its scheduler                        | [Health checks](../operate/health-checks.md)               |
+| `access:bootstrap` | upsert the tenant row; no accounts, no demo data                                           | [Deployment hardening](../operate/deployment-hardening.md) |
+| `db:cache:clear`   | drop every cached response under the app's prefix                                          | [Redis cache](../understand/redis-cache.md)                |
 
 ## Related pages
 

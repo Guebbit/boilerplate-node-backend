@@ -58,7 +58,7 @@ docker compose --env-file "clients/acme/.env" -f compose.yaml -f compose.product
 `build app` first, because `setup` and `cron` run the image it builds. Then one `up -d` brings up
 everything in the right order — `database`'s own entrypoint generates the
 replica set's keyFile, `mongo-rs-init` initiates the set, `setup` runs `db:sync` and
-`access:bootstrap` once that succeeds, then `app`/`worker`/`cron` start.
+`db:sync-media` once that succeeds, then `app`/`worker`/`cron` start.
 
 **A fresh stack has no admin until its key is set** — the technician sets `NODE_ADMIN_KEY` in that stack's
 environment, and nobody can sign in before then (the steps are under
@@ -92,7 +92,7 @@ a data-bearing migration; starting as a set of one is a handful of compose lines
   app user, sharing the same data directory the real, replSet-enabled mongod uses afterward.
 - The one genuinely new piece is `rs.initiate()` — `docker/mongo-rs-init.sh`, a one-shot service
   that waits for the real mongod, initiates the set, and waits for PRIMARY before exiting.
-  `setup` waits on it finishing before `db:sync`/`access:bootstrap` run.
+  `setup` waits on it finishing before `db:sync`/`db:sync-media` run.
 
 **Why the keyFile is not its own service.** A sibling one-shot service that `database` depended on
 breaks every service depending on `database` under podman-compose 1.6/libpod, which refuses to
