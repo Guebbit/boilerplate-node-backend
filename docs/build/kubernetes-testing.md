@@ -6,8 +6,7 @@ audience: [developer, operator]
 # Kubernetes testing
 
 `npm run k8s:rig -- up | drill | down` — a real one-node Kubernetes on your own machine, to watch the app
-roll over three copies for real: probes, the grace period, the Service's endpoints, a live
-stream's drain. This page is the setup, step by step, with the reason for each step.
+roll over three copies for real: probes, the grace period, the Service's endpoints. This page is the setup, step by step, with the reason for each step.
 The automated cousin, which needs none of this, is [Replicas testing](./replicas-testing.md).
 GitHub runs the same rig weekly ([In CI](#in-ci)).
 
@@ -75,7 +74,7 @@ npm run k8s:rig -- up                                                # or step b
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `up`                        | Builds `localhost/boilerplate-app:rig`, loads it into the node (podman: `podman save` + `kind load image-archive`; Docker: `kind load docker-image`), makes random secrets, applies the data tier and `setup`, then `app` and `cron` (the kind overlay runs no `worker`: the rig has no broker) |
 | `run`                       | `up`, `drill`, then `down` through an exit trap: the cluster is deleted after a failed step or a Ctrl-C                                                                                                                                                                                         |
-| `drill`                     | A rolling restart under steady traffic, then the drain of a held stream (below)                                                                                                                                                                                                                 |
+| `drill`                     | A rolling restart under steady traffic, then the NetworkPolicy checks (below)                                                                                                                                                                                                                   |
 | `down`                      | Deletes the cluster and `tmp/k8s-rig`. Leaves nothing in `podman ps -a`                                                                                                                                                                                                                         |
 | `CONTAINER_ENGINE=docker …` | `podman` (default) or `docker`: the engine kind runs its node on, and the way the image is loaded. CI uses `docker`                                                                                                                                                                             |
 | `K8S_RIG_PORT=3099 …`       | A different host port. Default `3072`, inside this repo's block ([ports](./pairing-and-ports.md#host-port-map))                                                                                                                                                                                 |
@@ -113,7 +112,7 @@ It needs a load balancer address, and rootless kind has none. The rig waits for 
 
 ## The drill
 
-`k8s/drill.ts`, run by `k8s/rig.sh drill`. It reuses the replicas suite's client and stream reader,.
+`k8s/drill.ts`, run by `k8s/rig.sh drill`. It reuses the replicas suite's client. The empty tier has no stream, so the drain `retry:` of a held stream is not checked here; a fork that adds one adds the check.
 
 | Check                                                                            | How                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -125,8 +124,6 @@ It needs a load balancer address, and rootless kind has none. The rig waits for 
 The NetworkPolicy check runs last, because a pod labelled `app` would join the
 Service's endpoints. It needs a CNI that enforces policies: kindnet, kind's default, does, on rootless podman too. With every
 policy deleted the same probes connect, so the check can fail.
-
-Signup works with an SMTP host and no broker (the mail falls back inline), so the rig needs no Mailpit.
 
 ## What the first run showed
 

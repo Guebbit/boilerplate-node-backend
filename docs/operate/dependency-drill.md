@@ -5,6 +5,10 @@ audience: [operator, developer]
 
 # The dependency drill
 
+::: warning The probes are core's
+`docker/dependency-drill.sh` still drives a signup and a `/locales` read, routes the empty tier does not have, so it does not run here until its probes are a `POST /notes` with the admin key and a `GET /notes`. The page describes the drill as core runs it.
+:::
+
 What does the app do while its database, cache, broker or rate-limit Redis is down? This drill stops each one, looks,
 starts it again and checks the app came back. It runs on the real production compose file with a
 throwaway client, so it proves what an operator would see, not what a mock says.

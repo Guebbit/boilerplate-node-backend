@@ -71,20 +71,20 @@ A rule that needs a document has not been extracted — it has been moved.
 
 ```ts
 // domain/rules.ts — knows nothing of 422, 404 or i18n
-export const checkOrderLines = (lines) =>
-    lines.length === 0
-        ? { ok: false, reason: 'no-lines' }
-        : lines.some(hasNoProduct)
-          ? { ok: false, reason: 'product-missing' }
+export const checkNoteBody = (body) =>
+    body.length === 0
+        ? { ok: false, reason: 'no-body' }
+        : body.length > MAX_BODY
+          ? { ok: false, reason: 'too-long' }
           : { ok: true };
 ```
 
 ```ts
 // service.ts — owns the translation into an answer
 if (!verdict.ok)
-    return verdict.reason === 'no-lines'
+    return verdict.reason === 'no-body'
         ? generateReject(422, [t('generic.error-unprocessable-content')])
-        : generateReject(404, [t('products.not-found')]);
+        : generateReject(422, [t('notes.error-body-too-long', { maximum: MAX_BODY })]);
 ```
 
 The rule says _what is wrong_. The service says _what that means to an HTTP client_. Status codes
@@ -96,7 +96,7 @@ and copy are delivery concerns; the same verdict serves a queue consumer or a CL
 `setupTestDb`, no `beforeAll` and no mocks** — there is nothing to set up, because the file under
 test cannot reach anything. It proves things like _"a total is never `NaN`, for every possible
 input"_, which is a claim about all inputs that no table of examples can make. A `NaN` total
-reaches a customer as a blank price, so this is worth proving rather than spot-checking.
+reaches a reader as a blank amount, so this is worth proving rather than spot-checking.
 
 **Lint is how the boundary is enforced, not why it exists.** The block in `eslint.config.ts` points
 at `src/modules/*/domain/**` because ESLint matches on paths — a folder is simply the only thing a
@@ -174,12 +174,10 @@ barrel line and a hop.
 
 Both halves are live:
 
-| Kept              | Why it clears the floor                                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `sumLineItems`    | Three modules — `cart`, `orders` and `returns` total through it, so a summary cannot disagree with the order it previews |
-| `orderTotal`      | Every place that owes the customer one number reads it, so the order and the payment intent cannot disagree              |
-| `steppedQuantity` | Frontend (the paired repo's cart quantity helpers): one caller, but a real trap — the clamp catches a double click       |
-| `checkOrderLines` | Ordered reasons that map to distinct status codes and analytics labels                                                   |
+| Kept                         | Why it clears the floor                                                                                           |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `canApply`, `noteActionsFor` | The service refuses a move and the presenter offers the buttons from the same table, so they cannot disagree      |
+| `toMinorUnits` (`money.ts`)  | Every amount a module owes goes through one conversion, and a float in it is a rounding bug that no example shows |
 
 | Removed             | Why it did not                                                                |
 | ------------------- | ----------------------------------------------------------------------------- |

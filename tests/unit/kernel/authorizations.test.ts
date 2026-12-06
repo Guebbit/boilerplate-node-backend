@@ -39,7 +39,7 @@ import {
     staleCredentialsTotal
 } from '@infrastructure/observability/security-events';
 import { makeResponseStub } from '@tests/express';
-import { asCustomer, asAdmin } from '../../support/callers';
+import { asCustomer, asAdmin, asManager } from '../../support/callers';
 import { callerInScope } from '@kernel/permissions';
 import type { AuthContext, Caller } from '@types';
 
@@ -97,13 +97,13 @@ jest.mock('@infrastructure/observability/audit', () => {
  * A key only `admin` holds — stands in for "the elevated permission" throughout this file, named
  * explicitly rather than through any scope-wide shortcut, since none exists.
  */
-const [ADMIN_ONLY_ACTION, ADMIN_ONLY_SUBJECT] = ['delete', 'Note'] as const;
+const [ADMIN_ONLY_ACTION, ADMIN_ONLY_SUBJECT] = ['admin', 'Note'] as const;
 
 /**
- * Runs the staff locales guard for one caller.
+ * Runs the staff-door guard (`display:Note`) for one caller.
  * @param authContext - who is asking
  */
-const runLocalesStaffGuard = (authContext: AuthContext) => {
+const runNoteStaffGuard = (authContext: AuthContext) => {
     const next = jest.fn();
     const response = makeResponseStub();
     requirePermission('display', 'Note')(makeRequest({ authContext }), response, next);
@@ -356,6 +356,17 @@ describe('getAuth', () => {
                 errors: [expect.objectContaining({ code: 'SESSION_IDLE' })]
             })
         );
+    });
+
+    it('lets a stale bearer through on GET /config, whose contract takes no sign-in', async () => {
+        mockedVerifyAccessToken.mockResolvedValue({ miss: 'expired' });
+        const request = makeRequest({ authorization: 'Bearer expired.token' });
+        Object.assign(request, { method: 'GET', path: '/config' });
+
+        const next = await runUntilNext(getAuth, request, makeResponseStub());
+
+        expect(next).toHaveBeenCalledTimes(1);
+        expect(request.authContext).toBeUndefined();
     });
 
     it('forwards a failure nobody anticipated to the error handler, instead of going anonymous', async () => {
@@ -997,12 +1008,12 @@ describe('requirePermission', () => {
         expect(response.status).not.toHaveBeenCalled();
     });
 
-    it('rejects an authenticated caller without the wildcard with 403', () => {
+    it('rejects an authenticated caller without the key with 403', () => {
         const next = jest.fn();
         const response = makeResponseStub();
 
         requirePermission(ADMIN_ONLY_ACTION, ADMIN_ONLY_SUBJECT)(
-            makeRequest({ authContext: asCustomer('user-1') }),
+            makeRequest({ authContext: asManager('user-1') }),
             response,
             next
         );
@@ -1013,15 +1024,15 @@ describe('requirePermission', () => {
 
     it('refuses a caller holding only the narrow key of the same action and subject', () => {
         /**
-         * `read:Locale` and `display:Locale` are both `read` on `Locale`, and every
-         * signed-in account holds the first: the guard asks for the literal key, or a customer
+         * `read:Note` and `display:Note` are both `read` on `Note`, and a manager holds the
+         * first (their own notes): the guard asks for the literal key, or a manager
          * reads the staff list.
          */
-        const customer = runLocalesStaffGuard(asCustomer('user-1'));
-        const staff = runLocalesStaffGuard(asAdmin('user-2'));
+        const manager = runNoteStaffGuard(asManager('user-1'));
+        const staff = runNoteStaffGuard(asAdmin('user-2'));
 
-        expect(customer.next).not.toHaveBeenCalled();
-        expect(customer.response.status).toHaveBeenCalledWith(403);
+        expect(manager.next).not.toHaveBeenCalled();
+        expect(manager.response.status).toHaveBeenCalledWith(403);
         expect(staff.next).toHaveBeenCalledTimes(1);
     });
 

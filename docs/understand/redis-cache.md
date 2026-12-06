@@ -82,8 +82,8 @@ visitor.
 | 304      | Evaluated as on every read (RFC 9110 §13.1.2); only the same preview answer can match       |
 | Order    | Mount before `setCache`: its key is built from `request.locale`                             |
 
-Why not trust `scopeKey`: a custom role or an API key can hold `display:Locale` without
-`display:Product`, which reads the anonymous catalogue scope and so shares the visitors' entry.
+Why not trust `scopeKey`: a custom role or an API key can hold a staff key on one subject without
+the staff key of another, which reads the anonymous scope and so shares the visitors' entry.
 
 ## Response headers
 
@@ -105,21 +105,18 @@ The key is built BEFORE the controller validates anything, so what feeds it is b
 
 Full detail: [The key is what the request asked for, not how it was written](./redis-cache-keys.md).
 
-## What the product answer caches
+## What a public list caches
 
-The product details (`GET /products/{id}`, the list and search) are the one hot, public entry set
-that staff edit: Redis keeps them for the hour, any staff edit clears the whole `products` tag, and
-the browser is sent `public, no-cache` so it re-checks and gets a `304` instead of holding a copy no
-clear can reach. They carry no stock, so a stock move leaves them alone. Stock is
-`inventory`'s availability read, with its own
-per-product entry that is deleted on every change and expires after 60 seconds. The rule that
-decides which fields may ride in which kind of answer is in
+A public list that staff edit is the one hot entry set a cache earns its place on: Redis keeps it for the
+hour, any staff edit clears the whole resource's tag, and the browser is sent `public, no-cache` so it
+re-checks and gets a `304` instead of holding a copy no clear can reach. No module on the empty tier
+caches its reads; the rule that decides which fields may ride in which kind of answer is in
 [API standards](./api-standards.md#what-a-cached-answer-may-carry).
 
 ## Entry size is bounded
 
 Caching turns a cheap request into long-lived server state, and that is a different risk from
-simply answering it: `GET /products` is public and `setCache(3600, …)` keeps its answers for an
+simply answering it: a public `GET` with `setCache(3600, …)` keeps its answers for an
 hour. The declared-parameter key above bounds how many entries a caller can mint; this bounds how
 large any one of them may be, at whatever size the endpoint happens to return.
 
@@ -160,7 +157,7 @@ from `.env`:
 The variables are in [the configuration table](#configuration).
 
 Redis' own default is `maxmemory 0` — unlimited — which is the wrong default for a cache: entry
-count here follows traffic rather than data size, since `GET /products` is public and its answers
+count here follows traffic rather than data size, since a public `GET`'s answers
 live for an hour. Left uncapped, Redis grows until the host or the container limit stops it.
 
 Keep the policy on an `allkeys-` variant. That is what makes the ceiling a cache policy rather
@@ -208,7 +205,7 @@ API handles.
 
 Nothing does it for writes that never reach Express — a one-off `scripts/ops/` script, a
 `mongosh` session, a GUI. Those change Mongo while Redis keeps serving the answer it computed
-beforehand, which is how a freshly-seeded database can still render as an empty product list.
+beforehand, which is how a freshly-seeded database can still render as an empty list.
 
 Two mitigations, because neither is sufficient alone:
 

@@ -77,8 +77,7 @@ flowchart LR
 ### Emails (fire-and-forget)
 
 Everything that sends an email calls `enqueueEmail()` from `src/infrastructure/adapters/mailer.ts`,
-from a module's service (not a controller). A mail to a customer about an order, payment, shipment
-or return is sent from an outbox-event listener — see [outbox.md](outbox.md#customer-mail):
+from a module's service (not a controller). A mail about something that happened is sent from an outbox-event listener — see [outbox.md](outbox.md#mail-from-an-event):
 
 - **Queue enabled** → the email job is published to the `worker.email.send` queue (or `worker.email.urgent`, see [Urgent mail](#urgent-mail)). The `email.worker.ts` consumer picks it up and calls `sendTemplatedEmail()` in the background.
 - **Broker configured but down** → the job is held in the durable fallback queue and a worker sends it: see [When the broker is down](#when-the-broker-is-down).
@@ -168,9 +167,8 @@ queue tracks its own `delivery-count`, incremented on EVERY redelivery — a con
 
 ### Urgent mail
 
-A message has no priority. The few mails a person is sitting on a screen waiting for (the
-verification link, the password-reset link, a two-factor code, the export-ready link, the
-account-deletion link) go to their own queue, `worker.email.urgent`, with its own consumer, so a
+A message has no priority. The few mails a person is sitting on a screen waiting for (a
+sign-in link or a one-time code, say) go to their own queue, `worker.email.urgent`, with its own consumer, so a
 backlog of ordinary mail is never ahead of one. `enqueueEmail(request, template, data, { urgent: true })`
 picks the queue; security notices (a password changed, an email-change undo link) stay on
 `worker.email.send`. The contract is
@@ -218,7 +216,7 @@ flowchart LR
   after `NODE_QUEUE_RETRY_DELAY_SECONDS`, parked as `dead` after `NODE_QUEUE_MAX_ATTEMPTS` (counted in
   `queue_jobs_dead_lettered_total`, so the same alert fires). A held job has no TTL, because "never
   dropped" would be false the day an outage outlasted one: it stays until drained, then its row is
-  deleted at once, so a reset token or a two-factor code sits in the database only while undelivered.
+  deleted at once, so a one-time token sits in the database only while undelivered.
   A dead row expires after seven days. What says nobody is draining is `HeldJobsStuck`, an alert on
   the oldest held job per channel (`queue_held_jobs`, `queue_held_jobs_oldest_age_seconds`) older than
   15 minutes. The claim's 60 s lease is renewed while a handler runs, so a long export build is not

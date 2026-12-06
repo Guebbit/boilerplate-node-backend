@@ -78,15 +78,14 @@ own-rows rule is the **action**, and that is why the vocabulary has two staff ac
 
 | Plain action (the caller's own rows, or the public ones) | Staff action (every row) | Implies            |
 | -------------------------------------------------------- | ------------------------ | ------------------ |
-| `read:Order`, `read:Payment`, `read:Product`             | `display`                | `read`             |
+| `read:Note`                                              | `display`                | `read`             |
 | `update:Note`, `delete:Note`                             | `admin`                  | `update`, `delete` |
 
-Every signed-in account holds `read:Order`, so a guard that accepted it for the staff list would
-let every customer in. The staff door asks `display:Order`, which no customer holds. A holder of
-`display:Order` also passes a plain `read` check, because the ability emits the implied rule beside
+A role that holds `read:Note` (its own notes) would be let in by a guard that accepted it for the staff list.
+The staff door asks `display:Note`, which only the staff roles that read everyone's notes hold. A holder of
+`display:Note` also passes a plain `read` check, because the ability emits the implied rule beside
 it (`implies:` in `shared/authorization-keys.generated.yaml`): one query serves a customer's own rows and a
-staff member's every row. A subject with no own-rows rule keeps plain `read`, so `read:Task` is
-the staff door of the inbox.
+staff member's every row. A subject with no own-rows rule keeps plain `read` as its staff door.
 
 **There is no wildcard of any kind.** No `manage`, no `all`. `admin` lists every declared tenant
 set **by name**, spelled out in `shared/rules/authorization-roles.yaml` like

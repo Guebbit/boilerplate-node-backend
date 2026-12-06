@@ -46,7 +46,7 @@ serve HTTPS forever — preload removal takes months.
 
 ## Email authentication (SPF, DKIM, DMARC)
 
-Without these, anyone can send mail claiming to be your domain, and your genuine password-reset
+Without these, anyone can send mail claiming to be your domain, and your genuine
 mail lands in spam. Three DNS records, in this order — **DMARC last**, and only after the first two
 are verified passing.
 
@@ -61,13 +61,13 @@ sel1._domainkey.example.com.  TXT  "v=DKIM1; k=rsa; p=MIGfMA0GCSq..."
 _dmarc.example.com. TXT  "v=DMARC1; p=none; rua=mailto:dmarc@example.com; adkim=s; aspf=s"
 ```
 
-| Step | Do                                                                                                            |
-| ---- | ------------------------------------------------------------------------------------------------------------- |
-| 1    | Publish SPF with `-all` (hard fail), not `~all` — a soft fail is widely ignored                               |
-| 2    | Publish DKIM, then send a test mail and confirm `dkim=pass` in the received headers                           |
-| 3    | Publish DMARC at `p=none` and read the aggregate reports for a few weeks                                      |
-| 3b   | Send a real password-reset mail to [mail-tester.com](https://www.mail-tester.com/); fix until it scores 10/10 |
-| 4    | Move to `p=quarantine`, then `p=reject`, once no legitimate source is failing                                 |
+| Step | Do                                                                                             |
+| ---- | ---------------------------------------------------------------------------------------------- |
+| 1    | Publish SPF with `-all` (hard fail), not `~all` — a soft fail is widely ignored                |
+| 2    | Publish DKIM, then send a test mail and confirm `dkim=pass` in the received headers            |
+| 3    | Publish DMARC at `p=none` and read the aggregate reports for a few weeks                       |
+| 3b   | Send a real mail to [mail-tester.com](https://www.mail-tester.com/); fix until it scores 10/10 |
+| 4    | Move to `p=quarantine`, then `p=reject`, once no legitimate source is failing                  |
 
 **The trap:** every system that sends as your domain — the app, invoicing, a CRM, a newsletter tool
 — needs to be in SPF and DKIM. `p=reject` published before you have inventoried them silently
@@ -303,8 +303,7 @@ What a deployment inherits:
 
 ## Clock
 
-Token expiry, TOTP windows and log ordering all assume the clock is right. The TOTP verifier
-tolerates small drift by design, but nothing tolerates a host that
+Token expiry and log ordering all assume the clock is right: nothing tolerates a host that
 is minutes out.
 
 Run NTP (`systemd-timesyncd` or `chrony`) and alert on offset. In a container, the clock is the

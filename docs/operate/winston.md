@@ -9,10 +9,10 @@ How the app writes its two log streams, and where each one ends up.
 
 ## Two log streams
 
-| Stream        | Purpose                                                               | Format                                                                                                |
-| ------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `logger`      | normal application logs (request access logs, errors, warnings)       | Pretty and coloured only in a relaxed environment on a terminal (`logger.ts:470-471`), JSON otherwise |
-| `auditLogger` | security/admin events (login attempts, role checks, token cleanup, …) | always JSON                                                                                           |
+| Stream        | Purpose                                                         | Format                                                                                                |
+| ------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `logger`      | normal application logs (request access logs, errors, warnings) | Pretty and coloured only in a relaxed environment on a terminal (`logger.ts:470-471`), JSON otherwise |
+| `auditLogger` | security/admin events (a refused key, a role check, …)          | always JSON                                                                                           |
 
 Both write to **stdout**, which Docker captures. There is no Loki transport bundled — adding one later is a few lines in `src/infrastructure/adapters/logger.ts`.
 
@@ -90,9 +90,9 @@ into an underscore: read `user.id` as `user_id`. Alloy extracts the `service` la
 
 ## Audit events
 
-An auditable action writes one JSON line on `auditLogger` (`log_type: "audit"`, an `event.name`, an `app.audit.outcome`) and, for most, a row in Mongo. The line goes to stdout and on to Loki like every other log.
+An auditable action writes one JSON line on `auditLogger` (`log_type: "audit"`, an `event.name`, an `app.audit.outcome`). The empty tier stores no row: the line is the whole record, and it goes to stdout and on to Loki like every other log.
 
-The actions, the line-or-row rule, where an entry ends up and its retention live with the module that stores them: audit-logs.
+The actions a build can emit are listed in `shared/rules/audit-actions.yaml`; a module that stores rows owns their retention.
 
 ## Configuration
 

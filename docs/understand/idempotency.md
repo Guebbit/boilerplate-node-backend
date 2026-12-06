@@ -60,8 +60,7 @@ The fingerprint is the method, the **concrete** path and the canonicalised body.
 the route template: two actions on different notes share a template and an empty body, and must
 not share an answer.
 
-It is stored as a keyed digest, never a bare hash: `POST /signup` bodies carry the plaintext
-password. See [Pseudonymised identifiers](./security.md#pseudonymised-identifiers).
+It is stored as a keyed digest, never a bare hash: a body can carry a secret. See [Pseudonymised identifiers](./security.md#pseudonymised-identifiers).
 
 `src/infrastructure/http/middlewares/idempotency.ts` is the middleware; the schema lives beside
 it in `idempotency-model.ts`. Mounted per route — never globally, the same way
@@ -77,14 +76,14 @@ older than five minutes belongs to an attempt taken to be dead; a retry takes it
 conditional update, so of two racing retries exactly one wins. An ordinary key then runs the
 handler again. A do-not-retry key never does: see below. "Caller" is the
 authenticated account id, or the request's address for a public route with no account yet
-(signup, the contact form) — scoping by caller is what stops one person from reading another's
+(a form anyone can send) — scoping by caller is what stops one person from reading another's
 cached reply merely by guessing or observing their key.
 
 ### Which id to send {#which-id}
 
 Send a random id, such as a UUID, and a new one for every new write. A retry sends the same one again.
 
-The memory belongs to the account, not to the API key: everything that signs in as one person, all their sessions and API keys, is one caller.
+The memory belongs to the caller, not to the credential: everything that signs in as one person is one caller.
 Two programs of one person that both send `job-42` collide:
 
 | The second program sends                                                                                                            | It gets                                                                                          |
@@ -96,7 +95,7 @@ Two programs of one person that both send `job-42` collide:
 
 So two programs that each create the same record under one counter-made id end up with one record, not two. A random id does not collide. Stripe
 and Adyen scope by account and advise random ids too; the IETF draft leaves the scope to the server. What the account scope buys: a retry that
-switches to another API key of the same person still replays, instead of running the write twice.
+switches to another credential of the same person still replays, instead of running the write twice.
 
 ## Why Mongo, not Redis
 

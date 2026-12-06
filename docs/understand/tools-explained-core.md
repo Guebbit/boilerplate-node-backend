@@ -87,9 +87,9 @@ The core stack and the data layer, tool by tool.
 
 **What it is.** MongoDB is a document database. Instead of rows and columns, it stores JSON-like documents (BSON) grouped into collections. Documents in the same collection do not need to share a schema.
 
-**Problem it solves.** Relational databases require you to define a rigid schema upfront and perform joins to reassemble related data. Document databases let you store a product with all its variants, prices, and images in one document — reads are fast because nothing needs joining, and the schema can evolve document by document.
+**Problem it solves.** Relational databases require you to define a rigid schema upfront and perform joins to reassemble related data. Document databases let you store a note with its body, tags, and cover in one document — reads are fast because nothing needs joining, and the schema can evolve document by document.
 
-**In this repo.** The primary datastore. All data (users, products, orders, carts) lives in MongoDB. Accessed only through Mongoose models and repositories, never directly from controllers.
+**In this repo.** The primary datastore. All data (notes, and the outbox and job rows) lives in MongoDB. Accessed only through Mongoose models and repositories, never directly from controllers.
 
 → [MongoDB & Mongoose](./mongodb-mongoose.md)
 
@@ -113,7 +113,7 @@ The core stack and the data layer, tool by tool.
 
 **Problem it solves.** Serving the same expensive GET response (complex aggregation, multiple DB joins) repeatedly is wasteful. Without a cache, every request pays the full database cost. Redis stores computed responses with a TTL so repeated reads are served instantly without touching MongoDB.
 
-**In this repo.** Optional server-side response cache for public GET endpoints (products, locales). A route whose answer depends on who is asking is never cached server-side; entries are tagged by domain and a write invalidates its tags. All worker processes share one keyspace, so no broadcast is needed. A second, non-evicting Redis holds the rate-limit counters. When Redis is unavailable the API continues without caching.
+**In this repo.** Optional server-side response cache for public GET endpoints a module caches. A route whose answer depends on who is asking is never cached server-side; entries are tagged by domain and a write invalidates its tags. All worker processes share one keyspace, so no broadcast is needed. A second, non-evicting Redis holds the rate-limit counters. When Redis is unavailable the API continues without caching.
 
 → [Redis Cache](./redis-cache.md)
 

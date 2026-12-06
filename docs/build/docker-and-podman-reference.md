@@ -89,7 +89,7 @@ the reason it is the default sink.
 
 It does not answer _"can a real consumer actually use this?"_. No sink we point at ourselves can:
 that claim needs a tool the audience already uses — n8n, Zapier, Make — verifying a Standard
-Webhooks signature in its own environment and calling back in with an API key.
+Webhooks signature in its own environment.
 
 **Nothing is planned for that, deliberately.** It is recorded here because the profile is the
 seam it would attach to: another service on this same group, SQLite-backed, a seeded workflow

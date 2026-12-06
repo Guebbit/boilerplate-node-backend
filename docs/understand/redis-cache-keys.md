@@ -39,8 +39,8 @@ router.get('/:locale/messages', getAuth, messagesCache, getMessages);
 `keyParameters` is required rather than optional, because it decides which requests share a cached
 response — a parameter the controller reads but the key omits would serve one search's results
 for another, and that is a correctness bug rather than a missed optimisation. Most routes declare
-`[]`: a path-only route has no query parameter that changes anything. The one cached search
-controller, `products`', exports its own as `Object.keys(schema.shape)`, derived from the very
+`[]`: a path-only route has no query parameter that changes anything. A cached search
+controller exports its own as `Object.keys(schema.shape)`, derived from the very
 schema it validates against, so the list cannot drift from what the controller actually reads.
 
 Two URLs asking for the same thing therefore land on one entry, and an undeclared parameter
@@ -85,7 +85,7 @@ cannot grow without bound between invalidations.
 ## Entry size is bounded
 
 Caching turns a cheap request into long-lived server state, and that is a different risk from
-simply answering it: `GET /products` is public and `setCache(3600, …)` keeps its answers for an
+simply answering it: a public `GET` with `setCache(3600, …)` keeps its answers for an
 hour. The declared-parameter key above bounds how many entries a caller can mint; this bounds how
 large any one of them may be, at whatever size the endpoint happens to return.
 
@@ -98,7 +98,7 @@ normally — skipping is a lost optimisation, not a failure — so the endpoint 
 loses its cache.
 
 This is deliberately independent of the request layer's own bounds. `PageSize.maximum` is `100`
-in `openapi.yaml` and a full page of products serializes to roughly 50 KB, so the guard never
+in `openapi.yaml` and a full page of rows serializes to roughly 50 KB, so the guard never
 fires in normal traffic; it exists so the property holds regardless of which endpoint is writing,
 and regardless of whether that endpoint's page size is ever raised.
 
@@ -123,7 +123,7 @@ no-cache` and `Vary: Authorization`, and no Redis entry from this middleware. It
   `revalidate`.
 - A cacheable GET gets `max-age`/`stale-*` (a shared cache in front of this server is what absorbs
   a guest-scope stampede), or `no-cache` when the route asked for `browserRevalidate` instead. The
-  product reads (`GET /products/:id`, `GET /products`) do: staff edits clear Redis but cannot reach a
+  public reads that staff edit do: staff edits clear Redis but cannot reach a
   copy in someone's browser, so the browser re-checks and gets a 304 while nothing changed.
 - `browserRevalidate` is read on a GET only. A POST answers `no-store` whatever it says, so a route
   with a cached POST twin declares it once for both spellings.
@@ -150,17 +150,15 @@ the failure a router-wide no-store mount would otherwise hide.
 
 A read whose success body is the same in every language says so, and is cached once:
 
-| Where              | What a language-neutral route does                                                                             |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Key                | The language segment is `-`: one entry for every visitor (`GET:/shop?:guest:-`)                                |
-| `Vary`             | `Authorization` only. No `Accept-Language` on the success                                                      |
-| `Content-Language` | Absent, except the two dictionary reads, which name the language of the PATH (`/locales/it/dictionary` → `it`) |
-| Refusal            | Still translated into the visitor's language, so `rejectResponse` adds `Content-Language` and `Vary`           |
-| Hit                | The path language is stored in the entry (`contentLanguage`) and replayed, since nothing else sets it on a hit |
+| Where              | What a language-neutral route does                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Key                | The language segment is `-`: one entry for every visitor (`GET:/config?:guest:-`)                               |
+| `Vary`             | `Authorization` only. No `Accept-Language` on the success                                                       |
+| `Content-Language` | Absent, except a read whose route names the language in its PATH (a dictionary read), which names that language |
+| Refusal            | Still translated into the visitor's language, so `rejectResponse` adds `Content-Language` and `Vary`            |
+| Hit                | The path language is stored in the entry (`contentLanguage`) and replayed, since nothing else sets it on a hit  |
 
-The routes: `/config`, `/shop`, `/payments/methods`, `/delivery/methods`, `/products/facets`,
-`/locales`, `/locales/apps`, `/locales/{locale}`, `/locales/{locale}/messages` and
-`/locales/{locale}/dictionary`.
+The route on this tier: `/config`. A fork that adds a language module adds its dictionary reads here.
 
 `attachLocale` runs before routing, so it cannot read a flag off the route that will match. Each
 module lists its own reads (`AppModule.languageNeutralReads`), `onRegistered` hands the merged list to

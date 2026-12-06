@@ -192,7 +192,7 @@ integer at runtime** and a distinct type at compile time — which is the whole 
 ### Totality is checked at every step, not at the end
 
 `Number.MAX_VALUE` is a finite price whose product with a quantity is not. Once one term is
-`Infinity`, a later negative term makes the running total `NaN` — which reaches the customer as a
+`Infinity`, a later negative term makes the running total `NaN` — which reaches the reader as a
 blank price. So every construction point funnels through one private `asMoney`, which answers
 "nothing owed" for anything non-finite, and normalises `-0` away as a second spelling of an amount
 

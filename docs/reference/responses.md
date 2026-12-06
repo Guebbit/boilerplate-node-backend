@@ -92,12 +92,6 @@ body-less answer through `end` and replays it body-less. See
 A route that changes one row of a per-user collection (a line of a list a user owns)
 answers the whole parent with `200`, not `204`, so the client redraws from one answer.
 
-## A renewed session
-
-Password change, `2fa/disable` and `2fa/methods/{method}/remove` revoke the caller's sessions and
-replace this one. They always answer `200` with `AuthTokens`: `{ token }` or `{ sessionToken }` when
-there is a credential to hand back, `{}` when the browser's cookie was refreshed in place.
-
 ## Inside the code
 
 A service still returns a `ServiceResult` (`success`, `status`, `data`), and a controller branches on

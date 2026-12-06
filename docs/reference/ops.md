@@ -91,10 +91,10 @@ its own supercronic, so the backup secrets stay out of the `cron` container. See
 <!-- jobs:end -->
 
 The nightly jobs are staggered a few minutes apart so they do not all land on the connection pool at
-once. `sweep:webhook-retries` and `sweep:outbox`
-run on a different schedule entirely, every minute, because the
-sweep interval IS the retry granularity for what each covers — see
-webhooks.
+once. `sweep:outbox`
+runs on a different schedule entirely, every minute, because the
+sweep interval IS the retry granularity for what it covers — see
+[the outbox](../understand/outbox.md).
 `tests/cross-cutting/scheduled-jobs.test.ts` holds the declarations to their rules (a unique name, a
 five-field schedule, a `reap:`/`sweep:` prefix) and `npm run check` holds the generated files
 to the declarations, so a job that exists in one place and not the other cannot reach `main`.

@@ -204,7 +204,7 @@ A new module is covered the day it is added, without anyone writing a test for i
 | Theme                              | What the files hold                                                                                                |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Contract and spec agreement        | Bundles, error declarations, responses never null, search parity, replace/patch parity, scalars                    |
-| Authorization and identity         | Permission vocabulary and conditions, guarded routes, stale bearer on open operations, step-up, api-key security   |
+| Authorization and identity         | Permission vocabulary and conditions, guarded routes, api-key security                                             |
 | Security conformance               | Security headers, request headers, cookies, rate-limit keys and budgets, SSRF, crypto, credential fields           |
 | Shared rules and conformance cases | Money, outbox backoff, normalise email, log redaction, env booleans, permission-model version                      |
 | Modules and topology               | Descriptors, subscriptions, enabled modules, scheduled jobs, production topology, proxy overlay, webhook producers |
@@ -234,41 +234,12 @@ is not obvious from the path; `ls tests/unit/<path>` is the complete list.
 
 Boots the application against an in-memory MongoDB and drives it as a client would. Run serially.
 
-| Folder                           | What lives here                                                                                                                                                       | Read next                                               |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, conditional writes, erasure, outbox, security middleware, upload security, webhook rules | [Integration testing](../build/integration-testing.md)  |
-| `tests/integration/kernel/`      | The outbox and session failure paths, through the kernel                                                                                                              | [Outbox](../understand/outbox.md)                       |
-| `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                     | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
-| `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                         | [Data](./data.md)                                       |
-
-## Journeys — one user across modules
-
-A journey walks one story through the REST API with no browser and asserts the **end state across
-modules**: money, stock, documents, audit and mail agree. It does not mirror the frontend's
-Cypress journeys, and it never re-tests a rule one module's own tests pin. It runs inside the
-`integration` suite (in-process `createApp()`), in jwt mode there and in cookie mode through
-`npm run test:journeys:cookie`. Stryker ignores the folder (see
-[Mutation Testing](../build/mutation-testing.md#what-is-still-excluded-and-why)).
-
-| Step that leaves the API | How a journey handles it                                                                 |
-| ------------------------ | ---------------------------------------------------------------------------------------- |
-| Email                    | the `outbox` transport, read with `mailsTo` / `waitForMail`; never cleared between steps |
-| Time                     | `freezeDate` then `advanceDate`, only forward; sign in again after a jump                |
-| Background work          | `drain(...jobs)`: settle the outbox, run the named jobs in-process, settle again         |
-| Human check, TOTP        | `altcha-lib`'s solver through `GET /antibot/challenge`; `codeFor(secret, steps)`         |
-| A webhook subscriber     | `startWebhookReceiver`: the demo sink's certificate and exemption, no mocks              |
-
-```mermaid
-flowchart LR
-    J[journey] -->|supertest| A[createApp]
-    A --> M[(in-memory Mongo)]
-    J -->|advanceDate| C[clock]
-    J -->|drain| B[outbox + jobs]
-    A -->|outbox transport| O[mail outbox]
-    A -->|signed POST| R[webhook receiver]
-    J -->|mailsTo| O
-    J -->|received| R
-```
+| Folder                           | What lives here                                                                                                                      | Read next                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| `tests/integration/`             | The real app over HTTP and the real database: health, hardening, raw body, security middleware, job drain and store, orphaned images | [Integration testing](../build/integration-testing.md)  |
+| `tests/integration/kernel/`      | The outbox failure paths, through the kernel                                                                                         | [Outbox](../understand/outbox.md)                       |
+| `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                    | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
+| `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                        | [Data](./data.md)                                       |
 
 ## `tests/replicas/` — more than one copy
 
@@ -289,7 +260,7 @@ spawns two real `src/worker.ts` processes and sends one SIGTERM mid-job.
 | Folder                           | What lives here                                                                                                                                                       | Read next                                               |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, conditional writes, erasure, outbox, security middleware, upload security, webhook rules | [Integration testing](../build/integration-testing.md)  |
-| `tests/integration/kernel/`      | The outbox and session failure paths, through the kernel                                                                                                              | [Outbox](../understand/outbox.md)                       |
+| `tests/integration/kernel/`      | The outbox failure paths, through the kernel                                                                                                                          | [Outbox](../understand/outbox.md)                       |
 | `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                     | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
 | `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                         | [Data](./data.md)                                       |
 
@@ -302,7 +273,7 @@ Not in `npm test`: `npm run test:storage`, in `complete:manual` and the `storage
 | Folder                           | What lives here                                                                                                                                                       | Read next                                               |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, conditional writes, erasure, outbox, security middleware, upload security, webhook rules | [Integration testing](../build/integration-testing.md)  |
-| `tests/integration/kernel/`      | The outbox and session failure paths, through the kernel                                                                                                              | [Outbox](../understand/outbox.md)                       |
+| `tests/integration/kernel/`      | The outbox failure paths, through the kernel                                                                                                                          | [Outbox](../understand/outbox.md)                       |
 | `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                     | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
 | `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                         | [Data](./data.md)                                       |
 
@@ -412,6 +383,6 @@ they import from `k6/http` — a specifier that resolves only inside k6.
 | Folder                           | What lives here                                                                                                                                                       | Read next                                               |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `tests/integration/`             | The real app over HTTP and the real database: health, hardening, bad bodies, conditional writes, erasure, outbox, security middleware, upload security, webhook rules | [Integration testing](../build/integration-testing.md)  |
-| `tests/integration/kernel/`      | The outbox and session failure paths, through the kernel                                                                                                              | [Outbox](../understand/outbox.md)                       |
+| `tests/integration/kernel/`      | The outbox failure paths, through the kernel                                                                                                                          | [Outbox](../understand/outbox.md)                       |
 | `tests/integration/persistence/` | The persistence helpers against a real database: leases, revisions, money fields, strict queries, command metrics                                                     | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
 | `tests/integration/scripts/db/`  | The index-sync script against a real database                                                                                                                         | [Data](./data.md)                                       |

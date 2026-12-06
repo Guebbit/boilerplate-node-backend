@@ -23,7 +23,7 @@ exactly the edge that would have made the import graph a cycle. Every module pag
 
 Every solid arrow is also one of four **kinds** — `conformist`, `customer-supplier`,
 `published-language` or `shared-kernel` — though nothing on the map labels which; naming the kind
-is what turns "who touches `products`?" into "what does changing `notes` cost?" — see
+is what turns "who touches `notes`?" into "what does changing `notes` cost?" — see
 [Strategic DDD](./strategic-ddd.md) for what each one means and how to tell them apart by hand.
 
 That pairing is the answer to mutual need. When module A holds a reference to module B and B must tell A when a row goes, the two imports would be a cycle; as one import plus one

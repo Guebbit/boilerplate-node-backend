@@ -20,12 +20,12 @@ Why a handful of narrow security choices were made as they were.
 `$regex` with unescaped input is a remote denial of service, not a correctness nit. MongoDB
 evaluates the pattern **server-side against every candidate document**, and a catastrophic
 backtracking pattern costs seconds of CPU per document from a handful of characters — `(a+)+$`
-against a 31-character subject takes ~45s in one engine. `POST /products/search` and
-`GET /products?text=` are public, so that is an unauthenticated request pinning a core.
+against a 31-character subject takes ~45s in one engine. `POST /notes/search` and
+`GET /notes?text=` take a search text, so a request pinning a core is one signed-in call away.
 
 It is also simply what a search box means. Unescaped, `.` matches every character, `^` anchors, and
 a lone `(` is a syntax error the driver raises as a 500 — so a user searching for `1.5` or
-`50% (off)` gets wrong results or an error rather than the products they wanted.
+`50% (off)` gets wrong results or an error rather than the notes they wanted.
 
 Literal matching gives up regex search as a feature. Nothing in this API offered it: these helpers
 back "type words into a box", and a query language for anonymous callers is not a thing to expose

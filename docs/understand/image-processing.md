@@ -94,7 +94,7 @@ and a wrong type answers 415 with the contract's list in `details.accepted`.
 | Worker registration                              | `src/app/workers.ts`                                                                              |
 | Module writeback registration                    | `src/kernel/registry.ts` → `ImageTarget`, `resolveImageTargets`                                   |
 | `notes` writeback (the copyable template)        | `src/modules/notes/repository.ts` → `writebackImage`                                              |
-| Remote avatar re-host (OAuth signup)             | `src/infrastructure/adapters/remote-image.ts` → `rehostRemoteImage`                               |
+| Remote image re-host                             | `src/infrastructure/adapters/remote-image.ts` → `rehostRemoteImage`                               |
 | Quarantine reaper                                | `reap:quarantine`                                                                                 |
 
 ## How it's used
@@ -144,14 +144,14 @@ themselves instead of needing a lock:
   the RE-ENCODED bytes' own content hash rather than the quarantine key: a second upload is
   different content, lands under a different name, and this cleanup cannot touch it.
 - **Two documents sharing byte-identical images.** The content hash alone is not enough: two
-  different products uploading the exact same picture would land on the same filename, and one
+  different notes uploading the exact same picture would land on the same filename, and one
   document's delete or replace would silently remove the other's still-live file. `contentStem`
   salts the hash with the owning document's id (`<ownerId>-<hash>`, or the quarantine key itself
   before the document exists yet), so identical bytes still get distinct files per owner.
 - **The document being deleted mid-flight.** Same mechanism — no match, no orphaned write, files
   cleaned up.
 
-It also makes `db.products.find({ pendingImageKey: { $exists: true } })` the answer to "which
+It also makes `db.notes.find({ pendingImageKey: { $exists: true } })` the answer to "which
 records are stuck on the placeholder", with the dead-letter queue explaining why.
 
 ## The pending-image placeholder
@@ -170,11 +170,11 @@ a record with no image at all, which has no `imageUrl` and is drawn with the fro
   service hands it to `imageStore.remove`).
 - **A record with no image has no `imageUrl` at all** — on create as much as after a clear. Reads
   omit the field, and the frontend draws its own placeholder.
-- **A provider avatar is re-hosted once, at OAuth signup** (`adapters/remote-image.ts`): downloaded
+- **A remote image is re-hosted once** (`adapters/remote-image.ts`, no caller on the empty tier): downloaded
   through the SSRF guard (https only, pinned DNS, no redirect, 5 s, size-capped), digested like an
   upload, and stored locally. The provider's url is never kept, so no render sends a viewer's IP to
-  that host. `rehostRemoteImage` rejects on any failure; the signup
-  catches it, logs a warning and creates the account without an image.
+  that host. `rehostRemoteImage` rejects on any failure; its caller
+  catches it, logs a warning and carries on without an image.
 
 ## Configuration
 
@@ -238,7 +238,7 @@ A refused write must not leave its image behind, and no controller should have t
 The upload middleware installs a close hook: when the response ends 4xx/5xx and no write has
 claimed the upload (`claimUpload`, `@infrastructure/http/uploads`), the hook deletes it. A write
 that succeeds claims it. `writeWithUploadedImage` claims for the update controllers; the three
-controllers that read the upload by hand (create product, create user, replace a note cover)
+controllers that read the upload by hand (replace a note cover)
 claim themselves. The hour of grace in the reaper covers an upload promoted but not yet saved.
 
 ## Operational notes

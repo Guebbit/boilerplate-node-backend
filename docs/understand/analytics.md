@@ -5,13 +5,13 @@ audience: [developer, architect]
 
 # Product Analytics
 
-Business events (signup, a note published) leave the app through one helper, whichever provider receives them.
+Business events (a note published) leave the app through one helper, whichever provider receives them.
 
 ## Why it is here
 
-Product analytics answers **business** questions — "how many visitors finish signing up?" — where
+Product analytics answers **business** questions — "how many notes get published?" — where
 Prometheus answers operational ones and Tempo answers
-per-request ones. Signup, login and note events show where that
+per-request ones. The note events show where that
 belongs without polluting every file.
 
 Every module emits through one helper, and none of them knows where the event lands.
@@ -37,10 +37,10 @@ throws at the first event rather than recording nothing quietly.
 
 One rule, two senders. The reason is what each kind of event needs to be true.
 
-| Kind                                                 | Sent by                                                                                                | Why                                                                                                                                    |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **Browsing** (a page opened, a search made)          | The browser, straight to Umami, only after consent: page views by the tag, a search by `trackBrowsing` | The response cache (Redis, and the browser's own for searches) answers most reads without reaching the server, so it under-counts them |
-| **Business facts** (a note published, signup, login) | The BE service that makes the fact true, never the browser                                             | A fact must be exact, unblockable by an extension and unforgeable from a console                                                       |
+| Kind                                        | Sent by                                                                                                | Why                                                                                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Browsing** (a page opened, a search made) | The browser, straight to Umami, only after consent: page views by the tag, a search by `trackBrowsing` | The response cache (Redis, and the browser's own for searches) answers most reads without reaching the server, so it under-counts them |
+| **Business facts** (a note published)       | The BE service that makes the fact true, never the browser                                             | A fact must be exact, unblockable by an extension and unforgeable from a console                                                       |
 
 The lists are not copied here, so they cannot go stale: the BE events are each module's
 `analytics.ts`, and the browser's own are listed in the frontend's `boilerplate-vue-frontend/docs/operate/umami.md`.

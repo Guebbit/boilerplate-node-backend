@@ -72,9 +72,9 @@ Start the stack, then point a run at it:
 ```bash
 npm run compose:restart     # or: npm run dev
 npm run bench               # GET /config
-npm run bench hit /locales  # any other GET path
+npm run bench hit /notes  # any other GET path
 TOKEN=<access token> npm run bench hit /notes   # a route that needs a session
-VUS=50 DURATION=60s npm run bench hit /locales/en/dictionary
+VUS=50 DURATION=60s npm run bench hit /config
 ```
 
 `bench hit` takes the path as its second argument, `/config` by default. It uses 20 virtual users for

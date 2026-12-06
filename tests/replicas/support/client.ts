@@ -1,7 +1,7 @@
 /**
  * @module
- * A small JSON client for the multi-copy cases: plain `fetch` against a base URL, the account
- * flow every case starts with (sign up, log in) and the session cookie's carry-over.
+ * A small JSON client for the multi-copy cases: plain `fetch` against a base URL, and the admin
+ * key every copy is started with, which is the one way in on the empty tier.
  *
  * @see docs/build/replicas-testing.md#the-multi-copy-suite
  */
@@ -16,14 +16,6 @@ export interface Answer {
     setCookie: string[];
     /** The parsed JSON body, `undefined` for an empty one. */
     body: unknown;
-}
-
-/** An account signed in once, ready to be used against any copy. */
-export interface Session {
-    /** The bearer access token. */
-    bearer: string;
-    /** The `Cookie` header carrying the refresh session. */
-    cookie: string;
 }
 
 /**
@@ -50,58 +42,5 @@ export const jsonHeaders = (bearer?: string): Record<string, string> => ({
     ...(bearer ? { authorization: `Bearer ${bearer}` } : {})
 });
 
-/** The password every account in this suite uses. */
-const PASSWORD = 'Sup3r-secret-pass!x';
-
-/**
- * Throws unless `answer` carries the expected status, naming the step and the body: a signup that
- * answered 409 would otherwise surface later as a bearer of `undefined`.
- *
- * @param step - what was being done, for the message
- * @param answer - what the call answered
- * @param expected - the status the step must have
- * @throws {Error} when the status differs
- */
-const expectStatus = (step: string, answer: Answer, expected: number): Answer => {
-    if (answer.status !== expected)
-        throw new Error(
-            `${step} answered ${String(answer.status)}, expected ${String(expected)}: ${JSON.stringify(answer.body)}`
-        );
-    return answer;
-};
-
-/**
- * Signs a new account up and logs it in, both through `base`.
- *
- * @param base - base URL, normally the proxy
- * @param name - local part of the address, unique per case
- */
-export const signUpAndLogIn = (base: string, name: string): Promise<Session> =>
-    call(base, '/account/signup', {
-        method: 'POST',
-        headers: jsonHeaders(),
-        body: JSON.stringify({
-            email: `${name}@example.com`,
-            username: name,
-            password: PASSWORD,
-            passwordConfirm: PASSWORD,
-            termsAccepted: true
-        })
-    })
-        .then((signup) => expectStatus('Signup', signup, 201))
-        .then(() =>
-            call(base, '/account/login', {
-                method: 'POST',
-                headers: jsonHeaders(),
-                body: JSON.stringify({ email: `${name}@example.com`, password: PASSWORD })
-            })
-        )
-        .then((login) => {
-            expectStatus('Login', login, 200);
-            // Narrowing: the login contract answers `{ token }` on success.
-            const { token } = login.body as { token: string };
-            return {
-                bearer: token,
-                cookie: login.setCookie.map((line) => line.split(';', 1)[0]).join('; ')
-            };
-        });
+/** The admin key every copy runs with (`NODE_ADMIN_KEY`): 32 bytes as hex, the shortest accepted. */
+export const ADMIN_KEY = 'ab'.repeat(32);

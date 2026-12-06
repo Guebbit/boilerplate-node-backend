@@ -150,7 +150,7 @@ Full detail: [Data layer](./tools-explained-core.md).
 
 **Problem it solves.** Sending a formatted HTML email requires connecting to an SMTP relay, rendering a template, handling attachments, and dealing with SMTP errors. Nodemailer abstracts the transport; EJS handles the HTML so email markup stays in template files, not in code strings.
 
-**In this repo.** Used for password-reset emails, order confirmations, and contact-form notifications. Templates live in `src/modules/*/templates/*.ejs`, one directory per owning module — only the shared layout partials stay under `shared/templates/`. Calls go through `enqueueEmail()` which either publishes to RabbitMQ (if configured) or calls Nodemailer directly.
+**In this repo.** Used for the mail a module sends (none on the empty tier). Templates live in `src/modules/*/templates/*.ejs`, one directory per owning module — only the shared layout partials stay under `shared/templates/`. Calls go through `enqueueEmail()` which either publishes to RabbitMQ (if configured) or calls Nodemailer directly.
 
 → [Email & PDF Rendering](./email-and-rendering.md)
 
@@ -168,9 +168,9 @@ Full detail: [Data layer](./tools-explained-core.md).
 
 ### PostHog (product analytics)
 
-**What it is.** PostHog is an open-source product analytics platform. It captures user and business events (signups, page views, purchases) and lets you analyse funnels, retention, and feature adoption through a web UI. It can be self-hosted or used as a cloud service.
+**What it is.** PostHog is an open-source product analytics platform. It captures user and business events (a note published, page views) and lets you analyse funnels, retention, and feature adoption through a web UI. It can be self-hosted or used as a cloud service.
 
-**Problem it solves.** Infrastructure metrics (Prometheus) tell you the API is healthy but not whether users are actually completing signups or dropping off at checkout. Product analytics answer the "are users doing what we expect?" question from a product/business perspective rather than an infrastructure one.
+**Problem it solves.** Infrastructure metrics (Prometheus) tell you the API is healthy but not whether users are actually finishing what they started. Product analytics answer the "are users doing what we expect?" question from a product/business perspective rather than an infrastructure one.
 
 **In this repo.** Example events (login, product view, checkout) are emitted from controllers through one helper, and `NODE_ANALYTICS_PROVIDER` decides which backend receives them: Umami (the default, self-hosted next to the app), PostHog, or none.
 

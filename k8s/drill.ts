@@ -1,26 +1,20 @@
 #!/usr/bin/env tsx
 /**
  * @module
- * The rig's drill: a rolling restart of `app` under steady traffic, then a drain `retry:` on
- * observability's stream.
+ * The rig's drill: a rolling restart of `app` under steady traffic, and the NetworkPolicy checks.
  * Run by `k8s/rig.sh drill` against the kind cluster `rig.sh up` made; exits 1 when a check fails.
  *
  * Checks:  no request fails during the restart; every old pod exits 0 inside its grace period with
  *          no forced-exit log line; each old pod leaves the Service's ready endpoints well before
- *          it stops; a stream held on an old pod gets the drain `retry:` (observability's stream,
- *          opened by an account the drill grants the operator role in Mongo); a pod with no allow
+ *          it stops; a pod with no allow
  *          rule cannot open a connection to app, mongo or cache, while the worker, worker-heavy
  *          and cron labels still reach mongo and cache (NetworkPolicy, k8s/base/networkpolicy.yaml).
- * Reuses:  the replicas suite's client, stream reader and a grant-role script (`tests/replicas/support`).
  *
  * @see docs/build/kubernetes-testing.md
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { retryUntil } from '@tests/eventually';
-import { call, jsonHeaders, signUpAndLogIn } from '../tests/replicas/support/client';
-import { openEventStream } from '../tests/replicas/support/event-stream';
-import { runSupportProcess } from '../tests/replicas/support/run-process';
-import { bootableEnvironment } from '@tests/spawned-app';
+import { call } from '../tests/replicas/support/client';
 import { probeFrom } from './probe';
 
 /** Where the rig lives, from `rig.sh`. */
@@ -154,32 +148,6 @@ const readyEndpoints = (): Promise<Set<string>> =>
         '-o',
         String.raw`jsonpath={range .items[*].endpoints[?(@.conditions.ready==true)]}{.targetRef.name}{"\n"}{end}`
     ]).then((out) => new Set(out.split('\n').filter((name) => name !== '')));
-
-/**
- * Forwards a random local port to a pod's port, so a request reaches THAT pod and no other.
- *
- * @param pod - the pod name
- * @param remotePort - the port in the pod: 3000 for the app, 27017 for mongo
- * @returns the base URL and the child to kill
- */
-const portForward = (
-    pod: string,
-    remotePort: number
-): Promise<{ base: string; child: ChildProcess }> =>
-    new Promise((resolve, reject) => {
-        const child = kubectlStream(
-            ['port-forward', '--address', '127.0.0.1', `pod/${pod}`, `:${String(remotePort)}`],
-            (line) => {
-                // kubectl prints "Forwarding from 127.0.0.1:<port> -> <remote port>" once it is listening.
-                const port = /127\.0\.0\.1:(\d+) ->/.exec(line)?.[1];
-                if (port) resolve({ base: `http://127.0.0.1:${port}`, child });
-            }
-        );
-        child.on('error', reject);
-        child.on('exit', () =>
-            reject(new Error(`port-forward to ${pod} ended before it listened`))
-        );
-    });
 
 /** What the steady traffic saw, and the handle to stop it. */
 interface Traffic {
@@ -379,27 +347,6 @@ const report = (checks: Check[]): number => {
 const drill = async (): Promise<Check[]> => {
     const cleanups: (() => unknown)[] = [];
     try {
-        const name = `rig-${Date.now().toString(36)}`;
-        say(`signing ${name} up and in through the edge ${EDGE}`);
-        const { bearer, cookie } = await signUpAndLogIn(EDGE, name);
-
-        // The drain stream is observability's, read by an operator; sign-up only makes a customer, so
-        // the account is granted the role in Mongo, as an operator's seed would (a grant-role script).
-        const me = await call(EDGE, '/account', { headers: jsonHeaders(bearer) });
-        // Narrowing: the account contract answers its own `id`.
-        const { id } = me.body as { id: string };
-        const mongo = await portForward('mongo-0', 27_017);
-        await runSupportProcess(
-            bootableEnvironment({
-                // Only a valid value for the boot check: grant-role never listens.
-                port: 3000,
-                // `api` is the database name of k8s/base/app.env; one member, so a direct connection.
-                dbUri: `mongodb://127.0.0.1:${new URL(mongo.base).port}/api?directConnection=true`
-            }),
-            'tests/replicas/support/grant-role.ts',
-            [id, 'operator', 'platform']
-        ).finally(() => mongo.child.kill());
-
         const oldPods = await readyPods();
         say(`old pods: ${oldPods.join(', ')}`);
         const records = new Map<string, PodRecord>();
@@ -408,12 +355,6 @@ const drill = async (): Promise<Check[]> => {
             watchers.stopSampling();
             for (const child of watchers.children) child.kill();
         });
-
-        // A stream held on ONE old pod through the restart (port-forward names the pod).
-        const held = await portForward(oldPods[0], 3000);
-        cleanups.push(() => held.child.kill());
-        const heldStream = await openEventStream(held.base, '/observability/events', cookie);
-        cleanups.push(() => heldStream.close());
 
         const traffic = startTraffic(EDGE);
         say('kubectl rollout restart deployment/app, under steady traffic');
@@ -446,32 +387,10 @@ const drill = async (): Promise<Check[]> => {
                     traffic.statuses.filter((status) => status < 200 || status >= 300).length
                 )}, no answer: ${String(traffic.errors.length)}`
             },
-            ...checkOldPods(records)
+            ...checkOldPods(records),
+            ...(await checkNetworkPolicy())
         ];
 
-        await retryUntil(
-            () =>
-                heldStream.received().includes('retry:')
-                    ? Promise.resolve()
-                    : Promise.reject(new Error('no retry: frame yet')),
-            10_000,
-            100
-        ).then(
-            () =>
-                checks.push({
-                    name: 'a stream held on an old pod got the drain retry:',
-                    ok: true,
-                    detail: heldStream.received().trim().split('\n').slice(-2).join(' | ')
-                }),
-            () =>
-                checks.push({
-                    name: 'a stream held on an old pod got the drain retry:',
-                    ok: false,
-                    detail: `received: ${heldStream.received()}`
-                })
-        );
-
-        checks.push(...(await checkNetworkPolicy()));
         return checks;
     } finally {
         await Promise.allSettled(cleanups.map((cleanup) => cleanup()));

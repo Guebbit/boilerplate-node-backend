@@ -43,8 +43,7 @@ Both bundles merge the same section documents, so neither can describe a shared 
 `asyncapi.public.yaml` is in `SHARED_FILES`; `asyncapi.yaml` is marked `shared: false` and compared
 against nothing.
 
-A server travels with the section whose channels bind to it — `sseLocal` is declared in the
-observability module, `sseNotificationsLocal` in the notifications one, `rabbitmqLocal` in `asyncapi.workers.yaml` — which is what keeps the broker
+A server travels with the section whose channels bind to it — `sseLocal` is declared in `asyncapi.root.yaml`, `rabbitmqLocal` in `asyncapi.workers.yaml` — which is what keeps the broker
 out of the public bundle without a second list to maintain.
 
 ## Where to edit it

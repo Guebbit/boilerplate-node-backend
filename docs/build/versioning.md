@@ -40,7 +40,7 @@ SemVer §4: `0.y.z` means anything may change. `1.0.0` is the moment the public 
 
 ## The 1.0 trigger
 
-A copying shop bumps both contracts to `1.0.0` **before the first `sk_` API key or the first webhook
+A fork bumps both contracts to `1.0.0` **before the first API key or the first webhook
 subscription is used by a third party**. The go-live checklist carries the line
 ([Getting started in production](../operate/first-deploy.md#the-first-third-party-integration)).
 Until then nothing here is built; after it, everything below applies.

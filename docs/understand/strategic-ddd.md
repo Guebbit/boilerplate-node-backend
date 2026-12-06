@@ -76,12 +76,12 @@ This is the oldest rule in the repo and the one everything else hangs off. It is
 A module's imports are its dependency list. What they do not say is what KIND of reach each one is,
 and the kinds differ enormously in what they cost when the upstream moves:
 
-| Kind                 | What it means                                                       | Cost when the upstream changes                   | Example           |
-| -------------------- | ------------------------------------------------------------------- | ------------------------------------------------ | ----------------- |
-| `conformist`         | reads the upstream's records as they are, no translation, no say    | **high** — the shape is your shape too           | `cart → products` |
-| `customer-supplier`  | asks the upstream to _do_ something; its surface answers the demand | medium — the call survives, the payload may not  | `cart → orders`   |
-| `published-language` | receives vocabulary, not records: pure functions over plain data    | **low** — neither side knows the other's storage | `cart → delivery` |
-| `shared-kernel`      | both read and write the same model                                  | **highest** — every change agreed twice          | `account → users` |
+| Kind                 | What it means                                                       | Cost when the upstream changes                   | Example          |
+| -------------------- | ------------------------------------------------------------------- | ------------------------------------------------ | ---------------- |
+| `conformist`         | reads the upstream's records as they are, no translation, no say    | **high** — the shape is your shape too           | a fork's `b → a` |
+| `customer-supplier`  | asks the upstream to _do_ something; its surface answers the demand | medium — the call survives, the payload may not  | a fork's `b → a` |
+| `published-language` | receives vocabulary, not records: pure functions over plain data    | **low** — neither side knows the other's storage | a fork's `b → a` |
+| `shared-kernel`      | both read and write the same model                                  | **highest** — every change agreed twice          | a fork's `b → a` |
 
 Anticorruption layer is deliberately absent from the list. It is the right pattern for a model you
 do not control, and every module here is a sibling in this repo. Where a module does wrap an
@@ -117,7 +117,7 @@ page answer "why, and how".
 
 The twin makes the opposite call, and correctly: `boilerplate-php-laravel-backend` keeps its
 `dependsOn` edges because `ModuleRegistry::inDependencyOrder()` sorts the seeders with them —
-an `orders` row has foreign keys to a product and a user, so the graph decides who is written
+an order row has foreign keys to a product and a user, so the graph decides who is written
 first. Mongo has no foreign keys. This repo's seeding order is a small `after` graph of its own
 (a seeder's own ordering), separate from `dependsOn` — which is why the same field is documentation here and
 load-bearing there.
@@ -151,8 +151,8 @@ Full detail: [4. Subdomain distillation — where to spend effort](./strategic-d
 ## 4a. Core and shop — an enforced fact, not a naming convention {#4a-core-and-shop}
 
 The API docs' "Core" family is the platform's own endpoints, set by `x-family` on each module's tags
-(not by tier: `tasks` and `notifications` are `tier:shop` and stay listed there), NOT the DDD core
-subdomain: products, orders and cart are the core subdomain here and sit under "Catalogue" and "Buying".
+(not by tier), NOT the DDD core
+subdomain: the empty tier has none.
 
 Full detail: [4a. Core and shop — an enforced fact, not a naming convention](./strategic-ddd-subdomains.md).
 

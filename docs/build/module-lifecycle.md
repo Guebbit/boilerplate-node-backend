@@ -156,9 +156,9 @@ module with none is skipped rather than reported.
 // src/modules.ts
 import notes from './modules/notes/module';
 
-export const enabledModules: AppModule[] = [access, account, auditLogs /* … */, notes];
+export const enabledModules: AppModule[] = [adminKey /* … */, notes];
 
-export type ModuleName = 'access' | 'account' | 'audit-logs' /* … */ | 'notes';
+export type ModuleName = 'admin-key' /* … */ | 'notes';
 ```
 
 The third edit is the `ModuleName` member: a table keyed on `ModuleName`

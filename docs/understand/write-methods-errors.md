@@ -32,7 +32,7 @@ Any write (`POST`, `PUT`, `PATCH`, `DELETE`) that declares no body is listed wit
 (`types: []`), and the guard refuses ANY body on it, `{}` included, `details.accepted` empty. An
 action button (`POST /notes/{id}/archive`) therefore never drops a `{"reason": …}` with a 200:
 the sender is told the field was not read. The contract declares the 415 on every such operation.
-For a `DELETE` that is also why `DELETE /products/{id}` takes no `{hardDelete}`
+For a `DELETE` that is also why `DELETE /notes/{id}` takes no `{hardDelete}`
 body: a client or gateway that drops it would turn a hard delete into a soft one, so the flag lives
 in the query or the `/hard` path and a body is refused instead of ignored.
 
@@ -47,8 +47,8 @@ A path the contract declares, asked with a method it does not give it, answers *
   `OPTIONS` answer (below) take it from one function, so they never disagree. The guard never
   judges `OPTIONS` itself: that answer runs before any router.
 - **A trailing slash is the same path.** `/things/` reads as `/things`.
-- **A literal path wins over a templated one.** `DELETE /products/facets` would otherwise
-  read `facets` as the `{id}` of `/products/{id}` and answer 404, so the guard runs a second
+- **A literal path wins over a templated one.** `DELETE /notes/search` would otherwise
+  read `search` as the `{id}` of `/notes/{id}` and answer 404, so the guard runs a second
   time before the routers, for any path a more specific route shadows (not only paths with no
   `{param}`).
 - **A module this build does not serve stays a 404**: its paths are in the table, but nothing is
@@ -77,7 +77,7 @@ runs with `preflightContinue: true`, so ONE handler (`answerOptions`, mounted ri
 - **Same `Allow` for an allowed, a refused and an absent Origin.** A refused Origin gets no
   `Access-Control-*` headers, so the browser still fails the call.
 - **`Allow` lists `OPTIONS`**, the same as the 405.
-- **A literal path wins**: `/products/facets` answers `GET, HEAD, OPTIONS`, not the `/products/{id}` set.
+- **A literal path wins**: `/notes/search` answers `POST, OPTIONS`, not the `/notes/{id}` set.
 - **`Accept-Patch`** is the media types the contract declares for that path's `PATCH` body.
 - **A module this build does not serve** is a 404 for a plain `OPTIONS`, like any other method.
 

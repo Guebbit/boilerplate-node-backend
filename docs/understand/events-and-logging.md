@@ -45,7 +45,7 @@ them belongs on a code path whose correctness depends on the write succeeding.
 | Signal                | Entry point                                                      | Where it goes                                              | Who reads it               | Detailed page                                                       |
 | --------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------- |
 | **Application log**   | `logger` — `@infrastructure/adapters/logger`                     | stdout → Alloy → Loki                                      | you, debugging             | [Winston & Audit Logs](../operate/winston.md)                       |
-| **Audit trail**       | `emitAuditEvent` — `@infrastructure/observability/audit`         | `auditLogger` → stdout → Loki, **and** Mongo `auditlogs`   | admins, compliance         | [Winston & Audit Logs](../operate/winston.md#audit-events)          |
+| **Audit trail**       | `emitAuditEvent` — `@infrastructure/observability/audit`         | `auditLogger` → stdout → Loki (no row on empty)            | admins, compliance         | [Winston & Audit Logs](../operate/winston.md#audit-events)          |
 | **Product analytics** | `emitAnalyticsEvent` — `@infrastructure/observability/analytics` | Umami (default), PostHog, or none                          | product, marketing         | [Product Analytics](./analytics.md)                                 |
 | **Metrics**           | counters in `metrics-http.ts` / each module's `metrics.ts`       | Prometheus registry (no route serves it on the empty tier) | ops, alerting              | Prometheus                                                          |
 | **Traces**            | `withSpan` — `@infrastructure/observability/tracer`              | OTel Collector → Tempo                                     | you, debugging across hops | [OpenTelemetry](../operate/opentelemetry.md) · Tempo                |
@@ -64,9 +64,8 @@ Only the last two cross a process boundary. The rest are one-way recordings that
 - **"I want to know how the system is holding up."** Metrics.
 - **"This work should not block the response."** Queue job.
 
-The overlap that catches people out is audit vs analytics. `USER_SIGNED_UP` (analytics) and
-`auth.signup` (audit) describe the same instant, and both should exist: one answers
-"how many signups this week", the other answers "who created this account, from which IP". They
+The overlap that catches people out is audit vs analytics. A note published is both an analytics event and an audit action, and both should exist: one answers
+"how many notes this week", the other answers "who published this, from which IP". They
 are different questions with different retention rules and different readers.
 
 ## Audit is the one with two destinations

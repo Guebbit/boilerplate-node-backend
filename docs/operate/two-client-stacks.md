@@ -60,10 +60,9 @@ everything in the right order — `database`'s own entrypoint generates the
 replica set's keyFile, `mongo-rs-init` initiates the set, `setup` runs `db:sync` and
 `access:bootstrap` once that succeeds, then `app`/`worker`/`cron` start.
 
-**A fresh stack has an organisation but no admin** — every signup is a `customer`, on purpose (a
-race to be first is a known vulnerability pattern). Sign up through the app once, then the
-technician gives that account the `admin` role by writing its membership into the database by hand
-(the exact command is under [The first admin](first-deploy.md#the-first-admin)).
+**A fresh stack has no admin until its key is set** — the technician sets `NODE_ADMIN_KEY` in that stack's
+environment, and nobody can sign in before then (the steps are under
+[The first admin](first-deploy-after-launch.md#the-first-admin)).
 
 ## Why the database is a replica set of one
 

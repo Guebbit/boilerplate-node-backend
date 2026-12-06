@@ -20,7 +20,7 @@ form this API applies them, and the few places it deliberately does something el
 |                  | POST                                                                | PUT                                     | PATCH                  |
 | ---------------- | ------------------------------------------------------------------- | --------------------------------------- | ---------------------- |
 | Means            | create in a collection, or run an action                            | replace the whole resource              | change part of it      |
-| Target           | `/products` · `/orders/{id}/cancel`                                 | `/products/{id}`                        | `/products/{id}`       |
+| Target           | `/notes` · `/notes/{id}/publish`                                    | `/notes/{id}`                           | `/notes/{id}`          |
 | Body             | the new resource, or the action's input                             | the **full** new representation         | only what changes      |
 | An omitted field | the server's default                                                | **cleared** (see [PUT](#put-—-replace)) | left alone             |
 | `null`           | 422 — nothing to clear yet                                          | clears                                  | clears                 |
@@ -48,8 +48,8 @@ flowchart TD
 
 ### Create → 201
 
-- The body answered is the created resource itself ([Success Responses](../reference/responses.md)) — a checkout answers the order
-  itself, an address write answers the address.
+- The body answered is the created resource itself ([Success Responses](../reference/responses.md)) — a note's create answers the note
+  itself.
 
 ### Action → 200
 
@@ -69,8 +69,7 @@ A status or flag moves through an action when the move has its OWN effect, guard
 
 ### A line is written through its parent
 
-A **line** is a part of a parent with no life of its own: a cart line, a saved product, a
-back-in-stock request, an OAuth link, a task's note, a webhook subscription's secret. It is written through the
+A **line** is a part of a parent with no life of its own: a note's cover image. It is written through the
 parent. It has no read of its own: where a line has a URL, that URL only adds, changes or removes
 the line.
 
@@ -181,12 +180,12 @@ Sent again, it writes nothing and sends no second domain event, mail or audit ro
 §9.2.2). An analytics hit or a stream refresh may repeat. What it answers with nothing left to
 remove follows what the URI names now:
 
-| The URI names...                                                                                   | Sent again, it answers | Example                                                  |
-| -------------------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------- |
-| one thing that no longer answers a GET                                                             | 404                    | a row, a line, a session, a link, a withdrawn order note |
-| one thing that still answers a GET, marked deleted or revoked, for the caller allowed to delete it | the same success       | a soft-deleted product, user or order; a revoked API key |
+| The URI names...                                                                                   | Sent again, it answers | Example                                  |
+| -------------------------------------------------------------------------------------------------- | ---------------------- | ---------------------------------------- |
+| one thing that no longer answers a GET                                                             | 404                    | a row, a line (a note's cover)           |
+| one thing that still answers a GET, marked deleted or revoked, for the caller allowed to delete it | the same success       | a soft-deleted row; a revoked credential |
 
-A row kept with its content withdrawn but with no GET of its own (an order note) is gone: 404.
+A row kept with its content withdrawn but with no GET of its own is gone: 404.
 
 A `DELETE` is never the "already done" 409 of an action (see
 [Repeating an action](#repeating-an-action-409)). A 409 on a `DELETE` is a guard
@@ -196,8 +195,7 @@ Why: RFC 9110 §15.5.5 says 404 means the target has no current representation. 
 2xx when the change was already applied to a representation that still exists, as after a lost
 response, and the RFC ranks above Google's AIP-164, which answers NOT_FOUND for a repeated soft
 delete (as does Solidus). The no-op success was chosen deliberately: a double-click is not an
-error. GitHub answers 204 for remove-all-labels and 404 for one label that is missing; Shopify's
-Ajax cart clear returns the empty cart. See
+error. GitHub answers 204 for remove-all-labels and 404 for one label that is missing. See
 [`collection-delete`](api-standards.md#where-we-differ-and-why) for the collection form
 against Google's AIP.
 
@@ -246,10 +244,10 @@ other response carrying the same shape, is still refused.
 
 The same spelling is the house query rule for a soft delete: `deletedAt: null`, never
 `deletedAt: { $exists: false }`, so a permission rule and a repository filter read alike
-(`products`' `PUBLIC_SCOPE` follows it). The rule is limited to `deletedAt` and permission
+. The rule is limited to `deletedAt` and permission
 conditions: other fields legitimately ask `$exists` (`lockedUntil`, `supersededAt`, `trackingCode`).
 
-A stored `null` that means something (a product's `backorderLimit`: no cap) is mapped in the
+A stored `null` that means something (a limit field where `null` means no cap) is mapped in the
 presenter, so the wire still says "absent". RFC 7396 §1 is why: a `GET` that served `"x": null`,
 written back by a `PATCH`, would delete `x`.
 
@@ -276,7 +274,7 @@ Full detail: [Status codes a write answers](./write-methods-errors.md).
 
 ## Conditional writes: ETag and If-Match
 
-Two admins open the same product. Both save. Without a check, the second save silently overwrites
+Two editors open the same note. Both save. Without a check, the second save silently overwrites
 the first — the _lost update_. A versioned resource lets the client say "only if it is still the
 version I read" (RFC 9110 §13.1.1); the server refuses with **412** when it is not.
 
@@ -312,20 +310,16 @@ Full detail: [Conditional writes: ETag and If-Match](./write-methods-conditional
 
 A date filter on a read has one of three spellings. Each means one thing.
 
-| Spelling                    | Meaning                                            | Where                                                                                     |
-| --------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `<field>From` / `<field>To` | Inclusive, date-time, optional; filters that field | orders `createdFrom`/`createdTo`, `paidFrom`/`paidTo`; payments `createdFrom`/`createdTo` |
-| `from` / `to`               | A report period in calendar days, required         | `stats`                                                                                   |
+| Spelling                    | Meaning                                            | Where                  |
+| --------------------------- | -------------------------------------------------- | ---------------------- |
+| `<field>From` / `<field>To` | Inclusive, date-time, optional; filters that field | none on the empty tier |
+| `from` / `to`               | A report period in calendar days, required         | none on the empty tier |
 
 A new date filter picks one of the three; a fourth spelling needs a card.
 
 ## Deliberate exceptions
 
-| Route                                              | Differs how                                                                                                     | Why                                                                                                 |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `POST /payments`, `POST /orders/{id}/payments`     | 200 when they refresh or convert the order's one payment row                                                    | one payment per order is a database fact                                                            |
-| `PUT`/`PATCH /locales/{locale}/apps/{app}/entries` | the app is a path segment; the body is `{ entries: { <key>: text } }`, and under PATCH a `null` deletes its key | a PUT replaces exactly what the GET on the same URI lists; the map is a real merge patch (RFC 7396) |
-| `PATCH /locales/translations/{entityType}/{id}`    | an empty `fields` for a locale is a 422                                                                         | a locale with no fields is not a translation; deleting one is the locale's own `null`               |
+None on the empty tier: every write follows the rules above.
 
 ## How it is kept true
 

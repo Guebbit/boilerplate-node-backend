@@ -49,7 +49,7 @@ Two things deliberately do **not** go to YAML:
 | Name                                     | Examples                                                                                                 |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Rules as data / table-driven design      | Symfony Workflow (YAML), xstate configs, SCXML, CASL / OPA / Cedar policy files, OMG DMN decision tables |
-| Shared test vectors / conformance suites | JSON Schema Test Suite, CommonMark spec tests, Wycheproof, RFC 6238 TOTP vectors, CloudEvents SDKs       |
+| Shared test vectors / conformance suites | JSON Schema Test Suite, CommonMark spec tests, Wycheproof, CloudEvents SDKs                              |
 
 ## 3 · Layout
 
@@ -84,7 +84,7 @@ twin validate the same file without Zod; `npm run check` refuses a stale one.
 
 ### Rule data the twin will need: YAML + generated TS
 
-Data that types a literal union (audit action names) or holds plain numbers (retry delays, 2FA
+Data that types a literal union (audit action names) or holds plain numbers (retry delays, rate
 limits) is not read at boot. `regenerate` turns the YAML into a committed `as const` file, so the
 type is a real union and the code imports a constant. The twin copies the YAML and never sees the TS.
 

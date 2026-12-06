@@ -148,22 +148,18 @@ The platform/organisation split is real work, silo or not — an "operator" role
 **installation** (health, metrics, every tenant), while every other role acts inside **one**
 organisation. That split earns its keep regardless of how many organisations exist.
 
-Three collections still carry an explicit column, and each earns it:
+Collections still carry an explicit column where a fork adds one, and each earns it:
 
-| Collection                                  | Why it stays                                                                                                                  |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `roles`, `memberships`                      | The platform-vs-organisation split — not tenancy scaffolding, the authorization model itself                                  |
-| `webhooksubscriptions`, `webhookdeliveries` | Silo doesn't remove the concept of "whose subscription this is," it just means there's one site's worth                       |
-| `apikeys`                                   | The minter's CURRENT roles are re-derived from memberships stored under this id on every check — load-bearing, not decoration |
+| Collection             | Why it stays                                                                                 |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| `roles`, `memberships` | The platform-vs-organisation split — not tenancy scaffolding, the authorization model itself |
 
 None of them is on either public API contract — keeping the column costs nothing outside the backend,
 and removing it would be a two-module refactor with no functional gain.
-API Keys already states the tenant-scoped-only design in full;
-this section doesn't restate it.
 
-**One place it stays half-scoped, deliberately not fixed:** a webhooks-style fan-out
-matches every enabled subscription against an event
-with no tenant filter at all. Correct here — there is only one site's subscriptions to match. See
+**One place it stays half-scoped, deliberately not fixed:** a fan-out
+matches every enabled subscriber against an event
+with no tenant filter at all. Correct here — there is only one site's subscribers to match. See
 [§10](#_10-·-what-we-deliberately-did-not-build) for what pooled would have to fix about exactly this.
 
 ## 7 · The glossary of the two "tenants"
@@ -180,8 +176,8 @@ with an organisation.
 
 ## 8 · Hands-on: two clients on your laptop
 
-The full walkthrough — bringing up two independent stacks, granting the first admin, placing a real
-order, and the two demonstrations that make silo a fact rather than a claim (an order in one stack
+The full walkthrough — bringing up two independent stacks, giving each its own admin key, writing a real
+note, and the two demonstrations that make silo a fact rather than a claim (a note in one stack
 invisible to the other; deleting one stack leaving the other untouched) — lives on its own page:
 **[Two Client Stacks](../operate/two-client-stacks.md)**. Everything there was run for real, not
 sketched — including two rough edges an actual attempt surfaces that a diagram never would (a
@@ -193,7 +189,7 @@ Not a date — a trigger. Reopen the decision when **any** of these becomes true
 
 - More than ~15–20 client stacks, and updating them has become the thing you dread.
 - A single client needs many isolated organisations **inside** their own instance.
-- Self-service signup — a client onboards without anyone provisioning a stack for them.
+- Self-service onboarding — a client onboards without anyone provisioning a stack for them.
 
 Until then, the answer to "should this be pooled multi-tenant?" is **no, on purpose**.
 
@@ -204,10 +200,10 @@ every read. It is real work: only a few modules compile a scoped read filter tod
 (`notes` here) — every other one would need one added — and only
 a few Mongoose models carry an organisation column.
 
-**A concrete example of what "declined, not merely undone" means:** the webhooks fan-out matches
-every enabled subscription against an event, unconditionally. That is correct in silo — there is
-only one site's worth of subscriptions — and would be a real leak in pooled: one client's order
-events delivered to every other client's webhook endpoint. Choosing silo didn't just skip writing a
+**A concrete example of what "declined, not merely undone" means:** an event fan-out that matches
+every enabled subscriber against an event, unconditionally. That is correct in silo — there is
+only one site's worth of subscribers — and would be a real leak in pooled: one client's
+events delivered to every other client's endpoint. Choosing silo didn't just skip writing a
 filter here; it removed the need for one. Building pooled later means finding every place like this
 one, not just the ones with an obvious column already sitting unused.
 

@@ -34,22 +34,20 @@ Two words appear on almost every page below, so they are worth ten lines here.
 
 ### A **domain** is one area of the business
 
-Not a technical thing. Describe the shop out loud — "customers put **products** in a **cart**, then
-place an **order**" — and the nouns you used are the domains.
+Not a technical thing. Describe the app out loud — "a person signs in with the **admin key** and writes
+**notes**" — and the nouns you used are the domains.
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 45}}}%%
 flowchart TD
     APP["<b>the application</b>"]
-    APP --> P["🏷️ <b>products</b><br/><i>what is for sale</i>"]
-    APP --> C["🛒 <b>cart</b><br/><i>what you picked</i>"]
-    APP --> O["📦 <b>orders</b><br/><i>what you bought</i>"]
-    APP --> U["👤 <b>users</b><br/><i>who you are</i>"]
+    APP --> N["📝 <b>notes</b><br/><i>what is written</i>"]
+    APP --> K["🔑 <b>admin-key</b><br/><i>who may write it</i>"]
 
     classDef app fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef dom fill:#dbeafe,stroke:#2563eb,color:#111827;
     class APP app;
-    class P,C,O,U dom;
+    class N,K dom;
 ```
 
 **One domain = one folder** under `src/modules/`. That is the whole rule, and it is what makes
@@ -63,7 +61,7 @@ holds only the pure rules — the part you can test without a database.
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 35, 'rankSpacing': 40}}}%%
 flowchart TD
-    D["📦 <b>orders</b> — the domain<br/><i>everything about orders</i>"]
+    D["📝 <b>notes</b> — the domain<br/><i>everything about notes</i>"]
     D --> R["<b>routes.ts · controllers/</b><br/>the way in"]
     D --> S["<b>service.ts</b><br/>what happens"]
     D --> RP["<b>repository.ts · model.ts</b><br/>how it is stored"]
@@ -77,7 +75,7 @@ flowchart TD
     class R,S,RP normal;
 ```
 
-(Most larger modules split `service.ts` into a `services/` folder, `cart` and `orders` among them — same layer, more files.)
+(Most larger modules split `service.ts` into a `services/` folder, `notes` among them — same layer, more files.)
 
 The word shows up in four senses across this documentation. They are related, but not the same:
 
@@ -98,13 +96,13 @@ one name instead of learning your folder layout — which is why lint can enforc
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 35, 'rankSpacing': 45}}}%%
 flowchart LR
-    SIB["📦 <b>orders</b><br/><i>a sibling domain</i>"]
+    SIB["📦 <b>a sibling</b><br/><i>another domain</i>"]
     B["<b>index.ts</b><br/>the barrel<br/><i>no logic — just re-exports</i>"]
     S["service.ts"]
     R["repository.ts"]
     M["model.ts"]
 
-    SIB ==>|"import { cartService }<br/>from '@modules/cart'"| B
+    SIB ==>|"import { noteService }<br/>from '@modules/notes'"| B
     B -.-> S
     B -.-> R
     B -.-> M

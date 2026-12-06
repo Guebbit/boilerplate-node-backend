@@ -42,7 +42,7 @@ goes in `domain/`, whatever the label.**
 
 ::: warning These values are an example, not a finding
 A boilerplate has no core domain. It cannot know what the next project's will be, and what it ships
-— products, orders, cart — is the textbook case of a _generic_ subdomain dressed as a core one. The
+— a note — is the textbook case of a _generic_ subdomain dressed as a core one. The
 mechanism is the deliverable; the first thing a real project should do is re-decide every row of
 that table.
 :::

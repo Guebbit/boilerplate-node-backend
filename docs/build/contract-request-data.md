@@ -5,6 +5,10 @@ audience: [developer]
 
 # Contract-Derived Request Data
 
+::: warning Not on the empty tier
+The walk this page describes (the request-contract test and the world seeder each module ships) is not carried here; core has it, and its support files stay. Read the page as the design a fork restores.
+:::
+
 Does the API accept every payload its contract allows, and reject what it forbids? Data is generated from the contract itself.
 
 [Contract Testing](./contract-testing.md) answers "does the _response_ match `openapi.yaml`?" This page is the mirror image, and structurally different rather than just "the same idea applied to requests": for every write endpoint, does the API accept every payload its own contract declares legal, and reject exactly what it declares illegal? Neither question can be answered by hand-written factories (`tests/support/factories/*`) — they encode one known-good scenario each. This layer generates data **from the contract itself**, so it can ask "for _any_ legal input", not "for this one".
@@ -133,7 +137,7 @@ its password) are `FIELD_OVERRIDES`, per operation, never applied to the field a
 Both tables are checked to name only operations that exist.
 
 `contract.ts`'s shared `afterEach` judges each response too, so an undocumented status fails here as
-it does everywhere. That is how the walk found `PUT`/`PATCH /locales/{locale}` answering an
+it does everywhere. That is how the walk found a write answering an
 undeclared 409.
 
 ## Endpoint-specific glue
@@ -144,18 +148,18 @@ glue for each is **data**, not a `describe` per endpoint: the file has two top-l
 in the request-contract test (`FIELD_OVERRIDES` relinks a field per operation; `NEEDS_STATE_OR_SIGNATURE`
 names the operations a legal body cannot reach a 2xx on, with the reason):
 
-- **Cross-field rules.** `SignupBody.passwordConfirm` has its own independent `.min(8)`, with no `.refine()` tying it to `password` — the "must match" rule lives in application code, not the schema. `FIELD_OVERRIDES` relinks `passwordConfirm = payload.password` after generating (for `signup`, `changePassword`, `confirmPasswordReset`), and the relink is skipped only for the one test case where `passwordConfirm` itself is the field under test.
+- **Cross-field rules.** A schema with a "must match" pair (a field and its confirmation) carries no `.refine()`: the rule lives in application code, not the schema. `FIELD_OVERRIDES` relinks the confirmation to the field after generating, and skips the relink only for the test case where the confirmation itself is the field under test.
 - **Strings for an arbitrary `pattern`.** Producing a value from a regex is a whole library's worth of work, and not worth it for a handful of patterns. `tests/support/pattern-samples.ts` holds a hand-written sample per tricky pattern, keyed on the regex source, and `satisfyPattern()` **throws** when a pattern has no entry — because ignoring the `pattern` would hand the endpoint a payload the contract forbids, and the resulting 422 would read as an endpoint bug rather than a generator gap. The fuzz generator reads the same table; see [Fuzz Testing](./fuzz-testing.md#the-tripwires-on-itself).
-- **Referential validity.** `CreateOrderBody.userId` / `items[].productId` are opaque strings to the schema — nothing in `openapi.yaml` can say "must reference a real document". The test file creates a real product and a real user first (the `world`) and `FIELD_OVERRIDES` patches their ids in, again skipping the patch for whichever field a given `invalidPayloads()` case is actually testing (skipping it wrongly would silently "fix" every one of that field's own violation cases — worth knowing if you're extending this pattern to a new endpoint).
+- **Referential validity.** A body id is an opaque string to the schema — nothing in `openapi.yaml` can say "must reference a real document". The test file creates the real rows first (the `world`) and `FIELD_OVERRIDES` patches their ids in, skipping the patch for whichever field a given `invalidPayloads()` case is actually testing (skipping it wrongly would silently "fix" every one of that field's own violation cases).
 
 ## The world
 
 A templated path needs rows for `{id}` to name, or a handler never gets past its 404. `seedWorld(owner, path)` seeds them, per request, because every test starts on an empty database.
 
-- **A path seeds only what it names.** A contribution is named by one of its `parameters` appearing in the path, or by one of its `pathPrefixes` matching it, and brings the rows it `needs` along. `/payments/{id}` seeds a payment, its order and the order's product; `GET /orders` seeds nothing.
-- **A body can name more.** A body field `FIELD_OVERRIDES` relinks to a row (`POST /orders` carries a product and a buyer) is listed per operation in `ROWS_THE_BODY_NAMES`, and passed as the third argument.
+- **A path seeds only what it names.** A contribution is named by one of its `parameters` appearing in the path, or by one of its `pathPrefixes` matching it, and brings the rows it `needs` along. `/notes/{id}` seeds a note; `GET /notes` seeds nothing.
+- **A body can name more.** A body field `FIELD_OVERRIDES` relinks to a row (a body that names a parent row) is listed per operation in `ROWS_THE_BODY_NAMES`, and passed as the third argument.
 - **No path, every row.** A sweep that must not prove less than the whole surface calls `seedWorld(owner)`: both fuzz files do, because a fuzzed body draws its ids from the world and a list read should answer something, not an empty page. The sweeps that scope by path are the request-contract walk, the soft-delete restore walk, `malformed-ids` and `method-not-allowed`.
-- **The parameter's name beats the URL's prefix.** `{productId}` under `/orders/` is a product, so `buildUrl` asks for an exact `parameters` match before it tries a prefix.
+- **The parameter's name beats the URL's prefix.** `{noteId}` under a prefix that names another resource is a note, so `buildUrl` asks for an exact `parameters` match before it tries a prefix.
 - **Each module ships its own.** `src/modules/<module>/tests/spec-world.ts`, found from disk: the module owns the row it seeds, and a removed module takes its seeder along.
 - **A 404 or 409 is covered elsewhere.** An operation that answers 404 or 409 in the sweep (a lookup with no row to find, a state that needs setting up) is covered by its module's 2xx tests; the sweep proves only the schema check for it.
 

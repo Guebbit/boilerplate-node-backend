@@ -21,7 +21,7 @@ module is a real module, so it gets its own page; the `notes` module it was cut 
 
 ```sh
 npm run scaffold:module -- field-notes
-npm run scaffold:module -- categories --entity Category --tier shop --summary "Product groupings."
+npm run scaffold:module -- categories --entity Category --tier core --summary "Note groupings."
 npm run scaffold:module -- audits-lite --no-audit
 ```
 

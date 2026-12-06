@@ -89,40 +89,10 @@ concurrency rule. A `PUT` or
 `DELETE` with `If-Match` on one of those is simply not declared; the reasons are in
 [`unversioned-writes`](api-standards.md#where-we-differ-and-why).
 
-A language is addressed by its tag, so its `If-Match` is keyed by the tag (case-insensitive: `pt-br`
-is `pt-BR`), while the counter lives on its row. Switching it on or off moves the edit counter and
-`updatedAt`, so an open name form is refused after a toggle; writing a dictionary entry moves
-neither.
-
-A language's entries are fenced on a second counter of the same row, its `revision` (what clients
-re-fetch on). One counter per language, not per app: both lists, the one app's and the all-apps one
-the export reads, answer it as the version of their `ETag`, so the tag of the export is the tag of
-the import. The cost is one retry: a write to app X refuses an open import into app Y once, and
-that is safe, where a per-app counter could not describe the all-apps list at all.
-
-- **The imports take it.** `PUT` and `PATCH /locales/{locale}/apps/{app}/entries` send the tag of a
-  list read as `If-Match`; a language whose `revision` moved since is a 412 and nothing is written.
-  An import that would change nothing is checked too (RFC 9110 §13.1.1 evaluates the condition
-  before the method). The `PATCH` answers the new tag.
-- **The single-entry writes do not take it**, as the edit of one string is not an overwrite of a
-  list. They move the same counter, and the row and the bump are one transaction, so an import
-  cannot land between the two and pass a fence that has not moved yet.
-- **An import's check and its bump are inside its own transaction** too: the fence is a read of
-  the language row, so a bump that lands afterwards conflicts with the import's own and re-runs
-  the whole attempt against the new counter.
-- **Using a page's tag on the import URL is a house convention** (`if-match-edit-version`): the
-  tag came from a GET with a query, the import has none. The client strips the query when it files
-  a tag, and sends the all-apps list's tag explicitly on an import.
-
-The translations of an entity are fenced on the OWNER's counter (the product's or the note's
-`editRevision`), not on one of their own: a translation save already moves it, and a product read
-shows the translations. So a translation save and a product edit refuse each other's stale tag, on
-purpose; a non-edit write (a stock move, a delivery's health stamp) refuses neither. The read
-answers 404 for an entity that does not exist.
-
-A webhook subscription's delivery bookkeeping (the failure streak, the auto-disable) writes with
-`timestamps: false`, so a delivery outcome never moves the edit counter and never refuses an open
-edit form.
+A translation of a note is fenced on the OWNER's counter (the note's `editRevision`), not on one of
+its own: a translation save already moves it, and a note read shows the translations. So a translation
+save and a note edit refuse each other's stale tag, on purpose. The read answers 404 for an entity that
+does not exist.
 
 ### The pattern: optimistic locking
 

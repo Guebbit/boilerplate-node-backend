@@ -94,22 +94,21 @@ folders named after features".
 flowchart LR
     subgraph BY_LAYER["❌ package by layer"]
         direction TB
-        L1["controllers/<br/>products · orders · cart"]
-        L2["services/<br/>products · orders · cart"]
-        L3["models/<br/>products · orders · cart"]
+        L1["controllers/<br/>notes · admin-key"]
+        L2["services/<br/>notes · admin-key"]
+        L3["models/<br/>notes · admin-key"]
     end
 
     subgraph BY_FEATURE["✅ package by feature"]
         direction TB
-        F1["products/<br/>controller · service · model"]
-        F2["orders/<br/>controller · service · model"]
-        F3["cart/<br/>controller · service · model"]
+        F1["notes/<br/>controller · service · model"]
+        F3["admin-key/<br/>resolver · module"]
     end
 
     classDef bad fill:#fee2e2,stroke:#dc2626,color:#111827;
     classDef good fill:#dcfce7,stroke:#16a34a,color:#111827;
     class L1,L2,L3 bad;
-    class F1,F2,F3 good;
+    class F1,F3 good;
 ```
 
 Deleting a feature becomes one folder instead of three edits. **This repo does this, and it is
@@ -147,7 +146,7 @@ enforces and what it refuses.
 | Context map            | the edges in `module.yaml#dependsOn` (enforced by `npm run check`); each edge's kind and why, in prose on the module pages |
 | Ubiquitous language    | the code's own identifiers, per context — see [Glossary](../reference/glossary.md)                                         |
 | Subdomain distillation | the table in [Strategic DDD](./strategic-ddd.md) §4 — a judgement, re-decided per project                                  |
-| Domain events          | `kernel/events.ts` — `products` emits, `cart` subscribes                                                                   |
+| Domain events          | `kernel/events.ts` — a module emits (`notes` does), another may subscribe                                                  |
 | Domain service         | `notes/domain/lifecycle.ts`, `domain-primitives/money.ts`                                                                  |
 
 **Tactical DDD — absent, deliberately:**

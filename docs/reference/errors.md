@@ -27,9 +27,9 @@ mid-request, after the route was reached. See [Outside the JSON API](#outside-th
     "type": "about:blank",
     "title": "Not Found",
     "status": 404,
-    "detail": "The requested order was not found",
+    "detail": "The requested note was not found",
     "instance": "urn:uuid:5b0c9a1e-7a3d-4a3e-9c53-0d6b5d5c2e11",
-    "errors": [{ "code": "NOT_FOUND", "message": "The requested order was not found" }]
+    "errors": [{ "code": "NOT_FOUND", "message": "The requested note was not found" }]
 }
 ```
 
@@ -119,9 +119,7 @@ Two rules keep it total:
   would leak internals.
 
 `RATE_LIMITED` is a cause, not a status default: it is what a spent budget answers (a request
-limiter, a mailbox's send budget, the 2FA wrong-code lock, answered by the tenth wrong code of a
-window). The 2FA stop at 100 wrong codes in a row is a `422` `TWO_FACTOR_FACTORS_OFF` with its own
-sentence, not a 429: waiting does not help, only a backup code does. `TOO_MANY_REQUESTS` is only the
+limiter, a mailbox's send budget). `TOO_MANY_REQUESTS` is only the
 derived code of a bare 429, which nothing sends today. A global error handler and a controller's
 own `.catch` both go through `rejectResponse(status)`, so one failure has one code wherever it is
 caught.

@@ -98,8 +98,8 @@ in the other repo has its own history.
 
 `scripts/audit/compliance-rules.yaml` is not a shared copy either. It lives **here, once**, and both
 compliance prompts read this one file — `compliance-frontend` runs from this repo against the
-paired checkout rather than from inside it. So a rule spanning both repos, like the mandatory
-signup-consent checkbox, has exactly one home and no second copy to drift from.
+paired checkout rather than from inside it. So a rule spanning both repos, like a mandatory
+consent checkbox, has exactly one home and no second copy to drift from.
 
 This page is per-repo in the same way. It names this repo's own tools, its own `docs/` count and
 its own findings, so the frontend's copy is _expected_ to differ and must not be reconciled.

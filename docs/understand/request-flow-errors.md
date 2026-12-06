@@ -46,8 +46,8 @@ flowchart TD
   storage-neutral bound (OWASP API4:2023, bound every string input) that fits an ObjectId, a ULID
   and a UUID, so the paired twin and the frontend's response validation keep working. The ObjectId
   rule is this backend's alone and never reaches the contract.
-- **Why not 404 everywhere.** A 404 on `POST /cart/items` reads like a mistyped path, it cannot name the
-  field (one body can carry several ids), and `quantity: -1` is already a 422 naming its field.
+- **Why not 404 everywhere.** A 404 on `POST /notes/{id}/publish` for a malformed id reads like a mistyped path, it cannot name the
+  field (one body can carry several ids), and `title: ''` is already a 422 naming its field.
 
 ## The database error interpreter
 
@@ -68,8 +68,8 @@ did not think to write one.
 | anything else                                                                                       | 500    | Genuinely unrecognised.                                                                                                                                                                                  |
 
 Every branch above exists so that something describing the CALLER is not reported as a server
-fault. `POST /products/search` is public and takes an `id` filter, so `{"id": ""}` must not become
-an **unauthenticated** request producing a server error — an availability signal as much as a
+fault. `POST /notes/search` takes an `id` filter, so `{"id": ""}` must not become
+a request producing a server error — an availability signal as much as a
 correctness one.
 
 ### Three rules the branches share

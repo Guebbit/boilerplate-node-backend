@@ -1,23 +1,16 @@
 // requires-module: notes
 /**
  * @module
- * Step-up, demanded by the KEY rather than by the route — `requirePermission` reading `stepUp`
- * off `shared/authorization-keys.generated.yaml`.
- *
- * Two properties are worth asserting and neither is obvious from the code:
- *
- *   1. **Refused before challenged.** A caller who could never take the action is told no, not
- *      told to re-authenticate — the second answer hands them a fact about the permission model
- *      they had not earned.
- *   2. **The demand is audited.** "We asked" is the half of step-up nobody can reconstruct
- *      afterwards: the retry that follows looks like an ordinary success, and a challenge nobody
- *      logged is a control nobody can show was applied.
+ * Step-up on the empty tier: no rule in `shared/authorization-keys.generated.yaml` declares
+ * `stepUp` here, so `requirePermission` never challenges, and `requireFreshAuth` refuses what
+ * cannot step up. The cases that need a rule demanding it (a stale session challenged, the
+ * challenge audited) arrive with the first fork that declares one.
  */
 
 import type { NextFunction, Request } from 'express';
 import { makeResponseStub } from '@tests/express';
 import { asStub } from '@tests/stub';
-import { asCustomer, asAdmin } from '../../support/callers';
+import { asAdmin } from '../../support/callers';
 import { callerInScope } from '@kernel/permissions';
 import type { AuthContext } from '@types';
 import { requireFreshAuth, requirePermission } from '@kernel/middlewares/authorizations';
@@ -58,15 +51,12 @@ jest.mock('@infrastructure/observability/audit', () => {
     };
 });
 
-/** The current time in epoch seconds, as a token claim carries it. */
-const NOW = () => Math.floor(Date.now() / 1000);
-
 /** A request stub; a case overrides only the fields it tests. */
 const makeRequest = (context: AuthContext) =>
     asStub<Request>({
         authContext: context,
         caller: callerInScope(context, 'tenant'),
-        path: '/users/u1',
+        path: '/notes/n1',
         method: 'DELETE',
         headers: {}
     });
@@ -75,39 +65,6 @@ const makeRequest = (context: AuthContext) =>
 const makeResponse = makeResponseStub;
 
 beforeEach(() => emitAuditEvent.mockClear());
-
-describe('a key that demands step-up', () => {
-    it('lets a freshly proved caller through', () => {
-        const next = jest.fn();
-
-        requirePermission('delete', 'Note')(
-            makeRequest({ ...asAdmin('u1'), authTime: NOW() }),
-            makeResponse(),
-            asStub<NextFunction>(next)
-        );
-
-        expect(next).toHaveBeenCalledTimes(1);
-    });
-
-    it('refuses a caller without the key rather than challenging them', () => {
-        const response = makeResponse();
-
-        requirePermission('delete', 'Note')(
-            makeRequest({ ...asCustomer('u1'), authTime: 0 }),
-            response,
-            asStub<NextFunction>(jest.fn())
-        );
-
-        /**
-         * 403, not 401. Telling somebody to re-authenticate for an action they could never take
-         * either way hands them a fact about the model they had not earned.
-         */
-        expect(response.status).toHaveBeenCalledWith(403);
-        expect(emitAuditEvent).toHaveBeenCalledWith(
-            expect.objectContaining({ action: 'security.forbidden' })
-        );
-    });
-});
 
 describe('a key that does not demand step-up', () => {
     it('lets an ancient session through', () => {
@@ -141,7 +98,7 @@ describe('requireFreshAuth with no session on the request', () => {
             asStub<Request>({
                 caller: callerInScope(asAdmin('u1'), 'tenant'),
                 credentialId: 'key-1',
-                path: '/users/u1',
+                path: '/notes/n1',
                 method: 'PUT',
                 headers: {}
             }),
@@ -162,7 +119,7 @@ describe('requireFreshAuth with no session on the request', () => {
         const next = jest.fn();
 
         requireFreshAuth('critical')(
-            asStub<Request>({ path: '/users/u1', method: 'PUT', headers: {} }),
+            asStub<Request>({ path: '/notes/n1', method: 'PUT', headers: {} }),
             response,
             asStub<NextFunction>(next)
         );

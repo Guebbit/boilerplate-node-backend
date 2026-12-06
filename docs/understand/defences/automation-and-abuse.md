@@ -5,8 +5,8 @@ audience: [developer, architect]
 
 # Automation and abuse
 
-Legitimate features at machine scale. Nothing is broken: signup works, the contact form works, the
-catalogue is public because it is meant to be. The flaw is that a feature designed for one person
+Legitimate features at machine scale. Nothing is broken: the write door works, a published note
+is public because it is meant to be. The flaw is that a feature designed for one person
 doing it once is available to one script doing it a million times.
 
 This family has no "fix" in the sense the other pages use the word. Every control is a **cost**
@@ -15,13 +15,13 @@ everyone else?"
 
 ## Accounts and content at scale
 
-| Attack                           | How it works                                                                      | This boilerplate                                                                                                                                                                           |
-| -------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Scraping                         | no bot management; the public API mirrored                                        | Every listing is paginated and capped at 100 rows per page, with `page` capped too, so there is no ONE call that returns the catalogue — `infrastructure/http/schemas.ts`                  |
-| API scraping via mobile app keys | a key extracted from a mobile bundle is reused to mirror the API at machine speed | No surface: there is no mobile client and no shipped API key to extract — a key is minted by a person for their own program. See [API key leakage](api-surface.md#bulk-access-and-quotas). |
-| CAPTCHA bypass                   | solver farms, ML solvers, replayed tokens                                         | Assumed, not denied: rung 3 below buys an attacker's TIME and MONEY, not immunity. A challenge that claims to stop solver farms is selling something.                                      |
-| Review / vote manipulation       | no proof of purchase, no velocity checks                                          | No surface: there are no ratings, reviews or votes.                                                                                                                                        |
-| Click / ad fraud                 | fake impressions and clicks                                                       | No surface: nothing here is monetised by impressions.                                                                                                                                      |
+| Attack                           | How it works                                                                      | This boilerplate                                                                                                                                                                   |
+| -------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scraping                         | no bot management; the public API mirrored                                        | Every listing is paginated and capped at 100 rows per page, with `page` capped too, so there is no ONE call that returns the catalogue — `infrastructure/http/schemas.ts`          |
+| API scraping via mobile app keys | a key extracted from a mobile bundle is reused to mirror the API at machine speed | No surface: there is no mobile client, and the one key is the deployment's own admin key, never shipped to a client. See [API key leakage](api-surface.md#bulk-access-and-quotas). |
+| CAPTCHA bypass                   | solver farms, ML solvers, replayed tokens                                         | Assumed, not denied: rung 3 below buys an attacker's TIME and MONEY, not immunity. A challenge that claims to stop solver farms is selling something.                              |
+| Review / vote manipulation       | no proof of purchase, no velocity checks                                          | No surface: there are no ratings, reviews or votes.                                                                                                                                |
+| Click / ad fraud                 | fake impressions and clicks                                                       | No surface: nothing here is monetised by impressions.                                                                                                                              |
 
 ## Why the table above is weaker than it looks
 
@@ -55,11 +55,11 @@ flowchart TB
     class R,H sink;
 ```
 
-| Rung                         | What it costs an attacker                                                                                                                          | Why it isn't on by default                                                                                                                         |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 — identity-keyed limits    | keying signup, contact and reset on the SUBMITTED address, not only the caller's, plus a per-block budget (a /48, a /24) above the per-address one | it isn't off — no switch, no dependency, this is what the limits should already do                                                                 |
-| 2 — refuse disposable email  | a blocklist, optionally backed by an MX check, on signup                                                                                           | a blocklist is upkeep, and an aggressive one refuses real people using forwarding services                                                         |
-| 3 — human-challenge provider | an actual solve, though solver farms exist to pass it                                                                                              | a third-party script in the pages, a data-protection question, an accessibility cost — a deployment's decision, not a boilerplate's to make for it |
+| Rung                         | What it costs an attacker                                                                                                                             | Why it isn't on by default                                                                                                                         |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 — identity-keyed limits    | keying a form that takes an address on the SUBMITTED address, not only the caller's, plus a per-block budget (a /48, a /24) above the per-address one | it isn't off — no switch, no dependency, this is what the limits should already do                                                                 |
+| 2 — refuse disposable email  | a blocklist, optionally backed by an MX check, on a form that takes an address                                                                        | a blocklist is upkeep, and an aggressive one refuses real people using forwarding services                                                         |
+| 3 — human-challenge provider | an actual solve, though solver farms exist to pass it                                                                                                 | a third-party script in the pages, a data-protection question, an accessibility cost — a deployment's decision, not a boilerplate's to make for it |
 
 Rung 3 follows the same port shape as the rest of `infrastructure/adapters/`: a `none`
 no-op ships in the box and always passes — what every test and the demo run through — a real
@@ -67,16 +67,6 @@ vendor is a name away behind `NODE_ANTIBOT_PROVIDER`, and its public parameters 
 on) are published on `GET /config` so the frontend knows whether to render a challenge at all.
 Turnstile ships as the worked example, and so does ALTCHA, a self-hosted proof-of-work provider
 (`NODE_ANTIBOT_PROVIDER=altcha`) for a deployment that wants no third party at all
-
-## Login's conditional challenge
-
-Login carries a **conditional** form of rung 3 rather than the unconditional one signup, reset and
-contact use: `loginChallengeGate` delegates to `humanChallengeGate` only once `credentialLimiters`'
-identity budget is at least half spent.
-
-So an honest first try never sees a challenge, and a credential-stuffing run meets one before it
-exhausts the budget rung 1 already bounds. That is the whole design goal of this family stated in
-one rule: **put the cost on the behaviour, not on the person.**
 
 ## Read next
 

@@ -30,7 +30,7 @@ Kept by hand: a change that adds, removes or re-times a mail updates this table 
 
 ```mermaid
 flowchart LR
-    Event[App event<br/>e.g. password reset] --> Render[Render EJS template]
+    Event[App event<br/>e.g. a note published] --> Render[Render EJS template]
     Render --> Send[Nodemailer transporter]
     Send -->|SMTP| Provider[SMTP provider]
     Send -.OTel span.-> Tempo
@@ -48,21 +48,20 @@ the same shape as the other provider registries.
 | `log`                 | [a double](../build/test-doubles.md): dev, jest, seeder | no          | Rendered, and the send is logged. No socket is opened — nodemailer's `jsonTransport`. |
 | `outbox`              | [a double](../build/test-doubles.md): demo, some tests  | yes         | Kept in memory, where `GET /__test/emails` reads it back.                             |
 
-**Production has `smtp` only.** `log` renders then drops every reset, verification and 2FA email,
+**Production has `smtp` only.** `log` renders then drops every mail,
 and `outbox` keeps them in memory for good: both lie about a real effect, so neither is in `src/`.
 Naming one in a deployment is refused at boot like any unknown name — there is nothing to refuse
 in particular, they are simply absent.
 
 **`delivers` is what production code asks** instead of naming a transport: "does mail sent through
-you reach a person?" The email second factor reads it through `mailDelivers`.
+you reach a person?" `mailDelivers` is the function that reads it.
 
 There is no `none`: it would differ from `log` only by skipping the render, and the render is
 where a broken template surfaces.
 
 How each caller gets its transport:
 
-- **The demo profile** forces `outbox`. `GET /__test/emails` is its control surface — the paired
-  e2e suite reads a password-reset token out of it — so a `.env` naming `smtp` must not quietly
+- **A run that reads mail back** forces `outbox`, so a `.env` naming `smtp` must not quietly
   empty it.
 - **A test run** is set to `log` by `tests/support/setup-environment.ts`, whatever the shell says:
   `dotenv/config` may have loaded real credentials, and a stray test would deliver actual mail
@@ -79,7 +78,7 @@ one probe:
 
 ### The e2e guard
 
-A live e2e run fires signup, reset and order mail at invented recipients. If `.env` holds real
+A live e2e run fires mail at invented recipients. If `.env` holds real
 SMTP credentials, that mail leaves the machine. So the run has its own entry point:
 
 ```sh
@@ -151,7 +150,7 @@ Reach for a provider's HTTP SDK instead of its SMTP relay only when you actually
 
 ## Works with
 
-- **[RabbitMQ](./rabbitmq.md)** — email jobs are normally not sent synchronously. The controller calls `enqueueEmail()`, which publishes to the RabbitMQ `emails` queue and returns immediately. The `email.worker.ts` consumer picks up the job and calls Nodemailer in the background — so the HTTP response doesn't wait for SMTP. No mail carries a file: the message stays small and JSON-serializable. The few mails a person is waiting on (the verification, reset, two-factor, export-ready and deletion links) go to their own `worker.email.urgent` queue. With the broker configured but down the job is held in the database and a worker sends it; direct Nodemailer is only the no-broker path. → [How it's used — emails](./rabbitmq.md#how-it-s-used)
+- **[RabbitMQ](./rabbitmq.md)** — email jobs are normally not sent synchronously. The controller calls `enqueueEmail()`, which publishes to the RabbitMQ `emails` queue and returns immediately. The `email.worker.ts` consumer picks up the job and calls Nodemailer in the background — so the HTTP response doesn't wait for SMTP. No mail carries a file: the message stays small and JSON-serializable. The few mails a person is waiting on (a sign-in link or a one-time code) go to their own `worker.email.urgent` queue. With the broker configured but down the job is held in the database and a worker sends it; direct Nodemailer is only the no-broker path. → [How it's used — emails](./rabbitmq.md#how-it-s-used)
 
 ## External references
 
@@ -160,5 +159,5 @@ Reach for a provider's HTTP SDK instead of its SMTP relay only when you actually
 ## Read next
 
 - [Runtime](./runtime.md)
-- [Security](./security.md) — password reset flow ties in here
+- [Security](./security.md) — what the mail pipeline's links are held to
 - [OpenTelemetry](../operate/opentelemetry.md) — SMTP calls appear as spans

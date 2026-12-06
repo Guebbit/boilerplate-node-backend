@@ -158,7 +158,7 @@ Heavy tasks (email, webhook deliveries, image digests, account exports) are push
 
 ### Fire-and-forget work
 
-A promise nobody awaits (the verification mail after a signup, a cache write) has no caller left to
+A promise nobody awaits (a mail after a write, a cache write) has no caller left to
 catch its rejection. `void p` does not change that: it only discards the value. The lint rule
 `@typescript-eslint/no-floating-promises` runs with `ignoreVoid: false`, so `void p` is checked
 like `p`.

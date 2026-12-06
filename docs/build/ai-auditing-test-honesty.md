@@ -93,8 +93,7 @@ violations can't be told apart from one that silently skipped half the registry.
 
 ## Does it work?
 
-The first batch ran over six scopes — order lifecycle and money, inventory reservations, cart and
-checkout, payments, account and auth, and the per-operation `security:` blocks. Expectations were
+The first batch ran over six scopes of the full tree (the money and stock rules, the buying flow, accounts and auth, and the per-operation `security:` blocks). Expectations were
 frozen and committed first, one commit per scope.
 
 It produced fixes, not a report nobody read: an order accepting a same-value `paid` write that

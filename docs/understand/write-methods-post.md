@@ -63,10 +63,10 @@ pair (Google [AIP-136](https://google.aip.dev/136): POST for a method with side 
 A status or flag moves through an action when the move has its OWN effect, guard or permission.
 Otherwise it is a field of `PUT` / `PATCH`.
 
-| The move has...                                             | So it is  | Example                                                  |
-| ----------------------------------------------------------- | --------- | -------------------------------------------------------- |
-| a guard or a permission of its own                          | an action | `POST /locales/{locale}/deactivate` (fallback guard)     |
-| consequences that come only from the state it leaves behind | a field   | a note's `title`, a webhook subscription's `description` |
+| The move has...                                             | So it is  | Example                    |
+| ----------------------------------------------------------- | --------- | -------------------------- |
+| a guard or a permission of its own                          | an action | `POST /notes/{id}/publish` |
+| consequences that come only from the state it leaves behind | a field   | a note's `title`           |
 
 The same test is written from the domain
 side in [`tactical-ddd.md`](tactical-ddd.md#action-endpoints-execute-update-does-not-decide).
@@ -91,8 +91,7 @@ Why: a 201 says a resource was created at a URL, and a line has no read of its o
 line, with the reason here; §9.3.4 makes a PUT that creates a MUST-201). The parent is what the
 client re-renders, so the parent is the answer (§15.3.1: a 200 carries "the result of the
 action"). Medusa v2 (`POST`/`DELETE /store/carts/{id}/line-items[/{line_id}]`), BigCommerce
-(`POST /carts/{id}/items`), Shopify's `cartLinesAdd`/`Update`/`Remove`, commercetools' cart update
-actions and Auth0's identity unlink all answer the parent.
+(`POST /carts/{id}/items`) and Shopify's `cartLinesAdd`/`Update`/`Remove` all answer the parent.
 
 ### Repeating an action (409)
 
@@ -128,9 +127,9 @@ never a 403 that confirms it exists), and answers the same shape the list rows c
 
 The item reads, and what each is scoped by:
 
-| Item read                                            | Scoped by                                 |
-| ---------------------------------------------------- | ----------------------------------------- |
-| `GET /locales/{locale}/apps/{app}/entries/{entryId}` | `update:Locale`, the editing screen's key |
+| Item read         | Scoped by                                          |
+| ----------------- | -------------------------------------------------- |
+| `GET /notes/{id}` | `read:Note` (own rows), `display:Note` (every row) |
 
 A row the caller may not see, an unknown id and a malformed one are the same 404.
 

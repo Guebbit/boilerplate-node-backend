@@ -1,7 +1,7 @@
 /**
  * @module
- * Three pieces of state that must live in the stores, not in a copy: the rate-limit budget, the
- * session, and the idempotency ledger. Each is invisible to a one-process test, because one
+ * Two pieces of state that must live in the stores, not in a copy: the rate-limit budget and the
+ * idempotency ledger. (The empty tier has no session: the admin key carries none.) Each is invisible to a one-process test, because one
  * process cannot tell a shared counter from a private one.
  *
  * Every case ends on a control that fails when the rig is broken: the proxy's spread shows at
@@ -13,9 +13,8 @@
 
 import { containerEngineAvailable } from '@tests/container-engine';
 import { startRedis, type TestRedis } from './support/redis';
-import { call, jsonHeaders, signUpAndLogIn } from './support/client';
+import { ADMIN_KEY, call, jsonHeaders } from './support/client';
 import { BOOT_TIMEOUT_MS, withReplicas } from './support/copies';
-import { runSupportProcess } from './support/run-process';
 
 /** Copies behind the proxy. */
 const COPIES = 3;
@@ -78,55 +77,10 @@ describe('state shared by every copy', () => {
         );
     });
 
-    it('lets a session started on one copy be used, refreshed and ended on the others', () =>
-        withReplicas({ count: COPIES }, (replicas) => {
-            const proxy = `http://127.0.0.1:${String(replicas.proxy.port)}`;
-            return signUpAndLogIn(proxy, 'session-user').then(async ({ bearer, cookie }) => {
-                // Login happened wherever the proxy sent it; use the token on every copy directly.
-                for (const index of replicas.copies.keys()) {
-                    const answer = await call(replicas.direct(index), '/account', {
-                        headers: jsonHeaders(bearer)
-                    });
-                    expect(answer.status).toBe(200);
-                }
-                // Refresh on copy 1, log out on copy 2: the old token must die on copy 0.
-                const refreshed = await call(replicas.direct(1), '/account/refresh', {
-                    method: 'POST',
-                    headers: { cookie }
-                });
-                expect(refreshed.status).toBe(200);
-                // The token copy 1 minted must be accepted by copy 0, which never saw the refresh.
-                // Narrowing: the refresh contract answers `{ token }` on success.
-                const { token: refreshedToken } = refreshed.body as { token: string };
-                const onOtherCopy = await call(replicas.direct(0), '/account', {
-                    headers: jsonHeaders(refreshedToken)
-                });
-                expect(onOtherCopy.status).toBe(200);
-                const loggedOut = await call(replicas.direct(2), '/account/logout', {
-                    method: 'POST',
-                    headers: { cookie }
-                });
-                expect(loggedOut.status).toBe(204);
-                const afterwards = await call(replicas.direct(0), '/account', {
-                    headers: jsonHeaders(bearer)
-                });
-                expect(afterwards.status).toBe(401);
-            });
-        }));
-
     it('runs one write once when the same Idempotency-Key reaches two copies at once', () =>
-        withReplicas({ count: COPIES }, (replicas) => {
-            const proxy = `http://127.0.0.1:${String(replicas.proxy.port)}`;
-            return signUpAndLogIn(proxy, 'idempotent-user').then(async ({ bearer }) => {
-                // Notes are staff-authored: sign-up makes a customer, so the account is promoted in the stores.
-                const me = await call(proxy, '/account', { headers: jsonHeaders(bearer) });
-                // Narrowing: the account contract answers its own `id`.
-                const { id } = me.body as { id: string };
-                await runSupportProcess(
-                    replicas.environment,
-                    'tests/replicas/support/grant-role.ts',
-                    [id, 'support']
-                );
+        withReplicas({ count: COPIES, env: { NODE_ADMIN_KEY: ADMIN_KEY } }, (replicas) => {
+            const bearer = ADMIN_KEY;
+            return Promise.resolve().then(async () => {
                 const send = (index: number) =>
                     call(replicas.direct(index), '/notes', {
                         method: 'POST',

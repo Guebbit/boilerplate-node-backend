@@ -223,7 +223,6 @@ answer is `migrate-mongo`, not a bespoke ledger.
 | `scenarios/subjects.ts`                    | The named ids and credentials a consumer that cannot import module code still needs to point at a specific seeded row — a generated API client collection, and `GET /__test/scenario`'s `subjects`.                                                 | [Contract Ownership & Fragmentation](../build/contract-fragmentation.md) |
 
 The records themselves are not in this table — each module's slice lives in `scenarios/<name>.ts`,
-and the seed accounts are declared in `scenarios/accounts.ts`.
 
 Two tests guard the schema half: `tests/integration/scripts/db/index-sync.test.ts` runs the reconciliation
 against a real database — from nothing, against drift, and twice over — and

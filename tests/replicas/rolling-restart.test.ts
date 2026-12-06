@@ -13,8 +13,7 @@
 import http from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { retryUntil } from '@tests/eventually';
-import { call, jsonHeaders, signUpAndLogIn } from './support/client';
-import { runSupportProcess } from './support/run-process';
+import { ADMIN_KEY, call, jsonHeaders } from './support/client';
 import { BOOT_TIMEOUT_MS, withReplicas, type Copy, type Replicas } from './support/copies';
 
 /** Copies behind the proxy. */
@@ -90,7 +89,7 @@ const startTraffic = (base: string): Traffic => {
  * told to stop.
  *
  * @param port - the copy's port
- * @param bearer - the account's access token
+ * @param bearer - the admin key
  * @returns `finish` sends the second half; `status` resolves with the answer's status
  */
 const startSlowPost = (port: number, bearer: string) => {
@@ -125,7 +124,7 @@ const startSlowPost = (port: number, bearer: string) => {
  *
  * @param replicas - the rig
  * @param copy - the copy to restart
- * @param bearer - the account's access token
+ * @param bearer - the admin key
  */
 const restart = (replicas: Replicas, copy: Copy, bearer: string): Promise<number> => {
     const slow = startSlowPost(copy.port, bearer);
@@ -163,6 +162,7 @@ describe('a rolling restart', () => {
             {
                 count: COPIES,
                 env: {
+                    NODE_ADMIN_KEY: ADMIN_KEY,
                     NODE_SHUTDOWN_DELAY_MS: String(DELAY_MS),
                     // The steady load would otherwise spend the default per-address budget and read 429.
                     NODE_RATE_LIMIT_MAX: '1000000'
@@ -170,16 +170,8 @@ describe('a rolling restart', () => {
             },
             (replicas) => {
                 const base = `http://127.0.0.1:${String(replicas.proxy.port)}`;
-                return signUpAndLogIn(base, 'rolling-user').then(async ({ bearer }) => {
-                    // Notes are staff-authored: sign-up makes a customer, so the account is promoted in the stores.
-                    const me = await call(base, '/account', { headers: jsonHeaders(bearer) });
-                    // Narrowing: the account contract answers its own `id`.
-                    const { id } = me.body as { id: string };
-                    await runSupportProcess(
-                        replicas.environment,
-                        'tests/replicas/support/grant-role.ts',
-                        [id, 'support']
-                    );
+                const bearer = ADMIN_KEY;
+                return Promise.resolve().then(async () => {
                     const traffic = startTraffic(base);
                     const slowStatuses: number[] = [];
                     // One copy after another: never two out at once.

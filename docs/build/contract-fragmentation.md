@@ -182,7 +182,7 @@ and nothing but a careful reading catches it.
 A `GET` that mounts `privateNoCache` or `setCache` says so in its own fragment, on the operation:
 
 ```yaml
-/locales:
+/notes:
     get:
         x-cache: 'revalidate' # or `private-no-cache`, `max-age: 3600`, `no-store`
 ```
