@@ -9,7 +9,8 @@
 
 import { updateStatusIfIn as conditionalStatus } from '@infrastructure/persistence/conditional-status';
 import type { ClientSession } from 'mongoose';
-import { NoteStatus, type Note } from '@types';
+import { NoteStatus } from '@types';
+import type { StoredNote } from './presenter';
 import { noteModel, applyNoteTransform, type NoteDocument } from './model';
 import {
     createRepository,
@@ -27,7 +28,7 @@ import {
  * The repository, written out as a type: Mongoose's generics are too large for TypeScript to
  * serialize an inferred one at an export boundary (TS7056).
  */
-export const noteRepository: Repository<NoteDocument, Note> & {
+export const noteRepository: Repository<NoteDocument, StoredNote> & {
     findScoped: (id: string, scope: Record<string, unknown>) => Promise<NoteDocument | null>;
     deleteAllOf: (
         userId: string,
@@ -44,7 +45,7 @@ export const noteRepository: Repository<NoteDocument, Note> & {
     countPublished: () => Promise<number>;
     publishedPage: (skip: number, limit: number) => Promise<{ id: string; updatedAt?: Date }[]>;
 } = {
-    ...createRepository<NoteDocument, Note>(noteModel, {
+    ...createRepository<NoteDocument, StoredNote>(noteModel, {
         transform: applyNoteTransform,
         /**
          * What `search` accepts. `status` is left out on purpose: it is a closed enum, so the

@@ -23,6 +23,7 @@ import type { AppModule } from '@kernel/registry';
 import { accountUserService } from '@modules/users/friends/account';
 import type {
     Abilities,
+    Account,
     AccountView,
     AuthContext,
     AuthTokens,
@@ -122,6 +123,36 @@ export const activityOf = (context: AuthContext): SessionActivity => {
         ...(capEndsAt && { lifetimeRemainingSeconds: secondsUntil(capEndsAt.getTime(), now) })
     };
 };
+
+/**
+ * What `account` itself fills in the answer: the account's own fields, `abilities` and `activity`.
+ * A module's part cannot name them, so it can never overwrite one.
+ */
+type BaseAccountKeys = keyof Account | 'abilities' | 'activity';
+
+/**
+ * Adds `accountView` to the kernel's module type: only `account` reads it, so a build without
+ * `account` neither has the field nor the contract type behind it.
+ */
+declare module '@kernel/registry' {
+    interface AppModule {
+        /**
+         * What this module adds to the account answer: `GET /account` and the three sign-in answers
+         * (`AuthTokens.account`). `account` merges every module's answer for the signed-in person, so it
+         * names no module. The members must be the ones this module's own `openapi.root.yaml` adds to the
+         * contract's `AccountView`, the same rule as `publicConfig`, so a build without the module
+         * neither answers nor declares them. Rejecting fails the whole answer. Most modules add nothing.
+         *
+         * @param userId - whose account the answer is about
+         * @see docs/build/contract-fragmentation-other-bundles.md#extending-another-modules-contract
+         */
+        accountView?: (
+            userId: string
+        ) => Promise<
+            Partial<Omit<AccountView, BaseAccountKeys>> & Partial<Record<BaseAccountKeys, never>>
+        >;
+    }
+}
 
 /** The members other modules add to the account answer, empty until the app tier supplies them. */
 let accountViews: readonly NonNullable<AppModule['accountView']>[] = [];

@@ -10,7 +10,6 @@
  */
 
 import type { ClientSession } from 'mongoose';
-import type { ExportNote } from '@types';
 import { imageStore } from '@infrastructure/adapters/image-store';
 import { getFallbackLocale, listServedLocales } from '@infrastructure/i18n';
 import { toObjectId } from '@infrastructure/persistence/create-repository';
@@ -62,7 +61,9 @@ const titlesInOtherLanguages = (
  *
  * @param subject - who the export is about
  */
-export const collectPersonalData = (subject: PersonalDataSubject): Promise<ExportNote[]> =>
+export const collectPersonalData = (
+    subject: PersonalDataSubject
+): Promise<ReturnType<typeof presentNoteExport>[]> =>
     readAll(
         (page) =>
             noteRepository

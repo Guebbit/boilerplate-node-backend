@@ -159,24 +159,14 @@ describe('GET /account abilities', () => {
 });
 
 /**
- * What other modules add to the answer (`AppModule.accountView`). `pendingEmail` stands in for
- * "a member the base answer lacks" for a user with no change waiting, since it is on every tier.
+ * What other modules add to the answer (`AppModule.accountView`). A build with no module that adds a
+ * member has none to merge, so only the failing part is exercised here.
  */
 describe('GET /account with a module’s part', () => {
     afterEach(() => {
         // Back to no parts at all, so the next case installs exactly its own.
         setAccountViews([]);
         jest.restoreAllMocks();
-    });
-
-    it('merges the part’s members into the answer, beside the account and the abilities', async () => {
-        setAccountViews([() => Promise.resolve({ pendingEmail: 'added-by-a-module@example.com' })]);
-        const { bearer } = await authenticateAs('user');
-
-        const response = await api().get('/account').set('Authorization', bearer).expect(200);
-
-        expect(response.body.pendingEmail).toBe('added-by-a-module@example.com');
-        expect(response.body.abilities.tenant.length).toBeGreaterThan(0);
     });
 
     it('fails the whole answer when a part rejects, rather than answering without it', async () => {

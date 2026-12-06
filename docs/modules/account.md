@@ -192,8 +192,9 @@ the write is re-checked.
 
 The account answer is the one place a client learns about the person it is signed in as, and
 some of what it needs is another module's: a module that knows something about the person says so. A module declares `accountView(userId)` on its manifest
-(`kernel/registry.ts`, beside `publicConfig`) and returns only the members its own
-`openapi.root.yaml` adds to `AccountView`; `account` collects every enabled module's answer in
+(a field `account` itself adds to the kernel's module type, `session/account-view.ts`) and returns only
+the members its own `openapi.root.yaml` adds to `AccountView`; the type refuses an account field,
+`abilities` and `activity`, so a part can never overwrite one. `account` collects every enabled module's answer in
 `onRegistered` (`session/account-view.ts`) and merges it into `GET /account`, the email-change
 answer and the three sign-in answers, without importing the module. A build without the module
 neither answers nor declares the members. It costs one read per module per answer.

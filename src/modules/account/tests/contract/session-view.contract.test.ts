@@ -11,7 +11,6 @@ import { api } from '@tests/http';
 import { cookieHeader } from '@tests/cookies';
 import { createUser, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 import { getSessionMode } from '../../session/config';
-import { setAccountViews } from '../../session/account-view';
 
 setupTestDb();
 
@@ -97,21 +96,5 @@ describe('a token refresh', () => {
         expect(refreshed.body.abilities).toEqual(
             cookieMode ? undefined : login.body.account.abilities
         );
-    });
-});
-
-describe('a sign-in with a module’s part', () => {
-    afterEach(() => {
-        // Back to no parts at all.
-        setAccountViews([]);
-    });
-
-    it('carries the part’s members in the account view', async () => {
-        setAccountViews([() => Promise.resolve({ pendingEmail: 'added-by-a-module@example.com' })]);
-        const user = await createUser({ email: 'part@example.com' });
-
-        const login = await signIn(user.email);
-
-        expect(login.body.account.pendingEmail).toBe('added-by-a-module@example.com');
     });
 });

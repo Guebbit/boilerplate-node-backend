@@ -8,9 +8,12 @@
  * @see docs/understand/layers.md#example-from-this-repo
  */
 
-import type { Note, NoteActions, ExportNote } from '@types';
+import type { Note, NoteActions } from '@types';
 import { carryVersion } from '@infrastructure/persistence/versioning';
 import type { NoteDocument } from './model';
+
+/** A note as stored and read back: the contract's `Note` before the caller's `actions`. */
+export type StoredNote = Omit<Note, 'actions'>;
 
 /**
  * A document as the contract's `Note`.
@@ -38,7 +41,7 @@ export const presentNote = (document: NoteDocument, actions: NoteActions): Note 
  * @param row - one row of a repository search
  * @param actions - what the caller may do to this row
  */
-export const presentNoteRow = (row: Note, actions: NoteActions): Note =>
+export const presentNoteRow = (row: StoredNote, actions: NoteActions): Note =>
     carryVersion(row, {
         ...row,
         actions
@@ -52,6 +55,9 @@ export const presentNoteRow = (row: Note, actions: NoteActions): Note =>
  * @param translations - its titles in the other served languages, by tag; absent when it has none
  */
 export const presentNoteExport = (
-    row: Note,
+    row: StoredNote,
     translations?: Record<string, { title: string }>
-): ExportNote => ({ ...row, ...(translations && { translations }) });
+): StoredNote & { translations?: Record<string, { title: string }> } => ({
+    ...row,
+    ...(translations && { translations })
+});

@@ -209,10 +209,7 @@ jobs:
             - name: Report an unreachable sibling
               if: steps.sibling.outcome == 'failure'
               run: |
-                  echo "::error::Could not check out the paired frontend "\
-                  "(${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-vue-frontend' }}). "\
-                  "Set the SPEC_SIBLING_REPO variable, add a SPEC_SIBLING_TOKEN secret if it is "\
-                  "private, or delete this job if this copy has no paired frontend."
+                  echo "::error::Could not check out the paired frontend (${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-vue-frontend' }}). Set the SPEC_SIBLING_REPO variable, add a SPEC_SIBLING_TOKEN secret if it is private, or delete this job if this copy has no paired frontend."
                   exit 1
 
             - name: Setup
