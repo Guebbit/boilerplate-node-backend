@@ -195,7 +195,7 @@ cannot know where a real project's logic will grow, so it ships the cheap option
 expensive one one folder away.
 
 The expensive option is an aggregate root, a repository returning domain objects instead of
-`OrderDocument`, and invariants enforced at construction rather than by a Mongoose schema
+`NoteDocument`, and invariants enforced at construction rather than by a Mongoose schema
 validator — worth the redesign only once a real core domain argues, by hand, about rules the
 `domain/` folder's plain functions can no longer keep straight.
 

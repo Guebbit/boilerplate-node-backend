@@ -190,7 +190,7 @@ so none of them is on either checklist. `src/modules.ts` is the registry that na
 `scripts/scaffold/central-edits.ts` lists the files a new module still edits by hand. The three contract order lists name domains too, but only as a preferred position — membership is read
 off disk (`scripts/contracts/section-order.ts`), so they are not a census and never need an edit.
 
-**And it is measured, in both directions.** `wishlist` was added under it with its folder and its registration, and no edit to another module.
+**And it is measured, in both directions.** a fork's `wishlist` was added under it with its folder and its registration, and no edit to another module.
 
 Deleting a few depended-upon modules together gives these breaks:
 

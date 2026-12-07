@@ -60,7 +60,7 @@ for the second path, a coverage bet the controller cannot see itself making.
 **A method serving more than one meaning is split first, emitted second.** A read that feeds both a
 view and a badge is two named functions, not one function with a flag: a flag is one more thing a
 future call site can get wrong, a name is not. The same shape applies to a shared read wrapped by a
-dedicated caller-specific function (`getOwnProfile` beside the admin-shared `userService.getById`)
+dedicated caller-specific function (an own-profile read beside an admin-shared `getById`)
 rather than an emit added to the shared function itself.
 
 ## Caller context
@@ -189,9 +189,9 @@ delete, with `delete_events: true` ([data deletion](https://posthog.com/docs/pri
 
 ```mermaid
 sequenceDiagram
-    participant E as users erase()
+    participant E as a fork's users erase()
     participant O as outbox
-    participant S as users subscriber
+    participant S as a fork's users subscriber
     participant P as PostHog API
     E->>O: user.erased (same transaction as the delete)
     O->>S: after commit

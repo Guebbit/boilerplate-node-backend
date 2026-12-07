@@ -51,7 +51,7 @@ Every rule this module declares and who holds it, role by role. The rule is what
 | `admin:Note`         | `NoteManagement`                | —       | —            | —          | —         | —         | —        | —           | ✅      | —          | —          | Edit or remove any note, whoever owns it.                                                                                                                                                                                      |
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
-Credential: ✅ when an API key can be minted with the rule. Generated from the rules and sets in
+Credential: ✅ when an API key can be minted with the rule (a tier without an api-keys module mints none). Generated from the rules and sets in
 `src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.yaml`, asked of the
 evaluator — [Authorization](../understand/authorization.md) explains the model.
 
@@ -82,14 +82,14 @@ the app listens.
 `notes` registers a `sitemapSources` entry, `notes` (`src/modules/notes/sitemap.ts`), so a search
 engine finds every **published** note at `notes/published/{id}`, the `notePublished` row of its
 `frontend-links.yaml`. A draft or an archived note has no public page and is not listed. `lastmod`
-is the note's `updatedAt`. The sitemap imports nothing from here: it reads the
-source through the registry.
+is the note's `updatedAt`. The empty tier has no sitemap module, so the source waits for one: the kernel registry collects it, and a sitemap
+module would read it from there, importing nothing from here.
 
 ## Personal data
 
-- **An export** lists the person's own notes, drafts and archived included. As a courtesy, each note also carries its title in the other languages the site is served in; a language switched off is not in it, nor is who translated.
+- **An export** (called by a fork's account module; the empty tier has none) lists the person's own notes, drafts and archived included. As a courtesy, each note also carries its title in the other languages the site is served in; a language switched off is not in it, nor is who translated.
 - **A delete** (`DELETE /notes/{id}`) takes the note and its translated titles in one transaction: both go or neither does. The
-  cover image is a file, so it goes after the commit, then the audit row.
+  cover image is a file, so it goes after the commit, then the audit log line.
 - **An erasure** is not offered on the empty tier: it has no account to erase. A fork with accounts takes every note of the person and their translated titles in the erasure's transaction,
   through `@kernel/translation`, and the covers go after the commit, only for the notes that had one.
 - Without a translation module there are no translated titles: the note is exported, deleted and erased the same.

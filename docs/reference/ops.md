@@ -48,13 +48,13 @@ flowchart LR
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `docker/` (Dockerfiles) | `Dockerfile` holds the development image (`dev`), the production image (`runtime`, no toolchain) and the docs image (`docs`, VitePress served by nginx) as stages; `Dockerfile.backup` is the backup image (restic and the Mongo tools, pinned by SHA-256) | [Docker & Podman](../build/docker-and-podman.md) · [Backups](../operate/backups.md) |
 
-## The observability stack
+## The observability folder
 
-One config per service in the chain. Each is mounted into its container by the compose file.
+The empty tier ships no monitoring stack (see [Add monitoring from core](../operate/add-monitoring-from-core.md)); `docker/observability/` keeps one config, mounted into its container by the compose file.
 
-| Service in the chain | Its config under `docker/observability/` | Read next                                       |
-| -------------------- | ---------------------------------------- | ----------------------------------------------- |
-| Umami                | The analytics database initialisation    | [Product Analytics](../understand/analytics.md) |
+| Service | Its config under `docker/observability/` | Read next                                       |
+| ------- | ---------------------------------------- | ----------------------------------------------- |
+| Umami   | The analytics database initialisation    | [Product Analytics](../understand/analytics.md) |
 
 `ls docker/observability` is the file list; the compose file mounts each into its container.
 

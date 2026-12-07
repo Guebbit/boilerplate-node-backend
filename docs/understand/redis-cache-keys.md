@@ -23,6 +23,7 @@ plus the resolved `scopeKey` and the locale (a [language-neutral route](#languag
 has none, so its segment is `-`):
 
 ```ts
+// Core's locales module; the empty tier mounts no cached route of its own.
 const messagesCache = setCache(HOUR_SECONDS, {
     tags: languageTags,
     languageNeutral: true,
@@ -117,8 +118,7 @@ opt-in was forgotten. An error answer is `no-store` too, whatever the route set 
 - A cached POST (`POST /x/search`, keyed the same as its GET twin) is a SERVER-side arrangement
   only — the wire always says `no-store`, since a shared cache holding a POST response could
   answer a later POST from it, including a real write on some other route.
-- A GET whose module owns the answer and stores it itself (the availability reads, see
-  inventory) mounts `publicNoCache`: `public,
+- A GET whose module owns the answer and stores it itself (a fork's availability reads, say) mounts `publicNoCache`: `public,
 no-cache` and `Vary: Authorization`, and no Redis entry from this middleware. Its `x-cache` is
   `revalidate`.
 - A cacheable GET gets `max-age`/`stale-*` (a shared cache in front of this server is what absorbs
@@ -165,7 +165,7 @@ module lists its own reads (`AppModule.languageNeutralReads`), `onRegistered` ha
 `setCache`. A test fails when a module's list and its
 routes differ, and checks that two `Accept-Language` values get one body and one entry.
 
-`/shop`, `/payments/methods` and `/delivery/methods` mount `environmentCache`: their bodies come
+A fork's `/shop`, `/payments/methods` and `/delivery/methods` mount `environmentCache` (no route of the empty tier does): their bodies come
 from the environment, so they are kept a minute, with no tag, and nothing clears them. An old copy
 lives about two minutes after a redeploy (60 s `max-age` plus 60 s `stale-while-revalidate`), longer while the origin is failing (`stale-if-error`, 5 min). The entry is in Redis, so a hit carries `Age`; `/config`
 is not (it sets its own `Cache-Control`), and sends none.

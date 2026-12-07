@@ -227,11 +227,9 @@ than on the release that ships the mismatch.
 
 ## Reaching the stack from another device on the Wi-Fi
 
-Set `NODE_HOST=0.0.0.0` in `.env`, so the API (and the Faro telemetry receiver, which a phone's
-frontend posts to) publish to every interface rather than to loopback, then reach the host by its
-LAN address. Nothing else follows it: Mongo, Redis, RabbitMQ and every dashboard (Grafana, Prometheus,
-Umami, the Alloy UI, the docs) bind `127.0.0.1` in `compose.override.yaml`, hard-coded, because several
-have no login at all and Grafana is an anonymous Admin.
+Set `NODE_HOST=0.0.0.0` in `.env`, so the API publishes to every interface rather than to loopback, then reach the host by its
+LAN address. Nothing else follows it: Mongo, Redis, RabbitMQ, Umami and the docs bind `127.0.0.1` in `compose.override.yaml`, hard-coded, because several
+have no login at all.
 
 ```bash
 podman ps                      # confirm the mapping is 0.0.0.0:3000->8080/tcp (the dev `edge`)

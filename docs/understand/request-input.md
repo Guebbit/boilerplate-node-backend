@@ -67,14 +67,14 @@ happened to pass — and a seventh combination has to be added there deliberatel
 reviewed against the spec. `tests/contract/request-sources.test.ts` pins the set for exactly that
 reason: adding one fails that test once, which is the prompt to update this page alongside it.
 
-| Surface  | Sources (highest first) | Used by                                                                                                          |
-| -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `search` | body (POST only), query | the endpoints with a `POST …/search` sibling (`notes`)                                                           |
-| `list`   | query                   | the GET-only collection reads, which have no such sibling                                                        |
-| `write`  | params, body            | the item writes whose id rides in the path and whose fields ride in the body                                     |
-| `create` | body                    | `createProduct`, `createUser`, and the PUT/PATCH factory's body, `updateProduct` included (its id is read apart) |
-| `delete` | params, query           | the three soft/hard delete controllers' `hardDelete` flag; their `id` is `path` (a DELETE has no body)           |
-| `path`   | params                  | `requireId`'s default, for a path id with no body to fall back on                                                |
+| Surface  | Sources (highest first) | Used by                                                                                                |
+| -------- | ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| `search` | body (POST only), query | the endpoints with a `POST …/search` sibling (`notes`)                                                 |
+| `list`   | query                   | the GET-only collection reads, which have no such sibling                                              |
+| `write`  | params, body            | the item writes whose id rides in the path and whose fields ride in the body                           |
+| `create` | body                    | `postNote`, and the PUT/PATCH factory's body, `updateNote` included (its id is read apart)             |
+| `delete` | params, query           | the three soft/hard delete controllers' `hardDelete` flag; their `id` is `path` (a DELETE has no body) |
+| `path`   | params                  | `requireId`'s default, for a path id with no body to fall back on                                      |
 
 `search` and `list` differ on one question: **is there a route that can carry a body?** Only a
 `POST …/search` can. A GET or HEAD body is never parsed (`src/app/security.ts` skips the JSON

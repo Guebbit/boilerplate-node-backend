@@ -157,7 +157,7 @@ would only invite a guess at what going live needs. The tier is not part of the 
 may own a port of its own, in `providers/`**, when the thing behind it is its business rather than
 the application's.
 
-`account/oauth/providers/` is the one in the tree. It declares what an identity provider must do
+Core's `account/oauth/providers/` is the example; the empty tier has no module that owns a port. It declares what an identity provider must do
 (a registry, errors, the state cookie) and selects on the provider's `NODE_OAUTH_<NAME>_CLIENT_ID` pair:
 A provider file per vendor is real; a `fake` used in dev and tests is a
 [test double](../build/test-doubles.md), outside `src/`. It is not
@@ -165,11 +165,11 @@ A provider file per vendor is real; a `fake` used in dev and tests is a
 OAuth handshake was would be holding a business rule.
 
 Which tier a port belongs to is the same question as everything else on this page: `image-store`
-survives an application with no modules, and `payments/providers` becomes meaningless without the
+survives an application with no modules, and a fork's `payments/providers` becomes meaningless without the
 domain that charges the card. The pattern is already being copied in the other direction —
 `infrastructure/observability/analytics/index.ts` builds its own `NODE_ANALYTICS_PROVIDER` seam from
 `createProviderRegistry` in `infrastructure/runtime/provider-registry.ts`, the same name-in, implementation-out
-shape `payments/providers` uses.
+shape a fork's `payments/providers` uses.
 
 ## Read next
 

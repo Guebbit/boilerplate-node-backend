@@ -5,8 +5,8 @@ audience: [developer, architect]
 
 # The Observability Layer
 
-Observability Stack Reference maps the **external stack** —
-Prometheus, Loki, Tempo, Grafana, the OTel collector — and its config. This page is about the
+The **external stack** — Prometheus, Loki, Tempo, Grafana, the OTel collector — is core's, not this tier's:
+[Add monitoring from core](../operate/add-monitoring-from-core.md). This page is about the
 **code in this repo**: what the layer is made of, and which seams hold it together.
 
 ## The layer, in one table
@@ -44,7 +44,7 @@ flowchart LR
 2. **Audit fails open, deliberately, in two layers.** The log line is the compliance record and goes
    out first; the queryable Mongo row is a convenience the sink adds, fire-and-forget, swallowing its
    own errors. A Mongo hiccup cannot turn a rejected request into a 500. What the swallow cannot say on
-   its own is counted — `audit_sink_failures_total` — because
+   its own is counted by the module that registers the sink (core's `audit-logs` counts `audit_sink_failures_total`; the empty tier has no sink), because
    an empty audit read otherwise looks exactly like "nothing
    happened".
 

@@ -5,7 +5,7 @@ audience: [developer]
 
 # Start a New Project
 
-What to do the day this boilerplate stops being a demo shop and starts being YOUR project.
+What to do the day this boilerplate stops being a demo and starts being YOUR project.
 
 ::: warning The honest promise
 **Template or clone, pick a tier, no automatic upstream updates.** You clone the tier that holds what you
@@ -99,7 +99,7 @@ nothing, the same way [Remove a module](./module-removal.md) walks through remov
 ## What "the demo" actually is
 
 Every module under `src/modules/` carries a `tier:` tag in its own `module.yaml` —
-`tier:core` or `tier:shop` (`docs/understand/strategic-ddd.md#4a-core-and-shop`). `core` ships
+`tier:empty`, `tier:core` or `tier:shop` (`docs/understand/strategic-ddd.md#4a-core-and-shop`). `core` ships
 with every deployment whatever the project becomes; `shop` is the pet-supply e-commerce domain this
 boilerplate demos itself with, and nothing else may depend on it —
 `.dependency-cruiser.cjs`'s `core-cannot-reach-shop` rule fails closed on that, so "is the

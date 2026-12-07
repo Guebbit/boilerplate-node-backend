@@ -27,8 +27,8 @@ flowchart TD
     end
     subgraph PLATFORM["platform scope"]
         PO["<b>PlatformOperator</b>"] -->|has| RP["<b>Role</b>"]
-        RP -->|lists| SP["permission sets<br/><i>ObservabilityDisplay</i>"]
-        SP -->|bundle| KP["platform rules<br/><i>read:ObservabilitySnapshot</i>"]
+        RP -->|lists| SP["permission sets<br/><i>sets of platform rules</i>"]
+        SP -->|bundle| KP["platform rules<br/><i>a rule with scope: platform</i>"]
     end
 
     KT --> C["<b>one Caller</b><br/>id · tenantId · scope · permissions"]

@@ -333,15 +333,15 @@ places, and each defaults to a real directory:
 | `NODE_PUBLIC_PATH`               | `public/` — uploads, thumbnails   | `tmp/test/files/<pid>/<test file>/public`     |
 | `NODE_QUARANTINE_PATH`           | `tmp/quarantine/`                 | `tmp/test/files/<pid>/<test file>/quarantine` |
 | `NODE_UPLOAD_STAGING_PATH`       | `<system temp>/node-api-uploads/` | `tmp/test/files/<pid>/<test file>/uploads`    |
-| `NODE_ACCOUNT_EXPORT_STORE_PATH` | built account exports             | `tmp/test/files/<pid>/<test file>/exports`    |
+| `NODE_ACCOUNT_EXPORT_STORE_PATH` | a fork's built account exports    | `tmp/test/files/<pid>/<test file>/exports`    |
 
 Two rules, both enforced:
 
 - **Redirected.** `tests/support/setup-file-sandbox.ts` assigns every one before a test file loads,
   overriding `.env` and the shell. Without `globalSetup` it refuses to run rather than fall back.
 - **Removed.** A test that writes a file for real deletes it — `afterEach(emptyFileSandbox)` is
-  the whole idiom. Code that builds exports in the background (`settleInlineExports()`) waits for
-  the build first: `afterEach(() => settleInlineExports().then(emptyFileSandbox))`. Teardown lists what is left, deletes the sandbox anyway, then fails the run
+  the whole idiom. Code that builds files in the background waits for
+  the build first, then empties the sandbox. Teardown lists what is left, deletes the sandbox anyway, then fails the run
   naming each offending test file.
 
 ```mermaid

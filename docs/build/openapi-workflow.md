@@ -128,7 +128,7 @@ An operationId is `<verb><Subject>`. The verbs, in the order a resource uses the
 | Verb      | Means                                                |
 | --------- | ---------------------------------------------------- |
 | `list`    | read a collection (`listLocales`)                    |
-| `get`     | read one record (`getOrderById`)                     |
+| `get`     | read one record (`getNoteById`)                      |
 | `search`  | read a collection with a body of filters             |
 | `create`  | POST a new record (`createAddress`, `createApiKey`)  |
 | `replace` | PUT                                                  |
@@ -184,7 +184,7 @@ The contract is OpenAPI **3.1.0**, where `nullable: true` does not exist: JSON S
 
 `'null'` is legal in **request bodies only**: a response says "no value" by leaving the key out, and `tests/cross-cutting/contract-responses-never-null.test.ts` fails on a `'null'` in any response schema. The rule, both directions: [Empty, `null`, omitted](../understand/write-methods.md#empty-null-omitted).
 
-A 3.1 `$ref` may carry its own `description` beside it, so a shared parameter such as `OrderIdPathParam` is referenced with a per-operation description. The generated clients keep the component's description, not the sibling one.
+A 3.1 `$ref` may carry its own `description` beside it, so a shared parameter such as `IdPathParam` is referenced with a per-operation description. The generated clients keep the component's description, not the sibling one.
 
 ## Date fields
 
@@ -198,7 +198,7 @@ Every operation declares `security`, and the `operation-security-declared` Spect
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | `[]`                                       | public, no credential read                                                                                               |
 | `[{}, {bearerAuth: []}]`                   | a session is optional; one changes the answer (an admin sees drafts)                                                     |
-| `[{}, {bearerAuth: []}, {apiKeyAuth: []}]` | as above, and an API key may also be the credential: the note reads, where a key holding the wider keys sees drafts      |
+| `[{}, {bearerAuth: []}, {apiKeyAuth: []}]` | as above, and an API key may also be the credential: a fork's read open to API keys                                      |
 | `[{bearerAuth: []}]`                       | a session token is required, and an API key is refused                                                                   |
 | `[{bearerAuth: []}, {apiKeyAuth: []}]`     | a session token or an `sk_...` API key: the route mounts `isAuthOrCredential` and its permission has no step-up          |
 | `[{cookieAuth: []}]`                       | the `__Host-session` cookie is required: an SSE stream, since `EventSource` cannot set a header (none on the empty tier) |

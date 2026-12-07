@@ -103,8 +103,7 @@ enforced per rule.
   **`shared/cases/authorization.cases.yaml`** — dozens of cases, most of them denials, run by both backends. All three byte-identical in the PHP twin.
 - **`kernel/permissions.ts`** turns an account's audience and its two role names into the rules for
   ONE scope, expanding sets; **`kernel/ability.ts`** builds the CASL ability and answers `holds`.
-  Removing a tenant's last administrator is allowed. It also answers the protection of staff
-  accounts (`canChangeAccount`). Routeless — a module with accounts is its consumer.
+  Removing a tenant's last administrator is allowed. Routeless. Protecting staff accounts (`assign:Role`, `canChangeAccount`) is core's `access` module, not the kernel, and the empty tier has neither.
 - **`kernel/access/query.ts`** compiles the rules into the Mongo filter every scoped read spreads,
   so a rule that grants more returns more without anybody editing a fragment.
 - **`abilities`** on a sign-in module's session answers publishes the packed rules; the frontend evaluates _those_, not a

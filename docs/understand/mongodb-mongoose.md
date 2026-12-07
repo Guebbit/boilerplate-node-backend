@@ -117,8 +117,8 @@ reach, since every other test runs against a database that has never disagreed w
 
 ### TTL windows
 
-Several collections expire rows with a TTL index: `auditlogs`, the
-outbox, the `jobs` fallback queue, the idempotency ledger, and any collection a module declares. The
+Several collections expire rows with a TTL index: the
+outbox, the `jobs` fallback queue, the idempotency ledger, a fork's `auditlogs`, and any collection a module declares. The
 `expireAfterSeconds` of those is computed from an env var. Mongo will not modify an existing window in place: after changing one,
 `npm run db:sync` replaces the index: it drops it and rebuilds it. In development and test, where `autoIndex` is on,
 skipping that and just restarting **fails to boot** — Mongo refuses the conflicting options.

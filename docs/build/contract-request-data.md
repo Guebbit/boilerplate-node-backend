@@ -54,7 +54,7 @@ const createRandom = (seed: number) => {
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 55, 'rankSpacing': 70}}}%%
 flowchart TB
-    Schema["api.generated/schemas.zod.ts\ne.g. CreateProductBody"] --> Walk["buildValue(schema)\nwalks _zod.def recursively"]
+    Schema["api.generated/schemas.zod.ts\ne.g. CreateNoteBody"] --> Walk["buildValue(schema)\nwalks _zod.def recursively"]
     Seed["RANDOM_DATA_SEED\nor a fresh value, printed once"] --> PRNG["Mulberry32\nseeded once per process"]
     PRNG --> Walk
     Walk --> Valid["validPayload()\nevery field populated,\nincluding optional ones"]

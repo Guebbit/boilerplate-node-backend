@@ -90,7 +90,7 @@ credential, else the signed-in account (`getAuth` has resolved one by the time a
 else the address block. A session behind a proxy pool does not get 20 per address, and staff behind
 one office NAT do not share 20.
 
-**Keyed on a credential, not an address.** `apiKeyLimiter` bounds a request authenticated via
+**Keyed on a credential, not an address.** The empty tier registers no credential resolver, so none of this runs there; it is what a fork with an api-keys module gets. `apiKeyLimiter` bounds a request authenticated via
 an api-key, keyed on the credential itself rather than the
 caller's address — a partner behind one NAT is one caller, and ten partners behind one CDN are ten,
 which an address-keyed budget can't tell apart. Run from inside `getAuth`'s credential branch

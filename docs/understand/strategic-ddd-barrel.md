@@ -39,7 +39,7 @@ way a handle does. What it never publishes, no matter how convenient:
   read moves to a service function instead. A module's barrel header states the case.
 
 - **A step beneath a guarded door.** The work a service does once another function has checked
-  scope, ownership or state (`payments`' `settlePayment`, `inventory`'s `applyTransition`).
+  scope, ownership or state (a fork's `payments`' `settlePayment`, `inventory`'s `applyTransition`).
   Publishing it is a repository export one level up: the write goes through, the checks don't. A
   judgement call, not a file name, so a person marks the step `@internal` (TSDoc's own tag, with
   the one-line reason). `tests/cross-cutting/guarded-steps-stay-unpublished.test.ts` then refuses

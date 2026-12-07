@@ -60,9 +60,9 @@ The rulebook is Domain-Driven Design as Evans (_DDD_, 2003; _DDD Reference_, 201
 4. Core's kernel is `src/domain-primitives/`. There is no second kernel; money stays in it.
 5. Same-looking code in two modules stays where it is unless it is the same knowledge (DRY).
 
-| Not here                                                        | Why                                                                                  |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `checkShipLines` (delivery) and `checkRequestedLines` (returns) | Same shape, different knowledge: each module owns its "what remains". A coincidence. |
+| Not here                                                                          | Why                                                                                  |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `checkShipLines` (a fork's delivery) and `checkRequestedLines` (a fork's returns) | Same shape, different knowledge: each module owns its "what remains". A coincidence. |
 
 Three things share the word "kernel", and they are different:
 
@@ -217,7 +217,7 @@ Three signals, only one wired end-to-end by default:
 - **Logs** ([Winston](../operate/winston.md) → stdout) — slim per-request access logs and error logs, each carrying the `trace_id` that links back to a trace.
 - **Metrics** (opt-in) — Prometheus counters for HTTP rates/latency and a few business counters, served only where a module mounts a scrape route.
 
-When something breaks, the log line gives you a `trace_id`, you paste it in Grafana → Tempo, and you get the full picture.
+When something breaks, the log line gives you a `trace_id`; with core's monitoring stack added ([Add monitoring from core](../operate/add-monitoring-from-core.md)) you paste it in Grafana → Tempo, and you get the full picture.
 
 Those are the three that leave the process. The application emits four more — audit, analytics, the SSE metrics feed and queue jobs — and [Events & Logging](events-and-logging.md) is the map of all seven and when to use which.
 
@@ -226,7 +226,7 @@ Those are the three that leave the process. The application emits four more — 
 `local/no-persistence-imports` enforces it at the import, because that is where it stops being
 true. A collection has exactly one door, `repository.ts`, which owns the query shapes and the
 mapping from documents to plain data. A second door is why a field rename in `model.ts` turns into
-a hunt through callers, why a lean/hydrated mix-up survives review, and why `orderModel.updateOne`
+a hunt through callers, why a lean/hydrated mix-up survives review, and why a model's `updateOne`
 ends up running from a service with none of the repository's guards around it.
 
 The violations arrive by two routes, and neither one sees the other:
@@ -238,7 +238,7 @@ The violations arrive by two routes, and neither one sees the other:
    it comes from is the schema. Only the specifier catches this one.
 
 `import type` counts. A type-only import erases at runtime, which is the argument for letting it
-through and the reason it is not: the type IS the schema. A layer naming `UserDocument` has the
+through and the reason it is not: the type IS the schema. A layer naming `NoteDocument` has the
 storage layout in its signatures and changes when the collection does. The coupling the rule is
 about is the one that survives erasure.
 

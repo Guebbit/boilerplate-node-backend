@@ -103,7 +103,7 @@ whether it exists:
    than a process restart — and "it usually finishes" is not a survival strategy, it is an untested
    one. Name which of the three this sequence uses: one atomic write (a single `updateOne`, or a
    Mongo transaction across the two), OR a durable marker plus a **scheduled** sweep that finishes
-   what the request started (`inventory`'s reservation-expiry sweep is this shape). A retry loop
+   what the request started (a fork's `inventory` reservation-expiry sweep is this shape). A retry loop
    inside the request is not a fourth option — it still leaves the marker-less gap if the process
    dies mid-loop.
 3. **A version guard moves on every write.** `updateOne({ _id, version }, { $set: ..., $inc: {

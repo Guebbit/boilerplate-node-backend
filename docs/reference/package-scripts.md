@@ -164,7 +164,7 @@ Both are idempotent, so a second run changes nothing.
 Run the `db:cache:clear` tool by hand after editing the database another way (`mongosh`, a GUI) — those writes never
 reach the API, so nothing else invalidates the cache. See [Redis cache](../understand/redis-cache.md).
 
-Any of them runs from the host through the `host` prefix — `npm run host -- scenario:apply:reset`. It
+Any of them runs from the host through the `host` prefix — `npm run host -- db:sync`. It
 redirects the **hostname** to `127.0.0.1` via `cross-env`, by blanking `NODE_DB_URI` /
 `NODE_REDIS_URL` so the resolvers fall through to `NODE_MONGODB_HOST` / `NODE_REDIS_HOST`, leaving
 the port and the database name to `.env`. The literal address rather than the name `localhost`:

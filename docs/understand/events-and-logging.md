@@ -19,7 +19,7 @@ If you only remember one thing: **pick by who reads it**, not by what happened.
 flowchart LR
     LOG["logger"] --> STDOUT["stdout"]
     AUDIT["emitAuditEvent"] --> STDOUT
-    AUDIT --> MONGO[("Mongo<br/>auditlogs")]
+    AUDIT -.-> MONGO[("a fork's Mongo<br/>auditlogs")]
     STDOUT --> LOKI[("Loki")]
 
     ANALYTICS["emitAnalyticsEvent"] --> SINK[("Umami / PostHog")]
@@ -51,6 +51,8 @@ them belongs on a code path whose correctness depends on the write succeeding.
 | **Traces**            | `withSpan` — `@infrastructure/observability/tracer`              | OTel Collector → Tempo                                     | you, debugging across hops | [OpenTelemetry](../operate/opentelemetry.md) · Tempo          |
 | **Queue jobs**        | `enqueueEmail`, `publishToQueue` — `@infrastructure/adapters/*`  | RabbitMQ → `src/infrastructure/adapters/*.worker.ts`       | the workers themselves     | [RabbitMQ](./rabbitmq.md) · [Email](./email-and-rendering.md) |
 
+Alloy, Loki, Prometheus, Tempo and Grafana in the table are core's monitoring stack; the empty tier ships none of it ([Add monitoring from core](../operate/add-monitoring-from-core.md)).
+
 Only the last two cross a process boundary. The rest are one-way recordings that never come back.
 
 ## Which one do I want?
@@ -75,7 +77,7 @@ Everything else here has a single sink. Audit has two, on purpose:
 ```
 emitAuditEvent()
    ├─→ auditLogger (Winston) → stdout → Alloy → Loki      the compliance record
-   └─→ AuditSink → auditLogService.record → Mongo auditlogs  the queryable copy
+   └─→ AuditSink → a module's record → Mongo auditlogs        the queryable copy (none on the empty tier)
 ```
 
 The **log** is the source of truth. It is append-only, shipped off the box, and is what an

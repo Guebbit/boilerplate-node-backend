@@ -105,8 +105,8 @@ Types are generated from `asyncapi.yaml` into `src/types/asyncapi.generated.ts` 
 They are re-exported from `src/types/index.ts` so all app code can import them consistently:
 
 ```ts
-import type { ObservabilityMetricsPayload, EmailJobPayload, ImageDigestJobPayload } from '@types';
-import { WORKER_CHANNELS, OBSERVABILITY_CHANNELS } from '@types';
+import type { EmailJobPayload, ImageDigestJobPayload } from '@types';
+import { WORKER_CHANNELS } from '@types';
 ```
 
 Regenerate types after editing `asyncapi.yaml`:
@@ -120,8 +120,8 @@ The generator (`scripts/contracts/generate-asyncapi-types.ts`) reads `asyncapi.y
 ### One alias per message
 
 Every `components.messages` entry gets its own `export type <Message> = <Payload>` alias, even
-when several messages share one payload — `observability.metrics.snapshot`, `.updated` and
-`heartbeat` all carry `ObservabilityMetricsPayload`, and all three get their own alias. No
+when several messages share one payload (`EmailJobMessage = EmailJobPayload`, and a second message on the same payload
+would get its own alias too). No
 hand-written caller uses any of them: real code imports the shared payload type directly, the same
 way `mailer.ts` names its own `EmailJob` rather than a generated `EmailJobMessage`.
 
@@ -236,12 +236,12 @@ flowchart LR
 - **It stays out of `asyncapi.public.yaml`.** The section is in `ASYNC_SECTION_ORDER` and never in `SHARED_SECTIONS`, so the frontend never receives it. A domain event is not a promise to an API client; a webhook event is, and those are `asyncapi.webhooks.yaml`.
 - **The reader is tolerant.** A payload's Zod schema drops a field it does not know (an `additionalProperties: false` becomes no `.strict()` for `outbox` and `in-process` channels, as for the queues): a row written by the newer build during a rolling deploy is still read by the older one.
 - **A bad row fails like a consumer would.** An unknown name, or a payload that fails its schema, makes the dispatch fail: the row is retried with backoff, then parked `dead` (an alert and an administrators' notice). Retried, not dead at once, because the retry may land on the newer build that knows the event. See [the outbox](../understand/outbox.md#using-it).
-- **A closed set is declared once.** A payload field with a closed set of values `$ref`s the owning module's `openapi.yaml` schema when there is one (`OrderStatus`).
+- **A closed set is declared once.** A payload field with a closed set of values `$ref`s the owning module's `openapi.yaml` schema when there is one (`NoteStatus`).
 - **Adding an event** is a channel, an operation, a message and a payload in the module's fragment, a name constant in `events.ts`, then `npm run regenerate`. The compiler then knows the name and the payload everywhere.
 
 ## Naming convention
 
-Channels use dot-separated topic-style naming (for example `observability.metrics.updated`). These names are used as event identifiers at runtime (SSE event names, queue names). Names are US English (`canceled`, `catalog`, `fulfillment`): `npm run lint:asyncapi:names` refuses the British forms in channels, messages, operations, schemas, properties and enum values.
+Channels use dot-separated topic-style naming (for example `worker.email.send`, `note.published`). These names are used as event identifiers at runtime (SSE event names, queue names). Names are US English (`canceled`, `catalog`, `fulfillment`): `npm run lint:asyncapi:names` refuses the British forms in channels, messages, operations, schemas, properties and enum values.
 
 ### Internal event names
 
@@ -261,7 +261,7 @@ Every channel here describes something that crosses a process boundary — a fra
 
 ## Realtime event names
 
-All SSE and queue names used at runtime come from the `OBSERVABILITY_CHANNELS` and `WORKER_CHANNELS` constants generated into `src/types/asyncapi.generated.ts` — the SSE frame names in the module that owns the stream, the queue names in `src/infrastructure/adapters/queue.ts`.  
+All SSE and queue names used at runtime come from the constants generated into `src/types/asyncapi.generated.ts` — `WORKER_CHANNELS` for the queue names in `src/infrastructure/adapters/queue.ts`, and one `<STREAM>_CHANNELS` per SSE stream a module declares (the empty tier declares none).  
 There are no handwritten duplicate string constants — `asyncapi.yaml` is the single source of truth.
 
 ## CI enforcement

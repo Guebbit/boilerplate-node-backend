@@ -40,7 +40,7 @@ export const RUNTIME_GROUPS: DependencyGroup[] = [
         name: 'Security and auth',
         purpose:
             'request guardrails, capability-based authorization, anti-bot ' +
-            'proof-of-work, blocking disposable email domains at signup, and the SSRF ' +
+            'proof-of-work, blocking disposable email domains (the antibot adapter, which a fork’s signup calls), and the SSRF ' +
             'guard’s resolved-IP range checks',
         readMore: '[Security](../understand/security.md)',
         match: [

@@ -188,7 +188,7 @@ A row kept with its content withdrawn but with no GET of its own is gone: 404.
 
 A `DELETE` is never the "already done" 409 of an action (see
 [Repeating an action](#repeating-an-action-409)). A 409 on a `DELETE` is a guard
-(`ORDER_NOT_CANCELED`, `LOCALE_LANGUAGE_IS_FALLBACK`).
+(a fork's `ORDER_NOT_CANCELED`, core's `LOCALE_LANGUAGE_IS_FALLBACK`).
 
 Why: RFC 9110 §15.5.5 says 404 means the target has no current representation. §13.1.1 allows a
 2xx when the change was already applied to a representation that still exists, as after a lost
