@@ -131,6 +131,15 @@ export const activityOf = (context: AuthContext): SessionActivity => {
 type BaseAccountKeys = keyof Account | 'abilities' | 'activity';
 
 /**
+ * What one module's `accountView` may answer: members of `AccountView` that `account` does not
+ * fill, plus the base keys as `never` so none can be set. A mapped type, not `Partial<Omit<…>>`,
+ * so a build where no module adds a member does not resolve it to the empty object type.
+ */
+type AccountViewPart = {
+    [K in Exclude<keyof AccountView, BaseAccountKeys>]?: AccountView[K];
+} & Partial<Record<BaseAccountKeys, never>>;
+
+/**
  * Adds `accountView` to the kernel's module type: only `account` reads it, so a build without
  * `account` neither has the field nor the contract type behind it.
  */
@@ -146,11 +155,7 @@ declare module '@kernel/registry' {
          * @param userId - whose account the answer is about
          * @see docs/build/contract-fragmentation-other-bundles.md#extending-another-modules-contract
          */
-        accountView?: (
-            userId: string
-        ) => Promise<
-            Partial<Omit<AccountView, BaseAccountKeys>> & Partial<Record<BaseAccountKeys, never>>
-        >;
+        accountView?: (userId: string) => Promise<AccountViewPart>;
     }
 }
 
