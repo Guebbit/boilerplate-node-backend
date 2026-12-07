@@ -189,10 +189,10 @@ match every document.
 
 This tier has no seed runner: a test builds the rows it needs, and a deployment starts empty.
 
-| File                    | Holds                                                                                                                                                                                                                                                 |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scenarios/accounts.ts` | The **shared literals** — the named accounts' ids and credentials. Outside `src/` entirely, since only the generated client collection needs them                                                                                                     |
-| `scenarios/subjects.ts` | The **named ids** a consumer that cannot import module code still needs — a generated API client collection, a future `GET /__test/scenario`. Imports only the plain literals of `@scenarios/accounts`, so it resolves before `api.generated/` exists |
+| File                    | Holds                                                                                                                                                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scenarios/accounts.ts` | The **shared literals** — the named accounts' ids and credentials. Outside `src/` entirely, since only the generated client collection needs them                                                                    |
+| `scenarios/subjects.ts` | The **named ids** a consumer that cannot import module code still needs — a generated API client collection. Imports only the plain literals of `@scenarios/accounts`, so it resolves before `api.generated/` exists |
 
 Fixed `ObjectId` values are used so the data is repeatable and predictable — and so each record can
 date itself, since an ObjectId's leading bytes are a timestamp.

@@ -94,17 +94,11 @@ services:
         # Commands to be executed at RUNTIME when the container starts. Replaces Dockerfile commands (if any)
         #
         # `db:bootstrap` runs the index sync (`db:sync`, which loads the development doubles through
-        # `NODE_ENV=development`, so the `log` mail transport registers) reconciled against the schemas, then the seeder
-        # (demo data) before the server starts, so a fresh `compose up` yields a populated, browsable
-        # stack instead of empty lists that read as "not wired". `db:sync` is idempotent; the seeder
-        # is not — it builds its history by driving the real endpoints — so it SKIPS a
-        # database that holds data and exits 0, which keeps a later boot from either duplicating the
-        # history or stopping the container. The exception is a seed that died halfway: its note
-        # says `running`, so the next boot (`restart: on-failure:5`, set on this service) wipes and
-        # rebuilds, and a seed that always crashes ends as `Exited (1)`. `scenario:apply:reset`
-        # rebuilds on purpose. The seeder also refuses to run when NODE_ENV=production.
+        # `NODE_ENV=development`, so the `log` mail transport registers) reconciled against the schemas,
+        # then the media bucket sync, before the server starts. Both are idempotent. No data is seeded:
+        # this tier has no demo records.
         #
-        # This container is what seeds the `database` volume, for every process that later reads
+        # This container is what prepares the `database` volume, for every process that later reads
         # it — including a host `npm run host -- dev`, which runs no bootstrap of its own.
         command:
             [
@@ -367,10 +361,9 @@ services:
         volumes:
             # Read-only. `Z` relabels for SELinux, as the `app` bind mount does.
             - ./docker/proxy/edge.dev.Caddyfile:/etc/caddy/Caddyfile:ro,Z
-        # HOST_IP:HOST_PORT:CONTAINER_PORT. Loopback by default: `db:bootstrap` seeds well-known
-        # credentials (`root@root.it` / `Demo-Admin1!` unless every `NODE_SEED_*_PASSWORD` is set) on
-        # every boot, and NODE_ENV is pinned to `development` — the one seeder gate this doesn't
-        # refuse. `NODE_HOST=0.0.0.0` (or a LAN IP) reaches it from another device.
+        # HOST_IP:HOST_PORT:CONTAINER_PORT. Loopback by default: NODE_ENV is pinned to `development`,
+        # which loads the log-only doubles and relaxes some checks, so the stack stays on this machine.
+        # `NODE_HOST=0.0.0.0` (or a LAN IP) reaches it from another device.
         ports:
             - '${NODE_HOST:-127.0.0.1}:${NODE_PORT:-3000}:8080'
 

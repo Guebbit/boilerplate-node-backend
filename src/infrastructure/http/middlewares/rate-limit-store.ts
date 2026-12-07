@@ -19,14 +19,11 @@ import {
 } from 'express-rate-limit';
 import { RedisStore } from 'rate-limit-redis';
 import { logger } from '@infrastructure/adapters/logger';
-import { drainMatchingKeys } from '@infrastructure/adapters/cache';
 import {
-    buildLimitsClient,
     limitsKeyPrefix,
     limitsRedisUrl,
     sendToLimits
 } from '@infrastructure/adapters/limits-redis';
-import { closeRedisClient } from '@infrastructure/adapters/redis';
 import { createBreaker } from '@infrastructure/http/middlewares/store-breaker';
 import { rateLimitStoreFallbackTotal } from '@infrastructure/observability/metrics-rate-limit';
 
@@ -165,24 +162,6 @@ const failoverStore = (namespace: string, primary: SyncInitStore): SyncInitStore
 };
 
 /**
- * Every in-process counter store built so far, so the demo's restore can empty them all.
- * Escalating budgets are covered too: their levels and strike counter are plain stores. A Redis
- * store is not here — {@link clearRateLimitCounters} owns that one.
- */
-const memoryStores = new Set<MemoryStore>();
-
-/**
- * Empty every in-process limiter counter, so the next request starts with a full budget.
- *
- * For `POST /__test/restore` (demo profile only): `clearRateLimitCounters` cannot reach a counter
- * living in the running server's memory, and a spent budget (login, say) would otherwise survive
- * a data restore, because the keys are identical after a reseed.
- */
-export const resetMemoryRateLimitCounters = async (): Promise<void> => {
-    await Promise.all([...memoryStores].map((store) => store.resetAll()));
-};
-
-/**
  * The plain store one counter lives in: Redis behind a failover when a `limits` URL is configured,
  * an in-process one otherwise. Split out so the escalating wrapper below can build several.
  *
@@ -192,9 +171,7 @@ const plainStore = (namespace: string): SyncInitStore => {
     const url = limitsRedisUrl();
 
     if (!url) {
-        const memory = new MemoryStore();
-        memoryStores.add(memory);
-        return memory;
+        return new MemoryStore();
     }
 
     return failoverStore(namespace, lazyRedisStore(namespace, url));
@@ -305,52 +282,4 @@ export const rateLimitStore = (namespace: string, escalation?: Escalation): Sync
      * https://express-rate-limit.github.io/ERR_ERL_DOUBLE_COUNT/
      */
     return Object.assign(store, { prefix: `${namespace}:` });
-};
-
-/**
- * How a {@link clearRateLimitCounters} call ended: `cleared` (the keys are gone), `unreachable`
- * (Redis did not answer, so the counters may survive) or `not-configured` (no Redis URL was given,
- * so nothing here could reach them).
- */
-export type RateLimitClearStatus = 'cleared' | 'unreachable' | 'not-configured';
-
-/**
- * Delete every limiter counter, so the next request starts with a full budget.
- *
- * For the e2e reset (`scenario:apply --reset`), which restores the data but would otherwise leave
- * every spent budget behind: the keys are identical after a reseed (fixed ids, a stable email
- * hash, 127.0.0.1).
- *
- * Scoped to this app's key prefix, never `FLUSHALL`, and independent of the cache's own clear
- * on purpose (a separate instance). Uses a short-lived client of its own: the shared one is
- * switched off in the process that calls this. Single-use claims share the prefix, so a reset
- * reopens those too.
- *
- * Never rejects. Only `cleared` means the counters are gone; the other two statuses tell the
- * caller they may survive.
- *
- * @param url - the `limits` Redis URL as the DEPLOYMENT configured it (see
- *  {@link limitsRedisUrl}), read before anything switches the limiter off. `undefined` means this
- *  process was given none: where the counters live (most likely the running server's memory) is
- *  unknown to it, so it clears nothing
- * @returns the status and how many keys were deleted
- */
-export const clearRateLimitCounters = (
-    url: string | undefined
-): Promise<{ status: RateLimitClearStatus; deleted: number }> => {
-    if (!url) return Promise.resolve({ status: 'not-configured', deleted: 0 });
-
-    const redisClient = buildLimitsClient(url);
-
-    return redisClient
-        .connect()
-        .then(() => drainMatchingKeys(redisClient, `${limitsKeyPrefix()}:*`))
-        .then((deleted) => ({ status: 'cleared' as const, deleted }))
-        .catch((error: unknown) => {
-            // Stryker disable all
-            logger.warn({ message: 'Rate-limit counters could not be cleared.', error });
-            // Stryker restore all
-            return { status: 'unreachable' as const, deleted: 0 };
-        })
-        .finally(() => closeRedisClient(redisClient));
 };

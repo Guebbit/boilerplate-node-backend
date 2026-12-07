@@ -59,7 +59,7 @@ nothing is shared between them.
 
 Then edit `clients/acme/.env` and set real values. The credentials and keys are **not** in this file
 (see [Secrets](#secrets)); delete their lines from your copy. Delete the `NODE_SEED_*` demo
-passwords too: production never seeds, and they would sit in the app's environment for nothing. Rather than a hand-copied list here —
+passwords too: they only feed a generated API client collection, and would sit in the app's environment for nothing. Rather than a hand-copied list here —
 which goes stale the moment a new setting is added — boot itself tells you what it needs: start the
 stack with the shipped placeholders still in place and it refuses, naming the first one it hit.
 

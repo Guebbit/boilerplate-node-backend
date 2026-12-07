@@ -6,7 +6,6 @@ import {
     FIXTURE_REGISTRY,
     DEVELOPMENT_DOUBLES_REGISTRY,
     LEVERS_REGISTRY,
-    PERSONA_IDS_REGISTRY,
     SCENARIO_REGISTRY,
     renderScenarioRegistries,
     staleScenarioRegistries,
@@ -134,18 +133,6 @@ describe('scenario registries', () => {
         expect(levers).not.toContain('billing');
     });
 
-    it('collects the account ids a module file declares, and spreads nothing when none does', async () => {
-        expect(await rendered(PERSONA_IDS_REGISTRY)).toContain(
-            'export const modulePersonaIds = {  };'
-        );
-
-        write('scenarios/shop.ts', 'export const personaIds = { warehouse: "x" };\n');
-        const text = await rendered(PERSONA_IDS_REGISTRY);
-
-        expect(text).toContain("import { personaIds as shop } from './shop';");
-        expect(text).toContain('export const modulePersonaIds = { ...shop };');
-    });
-
     it('drops an entry the moment its file is deleted, with no text to edit', async () => {
         rmSync(path.join(root, 'scenarios/products.ts'));
         rmSync(path.join(root, 'scenarios/shop.scenario.ts'));
@@ -167,7 +154,6 @@ describe('scenario registries', () => {
         await expect(staleScenarioRegistries(root, identity)).resolves.toEqual([
             FIXTURE_REGISTRY,
             SCENARIO_REGISTRY,
-            PERSONA_IDS_REGISTRY,
             DOUBLES_REGISTRY,
             DEVELOPMENT_DOUBLES_REGISTRY,
             LEVERS_REGISTRY
@@ -176,7 +162,6 @@ describe('scenario registries', () => {
         await expect(writeScenarioRegistries(root, identity)).resolves.toEqual([
             FIXTURE_REGISTRY,
             SCENARIO_REGISTRY,
-            PERSONA_IDS_REGISTRY,
             DOUBLES_REGISTRY,
             DEVELOPMENT_DOUBLES_REGISTRY,
             LEVERS_REGISTRY
