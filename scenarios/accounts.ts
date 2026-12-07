@@ -5,6 +5,7 @@
  * the collection must send them.
  */
 
+import { adminKeyConfig } from '@modules/admin-key/config';
 import { seedPasswords } from './config';
 import { personas } from './personas-schema';
 
@@ -30,3 +31,21 @@ export const seedCredentials: Record<'admin' | 'user', SeedLogin> = (() => {
         user: { email: personas.accounts.user.email, password: passwords.user }
     };
 })();
+
+/**
+ * What `GET /__test/scenario` and `--describe-to` publish: the scenario's name, its row ids and the
+ * admin key the harness signs in with. No account is seeded, so `accounts` stays empty.
+ *
+ * @param scenario - the scenario that was built, or `undefined` before the first build
+ * @param subjects - what each guarantee name points at, by name to id
+ * @returns the JSON body the paired frontend reads
+ */
+export const describeSeed = (
+    scenario: string | undefined,
+    subjects: Readonly<Record<string, string>>
+): Record<string, unknown> => ({
+    scenario,
+    accounts: {},
+    adminKey: adminKeyConfig().NODE_ADMIN_KEY,
+    subjects
+});

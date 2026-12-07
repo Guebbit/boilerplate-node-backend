@@ -36,15 +36,17 @@ off to `npm run` — see [Database scripts](#database-scripts). `compose` expand
 
 ## Runtime scripts
 
-| Script              | Job                                                                                                         | Read more                                                     |
-| ------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `dev`               | watch-mode local runtime, one process, from `src/main.ts` — expects the compose hostnames from `.env`       | [Runtime](../understand/runtime.md)                           |
-| `host`              | prefix wrapper: `npm run host -- dev` runs any script against `127.0.0.1` datastores                        | [Runtime](../understand/runtime.md)                           |
-| `start`             | start one process (`src/main.ts`) without watch mode; what the image runs                                   | [Runtime](../understand/runtime.md)                           |
-| `debug`             | start with Node inspector break-on-start                                                                    | [Runtime](../understand/runtime.md)                           |
-| `dev:docker`        | hot reload inside Docker/Podman                                                                             | [Docker & Podman](../build/docker-and-podman.md)              |
-| `dev:worker`        | the queue consumers (`src/worker.ts`) with watch mode; needs a broker, and the default `dev` setup has none | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
-| `dev:worker:docker` | the same, hot reloaded inside Docker/Podman: what the dev compose `worker` service runs                     | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| Script              | Job                                                                                                                | Read more                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `dev`               | watch-mode local runtime, one process, from `src/main.ts` — expects the compose hostnames from `.env`              | [Runtime](../understand/runtime.md)                           |
+| `e2e:worker`        | the queue consumers with `NODE_E2E_RUN=1`: a live run that has a broker starts it beside `e2e:serve` or `e2e:live` | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| `e2e:worker:heavy`  | the heavy-role consumers (image digest, data export), port 3011: a live run starts it beside `e2e:worker`          | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| `host`              | prefix wrapper: `npm run host -- dev` runs any script against `127.0.0.1` datastores                               | [Runtime](../understand/runtime.md)                           |
+| `start`             | start one process (`src/main.ts`) without watch mode; what the image runs                                          | [Runtime](../understand/runtime.md)                           |
+| `debug`             | start with Node inspector break-on-start                                                                           | [Runtime](../understand/runtime.md)                           |
+| `dev:docker`        | hot reload inside Docker/Podman                                                                                    | [Docker & Podman](../build/docker-and-podman.md)              |
+| `dev:worker`        | the queue consumers (`src/worker.ts`) with watch mode; needs a broker, and the default `dev` setup has none        | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| `dev:worker:docker` | the same, hot reloaded inside Docker/Podman: what the dev compose `worker` service runs                            | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
 
 ## Validation scripts
 
@@ -132,15 +134,17 @@ for exactly which is which.
 
 ## Docs scripts
 
-| Script              | Job                                                                                                         | Read more                                                     |
-| ------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `dev`               | watch-mode local runtime, one process, from `src/main.ts` — expects the compose hostnames from `.env`       | [Runtime](../understand/runtime.md)                           |
-| `host`              | prefix wrapper: `npm run host -- dev` runs any script against `127.0.0.1` datastores                        | [Runtime](../understand/runtime.md)                           |
-| `start`             | start one process (`src/main.ts`) without watch mode; what the image runs                                   | [Runtime](../understand/runtime.md)                           |
-| `debug`             | start with Node inspector break-on-start                                                                    | [Runtime](../understand/runtime.md)                           |
-| `dev:docker`        | hot reload inside Docker/Podman                                                                             | [Docker & Podman](../build/docker-and-podman.md)              |
-| `dev:worker`        | the queue consumers (`src/worker.ts`) with watch mode; needs a broker, and the default `dev` setup has none | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
-| `dev:worker:docker` | the same, hot reloaded inside Docker/Podman: what the dev compose `worker` service runs                     | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| Script              | Job                                                                                                                | Read more                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `dev`               | watch-mode local runtime, one process, from `src/main.ts` — expects the compose hostnames from `.env`              | [Runtime](../understand/runtime.md)                           |
+| `e2e:worker`        | the queue consumers with `NODE_E2E_RUN=1`: a live run that has a broker starts it beside `e2e:serve` or `e2e:live` | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| `e2e:worker:heavy`  | the heavy-role consumers (image digest, data export), port 3011: a live run starts it beside `e2e:worker`          | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| `host`              | prefix wrapper: `npm run host -- dev` runs any script against `127.0.0.1` datastores                               | [Runtime](../understand/runtime.md)                           |
+| `start`             | start one process (`src/main.ts`) without watch mode; what the image runs                                          | [Runtime](../understand/runtime.md)                           |
+| `debug`             | start with Node inspector break-on-start                                                                           | [Runtime](../understand/runtime.md)                           |
+| `dev:docker`        | hot reload inside Docker/Podman                                                                                    | [Docker & Podman](../build/docker-and-podman.md)              |
+| `dev:worker`        | the queue consumers (`src/worker.ts`) with watch mode; needs a broker, and the default `dev` setup has none        | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
+| `dev:worker:docker` | the same, hot reloaded inside Docker/Podman: what the dev compose `worker` service runs                            | [RabbitMQ](../understand/rabbitmq.md#two-processes-one-image) |
 
 The generated tables in `docs/` — the module graph, the role matrix, the dependency map, the
 rate-limit budgets, the audit actions, the jobs — have no script of their own: `regenerate` writes

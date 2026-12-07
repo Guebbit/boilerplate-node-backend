@@ -42,7 +42,7 @@ and the fallback is dropped in the first change after 1.0.
 ## The paired frontend
 
 `resolve-frontend` runs `git ls-remote <repository> HEAD` on `vars.SPEC_SIBLING_REPO`: the frontend's default
-branch. `spec-identity` checks out that sha. The frontend's `paired-backend`
+branch. `spec-identity` and `frontend-e2e` check out that one sha. The frontend's `paired-backend`
 action applies the same rule to the backend.
 
 ## A job that needs a module

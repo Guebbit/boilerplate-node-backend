@@ -25,6 +25,7 @@ withoutEnvironmentInThisFile([
     'NODE_SUPPORT_EMAIL',
     'NODE_ANALYTICS_PROVIDER',
     'NODE_MAIL_TRANSPORT',
+    'NODE_E2E_RUN',
     'NODE_LOG_PERSONAL_FIELDS',
     'NODE_ANTIBOT_PROVIDER',
     'NODE_ANTIBOT_ALTCHA_SECRET',
@@ -190,6 +191,17 @@ describe('the SMTP group', () => {
     });
 });
 
+/** A configured SMTP transport pointing at `host`, started as an e2e run. */
+const e2eSmtp = (host: string): void => {
+    configure();
+    setEnvironment({ NODE_E2E_RUN: '1' });
+    setEnvironment({ NODE_MAIL_TRANSPORT: 'smtp' });
+    setEnvironment({ NODE_SMTP_HOST: host });
+    setEnvironment({ NODE_SMTP_USER: 'x' });
+    setEnvironment({ NODE_SMTP_PASS: 'x' });
+    setEnvironment({ NODE_SMTP_SENDER: 'x@example.com' });
+};
+
 describe('the mail guards', () => {
     it('accepts an unset NODE_MAIL_TRANSPORT in production: smtp is what a deployment gets', () => {
         configure();
@@ -200,6 +212,44 @@ describe('the mail guards', () => {
         setEnvironment({ NODE_MAIL_TRANSPORT: undefined });
 
         expect(assertApp).not.toThrow();
+    });
+
+    describe('an e2e run (NODE_E2E_RUN=1)', () => {
+        it('refuses a real SMTP host', () => {
+            e2eSmtp('smtp.example.com');
+
+            expect(assertApp).toThrow(/NODE_SMTP_HOST=smtp\.example\.com is not a local mail sink/);
+        });
+
+        it('refuses smtp with no host at all', () => {
+            e2eSmtp('');
+            setEnvironment({ NODE_SMTP_HOST: undefined });
+
+            expect(assertApp).toThrow(/\(unset\)/);
+        });
+
+        it.each(['localhost', '127.0.0.1', '::1', 'mailpit'])(
+            'allows the local host %s',
+            (host) => {
+                e2eSmtp(host);
+
+                expect(assertApp).not.toThrow();
+            }
+        );
+
+        it.each(['log', 'outbox'])('allows %s whatever the SMTP host says', (name) => {
+            e2eSmtp('smtp.example.com');
+            setEnvironment({ NODE_MAIL_TRANSPORT: name });
+
+            expect(assertApp).not.toThrow();
+        });
+
+        it('leaves a real host alone when the run is not an e2e run', () => {
+            e2eSmtp('smtp.example.com');
+            setEnvironment({ NODE_E2E_RUN: undefined });
+
+            expect(assertApp).not.toThrow();
+        });
     });
 });
 

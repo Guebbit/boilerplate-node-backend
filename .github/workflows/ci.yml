@@ -29,6 +29,7 @@ name: CI
 #                     `publish-image` — where `vars.PUBLISH_IMAGE` is `true` (not the empty tier), pushes the
 #                     proven image to a registry as `<sha>` and the moving `latest`; skipped until
 #                     `vars.IMAGE_REGISTRY` is set
+#   - pair            frontend-e2e — the paired frontend's Cypress suite against this backend
 #   - supply chain    audit
 #   - adoption        scaffold-measure — the module templates still pass on a scratch copy
 #                     (outside the gate until its first green run — see its own comment)
@@ -658,8 +659,10 @@ jobs:
               run: npm run test:contract
 
     resolve-frontend:
-        # One `git ls-remote` per run, so every job that checks out the frontend gets the
-        # SAME frontend commit.
+        # One `git ls-remote` per run, so `spec-identity` and every `frontend-e2e` slice check out the
+        # SAME frontend commit. Slices start minutes apart (20 concurrent jobs on this plan); a
+        # frontend that moved in between would make slices compute different splits, and a spec would
+        # run twice or never — nothing in the runner can tell.
         #
         # Which commit: the head of the sibling repository's default branch. Each tier is its own repository
         # and `vars.SPEC_SIBLING_REPO` names its pair, so the tiers pair by repository, not by branch.
@@ -684,6 +687,94 @@ jobs:
                   # slice, so it fails here instead.
                   test -n "$sha" || { echo "::error::could not resolve the sibling's branch"; exit 1; }
                   echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
+    frontend-e2e:
+        # The paired frontend's own Cypress suite, against THIS change's backend. The frontend runs
+        # the same suite against this backend's default branch; only this job can say whether a backend PR
+        # breaks the app people actually use before it merges, rather than the morning after.
+        #
+        # Demo profile: the frontend's shard runner boots one `npm run demo` of this checkout per
+        # slice (in-memory Mongo, cache and queue off) — see the frontend's
+        # `scripts/e2e/run-shards.ts`. The frontend is checked out at the commit `resolve-frontend`
+        # pinned, its default branch: the version a merge here would meet.
+        #
+        # One job, the whole suite: the empty tier ships a handful of specs, so the frontend's shard
+        # runner (`scripts/e2e/run-shards.ts`) runs every shard of its balanced split on this one runner.
+        # A tier with more specs splits it into slices with `E2E_SLICE` (the frontend's
+        # boilerplate-vue-frontend/docs/build/live-e2e.md#ci-slices).
+        needs: [resolve-frontend]
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        permissions:
+            contents: read
+        env:
+            # Where the frontend lands, beside this checkout rather than inside its tree walks.
+            FRONTEND_PATH: .frontend
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            # Installs this backend's dependencies and a system `mongod` for the demo profile's
+            # in-memory database — the same preamble the test jobs use.
+            - name: Setup
+              uses: ./.github/actions/setup
+              with:
+                  setup-mongod: 'true'
+
+            - name: Checkout paired frontend
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  # Override with a repository variable when the pair lives elsewhere.
+                  repository: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-vue-frontend' }}
+                  path: ${{ env.FRONTEND_PATH }}
+                  ref: ${{ needs.resolve-frontend.outputs.sha }}
+                  # Only needed when the sibling is private; falls back to this repo's token.
+                  token: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Cache Cypress binary
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: ~/.cache/Cypress
+                  key: cypress-${{ runner.os }}-${{ hashFiles('.frontend/package-lock.json') }}
+                  restore-keys: |
+                      cypress-${{ runner.os }}-
+
+            - name: Install frontend dependencies
+              working-directory: ${{ env.FRONTEND_PATH }}
+              run: npm ci
+
+            # BACKEND_PATH: this checkout, absolute — the frontend resolves it from its own cwd.
+            # BACKEND_DEMO_COMMAND: how its shard runner boots each demo backend; `{backend}` is
+            # replaced with BACKEND_PATH. Same value the frontend's own CI uses.
+            - name: Run the frontend e2e suite against this backend
+              working-directory: ${{ env.FRONTEND_PATH }}
+              env:
+                  BACKEND_PATH: ${{ github.workspace }}
+                  BACKEND_DEMO_COMMAND: npm --prefix {backend} run demo
+              run: npm run test:e2e
+
+            - name: Upload failing-shard logs
+              # `cancelled()` too: the 45-minute budget cancels the job, and a plain `failure()`
+              # skips the upload on exactly the run that most needs the logs.
+              if: failure() || cancelled()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: frontend-e2e-shard-logs
+                  path: .frontend/reports/e2e/
+                  retention-days: 14
+                  if-no-files-found: ignore
+
+            - name: Upload Cypress screenshots
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: frontend-e2e-screenshots
+                  path: .frontend/tests/e2e/screenshots
+                  retention-days: 14
+                  if-no-files-found: ignore
 
     container-gate:
         # Proves the CONTAINER LANE, not just the code: builds the `dev` stage of `docker/Dockerfile`
@@ -1093,6 +1184,7 @@ jobs:
             - kube-linter
             - resolve-frontend
             - detect-modules
+            - frontend-e2e
             # `boot`, `backup-drill`, `deploy-drill`, `publish-image`, `audit` and (until its first
             # green run) `scaffold-measure` are deliberately excluded — see their own comments above.
         runs-on: ubuntu-latest

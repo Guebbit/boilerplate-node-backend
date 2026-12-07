@@ -1425,6 +1425,31 @@ export default defineConfig(
                         },
 
                         /**
+                         * `scenarios/apply.ts` (the CLI), `scenarios/run-server.ts` (the
+                         * demo-profile server) and `scenarios/run-live.ts` (the live e2e server)
+                         * are the files under `scenarios/` that are not data: they boot the real app
+                         * (`scenarios/run-server.ts`, `scenarios/run-live.ts`) and read the module registry
+                         * (`scenarios/apply.ts`) the way only the
+                         * composition root and the registry's own file-layer categories otherwise
+                         * may. Scoped to exactly these paths so the data files above stay unable
+                         * to reach either.
+                         */
+                        {
+                            from: {
+                                element: {
+                                    type: 'scenarios',
+                                    fileInternalPath: ['apply.ts', 'run-server.ts', 'run-live.ts']
+                                }
+                            },
+                            allow: {
+                                to: [
+                                    { element: { type: 'app' } },
+                                    { file: { categories: ['composition-root', 'registry'] } }
+                                ]
+                            }
+                        },
+
+                        /**
                          * A module reaches its own files freely — a service imports its repository,
                          * a controller imports its service — so "the same module" is compared by
                          * the captured name rather than listed per domain.
@@ -1613,7 +1638,7 @@ export default defineConfig(
      * catch here.
      */
     {
-        files: ['scripts/**/*.ts'],
+        files: ['scripts/**/*.ts', 'scenarios/run-server.ts', 'scenarios/tools/**/*.ts'],
         ignores: ['scripts/eslint/**/*.ts'],
         languageOptions: {
             globals: {

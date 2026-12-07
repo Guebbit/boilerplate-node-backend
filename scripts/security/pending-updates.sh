@@ -115,6 +115,21 @@ check hadolint "$(pin_in .github/workflows/ci.yml '^ +HADOLINT_VERSION: (.+)$')"
 read -r kube_linter_latest kube_linter_date < <(latest_release stackrox/kube-linter)
 check kube-linter "$(pin_in .github/workflows/ci.yml '^ +KUBE_LINTER_VERSION: (.+)$')" "$kube_linter_latest" .github/workflows/ci.yml "$kube_linter_date"
 
+# ---- the frontend's `cypress/included` image (a workflow `container:`, which Dependabot does not read) ----
+
+read -r cypress_latest cypress_date < <(latest_release cypress-io/cypress)
+for file in lighthouse.yml visual.yml; do
+    # The raw media type returns the file itself instead of base64 JSON. Every pin in the file is checked.
+    # https://docs.github.com/en/rest/repos/contents#get-repository-content
+    pins="$(GH_TOKEN="$frontend_token" gh api -H 'Accept: application/vnd.github.raw+json' \
+        "repos/$frontend_repo/contents/.github/workflows/$file" \
+        | sed -n -E 's#^ +image: cypress/included:([0-9][^@ ]*).*#\1#p' | sort -uV)"
+    [ -n "$pins" ] || { echo "pending-updates: no cypress/included pin in $frontend_repo $file" >&2; exit 1; }
+    while read -r pin; do
+        check "cypress/included (frontend)" "$pin" "$cypress_latest" ".github/workflows/$file" "$cypress_date"
+    done <<< "$pins"
+done
+
 # ---- the open Dependabot pull requests of both repositories ----
 
 # One bullet per PR; the title is Dependabot's, so it goes in as text, never as a command.

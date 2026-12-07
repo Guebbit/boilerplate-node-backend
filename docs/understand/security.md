@@ -62,7 +62,7 @@ One primitive, `pseudonymise(purpose, value)` (`src/infrastructure/security/pseu
 ## The rate-limit budgets
 
 **The global limiter is sized for browsing.** A single-page app spends 5–15 requests rendering one
-page, and a full pass of a browser suite over the app issued ~150, peaking at 52 in a minute
+page, and a full pass of the frontend's live e2e suite issues ~150, peaking at 52 in a minute
 (measured, not estimated). The default is therefore 100 requests per **minute** — the conventional
 shape for a public API.
 

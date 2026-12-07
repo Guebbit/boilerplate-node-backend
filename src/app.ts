@@ -66,7 +66,7 @@ export interface AppInstance {
      */
     boot: () => Promise<void>;
     /**
-     * {@link AppInstance.boot}, then listen.
+     * {@link AppInstance.boot}, the extension's `afterBoot` step if it has one, then listen.
      * Idempotent — a second call while the server is already listening resolves with the running
      * instance rather than binding twice.
      */
@@ -76,6 +76,26 @@ export interface AppInstance {
      * handler and a test's `afterAll`) share one shutdown rather than racing two.
      */
     stop: () => Promise<void>;
+}
+
+/**
+ * What a process may bolt on without the application knowing why: extra routes, and a step between
+ * boot and listening. The demo profile's control surface is the only user (the demo server
+ * passes it); production passes none, so nothing here is reachable in a deployment.
+ */
+export interface AppExtension {
+    /**
+     * Mount extra routes. Called before the routes' own 404 catch-all, which would swallow
+     * anything mounted after it.
+     *
+     * @param app - the application being built
+     */
+    install?: (app: Express) => void;
+    /**
+     * A step that runs after {@link AppInstance.boot} and before the socket opens — the demo's
+     * first scenario build, so a readiness probe never sees an unfurnished app.
+     */
+    afterBoot?: () => Promise<void>;
 }
 
 /** What {@link createApp} takes. */
@@ -89,6 +109,8 @@ export interface AppOptions {
      * this file — the seed runner does that with `installEnvironment` itself.
      */
     env?: EnvironmentOverrides;
+    /** Extra routes and a post-boot step. Absent for every profile but the demo one. */
+    extension?: AppExtension;
 }
 
 /** The shared boot, with the web process's short wait for a reachable Mongo server. */
@@ -119,30 +141,40 @@ export const createApp = (options: AppOptions = {}): AppInstance => {
     const start = (): Promise<Server> => {
         if (activeServer?.listening) return Promise.resolve(activeServer);
 
-        return boot().then(() => {
-            const { NODE_PORT: port, NODE_HOST: host } = serverConfig();
-            /**
-             * Unset by default, which binds every interface — the shape every profile but
-             * the demo one wants. the demo server sets it to loopback: the demo profile's
-             * tokens are signed with a public, hard-coded secret, so binding every interface
-             * would let anyone on the LAN mint one.
-             */
-            // Stryker disable next-line all
-            logger.info('------------- SERVER START -------------');
-            return listenOn(app, port, host).then((server) => {
+        return (
+            boot()
                 /**
-                 * Before the first request can arrive, because they bound how long one may
-                 * take to send. See `app/security.ts`.
+                 * The extension's own step — for the demo, only ever the initial build:
+                 * `POST /__test/restore` replays it from memory afterwards. Before `listen`, so the
+                 * paired frontend's readiness probe (`GET /`, which only resolves once listening)
+                 * never observes an app that is connected but has not seeded its scenario yet.
                  */
-                applyServerTimeouts(server);
-                // Stryker disable next-line all
-                logger.info(`Server listening on port ${String(port)}`);
-                activeServer = server;
-                // `GET /readyz` starts answering 200 only from here — see `readiness.ts`.
-                markServerListening();
-                return server;
-            });
-        });
+                .then(() => options.extension?.afterBoot?.())
+                .then(() => {
+                    const { NODE_PORT: port, NODE_HOST: host } = serverConfig();
+                    /**
+                     * Unset by default, which binds every interface — the shape every profile but
+                     * the demo one wants. the demo server sets it to loopback: the demo profile's
+                     * tokens are signed with a public, hard-coded secret, so binding every interface
+                     * would let anyone on the LAN mint one.
+                     */
+                    // Stryker disable next-line all
+                    logger.info('------------- SERVER START -------------');
+                    return listenOn(app, port, host).then((server) => {
+                        /**
+                         * Before the first request can arrive, because they bound how long one may
+                         * take to send. See `app/security.ts`.
+                         */
+                        applyServerTimeouts(server);
+                        // Stryker disable next-line all
+                        logger.info(`Server listening on port ${String(port)}`);
+                        activeServer = server;
+                        // `GET /readyz` starts answering 200 only from here — see `readiness.ts`.
+                        markServerListening();
+                        return server;
+                    });
+                })
+        );
     };
 
     const stop = createStop(
@@ -199,6 +231,11 @@ export const createApp = (options: AppOptions = {}): AppInstance => {
     installRequestParsing(app);
     installRequestContext(app);
     installTelemetry(app);
+    /**
+     * The extension's routes (the demo's /__test/*), when a process passed one. Before
+     * installRoutes, whose 404 catch-all would swallow anything mounted after it.
+     */
+    options.extension?.install?.(app);
     installRoutes(app);
     installErrorHandling(app);
 

@@ -51,8 +51,8 @@ services:
             # The `limits` instance: rate-limit counters and single-use claims, never evicted.
             NODE_RATE_LIMIT_REDIS_URL: 'redis://limits:6379'
             NODE_RABBITMQ_URL: 'amqp://guest:guest@queue:5672'
-            # The per-IP rate limit, sized for one person browsing. A load run from a single address
-            # exceeds it, at which point the API answers
+            # The per-IP rate limit, sized for one person browsing. A live E2E run drives the whole
+            # frontend suite from a single address and exceeds it, at which point the API answers
             # 429. Declared here so a run can raise it from the shell — `NODE_RATE_LIMIT_MAX=1000
             # npm run compose:restart` — instead of editing `.env`. The default matches `.env`, so
             # an ordinary `up` is unchanged. Never raise it in a deployed environment.
@@ -570,14 +570,15 @@ services:
         restart: unless-stopped
         ports:
             # 3090 sits in this repo's 3000-3099 block. It used to be 4173, which the paired
-            # frontend also claimed.
+            # frontend also claimed — for its own docs AND for its e2e vite server.
             - '127.0.0.1:${DOCS_PORT:-3090}:80'
 
     # mailpit: a local SMTP sink with a web inbox. Somewhere for the app's mail to be delivered TO
-    # while you develop, so what it sends is readable and nothing leaves the machine.
+    # during a live e2e run, so reset links and 2FA codes are readable and nothing leaves the machine.
     #
     # Receives only. Point the app at it with NODE_SMTP_HOST=127.0.0.1 (host) or `mailpit` (the
-    # `app` container) and port 1025, with NODE_SMTP_REQUIRE_TLS=false (it speaks plain SMTP).
+    # `app` container) and port 1025, with NODE_SMTP_REQUIRE_TLS=false (it speaks plain SMTP); the
+    # e2e mail guard allows exactly those hosts.
     #
     # Profile-gated, so a plain `up` is unchanged: `--profile integrations` starts it.
     # https://mailpit.axllent.org/docs/configuration/runtime-options/

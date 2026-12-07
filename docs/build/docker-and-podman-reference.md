@@ -64,9 +64,9 @@ first two. This one is started on its own:
 npm run compose -- --profile integrations up -d
 ```
 
-| Container | Image             | Port(s)                                                  | Role                                                                                          | Read next                                                      |
-| --------- | ----------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `mailpit` | `axllent/mailpit` | `MAILPIT_SMTP_PORT` (`1025`), `MAILPIT_UI_PORT` (`8025`) | Local SMTP sink with a web inbox, for local development. Loopback only, in-memory, no volume. | [Email](../understand/email-and-rendering.md#a-readable-inbox) |
+| Container | Image             | Port(s)                                                  | Role                                                                                      | Read next                                                          |
+| --------- | ----------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `mailpit` | `axllent/mailpit` | `MAILPIT_SMTP_PORT` (`1025`), `MAILPIT_UI_PORT` (`8025`) | Local SMTP sink with a web inbox, for live e2e runs. Loopback only, in-memory, no volume. | [E-mail guard](../understand/email-and-rendering.md#the-e2e-guard) |
 
 Nothing under `src/` imports it, names it, or fails when it is absent: it receives, and that is
 all. It is development furniture, which is why it is gated rather than always-on.

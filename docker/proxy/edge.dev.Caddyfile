@@ -5,9 +5,9 @@
 # Production has the same split in `media.Caddyfile` and `media.nginx.conf`, on the operator's own proxy.
 #
 # Every environment placeholder below carries its compose value as the default, so the `edge` service
-# changes nothing. Setting them runs this same file on the host's loopback, in front of a backend
-# that is not in the compose network. Caddy does not nest defaults, so the app's host and port are
-# two placeholders.
+# changes nothing. `docker/e2e-media-rig.sh` sets them to run this same file on the host's loopback,
+# in front of a backend that is not in the compose network. Caddy does not nest defaults, so the app's
+# host and port are two placeholders.
 # https://caddyserver.com/docs/caddyfile/concepts#environment-variables
 {
 	# Plain HTTP on a loopback port: no ACME, no :80 redirect listener, no admin API.

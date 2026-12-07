@@ -1,0 +1,283 @@
+/**
+ * `scenarios/apply.ts`'s own gates: the refusal outside development/test, the non-empty-database
+ * refusal, and `--reset`.
+ *
+ * Async:    spawned ASYNCHRONOUSLY, which is load-bearing. `spawnSync` blocks jest's event loop, and
+ *           jest drains the shared `mongod`'s stdout. A seed boots the app and builds every model's
+ *           indexes, filling that pipe in seconds; `mongod` then blocks mid-log-line holding its
+ *           logging latch, stops accepting, and the child waits on answers that never come.
+ * Process:  a real process, not an import. `tests/unit/scenarios/scenario-images.test.ts` warns that
+ *           importing this file SEEDS ON IMPORT against whatever `process.argv` and `process.env`
+ *           are then, which this suite must control per case and cannot inside a shared jest
+ *           worker. It is also what `npm run scenario:apply` is, so the real CLI entry point runs.
+ *
+ * @see docs/reference/tests.md#the-suites
+ */
+
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import mongoose from 'mongoose';
+import { REPO_ROOT } from '@tests/paths';
+import { JEST_DRIVER_OPTIONS } from '@tests/database';
+
+/** The tsx binary the apply script is run with. */
+const TSX_BIN = path.join(REPO_ROOT, 'node_modules', '.bin', 'tsx');
+
+/** Module load, Mongo connect and a `furnished` seed, for real — measured under 3s locally. */
+const APPLY_TIMEOUT_MS = 30_000;
+
+/** How many notes `furnished` seeds: exactly its fixtures, never a leftover duplicate. */
+const SEEDED_NOTE_COUNT = 4;
+
+/**
+ * Runs `scenarios/apply.ts` for real, against `dbUri` — a database on the same Mongo server every
+ * other integration test shares (`NODE_TEST_MONGO_URI`), so no extra server is started for this.
+ */
+const runApply = (
+    args: string[],
+    dbUri: string,
+    nodeEnv = 'test',
+    extraEnv: Record<string, string> = {}
+): Promise<ApplyResult> =>
+    new Promise((resolve, reject) => {
+        const child = execFile(
+            TSX_BIN,
+            ['scenarios/apply.ts', ...args],
+            {
+                cwd: REPO_ROOT,
+                encoding: 'utf8',
+                env: {
+                    ...process.env,
+                    NODE_ENV: nodeEnv,
+                    NODE_DB_URI: dbUri,
+                    ...extraEnv
+                }
+            },
+            /**
+             * The callback's own error is ignored: a non-zero exit is a case under test here, and
+             * `close` below carries the status the assertions actually read.
+             */
+            () => undefined
+        );
+
+        let stdout = '';
+        let stderr = '';
+        child.stdout?.on('data', (chunk: string) => (stdout += chunk));
+        child.stderr?.on('data', (chunk: string) => (stderr += chunk));
+        child.on('error', reject);
+        child.on('close', (status) => {
+            resolve({ status, stdout, stderr });
+        });
+    });
+
+/** What {@link runApply} resolves to: the child's exit status and everything it printed. */
+interface ApplyResult {
+    /** Exit code, or `null` when the process was killed by a signal instead of exiting. */
+    status: number | null;
+    /** Everything the run wrote to stdout. */
+    stdout: string;
+    /** Everything the run wrote to stderr. */
+    stderr: string;
+}
+
+/**
+ * A fresh, never-before-used database on the shared test Mongo server.
+ *
+ * Through `URL`, not string concatenation: the shared server is a replica set, so its
+ * uri carries a `?replicaSet=` query string, and appending a db name onto the end of that
+ * (rather than into the path, before it) silently folds into the query value instead of
+ * naming a database — replaced by garbage, not by anything spec-walk or a type could catch.
+ */
+const freshDbUri = (): string => {
+    const uri = new URL(process.env.NODE_TEST_MONGO_URI ?? '');
+    uri.pathname = `/apply-${randomUUID().slice(0, 8)}`;
+    return uri.href;
+};
+
+describe('scenarios/apply.ts', () => {
+    // An empty value stands for "unset": the key is present but blank, so no environment name is given.
+    it.each(['production', 'staging', ''])(
+        'refuses to run with NODE_ENV=%p, and never opens the database',
+        async (nodeEnv) => {
+            const dbUri = freshDbUri();
+
+            const result = await runApply(['furnished'], dbUri, nodeEnv);
+
+            expect(result.status).toBe(1);
+            expect(result.stdout + result.stderr).toContain('not development or test');
+
+            // The gate returns before `bootAppInProcess()` ever connects — nothing to drop.
+            const connection = await mongoose
+                .createConnection(dbUri, JEST_DRIVER_OPTIONS)
+                .asPromise();
+            await expect(connection.db?.listCollections().toArray()).resolves.toEqual([]);
+            await connection.close();
+        },
+        APPLY_TIMEOUT_MS
+    );
+
+    it(
+        'seeds an empty database, then reseeds after --reset',
+        async () => {
+            const dbUri = freshDbUri();
+            const connection = await mongoose
+                .createConnection(dbUri, JEST_DRIVER_OPTIONS)
+                .asPromise();
+            const noteCount = () => connection.collection('notes').countDocuments();
+
+            const first = await runApply(['furnished'], dbUri);
+            expect(first.status).toBe(0);
+            await expect(noteCount()).resolves.toBe(SEEDED_NOTE_COUNT);
+
+            // --reset empties it first, so the rebuild lands on the same count, not double it.
+            const reset = await runApply(['--reset', 'furnished'], dbUri);
+            expect(reset.status).toBe(0);
+            expect(reset.stdout + reset.stderr).toContain('Database emptied');
+            await expect(noteCount()).resolves.toBe(SEEDED_NOTE_COUNT);
+
+            await connection.close();
+        },
+        APPLY_TIMEOUT_MS * 3
+    );
+
+    it(
+        'skips a database that holds one stray document, and leaves that document untouched',
+        async () => {
+            const dbUri = freshDbUri();
+            const connection = await mongoose
+                .createConnection(dbUri, JEST_DRIVER_OPTIONS)
+                .asPromise();
+            // A row in a collection a model owns: the emptiness check walks the registered models.
+            const stray = { title: 'stray', createdBy: 'a hand, not a scenario' };
+            await connection.collection('notes').insertOne({ ...stray });
+
+            const result = await runApply(['furnished'], dbUri);
+
+            // Skip and log, never throw and never wipe: a container boot must still start.
+            expect(result.status).toBe(0);
+            expect(result.stdout + result.stderr).toContain('already holds data');
+            await expect(connection.collection('notes').find({}).toArray()).resolves.toEqual([
+                expect.objectContaining(stray)
+            ]);
+
+            await connection.close();
+        },
+        APPLY_TIMEOUT_MS
+    );
+
+    it(
+        'leaves `done` behind after a seed, and skips on it even when the data was since emptied',
+        async () => {
+            const dbUri = freshDbUri();
+            const connection = await mongoose
+                .createConnection(dbUri, JEST_DRIVER_OPTIONS)
+                .asPromise();
+
+            const seeded = await runApply(['furnished'], dbUri);
+            expect(seeded.status).toBe(0);
+            await expect(
+                connection.collection('seed_marker').findOne({ _id: 'seed' as never })
+            ).resolves.toMatchObject({ state: 'done' });
+
+            // Every collection but the marker: otherwise a leftover row would
+            // make the skip a plain "not empty" and the `done` check would go unproven.
+            const collections = await connection.db?.listCollections().toArray();
+            await Promise.all(
+                (collections ?? [])
+                    .filter(({ name }) => name !== 'seed_marker')
+                    .map(({ name }) => connection.collection(name).deleteMany({}))
+            );
+            const again = await runApply(['furnished'], dbUri);
+            expect(again.stdout + again.stderr).toContain('already holds data');
+            await expect(connection.collection('notes').countDocuments()).resolves.toBe(0);
+
+            await connection.close();
+        },
+        APPLY_TIMEOUT_MS * 2
+    );
+
+    it(
+        'seeds a database holding only cron `leases` rows',
+        async () => {
+            const dbUri = freshDbUri();
+            const connection = await mongoose
+                .createConnection(dbUri, JEST_DRIVER_OPTIONS)
+                .asPromise();
+            await connection.collection('leases').insertOne({ name: 'sweep:outbox' });
+
+            const result = await runApply(['furnished'], dbUri);
+
+            expect(result.status).toBe(0);
+            await expect(connection.collection('notes').countDocuments()).resolves.toBe(
+                SEEDED_NOTE_COUNT
+            );
+
+            await connection.close();
+        },
+        APPLY_TIMEOUT_MS
+    );
+
+    it(
+        'rebuilds from scratch when the note says `running`: the stray row is gone, `done` is back',
+        async () => {
+            const dbUri = freshDbUri();
+            const connection = await mongoose
+                .createConnection(dbUri, JEST_DRIVER_OPTIONS)
+                .asPromise();
+            await connection
+                .collection('seed_marker')
+                .insertOne({ _id: 'seed' as never, state: 'running' });
+            await connection.collection('notes').insertOne({ title: 'half-a-seed' });
+
+            const result = await runApply(['furnished'], dbUri);
+
+            expect(result.status).toBe(0);
+            expect(result.stdout + result.stderr).toContain('died before it finished');
+            await expect(connection.collection('notes').countDocuments()).resolves.toBe(
+                SEEDED_NOTE_COUNT
+            );
+            await expect(
+                connection.collection('notes').countDocuments({ title: 'half-a-seed' })
+            ).resolves.toBe(0);
+            await expect(
+                connection.collection('seed_marker').findOne({ _id: 'seed' as never })
+            ).resolves.toMatchObject({ state: 'done' });
+
+            await connection.close();
+        },
+        APPLY_TIMEOUT_MS
+    );
+
+    it(
+        'writes --describe-to into a directory that does not exist yet, with the admin key in it',
+        async () => {
+            const scratch = await mkdtemp(path.join(os.tmpdir(), 'apply-describe-'));
+            const describeTo = path.join(scratch, 'reports', 'e2e', 'scenario.json');
+
+            const adminKey = 'a'.repeat(64);
+
+            const result = await runApply(
+                [`--describe-to=${describeTo}`, 'furnished'],
+                freshDbUri(),
+                'test',
+                { NODE_ADMIN_KEY: adminKey }
+            );
+
+            expect(result.status).toBe(0);
+            const described = JSON.parse(await readFile(describeTo, 'utf8')) as {
+                scenario: string;
+                accounts: Record<string, unknown>;
+                adminKey: string;
+            };
+            expect(described.scenario).toBe('furnished');
+            expect(described.accounts).toEqual({});
+            expect(described.adminKey).toBe(adminKey);
+
+            await rm(scratch, { recursive: true });
+        },
+        APPLY_TIMEOUT_MS
+    );
+});

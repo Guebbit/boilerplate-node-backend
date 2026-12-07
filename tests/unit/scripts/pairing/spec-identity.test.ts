@@ -122,12 +122,15 @@ describe('SHARED_FILES', () => {
         expect(backendPaths).toContain('shared/authorization-keys.generated.yaml');
         expect(backendPaths).toContain('shared/rules/frontend-links.yaml');
         expect(backendPaths).toContain('shared/rules/cookies.yaml');
+        expect(backendPaths).toContain('scenarios/support/tls/webhook-sink-ca.pem');
+        expect(backendPaths).toContain('scenarios/support/tls/webhook-sink-cert.pem');
+        expect(backendPaths).toContain('scenarios/support/tls/webhook-sink-key.pem');
         /**
-         * And nothing else. Five files, all produced here, which is what makes a fork answerable
+         * And nothing else. Eight files, all produced here, which is what makes a fork answerable
          * at all. (The demo dataset left the list with the frontend's MSW mocks: the demo profile
          * seeds from this repo's own fixtures, so there is no second copy left to compare.)
          */
-        expect(backendPaths.size).toBe(5);
+        expect(backendPaths.size).toBe(8);
     });
 
     it('excludes anything either repo regenerates from a file already in the list', () => {
