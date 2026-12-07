@@ -58,12 +58,10 @@ export const RUNTIME_GROUPS: DependencyGroup[] = [
     {
         name: 'Persistence',
         purpose:
-            'driver + ODM for MongoDB. `mongodb` itself is imported only as a type, to pin the ' +
-            'driver version `mongoose` hands back from `.connection.db` where the demo profile ' +
-            'snapshots and restores raw documents. `mongodb-connection-string-url` is the ' +
+            'ODM for MongoDB (`mongoose` brings the driver). `mongodb-connection-string-url` is the ' +
             'parser the driver itself uses, here to merge a password into a Mongo URI',
         readMore: '[MongoDB & Mongoose](../understand/mongodb-mongoose.md)',
-        match: ['mongodb', 'mongodb-connection-string-url', 'mongoose']
+        match: ['mongodb-connection-string-url', 'mongoose']
     },
     {
         name: 'Cache and messaging',
@@ -135,12 +133,7 @@ export const DEV_GROUPS: DependencyGroup[] = [
             '@swc/core',
             '@swc/jest',
             'supertest',
-            'mongodb-memory-server',
-            /**
-             * The demo profile's `Date`-only clock; jest's own
-             * fake timers depend on the same package.
-             */
-            '@sinonjs/fake-timers'
+            'mongodb-memory-server'
         ]
     },
     {

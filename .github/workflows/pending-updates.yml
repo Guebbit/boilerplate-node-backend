@@ -2,8 +2,7 @@ name: Pending updates (weekly)
 
 # Keeps ONE issue, labelled `pending-updates`, current: the open Dependabot pull requests of this
 # repository and the paired frontend, plus the version-pinned binaries that have a newer upstream
-# release (restic, supercronic, mongo-tools, kind, kubectl, Envoy Gateway, hadolint, kube-linter, the frontend's
-# `cypress/included`). Dependabot cannot see those binaries. The issue lands in GitHub notifications,
+# release (restic, supercronic, mongo-tools, kind, kubectl, Envoy Gateway, hadolint, kube-linter). Dependabot cannot see those binaries. The issue lands in GitHub notifications,
 # not in mail, and is never closed: a quiet week rewrites it to "Nothing pending".
 #
 # `scripts/security/pending-updates.sh` does the work with `gh` alone. No `npm ci` in this job: it holds

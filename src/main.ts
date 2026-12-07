@@ -1,6 +1,6 @@
 /**
  * @module
- * The default process entry: one process, one app. What `npm start`, `npm run dev`, `e2e:serve`,
+ * The default process entry: one process, one app. What `npm start`, `npm run dev`,
  * `debug`, `dev:docker` and the production image's CMD run.
  *
  * Why this order: OTel starts BEFORE `serve` loads express, http and the models (it patches them as

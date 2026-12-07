@@ -87,24 +87,7 @@ export const SHARED_FILES: readonly SharedFile[] = [
      * page's table, the names its code reads) from this file plus its own, and fails its build when
      * a row here has no place in its display order.
      */
-    { backend: 'shared/rules/cookies.yaml', frontend: 'contracts/cookies.yaml' },
-    /**
-     * The demo webhook sink's TLS pair. The backend trusts the CA (the development doubles), the
-     * frontend's Cypress sink serves the leaf and its key: a fork between them fails every demo
-     * delivery at the handshake, and nothing in either suite would say why.
-     */
-    {
-        backend: 'scenarios/support/tls/webhook-sink-ca.pem',
-        frontend: 'scripts/e2e/tls/webhook-sink-ca.pem'
-    },
-    {
-        backend: 'scenarios/support/tls/webhook-sink-cert.pem',
-        frontend: 'scripts/e2e/tls/webhook-sink-cert.pem'
-    },
-    {
-        backend: 'scenarios/support/tls/webhook-sink-key.pem',
-        frontend: 'scripts/e2e/tls/webhook-sink-key.pem'
-    }
+    { backend: 'shared/rules/cookies.yaml', frontend: 'contracts/cookies.yaml' }
     /**
      * `src/types/asyncapi.generated.ts` is deliberately absent: an OUTPUT whose every input is
      * already compared, and the two are not meant to match — this repo's carries the queue

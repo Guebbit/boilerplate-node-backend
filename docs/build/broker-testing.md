@@ -23,7 +23,7 @@ case in the broker suite (`tests/broker/`) is one only a broker can answer:
 | prefetch                               | a consumer holds at most `prefetch` unacknowledged jobs                                                                                   |
 | reconnect                              | a connection closed from the broker's side is recovered and the consumer is re-bound                                                      |
 
-Left out as redundant: the delivery path of a module that publishes through the broker (the live e2e), and publish-confirm refusal and timeout — a
+Left out as redundant: the delivery path of a module that publishes through the broker, and publish-confirm refusal and timeout — a
 broker cannot be made to refuse on demand without testing RabbitMQ itself, and the unit tests cover
 our branch.
 

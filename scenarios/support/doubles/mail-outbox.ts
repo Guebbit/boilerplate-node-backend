@@ -1,7 +1,7 @@
 /**
  * @module
  * The `outbox` mail transport — a test double, never shipped. It keeps every email in memory
- * instead of sending it, where the demo's `GET /__test/emails` and a test can read it back: a
+ * instead of sending it, where a test can read it back: a
  * password-reset spec is the token in the email, or it is nothing.
  *
  * It renders nothing — the suite asserts on the template NAME and the data, never on the HTML —

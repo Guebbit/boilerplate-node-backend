@@ -16,12 +16,6 @@ import { choice, csv, email, flag, int, secret, text } from '@infrastructure/con
 import type { Environment } from '@infrastructure/config/store';
 import { sharedDefaults } from '@infrastructure/config/defaults.generated';
 
-/**
- * SMTP hosts a live e2e run may dial: this machine, or the compose `mailpit` service.
- * Anything else is a real mail server.
- */
-const E2E_LOCAL_SMTP_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '::1', 'mailpit'];
-
 /** The mailer's companions to `NODE_SMTP_HOST` — what a transport cannot authenticate without. */
 const SMTP_COMPANIONS = ['NODE_SMTP_USER', 'NODE_SMTP_PASS', 'NODE_SMTP_SENDER'] as const;
 
@@ -47,22 +41,14 @@ export const mailConfig = defineConfig({
          * customer mail points at it, and the site shows it. Lives here because the mailer reads it
          * and infrastructure may not import a module.
          */
-        NODE_SUPPORT_EMAIL: email({ required: { minLength: 1 } }),
-        NODE_E2E_RUN: flag({ default: false })
+        NODE_SUPPORT_EMAIL: email({ required: { minLength: 1 } })
     },
     check: (config) => [
         /**
          * Selecting an SMTP host without its credentials builds a transport that only fails when
          * the first user asks for a reset link.
          */
-        ...(config.NODE_SMTP_HOST ? SMTP_COMPANIONS.filter((key) => !config[key]) : []),
-        ...(config.NODE_E2E_RUN &&
-        config.NODE_MAIL_TRANSPORT === 'smtp' &&
-        !E2E_LOCAL_SMTP_HOSTS.includes(config.NODE_SMTP_HOST ?? '')
-            ? [
-                  `NODE_SMTP_HOST=${config.NODE_SMTP_HOST ?? '(unset)'} is not a local mail sink; an e2e run allows only ${E2E_LOCAL_SMTP_HOSTS.join(', ')} (or NODE_MAIL_TRANSPORT=log)`
-              ]
-            : [])
+        ...(config.NODE_SMTP_HOST ? SMTP_COMPANIONS.filter((key) => !config[key]) : [])
     ]
 });
 

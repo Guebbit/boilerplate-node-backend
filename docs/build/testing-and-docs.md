@@ -22,7 +22,6 @@ flowchart TB
     ContractRequest["Contract — Request Data\nzod-derived generation\nvs openapi.yaml"]
     Fuzz["Fuzzing\nspec walk + fast-check\nendpoints nobody tested"]
     Mutation["Mutation\nStryker\nchecks the checkers"]
-    LiveFE["Frontend's Live E2E\n(paired repo)"]
 
     Unit --> Integration
     Property -.same layer as.-> Unit
@@ -31,16 +30,13 @@ flowchart TB
     Integration --> ContractRequest
     ContractResponse --> Fuzz
     Mutation -.mutates.-> Unit
-    ContractResponse -.target of.-> LiveFE
 
     classDef fast fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef http fill:#ddd6fe,stroke:#7c3aed,color:#111827;
     classDef meta fill:#dcfce7,stroke:#16a34a,color:#111827;
-    classDef ext fill:#fef3c7,stroke:#d97706,color:#111827;
     class Unit,Property fast;
     class Integration,Concurrency,ContractResponse,ContractRequest,Fuzz http;
     class Mutation meta;
-    class LiveFE ext;
 ```
 
 | Layer                     | Question it answers                                                                                 | Tool(s)                              | Command                              | Detail page                                                 |
@@ -135,15 +131,10 @@ flowchart TB
 | A test that asserts what the code does, not what the spec says        | [AI Auditing](./ai-auditing.md)                             |
 | A documented rule with no test at all                                 | [AI Auditing](./ai-auditing.md)                             |
 
-## Being the target of the frontend's e2e suites
-
-The paired `boilerplate-vue-frontend` repo carries no mock of this API, and on this tier it runs no Cypress suite (the empty tier has no screen to journey through). A tier that does carries them in the frontend repo.
-
 ## The suites
 
 Suite and test counts and wall-clock times are not recorded here: they go stale with every change,
-and a number that is wrong is worse than none. Run the command to see them; the paired frontend's
-Cypress runs are an order of magnitude slower than these, because they drive a real browser.
+and a number that is wrong is worse than none. Run the command to see them.
 
 A `setupTestDb()`-calling spec lives in that module's own `tests/integration/`, never its
 `tests/unit/` — the placement rule every module follows.
@@ -172,7 +163,7 @@ isolated from one another. Worth measuring before changing, not assuming.
   itself.
 - A lane merges on `npm run complete:light:fix`: whole-tree fixers, the strict checks, then
   `complete:light:gates`. Commit whatever its fixers changed before merging.
-- The full `npm run complete:fix` (no live e2e, no mutation) runs only on the user's yes, each time.
+- The full `npm run complete:fix` (no mutation) runs only on the user's yes, each time.
   CI on push is authoritative.
 
 ## Quality tools

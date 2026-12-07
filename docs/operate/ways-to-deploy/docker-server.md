@@ -57,8 +57,7 @@ so both resolve, and trixie is newer. The `runtime` image runs no test and never
 Alpine's smaller footprint. Each image is sized for the job it does.
 
 Node is 26 in both, the Active LTS line since 2026-10-28. `.nvmrc` says `26` and CI's setup action reads it.
-`engines` still admits `>=24.15`, because the paired frontend's visual and Lighthouse jobs install inside the
-Cypress image, which is Node 24 for now.
+`engines` still admits `>=24.15`.
 
 ### Why it ships TypeScript and not compiled JavaScript
 

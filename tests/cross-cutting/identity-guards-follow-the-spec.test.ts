@@ -10,8 +10,7 @@
  *   undocumented lock is a route a client was never told about.
  *
  * Which guard a scheme names is read off the spec's own scheme names (`bearerAuth` and
- * `apiKeyAuth` are the identity guards, `cookieAuth` the cookie guard, `metricsBearer` the scrape
- * token), not off a second list of routes. An operation with `security: []`, or with an empty
+ * `apiKeyAuth` are the identity guards, `cookieAuth` the cookie guard), not off a second list of routes. An operation with `security: []`, or with an empty
  * alternative that makes the credential optional, must mount none of them.
  *
  * Route table and bundled spec only: no database, so it runs in the commit gate and under Stryker,
@@ -37,8 +36,7 @@ interface SpecDocument {
 
 /** The guards each credential scheme of the spec is checked by: any one of them will do. */
 const GUARDS_OF_SCHEME = {
-    cookieAuth: ['requirePermissionViaCookieGuard', 'requireSessionViaCookieGuard'],
-    metricsBearer: ['isMetricsScraper']
+    cookieAuth: ['requirePermissionViaCookieGuard', 'requireSessionViaCookieGuard']
 } as const;
 
 /** The two schemes a session or an API key travels under: both are checked by an identity guard. */

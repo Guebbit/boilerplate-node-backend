@@ -59,7 +59,7 @@ markServerListening();
  *
  * Rolled fresh per run unless `RANDOM_DATA_SEED` pins it, and printed either way — the same
  * contract `tests/support/contract-data.ts` follows, and the same variable name the paired frontend
- * reads for `npm run test:e2e:random`. One vocabulary across three generative suites and two repos,
+ * reads. One vocabulary across three generative suites and two repos,
  * so a seed quoted from a failing nightly means something wherever it is pasted.
  *
  * Rolling rather than pinning is deliberate: a fixed seed tests the same 660 requests forever, which

@@ -42,7 +42,7 @@ and the fallback is dropped in the first change after 1.0.
 ## The paired frontend
 
 `resolve-frontend` runs `git ls-remote <repository> HEAD` on `vars.SPEC_SIBLING_REPO`: the frontend's default
-branch. `spec-identity` and every `frontend-e2e` slice check out that one sha. The frontend's `paired-backend`
+branch. `spec-identity` checks out that sha. The frontend's `paired-backend`
 action applies the same rule to the backend.
 
 ## A job that needs a module
@@ -51,9 +51,9 @@ A job cannot test the file tree in its own `if:`. `detect-modules` in `ci.yml` d
 (`test -d src/modules/<name>`) and the job reads its output, so a repository without the module shows the job
 as skipped instead of red. The same file therefore serves every tier.
 
-| Output    | Read by                              | Why that module                                    |
-| --------- | ------------------------------------ | -------------------------------------------------- |
-| `account` | `replicas`, `broker`, `frontend-e2e` | Every case starts with the sign-up and login flow. |
+| Output    | Read by              | Why that module                                    |
+| --------- | -------------------- | -------------------------------------------------- |
+| `account` | `replicas`, `broker` | Every case starts with the sign-up and login flow. |
 
 `backup-drill` and `deploy-drill` read no module, so they run in every repository. Add an output when another
 job starts to need a module. Chromium is not an output: both image stages (`dev` and `runtime`) copy the `browser` module's `module.yaml` when it exists and install Chromium only then, so every builder gets the same answer with no flag.

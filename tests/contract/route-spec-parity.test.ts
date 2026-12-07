@@ -11,7 +11,6 @@
  * booted `app` cannot say where a sub-router was mounted. The registry can.
  *
  * Out of scope on purpose:
- * - `/__test/*` — the demo extension's levers, mounted by a process option, never part of the API.
  * - `express.static` (`app/static-assets.ts`) — it has no route table and the contract declares no
  *   operation for it.
  */
@@ -70,14 +69,11 @@ const declaredOperations = (): OperationKey[] => {
     );
 };
 
-/** Whether an operation belongs to the demo extension rather than the API. */
-const isTestLever = (operation: OperationKey): boolean => operation.includes(' /__test/');
+/** Mounted operations. */
+const mounted = mountedOperations();
 
-/** Mounted operations, minus the test-only levers. */
-const mounted = mountedOperations().filter((operation) => !isTestLever(operation));
-
-/** Operations the contract declares, minus the test-only levers. */
-const declared = declaredOperations().filter((operation) => !isTestLever(operation));
+/** Operations the contract declares. */
+const declared = declaredOperations();
 
 describe('mounted routes and the published contract', () => {
     it('read a route table at all, rather than comparing two empty lists', () => {

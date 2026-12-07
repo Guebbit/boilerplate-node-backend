@@ -46,7 +46,7 @@ the same shape as the other provider registries.
 | --------------------- | ------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------- |
 | `smtp` _(default)_    | production                                              | with a host | Handed to the server configured below.                                                |
 | `log`                 | [a double](../build/test-doubles.md): dev, jest, seeder | no          | Rendered, and the send is logged. No socket is opened — nodemailer's `jsonTransport`. |
-| `outbox`              | [a double](../build/test-doubles.md): demo, some tests  | yes         | Kept in memory, where `GET /__test/emails` reads it back.                             |
+| `outbox`              | [a double](../build/test-doubles.md): demo, some tests  | yes         | Kept in memory, where a test reads it back.                                           |
 
 **Production has `smtp` only.** `log` renders then drops every mail,
 and `outbox` keeps them in memory for good: both lie about a real effect, so neither is in `src/`.
@@ -76,20 +76,9 @@ one probe:
   first email.
 - **The e2e guard** (below).
 
-### The e2e guard
+### A readable inbox
 
-A live e2e run fires mail at invented recipients. If `.env` holds real
-SMTP credentials, that mail leaves the machine. So the run has its own entry point:
-
-```sh
-npm run host -- e2e:live      # or e2e:serve; e2e:live also mounts the test reset (see the demo profile)
-npm run host -- e2e:worker    # only when a broker is configured: the consumers send the mail
-```
-
-All three set `NODE_E2E_RUN=1`, and boot then refuses `smtp` unless `NODE_SMTP_HOST` is `localhost`,
-`127.0.0.1`, `::1` or `mailpit`. `log` and `outbox` open no socket and always pass.
-
-For a readable inbox, run Mailpit and point the app at it (`NODE_SMTP_HOST=127.0.0.1`,
+Run Mailpit and point the app at it (`NODE_SMTP_HOST=127.0.0.1`,
 `NODE_SMTP_PORT=1025`, `NODE_SMTP_REQUIRE_TLS=false`, any user and password):
 
 ```sh
