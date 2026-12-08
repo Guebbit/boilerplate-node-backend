@@ -12,6 +12,11 @@
 # For `limits`, step 4 also reads `rate_limit_store_fallback_total` from the scrape endpoint: it must rise
 # while the service is down, because the budgets then count in each process's memory. Only the `signup-*`
 # namespaces are summed: the drill's own signups hit them.
+# Last, with the rate-limit Redis down again and the note-create budget set to 3, four note creates by one
+# signed-in editor answer 201, 201, 201 and 429 with a `Retry-After`: a budget still refuses from the
+# process's memory, not only counts. A plain account holds no note rule, so the drill gives its throwaway
+# account the `editor` role by hand, as the first-admin page documents. The same write also sets the
+# authenticator mark, only to pass the staff-role gate in a throwaway stack (docs/modules/account-two-factor.md).
 # The drill reports what it sees. A surprise is a FINDING, printed and counted: it is a card for the
 # owner, never an auto-fix, and it makes the drill exit 1.
 # The client has generated secrets and lives under `clients/` (gitignored); the stack, its volumes, the
@@ -40,6 +45,9 @@ PASS=0
 FINDINGS=()
 SIGNUPS=0
 READS=0
+WRITES=0
+# The bearer token the next `call` sends; empty means a call with no credential.
+TOKEN=""
 
 # Prints a step heading.
 step() { printf '\n=== %s\n' "$*"; }
@@ -83,9 +91,11 @@ compose() {
 container_of() { drill_container_of "$PROJECT" "$1"; }
 
 # Calls the API with method $1 and path $2 (and JSON body $3). Sets `status` and `millis`, and leaves
-# the body in $TMP/body. A call that gets no answer in 30 s is status 000.
+# the body in $TMP/body and the response headers in $TMP/headers. Sends `$TOKEN` as a bearer credential when
+# it is set. A call that gets no answer in 30 s is status 000.
 call() {
-    local args=(-sS -o "$TMP/body" -w '%{http_code} %{time_total}' --max-time 30 -X "$1")
+    local args=(-sS -o "$TMP/body" -D "$TMP/headers" -w '%{http_code} %{time_total}' --max-time 30 -X "$1")
+    if [ -n "$TOKEN" ]; then args+=(-H "Authorization: Bearer $TOKEN"); fi
     if [ -n "${3:-}" ]; then args+=(-H 'Content-Type: application/json' -d "$3"); fi
     local out
     out="$(curl "${args[@]}" "http://127.0.0.1:$PORT$2" 2>/dev/null)" || out="000 30"
@@ -220,6 +230,74 @@ drill() {
     fi
 }
 
+# Writes a note: $1 names it. Sets `status` and `millis`.
+write_note() {
+    WRITES=$((WRITES + 1))
+    call POST /notes "{\"title\":\"drill $1 $WRITES\",\"body\":\"written by the dependency drill\"}"
+}
+
+# Signs a fresh account up, gives it the `editor` role and signs it in with a bearer token, so it can create
+# notes: a plain account holds no note rule, only the staff roles do, and a staff role needs an armed
+# authenticator app. The role is the membership the first-admin page writes by hand (the armed-app mark is
+# one more field of the same write; why the gate exists: docs/modules/account-two-factor.md), here through the stack's own `database` container; the account is the
+# newest user, so the drill needs no lookup by an address the database may hold encrypted. `mongosh` reads the
+# root password from its secret file inside the script, never from the command line, as `docker/mongo-rs-init.sh`
+# does. `api` is the database name compose defaults to; `65dd...01` is the deployment's one fixed tenant.
+# Sets `TOKEN`.
+# See: docs/operate/first-deploy-after-launch.md#the-first-admin
+# See: docs/modules/account-two-factor.md#staff-need-an-authenticator-app
+drill_note_writer() {
+    local id password
+    id="$(container_of database)"
+    [ -n "$id" ] || die "no database container in the stack"
+    email="drill-notes@example.com"
+    password="Dr1ll-$(openssl rand -hex 8)-Zq"
+    call POST /account/signup "{\"email\":\"$email\",\"username\":\"drillnotes\",\"password\":\"$password\",\"passwordConfirm\":\"$password\",\"termsAccepted\":true}"
+    [ "$status" = 201 ] || die "signup of the note writer answers $status ($(cat "$TMP/body"))"
+    $ENGINE exec "$id" mongosh --tls --tlsCAFile /keyfile-dir/mongo-ca.crt --quiet --eval '
+        const rootPassword = require("fs").readFileSync("/run/secrets/mongo_root_password", "utf8").trim();
+        db.getSiblingDB("admin").auth(process.env.MONGO_INITDB_ROOT_USERNAME, rootPassword);
+        const api = db.getSiblingDB("api");
+        const user = api.users.find().sort({ _id: -1 }).limit(1).toArray()[0];
+        // Set by hand ONLY to clear the staff-role gate in this throwaway stack: a staff role grants nothing
+        // until an authenticator app is armed. No second factor is enrolled, so login still asks for no code.
+        api.users.updateOne({ _id: user._id }, { $set: { authenticatorEnabledAt: new Date() } });
+        api.memberships.updateOne(
+            { userId: user._id.toString(), tenantId: "65dd20000000000000000001", scope: "tenant" },
+            { $set: { role: "editor" }, $currentDate: { updatedAt: true, createdAt: true } },
+            { upsert: true }
+        );
+    ' >/dev/null || die "the editor role could not be written to the database"
+    # `transport: bearer` answers the credential in the body instead of a cookie: `sessionToken` in cookie mode, `token` (the JWT) in jwt mode, the default.
+    call POST /account/login "{\"email\":\"$email\",\"password\":\"$password\",\"transport\":\"bearer\"}"
+    [ "$status" = 200 ] || die "login of the note writer answers $status ($(cat "$TMP/body"))"
+    TOKEN="$(node -e 'let b="";process.stdin.on("data",(c)=>{b+=c});process.stdin.on("end",()=>{const r=JSON.parse(b);process.stdout.write(r.sessionToken ?? r.token ?? "")})' <"$TMP/body")"
+    [ -n "$TOKEN" ] || die "login of the note writer answers no token ($(cat "$TMP/body"))"
+}
+
+# The note-create budget with `limits` down: the in-memory fallback must still refuse, not wave writes through.
+# The earlier phases hit only the signup budgets, so the app restarts with the note budget at 3 and an empty
+# counter; a budget is read at boot, and every create the limiter admits counts.
+drill_limit_holds() {
+    local id attempt
+    step "limits: the note-create budget refuses with the store down"
+    echo "NODE_NOTE_RATE_LIMIT_MAX=3" >>"clients/$PROJECT/.env"
+    # `--force-recreate` makes compose read the changed `.env` into a new container; `--no-deps` leaves the stack alone.
+    compose up -d --no-build --no-deps --force-recreate app >/dev/null
+    wait_readyz 200 || die "/readyz never answered 200 after the app restarted with the note budget at 3"
+    drill_note_writer
+    id="$(container_of limits)"
+    [ -n "$id" ] || die "no limits container in the stack"
+    $ENGINE stop -t 5 "$id" >/dev/null
+    for attempt in 1 2 3 4; do
+        write_note "limits-budget"
+        if [ "$attempt" -lt 4 ]; then expect_answer "create $attempt of 3" 201 limits; else expect_answer "create 4 (over the budget)" 429 limits; fi
+    done
+    if [ "$status" = 429 ]; then
+        grep -qi '^retry-after:' "$TMP/headers" || finding "limits down: the refused create carries no Retry-After"
+    fi
+}
+
 step "a throwaway client, a mailpit sink and the app image"
 [ -n "$MAILPIT_IMAGE" ] || die "no mailpit image found in compose.override.yaml"
 for port in "$PORT" "$MAIL_UI_PORT"; do
@@ -245,8 +323,9 @@ drill_assert_labelled "$PROJECT" || die "a container of the stack has no crew=bo
 drill database 503
 drill cache 200
 drill queue 200
-# Three signups per drill from this one address: 12 in all, under the per-address signup limit of 15.
+# Three signups per drill from this one address, and the note writer's: 13 in all, under the per-address signup limit of 15.
 drill limits 200
+drill_limit_holds
 
 [ "${#FINDINGS[@]}" -eq 0 ] || exit 1
 PASS=1

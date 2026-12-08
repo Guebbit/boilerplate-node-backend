@@ -52,7 +52,15 @@ instead of refusing:
 - **Budgets** fall back to a counter in each process's memory, so a limit still holds, per process rather than per deployment. The drill reads `rate_limit_store_fallback_total` (summed over the `signup-*` namespaces the drill's own signups hit) from `GET /observability/metrics` before the stop and after the signup made meanwhile; it must have risen.
 - **ALTCHA's single-use rule** holds per process only: a solved challenge is still claimed in the process that took it, but a second replica no longer sees the claim. The drill leaves the ALTCHA secret empty, so it does not exercise this path.
 
-The drill makes twelve signups from loopback in all, under the per-address signup limit of 15.
+The metric shows the budgets moved to memory; it does not show that a limit still refuses. So the drill ends
+with the proof, after the four dependencies: it restarts the app with `NODE_NOTE_RATE_LIMIT_MAX=3`, signs one
+more account up and gives it the `editor` role (a plain account holds no note rule; the drill writes the
+membership by hand in the stack's own `database` container, as [The first admin](./first-deploy-after-launch.md#the-first-admin)
+documents; the same write also sets the authenticator mark, only to pass the
+[staff-role gate](../modules/account-two-factor.md#staff-need-an-authenticator-app) in a throwaway stack), stops `limits`, and sends four note creates with that account's bearer token. The first three answer
+201, the fourth 429 with a `Retry-After`. The restart gives the in-memory counter a clean start.
+
+The drill makes thirteen signups from loopback in all, under the per-address signup limit of 15.
 
 ## Where it runs
 
