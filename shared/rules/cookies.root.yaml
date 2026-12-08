@@ -1,0 +1,36 @@
+# Every cookie the backend sets, once. Read by the code that sets it (the name and the lifetime)
+# and by the log scrubber (the `secret` ones). docs/understand/data-protection.md links here. The
+# paired frontend's own `browser-storage.yaml` uses the same format for what it stores itself.
+#
+# Log redaction = log-redaction.yaml UNION the `secret: true` names here. The twin must do the same.
+#
+# The map key is the row's id (camelCase): the frontend's translation key for its purpose text.
+#
+# The rows here are the ones no module owns: the session cookie (the kernel and the root contract's
+# `cookieAuth` read it) and the sign-in hint the frontend shell reads. A module that sets cookies
+# declares them in its own `cookies.yaml` (`shared/rules/cookies.root.yaml` is this file's source).
+cookies:
+    # In `jwt` mode it carries the refresh token, in `cookie` mode the session id. The name is also
+    # the contract's `cookieAuth.name`; a cross-cutting test keeps the two equal.
+    session:
+        name: __Host-session
+        setter: backend
+        kind: cookie
+        purpose: >-
+            The credential, httpOnly and never readable by script: the refresh token in `jwt` mode,
+            the random session id in `cookie` mode. It IS the login the visitor asked for.
+        necessity: necessary
+        secret: true
+        lifetime: sessionTier
+
+    # A hint for the client, not a credential: set beside the session cookie, same lifetime.
+    isAuth:
+        name: isAuth
+        setter: backend
+        kind: cookie
+        purpose: >-
+            The signed-in flag. The frontend only reads it and clears it at sign-out. It holds no
+            credential.
+        necessity: necessary
+        secret: false
+        lifetime: sessionTier

@@ -92,6 +92,14 @@ const STEPS: readonly Step[] = [
             "shared/rules/frontend-links.yaml, from the root file and every module's frontend-links.yaml — the shared-rules step below reads it, and the frontend gets it by sync"
     },
     {
+        name: 'cookies',
+        command: ['tsx', 'scripts/contracts/cookies-bundle.ts'],
+        checks: true,
+        install: true,
+        because:
+            "shared/rules/cookies.yaml, from the root file and every module's cookies.yaml — the shared-rules step below reads it, and the frontend gets it by sync"
+    },
+    {
         name: 'personas',
         command: ['tsx', 'scripts/contracts/personas-bundle.ts'],
         checks: true,

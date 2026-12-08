@@ -32,9 +32,9 @@ sources; two of them — `openapi` and `asyncapi-public` — also exist in
 `boilerplate-vue-frontend` as byte-identical copies, because the frontend's toolchain reads them.
 Four more shared files travel with them (`shared/authorization-keys.generated.yaml` and three webhook-sink TLS
 PEMs); the full list is `SHARED_FILES` in `scripts/pairing/spec-identity.ts`.
-Five committed files are assembled the same way, from a root file and one fragment per module, and
+Six committed files are assembled the same way, from a root file and one fragment per module, and
 sit apart from the bundles below: `shared/rules/authorization-roles.yaml` (the roles, with the sets
-each module grants), `shared/rules/frontend-links.yaml` (the mail and staff links, each declared by the module that reads it in its own `frontend-links.yaml`; the rows no one module owns stay in `frontend-links.root.yaml`), and `shared/scenarios/personas.yaml` (the demo accounts a module brings).
+each module grants), `shared/rules/frontend-links.yaml` (the mail and staff links, each declared by the module that reads it in its own `frontend-links.yaml`; the rows no one module owns stay in `frontend-links.root.yaml`), `shared/rules/cookies.yaml` (every cookie the backend sets, each declared by the module that sets it in its own `cookies.yaml`; the session cookie, which the kernel and the root contract read, and the `isAuth` hint, which the frontend shell reads, stay in `cookies.root.yaml`), and `shared/scenarios/personas.yaml` (the demo accounts a module brings).
 The client collection stays in this repo only — it is derived from `openapi.yaml`, so a
 frontend copy could never disagree without the spec disagreeing first, and nothing there reads
 it:
