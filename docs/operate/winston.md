@@ -7,6 +7,8 @@ audience: [operator]
 
 How the app writes its two log streams, and where each one ends up.
 
+The links to Loki, Tempo and Grafana belong to the `monitoring` and `logs` profiles; a tier without them has no such pages.
+
 ## Two log streams
 
 | Stream        | Purpose                                                               | Format                                                                                                |
