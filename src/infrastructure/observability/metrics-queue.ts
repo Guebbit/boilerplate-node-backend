@@ -6,7 +6,7 @@
  * against the shared registry the same way every module's own `metrics.ts` does — see
  * `metrics-registry.ts`.
  *
- * @see docs/operate/prometheus.md#what-observability-metrics-exposes
+ * @see docs/understand/observability-layer.md#the-layer-in-one-table
  */
 
 import mongoose from 'mongoose';

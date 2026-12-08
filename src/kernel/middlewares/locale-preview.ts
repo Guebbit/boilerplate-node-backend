@@ -9,7 +9,7 @@
  * Others:   anyone else keeps the live pick `locale.ts` already made, never an error.
  *
  * Mounted per router AFTER `getAuth` (it needs `request.caller`) and BEFORE `setCache` (its key
- * is built from `request.locale`). See docs/modules/locales.md#previewing-a-draft
+ * is built from `request.locale`).
  */
 
 import type { NextFunction, Request, Response } from 'express';

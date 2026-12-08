@@ -67,7 +67,7 @@
         "scenario:apply:reset": "tsx scenarios/apply.ts --reset",
         "db:sync-media": "tsx scripts/db/sync-media.ts",
         "db:bootstrap": "npm run db:sync -- --prune && npm run db:sync-media && npm run scenario:apply",
-        "deploy:setup": "npm run db:sync && npm run tool -- access:bootstrap",
+        "deploy:setup": "npm run db:sync && npm run tool -- access:bootstrap && npm run db:sync-media",
         "job": "tsx scripts/ops/run-job.ts",
         "tool": "tsx scripts/tool.ts",
         "compose": "${CONTAINER_ENGINE:-podman} compose",

@@ -81,7 +81,7 @@ export const templateFile = (templateName: string): string => {
 
 /**
  * Every name {@link registerTemplateDirectories} collected — what a test walks to render each
- * template this build ships, without also hand-maintaining the list `mailer-templates.test.ts`
+ * template this build ships, without also hand-maintaining the list the mailer-templates test
  * checks it against.
  */
 export const registeredTemplateNames = (): string[] => Object.keys(collectedTemplates);

@@ -1,6 +1,6 @@
 /**
  * @module
- * The session cookie: the account module's own credential, and the SSE-only auth path in
+ * The session cookie: a sign-in module's own credential, and the SSE-only auth path in
  * `middlewares/authorizations.ts`. Reading an arbitrary cookie is `@infrastructure/http/cookies`.
  */
 

@@ -21,7 +21,7 @@ import { noneAnalyticsProvider } from './none';
 
 /**
  * Module name → that module's event names. Augmented per module (declaration merging), so this
- * stays empty here and `infrastructure` never imports from a module — see `modules/notes/analytics.ts`.
+ * stays empty here and `infrastructure` never imports from a module — see each module's `analytics.ts`.
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- a declaration-merging seam: each module augments this map with its own events
 export interface AnalyticsEventMap {}

@@ -450,7 +450,7 @@ const byRoleName = new Map<string, RoleLookup>(PRESET_ROLES.map((role) => [role.
  * A preset role by name, or `undefined` — a plain lookup, not an assertion.
  *
  * Left as `undefined` here rather than thrown, because the two callers need different errors:
- * {@link permissionsOfRole} throws a name-only message, `access/services/grants.ts`'s `validateGrant`
+ * {@link permissionsOfRole} throws a name-only message, a grants service's `validateGrant`
  * throws a scope-aware one. Neither treats a miss as anything but a mistake — roles are fixed
  * data (see this module's own docblock), so an unknown name is never a role this deployment
  * simply hasn't heard of yet.
@@ -542,7 +542,7 @@ export const assertDeclared = (action: string, subject: string): DeclaredRule =>
  *           privilege confusion the two-scope split exists to prevent — an operator administers
  *           the installation and reads no site's rows.
  *
- * Exported for `@modules/api-keys`' own floor check — re-deriving a minter's CURRENT permissions is
+ * Exported for a credential module's own floor check — re-deriving a minter's CURRENT permissions is
  * the same "never trust a cached list" shape this file's own callers already need.
  *
  * @param roleName - the staff role held in this scope, or `null` for none
@@ -571,7 +571,7 @@ const SYSTEM_ACTOR_ID = 'system';
 
 /**
  * Assemble a `Caller` from its raw fields, `unrestricted` computed rather than trusted —
- * the one shape `callerInScope`'s two branches below build, and `api-keys/services/resolver.ts`
+ * the one shape `callerInScope`'s two branches below build, and a credential resolver
  * builds for a key on every use.
  *
  * @param id - who they are, `null`/`undefined` for a stranger
@@ -637,7 +637,7 @@ export function callerInScope(context: AuthContext, scope: AuthorizationScope): 
 /**
  * Whether the account's staff role is switched off for want of an authenticator app.
  *
- * Staff means a role in either scope (the same test `session/idle.ts` uses). Every staff role
+ * Staff means a role in either scope (the same test the session idle check uses). Every staff role
  * reads customer personal data, so password-only staff is the gap NIST 800-53 IA-2(1) and ASVS
  * 6.3.3 close. The role is read fresh with the factor on every request: a role granted to an
  * account without one is withheld on its very next request, and no session needs revoking.
@@ -760,7 +760,7 @@ export const isSystemActor = (caller: AuthContext | undefined): boolean =>
  */
 export const systemCallerContext = (subject: PermissionSubject): CallerContext => ({
     caller: callerForSubject(SYSTEM_ACTOR, subject),
-    // Nobody answered: a job is not a person who said no (a lost order's event emits from here).
+    // Nobody answered: a job is not a person who said no (a lost event emits from here).
     analyticsConsent: undefined
 });
 

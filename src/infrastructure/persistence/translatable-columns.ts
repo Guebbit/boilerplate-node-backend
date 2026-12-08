@@ -1,13 +1,10 @@
 /**
  * @module
- * What the `locales` translation port asks of an owning module, once, over its model: does the
- * entity exist, what is its own default-language text, and stamp it as edited. `products` and
- * `notes` both hand `locales` exactly these; each builds them from its own model instead of
- * writing them out.
+ * What a translation port asks of an owning module, once, over its model: does the
+ * entity exist, what is its own default-language text, and stamp it as edited. `notes` hands
+ * these over, built from its own model instead of written out.
  *
  * Same shape as `reencryptOf(model)` in `../security/reencrypt.ts`: a function of the model.
- *
- * @see docs/modules/locales.md#the-translations-collection
  */
 
 import type { ClientSession, Document, Model } from 'mongoose';

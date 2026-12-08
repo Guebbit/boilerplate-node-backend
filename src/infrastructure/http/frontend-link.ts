@@ -2,8 +2,8 @@
  * @module
  * One job: a path template plus parameters becomes a link into the paired frontend, with its
  * origin and the caller's locale. Infrastructure builds URLs; it does not know which LINKS exist —
- * `account` and every module that sends a link each own their own kinds, `NODE_FRONTEND_LINK_*` env vars and default
- * templates (`account/config.ts`) and call this with the template already
+ * Every module that sends a link owns its own kinds, `NODE_FRONTEND_LINK_*` env vars and default
+ * templates, and calls this with the template already
  * resolved. See `docs/understand/layers.md` for why a module may depend downward but not sideways, and
  * why infrastructure may not know a module by name.
  */
@@ -83,7 +83,7 @@ export const frontendLink = (
     parameters: Record<string, string> = {}
 ): string =>
     /**
-     * The origin is the paired frontend's own, with the same fallback as `account/oauth/config.ts`'s
+     * The origin is the paired frontend's own, with the same fallback as the OAuth config's
      * `oauthFrontendCallbackBase`: read lazily so a test can set it after import, falling back to
      * the frontend's own local dev port rather than the backend's.
      */

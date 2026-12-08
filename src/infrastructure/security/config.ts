@@ -27,7 +27,7 @@ export const pseudonymConfig = defineConfig({
 
 /**
  * The PII field-encryption ring. Shape-only here: which module REQUIRES it is that module's
- * decision (`users`), so deleting the module deletes the requirement.
+ * decision, so deleting the module deletes the requirement.
  */
 export const PII_ENCRYPTION_KEY_FIELD = versionedKeyRing();
 

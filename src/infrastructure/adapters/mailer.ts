@@ -183,7 +183,7 @@ export const sendTemplatedEmail = (
  */
 export interface EmailContent {
     /**
-     * The name of this mail, prefixed with the module that owns it — `account.verify-request`. No
+     * The name of this mail, prefixed with the module that owns it — `<module>.<template>`. No
      * extension: the demo outbox publishes this field and the paired frontend's e2e specs read it
      * to identify which mail they're looking at, so it's shared with a backend that's never heard
      * of EJS. {@link templateFile} adds the suffix at the one point the name becomes a path.

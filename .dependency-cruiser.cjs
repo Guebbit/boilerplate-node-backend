@@ -170,7 +170,7 @@ module.exports = {
             from: {},
             /**
              * Runs on the RUNTIME graph, which is why a type-only cycle never shows up here:
-             * `import type` is erased by the compiler, so `cache.ts ⇄ dependency-health.ts` has no
+             * `import type` is erased by the compiler, so `cache.ts ⇄ the dependency-health read` has no
              * edge at all once the TypeScript is compiled. `tsPreCompilationDeps` is left off in
              * `options` below for exactly that reason — see the comment there.
              */
@@ -316,7 +316,7 @@ module.exports = {
          *
          * Turned on, the graph also carries `import type` edges, and every rule here then reports
          * on a graph that does not exist after compilation. It showed up immediately: eight
-         * "cycles" across `cache.ts`, `queue.ts`, `dependency-health.ts` and the payments provider port,
+         * "cycles" across `cache.ts`, `queue.ts` and the dependency-health read,
          * every one of them closed by an `import type` that TypeScript erases. None can produce
          * the boot-order failure the cycle rule is for, and none can be fixed except by deleting
          * a type import that is doing its job.

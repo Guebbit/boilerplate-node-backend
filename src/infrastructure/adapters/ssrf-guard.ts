@@ -3,7 +3,7 @@
  * SSRF guard for an outbound request this server initiates on someone else's behalf: resolve,
  * THEN validate, THEN pin, so a second DNS lookup can never answer differently once a target is
  * decided — the DNS-rebinding TOCTOU. Generic; its callers today are
- * `webhooks` and the OAuth avatar re-host.
+ * the modules that fetch a URL a person supplied (an outbound webhook, an avatar re-host).
  *
  * Infrastructure, not `domain/`: this module does DNS I/O.
  *

@@ -82,7 +82,7 @@ export interface SearchSpec {
     /**
      * Matched as a boolean, and the value must already BE one.
      *
-     * Controllers decode first (`get-users.ts` coerces `active`, `readInput`'s `booleans` does
+     * Controllers decode first (a list handler coerces `active`, `readInput`'s `booleans` does
      * the same for bodies) because `?active=false` arrives as the truthy string `'false'`.
      * Coercing again here would only hide a controller that forgot to.
      */

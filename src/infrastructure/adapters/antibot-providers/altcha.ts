@@ -133,7 +133,7 @@ export const altchaProvider: HumanChallengeProvider = {
     name: 'altcha',
     /**
      * The widget needs no key — it is told where to fetch a challenge, named by the caller
-     * (`modules/antibot`'s own controller), never hard-coded in this adapter.
+     * (the antibot module's own controller), never hard-coded in this adapter.
      */
     publicParameters: (challengeUrl) => ({ challengeUrl }),
     issueChallenge: issue,

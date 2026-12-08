@@ -17,7 +17,8 @@ name: CI
 #                     it. The bundles, api.generated/ and the *.generated.ts files are not committed — see
 #                     `postinstall` in package.json — so there is nothing left to go stale for
 #                     them to check.
-#   - observability   alert-rules
+#   - observability   alert-rules — skipped where the observability module is absent
+#   - proxy           proxy-configs
 #   - correctness     typecheck, test-unit, test-integration, test-contract, replicas, broker, storage
 #   - architecture    dependency-graph, docs
 #   - container       container-gate — the same correctness gate again, but inside the image
@@ -224,6 +225,9 @@ jobs:
         # The Prometheus alert rules: valid syntax (`check rules`) and the right answers
         # (`test rules`, cases in prometheus.alert-rules.test.yaml and prometheus.infra-rules.test.yaml). The image is the one
         # the compose stacks run, pinned by digest in `compose.yaml`. Then the Alertmanager routing, by `amtool`.
+        # Skipped where the observability module is absent: there are no app rules to check.
+        needs: [detect-modules]
+        if: needs.detect-modules.outputs.observability == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:
@@ -266,6 +270,22 @@ jobs:
               # Each config is checked with the image pinned in compose.yaml (the one both stacks use),
               # so an image bump and a config the new version refuses cannot land apart.
               run: bash docker/observability/validate-configs.sh
+
+    proxy-configs:
+        # The proxy snippets an operator includes (nginx, Caddy), each checked with the image the
+        # repository pins, so an image bump and a snippet the new version refuses cannot land apart.
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Validate the proxy snippets
+              run: bash docker/proxy/validate-configs.sh
 
     lint-openapi-modules:
         # The per-module REST fragments, against the narrower ruleset they are bundled from.
@@ -694,6 +714,9 @@ jobs:
         # signed in by a session id in a cookie instead of an access token. `test-contract` above
         # covers the default `jwt` mode, so between them both ways of staying signed in answer every
         # operation as the spec says. Same budget and same setup as that job, for the same suite.
+        # Skipped where the account module is absent: there is no cookie session to test.
+        needs: [detect-modules]
+        if: needs.detect-modules.outputs.account == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 45
         permissions:
@@ -756,29 +779,29 @@ jobs:
         # `scripts/e2e/run-shards.ts`. The frontend is checked out at the commit `resolve-frontend`
         # pinned, its default branch: the version a merge here would meet.
         #
-        # A matrix, ONE SLICE PER RUNNER: the whole suite on one 4-vCPU runner measured ~178 min of
-        # Cypress time against a 75-minute limit, so every run was cancelled. `E2E_SLICE` names the
-        # slice this job owns (the frontend's boilerplate-vue-frontend/docs/build/live-e2e.md#ci-slices): shard 1..5 of its
-        # balanced split, plus `antibot`, the specs that need the human-challenge provider on. This
-        # job is jwt only; the frontend's own CI covers both session modes. The slice count (5) is
-        # also in `E2E_SLICE` below; change both. The frontend must be pushed first: a runner
-        # without `E2E_SLICE` support would run the whole suite in every slice.
-        # Skipped where the account module is absent: the suite signs in first.
+        # A matrix, ONE SLICE PER RUNNER where the suite is large: the whole suite on one 4-vCPU runner
+        # measured ~178 min of Cypress time against a 75-minute limit, so every run was cancelled.
+        # `detect-modules` builds the matrix. Where the antibot module exists, `E2E_SLICE` names the
+        # slice each job owns (the frontend's boilerplate-vue-frontend/docs/build/live-e2e.md#ci-slices):
+        # shard 1..5 of its balanced split, plus `antibot`, the specs that need the human-challenge
+        # provider on. Where it does not, the suite is small and one job runs all of it (`E2E_SLICE`
+        # blank means no slicing). This job is jwt only; the frontend's own CI covers both session
+        # modes. The slice count (5) is in `detect-modules`; change it there. The frontend must be
+        # pushed first: a runner without `E2E_SLICE` support would run the whole suite in every slice.
         needs: [resolve-frontend, detect-modules]
-        if: needs.detect-modules.outputs.account == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 45
         strategy:
             fail-fast: false
-            matrix:
-                shard: [1, 2, 3, 4, 5, antibot]
+            # https://docs.github.com/en/actions/using-jobs/using-a-matrix-for-your-jobs#expanding-or-adding-matrix-configurations
+            matrix: ${{ fromJSON(needs.detect-modules.outputs.e2e-matrix) }}
         permissions:
             contents: read
         env:
             # Where the frontend lands, beside this checkout rather than inside its tree walks.
             FRONTEND_PATH: .frontend
             # Read by the frontend's `scripts/e2e/run-shards.ts`.
-            E2E_SLICE: ${{ matrix.shard == 'antibot' && 'antibot' || format('{0}/5', matrix.shard) }}
+            E2E_SLICE: ${{ matrix.slice }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -971,8 +994,14 @@ jobs:
         permissions:
             contents: read
         outputs:
-            # The sign-in flow: `replicas`, `broker` and `frontend-e2e` start every case by signing up.
+            # The sign-in flow: `replicas` and `broker` start every case by signing up.
             account: ${{ steps.detect.outputs.account }}
+            # The app's own alert rules (`alert-rules`).
+            observability: ${{ steps.detect.outputs.observability }}
+            # The human-challenge provider: it decides how `frontend-e2e` is sliced.
+            antibot: ${{ steps.detect.outputs.antibot }}
+            # The `frontend-e2e` matrix: `{shard, slice}` pairs, `slice` being what `E2E_SLICE` is set to.
+            e2e-matrix: ${{ steps.detect.outputs.e2e-matrix }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -982,9 +1011,14 @@ jobs:
             - name: Look for the modules
               id: detect
               run: |
-                  for module in account; do
+                  for module in account antibot observability; do
                     if test -d "src/modules/$module"; then echo "$module=true" >> "$GITHUB_OUTPUT"; else echo "$module=false" >> "$GITHUB_OUTPUT"; fi
                   done
+                  if test -d src/modules/antibot; then
+                    echo 'e2e-matrix={"include":[{"shard":"1","slice":"1/5"},{"shard":"2","slice":"2/5"},{"shard":"3","slice":"3/5"},{"shard":"4","slice":"4/5"},{"shard":"5","slice":"5/5"},{"shard":"antibot","slice":"antibot"}]}' >> "$GITHUB_OUTPUT"
+                  else
+                    echo 'e2e-matrix={"include":[{"shard":"all","slice":""}]}' >> "$GITHUB_OUTPUT"
+                  fi
 
     publish-image:
         # Builds the production image ONCE per push to `main` of a repository that publishes
@@ -1235,6 +1269,7 @@ jobs:
             - lint-asyncapi
             - alert-rules
             - spec-identity
+            - proxy-configs
             - images
             - lint-openapi-modules
             - lint-asyncapi-modules

@@ -102,7 +102,7 @@ export interface ModuleConsumer {
  * write needs to validate against and invalidate the cache of.
  *
  * `kernel/translation.ts`'s translation resolver cannot import `src/modules/*` either (same wall
- * as {@link ImageTarget}: it cannot be an import from one module into `locales`, per
+ * as {@link ImageTarget}: it cannot be an import from one module into another, per
  * docs/understand/modules.md and `boundaries/dependencies` in `eslint.config.ts`). A module registers
  * this instead, keyed under `translatables` on its manifest by the `entityType` string a
  * translation row and the `/translations/{entityType}/{id}` route both use.
@@ -116,7 +116,7 @@ export interface TranslatableTarget {
      * {@link collection}, or `undefined` when it names none. Read before ANY translation write, so
      * a missing entity answers the contract's declared 404 instead of writing orphan translation
      * rows first; and it is the version the translations' `ETag` is derived from. Supplied by the
-     * OWNING module, same reasoning as {@link sourceOf}: `locales` cannot resolve the target's
+     * OWNING module, same reasoning as {@link sourceOf}: the translation module cannot resolve the target's
      * Mongoose model by collection name to read this itself.
      *
      * @param entityId - the id exactly as it arrived on the request path — may be malformed
@@ -134,7 +134,7 @@ export interface TranslatableTarget {
     /**
      * The entity's own text in the default language, field by field: the source every translation
      * is a copy of, and what an out-of-date check digests. Supplied by the OWNING module, like the
-     * rest, so `locales` never finds the target's Mongoose model by collection name.
+     * rest, so the translation module never finds the target's Mongoose model by collection name.
      *
      * @param entityId - the id exactly as it arrived on the request path — may be malformed
      * @param fields - the translatable field names ({@link fieldRules}'s keys)
@@ -173,13 +173,13 @@ export interface TranslatableTarget {
 }
 
 /**
- * One domain event, turned into the public (webhook-visible) event `webhooks` should fan out —
+ * One domain event, turned into the public (webhook-visible) event the webhook module should fan out —
  * or `undefined` when this particular payload isn't one. A status-change event is why this is a
  * projection rather than a rename: it becomes one public name or another depending on `to`,
  * and neither for any other transition, so there is no single public name to declare up front.
  */
 export interface PublicEventProjection {
-    /** The public event name a subscription filters on — `GET /webhooks/events`' catalogue. */
+    /** The public event name a subscription filters on, as the public event catalogue lists it. */
     eventType: string;
 
     /** The public event's payload, exactly as a subscriber receives it under the envelope's `data`. */
@@ -190,11 +190,11 @@ export interface PublicEventProjection {
  * A module's declaration that firing one of its domain events is also a public, webhook-visible
  * integration event.
  *
- * `webhooks/services/publish.ts` may not import the modules that publish (the
+ * A webhook publisher may not import the modules that publish (the
  * boundary the module groups draw) — the same wall {@link ImageTarget} and
  * {@link TranslatableTarget} are built around — so it cannot know which domain events exist to
  * listen for. A module registers this instead, keyed under `publicEvents` on its manifest by the
- * DOMAIN event name, and `webhooks` subscribes to every one it collects generically, through
+ * DOMAIN event name, and the webhook module subscribes to every one it collects generically, through
  * {@link resolvePublicEvents}, instead of importing each event's name constant by hand.
  *
  * `payload` is typed `never`, the same trick `kernel/events.ts`'s own handler map uses: a
@@ -224,9 +224,9 @@ export interface SitemapEntry {
 /**
  * A module's declaration of the pages it adds to the sitemap, in runs the sitemap sizes itself.
  *
- * `sitemap` may not import the modules whose pages it lists (the wall {@link ImageTarget} and
+ * The module that builds the sitemap may not import the modules whose pages it lists (the wall {@link ImageTarget} and
  * {@link TranslatableTarget} are built around), so a module registers this instead, keyed under
- * `sitemapSources` on its manifest by a name of 1 to 32 lowercase letters (`products`), and `sitemap`
+ * `sitemapSources` on its manifest by a name of 1 to 32 lowercase letters (`notes`, say), and that module
  * builds its files from every one it collects through {@link resolveSitemapSources}.
  */
 export interface SitemapSource {
@@ -323,11 +323,11 @@ export interface JobDeclaration {
  * What one module holds about one person, for a data-subject export (GDPR Art. 15 and 20).
  *
  * `infrastructure/adapters/*` and the kernel itself may not import `src/modules/*` — the same wall
- * {@link ImageTarget} and {@link TranslatableTarget} are built around — so `account`, which
+ * {@link ImageTarget} and {@link TranslatableTarget} are built around — so the module that
  * assembles the export, cannot read every sibling's data directly either without importing them
  * all, which is exactly the cycle risk this manifest field removes. A module declares its own
- * section instead; `account/module.ts`'s own `onRegistered` hook resolves every enabled module's
- * sections once the list is known, the way `locales` builds its `translatables` lookup.
+ * section instead; a module's own `onRegistered` hook resolves every enabled module's
+ * sections once the list is known, the way the translation module builds its `translatables` lookup.
  */
 export interface PersonalDataSection {
     /** The key this section takes in the export envelope — matches the contract's property name. */
@@ -355,8 +355,9 @@ export interface PersonalDataSection {
      * {@link erase} without the transaction. Must be idempotent — the account is stamped minimised
      * only once every hook succeeded, so a failure is retried on the next run.
      *
-     * Optional: most sections hold nothing a quiet account should lose. See
-     * docs/understand/data-retention.md#inactive-accounts-minimise-don-t-delete.
+     * Optional: most sections hold nothing a quiet account should lose.
+     *
+     * @see docs/understand/data-retention.md#three-tiers
      */
     minimise?: PersonalDataMinimiser;
 }
@@ -419,7 +420,7 @@ export interface AppModule {
 
     /**
      * What this module serves from the WORKER process (`src/worker.ts`), on the worker's own port.
-     * Only what an operator or a scraper must reach there: today, `observability`'s Prometheus
+     * Only what an operator or a scraper must reach there: today, the metrics module's Prometheus
      * scrape, because two alert counters move only in the worker. Never a domain route: the worker
      * has no request pipeline (no session, no rate limit, no locale), so a route that needs one
      * belongs in `mounts`.
@@ -434,9 +435,9 @@ export interface AppModule {
 
     /**
      * Runs once, right after {@link subscribe} — every enabled module is known by then, so a
-     * module that needs a cross-module lookup (`locales`' `translatables`, `account`'s
+     * module that needs a cross-module lookup (the translation module's `translatables`, the export module's
      * `personalData` sections) can resolve it itself here instead of `app.ts` collecting it and
-     * handing it in by name — `app.ts` imports neither `locales` nor `account` for this.
+     * handing it in by name — `app.ts` imports neither of those modules for this.
      *
      * Also where a module installs its own kernel port (an auth resolver, a translation port, a
      * locale override provider, an audit sink) — calling it here, not at module-file import
@@ -493,7 +494,7 @@ export interface AppModule {
     /**
      * This module's {@link PublicEventTarget}s, keyed by the domain event name each one projects
      * from — see {@link resolvePublicEvents}. Most modules have none; a module whose domain events
-     * are also part of `webhooks`' public catalogue registers one entry per such event.
+     * are also part of the webhook module's public catalogue registers one entry per such event.
      */
     publicEvents?: Readonly<Record<string, PublicEventTarget>>;
 
@@ -516,33 +517,27 @@ export interface AppModule {
      */
     publicConfig?: () => Promise<Partial<Config>>;
 
-    // `accountView` is not here: `account` adds it by declaration merging (`modules/account/session/account-view.ts`).
-
     /**
      * The totals this module adds to the observability overview, keyed by the figure's own name:
      * the answer shows it as `<module>.<name>`, see {@link resolveFigures}. Each reads a whole-number
      * total, never one person's data, from the database on every call. A rejection costs that one
      * figure, not the answer. Most modules add none.
-     *
-     * @see docs/modules/observability.md#overview-figures
      */
     figures?: Readonly<Record<string, () => Promise<number>>>;
 
     /**
      * The staff reads this module records (`admin.<resource>.viewed`), each with why staff open the
-     * record, in words a data subject can read. `audit-logs` collects them: they are the actions
+     * record, in words a data subject can read. The audit-trail module collects them: they are the actions
      * that count as a consultation in a person's data export, and the "purpose" it shows. A module
      * whose detail read calls `recordStaffRead` declares its action here, or the read is recorded
      * but never reaches the export. Most modules have none.
-     *
-     * @see docs/modules/audit-logs.md#the-person-can-see-who-looked
      */
     staffReadPurposes?: Readonly<Partial<Record<AuditAction, string>>>;
 
     /**
      * The GET reads of this module whose success body does not depend on the visitor's language,
-     * as OpenAPI path templates (`/locales/apps`, `/locales/{locale}`). Each is a `setCache`
-     * route that also declares `languageNeutral: true`; `locales` collects them for `attachLocale`,
+     * as OpenAPI path templates (`/<module>/apps`, `/<module>/{id}`). Each is a `setCache`
+     * route that also declares `languageNeutral: true`; the translation module collects them for `attachLocale`,
      * which runs before routing and so cannot read the flag off the route.
      *
      * @see docs/understand/redis-cache-keys.md#language-neutral-routes
@@ -686,7 +681,7 @@ export const resolveConsumers = (appModules: AppModule[]): readonly ModuleConsum
  * Built from the passed-in list for the same reason {@link resolveImageTargets} is: this file
  * must stay free of any `src/modules/*` import, so the translation resolver — which needs exactly
  * this lookup and may not import a module directly — can depend on `kernel/registry` without a
- * cycle. `locales/module.ts`'s own `onRegistered` hook builds the lookup once every module is
+ * cycle. A module's own `onRegistered` hook builds the lookup once every module is
  * known, the same way `app/workers.ts` builds `imageTargets`.
  *
  * @param appModules - the enabled module list
@@ -709,9 +704,9 @@ export const resolveTranslatables = (
  * event name.
  *
  * Built from the passed-in list for the same reason {@link resolveImageTargets} is: this file must
- * stay free of any `src/modules/*` import, so `webhooks/module.ts`'s own `onRegistered` hook —
+ * stay free of any `src/modules/*` import, so a module's own `onRegistered` hook —
  * which needs exactly this lookup and may not import the publishing modules directly — can depend on
- * `kernel/registry` without a cycle, the same pattern `locales/module.ts` follows for
+ * `kernel/registry` without a cycle, the same pattern a module follows for
  * `translatables`.
  *
  * @param appModules - the enabled module list
@@ -733,7 +728,7 @@ export const resolvePublicEvents = (
  * Every registered module's {@link SitemapSource}s, flattened into one lookup keyed by source name.
  *
  * Built from the passed-in list for the same reason {@link resolvePublicEvents} is: this file must
- * stay free of any `src/modules/*` import, so `sitemap/module.ts`'s own `onRegistered` hook can
+ * stay free of any `src/modules/*` import, so a module's own `onRegistered` hook can
  * depend on `kernel/registry` without a cycle.
  *
  * @param appModules - the enabled module list
@@ -804,9 +799,8 @@ export const resolveLanguageNeutralReads = (appModules: readonly AppModule[]): s
  * `'none'` contributes nothing.
  *
  * Built from the passed-in list for the same reason {@link resolveImageTargets} is: this file must
- * stay free of any `src/modules/*` import. `account/module.ts`'s own `onRegistered` hook builds
- * this once every module is known, the same way `locales/module.ts` builds its `translatables`
- * lookup — see `modules/account/services/personal-data-registry.ts`.
+ * stay free of any `src/modules/*` import. A module's own `onRegistered` hook builds
+ * this once every module is known, the same way a module builds its `translatables` lookup.
  *
  * @param appModules - the enabled module list
  */
@@ -821,7 +815,7 @@ export const resolvePersonalDataSections = (
  * Every enabled module's {@link AppModule.figures}, merged into one lookup keyed
  * `<module>.<name>`: the prefix holds by construction, so two modules may use the same short name.
  *
- * `observability`'s `onRegistered` builds this once every module is known, the same pattern
+ * The metrics module's `onRegistered` builds this once every module is known, the same pattern
  * {@link resolvePersonalDataSections} follows, so it imports no sibling to read their totals.
  *
  * @param appModules - the enabled module list
@@ -843,9 +837,9 @@ export const resolveFigures = (
  * Every registered module's {@link PersonalDataSection.erase}, flattened — a section with
  * none contributes nothing, the same way `'none'` does for {@link resolvePersonalDataSections}.
  *
- * `users/module.ts`'s own `onRegistered` hook builds this once every module is known and hands it
- * to `users/services/remove.ts`'s hard-delete path, the same pattern `resolvePersonalDataSections` and
- * `account`'s registry follow — this file stays free of any `src/modules/*` import either way.
+ * A module's own `onRegistered` hook builds this once every module is known and hands it
+ * to a hard-delete path, the same pattern `resolvePersonalDataSections` follows — this file
+ * stays free of any `src/modules/*` import either way.
  *
  * @param appModules - the enabled module list
  */

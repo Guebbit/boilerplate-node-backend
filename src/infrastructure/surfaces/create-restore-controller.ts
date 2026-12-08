@@ -21,7 +21,7 @@ import {
 
 /** What makes one entity's restore different from another's. */
 export interface RestoreControllerSpec<TRow> {
-    /** The entity, lower-case and singular — `'order'`; names the log line. */
+    /** The entity, lower-case and singular — `'note'`; names the log line. */
     entity: string;
     /**
      * The service call: 404 when absent, 409 when not soft-deleted, the restored row otherwise.

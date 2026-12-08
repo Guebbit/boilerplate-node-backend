@@ -12,7 +12,7 @@
 #
 # This file is the deployment. It runs the image built by the `runtime` stage of `docker/Dockerfile`, mounts
 # no source, exposes no database port to the host, and stops at the four services the application
-# cannot run without. Its `setup` service runs `deploy:setup` (indexes plus the tenant row) and
+# cannot run without. Its `setup` service runs `deploy:setup` (the indexes, the tenant row and the media bucket) and
 # NEVER the demo seeder — `scenarios/apply.ts` refuses NODE_ENV=production outright, so a
 # production database starts empty and fills with real rows. Telemetry is exported over OTLP to a collector that is deliberately NOT
 # defined here — see the note at the bottom.
@@ -228,7 +228,7 @@ x-app-key-env: &app-key-env
     NODE_MEDIA_S3_SECRET_ACCESS_KEY_FILE: '/run/secrets/media_secret_key'
 
 # The queue, cache and limits clients: `app` and `cron` reach both Redis instances and RabbitMQ,
-# `setup` (indexes and the tenant row, Mongo only) does not, and so is given no password.
+# `setup` (the one-shot that prepares the database and the bucket) does not, and so is given no password.
 x-backing-env: &backing-env
     NODE_REDIS_PASSWORD_FILE: '/run/secrets/redis_password'
     NODE_RATE_LIMIT_REDIS_PASSWORD_FILE: '/run/secrets/limits_password'
@@ -593,7 +593,7 @@ services:
                 condition: service_completed_successfully
 
     # Runs once, then exits: `db:sync` reconciles the index set, `access:bootstrap` upserts the one
-    # tenant and the preset roles, `db:sync-media` switches the media bucket's website on and carries the
+    # tenant, `db:sync-media` switches the media bucket's website on and carries the
     # fixture images into it. `app`/`cron` both wait on this finishing successfully before they
     # start — the Compose-native form of an orchestrator's initContainer/one-off Job, a shape that
     # carries over unchanged to a Kubernetes deployment of the same image.
@@ -1403,11 +1403,13 @@ volumes:
 networks:
     default: {}
 
-# ── TRACES AND DASHBOARDS ARE NOT IN THIS FILE, ON PURPOSE ──────────────────────────────────────
-# The `monitoring` profile above covers metrics, alerts and container logs. Traces and dashboards
-# are left out: the API exports OTLP to whatever `OTEL_EXPORTER_OTLP_ENDPOINT` names — a collector
-# you already run, a managed backend, or nothing at all, which is what an empty value means and is
-# a valid choice.
+# ── TRACES ARE NOT IN THIS FILE, ON PURPOSE ─────────────────────────────────────────────────────
+# The API exports OTLP to whatever `OTEL_EXPORTER_OTLP_ENDPOINT` names — a collector you already
+# run, a managed backend, or nothing at all, which is what an empty value means and is a valid
+# choice.
+#
+# The `monitoring` profile above covers metrics, alerts and container logs; dashboards are left out
+# too.
 #
 # The development stack in `compose.override.yaml` runs Tempo, Grafana and an OTel collector next to
 # the API for a developer who wants the whole estate on one machine; their definitions and the

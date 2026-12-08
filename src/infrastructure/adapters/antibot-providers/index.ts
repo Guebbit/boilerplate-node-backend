@@ -2,8 +2,7 @@
  * @module
  * Rung 3 of the anti-automation ladder: the human-challenge port. Which implementation answers is
  * a deployment decision (`NODE_ANTIBOT_PROVIDER`), not a code path — the boilerplate ships `none`
- * and a live project adds one file plus one line to the registry below. The vendor shortlist and
- * what each costs a deployment live in `docs/modules/antibot.md`.
+ * and a live project adds one file plus one line to the registry below.
  */
 
 import { createProviderRegistry, requireProvider } from '@infrastructure/runtime/provider-registry';
@@ -16,7 +15,7 @@ import type { RungVerdict } from '../antibot-verdict';
 
 /**
  * The challenge shape a self-hosted provider hands the client verbatim — this port's own
- * vocabulary for it, structurally identical to `modules/antibot`'s `AntibotChallenge` schema but
+ * vocabulary for it, structurally identical to the antibot module's `AntibotChallenge` schema but
  * declared here rather than imported from `@types`. Infrastructure must not type-check against a
  * schema only one module owns; the module's controller passes this straight to
  * `successResponse<AntibotChallenge>` with no cast, since the two shapes agree field for field.
@@ -52,11 +51,9 @@ export interface ChallengeParameters {
  * token against the vendor's own endpoint (never by decoding it locally), send the secret from
  * the environment rather than from the request, and treat a network failure as `refused` rather
  * than as a pass.
- *
- * @see docs/modules/antibot.md#choosing-a-provider
  */
 export interface HumanChallengeProvider {
-    /** The name `NODE_ANTIBOT_PROVIDER` selects, and the one `antibot` on `GET /config` publishes. */
+    /** The name `NODE_ANTIBOT_PROVIDER` selects, and the one the human-challenge module's `GET /config` entry publishes. */
     name: string;
 
     /**
@@ -64,7 +61,7 @@ export interface HumanChallengeProvider {
      * by definition: everything here reaches the browser.
      *
      * @param challengeUrl - where a self-hosted provider's widget fetches a challenge from — this
-     *   server's own route, named by the module that owns it (`modules/antibot`), never guessed
+     *   server's own route, named by the module that owns it (the antibot module), never guessed
      *   here. A vendor-hosted provider (its widget fetches from the vendor instead) ignores it.
      * @returns a flat string map, empty when there is nothing to render
      */

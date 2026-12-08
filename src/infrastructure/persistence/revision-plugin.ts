@@ -20,7 +20,7 @@
 import { Document, type Query, type Schema } from 'mongoose';
 
 /**
- * The path that holds the counter. Not `revision`: `locales` already owns a wire field of that
+ * The path that holds the counter. Not `revision`: another module already owns a wire field of that
  * name, with another meaning.
  */
 export const EDIT_REVISION = 'editRevision';

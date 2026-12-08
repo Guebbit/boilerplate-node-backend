@@ -80,7 +80,7 @@ export const RUNTIME_GROUPS: DependencyGroup[] = [
             'transactional email, templates, image processing, ' +
             'and the S3 client the image store uses when `NODE_MEDIA_DRIVER=s3`',
         readMore:
-            '[Email & PDF Rendering](../understand/email-and-rendering.md), [Image processing](../understand/image-processing.md#configuration)',
+            '[Email & Rendering](../understand/email-and-rendering.md), [Image processing](../understand/image-processing.md#configuration)',
         match: ['nodemailer', 'ejs', 'sharp', '@aws-sdk/client-s3']
     },
     {

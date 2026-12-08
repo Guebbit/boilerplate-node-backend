@@ -127,7 +127,7 @@ export const setEtag = (response: Response, row: unknown): void => {
  *
  * @param response - the express response
  * @param row - the row the body describes
- * @param uri - the resource's path on this API, e.g. `/users/abc` (the convention of `Location`)
+ * @param uri - the resource's path on this API, e.g. `/notes/abc` (the convention of `Location`)
  */
 export const answerAsResource = (response: Response, row: unknown, uri: string): void => {
     if (versionOf(row) === undefined) return;

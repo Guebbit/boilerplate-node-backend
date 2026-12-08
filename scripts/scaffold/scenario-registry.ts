@@ -145,7 +145,7 @@ const renderFixtureRegistry = (repoRoot: string): string => {
     const fixtures = renderCollection(
         modules,
         'moduleFixtureTable',
-        "Each module's `shop` fixtures, by module name — `scenarios/module-fixtures.ts` types and reads them."
+        "Each module's seed fixtures, by module name — `scenarios/module-fixtures.ts` types and reads them."
     );
     return [HEADER, fixtures.imports.join('\n'), '', fixtures.declaration, ''].join('\n');
 };

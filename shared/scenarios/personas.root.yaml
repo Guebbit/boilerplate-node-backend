@@ -2,9 +2,9 @@
 # its own from its folder (`personas.yaml`); `npm run regenerate` merges them into
 # `shared/scenarios/personas.yaml`.
 # Ids, images, address books and the filler customers stay in `scenarios/` code.
-# Each password is public on purpose: the demo profile never reaches a database anyone but a
-# developer or CI can see. `NODE_SEED_<NAME>_PASSWORD` overrides it per account.
-# The paired frontend's Cypress suite reads each login from the scenario description (`GET
+# Each password is public on purpose: it only reaches demo data and generated API client
+# collections, never a deployed database. `NODE_SEED_<NAME>_PASSWORD` overrides it per account.
+# The paired frontend's browser suite reads each login from the scenario description (`GET
 # /__test/scenario`), so it keeps no copy. `docs/build/demo-profile.md` links here.
 #
 # state:
