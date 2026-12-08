@@ -21,7 +21,6 @@ import locales from './modules/locales/module';
 import notes from './modules/notes/module';
 import observability from './modules/observability/module';
 import site from './modules/site/module';
-import sitemap from './modules/sitemap/module';
 import users from './modules/users/module';
 import webhooks from './modules/webhooks/module';
 
@@ -36,7 +35,6 @@ export const enabledModules: AppModule[] = [
     notes,
     observability,
     site,
-    sitemap,
     users,
     webhooks
 ];
@@ -83,6 +81,5 @@ export type ModuleName =
     | 'notes'
     | 'observability'
     | 'site'
-    | 'sitemap'
     | 'users'
     | 'webhooks';

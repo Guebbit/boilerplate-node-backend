@@ -292,7 +292,7 @@ RateLimit: "global";r=97;t=41, "credentials-identity";r=9;t=880, "credentials-ad
 - We write them ourselves instead of using express-rate-limit's `draft-8` writer: that one always
   adds `pk`, a truncated unsalted hash of the caller's key (an IPv4 address for the global brake).
   `pk` identifies the caller, so no identifier of the caller is sent.
-- A public cached read (catalogue, locales, `/config`, sitemaps) may carry another visitor's
+- A public cached read (catalogue, locales, `/config`) may carry another visitor's
   `"global"` numbers if a shared cache stores it. They name no one, but a client must ignore
   `RateLimit` on a response served from a cache (`Age` > 0, draft §7.3).
 - The `RateLimit` / `RateLimit-Policy` fields are declared in the contract under

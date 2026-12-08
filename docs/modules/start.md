@@ -54,7 +54,6 @@ flowchart TD
     notes
     observability
     site
-    sitemap
     users
     webhooks
 
@@ -72,7 +71,7 @@ flowchart TD
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef isolated fill:#f4f4f5,stroke:#a1a1aa,color:#52525b,stroke-dasharray:4 3;
     class access,account,api_keys,audit_logs,observability,users generic;
-    class antibot,locales,notes,site,sitemap,webhooks isolated;
+    class antibot,locales,notes,site,webhooks isolated;
 ```
 
 |                 | Reaches                | Reached by                           |
@@ -87,7 +86,6 @@ flowchart TD
 | `locales`       | —                      | —                                    |
 | `notes`         | —                      | —                                    |
 | `site`          | —                      | —                                    |
-| `sitemap`       | —                      | —                                    |
 | `webhooks`      | —                      | —                                    |
 
 <!-- module-graph:end -->
@@ -149,7 +147,6 @@ Ships with every deployment, whatever the project becomes.
 - [`notes`](./notes.md) — The module to copy when starting a new domain, and the anchor of the core tests: a small note with a draft, published, archived life. It SHOULD stay standalone (no dependency either way) and SHOULD NOT change shape lightly.
 - [`observability`](./observability.md) — Health, metrics, the platform operator's audit read and the SSE stream.
 - [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes and invoices and order mails print.
-- [`sitemap`](./sitemap.md) — sitemap.xml for search engines: the home page, the static pages and the pages each module lists, once per language.
 - [`users`](./users.md) — Admin-side user management; the self-service half is account. Deeper: [Sibling doors and erasure](./users-siblings-and-erasure.md).
 - [`webhooks`](./webhooks.md) — Outbound event delivery to a subscriber's own URL. Deeper: [Webhook delivery, switches and updates](./webhooks-delivery.md).
 

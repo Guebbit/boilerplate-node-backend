@@ -18,7 +18,7 @@ today's shape as an example.
 
 Every arrow is an import across a module boundary, through the target's barrel. `access` and `users`
 sit at the reached end: `account`, `api-keys`, `audit-logs` and `users` reach `access`, `account` and
-`api-keys` reach `users`, `observability` reaches `audit-logs`, and `access` reaches none. `notes`, `locales`, `site`, `sitemap`, `webhooks` and `antibot` import
+`api-keys` reach `users`, `observability` reaches `audit-logs`, and `access` reaches none. `notes`, `locales`, `site`, `webhooks` and `antibot` import
 no sibling at all; a module that needs another's data asks its barrel, never its files.
 
 The reverse direction is domain events, and it is a **separate** graph on purpose — an event edge is
