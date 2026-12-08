@@ -24,7 +24,7 @@ const remainingOf = (response: Response): number =>
 describe('helmet', () => {
     /**
      * One case on a plain API response, not a full-set assertion — that breaks on every helmet
-     * upgrade and teaches nothing. the upload-security test already covers the STATIC asset path,
+     * upgrade and teaches nothing. `upload-security.test.ts` already covers the STATIC asset path,
      * which `src/app/static-assets.ts` configures deliberately differently (a relaxed
      * `Cross-Origin-Resource-Policy`); this is the gap, the ordinary JSON path.
      */

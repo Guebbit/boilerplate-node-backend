@@ -1,8 +1,9 @@
 name: Dependency drill
 
 # Stops the database, the cache, the broker and the rate-limit Redis one at a time on the real production compose file and
-# checks what the app does: `/readyz`, a read and a write inside the 5 s limit, and that both work again
-# once the service is back. The same script runs on a laptop: `npm run dependency:drill`.
+# checks what the app does: `/readyz`, a read and a write inside the 5 s limit, that both work again
+# once the service is back and, where the drill signs an account up, that a mail queued meanwhile is
+# held and then delivered. The same script runs on a laptop: `npm run dependency:drill`.
 # docs/operate/dependency-drill.md
 #
 # Its own workflow, outside the `ci` job's `needs:`: it builds the production image and starts the whole
