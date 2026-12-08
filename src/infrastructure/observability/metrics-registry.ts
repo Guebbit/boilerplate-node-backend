@@ -130,7 +130,8 @@ const _jobLastRunGauge = new Gauge({
 
 /**
  * How long a job may go without a success, in seconds, when it declares no `staleAfter`: two
- * daily runs.
+ * daily runs. `ScheduledJobStale` falls back to the same number (`prometheus.alert-rules.root.yaml`)
+ * for a job with no series, so change them together.
  */
 export const DEFAULT_STALE_AFTER_SECONDS = 172_800;
 

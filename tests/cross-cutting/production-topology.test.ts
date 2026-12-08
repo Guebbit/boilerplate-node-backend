@@ -462,26 +462,17 @@ describe('the monitoring profile', () => {
         expect(compose.services[name].security_opt).toContain('no-new-privileges:true');
     });
 
-    /** Alertmanager's credentials arrive as files, and Prometheus holds none: it only reads rules. */
-    it('hands Alertmanager its own secrets and Prometheus none', () => {
-        const holders = Object.entries(mountedSecrets())
-            .filter(([name, secrets]) => MONITORING.includes(name) && secrets.length > 0)
-            .map(([name, secrets]) => [name, secrets]);
-
-        expect(holders).toEqual([
-            [
-                'alertmanager',
-                [
-                    'smtp_password',
-                    'alert_webhook_url',
-                    'alert_heartbeat_token',
-                    'alert_ntfy_url',
-                    'alert_ntfy_token',
-                    'alert_telegram_bot_token',
-                    'alert_pushover_user_key',
-                    'alert_pushover_token'
-                ]
-            ]
+    /** Alertmanager's credentials arrive as files, never as values in its environment. */
+    it('hands Alertmanager its own secrets', () => {
+        expect(mountedSecrets().alertmanager).toEqual([
+            'smtp_password',
+            'alert_webhook_url',
+            'alert_heartbeat_token',
+            'alert_ntfy_url',
+            'alert_ntfy_token',
+            'alert_telegram_bot_token',
+            'alert_pushover_user_key',
+            'alert_pushover_token'
         ]);
     });
 
@@ -515,6 +506,18 @@ describe('the monitoring profile', () => {
             'prometheus',
             'alertmanager'
         ]);
+    });
+});
+
+describe('the host layer of the monitoring profile, without the app', () => {
+    /**
+     * No app to scrape, so no scrape credential: Prometheus and node_exporter only read rules and
+     * the host. A service missing from the file answers `undefined`, not `[]`, so it cannot pass.
+     */
+    it('hands no secret to any monitoring service but Alertmanager', () => {
+        const { prometheus, 'node-exporter': nodeExporter } = mountedSecrets();
+
+        expect({ prometheus, nodeExporter }).toEqual({ prometheus: [], nodeExporter: [] });
     });
 });
 
