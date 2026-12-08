@@ -30,7 +30,7 @@ rules:
       evidence:
           backend:
               - src/app/config-routes.ts (`operator`, `termsVersion` on `GET /config`)
-              - shared/rules/frontend-links.yaml `staticPages` and src/modules/sitemap/config.ts
+              - each module's `frontend-links.yaml` `staticPages` (assembled into `shared/rules/frontend-links.yaml`), and the sitemap where the `sitemap` module is
               - .env-example `NODE_LEGAL_*`
           frontend:
               - routes `terms` (src/modules/account/routes.ts), `privacy` (cookie section `#cookies`, `BrowserStorageTable`) and `legal` (src/modules/site/routes.ts)
@@ -42,7 +42,7 @@ rules:
           - e-Commerce Directive 2000/31 Art. 5(1) (legal notice)
       notes: >
           The pages are frontend routes. This backend's half is the operator identity and
-          `termsVersion` on `GET /config`, and the page paths in the sitemap. A shipped
+          `termsVersion` on `GET /config`, and, where the `sitemap` module is, the page paths in its sitemap. A shipped
           `<LegalPlaceholder>` (a visible "text missing" warning plus a section checklist, no legal
           wording) is the designed default. Writing the text is the operator's go-live step
           (frontend INSTALL.md, backend docs/use-the-shop/before-you-sell.md). It goes in the view

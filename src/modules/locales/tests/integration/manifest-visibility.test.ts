@@ -4,7 +4,7 @@
  * (`shared/locales/it.json`) is always among the supported ones, so the scoped read that drops a
  * switched-off ROW is not enough: the file-backed language came back as `active: true`. Every
  * caller now sees it as `active: false`: a client that bundles the language itself needs that row
- * to stop offering it. The sitemap, which lists only the active ones, leaves it out.
+ * to stop offering it. A sitemap, on a tier that has one, lists only the active ones, so it leaves it out.
  */
 
 import { setupTestDb } from '@tests/setup-test-db';

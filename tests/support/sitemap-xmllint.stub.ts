@@ -6,8 +6,6 @@
  * `import.meta` does not exist, so the whole package would fail to PARSE. Nothing here calls
  * `xmlLint`, which shells out to the `xmllint` binary; the real file still loads in production,
  * where Node runs `sitemap` as the ES module it is.
- *
- * @see docs/modules/sitemap.md#libraries
  */
 
 /**

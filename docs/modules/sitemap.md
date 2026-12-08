@@ -10,7 +10,8 @@ sitemap.xml for search engines: the home page, the static pages and the pages ea
 ::: tip At a glance
 **Owns** — `sitemap.xml`: the static pages, plus the pages each module registers as a source, once per language, built on request.
 **Depends on** — nothing: a module that has public pages declares them (`sitemapSources`), so no module is imported here. The languages come from the API's own served list (`@infrastructure/i18n`), so it works with no `locales` module (the deployed dictionaries plus the fallback language).
-**Breaks if you change** — the index address: the frontend's `robots.txt` names `/sitemap/index.xml`.
+**Ships with** — the shop tier only. `notes`' source and the kernel's `sitemapSources` point are on every tier, so copying this folder into a lower tier lists published notes at once.
+**Breaks if you change** — the index address: the frontend's `VITE_SITEMAP_URL` points `robots.txt` at `/sitemap/index.xml`.
 :::
 
 ## Its neighbourhood
@@ -30,7 +31,7 @@ the list, so the sitemap is built here from the modules' own data, not shipped a
 ```mermaid
 flowchart LR
     Bot[Search engine] -->|"1. GET /robots.txt"| FE[Frontend nginx]
-    FE -->|"Sitemap: API/sitemap/index.xml"| Bot
+    FE -->|"Sitemap: VITE_SITEMAP_URL"| Bot
     Bot -->|2. GET /sitemap/index.xml| BE[sitemap module]
     BE --> Pages["pages-N.xml<br/>static pages × languages"]
     BE --> Src["notes-N.xml, products-N.xml, …<br/>one source per module × languages"]
@@ -41,7 +42,7 @@ flowchart LR
 
 The API host serves the sitemap while the pages live on the frontend host. That is allowed: a
 `Sitemap:` line in the site's own `robots.txt` may name another host (sitemaps.org, "cross
-submits"). The line is written by the frontend only when indexing is switched on there.
+submits"). The line is written by the frontend only when indexing is switched on there and `VITE_SITEMAP_URL` is set (the shop's deployment sets it to this module's index).
 
 ## The files
 
@@ -73,7 +74,7 @@ submits"). The line is written by the frontend only when indexing is switched on
 - **Cached for an hour** (`Cache-Control: public, max-age=3600`). No job and no file on disk: the
   answer is always current, and one process is the supported shape.
 - **No switch.** It holds only addresses a stranger can already open. Whether anyone is pointed at
-  it is the frontend's `VITE_ROBOTS_INDEX`.
+  it is the frontend's `VITE_ROBOTS_INDEX` and `VITE_SITEMAP_URL`.
 - A page is `NODE_FRONTEND_URL/<language>/<path>`, the same template pattern as the mail links: a
   product's path is `NODE_FRONTEND_LINK_PRODUCT`, a note's is the `notePublished` row of
   `frontend-links.yaml`. The static page list is the `staticPages` rows of the same file, each

@@ -256,7 +256,6 @@ Ships with every deployment, whatever the project becomes.
 - [`notes`](./notes.md) — The module to copy when starting a new domain, and the anchor of the core tests: a small note with a draft, published, archived life. It SHOULD stay standalone (no dependency either way) and SHOULD NOT change shape lightly.
 - [`observability`](./observability.md) — Health, metrics, the platform operator's audit read and the SSE stream.
 - [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes and invoices and order mails print.
-- [`sitemap`](./sitemap.md) — sitemap.xml for search engines: the home page, the static pages and the pages each module lists, once per language.
 - [`users`](./users.md) — Admin-side user management; the self-service half is account. Deeper: [Sibling doors and erasure](./users-siblings-and-erasure.md).
 - [`webhooks`](./webhooks.md) — Outbound event delivery to a subscriber's own URL. Deeper: [Webhook delivery, switches and updates](./webhooks-delivery.md).
 
@@ -277,6 +276,7 @@ The pet-supply e-commerce domain this boilerplate demos itself with, and the sta
 - [`returns`](./returns.md) — Sending goods back, including the EU withdrawal button. Deeper: [Remedies for a return](./returns-remedies.md), [Declining, closing and cancelling a return](./returns-statuses-and-cancellation.md), [The withdrawal button and its deadlines](./returns-withdrawal.md).
 - [`shop`](./shop.md) — The shop itself: its time zone, where goods come back to, what it ships to, and the one currency it trades in.
 - [`shop-tasks`](./shop-tasks.md) — The shop's side of the helpdesk: opens a to-do for each payment, stock or delivery situation that needs a person, writes the buyer's messages and the staff's work notices, and sends the staff digest. Deeper: [Shop-tasks notices, digest and badge](./shop-tasks-notices.md), [Shop to-dos by situation](./shop-tasks-todos.md).
+- [`sitemap`](./sitemap.md) — sitemap.xml for search engines: the home page, the static pages and the pages each module lists, once per language.
 - [`stats`](./stats.md) — Sales numbers, read on demand from the modules that own them.
 - [`stock-alerts`](./stock-alerts.md) — Back-in-stock requests: a signed-in buyer asks to be told once when a product they cannot order can be again.
 - [`tasks`](./tasks.md) — Situations someone must take and close: contact messages and system-opened tasks, routed to the staff who hold the matching permission set. Deeper: [Task kinds, jurisdiction and lifecycle](./tasks-lifecycle.md), [Task notices and the staff badge](./tasks-notices.md).

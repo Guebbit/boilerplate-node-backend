@@ -1,7 +1,8 @@
 /**
  * @module
- * The schema of `shared/rules/frontend-links.yaml`: the frontend paths a mail or a sitemap links
- * to, the staff screens a work-notice mail points at, and the sitemap's static pages.
+ * The schema of `shared/rules/frontend-links.yaml`: the frontend paths a mail links to (and a
+ * sitemap, where the `sitemap` module is), the staff screens a work-notice mail points at, and the
+ * public pages that take no id (`staticPages`).
  *
  * The file is assembled from a root file and one `frontend-links.yaml` per module, so which rows
  * exist depends on which modules do: the lists are open. The module that reads a row checks it
