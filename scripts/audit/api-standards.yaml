@@ -139,14 +139,13 @@ rules:
               https://www.rfc-editor.org/rfc/rfc9111#section-7.3,
               https://www.rfc-editor.org/rfc/rfc9111#section-5.2.2.7
           ]
-      evidence:
-          [
+      evidence: [
               src/infrastructure/http/middlewares/cache.ts,
               src/kernel/middlewares/authorizations.ts,
               src/app/routes.ts,
-              src/modules/account/routes.ts,
-              src/modules/account/session/cookies.ts,
-              src/modules/account/oauth,
+              src/modules/account/routes.ts, # on a tier that has the account module
+              src/modules/account/session/cookies.ts, # on a tier that has the account module
+              src/modules/account/oauth, # on a tier that has the account module
               docs/understand/redis-cache.md#response-headers,
               docs/understand/defences/http-and-caches.md
           ]
@@ -284,14 +283,13 @@ rules:
       rule: A `null` member in a merge patch removes that member from the target, at any depth (inside a keyed map it removes the key).
       house: '`null` is accepted only on a field whose request type lists `null`; anywhere else it is a 422 (docs/understand/write-methods.md#empty-null-omitted).'
       source: https://www.rfc-editor.org/rfc/rfc7396#section-2
-      evidence:
-          [
+      evidence: [
               docs/understand/write-methods.md#patch-—-json-merge-patch,
               docs/understand/write-methods.md#empty-null-omitted,
               openapi.yaml paths.*.patch.requestBody,
               src/kernel/registry.ts TranslatableTarget,
               src/modules/*/module.ts translatables,
-              src/modules/locales/services/translations.ts
+              src/modules/locales/services/translations.ts # on a tier that has the locales module
           ]
       lint: no
       difference: null
@@ -315,12 +313,11 @@ rules:
       section: semantics
       rule: A member whose patch value is neither `null` nor an object replaces the stored member whole (a scalar is set; an array replaces the whole array, no element merged); an object value merges into the stored member by the same rules, one level down.
       source: https://www.rfc-editor.org/rfc/rfc7396#section-2
-      evidence:
-          [
+      evidence: [
               docs/understand/write-methods.md#patch-—-json-merge-patch,
               src/modules/*/services,
-              src/modules/locales/services/translations.ts,
-              src/modules/locales/services/entries.ts
+              src/modules/locales/services/translations.ts, # on a tier that has the locales module
+              src/modules/locales/services/entries.ts # on a tier that has the locales module
           ]
       lint: no
       difference: null
@@ -332,13 +329,12 @@ rules:
       rule: 'A 429 is answered only for too many requests in a time window, its body SHOULD explain the condition, and it MUST NOT be stored by a cache (§4).'
       house: 'Every 429 carries `Retry-After` in whole seconds (docs/reference/errors.md#headers-on-an-error).'
       source: https://www.rfc-editor.org/rfc/rfc6585#section-4
-      evidence:
-          [
+      evidence: [
               src/infrastructure/http/middlewares/rate-limit.ts,
               src/infrastructure/http/response.ts,
-              src/modules/account/cooldown.ts,
-              src/modules/account/mail-budget.ts,
-              src/modules/account/services/two-factor-outcomes.ts,
+              src/modules/account/cooldown.ts, # on a tier that has the account module
+              src/modules/account/mail-budget.ts, # on a tier that has the account module
+              src/modules/account/services/two-factor-outcomes.ts, # on a tier that has the account module
               docs/reference/errors.md#headers-on-an-error
           ]
       lint: possible
@@ -560,10 +556,9 @@ rules:
       section: AIP-135 / AIP-164 / AIP-165 / AIP-216 / AIP-235, delete and state
       rule: 'A DELETE has no body and removes the resource, and a Delete SHOULD return Empty (AIP-135); a soft delete returns the resource; a refused state transition is a precondition failure; a DELETE names one resource, and deleting many is a POST custom method (AIP-235 MUST, AIP-165).'
       source: [https://google.aip.dev/135, https://google.aip.dev/165, https://google.aip.dev/235]
-      evidence:
-          [
+      evidence: [
               openapi.yaml paths.*.delete,
-              src/modules/api-keys/openapi.yaml,
+              src/modules/api-keys/openapi.yaml, # on a tier that has the api-keys module
               docs/understand/write-methods.md#delete-—-remove,
               docs/understand/write-methods.md#repeating-an-action-409
           ]
