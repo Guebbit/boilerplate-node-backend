@@ -109,6 +109,20 @@ A payload that carries no id cannot be made single-use, so it is refused. The in
 a Map swept from its front (every record lives the same time, so insertion order is expiry order);
 Redis `SET NX` widens the claim across workers when it is reachable.
 
+## Loading its challenge
+
+No third-party font, script or image is loaded by the app shell; Cloudflare Turnstile loads on a
+form, and only when it is the configured human check. The sweep is a table, not a test: a new
+`localStorage` key or header belongs in it in the same change; a new backend cookie is a row in
+`shared/rules/cookies.yaml`. The frontend shows the same
+inventory to the visitor on its privacy page (`#cookies`), rendered from one list in code, with its
+purpose and lifetime cells translated.
+
+None of this is hand-kept. [Package Dependencies](../reference/package-dependencies.md) derives who
+imports what straight from the source tree, and a module that owns one gets a `## Libraries`
+section on its own page — why this library, what was rejected — the same shape
+[`antibot`](../modules/antibot.md#choosing-a-provider) already uses to justify its provider choice.
+
 ## Read next
 
 - [Modules overview](./start.md) — the whole context map

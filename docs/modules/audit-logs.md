@@ -435,6 +435,26 @@ This module's own rules are in its `alerts.yaml`, with their `promtool` cases in
 | ------------------ | -------------------------------------- |
 | `AuditSinkFailing` | any audit entry not persisted in 5 min |
 
+## Scoping an incident
+
+**Scoping the incident** — the queries that establish who and what, all already indexed for
+exactly this:
+
+- `GET /audit?actor=<id>` — everything one account did or had done to it.
+- `GET /audit?action=<action>` — every occurrence of one action across accounts, for
+  the audit vocabulary each module owns (`account/audit.ts`, `users/audit.ts`, …). `auth.login`,
+  `admin.user.erased` and `auth.data_export.downloaded` are usually the first three worth checking.
+  `GET /observability/audit` is the incident feed only (security refusals, failed sign-ins), not
+  this full ledger.
+- `GET /audit?credential=sk_…` — everything one API key did, by its public name; the question for a
+  leaked key, and the way to find what it left running.
+- `since` and `until` on any of these bound the incident window: `(since, until]`, so two windows
+  that meet at one instant share no row and miss none.
+- The Winston log lines in Loki (the actor is `user.id`, the address `client.address`; see
+  [Winston](../operate/winston.md#field-names-in-the-log-line)), same actor or time window, once the queryable collection's
+  180-day window (`NODE_AUDIT_RETENTION_DAYS`) is not enough — Loki's own retention is longer or
+  shorter depending on how the stack is configured, see [ops: Data retention](../reference/ops.md#data-retention).
+
 ## Read next
 
 - [`observability`](./observability.md) — the module's OTHER reader, `GET /observability/audit`

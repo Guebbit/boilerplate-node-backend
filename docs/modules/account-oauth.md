@@ -198,8 +198,7 @@ they were told about.
 | `passport` + strategies     | active        | a session-and-middleware model this app does not use, and two strategies to keep patched                     |
 | hand-written token exchange | —             | what this file replaced: PKCE, state and claim checks are exactly what `CLAUDE.md` rules out writing by hand |
 
-`services/oauth.ts` is the standing example of a flow with one choreography many ports funnel through — sign-in, sign-up and the refusal of an unlinked
-address, the one choreography every provider funnels through.
+`services/oauth.ts` is the standing example of a flow that many ports funnel through: sign-in, sign-up and the refusal of an unlinked address are one choreography for every provider.
 
 ## Read next
 

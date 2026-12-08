@@ -146,7 +146,13 @@ The auth resolver gives a token whose user no longer exists `undefined`, not a r
 
 `asyncapi.internal.yaml` declares the module's own queue: `worker.account.export`, with `AccountExportJobPayload`, consumed by the module's own worker. It declares no `servers`; the shared `rabbitmqLocal` binds it. With no broker the export runs inline after the `202`. See [AsyncAPI workflow](../build/asyncapi-workflow.md).
 
+One payload field has a closed set of values that is the module's own rule table, the revocation reasons. The code derives its type from that table, and a compile-time check proves it against the generated enum (`REASONS_MATCH_CONTRACT` in `account/domain/revocation.ts`), so the contract and the rules cannot drift apart. See [AsyncAPI workflow](../build/asyncapi-workflow.md).
+
+## Audit and analytics events
+
 `USER_SIGNED_UP` (analytics) and `auth.signup` (audit) describe the same instant, and both should exist: one answers "how many signups this week", the other "who created this account, from which IP". Logins and account deletion are audited as well. Revoking an account's sessions is announced as the domain event `account.sessions_revoked`, which `api-keys` listens to in order to revoke the keys that account minted: as imports that would be a cycle, as an event the dependency arrow points one way only.
+
+## What `PUT /account` stores
 
 Two doors keep `PUT /account` honest: the one field that used to need a held state, the new address, has its own door (`POST /account/email-change`, held as `pendingEmail` until proven), so `PUT /account` stores exactly what it is sent; and `DELETE /account` answers 202 because the removal is scheduled, not done. The permission rule conditions on the session answers (a sign-in, `GET /account`, a refresh) are the one place `null` is an operand rather than a value. See [Write methods](../understand/write-methods.md).
 
@@ -241,7 +247,7 @@ A module that freezes a record at creation (an order, in a shop) reads `termsVer
 
 ## How its services are laid out
 
-`account` took the same step, and then a second one: two namespaces behind one `index.ts`, not one
+Where `service.ts` outgrows one file it becomes a `services/` folder. `account` took that step, and then a second one: two namespaces behind one `index.ts`, not one
 — `accountService` and `twoFactorService`. `export.ts` stays out of both on purpose (see the
 barrel's own docblock). A single
 object meant every caller of `accountService.login` was, to TypeScript, also coupled to 2FA;
@@ -291,6 +297,10 @@ This module's own rules are in its `alerts.yaml`, with their `promtool` cases in
 | `OneTimeTokenGuessing`       | more than 20 refused one-time link tokens on one flow in 15 min                                                                                                  |
 | `RefreshTokenReuse`          | a refresh token was replayed after rotation                                                                                                                      |
 | `AccountExportFailing`       | any personal-data export failed in 15 min (the GDPR deadline is running)                                                                                         |
+
+## Its collections
+
+The module declares collections that expire by TTL index, as `webhooks` does. See [MongoDB and Mongoose](../understand/mongodb-mongoose.md).
 
 ## Restoring a backup {#restoring-a-backup}
 
@@ -368,7 +378,36 @@ survives, write it in the incident log, as the
 [Art. 33 runbook](../understand/data-protection.md#breach-runbook-art-33-—-72-hours) already asks: the erasures that
 could not be re-applied, and why.
 
-The module declares collections that expire by TTL index, as `webhooks` does. See [MongoDB and Mongoose](../understand/mongodb-mongoose.md).
+## Writes that are not an edit
+
+The revision counter moves wherever `updatedAt` moves, so a write that is not an editor's edit passes `timestamps: false` and touches neither. The account does this for the writes below, so an admin's form is never invalidated by a customer logging in:
+
+- a session token
+- a password change
+- the reaper's warning on an inactive account
+
+See [Conditional writes](../understand/write-methods-conditional.md).
+
+## A refused signup answers like an accepted one
+
+`POST /account/signup` answers a refused address with the same `201` and the same `Location: /account` as an accepted one, and creates nothing: the antibot refusal must look like a success, or the answer would tell a bot which attempts were caught. It is a deliberate exception to the usual refusal rules in [Write methods](../understand/write-methods.md).
+
+## Where its jobs and its OAuth port live
+
+The `jobs/` row is the interesting one. Leaving a mechanism directory answered _which tier_ owns it —
+expiring a refresh token is `account`'s business, not the substrate's. Landing in `services/`
+answers _where in the module_, under the
+rule [Modules](../understand/modules.md#what-a-module-contains) states: a module root holds the manifest, the
+barrel, the contract files, the single-file layers and the self-registering slots, and everything
+else goes in a folder named for what it holds. A scheduled job is behaviour, so it sits with the
+rest of the module's behaviour.
+
+`account/oauth/providers/` is the one in the tree. It declares what an identity provider must do
+(a registry, errors, the state cookie) and selects on the provider's `NODE_OAUTH_<NAME>_CLIENT_ID` pair:
+`github.ts` and `google.ts` are both real; the `fake` used in dev and tests is a
+[test double](../build/test-doubles.md), outside `src/`. It is not
+`infrastructure` for the reason the table above gives: a substrate that knew what an
+OAuth handshake was would be holding a business rule.
 
 ## Rotating its keys {#rotating-its-keys}
 

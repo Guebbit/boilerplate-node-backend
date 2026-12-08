@@ -222,7 +222,7 @@ checks a stored row against it before any handler runs.
 | ----------------- | --------------------------------------------------------------------------------------------- |
 | A module's events | `src/modules/<module>/asyncapi.domain-events.yaml`, a fragment of the `domain-events` section |
 | The kernel's own  | `shared/contracts/asyncapi.domain-events.yaml` (`outbox.event_dead`), the section's document  |
-| Channel key       | `domain.<event>`; `address` is the event's own name (`order.canceled`)                        |
+| Channel key       | `domain.<event>`; `address` is the event's own name (`note.published`)                        |
 | Message, payload  | `<Pascal>DomainEvent`, `<Pascal>DomainEventPayload`; operation `domain<Pascal>` (`send`)      |
 | `x-transport`     | `outbox`: stored as a row and relayed. `in-process`: a plain `emitDomainEvent`, never stored  |
 | Servers           | none: neither transport is a broker                                                           |

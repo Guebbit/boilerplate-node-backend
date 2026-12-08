@@ -67,7 +67,7 @@ The routes are unauthenticated on purpose. `npm run demo` binds loopback beside 
 ← 400 problem+json, errors[0].message: unknown scenario: 42
 ```
 
-A build failure mid-restore answers a `500` problem document with the real cause only in the server log, never the response — the same reasoning as every other unhandled failure this API answers. Every lever refuses in the API's own [problem details](../reference/errors.md#problem-details).
+A build failure mid-restore answers a `500` problem document with the real cause only in the server log, never the response. Every lever refuses in the API's own [problem details](../reference/errors.md#problem-details).
 
 `GET /__test/scenario`:
 
@@ -83,7 +83,7 @@ A build failure mid-restore answers a `500` problem document with the real cause
 
 ### The clock
 
-`Date` alone is faked (`@sinonjs/fake-timers`, `toFake: ['Date']`, `shouldAdvanceTime`), installed by `scenarios/run-server.ts` before the app loads. Timers, the Mongo driver's heartbeats and `performance` stay real, so nothing freezes. The interface and the slot the routes read it from are in `scenarios/support/demo-clock.ts`, with the fake; the package is a dev dependency and a production image never loads it. Short env windows would not do: they cannot reach the constants that are hard-coded, and they are process-wide.
+`Date` alone is faked (`@sinonjs/fake-timers`, `toFake: ['Date']`, `shouldAdvanceTime`), installed by `scenarios/run-server.ts` before the app loads. Timers, the Mongo driver's heartbeats and `performance` stay real, so nothing freezes. The interface and the slot the routes read it from are in `scenarios/support/demo-clock.ts`, with the fake; the package is a dev dependency and a production image never loads it.
 
 ```mermaid
 flowchart LR

@@ -315,6 +315,18 @@ This module's own rules are in its `alerts.yaml`, with their `promtool` cases in
 
 The fan-out (`services/publish.ts`) matches every enabled subscription against an event with no tenant filter at all. That is correct here: there is only one site's subscriptions to match. `webhooks.tenant` is one of the explicit tenant columns the code keeps. See [Tenancy](../understand/tenancy.md).
 
+## Telling recipients of an erasure
+
+Subscribe every integration that syncs customers to `user.erased` and `user.updated` (Art. 19).
+
+No new queue, no new dependency. The relay hands rows to the same in-process bus every module
+already subscribes to. Before it does, it checks the row against the event's schema in the
+`domain-events` section of `asyncapi.yaml` (see [Domain events](../build/asyncapi-workflow.md#domain-events)):
+a name the contract does not declare, or a payload that fails its schema, fails the dispatch like a
+throwing consumer would, so the row is retried and then parked `dead`. An unknown field is dropped,
+not refused. No broker is involved: nothing here crosses a process boundary that was not already
+crossed by `webhooks`' own queue.
+
 ## Read next
 
 - [Webhook delivery, switches and updates](./webhooks-delivery.md) — a deeper page of this module

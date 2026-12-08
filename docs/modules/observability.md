@@ -242,14 +242,6 @@ Use this for live widgets in a custom UI. For historical charts, query your back
 
 `GET /observability/health` reports the active provider as `telemetry.analytics`, `{ provider, configured }`, so a provider selected without its credentials is visible rather than indistinguishable from a working one. See [Analytics](../understand/analytics.md).
 
-## Read next
-
-- [`audit-logs`](./audit-logs.md) — the collection behind the audit route
-- [The Observability Layer](../understand/observability-layer.md) — what is measured and where
-- [Observability Reference](../operate/observability-reference.md) — every metric and its meaning
-- [Observability Endpoints](../reference/observability.md) — the contract for these routes
-- [AsyncAPI Workflow](../build/asyncapi-workflow.md) — the SSE stream's contract
-
 ## Two routes that are not contract-tested from the request side
 
 Both for transport reasons rather than contract ones:
@@ -288,3 +280,11 @@ anything.
 
 The comparison is `timingSafeEqual`, not `===`: a byte-by-byte comparison that returns early leaks
 the token's prefix to anyone willing to measure, and the whole token to anyone patient.
+
+## Read next
+
+- [`audit-logs`](./audit-logs.md) — the collection behind the audit route
+- [The Observability Layer](../understand/observability-layer.md) — what is measured and where
+- [Observability Reference](../operate/observability-reference.md) — every metric and its meaning
+- [Observability Endpoints](../reference/observability.md) — the contract for these routes
+- [AsyncAPI Workflow](../build/asyncapi-workflow.md) — the SSE stream's contract

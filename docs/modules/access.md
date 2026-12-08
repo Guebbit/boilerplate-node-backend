@@ -123,11 +123,11 @@ is one database write: give somebody an administrator membership again, with the
 **Every signed-in account is a customer, staff included.** A request's _audience_ is computed, never
 stored or granted, and unioned with the one staff role the account may hold:
 
-| Audience     | When                                       | Holds                                              |
-| ------------ | ------------------------------------------ | -------------------------------------------------- |
-| `guest`      | no session                                 | the storefront: published products, the dictionary |
-| `unverified` | a session, the account has no `verifiedAt` | the above, plus its own orders, payments, basket   |
-| `customer`   | a session, the account has `verifiedAt`    | the above, plus `checkout:Cart`                    |
+| Audience     | When                                       | Holds                                                                                |
+| ------------ | ------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `guest`      | no session                                 | what the public pages need to render (`LocaleStorefront`)                            |
+| `unverified` | a session, the account has no `verifiedAt` | the same: what an unproven address withholds is declared by the module that needs it |
+| `customer`   | a session, the account has `verifiedAt`    | the same, plus whatever a module grants to every proven address                      |
 
 ```mermaid
 flowchart LR
@@ -151,10 +151,7 @@ account has no authenticator app armed, so an account that holds `admin` and no 
 that can enrol. See
 [Staff need an authenticator app](../modules/account-two-factor.md#staff-need-an-authenticator-app).
 
-Using a basket needs no rule: every signed-in account shops, staff included, so the cart routes,
-a reorder and a wishlist's move into the cart ask only for a signed-in session. Placing an order
-and the card steps ask `checkout:Cart`, which answers an unproven address with `EMAIL_NOT_VERIFIED` ("confirm your email") instead of a bare
-permissions error. An order's `actions.pay` is offered only to a caller who holds the checkout rule.
+A route that asks only for a signed-in session needs no rule: it serves every signed-in account alike, staff included, so a staff member reads and writes their own data exactly like anyone else. A module grants an audience a set when every account of that audience should hold it, and asks for a rule only where an unproven address must be told apart from a refusal.
 
 ## The first administrator {#the-first-administrator}
 

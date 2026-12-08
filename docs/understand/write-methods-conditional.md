@@ -62,7 +62,7 @@ sequenceDiagram
     S-->>C: 200 (not 412)
 ```
 
-- **Who:** the create of a note, and its actions (publish, archive, unarchive).
+- **Who:** the creates and the actions of every module that versions its rows: `notes` (publish, archive, unarchive), and `users`, `account`, `locales` and `webhooks` where they write with `x-versioned`.
 - **How:** the controller calls `answerAsResource(response, row, uri)`: `setEtag` plus
   `Content-Location`, in the path convention `Location` uses. The body must be what a `GET` on that
   URI returns right after (§8.7).
@@ -182,11 +182,11 @@ Three rules keep it honest. Break any one and a lost update gets through:
   `repository.deleteOne` meet it. A module's service never sees a header.
 - **The body is validated first.** A 422 for a body the schema refuses wins over a 412.
 - **The whole tag validates reads; the edit part validates writes.** A versioned item read
-  (`notes`) answers `If-None-Match` with `304` when the whole tag
+  (`notes`, `users`, and the other modules that version their rows) answers `If-None-Match` with `304` when the whole tag
   matches, on a Redis miss and a hit alike. The digest moves with price, language and the caller's `actions`, so a
   `304` is never stale; the edit part is the only thing a write checks.
 - **The cached reads are a separate case.** Two families answer `If-None-Match` with `304` on no
-  change, through Express's own ETag check: the `privateNoCache` reads (`notes`: a private copy the browser revalidates) and every
+  change, through Express's own ETag check: the `privateNoCache` reads (a private copy the browser revalidates; `notes` is one) and every
   `setCache` read (the shared copy, revalidated once
   `max-age` runs out or at once under `browserRevalidate`). Each such `GET` carries
   `x-cache` in its fragment, and the bundler declares the answer (the shared `NotModified`: no
