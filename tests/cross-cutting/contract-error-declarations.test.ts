@@ -7,7 +7,7 @@
  *            twin; an undeclared status is a response their generated types lack.
  * Source:    the fragments, not the generated bundle: a failure there names a line nobody edits.
  * Scope:     the 404 on a path id, and the codes a guard makes. The 422 on a body or query id is
- *            the malformed-ids sweep. `GET /account`, `GET /observability/events`
+ *            `tests/integration/malformed-ids.test.ts`. `GET /account`, `GET /observability/events`
  *            and `GET /observability/metrics` are NOT asserted: whether each is an omission or a
  *            deliberate shape is for those endpoints to answer, in a file shared by three repos.
  * Codes:     an operation's `x-error-codes` lists what it can send. Four checks hold it true:

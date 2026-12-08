@@ -10,7 +10,7 @@
  * response with no JSON schema of its own (a 302, the invoice PDF), which accepts anything.
  *
  * `tests/support/contract.ts` calls this from one shared `afterEach`. The fuzz suite
- * calls it directly, once per generated request, so a
+ * (`tests/fuzz/endpoints.fuzz.test.ts`) calls it directly, once per generated request, so a
  * mismatch throws INSIDE `fast-check`'s property function and shrinks to the smallest failing
  * input rather than surfacing from an unrelated `afterEach`.
  */

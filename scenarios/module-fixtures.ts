@@ -23,7 +23,6 @@ export interface ModuleFixtureEntry {
     after?: readonly string[];
     /**
      * Also seeded by `blank` — the harness-only scenario, for rows a spec cannot create itself.
-     * No entry is baseline on the empty tier.
      */
     baseline?: boolean;
 }

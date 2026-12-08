@@ -7,7 +7,7 @@
  *           CLI, so this is its own liveness probe.
  * Process:  the real `eslint` binary, not `ESLint#lintFiles`: the Node API's config loader needs
  *           `jiti` to read `eslint.config.ts`, which does not resolve inside a jest worker (the
- *           reason `apply.test.ts` shells out to the seed runner). `npm run lint` is a
+ *           reason `apply.test.ts` shells out to `scenarios/apply.ts`). `npm run lint` is a
  *           subprocess too.
  * Real file: briefly under `src/modules/notes/`. `parserOptions.project` resolves against the
  *           physical TypeScript program, so a virtual path fails to parse before the boundaries

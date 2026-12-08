@@ -1,6 +1,6 @@
 /**
  * `resolveBearer`/`resolveCookie`/`watchCookie` — `src/kernel/authentication.ts`, the one branch
- * the authorizations test cannot reach: that file registers a resolver at
+ * `tests/unit/kernel/authorizations.test.ts` cannot reach: that file registers a resolver at
  * module load, so this is a separate file specifically to keep `resolver` unset — Jest gives each
  * test file its own module registry, so importing `@kernel/authentication` here without calling
  * `registerAuthResolver` first is what exercises the "no `account` module in this build" branch.

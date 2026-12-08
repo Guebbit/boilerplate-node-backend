@@ -262,7 +262,7 @@ const sendWrite = async (
     contentType = 'application/json',
     skipField?: string
 ): Promise<Response> => {
-    const { user, bearer } = await authenticateAs();
+    const { user, bearer } = await authenticateAs('admin');
     const world = await seedWorld(user, operation.path);
     const payload = { ...body };
     for (const [field, override] of Object.entries(
@@ -401,7 +401,7 @@ describe('every operation that requires an Idempotency-Key (contract-derived)', 
         )(
             '$label refuses a request without the key as 400 IDEMPOTENCY_KEY_REQUIRED',
             async ({ operation }) => {
-                const { user, bearer } = await authenticateAs();
+                const { user, bearer } = await authenticateAs('admin');
                 const world = await seedWorld(user, operation.path);
 
                 const response = await api()

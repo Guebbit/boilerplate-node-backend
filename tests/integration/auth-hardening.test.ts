@@ -9,7 +9,7 @@ import { t } from '@infrastructure/i18n';
  * a root-level suite rather than moving into any one module.
  *
  * Credential-endpoint rate limiting and the antibot challenge gate are not covered here: they
- * belong to a sign-in module, and the empty tier has none beyond `admin-key`.
+ * belong to the sign-in module that owns them, and are tested there.
  */
 
 /**

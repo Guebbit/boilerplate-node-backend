@@ -47,7 +47,7 @@ describe('every path of the spec, asked with every method it does not declare', 
     it('seeds the rows of every installed module, and only those', async () => {
         // The sweep below names rows from this world; a module whose seeder went unfound would
         // leave its paths on a well-formed id and pass by testing less.
-        const { user } = await authenticateAs();
+        const { user } = await authenticateAs('admin');
         const world = await seedWorld(user);
 
         expect(Object.keys(world)).toEqual(['noteId']);
@@ -59,7 +59,7 @@ describe('every path of the spec, asked with every method it does not declare', 
             // As admin. The early 405 guard (`app/routes.ts`) runs before module auth on every literal path and
             // every shadowed template; only a templated path with no more specific sibling reaches the
             // router's auth, and so a 401 for an anonymous caller, first.
-            const { user, bearer } = await authenticateAs();
+            const { user, bearer } = await authenticateAs('admin');
             const url = buildUrl(operation, await seedWorld(user, operation.path));
             // HEAD rides on GET, and OPTIONS is listed wherever the path has any method (the guard's rule).
             const allow = [

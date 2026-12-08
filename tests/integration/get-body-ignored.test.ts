@@ -23,7 +23,7 @@ describe('a GET body is ignored', () => {
         ['/config', false],
         ['/notes', true]
     ])('answers GET %s as the bare request does', async (url, staff) => {
-        const { bearer } = await authenticateAs();
+        const { bearer } = await authenticateAs('admin');
         const headers: Record<string, string> = staff ? { Authorization: bearer } : {};
 
         const bare = await api().get(url).set(headers);

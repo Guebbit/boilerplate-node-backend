@@ -167,7 +167,7 @@ describe('an id in the URL path', () => {
         });
 
         it('answers 404 for a malformed value, as it does for an unknown one', async () => {
-            const { user, bearer } = await authenticateAs();
+            const { user, bearer } = await authenticateAs('admin');
             const world = await seedWorld(user, operation.path);
             const body =
                 BODY_THAT_REACHES_THE_404[`${operation.method} ${operation.path}`] ??

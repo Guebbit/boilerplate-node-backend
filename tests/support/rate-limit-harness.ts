@@ -1,12 +1,11 @@
 /**
  * A trivial app for driving a rate limiter in isolation, over real HTTP.
  *
- * Neither of `tests/support/express.ts`'s stub (no real middleware runs) nor the test HTTP harness's
+ * Neither of `tests/support/express.ts`'s stub (no real middleware runs) nor `tests/support/http.ts`'s
  * fully mounted app (routing, auth and serialization the property under test has nothing to do
  * with) fits: a limiter's behaviour is a property of `express-rate-limit`'s own middleware, which
- * `no-restricted-imports` treats as an integration concern — see e.g.
- * a module's identity rate-limit test and its tasks-module
- * twin.
+ * `no-restricted-imports` treats as an integration concern — see a module's own
+ * identity rate-limit test.
  */
 
 import express from 'express';

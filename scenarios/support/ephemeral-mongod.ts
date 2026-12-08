@@ -4,9 +4,9 @@
  * that must stay out of `src/`, because `mongodb-memory-server` is a devDependency and
  * `not-to-dev-dep` bars `src/` from reaching one.
  *
- * Shared by the demo server, `tests/support/global-setup.ts` and
+ * Shared by `scenarios/run-server.ts`, `tests/support/global-setup.ts` and
  * `tests/replicas/support/copies.ts` — `tests/` may import `scenarios/`, so one copy serves all
- * three rather than the demo server keeping its own small one.
+ * three rather than `run-server.ts` keeping its own small one.
  */
 
 import { MongoMemoryReplSet } from 'mongodb-memory-server';

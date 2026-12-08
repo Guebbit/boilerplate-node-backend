@@ -159,7 +159,7 @@ describe.each(
     )
 )('%s', (_label, operation, targets) => {
     it('never answers 5xx for a hostile parameter, and 4xx where the schema is closed', async () => {
-        const { user, bearer } = await authenticateAs();
+        const { user, bearer } = await authenticateAs('admin');
         const world = await seedWorld(user);
         const url = buildUrl(operation, world);
         const body = bodyArbitraryFor(operation.bodySchema, Object.values(world));
@@ -207,7 +207,7 @@ describe('query-string shapes no schema describes', () => {
     it.each(SHAPES)(
         'never crashes a read asked with ?%s',
         async (shape) => {
-            const { user, bearer } = await authenticateAs();
+            const { user, bearer } = await authenticateAs('admin');
             const world = await seedWorld(user);
 
             for (const { operation } of LISTS) {
