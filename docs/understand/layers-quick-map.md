@@ -157,7 +157,7 @@ would only invite a guess at what going live needs. The tier is not part of the 
 may own a port of its own, in `providers/`**, when the thing behind it is its business rather than
 the application's.
 
-Core's `account/oauth/providers/` is the example; the empty tier has no module that owns a port. It declares what an identity provider must do
+Core's `account/oauth/providers/` is the example; a build with no such module has none. It declares what an identity provider must do
 (a registry, errors, the state cookie) and selects on the provider's `NODE_OAUTH_<NAME>_CLIENT_ID` pair:
 A provider file per vendor is real; a `fake` used in dev and tests is a
 [test double](../build/test-doubles.md), outside `src/`. It is not

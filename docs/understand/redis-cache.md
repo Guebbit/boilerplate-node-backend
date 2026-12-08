@@ -109,8 +109,7 @@ Full detail: [The key is what the request asked for, not how it was written](./r
 
 A public list that staff edit is the one hot entry set a cache earns its place on: Redis keeps it for the
 hour, any staff edit clears the whole resource's tag, and the browser is sent `public, no-cache` so it
-re-checks and gets a `304` instead of holding a copy no clear can reach. No module on the empty tier
-caches its reads; the rule that decides which fields may ride in which kind of answer is in
+re-checks and gets a `304` instead of holding a copy no clear can reach. A module that does not cache its reads has nothing to clear; the rule that decides which fields may ride in which kind of answer is in
 [API standards](./api-standards.md#what-a-cached-answer-may-carry).
 
 ## Entry size is bounded

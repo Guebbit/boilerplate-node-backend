@@ -22,7 +22,7 @@ It activates only when the relevant env vars are configured.
 
 One row per template (`src/modules/<name>/templates/*.ejs`, collected by `registerTemplateDirectories` in `src/infrastructure/adapters/template-registry.ts`). The `partials/` are includes. The module page describes each flow; this table is the list.
 
-No module on this tier sends a mail, so there are no rows. A module that does adds one row per template here.
+A module that sends a mail adds one row per template here; a build with no such module has no rows.
 
 Kept by hand: a change that adds, removes or re-times a mail updates this table in the same change.
 

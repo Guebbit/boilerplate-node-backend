@@ -61,14 +61,15 @@ The trap is that the test still **passes**: "not two rows" is trivially true whe
 
 Reading the code found shapes worth knowing as patterns.
 
-| Pattern                                                    | Symptom                                                  | Fix                                                                                            |
-| ---------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| **Check-then-insert** against a non-unique index           | Two rows for one natural key                             | Unique index — _after_ teaching the error interpreter to answer 409, or the race becomes a 500 |
-| **Read → write**, with nothing tying the write to the read | Two publishes of one draft both succeed, two outbox rows | Conditional write on the state read (`status: 'draft'` in the filter); the loser is a 409      |
-| **Read-modify-write** on a document array                  | Concurrent edits silently lose an entry                  | Atomic `$push` / `$pull`, evaluated by the database at write time                              |
-| **Contended upsert** carrying its condition in the filter  | _(none — this one was already correct)_                  | Nothing. It was correct, documented, and completely untested; the tests were the deliverable   |
+| Pattern                                                    | Symptom                                                                            | Fix                                                                                            |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Check-then-insert** against a non-unique index           | Two rows for one natural key                                                       | Unique index — _after_ teaching the error interpreter to answer 409, or the race becomes a 500 |
+| **Read → write**, with nothing tying the write to the read | Two publishes of one draft both succeed, two outbox rows                           | Conditional write on the state read (`status: 'draft'` in the filter); the loser is a 409      |
+| **Read-modify-write** on a document array                  | Concurrent edits silently lose an entry                                            | Atomic `$push` / `$pull`, evaluated by the database at write time                              |
+| **Contended upsert** carrying its condition in the filter  | _(none — this one was already correct)_                                            | Nothing. It was correct, documented, and completely untested; the tests were the deliverable   |
+| **Decide on a stale copy** between two conditional writes  | A decision taken on a record read before the last write lands after it and is kept | Re-read the state the decision depends on _after_ the last write, not before it                |
 
-The last row is the interesting one. Correct code with no tests is one refactor away from incorrect code, and its retry branch, attempt budget and duplicate-key check were all live mutants behind a comment explaining why they worked.
+The contended-upsert row is the interesting one. Correct code with no tests is one refactor away from incorrect code, and its retry branch, attempt budget and duplicate-key check were all live mutants behind a comment explaining why they worked.
 
 ## Order matters when fixing a race
 

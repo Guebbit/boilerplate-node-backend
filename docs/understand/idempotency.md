@@ -201,6 +201,8 @@ then a read fails with a 500, so a rerun writes twice. The client therefore:
 - scopes the key to one operation on one subject (a publish of note A never shares a key with a
   publish of note B).
 
+Proven by `tests/integration/idempotency-server-fault.test.ts`.
+
 ## A body-less answer is captured too
 
 The ledger records a response through `json`, and a bodiless one (`202` from `acceptedResponse`,

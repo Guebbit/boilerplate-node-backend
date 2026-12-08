@@ -18,19 +18,19 @@ The security tools in use and the decisions behind them; the narrower topics liv
 
 ## Sign-in
 
-The empty tier signs in one way: the [admin key](../modules/admin-key.md), a shared secret of at least 32 bytes in `NODE_ADMIN_KEY`, sent as `Authorization: Bearer <the key>` and compared in constant time. Without the key nobody can sign in and every guarded route answers `401`; public routes stay public. There is no cookie, refresh token or lockout.
+A build signs callers in through the sign-in modules it installs; each module's page says how (the shared secret of `admin-key`, a password login of `account`). Whatever the way, the caller sends `Authorization: Bearer <credential>` and a guarded route answers `401` without a valid one; public routes stay public.
 
 ## Where token verification happens
 
-`getAuth` reads the bearer from `Authorization` and asks the sign-in module installed in the kernel's port (`resolveBearer`); with none installed the caller is a guest. A bearer that names no live session is told so with `401` and `WWW-Authenticate: Bearer error="invalid_token"`, never quietly served as a guest (RFC 6750 §3.1). The empty tier installs `admin-key`, whose resolver compares the key in constant time.
+`getAuth` reads the bearer from `Authorization` and asks the sign-in module installed in the kernel's port (`resolveBearer`); with none installed the caller is a guest. A bearer that names no live session is told so with `401` and `WWW-Authenticate: Bearer error="invalid_token"`, never quietly served as a guest (RFC 6750 §3.1). A resolver that compares a secret does so in constant time.
 
 ## Machine-to-machine credentials
 
-A person's sign-in proves a PERSON; a partner integration calling back into the API has no person behind it. The kernel keeps a second port for that, an opaque `sk_` credential (`registerCredentialResolver`), and a guard for the routes such a credential may also reach (`isAuthOrCredential`). The empty tier installs no resolver there, so a bearer starting `sk_` is refused. The same rule as for sign-in holds: a second, different resolver refuses to start.
+A person's sign-in proves a PERSON; a partner integration calling back into the API has no person behind it. The kernel keeps a second port for that, an opaque `sk_` credential (`registerCredentialResolver`), and a guard for the routes such a credential may also reach (`isAuthOrCredential`). With no resolver installed, a bearer starting `sk_` is refused. The same rule as for sign-in holds: a second, different resolver refuses to start.
 
 ## Why the SSE endpoints authenticate by cookie
 
-`EventSource` — the only way a browser consumes SSE — cannot set request headers, so a header-reading guard can never be satisfied by an SSE connection. The kernel's `requirePermissionViaCookie` and `requireSessionViaCookie` check a session cookie instead, and never a `?token=…` in the URL, which would land in access logs and `Referer` headers. The empty tier mounts no SSE route and sets no session cookie; a sign-in module that does supplies the cookie check.
+`EventSource` — the only way a browser consumes SSE — cannot set request headers, so a header-reading guard can never be satisfied by an SSE connection. The kernel's `requirePermissionViaCookie` and `requireSessionViaCookie` check a session cookie instead, and never a `?token=…` in the URL, which would land in access logs and `Referer` headers. A sign-in module that sets a session cookie supplies the cookie check.
 
 ## Database credential and key rotation
 
@@ -90,7 +90,7 @@ credential, else the signed-in account (`getAuth` has resolved one by the time a
 else the address block. A session behind a proxy pool does not get 20 per address, and staff behind
 one office NAT do not share 20.
 
-**Keyed on a credential, not an address.** The empty tier registers no credential resolver, so none of this runs there; it is what a fork with an api-keys module gets. `apiKeyLimiter` bounds a request authenticated via
+**Keyed on a credential, not an address.** With no credential resolver installed none of this runs; it is what a build with an `api-keys` module gets. `apiKeyLimiter` bounds a request authenticated via
 an api-key, keyed on the credential itself rather than the
 caller's address — a partner behind one NAT is one caller, and ten partners behind one CDN are ten,
 which an address-keyed budget can't tell apart. Run from inside `getAuth`'s credential branch

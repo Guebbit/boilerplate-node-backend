@@ -11,7 +11,7 @@ and no authorization model helps when someone is talked into handing the key ove
 
 Included rather than omitted for one reason: **software decides how much a successful social
 attack is worth.** Phishing is not preventable from a codebase, but "a phished key equals
-full control" versus "a phished credential equals one factor of two" is entirely a design decision. The empty tier has the first: the one key is the whole sign-in.
+full control" versus "a phished credential equals one factor of two" is entirely a design decision. A build whose only sign-in is one shared key has the first: the key is the whole sign-in.
 
 ## Getting the credential from the person
 

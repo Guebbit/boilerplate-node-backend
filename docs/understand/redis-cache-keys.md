@@ -23,7 +23,7 @@ plus the resolved `scopeKey` and the locale (a [language-neutral route](#languag
 has none, so its segment is `-`):
 
 ```ts
-// Core's locales module; the empty tier mounts no cached route of its own.
+// The locales module's route, where installed.
 const messagesCache = setCache(HOUR_SECONDS, {
     tags: languageTags,
     languageNeutral: true,
@@ -157,7 +157,7 @@ A read whose success body is the same in every language says so, and is cached o
 | Refusal            | Still translated into the visitor's language, so `rejectResponse` adds `Content-Language` and `Vary`            |
 | Hit                | The path language is stored in the entry (`contentLanguage`) and replayed, since nothing else sets it on a hit  |
 
-The route on this tier: `/config`. A fork that adds a language module adds its dictionary reads here.
+The route every build has: `/config`. A fork that adds a language module adds its dictionary reads here.
 
 `attachLocale` runs before routing, so it cannot read a flag off the route that will match. Each
 module lists its own reads (`AppModule.languageNeutralReads`), `onRegistered` hands the merged list to
@@ -165,7 +165,7 @@ module lists its own reads (`AppModule.languageNeutralReads`), `onRegistered` ha
 `setCache`. A test fails when a module's list and its
 routes differ, and checks that two `Accept-Language` values get one body and one entry.
 
-A fork's `/shop`, `/payments/methods` and `/delivery/methods` mount `environmentCache` (no route of the empty tier does): their bodies come
+A fork's `/shop`, `/payments/methods` and `/delivery/methods` mount `environmentCache` (not every build has such a route): their bodies come
 from the environment, so they are kept a minute, with no tag, and nothing clears them. An old copy
 lives about two minutes after a redeploy (60 s `max-age` plus 60 s `stale-while-revalidate`), longer while the origin is failing (`stale-if-error`, 5 min). The entry is in Redis, so a hit carries `Age`; `/config`
 is not (it sets its own `Cache-Control`), and sends none.

@@ -225,7 +225,7 @@ flowchart LR
   queue to wait on, so the caller does the work as it always did.
 - **Work that has its own durable row** does not write a `jobs` row: while the broker is down the
   worker runs the owning module's `fallbackSweep` and sends what is due, and the cron sweep leaves
-  those rows alone so nothing is sent twice. The empty tier has no such module. An image digest is
+  those rows alone so nothing is sent twice. A build without that module has none. An image digest is
   the exception to that rule: it is held like any other job, because its pending marker only says
   "not done", not "queued".
 

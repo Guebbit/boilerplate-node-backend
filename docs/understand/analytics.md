@@ -109,7 +109,7 @@ own address, collapsing all such traffic onto one "visitor". If you want counts 
 depend on consent, add a Prometheus counter next to the emit — see [Prometheus](../operate/prometheus.md) and [Add the app layer from core](../operate/add-monitoring-from-core.md).
 
 Consent travels through `CallerContext` the same way `ip`/`userAgent` do. For a logged-in caller
-it is the stored `analyticsConsent` of whatever account module is installed — read fresh on every request, via `AuthContext`; the empty tier has no account to store it. A stored
+it is the stored `analyticsConsent` of whatever account module is installed — read fresh on every request, via `AuthContext`; with no account module there is nothing to store it in. A stored
 answer, yes or no, always wins: a header never overrides a withdrawal. Anonymous traffic has no
 account to read, so the frontend forwards the visitor's own banner choice on the
 `Analytics-Consent` request header — which also applies to a logged-in caller whose account was
@@ -124,7 +124,7 @@ as the actor, never as the subject: an admin creating or deactivating an account
 admin's id, gated by the admin's consent, with no target id in it. And an event of a request that
 carries no session yet is gated on the
 account's own answer where an account module records one; the banner header counts only
-for an account that never answered. The empty tier has no account module, so only the header applies.
+for an account that never answered. With no account module, only the header applies.
 
 `NODE_ANALYTICS_REQUIRE_CONSENT` defaults `true` — Art. 25(2) says the private setting is the
 default one. Set it `false` only after taking your own legal advice about server-side, non-cookie
@@ -183,7 +183,7 @@ only where both reach Umami at the same address.
 
 ## Erasure in PostHog
 
-On a tier with accounts (the empty tier has none), an account's id reaches PostHog as `distinct_id`, so erasing the account (Art. 17) must delete it
+On a tier with accounts (not every build has one), an account's id reaches PostHog as `distinct_id`, so erasing the account (Art. 17) must delete it
 there too. A hashed id would still be personal data (Recital 26), so the standard is PostHog's API
 delete, with `delete_events: true` ([data deletion](https://posthog.com/docs/privacy/data-deletion)).
 

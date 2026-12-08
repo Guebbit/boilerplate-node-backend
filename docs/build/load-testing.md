@@ -73,7 +73,7 @@ Start the stack, then point a run at it:
 npm run compose:restart     # or: npm run dev
 npm run bench               # GET /config
 npm run bench hit /notes  # any other GET path
-TOKEN=<the admin key> npm run bench hit /notes   # a route that needs the key
+TOKEN=<a credential that may read it> npm run bench hit /notes   # a route that needs a credential
 VUS=50 DURATION=60s npm run bench hit /config
 ```
 

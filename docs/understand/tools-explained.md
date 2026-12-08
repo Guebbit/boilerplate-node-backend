@@ -32,7 +32,7 @@ flowchart TD
         HELMET["helmet"]
         CORS["cors"]
         RATE["express-rate-limit"]
-        KEY["admin key"]
+        KEY["sign-in"]
         ZOD["Zod"]
         MULTER["multer"]
     end
@@ -106,7 +106,7 @@ prevent.
 
 ### The admin key
 
-**What it is.** One shared secret in the environment, accepted as a bearer token and compared in constant time (`node:crypto`'s `timingSafeEqual`). There is no JWT, no password and no hash on this tier.
+**What it is.** Where the `admin-key` module is installed: one shared secret in the environment, accepted as a bearer token and compared in constant time (`node:crypto`'s `timingSafeEqual`). It involves no JWT, no password and no hash.
 
 ### express-rate-limit
 
@@ -150,7 +150,7 @@ Full detail: [Data layer](./tools-explained-core.md).
 
 **Problem it solves.** Sending a formatted HTML email requires connecting to an SMTP relay, rendering a template, handling attachments, and dealing with SMTP errors. Nodemailer abstracts the transport; EJS handles the HTML so email markup stays in template files, not in code strings.
 
-**In this repo.** Used for the mail a module sends (none on the empty tier). Templates live in `src/modules/*/templates/*.ejs`, one directory per owning module — only the shared layout partials stay under `shared/templates/`. Calls go through `enqueueEmail()` which either publishes to RabbitMQ (if configured) or calls Nodemailer directly.
+**In this repo.** Used for the mail a module sends (none where no module sends one). Templates live in `src/modules/*/templates/*.ejs`, one directory per owning module — only the shared layout partials stay under `shared/templates/`. Calls go through `enqueueEmail()` which either publishes to RabbitMQ (if configured) or calls Nodemailer directly.
 
 → [Email & Rendering](./email-and-rendering.md)
 

@@ -309,16 +309,16 @@ Full detail: [Conditional writes: ETag and If-Match](./write-methods-conditional
 
 A date filter on a read has one of three spellings. Each means one thing.
 
-| Spelling                    | Meaning                                            | Where                  |
-| --------------------------- | -------------------------------------------------- | ---------------------- |
-| `<field>From` / `<field>To` | Inclusive, date-time, optional; filters that field | none on the empty tier |
-| `from` / `to`               | A report period in calendar days, required         | none on the empty tier |
+| Spelling                    | Meaning                                            | Where                             |
+| --------------------------- | -------------------------------------------------- | --------------------------------- |
+| `<field>From` / `<field>To` | Inclusive, date-time, optional; filters that field | the modules that filter by date   |
+| `from` / `to`               | A report period in calendar days, required         | the modules that report by period |
 
 A new date filter picks one of the three; a fourth spelling needs a card.
 
 ## Deliberate exceptions
 
-None on the empty tier: every write follows the rules above.
+A module that breaks a rule above names the exception on its own page; every other write follows them.
 
 ## How it is kept true
 

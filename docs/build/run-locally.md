@@ -55,8 +55,8 @@ On Podman, also set `CONTAINER_LOGS_PATH` and `CONTAINER_LOG_DRIVER` in `.env`
 running. Nothing to set on Docker.
 
 That is the whole setup. The `app` container runs `npm run db:bootstrap` before starting the
-server, so the database is indexed on first boot. It starts empty: create the first note with the
-admin key. Which mongod that lands in, and what
+server, so the database is indexed on first boot. What it holds beyond that is the tier's
+[demo profile](./demo-profile.md). Which mongod that lands in, and what
 happens on the second boot, is [Which database am I looking at?](#which-database-am-i-looking-at)
 below.
 
@@ -114,9 +114,9 @@ than committed, because its only reader is whoever just asked for one. `@guebbit
 
 ## Which database am I looking at?
 
-This repo ships **no dataset**: every database starts empty, and the first note is the one you create
-with the admin key. What changes between the commands below is which mongod you reach and who
-prepared it (indexes, the media bucket).
+This repo ships **no dataset file**: what a fresh database holds is what the tier's
+[demo profile](./demo-profile.md) restores, and nothing else. What changes between the commands below is which mongod
+you reach and who prepared it (indexes, the media bucket).
 
 ```mermaid
 flowchart LR
@@ -171,7 +171,7 @@ nothing else. See [Deploy and rollback](../operate/deploy-and-rollback.md).
 | Local                                                    | Production                                     |
 | -------------------------------------------------------- | ---------------------------------------------- |
 | `db:bootstrap` — indexes (pruned), then the media bucket | `deploy:setup` — indexes plus the media bucket |
-| No accounts: the admin key is the only sign-in           | The same                                       |
+| Sign-in: whatever the installed modules offer            | The same                                       |
 | Wiped and rebuilt freely                                 | Real rows                                      |
 
 ## Running on the host instead

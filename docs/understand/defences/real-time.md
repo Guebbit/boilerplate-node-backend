@@ -10,8 +10,7 @@ assumption every HTTP guard quietly relies on: **that authorization is decided o
 A socket is authorized once and then lives for hours, during which the role can change, the token
 can be revoked, and the messages keep arriving.
 
-One surface here, Server-Sent Events, through the kernel's stream helper. The empty tier mounts no
-stream; a module that adds one inherits what this page says. SSE rather than WebSocket is itself the design
+One surface here, Server-Sent Events, through the kernel's stream helper. A build mounts a stream only where a module adds one, and it inherits what this page says. SSE rather than WebSocket is itself the design
 decision most of this page rests on.
 
 ## Why SSE, and why that closes half the family

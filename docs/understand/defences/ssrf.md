@@ -15,8 +15,8 @@ made to. Everything else is variation.
 
 The kernel carries one guard for such a path, `infrastructure/adapters/ssrf-guard.ts`, reached through one
 request function, `pinnedHttpsRequest` (`infrastructure/adapters/pinned-https.ts`): the one outbound path
-for a user-supplied URL. On the empty tier no route uses it: outbound webhooks (a URL the subscriber
-registered) and an avatar download belong to modules this tier does not carry. Every outbound
+for a user-supplied URL. Where no module fetches a URL no route uses it: outbound webhooks (a URL the subscriber
+registered) and an avatar download belong to modules a build may not carry. Every outbound
 `fetch` in `src/` targets a hard-coded host. A fork that adds such a route sends it through the guard.
 
 ## Making the server fetch

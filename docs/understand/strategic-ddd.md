@@ -152,7 +152,7 @@ Full detail: [4. Subdomain distillation — where to spend effort](./strategic-d
 
 The API docs' "Core" family is the platform's own endpoints, set by `x-family` on each module's tags
 (not by tier), NOT the DDD core
-subdomain: the empty tier has none.
+subdomain: a build with only generic modules has none.
 
 Full detail: [4a. Core and shop — an enforced fact, not a naming convention](./strategic-ddd-subdomains.md).
 

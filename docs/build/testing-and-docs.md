@@ -83,7 +83,7 @@ Plus slowest suites, slowest tests, and every failure named by the module that o
 
 ## Where test data comes from
 
-Several things can hand you an entity, and it is reasonable to wonder whether that is too many. It is not: each answers a question the others cannot. This tier ships no demo data, so there is no second copy to drift.
+Several things can hand you an entity, and it is reasonable to wonder whether that is too many. It is not: each answers a question the others cannot. A demo profile restores its rows from the same fixtures, so there is no second copy to drift.
 
 | Source                           | Repo | What it is for                                                                                                                                                                                                                                                      |
 | -------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -137,7 +137,7 @@ flowchart TB
 
 ## Being the target of the frontend's e2e suites
 
-The paired `boilerplate-vue-frontend` repo carries no mock of this API: its Cypress suite runs against this repo's [demo profile](./demo-profile.md), and on this tier that suite covers the notes screens and the admin key. The `frontend-e2e` job of `ci.yml` runs it against every change here.
+The paired `boilerplate-vue-frontend` repo carries no mock of this API: its Cypress suite runs against this repo's [demo profile](./demo-profile.md), and that suite covers the screens of the modules the tier carries. The `frontend-e2e` job of `ci.yml` runs it against every change here.
 
 ## The suites
 

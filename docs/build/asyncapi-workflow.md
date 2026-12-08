@@ -183,7 +183,7 @@ domainless contract (`shared/contracts/asyncapi.workers.yaml`):
 - **`worker.image.digest`** — image digest jobs consumed by `src/infrastructure/adapters/image.worker.ts`
 
 Everything else is module-owned, declared in that module's own private `asyncapi.internal.yaml`
-(see [Contract Fragmentation](./contract-fragmentation.md)); the empty tier has none.
+(see [Contract Fragmentation](./contract-fragmentation.md)); a build without such a module has none.
 
 Every queue's NAME is its channel name: `src/infrastructure/adapters/queue.ts` exports `EMAIL_QUEUE`
 and `IMAGE_QUEUE` as aliases of `WORKER_CHANNELS.EMAIL_SEND`/`WORKER_CHANNELS.IMAGE_DIGEST`, and a
@@ -251,7 +251,7 @@ A domain event is named `<prefix>.<what_happened>`:
 - snake_case inside each segment, never a dash (`note.moved_to_archive`);
 - the second segment is a past participle or a reached-state word (like Stripe `invoice.overdue`).
 
-Two families are outside it: worker queues are imperative commands (`worker.email.send`), and SSE channels are `<stream>.<event>`; the empty tier has none.
+Two families are outside it: worker queues are imperative commands (`worker.email.send`), and SSE channels are `<stream>.<event>`; a build without such a module has none.
 
 A domain event's CHANNEL key is `domain.<event>`; the event keeps the name above as its `address`.
 
@@ -261,7 +261,7 @@ Every channel here describes something that crosses a process boundary — a fra
 
 ## Realtime event names
 
-All SSE and queue names used at runtime come from the constants generated into `src/types/asyncapi.generated.ts` — `WORKER_CHANNELS` for the queue names in `src/infrastructure/adapters/queue.ts`, and one `<STREAM>_CHANNELS` per SSE stream a module declares (the empty tier declares none).  
+All SSE and queue names used at runtime come from the constants generated into `src/types/asyncapi.generated.ts` — `WORKER_CHANNELS` for the queue names in `src/infrastructure/adapters/queue.ts`, and one `<STREAM>_CHANNELS` per SSE stream a module declares (none where no module declares one).  
 There are no handwritten duplicate string constants — `asyncapi.yaml` is the single source of truth.
 
 ## CI enforcement

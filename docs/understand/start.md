@@ -34,7 +34,7 @@ Two words appear on almost every page below, so they are worth ten lines here.
 
 ### A **domain** is one area of the business
 
-Not a technical thing. Describe the app out loud — "a person signs in with the **admin key** and writes
+Not a technical thing. Describe the app out loud — "a person signs in and writes
 **notes**" — and the nouns you used are the domains.
 
 ```mermaid
@@ -42,7 +42,7 @@ Not a technical thing. Describe the app out loud — "a person signs in with the
 flowchart TD
     APP["<b>the application</b>"]
     APP --> N["📝 <b>notes</b><br/><i>what is written</i>"]
-    APP --> K["🔑 <b>admin-key</b><br/><i>who may write it</i>"]
+    APP --> K["🔑 <b>sign-in</b><br/><i>who may write it</i>"]
 
     classDef app fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef dom fill:#dbeafe,stroke:#2563eb,color:#111827;

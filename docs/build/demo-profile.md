@@ -28,7 +28,7 @@ npm install                # first time only
 npm run dev                # http://localhost:8080
 ```
 
-A demo on another port (`NODE_PORT=3101`) needs `VITE_API_URL` changed to match. The only sign-in is [the admin key](#the-admin-key).
+A demo on another port (`NODE_PORT=3101`) needs `VITE_API_URL` changed to match. The sign-ins the demo offers are listed in [Signing in to the demo](#signing-in-to-the-demo).
 
 ## Who it is for
 
@@ -43,7 +43,7 @@ It is also the lightest way for a human to get a working API for anything — a 
 | Route                     | What it does                                                                                                                                                                                                                                                                                                                                                                                         |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /__test/restore`    | Empty every collection and put a named scenario back — `{ "scenario": "furnished" }` (the default: every present module's fixtures) or `{ "scenario": "blank" }` (the baseline fixtures only) — then clear the outbox, empty the rate-limit counters (in memory, and in Redis when the deployment configured it) and flush the cache. A REPLAY of the copy this process built at boot, not a rebuild |
-| `GET /__test/scenario`    | What is currently restored: the name, the admin key, and `subjects` — one row id per guarantee name, for a scenario that mints rows of its own (`furnished` promises none)                                                                                                                                                                                                                           |
+| `GET /__test/scenario`    | What is currently restored: the name, the sign-in credentials, and `subjects` — one row id per guarantee name, for a scenario that mints rows of its own (`furnished` promises none)                                                                                                                                                                                                                 |
 | `GET /__test/clock`       | The demo clock: `{ now, offsetMs }` — what `Date.now()` answers, and how far it is ahead of real time                                                                                                                                                                                                                                                                                                |
 | `POST /__test/clock`      | Move the clock FORWARD: `{ "advanceMs": 3600000 }`. Never back (a negative or non-numeric value is a 400). Moves nothing else: a job that should react is run through `POST /__test/jobs/:name`. A restore puts it back to real time                                                                                                                                                                 |
 | `GET /__test/jobs`        | The lever name of every job the enabled modules declare. A spec that names a job nobody carries can say what it does carry                                                                                                                                                                                                                                                                           |
@@ -93,9 +93,9 @@ flowchart LR
     Restore["POST /__test/restore"] -->|"reset"| Clock
 ```
 
-## The admin key
+## Signing in to the demo
 
-The empty tier has no accounts, so the demo seeds none: the one sign-in is the shared admin key (`NODE_ADMIN_KEY`, [admin-key](../modules/admin-key.md)), sent as the bearer. `scenarios/run-server.ts` gives it a public, throwaway value when neither the shell nor `.env` sets one, and `GET /__test/scenario` publishes whatever the effective key is, so the paired frontend's Cypress suite keeps no copy. The seeded notes are owned by the identity the key stands for.
+A tier with sign-in modules seeds the identities each of them needs, and its module pages name them. The `admin-key` module, where present, adds the shared admin key (`NODE_ADMIN_KEY`), sent as the bearer. `scenarios/run-server.ts` gives the key a public, throwaway value when neither the shell nor `.env` sets one, and `GET /__test/scenario` publishes whatever the effective key is, so the paired frontend's Cypress suite keeps no copy. The seeded notes are owned by the identity the key stands for.
 
 `scenarios/accounts.ts` also holds the two logins the generated API client collection signs in with (`NODE_SEED_ADMIN_PASSWORD`, `NODE_SEED_USER_PASSWORD`); nothing seeds them.
 
@@ -127,7 +127,7 @@ The same `buildScenario` runs behind `npm run scenario:apply` against a real dat
 
 The seeder keeps a note in its own collection, `seed_marker`: `running` before its first write, `done` as its very last. That is how it tells its own crashed seed from a real database. `running` at boot means the last seed died, and the rebuild is the whole `--reset` branch, rate-limit counters included. A skip exits 0 on purpose: a compose `app` command that runs the seed before the server must still start. Your own data is never wiped without the note proving the seeder started that database, or `--reset`.
 
-`blank` is the second named scenario, beside `furnished`: the baseline fixtures only (none on this tier). It is for a behaviour e2e spec that CREATES what it then asserts on, rather than reading the furnished demo's own rows: `npm run scenario:apply -- blank` seeds it against a real database exactly like `furnished` does, and `{ "scenario": "blank" }` on `POST /__test/restore` selects it here.
+`blank` is the second named scenario, beside `furnished`: the baseline fixtures only (none where a tier has no baseline fixtures). It is for a behaviour e2e spec that CREATES what it then asserts on, rather than reading the furnished demo's own rows: `npm run scenario:apply -- blank` seeds it against a real database exactly like `furnished` does, and `{ "scenario": "blank" }` on `POST /__test/restore` selects it here.
 
 ### The scenario registries are generated
 

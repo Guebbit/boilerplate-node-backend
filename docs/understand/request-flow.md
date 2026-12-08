@@ -130,7 +130,7 @@ flowchart LR
 | RabbitMQ                              | Receives heavy async jobs (email, image digests). The HTTP handler responds immediately; a separate worker processes the job at its own pace.                                                                      |
 
 A module records its audit action from `service.ts` or `services/*.ts`, beside the write itself.
-The exceptions are handlers that each argue in place why they have to emit themselves. The empty tier has none.
+The exceptions are handlers that each argue in place why they have to emit themselves. A module with no such handler lists none.
 
 The exceptions are all about a fact the service cannot see: when the emit must fire, and whether it
 fires at all. Anything decided by the write itself belongs with the write.
@@ -225,7 +225,9 @@ A refusal that carries no text of its own (a bare 404 from the catch-all, a 409,
 
 Every controller ends its chain with a `.catch()` that calls `rejectDatabaseError`, so nothing
 routinely relies on this branch. But a controller added later may forget one, and forgetting is
-silent. A fuzz run over every spec operation is what catches the next one. A malformed id is not that case: it is answered before the database by `requireId` and
+silent. `tests/fuzz/endpoints.fuzz.test.ts` walks every spec operation and is what catches the
+next one. A malformed id is not that case: it is answered before the database by `requireId` and
+`parseBody`, and a `CastError` reaching this branch means a route skipped them.
 
 ### The 500 branch says nothing
 

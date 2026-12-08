@@ -16,7 +16,7 @@ This section explains **why dependencies exist** and where they fit in the app.
 flowchart LR
     subgraph Core["Core stack"]
         Runtime[Runtime\nExpress · Node · Zod]
-        Security[Security\nHelmet · admin key · rate-limit]
+        Security[Security\nHelmet · rate-limit]
         Mongo[MongoDB & Mongoose]
         Redis[Redis Cache]
     end
@@ -64,7 +64,7 @@ flowchart LR
 | Overview      | **[Tools Explained](./tools-explained.md)**                        | "What is X and why is it here?" for every tool: plain-English definition, problem it solves, and how it's wired in this repo.              |
 | Core          | **[Runtime](./runtime.md)**                                        | Express 5, Zod, Multer, i18next, TypeScript, tsx: the framework-level packages that make the app run.                                      |
 | Core          | **[Configuration](../operate/configuration.md)**                   | One typed layer reads every environment variable; a bad value refuses boot with every mistake listed.                                      |
-| Core          | **[Security](./security.md)**                                      | Helmet, CORS, rate limiting, the admin key: every guardrail between the internet and your controllers.                                     |
+| Core          | **[Security](./security.md)**                                      | Helmet, CORS, rate limiting, sign-in: every guardrail between the internet and your controllers.                                           |
 | Core          | **[Idempotency](./idempotency.md)**                                | The `Idempotency-Key` middleware: replays a retried write's stored response instead of repeating it.                                       |
 | Core          | **[Transactional Outbox](./outbox.md)**                            | A domain event written in the same transaction as the state change, published by a relay: at-least-once, ordered per aggregate.            |
 | Core          | **[MongoDB & Mongoose](./mongodb-mongoose.md)**                    | Document store, schema/model layer, index sync, and seeds.                                                                                 |
@@ -77,7 +77,7 @@ flowchart LR
 | Async         | **[Email & Rendering](./email-and-rendering.md)**                  | Nodemailer + EJS for transactional email.                                                                                                  |
 | Async         | **[RabbitMQ](./rabbitmq.md)**                                      | Message queue for fire-and-forget jobs: controllers publish, background workers consume independently.                                     |
 | Observability | **[Events & Logging](./events-and-logging.md)**                    | Every signal the app emits — logs, audit, analytics, metrics, traces, queue jobs — and which to reach for. Start here.                     |
-| Observability | **[Winston & Audit Logs](../operate/winston.md)**                  | Structured request/app logs to Loki, and the audit trail — logged for compliance (the empty tier stores no row).                           |
+| Observability | **[Winston & Audit Logs](../operate/winston.md)**                  | Structured request/app logs to Loki, and the audit trail — logged for compliance (a row is stored only where a module keeps a sink).       |
 | Observability | **[OpenTelemetry](../operate/opentelemetry.md)**                   | Distributed tracing: auto-instruments HTTP, Mongoose, Redis; exports spans to Tempo; injects `trace_id` into every log line.               |
 | Observability | **[Product Analytics](./analytics.md)**                            | Business events behind one provider port: Umami (default), PostHog, or none.                                                               |
 | Project       | **[Testing & Docs](../build/testing-and-docs.md)**                 | Jest, Supertest, Bruno, and VitePress: how the repo tests itself and generates this docs site.                                             |

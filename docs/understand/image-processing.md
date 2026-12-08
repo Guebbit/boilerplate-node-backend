@@ -170,7 +170,7 @@ a record with no image at all, which has no `imageUrl` and is drawn with the fro
   service hands it to `imageStore.remove`).
 - **A record with no image has no `imageUrl` at all** — on create as much as after a clear. Reads
   omit the field, and the frontend draws its own placeholder.
-- **A remote image is re-hosted once** (`adapters/remote-image.ts`, no caller on the empty tier): downloaded
+- **A remote image is re-hosted once** (`adapters/remote-image.ts`, a module calls it): downloaded
   through the SSRF guard (https only, pinned DNS, no redirect, 5 s, size-capped), digested like an
   upload, and stored locally. The provider's url is never kept, so no render sends a viewer's IP to
   that host. `rehostRemoteImage` rejects on any failure; its caller

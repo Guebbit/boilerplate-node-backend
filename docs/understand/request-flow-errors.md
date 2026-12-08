@@ -13,6 +13,9 @@ Where an id sits decides the answer. "Malformed" means not this backend's own id
 characters. The contract's shared `Id` is deliberately looser (see below), so a value can satisfy
 the contract and still be refused here.
 
+`tests/integration/malformed-ids.test.ts` owns the test of this table: it sends every position its
+malformed spellings, so a module test repeats one only when it checks more than the status.
+
 | The id is in…      | Malformed (`abc`)                                                     | Well-formed but unknown |
 | ------------------ | --------------------------------------------------------------------- | ----------------------- |
 | the **URL path**   | **404**, the same code and copy the module answers an unknown id with | 404                     |
@@ -90,7 +93,8 @@ correctness one.
 Request bodies are validated by Zod schemas generated from `openapi.yaml`, inside the controller (`parseBody`), before any service runs,
 so a Mongoose validator firing means the model is enforcing something the contract does not.
 For example, a display name of one space satisfies `minLength: 1`, then the schema's `trim`
-reduces it to `''` and `required` refuses it — a 500 for a stray space.
+reduces it to `''` and `required` refuses it — a 500 for a stray space, which
+`tests/fuzz/endpoints.fuzz.test.ts` finds.
 
 Closing it **at the contract** is still the better fix where the constraint can be expressed there.
 This branch is the floor under that, across every model at once.
@@ -133,7 +137,8 @@ form field that broke the rule, the item also carries `details.field`.
 
 Every controller ends its chain with a `.catch()` that calls `rejectDatabaseError`, so nothing
 routinely relies on this branch. But a controller added later may forget one, and forgetting is
-silent. A fuzz run over every spec operation is what catches the next one. A malformed id is not that case: it is answered before the database by `requireId` and
+silent. `tests/fuzz/endpoints.fuzz.test.ts` walks every spec operation and is what catches the
+next one. A malformed id is not that case: it is answered before the database by `requireId` and
 `parseBody`, and a `CastError` reaching this branch means a route skipped them.
 
 ### The 500 branch says nothing

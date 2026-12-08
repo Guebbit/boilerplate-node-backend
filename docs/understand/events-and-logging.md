@@ -42,14 +42,14 @@ them belongs on a code path whose correctness depends on the write succeeding.
 
 ## The signals at a glance
 
-| Signal                | Entry point                                                      | Where it goes                                              | Who reads it               | Detailed page                                                 |
-| --------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------- | ------------------------------------------------------------- |
-| **Application log**   | `logger` — `@infrastructure/adapters/logger`                     | stdout → Alloy → Loki                                      | you, debugging             | [Winston & Audit Logs](../operate/winston.md)                 |
-| **Audit trail**       | `emitAuditEvent` — `@infrastructure/observability/audit`         | `auditLogger` → stdout → Loki (no row on empty)            | admins, compliance         | [Winston & Audit Logs](../operate/winston.md#audit-events)    |
-| **Product analytics** | `emitAnalyticsEvent` — `@infrastructure/observability/analytics` | Umami (default), PostHog, or none                          | product, marketing         | [Product Analytics](./analytics.md)                           |
-| **Metrics**           | counters in `metrics-http.ts` / each module's `metrics.ts`       | Prometheus registry (no route serves it on the empty tier) | ops, alerting              | Prometheus                                                    |
-| **Traces**            | `withSpan` — `@infrastructure/observability/tracer`              | OTel Collector → Tempo                                     | you, debugging across hops | [OpenTelemetry](../operate/opentelemetry.md) · Tempo          |
-| **Queue jobs**        | `enqueueEmail`, `publishToQueue` — `@infrastructure/adapters/*`  | RabbitMQ → `src/infrastructure/adapters/*.worker.ts`       | the workers themselves     | [RabbitMQ](./rabbitmq.md) · [Email](./email-and-rendering.md) |
+| Signal                | Entry point                                                      | Where it goes                                                          | Who reads it               | Detailed page                                                 |
+| --------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------- |
+| **Application log**   | `logger` — `@infrastructure/adapters/logger`                     | stdout → Alloy → Loki                                                  | you, debugging             | [Winston & Audit Logs](../operate/winston.md)                 |
+| **Audit trail**       | `emitAuditEvent` — `@infrastructure/observability/audit`         | `auditLogger` → stdout → Loki (a row only where a module keeps a sink) | admins, compliance         | [Winston & Audit Logs](../operate/winston.md#audit-events)    |
+| **Product analytics** | `emitAnalyticsEvent` — `@infrastructure/observability/analytics` | Umami (default), PostHog, or none                                      | product, marketing         | [Product Analytics](./analytics.md)                           |
+| **Metrics**           | counters in `metrics-http.ts` / each module's `metrics.ts`       | Prometheus registry (served by a route only where a module mounts one) | ops, alerting              | Prometheus                                                    |
+| **Traces**            | `withSpan` — `@infrastructure/observability/tracer`              | OTel Collector → Tempo                                                 | you, debugging across hops | [OpenTelemetry](../operate/opentelemetry.md) · Tempo          |
+| **Queue jobs**        | `enqueueEmail`, `publishToQueue` — `@infrastructure/adapters/*`  | RabbitMQ → `src/infrastructure/adapters/*.worker.ts`                   | the workers themselves     | [RabbitMQ](./rabbitmq.md) · [Email](./email-and-rendering.md) |
 
 Alloy, Loki and Prometheus in the table are the host monitoring every tier ships ([Monitoring and alerts](../operate/first-deploy-monitoring.md)); Tempo and Grafana are core's ([Add the app layer from core](../operate/add-monitoring-from-core.md)).
 
@@ -77,14 +77,14 @@ Everything else here has a single sink. Audit has two, on purpose:
 ```
 emitAuditEvent()
    ├─→ auditLogger (Winston) → stdout → Alloy → Loki      the compliance record
-   └─→ AuditSink → a module's record → Mongo auditlogs        the queryable copy (none on the empty tier)
+   └─→ AuditSink → a module's record → Mongo auditlogs        the queryable copy (where a module registers a sink)
 ```
 
 The **log** is the source of truth. It is append-only, shipped off the box, and is what an
 auditor is shown.
 
 The **Mongo collection** exists so a module that serves an audit read can answer "what has actor X done"
-from the API, with no log backend wired up. The empty tier registers no sink and serves no such read. A sink is allowed to fail: if the write rejects, the
+from the API, with no log backend wired up. With no sink registered there is no such read. A sink is allowed to fail: if the write rejects, the
 request continues and the log line has already gone out.
 
 Why a sink rather than a direct call — `src/infrastructure/**` is the bottom of the dependency graph and

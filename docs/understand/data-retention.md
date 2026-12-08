@@ -51,7 +51,7 @@ A backup is a copy of everything, kept for as long as the keep knobs say (24 hou
 6 monthly by default, so up to about six months). It therefore holds whatever was erased _after_
 the snapshot was taken.
 
-The ICO accepts that a backup keeps the data until it ages out, **if** it is "beyond use": nobody reads it to serve the subject. The duty to comply with erasure requests on restored systems is the EDPB's: its 2025 coordinated enforcement report (p. 20) asks controllers to keep track of erasure requests and re-apply them after a restore. The empty tier erases no person's data and keeps no ledger of erasures, so it has nothing to re-apply; a fork whose modules do erase keeps a ledger that outlives the oldest backup, and re-applies it before the app opens.
+The ICO accepts that a backup keeps the data until it ages out, **if** it is "beyond use": nobody reads it to serve the subject. The duty to comply with erasure requests on restored systems is the EDPB's: its 2025 coordinated enforcement report (p. 20) asks controllers to keep track of erasure requests and re-apply them after a restore. A build whose modules erase no person's data keeps no ledger of erasures and has nothing to re-apply; one whose modules do erase keeps a ledger that outlives the oldest backup, and re-applies it before the app opens.
 
 **Why not erase from the backups themselves.** restic repositories are immutable by design (and the
 second machine is append-only on purpose): rewriting history to remove one person would remove the

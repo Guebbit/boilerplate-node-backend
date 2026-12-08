@@ -173,7 +173,7 @@ One row per attack, with what stops it.
 | Install scripts                                | [Supply chain](supply-chain.md#the-install)                                                      |
 | Insufficient anti-automation                   | [Business logic and money](business-logic.md#abuse-of-a-legitimate-feature)                      |
 | Insufficient logging and monitoring            | [Infrastructure, configuration and deployment](infrastructure.md#seeing-it-happen)               |
-| Insufficient work factor                       | No surface: the empty tier stores no password                                                    |
+| Insufficient work factor                       | No surface where no module stores a password                                                     |
 | Integer overflow in native code                | [Runtime and language level](runtime.md#native-code)                                             |
 | Integer overflow / precision loss              | [Business logic and money](business-logic.md#arithmetic-and-money)                               |
 | Internal service reach                         | [Server-side request forgery](ssrf.md#what-an-ssrf-primitive-would-reach)                        |
@@ -353,7 +353,7 @@ One row per attack, with what stops it.
 | Weak cache / broker credentials                | [The data layer](data-layer.md#reaching-the-store)                                               |
 | Weak key length                                | [Cryptography, secrets and transport](crypto-and-secrets.md#randomness-and-keys)                 |
 | Weak Math.random / Date.now tokens             | [Runtime and language level](runtime.md#the-language-s-own-sharp-edges)                          |
-| Weak password hashing                          | No surface: the empty tier stores no password                                                    |
+| Weak password hashing                          | No surface where no module stores a password                                                     |
 | Weak TLS configuration                         | [Cryptography, secrets and transport](crypto-and-secrets.md#transport)                           |
 | Web cache deception                            | [Client-side](client-side.md#rows-that-need-both-halves)                                         |
 | Web cache deception                            | [HTTP, proxies and caches](http-and-caches.md#caches)                                            |

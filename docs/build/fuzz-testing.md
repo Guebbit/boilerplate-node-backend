@@ -93,16 +93,17 @@ caller). Same field schemas, different content type and a different reading of `
 it is its own route through the body parser. A test asserts the set is non-empty and all `PATCH`,
 the same guard the multipart set has.
 
-## Two callers
+## The callers
 
-Each operation is fuzzed twice over:
+Each operation is fuzzed once per kind of caller the build has:
 
-| Caller         | What it proves                                                             |
-| -------------- | -------------------------------------------------------------------------- |
-| the admin key  | the deepest code paths never 5xx and always answer on-contract             |
-| no credentials | every operation the spec marks as secured answers exactly 401, never a 5xx |
+| Caller               | What it proves                                                                   |
+| -------------------- | -------------------------------------------------------------------------------- |
+| the most-privileged  | the deepest code paths never 5xx and always answer on-contract                   |
+| a plain role, if any | the surface refused to a plain caller is refused on-contract, never with a crash |
+| no credentials       | every operation the spec marks as secured answers exactly 401, never a 5xx       |
 
-The empty tier has one identity, so the third caller the full tier fuzzes, a plain role, has nobody to be. The refused caller runs a quarter of the requests: a refusal rarely depends on the body.
+A plain role needs a second kind of identity: a build with only one has nobody to be it, so that row is absent there. The refused callers run a quarter of the requests: a refusal rarely depends on the body.
 
 ## The two assertions
 
@@ -152,7 +153,7 @@ It also drives **one request at a time**. `create note → publish → archive �
 
 ## Negative mode
 
-The negative fuzz test is the other direction: values the spec does **not** allow, in the
+`tests/fuzz/negative.fuzz.test.ts` is the other direction: values the spec does **not** allow, in the
 path and query parameters the 422 sweeps do not reach. One parameter per request is swapped for a
 hostile value (control bytes, injection shapes, a JSON object, an emoji, 5000 characters) or an
 edge value (`''`, `1e999`, `NaN`). Two assertions:
@@ -163,7 +164,8 @@ edge value (`''`, `1e999`, `NaN`). Two assertions:
 
 A second block asks every list read with query-string shapes no schema describes (`a[$ne]=1`,
 repeated keys, a malformed `%`). The operation list comes from the spec walk, so a new route is
-covered with no list to update. The sibling sweep for wrong methods asserts 405 plus `Allow` on every path.
+covered with no list to update. The sibling sweep for wrong methods is
+`tests/integration/method-not-allowed.test.ts` (405 plus `Allow` on every path).
 
 ### Considered and not chosen
 
@@ -181,7 +183,7 @@ covered with no list to update. The sibling sweep for wrong methods asserts 405 
 Neither is fuzzed. Each is covered by a test that builds the state it needs:
 
 - **Sequences:** the lifecycle tests in each module's `tests/contract/` and `tests/integration/`, which walk a note through draft, publish and archive over real HTTP.
-- **Cross-user access:** the ownership sweep, which the empty tier does not run: it needs a second caller. On the full tier one caller sends every id another owns, in the path, the body or a list filter, and must get the same answer as for an id that does not exist. The list of such ids is derived from the routes and the contract, so a route added tomorrow is caught.
+- **Cross-user access:** the ownership sweep, which runs only in a build with a second kind of caller. One caller sends every id another owns, in the path, the body or a list filter, and must get the same answer as for an id that does not exist. The list of such ids is derived from the routes and the contract, so a route added tomorrow is caught.
 
 ## Where the per-request fuzzer runs
 

@@ -184,10 +184,11 @@ match every document.
   and the jest bootstrap (`tests/support/setup.ts`). `configureMongoose()` repeats the call.
 - **What it does not cover.** An operator on a declared path (`{ email: { $ne: null } }`). That is
   a separate hardening, not built.
+- **Tests:** `tests/integration/persistence/strict-query.test.ts`.
 
 ## Seeds
 
-This tier has no seed runner: a test builds the rows it needs, and a deployment starts empty.
+A test builds the rows it needs, and a deployment starts empty. The files below serve the demo profile, not a deployment.
 
 | File                    | Holds                                                                                                                                                                                                                |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

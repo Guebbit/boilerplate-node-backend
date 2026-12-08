@@ -31,7 +31,7 @@ It does not stop an operator on a declared path.
 Zod is the guard against that, and the lookups keyed by a value an outsider supplied add a second one:
 per-query `sanitizeFilter` (`infrastructure/persistence/external-key-query.ts`). It wraps an operator
 object in `$eq`, so `{ "$ne": null }` standing where a string belongs fails the cast instead of
-matching every row. The sinks on this tier are the lookups a caller's value reaches: the admin key's resolver compares the
+matching every row. The sinks are the lookups a caller's value reaches: a sign-in resolver compares the
 bearer in constant time and queries nothing. A lookup keyed by a digest cannot be widened: the hash is
 a string whatever the caller sent.
 

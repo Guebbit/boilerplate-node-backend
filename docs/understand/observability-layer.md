@@ -44,7 +44,7 @@ flowchart LR
 2. **Audit fails open, deliberately, in two layers.** The log line is the compliance record and goes
    out first; the queryable Mongo row is a convenience the sink adds, fire-and-forget, swallowing its
    own errors. A Mongo hiccup cannot turn a rejected request into a 500. What the swallow cannot say on
-   its own is counted by the module that registers the sink (core's `audit-logs` counts `audit_sink_failures_total`; the empty tier has no sink), because
+   its own is counted by the module that registers the sink (core's `audit-logs` counts `audit_sink_failures_total`; a build with no sink counts nothing), because
    an empty audit read otherwise looks exactly like "nothing
    happened".
 

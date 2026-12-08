@@ -142,8 +142,7 @@ A handler on the bus receives `(payload, meta)`. Rules:
 ## Mail from an event
 
 A mail that tells of a committed fact is sent from a listener on an outbox event: the module that
-owns the fact writes the event in the act's transaction, and the same module listens and sends. No module on
-this tier sends one; the list a fork keeps is [Mails we send](email-and-rendering.md#mails-we-send). The rules:
+owns the fact writes the event in the act's transaction, and the same module listens and sends. The mails a build sends are listed in [Mails we send](email-and-rendering.md#mails-we-send). The rules:
 
 - **A duplicate is accepted.** Delivery is at-least-once, so a mail can go out twice; a duplicate
   beats a lost mail, see [rabbitmq.md](rabbitmq.md#emails-fire-and-forget).

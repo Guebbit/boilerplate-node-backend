@@ -117,6 +117,7 @@ from either is always decoded. A body is decoded only when it is `multipart/form
 the same problem for the same reason. A JSON body is passed through untouched, and that asymmetry
 is load-bearing: coercing JSON too is how `{"active": "not-a-boolean"}` reached the validator as a
 perfectly good `true` and answered 201 where the contract promises 422.
+`tests/contract/request-contract.test.ts` is the guard.
 
 **Decoding is not validation.** Whatever the decoder could not recognise is passed through
 unchanged, so `?hardDelete=maybe` reaches a schema and answers 422 rather than being guessed at.
@@ -143,6 +144,8 @@ to have.
 declare is a 422: every body schema is `.strict()`. A query parameter a read does not declare is a
 422 too, on every operation that declares query parameters. Neither is dropped quietly, because a
 dropped filter reads as "honoured" and returns everything the caller may see.
+`request-contract.test.ts` sends one stray key to every write operation and `bogus=1` to every
+read in its query fixtures, each beside a control that is not refused.
 
 **A value outside an enum is refused, on a read as on a write.**
 
@@ -151,7 +154,8 @@ dropped filter reads as "honoured" and returns everything the caller may see.
 | absent                             | the filter is not applied                                      |
 | a READ's filter or a WRITE's field | 422, from the generated Zod enum, before any handler code runs |
 
-A typo never reads as "no rows": the caller learns its filter was wrong.
+A typo never reads as "no rows": the caller learns its filter was wrong. `request-contract.test.ts`
+walks every enum query parameter.
 
 ## Declaring it
 
