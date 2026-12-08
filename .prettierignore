@@ -40,6 +40,11 @@ shared/cases/authorization.cases.yaml
 # writes the layout, so Prettier must not rewrite it.
 shared/scenarios/personas.yaml
 
+# The link paths, merged from the root file and the modules by `npm run regenerate`: its generator writes
+# the layout, an empty `staffPages` on a tier that has none included, so Prettier must not rewrite
+# it.
+shared/rules/frontend-links.yaml
+
 # The same working notes `.gitignore` excludes. Prettier does not read `.gitignore`, so without
 # this an untracked plan doc still fails `prettier:check` — a formatting gate on a file that is
 # not in the repo and never will be.

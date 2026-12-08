@@ -63,7 +63,11 @@ export const ALLOWED: { prefix: string; reason: string }[] = [
     { prefix: '.env', reason: 'a deployment writes it; only .env-example is tracked' },
     { prefix: 'docs/.vitepress/dist/', reason: 'the built site, written by docs:build' },
     { prefix: 'docs/.vitepress/cache/', reason: "vitepress's own scratch space" },
-    { prefix: 'dist/', reason: 'the build output, written by build' }
+    { prefix: 'dist/', reason: 'the build output, written by build' },
+    {
+        prefix: 'public/images/seed/',
+        reason: 'the seed images folder, which a media bucket names (FIXTURE_FOLDERS) and a tier without seed images does not carry'
+    }
 ];
 
 /**
@@ -125,7 +129,7 @@ export const trackedTargets = (root: string): { targets: Set<string>; roots: Set
     const targets = new Set<string>();
     /**
      * What actually sits at the root, taken from the file list rather than from `targets` — that
-     * set holds every TAIL, so `orders/model.ts` would make `orders` look top-level.
+     * set holds every TAIL, so `notes/model.ts` would make `notes` look top-level.
      */
     const roots = new Set(files.map((file) => file.split('/', 1)[0]));
 

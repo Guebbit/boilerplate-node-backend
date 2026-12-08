@@ -113,8 +113,8 @@ spec:
                       - name: secrets
                         mountPath: /run/secrets
                         readOnly: true
-                      # One claim, two paths (compose mounts two named volumes): stored invoices
-                      # and exports, and the quarantine. docker/Dockerfile creates them. The images are in
+                      # One claim, two paths (compose mounts two named volumes): the stored files
+                      # and the quarantine. docker/Dockerfile creates them. The images are in
                       # the `media` bucket, not here.
                       - name: data
                         mountPath: /app/tmp/storage

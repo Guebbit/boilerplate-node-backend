@@ -112,10 +112,11 @@ export interface PermissionRule {
     /**
      * The `errors[].code` a refusal of THIS rule answers, in place of `requirePermission`'s generic
      * `FORBIDDEN`. Absent for almost every rule — a generic "you do not have permission" is the
-     * right answer everywhere the caller genuinely lacks a role. `assign:Role` is the exception:
-     * the caller may hold a staff role, just not this rule, and the actionable answer is "you need
-     * role management", not a bare permissions error. The message is looked up as `generic.error-<code,
-     * kebab-cased>` — the same locale key `FORBIDDEN` itself resolves to via that same rule.
+     * right answer everywhere the caller genuinely lacks a role. A rule names its own code only where
+     * the refusal has a more actionable reason than a missing permission (for example, a caller who
+     * holds a staff role, just not this rule). The message is looked up as
+     * `generic.error-<code, kebab-cased>` — the same locale key `FORBIDDEN` itself resolves to via
+     * that same rule.
      * Checked against the generated error-code catalogue by
      * `tests/cross-cutting/authorization-keys.test.ts`, not here: this module is read at BOOT,
      * before `npm run regenerate`'s own `contracts:bundle` step (which loads this module
