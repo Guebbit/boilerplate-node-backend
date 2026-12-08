@@ -349,6 +349,18 @@ commercial versus non-commercial.
 
 The containers: [Docker & Podman reference](../build/docker-and-podman-reference.md).
 
+## Its writes answer the subscription
+
+A subscription write answers the subscription itself, and `GET /webhooks/subscriptions/{id}` is the item read that backs it. A subscription's secret is a line of the subscription with no life of its own, so it is written through its parent and the parent is what the write answers. See [Write methods: POST](../understand/write-methods-post.md).
+
+## SSRF: the outbound path it owns
+
+This module is one of the two paths where a URL that comes from outside is fetched: outbound webhooks POST to a URL the subscriber registered. They reach the kernel's guard, `infrastructure/adapters/ssrf-guard.ts`, through one request function, `pinnedHttpsRequest` (`infrastructure/adapters/pinned-https.ts`), the one outbound path for a user-supplied URL. The guard does no redirect handling: a 3xx must not be followed without re-running the same check on the `Location` header, and the simplest correct answer, refusing every redirect outright, is the caller's job. `webhook-delivery.ts` does exactly that. A deployment that never sends webhooks removes the module, and that one path goes with it. See [SSRF](../understand/defences/ssrf.md).
+
+## Its `domain/` folder
+
+The delivery has a four-state status and no transition table: its moves are atomic claims in `repository.ts`, a database concern. The `domain/` folder exists for the retry ladder and the auto-disable limits (`backoff.ts`, `rules.generated.ts`) and the event filter. See [The domain folder](../understand/domain-layer-folder.md).
+
 ## Read next
 
 - [Webhook delivery, switches and updates](./webhooks-delivery.md) — a deeper page of this module

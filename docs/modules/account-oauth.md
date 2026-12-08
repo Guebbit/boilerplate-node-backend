@@ -212,6 +212,14 @@ substrate that knew what one was would be holding a business rule. The shape is 
 copied — `infrastructure/observability/analytics/index.ts` builds its own `NODE_ANALYTICS_PROVIDER`
 seam from `createProviderRegistry` (`infrastructure/runtime/provider-registry.ts`).
 
+## Unlinking a provider answers the account
+
+An OAuth link is a line of the account: it is written through the account and the write answers the parent, the same shape commercetools' cart update actions and Auth0's identity unlink have. See [Write methods: POST](../understand/write-methods-post.md).
+
+## SSRF: the avatar download
+
+The other path where a URL from outside is fetched is the one-off download of an OAuth provider's avatar at signup (`adapters/remote-image.ts`). It is reached through the same guarded request function as webhook delivery, and every other outbound `fetch` in `src/` targets a hard-coded host. See [SSRF](../understand/defences/ssrf.md).
+
 ## Read next
 
 - [OAuth registration, outcomes and endpoints](./account-oauth-flow.md) — a deeper page of this module

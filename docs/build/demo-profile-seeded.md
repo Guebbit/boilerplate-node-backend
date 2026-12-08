@@ -129,3 +129,7 @@ edge byte for byte and from the bucket, and that the host's LAN address refuses 
   `scenario:apply` happened to run. `scenarios/accounts.ts`'s comment on `SEED_OWNER_ID` — "its
   leading bytes date it to February 2024" — is this, stated at the call site. A restore's
   `insertMany` writes the captured value back unchanged.
+
+## Which mail transport a seeded run uses
+
+The demo profile forces the `outbox` transport. `GET /__test/emails` is its control surface: the paired e2e suite reads a password-reset token out of it, so a `.env` naming `smtp` must not quietly win. `scenarios/apply.ts` sets `log` instead, for the reason a staging box would: seeding places records, and every one that mails would email a recipient the seeder invented. See [Email and rendering](../understand/email-and-rendering.md#which-transport-and-who-decides).

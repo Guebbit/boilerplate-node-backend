@@ -9,8 +9,8 @@ A value an endpoint needs may arrive as a route param, a query-string entry or a
 the same endpoint often accepts more than one of those. That is deliberate, and it has two names:
 
 - **Operation aliases** — the contract practice. One canonical operation, plus alternate forms of
-  it: `POST /products/search {"text":"x"}` beside `GET /products?text=x`, or `DELETE /products/{id}/hard`
-  beside `DELETE /products/{id}?hardDelete=true`. An alias carries `x-alias-of: <canonical
+  it: `POST /notes/search {"text":"x"}` beside `GET /notes?text=x`, or `DELETE /things/{id}/hard`
+  beside `DELETE /things/{id}?hardDelete=true`. An alias carries `x-alias-of: <canonical
 operationId>` in its module's `openapi.yaml`.
 - **Multi-source input binding** — the mechanism behind them. One entry point, `readInput`, reads
   a value from the route params, the query string or the body, in a fixed precedence order. One
@@ -190,12 +190,12 @@ const input = readInput(request, {
   per the table above. Listing a field here decodes it too, so it does not also belong in
   `booleans`.
 
-One route may also state a flag in its path rather than as a value. `DELETE /products/:id/hard`
-means what `DELETE /products/:id?hardDelete=true` means; the `routeFlag('hardDelete')` middleware
+One route may also state a flag in its path rather than as a value. `DELETE /things/:id/hard`
+means what `DELETE /things/:id?hardDelete=true` means; the `routeFlag('hardDelete')` middleware
 (`@infrastructure/http/middlewares/route-flag`) writes it onto `request.params` so the controller keeps a single
 declaration instead of growing a second entry point. Being a param, it does **not** thereby
 outrank a query entry that contradicts it: `hardDelete` is declared `anyTrue`, so
-`/products/:id/hard?hardDelete=false` hard-deletes because one source said `true` — not because
+`/things/:id/hard?hardDelete=false` hard-deletes because one source said `true` — not because
 the path won a ranking.
 
 An `{id}` delete takes no body at all: the 415 guard refuses one (see
@@ -204,9 +204,8 @@ never turn a hard delete into a soft one.
 
 Every domain that deletes a persisted record offers the same two spellings (`?hardDelete=true` and `/{id}/hard`), and offers them for
 the same reason: the shape is a property of the domain, not a decision three route files each make.
-Products, users and orders all do. Cart and tasks do not, and that is a decision rather than an
-omission — a cart line is session-scoped, so there is no record to keep, and `deleteCartItem`
-narrows its declaration to `['params']` to say so.
+A module that keeps nothing of a deleted row (a line with no record of its own) does not, and
+that is a decision rather than an omission: its delete narrows its declaration to `['params']` to say so.
 
 One helper in `@infrastructure/http/ids` deliberately stays outside `readInput`:
 
@@ -225,7 +224,7 @@ not read a source the contract does not declare, because nobody would be writing
 It is not done, and the order matters. Four things stand in the way, none fatal: one controller
 can serve several operations with different declared bodies, so a generated per-operation declaration would have to be wired per route rather
 than per controller; `booleans`/`stringArrays` derive from the `multipart` schema variant, not the
-JSON one; `GET /products` and `POST /products/search` are two operations deliberately sharing one
+JSON one; `GET /notes` and `POST /notes/search` are two operations deliberately sharing one
 controller, so their declarations would need unioning; and orval generates clients and schemas,
 not server-side input declarations, so this would be new machinery to own.
 
@@ -239,8 +238,8 @@ allows. Whether the two sets of routes match is a different test's job —
 compares them with the spec both ways.
 
 The comparison is per **controller**, against the union of every route it serves, and that is the
-concession the first obstacle above forces. `getProducts` serves `GET /products` (query) and
-`POST /products/search` (body) from one `surface: 'search'`; asserting that declaration
+concession the first obstacle above forces. `getNotes` serves `GET /notes` (query) and
+`POST /notes/search` (body) from one `surface: 'search'`; asserting that declaration
 against either route alone would report the other's source as undeclared. What survives the union
 is the real defect — a controller reading a source **no** route it serves declares, which is the
 shape of all five closed discrepancies below. Splitting the declaration per operation is what

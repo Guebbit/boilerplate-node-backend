@@ -451,6 +451,10 @@ A built data export (`NODE_ACCOUNT_EXPORT_STORE_PATH`) sits unencrypted on the h
 
 **What it is.** JSON Web Tokens (JWT) are signed, compact tokens that carry claims (user ID, role, expiry) without a server-side session store. argon2id (from `node:crypto`) is a password hashing algorithm designed to be slow and memory-hungry — which makes brute-force attacks expensive.
 
+## Its mails are the first to need the transport
+
+In production `smtp` is the only transport, and `log` renders then drops every reset, verification and two-factor mail. The email second factor asks the transport whether mail sent through it reaches a person, through `mailDelivers`, instead of naming a transport. A live end-to-end run fires signup and reset mail at invented recipients, which is why the e2e guard exists. See [Email and rendering](../understand/email-and-rendering.md).
+
 ## Rotating its keys {#rotating-its-keys}
 
 The shared [Key rotation](../operate/key-rotation.md) page has the mechanism and the database credentials; these are this module's keys.

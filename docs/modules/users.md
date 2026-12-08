@@ -237,6 +237,10 @@ The `account` and `users` pair is the "shared kernel" in Evans' original two-con
 
 A user's `locale` is stored on the record, and a signup saves the language of the request that made it. See [i18n](../understand/i18n.md#language-tags).
 
+## Repeating an action answers 409
+
+`POST /users/{id}/activate` on an active account answers `USER_ALREADY_ACTIVE`; `deactivate` on a deactivated one, `USER_ALREADY_INACTIVE`. `POST /users/{id}/revoke-role` on an account with no staff role answers `USER_ROLE_NOT_ASSIGNED`; `POST …/assign-role` naming the role it holds already, `USER_ROLE_ALREADY_ASSIGNED`. Both write and audit nothing. See [Write methods: POST](../understand/write-methods-post.md).
+
 ## Actions
 
 `User.actions` (required, on every `/users` read and write, list rows included) is one boolean per

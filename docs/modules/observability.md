@@ -304,6 +304,10 @@ the reasoning is in [account-two-factor](../modules/account-two-factor.md#what-t
 
 **In this repo.** `GET /observability/events` streams live process metrics — an initial snapshot, then updates every 5 s and a heartbeat every 15 s. It is an ordinary Express route (`src/modules/observability/services/stream.ts`), so all the usual middleware applies. Event names and payload shapes come from `asyncapi.yaml`.
 
+## Its platform rules
+
+The module's rules are platform rules, a rule with `scope: platform`: the `ObservabilityDisplay` permission set bundles `read:ObservabilitySnapshot`. See [The authorization model](../understand/authorization-model.md).
+
 ## Read next
 
 - [`audit-logs`](./audit-logs.md) — the collection behind the audit route
