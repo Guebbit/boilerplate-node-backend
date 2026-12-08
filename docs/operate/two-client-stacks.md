@@ -61,10 +61,8 @@ everything in the right order — `database`'s own entrypoint generates the
 replica set's keyFile, `mongo-rs-init` initiates the set, `setup` runs `db:sync` and
 `access:bootstrap` once that succeeds, then `app`/`worker`/`cron` start.
 
-**A fresh stack has an organisation but no admin** — every signup is a `customer`, on purpose (a
-race to be first is a known vulnerability pattern). Sign up through the app once, then the
-technician gives that account the `admin` role by writing its membership into the database by hand
-(the exact command is under [The first admin](first-deploy.md#the-first-admin)).
+**A fresh stack has no admin until the technician makes one**: nobody holds admin rights before then (the steps are under
+[The first admin](first-deploy-after-launch.md#the-first-admin)).
 
 ## Why the database is a replica set of one
 
@@ -103,7 +101,7 @@ start anything that transitively requires an already-exited container. Generatin
 
 ## The two demonstrations
 
-**1. A note in `acme` is invisible to `brava`.** With `acme` running and a note created (`$ACME_TOKEN` and `$BRAVA_TOKEN` each come from a login on that stack):
+**1. A note in `acme` is invisible to `brava`.** With `acme` running and a note created (`$ACME_TOKEN` and `$BRAVA_TOKEN` are each stack's own admin credential):
 
 ```bash
 export COMPOSE_PROJECT_NAME=brava

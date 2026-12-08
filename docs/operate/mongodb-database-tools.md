@@ -32,7 +32,7 @@ stream) and `mongorestore` (write a stream back).
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | The tools spell TLS `--ssl` / `--sslCAFile` | `mongosh` spells it `--tls`; the Database Tools 100.x do not accept that spelling                                              |
 | `--oplog` needs a full dump                 | "`--oplog mode only supported on full dumps`": no `--db`. A restore with `--oplogReplay` cannot be combined with `--nsInclude` |
-| The log is the count                        | `done dumping api.users (4100 documents)` is how [the backup](./backups.md#one-run) records per-collection counts              |
+| The log is the count                        | `done dumping api.notes (4100 documents)` is how [the backup](./backups.md#one-run) records per-collection counts              |
 | Passwords go in a `--config` file           | a flag shows in `ps` and `/proc/*/cmdline`                                                                                     |
 
 ## External references

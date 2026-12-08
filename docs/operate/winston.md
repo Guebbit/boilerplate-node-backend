@@ -103,7 +103,7 @@ into an underscore: read `user.id` as `user_id`. Alloy extracts the `service` la
 
 ## Audit events
 
-An auditable action writes one JSON line on `auditLogger` (`log_type: "audit"`, an `event.name`, an `app.audit.outcome`) and, for most, a row in Mongo. The line goes to stdout and on to [Loki](./loki.md) like every other log.
+An auditable action writes one JSON line on `auditLogger` (`log_type: "audit"`, an `event.name`, an `app.audit.outcome`). The line goes to stdout and on to Loki like every other log; a module that also stores a row says so on its own page.
 
 The actions, the line-or-row rule, where an entry ends up and its retention live with the module that stores them: [audit-logs](../modules/audit-logs.md#audit-events).
 

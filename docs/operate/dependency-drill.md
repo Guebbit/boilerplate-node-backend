@@ -55,7 +55,7 @@ instead of refusing:
 The metric shows the budgets moved to memory; it does not show that a limit still refuses. So the drill ends
 with the proof, after the four dependencies: it restarts the app with `NODE_NOTE_RATE_LIMIT_MAX=3`, signs one
 more account up and gives it the `editor` role (a plain account holds no note rule; the drill writes the
-membership by hand in the stack's own `database` container, as [The first admin](./first-deploy-after-launch.md#the-first-admin)
+membership by hand in the stack's own `database` container, as [The first admin](../modules/access.md#the-first-administrator)
 documents; the same write also sets the authenticator mark, only to pass the
 [staff-role gate](../modules/account-two-factor.md#staff-need-an-authenticator-app) in a throwaway stack), stops `limits`, and sends four note creates with that account's bearer token. The first three answer
 201, the fourth 429 with a `Retry-After`. The restart gives the in-memory counter a clean start.

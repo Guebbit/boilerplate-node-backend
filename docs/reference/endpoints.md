@@ -100,6 +100,12 @@ Realtime is server → client only, via Server-Sent Events on `GET /observabilit
 
 There is no WebSocket endpoint. SSE covers the push case without upgrade handling and works unchanged with several copies, since each stream is served entirely by the copy that accepted it. The notifications stream has a Redis pub/sub backplane, so a frame written in another process still reaches it (how); the observability stream does not. Adding bidirectional messaging means adding `ws` plus an `'upgrade'` listener on the HTTP server in `src/app.ts`, since a connection is pinned to one copy.
 
+## Notes
+
+> The domain behind these routes: [`notes`](../modules/notes.md) · routes and middleware: `src/modules/notes/routes.ts`
+
+A note's life is `draft`, `published`, `archived`: each step is its own route (`POST /notes/{id}/publish`, `/archive`, `/unarchive`), not a field a client sets, so the guard of a transition is the guard of one URL. `PUT` and `PATCH` change the content, never the status. Every write needs the sign-in the deployment has: whichever sign-in module the deployment ships (an admin key as a bearer token, or a session), and a request without it answers 401.
+
 ## Read next
 
 - [Observability Endpoints](./observability.md)

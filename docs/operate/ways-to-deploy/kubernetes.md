@@ -15,7 +15,7 @@ flowchart LR
     Client["client"] --> Gateway["Gateway + HTTPRoute\n(component, optional)"]
     Gateway --> Svc["Service app"]
     Svc --> App["Deployment app × 3\nstartup / liveness / readiness"]
-    Setup["Job setup\nindexes + bootstrap"] --> DB[("Mongo\nStatefulSet rs0")]
+    Setup["Job setup\nindexes + media bucket"] --> DB[("Mongo\nStatefulSet rs0")]
     App --> DB
     App --> Redis[("Redis\nnoeviction")]
     App --> Vol[("one RWO claim\nimages, storage, quarantine")]
