@@ -57,7 +57,7 @@ Full detail: [Where token verification happens](./security-auth.md).
 `NODE_TOKEN_ACCESS` and `NODE_TOKEN_REFRESH` are each an ordered, comma-separated **ring** of
 secrets, newest first — `account/session/config.ts`'s `getAccessTokenRing`/`getRefreshTokenRing`.
 
-Full detail: [Signing-key rotation](../operate/key-rotation.md#signing-keys).
+Full detail: [Signing-key rotation](../modules/account.md#signing-keys).
 
 ## Database credential and key rotation
 

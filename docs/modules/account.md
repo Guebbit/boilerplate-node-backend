@@ -305,6 +305,49 @@ survives, write it in the incident log, as the
 [Art. 33 runbook](../understand/data-protection.md#breach-runbook-art-33-—-72-hours) already asks: the erasures that
 could not be re-applied, and why.
 
+## Rotating its keys {#rotating-its-keys}
+
+The shared [Key rotation](../operate/key-rotation.md) page has the mechanism and the database credentials; these are this module's keys.
+
+### Signing keys
+
+1. Prepend the new secret to `NODE_TOKEN_ACCESS` and `NODE_TOKEN_REFRESH` (`new-secret,old-secret`), then deploy.
+2. Wait out the longest refresh window in play (`NODE_SESSION_TIME_LONG`, 30 days by default), or force
+   `logout-all` for every account instead of waiting.
+3. Drop the old secret and deploy again. Skipping the wait logs out every session still signed with the entry you remove.
+
+### The TOTP encryption key
+
+Each of the three keys rotates the same way (`NODE_TOTP_ENCRYPTION_KEY` shown). How the ring works: [Encryption-key rings](../understand/security-rotation.md#encryption-key-rings).
+
+1. Prepend the new secret, keep the old one, newest first: `NODE_TOTP_ENCRYPTION_KEY=<new>,<old>`. No
+   labels to write: each key's label is derived from the key itself, so two keys can never share
+   one. Deploy — every new TOTP enrollment and every delivered-code HMAC now uses `<new>`; every row
+   still stamped with `<old>`'s label keeps decrypting against the entry that wrote it.
+2. Re-encrypt existing rows onto the new key: `npm run tool -- reencrypt`. In a deployed container, which
+   has no npm, run it from `/app` as `node --import tsx scripts/ops/reencrypt.ts` (same flags). Nothing re-encrypts a row lazily:
+   only a fresh write of that same field or this script moves it, so skipping it leaves rows
+   on the old key that the next step would strand. `npm run tool -- reencrypt --dry-run` writes nothing but DECRYPTS every
+   value: it prints, per field, how many sit on each key label (`unknown` when the ring has none of that
+   label), then lists the values no ring key opens (field and document id, never the value) and exits 1.
+   Run it after every [restore](../operate/backups-restoring.md) too (step 4e). Batched, and safe to repeat: a value already on
+   the newest key is not touched, so a second run writes nothing. Each owning module declares its own walk
+   on its manifest (`reencrypt` in `module.ts`: user phones, TOTP secrets, webhook secrets); `scripts/ops/reencrypt.ts` runs every
+   enabled module's, so it names none. Not scheduled: a rotation is an event, not a cadence.
+   Until it finishes, both entries must stay in the ring.
+3. Once `npm run tool -- reencrypt --dry-run` reports nothing on the old key's label, drop it from the ring and deploy
+   again. A row still stamped with a dropped key's label fails loudly (`Unknown TOTP key version: <label>`)
+   rather than reading as garbage. The exception is a user's phone: the account pages leave an
+   unreadable one out (logged, counted, `UserPhoneUnreadable`), and a personal-data export of that account fails.
+
+## What a backup holds of it {#in-a-backup}
+
+The shared [Backups](../operate/backups.md) page covers the mechanism. For this module: `app-secrets` holds the encryption keys of every stored 2FA secret, phone and webhook secret, which is why the keys are kept apart from the backups; and `mongodump --oplog` captures a user and the sessions and audit rows about it together or not at all. The count check logs `api.users` and `api.sessions`. Token expiry and TOTP windows assume the host clock is right; the TOTP verifier tolerates small drift by design (`account/two-factor/totp.ts`), and the same `versioned-secret` primitive encrypts its secrets.
+
+## Choosing the session mode at first deploy {#first-deploy}
+
+One early choice in a client's `.env`: `NODE_SESSION_MODE`, how people stay signed in (`jwt`, the default, or `cookie`), which decides whether the two signing secrets are needed at all. Changing it later signs everyone out. See [Choosing the session mode](./account-sessions.md#choosing-the-session-mode).
+
 ## Read next
 
 - [Proving an address, deletion and data export](./account-proof-and-export.md) — a deeper page of this module

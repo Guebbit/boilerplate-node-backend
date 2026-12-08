@@ -46,8 +46,8 @@ serve HTTPS forever — preload removal takes months.
 
 ## Email authentication (SPF, DKIM, DMARC)
 
-Without these, anyone can send mail claiming to be your domain, and your genuine password-reset
-mail lands in spam. Three DNS records, in this order — **DMARC last**, and only after the first two
+Without these, anyone can send mail claiming to be your domain, and your genuine
+transactional mail lands in spam. Three DNS records, in this order — **DMARC last**, and only after the first two
 are verified passing.
 
 ```dns
@@ -61,19 +61,19 @@ sel1._domainkey.example.com.  TXT  "v=DKIM1; k=rsa; p=MIGfMA0GCSq..."
 _dmarc.example.com. TXT  "v=DMARC1; p=none; rua=mailto:dmarc@example.com; adkim=s; aspf=s"
 ```
 
-| Step | Do                                                                                                            |
-| ---- | ------------------------------------------------------------------------------------------------------------- |
-| 1    | Publish SPF with `-all` (hard fail), not `~all` — a soft fail is widely ignored                               |
-| 2    | Publish DKIM, then send a test mail and confirm `dkim=pass` in the received headers                           |
-| 3    | Publish DMARC at `p=none` and read the aggregate reports for a few weeks                                      |
-| 3b   | Send a real password-reset mail to [mail-tester.com](https://www.mail-tester.com/); fix until it scores 10/10 |
-| 4    | Move to `p=quarantine`, then `p=reject`, once no legitimate source is failing                                 |
+| Step | Do                                                                                                           |
+| ---- | ------------------------------------------------------------------------------------------------------------ |
+| 1    | Publish SPF with `-all` (hard fail), not `~all` — a soft fail is widely ignored                              |
+| 2    | Publish DKIM, then send a test mail and confirm `dkim=pass` in the received headers                          |
+| 3    | Publish DMARC at `p=none` and read the aggregate reports for a few weeks                                     |
+| 3b   | Send a real transactional mail to [mail-tester.com](https://www.mail-tester.com/); fix until it scores 10/10 |
+| 4    | Move to `p=quarantine`, then `p=reject`, once no legitimate source is failing                                |
 
 **The trap:** every system that sends as your domain — the app, invoicing, a CRM, a newsletter tool
 — needs to be in SPF and DKIM. `p=reject` published before you have inventoried them silently
 destroys mail from the one you forgot. That is what `p=none` plus reports is for.
 
-Related: [Email & PDF rendering](../understand/email-and-rendering.md) for the SMTP side this app controls.
+Related: [Email rendering](../understand/email-and-rendering.md) for the SMTP side this app controls.
 
 ## Supply-chain provenance: SBOM and signing
 
@@ -209,7 +209,7 @@ What to put at the edge, in order of value:
 
 ## Egress filtering and cloud metadata
 
-Outbound requests to a caller-supplied URL (webhook delivery, the OAuth avatar download) go through
+Outbound requests to a caller-supplied URL (a fork's webhook delivery or avatar download) go through
 the SSRF guard; every other `fetch` has a hard-coded host ([SSRF](../understand/defences/ssrf.md)).
 Egress filtering is the belt to that braces — it bounds the damage if the guard is bypassed, or if a
 dependency is compromised.
@@ -256,7 +256,7 @@ deployer's change. On Kubernetes the same job is a `NetworkPolicy`, below.
 - **It needs an enforcing CNI.** A cluster whose network plugin ignores `NetworkPolicy` (flannel on its own) accepts the
   objects and filters nothing. kindnet, the rig's CNI, enforces; the rig's drill proves it by timing a connection out
   ([Kubernetes testing](../build/kubernetes-testing.md#the-drill)). Run the same check on your own cluster.
-- **Ingress only.** Egress stays open: the app reaches the SMTP host, the OAuth providers and webhook subscribers. Default-deny
+- **Ingress only.** Egress stays open: the app reaches the SMTP host and the analytics collector. Default-deny
   egress is recipe 5.
 - **Your own Ingress needs its own allow rule.** `base` alone admits nothing to `app`, so the deployer who skips the gateway
   component adds a policy for their controller's pods, shaped like `allow-gateway`.
@@ -303,8 +303,7 @@ What a deployment inherits:
 
 ## Clock
 
-Token expiry, TOTP windows and log ordering all assume the clock is right. The TOTP verifier
-tolerates small drift by design (`account/two-factor/totp.ts`), but nothing tolerates a host that
+Token expiry and log ordering all assume the clock is right: nothing tolerates a host that
 is minutes out.
 
 Run NTP (`systemd-timesyncd` or `chrony`) and alert on offset. In a container, the clock is the
@@ -328,8 +327,7 @@ client-side by default — a stolen bucket or a leaked snapshot of the _backup_ 
 exposure. This recipe is only about the LIVE `mongo-data` volume the running database writes to.
 
 **Field-level encryption for PII that needs it beyond this** is a separate, narrower control —
-`@infrastructure/security/versioned-secret.ts`, the same primitive `account/two-factor/totp.ts`
-uses; see [Secrets at rest](../understand/defences/crypto-and-secrets.md#secrets-at-rest).
+`@infrastructure/security/versioned-secret.ts`; see [Secrets at rest](../understand/defences/crypto-and-secrets.md#secrets-at-rest).
 
 **Considered and deferred:** swapping the base image to
 [Percona Server for MongoDB](https://docs.percona.com/percona-server-for-mongodb/8.0/index.html)
