@@ -18,15 +18,15 @@ every upload. [Image processing](docs/understand/image-processing.md) has the wh
 
 ## This repository: the empty tier
 
-This is `boilerplate-node-backend`, the empty tier: the kernel, one example domain to copy (`notes`) and
-`admin-key`, one shared key to sign in with. There are no accounts, no users, no roles screen, no mail
-and no webhooks. **It is a skeleton, not a legal or working site**: nothing here is a privacy policy, a
-terms page or an operator identity, and you write those for your own project.
+This is `boilerplate-node-backend`, the empty tier: the kernel, one example domain to copy (`notes`),
+`admin-key`, one shared key to sign in with, and `site`, who runs the site. There are no accounts, no users, no roles screen, no mail
+and no webhooks. **It is a skeleton, not a legal or working site**: the privacy and legal pages and the
+operator slot ship, but their text and the operator are yours to write for your own project.
 
 Two other repositories hold more:
 
 - `boilerplate-node-backend-core`: this tier plus accounts, access, users, api keys, audit logs, locales,
-  webhooks, observability and the site pages.
+  webhooks and observability.
 - `poc-shop-backend`: core plus the shop.
 
 How the three relate, and where a fix lands: [Branches and forks](docs/understand/branches-and-forks.md).

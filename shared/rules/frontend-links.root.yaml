@@ -5,8 +5,9 @@
 # (`#token=`), which a browser never sends to a server (RFC 3986 section 3.5).
 # An env var still overrides each one under `links:`; the env var names stay per backend.
 #
-# A row is declared by the module that reads it, in that module's `frontend-links.yaml`; the rows
-# no single module owns are the ones in `frontend-links.root.yaml`.
+# A row is declared by the module that owns its page, or else by the module that reads it, in that
+# module's `frontend-links.yaml`; the rows no single module owns are the ones in
+# `frontend-links.root.yaml`.
 links: {}
 
 # Public pages that take no id, as paths under `/<locale>/`. '' is the home page.

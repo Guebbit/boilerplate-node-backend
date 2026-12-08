@@ -19,11 +19,11 @@ differs, and use the simplest thing that works everywhere else.
 - The **cheap** two this repo already uses, `Money` and a transition table, go wherever the rule lives:
   `notes` (`generic`) carries a table. No `core` module has an aggregate today.
 
-| Subdomain    | Meaning                                                         | Here, for example    |
-| ------------ | --------------------------------------------------------------- | -------------------- |
-| `core`       | the reason the product exists — worth entities and invariants   | none here            |
-| `supporting` | specific to this business, not a differentiator — keep it plain | none here            |
-| `generic`    | a solved problem, interchangeable with something bought         | `admin-key`, `notes` |
+| Subdomain    | Meaning                                                         | Here, for example            |
+| ------------ | --------------------------------------------------------------- | ---------------------------- |
+| `core`       | the reason the product exists — worth entities and invariants   | none here                    |
+| `supporting` | specific to this business, not a differentiator — keep it plain | none here                    |
+| `generic`    | a solved problem, interchangeable with something bought         | `admin-key`, `notes`, `site` |
 
 [The map](../modules/start.md#the-map) colours every module by its subdomain.
 

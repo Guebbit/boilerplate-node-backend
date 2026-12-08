@@ -5,16 +5,17 @@ audience: [anyone]
 
 # `GET /config` — the boot answer
 
-One public call carries what a client needs before anyone has signed in: how to reach its support. Every module that has something a client needs before it has a
-session adds its own member; on the empty tier none does.
+One public call carries what a client needs before anyone has signed in: how to reach its support and, once it is set, who runs the site. Every module that has something a client needs before it has a
+session adds its own member.
 
-| Member         | Owner | What it tells the client                                       |
-| -------------- | ----- | -------------------------------------------------------------- |
-| `supportEmail` | (app) | the one customer-facing support address (`NODE_SUPPORT_EMAIL`) |
+| Member         | Owner  | What it tells the client                                                                                       |
+| -------------- | ------ | -------------------------------------------------------------------------------------------------------------- |
+| `supportEmail` | (app)  | the one customer-facing support address (`NODE_SUPPORT_EMAIL`)                                                 |
+| `operator`     | `site` | who runs the site: legal name, postal address, email, phone, VAT, register; absent until `NODE_LEGAL_*` is set |
 
 Each module keeps its piece and declares it as `publicConfig` on its manifest (a module's human-challenge settings, for one). The route lives in
 `src/app/config-routes.ts` because the answer belongs to neither owner: `app` merges what the enabled
-modules declare with `supportEmail`, and names none of them. A build with no module answers
+modules declare with `supportEmail`, and names none of them. A build with no module, or a `site` with no operator set, answers
 `{ supportEmail }` alone. The contract follows the same split: the root's `Config` holds
 `supportEmail`, and each module adds its members from its own `openapi.root.yaml`
 ([`x-properties-from`](../build/contract-fragmentation-other-bundles.md#extending-another-modules-contract)).

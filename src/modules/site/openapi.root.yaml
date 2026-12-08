@@ -1,0 +1,11 @@
+# What `site` adds to the root contract's `Config` (`GET /config`): the operator's legal identity, once set.
+# A fragment, not a document: it is merged into the root by the bundler (`x-properties-from`,
+# `scripts/contracts/openapi-extensions.ts`), and goes with the module when the module is removed.
+x-extends:
+    Config: [ConfigSite]
+components:
+    schemas:
+        ConfigSite:
+            properties:
+                operator:
+                    $ref: './openapi.yaml#/components/schemas/Operator'

@@ -14,9 +14,10 @@
 import type { AppModule } from '@kernel/registry';
 import adminKey from './modules/admin-key/module';
 import notes from './modules/notes/module';
+import site from './modules/site/module';
 
 /** Every module this build serves, in the one list the app tier, docs and scripts all walk. */
-export const enabledModules: AppModule[] = [adminKey, notes];
+export const enabledModules: AppModule[] = [adminKey, notes, site];
 
 /**
  * The names of the modules this build mounts: what decides whether a contract path is a path this
@@ -50,4 +51,4 @@ export const enabledModuleDirectories = (kind: 'locales' | 'templates'): string[
  * adding a module already; this one carries an alphabetical order to keep it boring, same as the
  * array above.
  */
-export type ModuleName = 'admin-key' | 'notes';
+export type ModuleName = 'admin-key' | 'notes' | 'site';

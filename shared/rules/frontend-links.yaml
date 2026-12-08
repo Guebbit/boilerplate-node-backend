@@ -8,17 +8,22 @@
 # (`#token=`), which a browser never sends to a server (RFC 3986 section 3.5).
 # An env var still overrides each one under `links:`; the env var names stay per backend.
 #
-# A row is declared by the module that reads it, in that module's `frontend-links.yaml`; the rows
-# no single module owns are the ones in `frontend-links.root.yaml`.
+# A row is declared by the module that owns its page, or else by the module that reads it, in that
+# module's `frontend-links.yaml`; the rows no single module owns are the ones in
+# `frontend-links.root.yaml`.
 links:
     {
         # A published note's public page: anyone may open it, signed in or not.
-        notePublished: "notes/published/{id}"
+        notePublished: "notes/published/{id}",
+        # The privacy notice, `site`'s page; `users`' mails link to it.
+        privacy: privacy
     }
 
 # Public pages that take no id, as paths under `/<locale>/`. '' is the home page.
 staticPages:
     - ''
+    - privacy
+    - legal
 
 # Staff screens a work-notice mail points at, as paths under `/<locale>/`. `{id}` is filled in by the
 # backend. Not env-overridable: a staff screen is not a deployment's choice. Every row comes from

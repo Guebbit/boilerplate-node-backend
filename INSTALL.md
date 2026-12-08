@@ -22,6 +22,7 @@ If you pair it with the Vue frontend, that repository has its own `INSTALL.md`.
 - [ ] Analytics: [Configuration](docs/understand/analytics.md#configuration)
 - [ ] Backups, and a restore drill: [Backups](docs/operate/first-deploy.md#backups)
 - [ ] Uploads on a volume: [Uploaded images](docs/operate/first-deploy.md#uploaded-images-do-not-outlive-the-container)
+- [ ] The operator's legal identity: [Operator identity](docs/modules/site.md#operator-identity) (optional to boot; the pages show a missing-text box until it is set)
 - [ ] A disclosure contact: [Publish a disclosure contact](docs/operate/first-deploy.md#publish-a-disclosure-contact)
 
 ## Before the first customer: a staging copy

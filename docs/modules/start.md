@@ -47,19 +47,21 @@ outside the markers, including the warning below, is written by hand.
 flowchart TD
     admin_key["admin-key"]
     notes
+    site
 
 
     classDef core fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef supporting fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef generic fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef isolated fill:#f4f4f5,stroke:#a1a1aa,color:#52525b,stroke-dasharray:4 3;
-    class admin_key,notes isolated;
+    class admin_key,notes,site isolated;
 ```
 
 |             | Reaches | Reached by |
 | ----------- | ------- | ---------- |
 | `admin-key` | —       | —          |
 | `notes`     | —       | —          |
+| `site`      | —       | —          |
 
 <!-- module-graph:end -->
 
@@ -102,6 +104,7 @@ The skeleton: the kernel, one example domain and one shared admin key to sign in
 Ships with every deployment, whatever the project becomes.
 
 - [`notes`](./notes.md) — The module to copy when starting a new domain, and the anchor of the core tests: a small note with a draft, published, archived life. It SHOULD stay standalone (no dependency either way) and SHOULD NOT change shape lightly.
+- [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes once it is set, and other modules print.
 
 <!-- module-list:end -->
 
