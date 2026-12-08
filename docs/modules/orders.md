@@ -433,6 +433,8 @@ Full detail: [Withdrawal window, purchase hold and shop identity](./orders-withd
 | `NODE_PURCHASE_HOLD_CANCEL_COUNT`                                    | `3`     | How many of a buyer's unpaid cancels inside the window pause their checkout, and paid ones flag the account ([the purchase hold](#the-purchase-hold)). Minimum 2                               |
 | `NODE_PURCHASE_HOLD_WINDOW_DAYS`                                     | `7`     | How long a cancel counts toward it                                                                                                                                                             |
 
+This module requires `NODE_LEGAL_NAME`, `_STREET`, `_CITY`, `_ZIP` and `_COUNTRY` at boot (`site` leaves them optional): the order mails print the operator.
+
 The VAT RATES charged against an order line are a different thing with a different owner — see
 [products](./products.md#configuration); this module only freezes onto the order the rate `products`
 hands it at checkout. Every getter asks its slice (`config.ts`) per call, and the slice parses once per process, so a

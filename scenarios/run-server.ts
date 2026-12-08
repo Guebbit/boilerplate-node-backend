@@ -106,7 +106,8 @@ const REQUIRED_DEFAULTS: Record<string, string> = {
      */
     NODE_SMTP_SENDER: 'Demo Shop <noreply@example.com>',
     /**
-     * `orders`' and `products`' own boot-time requirements — `assertModuleConfig` gates this
+     * The operator (required at boot by `orders`, `invoicing` and `shop`) and the boot-time
+     * requirements of `orders` and `products` — `assertModuleConfig` gates this
      * profile too, so it satisfies the gate the ordinary way, with the same values `.env-example`
      * ships for a plain developer checkout.
      */

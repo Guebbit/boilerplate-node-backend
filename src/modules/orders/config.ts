@@ -5,7 +5,8 @@
  * `inventory/config.ts` sets, so a test can vary any of them per case. A deployment corrects one
  * with a restart.
  *
- * The shop's own identity, currency and return address live in `shop`.
+ * The shop's own identity, currency and return address live in `shop`. The operator's identity
+ * is `site`'s; the order mails print it, so this module requires it at boot.
  * VAT rates:              not here; `products` resolves them and `orders` only freezes the number.
  * Order link:             owned here, because `infrastructure/http/frontend-link.ts` does not know
  *                         `orders` exists, and so is the contact link of the purchase-hold mail.
@@ -17,6 +18,7 @@
 import { defineConfig } from '@infrastructure/config/define';
 import { int, text } from '@infrastructure/config/fields';
 import { frontendLink, linkTemplate, ownLinkRows } from '@infrastructure/http/frontend-link';
+import { requireOperator } from '@modules/site';
 import { createOrderBodyItemsMax, createOrderBodyItemsItemQuantityMax } from '@api/schemas.zod';
 
 /** The two link rows this module owns, from its `frontend-links.yaml`. */
@@ -25,6 +27,7 @@ const LINKS = ownLinkRows('links', { order: linkTemplate, contact: linkTemplate 
 /** The rules an order lives by. */
 export const ordersConfig = defineConfig({
     name: 'orders',
+    check: requireOperator('the orders module'),
     shape: {
         NODE_ADMIN_ORDER_MAX_LINES: int({ default: 100, min: 1 }),
         NODE_ADMIN_ORDER_MAX_LINE_QUANTITY: int({ default: 99_999, min: 1 }),

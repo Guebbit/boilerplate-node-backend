@@ -82,7 +82,8 @@ export const bootableEnvironment = ({
         'd31c29a41dec73b1cb2a6c16030c377e997176fee0fa4a2101a623f6093a44a7',
     NODE_PII_ENCRYPTION_KEY: 'bdb9857044f9d079163b02211f0c7415a971033780165f3e37667a0a2fe01359',
     /**
-     * The shop's identity and VAT rates are required at boot too
+     * The operator (required at boot by `orders`, `invoicing` and `shop`; `site` leaves it
+     * optional), the shop's clock and VAT rates are required at boot too
      * (`shop/config.ts`) — the invoice and the withdrawal notice print them. Same
      * values `.env-example` ships, so the child boots the way a fresh checkout does.
      */

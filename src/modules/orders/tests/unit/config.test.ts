@@ -70,6 +70,32 @@ const configure = (): void => {
     setEnvironment(IDENTITY);
 };
 
+/** The operator variables orders requires at boot, with `site` leaving every one optional. */
+const OPERATOR_VARIABLES = [
+    'NODE_LEGAL_NAME',
+    'NODE_LEGAL_STREET',
+    'NODE_LEGAL_CITY',
+    'NODE_LEGAL_ZIP',
+    'NODE_LEGAL_COUNTRY'
+] as const;
+
+describe('the operator boot gate', () => {
+    it.each(OPERATOR_VARIABLES)('refuses to boot with no %s', (name) => {
+        configure();
+        setEnvironment({ [name]: undefined });
+
+        expect(() => assertModuleConfig([ordersModule], [])).toThrow(
+            new RegExp(`${name} is required with the orders module`)
+        );
+    });
+
+    it('boots with all five set', () => {
+        configure();
+
+        expect(() => assertModuleConfig([ordersModule], [])).not.toThrow();
+    });
+});
+
 describe('the admin order limits', () => {
     it('default to 100 lines and 99999 units a line', () => {
         expect(maxAdminOrderLines()).toBe(100);

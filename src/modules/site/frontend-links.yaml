@@ -1,0 +1,7 @@
+links:
+    # The privacy notice, `site`'s page; `users`' mails link to it.
+    privacy: privacy
+
+staticPages:
+    - privacy
+    - legal

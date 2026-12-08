@@ -128,6 +128,32 @@ describe('shipToCountries', () => {
     });
 });
 
+/** The operator variables shop requires at boot, with `site` leaving every one optional. */
+const OPERATOR_VARIABLES = [
+    'NODE_LEGAL_NAME',
+    'NODE_LEGAL_STREET',
+    'NODE_LEGAL_CITY',
+    'NODE_LEGAL_ZIP',
+    'NODE_LEGAL_COUNTRY'
+] as const;
+
+describe('the operator boot gate', () => {
+    it.each(OPERATOR_VARIABLES)('refuses to boot with no %s', (name) => {
+        configure();
+        setEnvironment({ [name]: undefined });
+
+        expect(() => assertModuleConfig([shopModule], [])).toThrow(
+            new RegExp(`${name} is required with the shop`)
+        );
+    });
+
+    it('boots with all five set', () => {
+        configure();
+
+        expect(() => assertModuleConfig([shopModule], [])).not.toThrow();
+    });
+});
+
 describe('the shop phone boot gate', () => {
     it('refuses to boot with no NODE_LEGAL_PHONE: a distance trader states a telephone number', () => {
         configure();

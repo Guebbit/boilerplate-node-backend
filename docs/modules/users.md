@@ -9,7 +9,7 @@ Admin-side user management; the self-service half is account.
 
 ::: tip At a glance
 **Owns** — the user record: email, password hash, the second-factor and linked-provider material, and the session epoch. Credentials stay on the record on purpose: bounded, read at login, dying with the user ([why](./account-two-factor.md#what-the-user-document-carries)). Sessions and one-time tokens are [`account`](./account.md)'s own collections.
-**Depends on** — [`access`](./access.md), for the role half of a write: the role lives in a membership, never on the record. Authentication is next door in [`account`](./account.md).
+**Depends on** — [`access`](./access.md), for the role half of a write: the role lives in a membership, never on the record; and [`site`](./site.md), for the privacy link its mails carry. Authentication is next door in [`account`](./account.md).
 **Breaks if you change** — the credential fields (password, second factors, linked providers, the epoch). `account` reads and writes them, and it is the repo's only shared-kernel edge.
 :::
 
@@ -105,7 +105,7 @@ would collapse two URL surfaces into one module for no gain — and the cost of 
 visible on the map as an `account → users` arrow, which this page labels `shared-kernel`, rather than hidden inside a barrel.
 :::
 
-Several modules depend on this one and it depends only on `access`, so it sits near the bottom of the graph —
+Several modules depend on this one and it depends only on `access` and `site`, so it sits near the bottom of the graph —
 see the generated diagram above for exactly which ones, and which declare a `personalData.erase` hook; that
 list is checked on every regenerate, so it is never repeated by hand here.
 
