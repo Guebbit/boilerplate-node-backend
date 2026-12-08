@@ -73,7 +73,7 @@ None of them publishes a port, and all drop every capability.
 ### Observability stack
 
 Behind the `observability` profile: start it with `--profile observability` or `npm run compose:up:full`.
-Versions are in `compose.override.yaml`, not here; `docker/observability/validate-configs.sh` (CI `alert-rules` job) checks the Loki and production Alloy configs against the image their compose file names. Dev-only configs are not checked: a bad one fails on `compose up`.
+Versions are in `compose.override.yaml`, not here; `docker/observability/validate-configs.sh` (CI `alert-rules` job) checks the Loki and production Alloy configs against the image their compose file names. `docker/observability/loki-rules-test.sh` (same job) checks that Loki loads its alert rule. Dev-only configs are not checked: a bad one fails on `compose up`.
 
 | Container        | Role                                                                                                                                                                                                                 |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

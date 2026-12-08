@@ -39,8 +39,9 @@ A tier that has the observability module adds the app rules, `prometheus.alert-r
 | `AlertmanagerNotificationsFailing` | Alertmanager failed to send a notification in 15 min (a failing email goes to the webhook, any other failing channel goes to email) |
 | `PrometheusRuleEvaluationFailures` | a rule errored while running in the last 15 min                                                                                     |
 | `DiskAlmostFull`                   | a real mount under 10 % free, or predicted full within 24 h by the last 6 h (needs the `monitoring` profile's node_exporter)        |
+| `BackendErrorLogs`                 | a Loki rule, not a Prometheus one (needs the `logs` profile): over 5 backend error lines in 15 min, per service, as a warning       |
 
-The expression, the `for` and the severity of each are in the rules file; the conditions above are the meaning, not a copy of the thresholds.
+The expression, the `for` and the severity of each are in the rules file; the conditions above are the meaning, not a copy of the thresholds. `BackendErrorLogs` lives in `docker/observability/loki.app.rules.yaml` and reaches Alertmanager from Loki's ruler, so it is routed by its severity like the rest: [Loki](./loki.md#alert-rule).
 
 ### Considered and not used {#alerts-not-used}
 
@@ -51,7 +52,7 @@ The rules page on symptoms, not causes. Each of these was weighed and left out:
 | MongoDB / Redis / RabbitMQ exporters | they measure causes; where the app is scraped, its own `dependency_up` gauge already sees up/down                                        |
 | cAdvisor                             | heavy and privileged; `ApiRestarting` and `DependencyUnavailable` catch the same by symptom                                              |
 | blackbox_exporter                    | a probe on the same host cannot see the host die (Gatus on a second machine does); certificate expiry is watched only by Gatus, off-host |
-| Loki log alerts                      | every failure worth paging should have a counter                                                                                         |
+| A Loki rule per log message          | one rule counts backend error lines ([Loki](./loki.md#alert-rule)); a rule per message would only restate a counter                      |
 | CPU / memory / event-loop lag alerts | causes; the latency and in-flight rules are the symptoms                                                                                 |
 
 The image is Prometheus `v3.13.5` (the 3.13 LTS line). What the move from 2.x changed for us: [Upgrading the image](#upgrade).

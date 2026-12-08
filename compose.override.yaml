@@ -672,6 +672,8 @@ services:
         command: ['-config.file=/etc/loki/loki-config.yaml']
         volumes:
             - ./docker/observability/loki.config.yaml:/etc/loki/loki-config.yaml:Z
+            # The ruler reads `<rules_directory>/<tenant>/*.yaml`; with auth off the tenant is `fake`.
+            - ./docker/observability/loki.app.rules.yaml:/var/loki/rules/fake/app.yaml:ro,Z
             - loki_volume:/var/loki
         ports:
             - '127.0.0.1:${LOKI_PORT:-3100}:3100'

@@ -38,7 +38,10 @@ The `trace_id` is the bridge to Grafana → Tempo: paste it in Explore to see th
 
 ## What an error log looks like
 
-One line per error, no stack trace bloat — the stack lives on the OTel span:
+One line per error, with no stack. A production line keeps where the error was thrown instead: the
+top frame that is the repository's own code, as the OpenTelemetry
+[code attributes](https://opentelemetry.io/docs/specs/semconv/registry/attributes/code/). The span
+carries the same three, and no stack either.
 
 ```json
 {
@@ -49,9 +52,19 @@ One line per error, no stack trace bloat — the stack lives on the OTel span:
     "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
     "http.response.status_code": 422,
     "exception.type": "ValidationError",
-    "exception.message": "name is required"
+    "exception.message": "name is required",
+    "code.filepath": "src/modules/notes/service.ts",
+    "code.lineno": 42,
+    "code.function": "createNote"
 }
 ```
+
+- A frame inside `node_modules` or `node:` is skipped; an error with no frame of its own code carries
+  none of the three, never a made-up value.
+- An anonymous function has no `code.function`.
+- Development and test keep the whole stack as `exception.stacktrace`, and add nothing else.
+- The first line of a stack repeats the message unmasked, which is why the stack itself stays out:
+  [One environment switch](../understand/security-decisions.md#one-environment-switch).
 
 ## Field names in the log line
 
@@ -69,19 +82,19 @@ flowchart LR
 
 Redaction runs first on purpose: its lists know the names code writes.
 
-| In code                                                                                 | On the line                                                          | Convention                      |
-| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------- |
-| `service`                                                                               | `service.name`                                                       | resource attribute              |
-| `pid`                                                                                   | `process.pid`                                                        | process semconv                 |
-| `hostname`                                                                              | `host.name`                                                          | host semconv                    |
-| `traceId`, `spanId`                                                                     | `trace_id`, `span_id`                                                | Logs Data Model (trace context) |
-| `method`, `route`, `statusCode`                                                         | `http.request.method`, `http.route`, `http.response.status_code`     | HTTP semconv                    |
-| `ip`, `userAgent`                                                                       | `client.address`, `user_agent.original`                              | client / user-agent semconv     |
-| `actorUserId`, `actorRole`                                                              | `user.id`, `user.roles` (a one-entry list)                           | user semconv                    |
-| `action`                                                                                | `event.name`                                                         | event semconv                   |
-| `error` (an `Error` or a string)                                                        | `exception.type`, `.message`, `.stacktrace`, `.cause`                | exception semconv               |
-| `requestId`, `clientRequestId`, `durationMs`                                            | `app.request.id`, `app.request.client_id`, `app.request.duration_ms` | custom, `app.` namespace        |
-| `outcome`, `actorRoleName`, `actorCredentialId`, `actorScope`, `targetType`, `targetId` | `app.audit.outcome`, `app.actor.*`, `app.target.*`                   | custom, `app.` namespace        |
+| In code                                                                                 | On the line                                                                                    | Convention                      |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------- |
+| `service`                                                                               | `service.name`                                                                                 | resource attribute              |
+| `pid`                                                                                   | `process.pid`                                                                                  | process semconv                 |
+| `hostname`                                                                              | `host.name`                                                                                    | host semconv                    |
+| `traceId`, `spanId`                                                                     | `trace_id`, `span_id`                                                                          | Logs Data Model (trace context) |
+| `method`, `route`, `statusCode`                                                         | `http.request.method`, `http.route`, `http.response.status_code`                               | HTTP semconv                    |
+| `ip`, `userAgent`                                                                       | `client.address`, `user_agent.original`                                                        | client / user-agent semconv     |
+| `actorUserId`, `actorRole`                                                              | `user.id`, `user.roles` (a one-entry list)                                                     | user semconv                    |
+| `action`                                                                                | `event.name`                                                                                   | event semconv                   |
+| `error` (an `Error` or a string)                                                        | `exception.type`, `.message`, `.stacktrace`, `.cause`, `code.filepath`, `.lineno`, `.function` | exception and code semconv      |
+| `requestId`, `clientRequestId`, `durationMs`                                            | `app.request.id`, `app.request.client_id`, `app.request.duration_ms`                           | custom, `app.` namespace        |
+| `outcome`, `actorRoleName`, `actorCredentialId`, `actorScope`, `targetType`, `targetId` | `app.audit.outcome`, `app.actor.*`, `app.target.*`                                             | custom, `app.` namespace        |
 
 The map lives in `src/infrastructure/adapters/semantic-names.ts`. Only top-level fields are renamed:
 `metadata` and a nested `error.cause` keep the call site's own shape. In LogQL, `| json` turns a dot

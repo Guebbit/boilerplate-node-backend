@@ -73,6 +73,22 @@ On a tier whose dev stack runs Grafana and Tempo:
 2. Click the **Loki** link in the trace panel to jump to the exact log lines.
 3. Or vice-versa: find a `trace_id` in a log line and paste it into Tempo.
 
+## Alert rule {#alert-rule}
+
+Loki's ruler evaluates `docker/observability/loki.app.rules.yaml` and posts what fires to Alertmanager,
+which routes it by severity like any other warning ([alert routing](./prometheus.md#alert-routing)).
+
+- **`BackendErrorLogs`**: more than 5 error lines in 15 minutes from one `service`, as a warning. The API,
+  the workers and the cron container each write their own `service`, so one rule covers all of them.
+- **Why 5.** A failing request writes two error lines, so 6 lines is about three failures in a quarter of an hour:
+  a stray bug stays quiet, a repeating one does not. The comment in the file says where to tune it.
+- **Where an error is.** A line that logged an error carries `code.filepath`, `code.lineno` and `code.function`
+  when one of the error's frames is the app's own ([an error line](./winston.md#what-an-error-log-looks-like)).
+  The request log's own 5xx line carries no error, so it does not.
+- It reads logs only, so it needs the `logs` profile (the `observability` profile locally) and nothing from the app.
+- `docker/observability/loki-rules-test.sh` starts a throwaway Loki from the pinned image and checks that the
+  ruler loads and evaluates the file; CI runs it in the `alert-rules` job.
+
 ## Local config
 
 Config file: `docker/observability/loki.config.yaml`

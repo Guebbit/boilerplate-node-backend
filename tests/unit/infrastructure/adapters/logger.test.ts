@@ -21,6 +21,7 @@ import {
     serializeError,
     PERSONAL_FIELDS,
     redactFormat,
+    semanticNamesFormat,
     traceContextFormat,
     resolveLogLevel,
     resolveConsoleFormat,
@@ -292,6 +293,46 @@ describe('serializeError — the production stack guard', () => {
         setEnvironment({ NODE_ENV: value });
 
         expect(serializeError(new Error('boom'))).toHaveProperty('stack');
+        // The whole stack already says where; no second field repeats it.
+        expect(serializeError(new Error('boom'))).not.toHaveProperty('frame');
+    });
+});
+
+/** An error whose stack is the given frames, so the test does not depend on where it was built. */
+const errorAt = (...frames: string[]) =>
+    Object.assign(new Error('boom'), {
+        stack: ['Error: boom', ...frames.map((frame) => `    at ${frame}`)].join('\n')
+    });
+
+describe('serializeError, where it was thrown', () => {
+    const APP = `${process.cwd()}/src/modules/notes/service.ts`;
+
+    it('keeps the top app frame in production, and still no stack', () => {
+        setEnvironment({ NODE_ENV: 'production' });
+
+        const result = serializeError(errorAt(`createNote (${APP}:42:11)`));
+
+        expect(result).toMatchObject({
+            frame: { filepath: 'src/modules/notes/service.ts', lineno: 42, function: 'createNote' }
+        });
+        expect(result).not.toHaveProperty('stack');
+    });
+
+    it('takes the frame of a database error too, whose message is scrubbed', () => {
+        setEnvironment({ NODE_ENV: 'production' });
+        const error = Object.assign(errorAt(`insert (${APP}:7:3)`), { name: 'MongoServerError' });
+
+        expect(serializeError(error)).toMatchObject({ frame: { lineno: 7 } });
+    });
+
+    it('adds no frame when none is the repository own', () => {
+        setEnvironment({ NODE_ENV: 'production' });
+
+        const result = serializeError(
+            errorAt(`x (${process.cwd()}/node_modules/mongodb/lib/a.js:1:1)`, 'y (node:fs:2:2)')
+        );
+
+        expect(result).not.toHaveProperty('frame');
     });
 });
 
@@ -973,6 +1014,77 @@ const lineOf = (log: (target: winston.Logger) => void): Record<string, unknown> 
     log(target);
     return JSON.parse(line) as Record<string, unknown>;
 };
+
+/** The line a production logger writes: redaction, the OpenTelemetry names, then JSON. */
+const productionLineOf = (log: (target: winston.Logger) => void): Record<string, unknown> => {
+    let line = '';
+    const target = winston.createLogger({
+        format: winston.format.combine(
+            redactFormat(),
+            semanticNamesFormat(),
+            winston.format.json()
+        ),
+        transports: [
+            new winston.transports.Stream({
+                stream: new Writable({
+                    write: (chunk: Buffer, _encoding, done) => {
+                        line += chunk.toString();
+                        done();
+                    }
+                })
+            })
+        ]
+    });
+    log(target);
+    return JSON.parse(line) as Record<string, unknown>;
+};
+
+describe('a production error line says where it was thrown', () => {
+    const FILE = `${process.cwd()}/src/modules/notes/service.ts`;
+
+    it('carries code.filepath, code.lineno and code.function, and no stack text', () => {
+        setEnvironment({ NODE_ENV: 'production' });
+        const error = Object.assign(new Error('dup {email: "ada@example.com"}'), {
+            name: 'MongoServerError',
+            stack: `MongoServerError: dup {email: "ada@example.com"}\n    at createNote (${FILE}:42:11)`
+        });
+
+        const line = productionLineOf((target) => target.error('createNote - failed', { error }));
+
+        expect(line).toMatchObject({
+            'code.filepath': 'src/modules/notes/service.ts',
+            'code.lineno': 42,
+            'code.function': 'createNote',
+            'exception.type': 'MongoServerError'
+        });
+        expect(line).not.toHaveProperty(['exception.stacktrace']);
+        expect(JSON.stringify(line)).not.toContain('    at ');
+        expect(JSON.stringify(line)).not.toContain('ada@example.com');
+    });
+
+    it('carries none of the three when no frame is the repository own', () => {
+        setEnvironment({ NODE_ENV: 'production' });
+        const error = errorAt(`x (${process.cwd()}/node_modules/a/b.js:1:1)`, 'y (node:fs:2:2)');
+
+        const line = productionLineOf((target) => target.error('failed', { error }));
+
+        expect(line).not.toHaveProperty(['code.filepath']);
+        expect(line).not.toHaveProperty(['code.lineno']);
+        expect(line).not.toHaveProperty(['code.function']);
+        expect(line).not.toHaveProperty(['exception.details']);
+    });
+
+    it('keeps the full stack and adds no code.* field in development', () => {
+        setEnvironment({ NODE_ENV: 'development' });
+
+        const line = productionLineOf((target) =>
+            target.error('failed', { error: new Error('x') })
+        );
+
+        expect(line).toHaveProperty(['exception.stacktrace']);
+        expect(line).not.toHaveProperty(['code.filepath']);
+    });
+});
 
 describe('redactFormat — an Error passed as log metadata', () => {
     const EMAIL = 'ada@example.com';

@@ -18,6 +18,7 @@ import { hostname } from 'node:os';
  * module resolution — see that file's own comment. An alias resolves at `tsc`/`eslint` time but
  * fails at jest's globalSetup runtime.
  */
+import { topAppFrame } from './top-app-frame';
 import { isRelaxedEnvironment, loggingConfig, PERSONAL_FIELD_MODES } from '../runtime/config';
 import { correlationDigest } from '../security/pseudonymise';
 import { toSemanticNames } from './semantic-names';
@@ -251,7 +252,8 @@ const identifyingFields = (error: Error): Record<string, string | number> => {
  * - A known class that quotes data in its message (a database or SMTP error) keeps only its
  *   identifying fields, see `src/infrastructure/adapters/log-scrub.ts`. Every other error keeps its message, with the
  *   addresses and credential shapes in it masked.
- * - Stack is omitted in production to avoid leaking internals.
+ * - Stack is omitted in production to avoid leaking internals; its top app frame stays, as `frame`
+ *   (see `top-app-frame.ts`), which says where the error was thrown and names no data.
  *
  * Needed because `Error` has non-enumerable properties: `JSON.stringify(new Error('x'))`
  * yields `{}`, silently losing the message. This pulls the useful fields onto a plain object.
@@ -265,8 +267,11 @@ export const serializeError = (error: unknown): Record<string, unknown> => {
             stack: error.stack,
             ...identifyingFields(error)
         };
+        // Read from the error's own stack, not the scrubbed one: it is the frame, never the message line.
+        const frame = isRelaxedEnvironment() ? undefined : topAppFrame(error.stack);
         return {
             ...fields,
+            ...(frame && { frame }),
             ...(typeof fields.message === 'string' && { message: maskText(fields.message) }),
             /**
              * Stack traces expose absolute paths and dependency internals — useful locally,

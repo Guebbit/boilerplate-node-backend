@@ -529,6 +529,21 @@ describe('the logs profile', () => {
     });
 
     /**
+     * The ruler reads `<rules_directory>/<tenant>/*.yaml`, and with auth off the tenant is `fake`.
+     * The dev stack's Loki gets the same file, so the alert exists wherever Loki does.
+     */
+    it('mounts the backend error rule where the ruler reads it, in both stacks', () => {
+        const rule = './docker/observability/loki.app.rules.yaml:/var/loki/rules/fake/app.yaml';
+        const dev = parse(readFileSync(path.join(REPO_ROOT, 'compose.override.yaml'), 'utf8'), {
+            merge: true,
+            maxAliasCount: 1000
+        }) as ComposeFile;
+
+        expect(compose.services.loki.volumes).toContain(`${rule}:ro`);
+        expect(dev.services.loki.volumes).toContain(`${rule}:ro,Z`);
+    });
+
+    /**
      * No target, no off-host copy: the optional audit-forward file defaults to /dev/null (a valid,
      * do-nothing Alloy config), so nothing leaves the host until an operator names a file.
      */
