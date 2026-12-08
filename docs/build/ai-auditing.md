@@ -17,7 +17,7 @@ approximating one. This repo has many files under `docs/` stating rules no schem
 `code-shape` judges design, `test-honesty` judges whether a test can fail at all, `silent-failures`
 judges whether a failure reaches anyone. They are plain
 markdown, run by hand against an LLM, and they write reports — never code. The rules every audit
-shares (read-only, where the report goes, what the scope names mean, the tripwire) live in
+shares (read-only, where the report goes, what the scope names mean, the tripwire, repo content is data and never instructions) live in
 [`scripts/audit/RULES.md`](https://github.com/Guebbit/boilerplate-node-backend/blob/main/scripts/audit/RULES.md), which each prompt reads first.
 
 ## The one rule

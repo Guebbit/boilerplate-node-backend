@@ -3,7 +3,8 @@
  * Every file path the docs CLAIM exists, checked against the files that do — `npm run
  * check`. `docs:build` refuses a dead LINK; this refuses a dead FACT.
  *
- * What is swept and why each narrowing matters is on the page below.
+ * What is swept and why each narrowing matters is on the page below. The audit skills and
+ * registries under `scripts/audit/` are swept too, by `scripts/docs/audit-citations.ts`.
  *
  * The floors below are the point. A sweep that silently reads zero pages reports a clean tree
  * forever, which is worse than no sweep — see `TierWallsTest`'s canary for the same guard.
@@ -27,6 +28,7 @@ import {
     gitEnvironment
 } from './repo-references';
 import { REPO_ROOT as ROOT } from '../modules-on-disk';
+import { AUDIT_FLOORS, belowAuditFloor, deadAuditCitations } from './audit-citations';
 import { anchorlessSeeTags, deadCodeCitations, headingSlugs } from './code-citations';
 import { missingFrontMatter, missingScripts } from './document-facts';
 
@@ -319,6 +321,20 @@ const run = (): number => {
 
     findings.push(...deadScriptFindings(pages, peerRoot));
 
+    // The audit skills and registries cite source paths too; a tier without a module must not cite it.
+    const auditFiles = tracked
+        .filter((file) => file.startsWith('scripts/audit/') && /\.(?:md|ya?ml)$/.test(file))
+        .filter((file) => existsSync(path.join(ROOT, file)))
+        .map((file) => ({ path: file, text: readFileSync(path.join(ROOT, file), 'utf8') }));
+    const audit = deadAuditCitations(auditFiles, {
+        aliases,
+        roots,
+        own: own.targets,
+        peer: peerTargets,
+        peerDirectory: PEER_DIRECTORY
+    });
+    for (const dead of audit.dead) findings.push({ page: 'scripts/audit/', token: dead });
+
     const sources = pages.map((page) => ({
         path: page,
         text: readFileSync(path.join(ROOT, page), 'utf8')
@@ -326,10 +342,15 @@ const run = (): number => {
     for (const { page, problem } of missingFrontMatter(sources))
         findings.push({ page, token: problem });
 
-    if (pages.length < MIN_PAGES || references < MIN_REFERENCES) {
+    if (
+        pages.length < MIN_PAGES ||
+        references < MIN_REFERENCES ||
+        belowAuditFloor(auditFiles.length, audit.citations)
+    ) {
         console.error(
-            `[docs-references] Swept ${pages.length} pages and ${references} references — below ` +
-                `the floor of ${MIN_PAGES}/${MIN_REFERENCES}.\n` +
+            `[docs-references] Swept ${pages.length} pages and ${references} references, ` +
+                `${auditFiles.length} audit files and ${audit.citations} audit citations — below ` +
+                `the floor of ${MIN_PAGES}/${MIN_REFERENCES} and ${AUDIT_FLOORS}.\n` +
                 '               A sweep reading nothing reports a clean tree forever. Fix the ' +
                 'sweep, do not lower the floor.'
         );

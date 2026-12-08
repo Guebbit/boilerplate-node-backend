@@ -42,6 +42,50 @@ Never propose a check, a test, a marker or a generator. Never propose relabellin
 adopting another tactical pattern. The house rule is a judgement the reader can still disagree
 with, and a hand-kept fix is the whole point.
 
+## Tier words (D9)
+
+The boilerplate ships in three tiers: `empty`, `core` and `shop`. Core adds nine modules to empty and
+drops `admin-key`; the shop adds the shop modules.
+A file shared by the tiers reads the same on each, and neither lint nor `tsc` reads words. A comment
+in `src/kernel` that names `orders` is true on the shop tier and false on the other two. The rule is
+`docs/understand/branches-and-forks.md#no-shop-words-in-core-modules`.
+
+Known module names, by the first tier that has them. This is the one list; a new module is added by
+hand, and a stale entry costs a missed hint, not a wrong finding:
+
+| Tier  | Modules                                                                                                                                                                                                                     |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| empty | `admin-key` (empty only), `notes`, `site`                                                                                                                                                                                   |
+| core  | `access`, `account`, `antibot`, `api-keys`, `audit-logs`, `locales`, `observability`, `users`, `webhooks`                                                                                                                   |
+| shop  | `addresses`, `browser`, `cart`, `delivery`, `inventory`, `invoicing`, `notifications`, `orders`, `payments`, `products`, `returns`, `shop`, `shop-tasks`, `sitemap`, `stats`, `stock-alerts`, `tasks`, `wishlist`, `zammad` |
+
+"A module this tier lacks" is a name in that table that `ls src/modules` does not show.
+
+| Where                                                                                                                               | It is drift when…                                                                                                                                    | Severity |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `src/kernel`, `src/infrastructure`, `src/app`                                                                                       | a comment, string or name in them names a module this tier lacks (they read neutrally on every tier: "each module's `audit.ts`", "a sign-in module") | MED      |
+| A `tier:empty` or `tier:core` module (`module.yaml` `tags`)                                                                         | its production code or its `docs/modules` page names a shop module or a shop concept (a purchase hold, the own-order flag, a cart)                   | MED      |
+| Shared text: `shared/`, `scripts/` (not `scripts/audit/`), `.github/`, `docker/`, `docs/understand`, `docs/build`, `docs/reference` | it names a module this tier lacks as a fact                                                                                                          | LOW      |
+
+It is fine when the name is worded as an example ("for example `orders`"), when the line says "on a
+tier that has …", or when it sits in the page of a module that is on disk. The wrong side is the
+text: the smallest fix is neutral wording, or "on a tier that has …".
+
+```bash
+# Names this tier lacks (the table above minus `ls src/modules`), then the three searches
+names='<name>|<name>'
+rg -n -e "modules/($names)\b" -e "\`($names)\`" -e "\b($names) module\b" \
+  src/kernel src/infrastructure src/app shared scripts .github docker docs/understand docs/build docs/reference \
+  --glob '!scripts/audit/**' --glob '!**/*.generated.*'
+rg -n -i "purchase hold|own-order|\b(cart|checkout|orders?)\b" src/modules/<tier:empty or tier:core module> docs/modules/<module>.md --glob '!**/tests/**'
+```
+
+The words in the second search are shop concepts, not names: judge each hit against the module's own
+purpose before it is a finding.
+
+`scripts/audit/**` is not searched: `npm run check` already refuses a path those files cite that this
+tier lacks, and a name worded "on a tier that has …" there is the house form.
+
 ## The drift classes
 
 Severity: **HIGH** a state, money or stock owner can be bypassed · **MED** a rule is known outside
@@ -149,11 +193,15 @@ correctly outgrew is a doc fix, not a code fix. The smallest fix is prose, never
 
 ## Self-check
 
-A `whole-repo` run on commit `20ac75dd5` reports at least: C1 Product restore / hardDelete (as drift or
-DELIBERATE, per §2), D2 `delivery/services/progress.ts` `settleOrder`, D8 the reopen branch written
-twice (`lost.ts`, `reship.ts`), D1 `docs/understand/modules.md` payments → inventory. Calibrate by running
-on that commit (a worktree), not on main: later commits fix these. If a run finds none of them, it
-was too loose.
+Every tier, with no commit to check out. A run is too loose when any of these is missing from the report:
+
+1. **The tier line.** The header lists the modules on disk with their `tier:` tags
+   (`rg -n "^tags:" src/modules/*/module.yaml`), and says which tier that makes this checkout.
+2. **The tier-words search, printed.** The report shows the `names` it searched for and how many
+   files the searches covered. Zero files means the search ran on nothing.
+3. **One control row from step 1.** A claims-table row for the module list the census prints
+   (`docs/modules/start.md#the-map`) against `ls src/modules`. Every tier has that page and that list,
+   so a run with no such row skipped the claims step. A mismatch is a D1 finding.
 
 ## Output
 
