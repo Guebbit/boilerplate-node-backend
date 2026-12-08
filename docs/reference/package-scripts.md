@@ -154,7 +154,7 @@ them and `check` verifies them. The list is in [Reference: Scripts](scripts.md).
 
 `db:sync` owns **schema** (the indexes, reconciled against the schemas that declare them);
 `db:sync-media` owns the media bucket. `db:bootstrap` chains them — it is what the compose `app`
-service runs before starting the server. The tier ships no demo data: a database starts empty.
+service runs before starting the server. `scenario:apply` owns **data**: it fills a database on purpose, and nothing else does.
 
 Both are idempotent, so a second run changes nothing.
 

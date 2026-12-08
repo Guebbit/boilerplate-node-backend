@@ -5,9 +5,9 @@ audience: [anyone]
 
 # Data
 
-`scripts/db/` holds everything that shapes a database:
-**`db:sync` owns SCHEMA.** It adds the indexes the schemas declare. The tier ships no script that
-fills a collection: a database starts empty.
+`scripts/db/` holds everything that shapes or fills a database, and the split is the point:
+**`db:sync` owns SCHEMA, `scenario:apply` owns DATA.** `db:sync` adds the indexes the schemas
+declare; `scenario:apply` fills a collection. Neither does the other's job.
 
 A module owns its indexes the same way it owns its `openapi.yaml` fragment. `scripts/db/` is only
 where the schema runner lives.

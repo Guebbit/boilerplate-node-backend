@@ -161,8 +161,8 @@ path of `docker/deploy.sh`); only a registry-pushed digest is the very image tha
 That digest is scanned too, in the `published` job of the Monday run, resolving `<IMAGE_REGISTRY>/<repository name>:latest` to its
 digest and running Grype on it, so a CVE disclosed after the push is found without a new push. It runs only
 where `vars.PUBLISH_IMAGE` is `true` and is skipped when `IMAGE_REGISTRY` is unset. With a registry set, a
-missing tag or a login failure turns the job red, never a silent skip. The empty tier publishes nothing and
-has no such job. The tag it reads is pushed by `publish-image` on a push to `main`, so the job is red until
+missing tag or a login failure turns the job red, never a silent skip. A repository that publishes nothing has
+no such job. The tag it reads is pushed by `publish-image` on a push to `main`, so the job is red until
 the repository's first push.
 
 The third-party job gates per image. A finding there is closed by bumping an upstream digest, not by

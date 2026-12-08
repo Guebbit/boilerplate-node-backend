@@ -44,7 +44,7 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
 2. **Restore the database**, then the files: the images back into the bucket (see
    [step 2 below](#uploaded-images)). The keys come first: the ring must still hold every key the
    backup's rows were written under (the old entries of a rotation included), or step 4e finds them unreadable.
-3. **Nothing to re-apply on the empty tier.** It keeps no erasure ledger and ships no re-application script. A fork whose modules erase personal data adds that step here, before anything starts (see [Erasures after a restore](#erasures-after-a-restore)).
+3. **Re-apply erasures, if your modules keep an erasure ledger.** A stack with no ledger has nothing to re-apply; one whose modules erase personal data does this step here, before anything starts (see [Erasures after a restore](#erasures-after-a-restore)).
 4. **Before anything starts**, steps 4b to 4e run with the stack still stopped.
 
     **4b · Empty the work queues.** The broker still holds messages from before the restore: mails
@@ -89,11 +89,11 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
     Put the missing key back in the ring and run it again. If the key is gone for good, take a backup
     first, then clear only those values and tell the people to enter them again.
 
-5. **Start the stack** and look: send a request with the admin key, fetch an image.
+5. **Start the stack** and look: send an authenticated request, fetch an image.
 
 #### Erasures after a restore
 
-A backup kept for six months holds whatever was erased since. The duty to **re-apply every erasure after a restore, before use** is the EDPB's: its 2025 coordinated enforcement report (p. 20) asks controllers to keep track of erasure requests and comply with them on restored systems. The empty tier erases no person's data and keeps no ledger of erasures, so there is nothing to re-apply; a fork that adds a module with a hard delete adds its ledger, its re-application script and the step above. The promise is stated at [Data retention](../understand/data-retention.md#backups-and-erasure).
+A backup kept for six months holds whatever was erased since. The duty to **re-apply every erasure after a restore, before use** is the EDPB's: its 2025 coordinated enforcement report (p. 20) asks controllers to keep track of erasure requests and comply with them on restored systems. A stack whose modules keep no erasure ledger has nothing to re-apply; a module that erases personal data brings its ledger, its re-application script and the step above. The promise is stated at [Data retention](../understand/data-retention.md#backups-and-erasure).
 
 ### 2 · Uploaded images {#uploaded-images}
 

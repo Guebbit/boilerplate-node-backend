@@ -202,7 +202,7 @@ one of them silently gives every client the same application config.
 
 That builds the `runtime` stage of `docker/Dockerfile` (multi-stage: type-checks in a build stage, ships only
 production dependencies in the runtime stage), runs `setup` once — indexes and the media bucket, see
-[the first admin](./first-deploy-after-launch.md#the-first-admin) (the key) — then starts the API, `cron`, and (bundled profile) `database`, `cache`,
+[the first admin](./first-deploy-after-launch.md#the-first-admin) — then starts the API, `cron`, and (bundled profile) `database`, `cache`,
 `limits` and `queue` — the production names for Mongo, the cache Redis, the rate-limit Redis and RabbitMQ. No bind mount, no hot reload:
 what's running is exactly what was built.
 
@@ -240,7 +240,7 @@ images survive too: they are in the `media` bucket, on a named volume. Docker ne
 
 ## The first admin
 
-Set the admin key once the stack is healthy: [After the first deploy](./first-deploy-after-launch.md#the-first-admin).
+Make the first admin once the stack is healthy: [After the first deploy](./first-deploy-after-launch.md#the-first-admin).
 
 ## Publish a disclosure contact
 
@@ -278,7 +278,7 @@ Rehearse on a second stack named `staging`: [A staging copy](./first-deploy-stag
 
 | You want to                                      | Read                                                              |
 | ------------------------------------------------ | ----------------------------------------------------------------- |
-| Set the admin key                                | [After the first deploy](./first-deploy-after-launch.md)          |
+| Make the first admin                             | [After the first deploy](./first-deploy-after-launch.md)          |
 | Put TLS in front, keep uploads, back up          | [Proxy, uploads and backups](./first-deploy-proxy-and-storage.md) |
 | Watch it                                         | [Monitoring and alerts](./first-deploy-monitoring.md)             |
 | Rehearse first                                   | [A staging copy](./first-deploy-staging.md)                       |

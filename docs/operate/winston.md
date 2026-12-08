@@ -103,7 +103,7 @@ into an underscore: read `user.id` as `user_id`. Alloy extracts the `service` la
 
 ## Audit events
 
-An auditable action writes one JSON line on `auditLogger` (`log_type: "audit"`, an `event.name`, an `app.audit.outcome`). The empty tier stores no row: the line is the whole record, and it goes to stdout and on to Loki like every other log.
+An auditable action writes one JSON line on `auditLogger` (`log_type: "audit"`, an `event.name`, an `app.audit.outcome`). The line goes to stdout and on to Loki like every other log; a module that also stores a row says so on its own page.
 
 The actions a build can emit are listed in `shared/rules/audit-actions.yaml`; a module that stores rows owns their retention.
 

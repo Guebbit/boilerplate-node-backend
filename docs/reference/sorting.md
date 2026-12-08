@@ -50,7 +50,7 @@ The fields are the enum's values; they are not copied here.
 A paged list with no `sort` has ONE order, and says so in its 200 description. That is allowed
 only when the order is why the screen exists, never for records staff manage (those take `sort`).
 
-The empty tier has no such list. A fork that adds one (a log, a dictionary) writes its kind at the end of the list's 200 description, as `(a log, so no `sort`)`, so a client reader knows why it has no `sort`. Nothing checks it.
+A project with no such list has nothing to do. One that adds one (a log, a dictionary) writes its kind at the end of the list's 200 description, as `(a log, so no `sort`)`, so a client reader knows why it has no `sort`. Nothing checks it.
 
 ## How it flows
 

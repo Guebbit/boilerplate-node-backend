@@ -5,7 +5,7 @@ audience: [operator]
 
 # After the first deploy
 
-Set the admin key, publish a disclosure contact and wire the first integration, on a stack that is already up.
+Make the first admin, publish a disclosure contact and wire the first integration, on a stack that is already up.
 
 ## Before you start
 
@@ -15,7 +15,7 @@ Set the admin key, publish a disclosure contact and wire the first integration, 
 
 ### 1 · The first admin {#the-first-admin}
 
-There is no account to make. The admin is whoever holds `NODE_ADMIN_KEY`: generate it once with `openssl rand -hex 32`, put it in the stack's `.env`, and deploy. Send it as `Authorization: Bearer <the key>`; the frontend's key screen asks for it once per browser tab. Without the key every guarded route answers `401`. See [admin-key](../modules/admin-key.md).
+How the first admin is made belongs to the module that owns sign-in: read the page of the one your stack ships (`admin-key` where one key is the admin, `access` where people hold memberships), under `docs/modules/`. Whichever it is, nothing becomes admin automatically, and the same step is the way back if every admin is locked out.
 
 ### 2 · Publish a disclosure contact {#publish-a-disclosure-contact}
 

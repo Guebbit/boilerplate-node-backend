@@ -31,10 +31,10 @@ flowchart LR
 | `queue`    | 200                        | 200                        | 201                     |
 | `limits`   | 200                        | 200                        | 201                     |
 
-- **Both calls are signed in with the admin key.** The drill generates one for its throwaway client and writes it as `NODE_ADMIN_KEY` into that client's `.env` ([The first admin](./first-deploy-after-launch.md#the-first-admin)).
+- **Both calls are signed in as an admin.** The drill generates the credential for its throwaway client and writes it into that client's `.env` ([The first admin](./first-deploy-after-launch.md#the-first-admin)).
 - **The 5 s** is the server-selection limit the web process gives Mongo ([MongoDB and Mongoose](../understand/mongodb-mongoose.md)); the drill allows a second more for the round trip.
 - **`/readyz` stays 200** for the cache, the broker and the rate-limit Redis on purpose: it reads the Mongo connection only ([Health checks](./health-checks.md#liveness-and-readiness)).
-- **No mail is checked.** The empty tier sends nothing when a note is written, so there is no held job for the broker case to show; a fork that queues mail adds its own probe.
+- **No mail is checked.** A note write sends nothing, so there is no held job for the broker case to show; a module that queues mail adds its own probe.
 
 ## A finding is a card
 

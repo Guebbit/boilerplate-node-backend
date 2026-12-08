@@ -48,7 +48,7 @@ flowchart TD
    then [Check it worked](./first-deploy.md#check-it-worked).
 5. **Walk the main path by hand**, at `https://staging.<domain>`, and again after every deploy:
     - `/livez` and `/readyz` answer;
-    - sign in with the admin key, create a note and publish it;
+    - sign in as the admin, create a note and publish it;
     - delete the note.
 6. **The three things only a real host can show:**
     - a reboot brings everything back: [Surviving a reboot](./first-deploy.md#surviving-a-reboot);

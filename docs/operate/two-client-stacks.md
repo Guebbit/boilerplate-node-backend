@@ -61,8 +61,7 @@ everything in the right order — `database`'s own entrypoint generates the
 replica set's keyFile, `mongo-rs-init` initiates the set, `setup` runs `db:sync` and
 `db:sync-media` once that succeeds, then `app`/`worker`/`cron` start.
 
-**A fresh stack has no admin until its key is set** — the technician sets `NODE_ADMIN_KEY` in that stack's
-environment, and nobody can sign in before then (the steps are under
+**A fresh stack has no admin until the technician makes one**: nobody holds admin rights before then (the steps are under
 [The first admin](first-deploy-after-launch.md#the-first-admin)).
 
 ## Why the database is a replica set of one
@@ -102,7 +101,7 @@ start anything that transitively requires an already-exited container. Generatin
 
 ## The two demonstrations
 
-**1. A note in `acme` is invisible to `brava`.** With `acme` running and a note created (`$ACME_TOKEN` and `$BRAVA_TOKEN` are each stack's own admin key):
+**1. A note in `acme` is invisible to `brava`.** With `acme` running and a note created (`$ACME_TOKEN` and `$BRAVA_TOKEN` are each stack's own admin credential):
 
 ```bash
 export COMPOSE_PROJECT_NAME=brava
