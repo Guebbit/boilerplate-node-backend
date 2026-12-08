@@ -242,6 +242,10 @@ Use this for live widgets in a custom UI. For historical charts, query your back
 - [Observability Endpoints](../reference/observability.md) — the contract for these routes
 - [AsyncAPI Workflow](../build/asyncapi-workflow.md) — the SSE stream's contract
 
+## Its AsyncAPI contract
+
+The module declares its live feed as an SSE contract of its own (`asyncapi.yaml`, a public document that travels with the shared half): the channels `observability.metrics.snapshot`, `observability.metrics.updated` and `observability.heartbeat`. All three carry `ObservabilityMetricsPayload`, so all three get their own message alias, and the generated `OBSERVABILITY_CHANNELS` constant holds the frame names the stream code in `services/stream.ts` uses. The `sseLocal` server is declared here, because the server travels with the section whose channels bind to it. See [AsyncAPI workflow](../build/asyncapi-workflow.md).
+
 ## Why the metrics endpoint has its own credential
 
 `/observability/metrics` cannot use the bearer token the other observability routes check

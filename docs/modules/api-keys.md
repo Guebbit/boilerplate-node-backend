@@ -107,7 +107,7 @@ the error handler (`503` or `500`), never to anonymous.
 at most once a day, the minter's `lastApiKeyUseAt` through the `users` service; both are compared
 with the stamps already loaded for the request, so a throttled use costs no write and no query. The inactivity job reads that, so
 an account driven only through its keys is never minimised or reaped as idle
-([inactive accounts](../understand/data-retention.md#inactive-accounts-minimise-don-t-delete)).
+([inactive accounts](../understand/data-retention-accounts.md#inactive-accounts-minimise-don-t-delete)).
 
 ```mermaid
 flowchart LR

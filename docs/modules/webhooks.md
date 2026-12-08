@@ -63,6 +63,10 @@ _Nothing reaches `webhooks` and it reaches nothing — no imports either way, no
 
 <!-- module-graph:webhooks:end -->
 
+## Its AsyncAPI contracts
+
+The module owns two documents. `asyncapi.yaml` is the public event catalogue (`user.*`, `note.*`, and the rest), served by `GET /webhooks/events`; it is what the `webhooks` section of the shared bundle is made from. `asyncapi.internal.yaml` is its own queue: `worker.webhook.deliver`, with `WebhookDeliverJobPayload`, consumed by the module's own worker; it declares no `servers`, the shared `rabbitmqLocal` binds it. See [AsyncAPI workflow](../build/asyncapi-workflow.md).
+
 ## Who can do what
 
 Every rule this module declares and who holds it, role by role. The rule is what a route guard asks for; the set is what a role lists.
@@ -82,6 +86,8 @@ Credential: ✅ when an API key can be minted with the rule (a tier without an a
 evaluator — [Authorization](../understand/authorization.md) explains the model.
 
 <!-- permissions:end -->
+
+`ownerUserId` (who configured an integration) is an attribution pointer: it is forgotten when the staff account it names is erased, so the processing register needs no row for it. The webhook rows stay and keep working; the audit trail keeps who did what for its own window.
 
 ## The story
 

@@ -182,6 +182,13 @@ the export reads, answer it as the version of their `ETag`, so the tag of the ex
 the import. The cost is one retry: a write to app X refuses an open import into app Y once, and
 that is safe, where a per-app counter could not describe the all-apps list at all.
 
+## Where its rules live
+
+`locales` is another, and it carries the constraint worth knowing before a split like it: its rules
+answer with a rejection, not a verdict, so they stay in `services/` and the pure ones have nowhere
+below it to go. `keys.ts` is where they live instead — the internal file, in
+`present.ts`'s role.
+
 ## What is cached, and what clears it
 
 The five public reads are kept in Redis for an hour and are [language-neutral](../understand/redis-cache-keys.md#language-neutral-routes):
@@ -313,6 +320,8 @@ the entity's own door.
 | A language is deleted                             | Its rows cascade with it, the way `localeEntrySchema` rows already do (`src/modules/locales/repository.ts`'s `deleteLocaleCascade`), reported back as a count.                                                                                     |
 | A language is only deactivated                    | Nothing — deactivating hides a language, it doesn't retire it.                                                                                                                                                                                     |
 | The FALLBACK locale itself                        | Cannot be deleted or deactivated (`src/modules/locales/services/languages.ts`'s `rejectFallbackLocale`) — every entity's own text is written in it.                                                                                                |
+
+`translatedBy` (who typed a translation) is an attribution pointer: it is forgotten when the staff account it names is erased, so the processing register needs no row for it. A note owner's data export may carry a translated title as a courtesy, never that pointer; the rows stay and keep working.
 
 ## The seeded languages
 

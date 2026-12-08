@@ -35,11 +35,9 @@ absence.
 Enforced from both sides. `eslint-plugin-boundaries` (element type `'scenarios'`) gives it its own
 policies rather than folding it into `modules`, and `.dependency-cruiser.cjs`'s
 `src-cannot-reach-scenarios` rule is the reverse direction: no file under `src/` may import
-`scenarios/` at all, with no exception. The demo's control surface (`POST /__test/restore` and
-the rest) lives in `scenarios/support/demo.ts` and reaches the app the other way round:
-`scenarios/run-server.ts` passes it to `createApp` as an `extension`, so `src/` never imports it.
+`scenarios/` at all, with no exception.
 
-See [Data](../reference/data.md#the-demo-records) for what actually lives there.
+See [Data](../reference/data.md) for what actually lives there.
 
 Inside a module, the layer files are `routes.ts`, `controllers/*`, `service.ts`, `repository.ts`,
 `model.ts`, plus `module.ts` (its manifest) and `index.ts` (its barrel).
@@ -57,8 +55,7 @@ object, and never again by name: the object is the menu, and it is the seam a te
 stays a named export is what is not an operation: constants, types, error classes, events, email
 builders and pure domain rules. It is written down because the alternative is worse in both directions — a
 1,200-line `service.ts` nobody wants to open, or a split that feels like breaking the convention
-and so gets done furtively. `account` is the one exception to "one `<domain>Service`" — see below
-for why.
+and so gets done furtively.
 
 Split by **what the operations do**, never by size alone. `notes` is the worked example:
 
@@ -74,47 +71,8 @@ Split by **what the operations do**, never by size alone. `notes` is the worked 
 One of those files is usually internal — here `present.ts`, whose helpers the others share and no
 caller asks for by name. Export its **types** from the barrel, not its helpers.
 
-`account` took the same step, and then a second one: two namespaces behind one `index.ts`, not one
-— `accountService` and `twoFactorService`. `export.ts` stays out of both on purpose (see the
-barrel's own docblock). A single
-object meant every caller of `accountService.login` was, to TypeScript, also coupled to 2FA;
-splitting along file boundaries removes that coupling without adding new ones, since
-neither group calls the other.
-
-Inside `services/`, one file per flow, as `account` does:
-
-| Files                                                                          | The flow                                                      |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `signup.ts`, `login.ts`, `logout.ts`, `refresh.ts`                             | getting in, getting out, staying in                           |
-| `password-reset-request.ts`, `password-reset.ts`, `password.ts`                | asking for a reset link, spending it, changing                |
-| `account-deletion.ts`, `purge-deletions.ts`                                    | locking the account, restoring it, and erasing it at the end  |
-| `email-change.ts`, `verification.ts`, `profile.ts`                             | the address, its proof, and the other profile fields          |
-| `two-factor-enrollment.ts`, `two-factor-challenge.ts`, `two-factor-lockout.ts` | `twoFactorService`: managing factors, the login step, the cap |
-| `two-factor-outcomes.ts`                                                       | internal: what the 2FA flows say back                         |
-
-`tokens.ts` is the one worth reading for the reason a
-split like this pays off in the first place:
-what makes a one-time token live — right type, not expired — is one function there, because a flow
-that forgot the expiry comparison would ship a link that worked forever.
-`local/no-persistence-imports` is what stops a controller reaching the `verificationtokens`
-repository to re-derive it.
-
-`locales` is another, and it carries the constraint worth knowing before a split like it: its rules
-answer with a rejection, not a verdict, so they stay in `services/` and the pure ones have nowhere
-below it to go. `keys.ts` is where they live instead — the internal file, in
-`present.ts`'s role.
-
-| File              | What is in it                                                         |
-| ----------------- | --------------------------------------------------------------------- |
-| `keys.ts`         | the rules a key must pass to be stored and rendered (internal)        |
-| `capabilities.ts` | which languages the deployment offers, static tier and dynamic merged |
-| `languages.ts`    | registering, editing and removing a language                          |
-| `entries.ts`      | one language's rows: the editing page, the writes and the bulk import |
-| `messages.ts`     | the two reads that hand out stored copy                               |
-
 **Files over the threshold that are not split** are a judgement, not a list kept here: `wc -l`
-answers which they are, today. `account/services/oauth.ts` is the standing example — sign-in, sign-up and the refusal of an unlinked
-address, the one choreography every provider funnels through.
+answers which they are, today.
 
 The number's job is to make the split feel sanctioned instead of furtive, and a threshold silently
 re-fitted to whatever the largest file measures is not a threshold. Read 300 as the line past which a split needs no
@@ -140,20 +98,17 @@ with the move a door allows: there is one table, and both read it.
 A module may also carry module-owned declarations, each named for what it is: `audit.ts` (the actions it emits), `metrics.ts` (its Prometheus counters), `events.ts` (its
 domain events) and `locales/` (its copy, in every language it ships). None of these is enumerated
 anywhere central — `audit.ts` and `metrics.ts` register or augment themselves, `events.ts` holds the names of its events (their payloads are `asyncapi.domain-events.yaml`), while
-`locales` is declared in the manifest so the i18n boot can walk the registry without naming a
-domain. A module's slice of the demo records lives in `scenarios/<name>.ts` instead, deliberately
-outside this list — see [Data](../reference/data.md#the-demo-records).
+`locales/` is declared in the manifest so the i18n boot can walk the registry without naming a
+domain. A module's development doubles live in `scenarios/support/doubles/<module>/` instead, deliberately
+outside this list — see [Data](../reference/data.md).
 
 A module carries one of these only when it has something to declare, so they are not a per-module
-tax: most modules carry some subset of them, and some carry only one or two (`observability` has just `audit.ts` and `metrics.ts`). Collapsing them
+tax: most modules carry some subset of them, and some carry only one or two. Collapsing them
 into central registries would trade that for a file every domain must edit.
 
 A module does not have to serve HTTP. `mounts` is optional on the manifest and each entry
 carries its `basePath` and router as a pair, so a domain that owns a collection and no URL is
-a first-class entry rather than a special case. `access` is the example: it owns the tenant and
-membership collections, but nothing in the boilerplate creates a tenant or grants a role over the
-wire, so there is no URL of its own to mount — `account`, `api-keys` and `users` reach it only
-through its barrel. `app/routes.ts` mounts a module only when it declares both, so a router without a mount point (or
+a first-class entry rather than a special case. `app/routes.ts` mounts a module only when it declares both, so a router without a mount point (or
 the reverse) is skipped at runtime rather than rejected by the type.
 
 There are no layer directories: no top-level `controllers`, `services`, `repositories` or `models`. <!-- doc-paths:ignore -->
@@ -173,14 +128,6 @@ a MECHANISM rather than a tier. Where each kind of file lives instead:
 | `src/bootstrap/*`             | `src/app/*`                                              | assembling this application                    |
 | `src/core/*`                  | `src/infrastructure/*`                                   | the name meant the opposite half elsewhere     |
 | `src/platform/*`              | `src/kernel/*`                                           | it is a microkernel, not a base layer          |
-
-The `jobs/` row is the interesting one. Leaving a mechanism directory answered _which tier_ owns it —
-expiring a refresh token is `account`'s business, not the substrate's. Landing in `services/`
-answers _where in the module_, under the
-rule [Modules](./modules.md#what-a-module-contains) states: a module root holds the manifest, the
-barrel, the contract files, the single-file layers and the self-registering slots, and everything
-else goes in a folder named for what it holds. A scheduled job is behaviour, so it sits with the
-rest of the module's behaviour.
 
 `src/app` is the assembly tier: the only place that reaches both `src/infrastructure` and every module.
 
@@ -211,19 +158,19 @@ would only invite a guess at what going live needs. The tier is not part of the 
 may own a port of its own, in `providers/`**, when the thing behind it is its business rather than
 the application's.
 
-`account/oauth/providers/` is the one in the tree. It declares what an identity provider must do
+Core's `account/oauth/providers/` is the example; a build with no such module has none. It declares what an identity provider must do
 (a registry, errors, the state cookie) and selects on the provider's `NODE_OAUTH_<NAME>_CLIENT_ID` pair:
-`github.ts` and `google.ts` are both real; the `fake` used in dev and tests is a
+A provider file per vendor is real; a `fake` used in dev and tests is a
 [test double](../build/test-doubles.md), outside `src/`. It is not
 `infrastructure` for the reason the table above gives: a substrate that knew what an
 OAuth handshake was would be holding a business rule.
 
 Which tier a port belongs to is the same question as everything else on this page: `image-store`
-survives an application with no modules, and `payments/providers` becomes meaningless without the
+survives an application with no modules, and a fork's `payments/providers` becomes meaningless without the
 domain that charges the card. The pattern is already being copied in the other direction —
 `infrastructure/observability/analytics/index.ts` builds its own `NODE_ANALYTICS_PROVIDER` seam from
 `createProviderRegistry` in `infrastructure/runtime/provider-registry.ts`, the same name-in, implementation-out
-shape `payments/providers` uses.
+shape a fork's `payments/providers` uses.
 
 ## Read next
 

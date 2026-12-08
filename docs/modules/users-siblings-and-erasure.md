@@ -92,7 +92,7 @@ A failing step is logged and never turns a committed erasure into an error.
 
 A third kind of soft delete is the **owner's own**: `DELETE /account` stamps `deletedAt` (the request
 time), `deletedBy: 'owner'` and `purgeAt`, and the account is erased by the `reap:scheduled-deletions`
-job once `purgeAt` passes ([the grace](../understand/data-retention.md#self-deletion-a-grace-under-one-month)).
+job once `purgeAt` passes ([the grace](../understand/data-retention-accounts.md#self-deletion-a-grace-under-one-month)).
 Staff see it in the list (`User.purgeAt`, "erases on {date}") and may restore it with
 `POST /users/{id}/restore` while `purgeAt` is ahead, the same `delete:User` key as any restore. Past
 it the answer is 409 `USER_ERASURE_DUE` and `actions.restore` is false. The restore commits with the

@@ -73,7 +73,7 @@ in two independent steps:
 - **Delete**, disabled by default (`NODE_INACTIVE_ACCOUNT_DAYS=0`): warns, then soft-, then
   hard-deletes, the hard delete running the same `personalData.erase` hooks every module declares.
 
-Why minimise and not delete: [Data Retention](../understand/data-retention.md#inactive-accounts-minimise-don-t-delete).
+Why minimise and not delete: [Data Retention](../understand/data-retention-accounts.md#inactive-accounts-minimise-don-t-delete).
 See [Scheduled jobs](../reference/ops.md#scheduled-jobs) for the full mechanism.
 
 ::: tip The barrel is one line wide, and that is the story
@@ -142,6 +142,10 @@ challenge — see [OAuth](./account-oauth.md#two-consequences-worth-naming).
 
 The auth resolver gives a token whose user no longer exists `undefined`, not a rejection, so a deleted account gets the same 401 as a bad token and the answer never tells a caller whether an account exists. See [401 or 403](../understand/security-decisions.md#_401-or-403-and-why-the-guards-agree).
 
+## Its AsyncAPI contract
+
+`asyncapi.internal.yaml` declares the module's own queue: `worker.account.export`, with `AccountExportJobPayload`, consumed by the module's own worker. It declares no `servers`; the shared `rabbitmqLocal` binds it. With no broker the export runs inline after the `202`. See [AsyncAPI workflow](../build/asyncapi-workflow.md).
+
 ## Proving an address {#proving-an-address}
 
 Two **kinds** of email verification share one mechanism, and the distinction is the whole design.
@@ -152,13 +156,21 @@ token that could swap in a `pendingEmail` would be an account takeover with an e
 
 Full detail: [Proving an address, deletion and data export](./account-proof-and-export.md#proving-an-address).
 
+A staff-created account's first mail, the setup link, links the Terms and the privacy notice: that
+mail is the first communication with a person whose data came from someone else (Art. 14(3)(b)).
+The privacy notice is information, not something to accept; only the Terms carry a tick.
+
+See [Data protection](../understand/data-protection.md#processing-register-art-30) for the register this belongs to.
+
 ## Scheduled deletion {#scheduled-deletion}
+
+An account in its deletion grace carries `deletedBy: owner` and `purgeAt` on its `users` row, and a restore link in `verificationtokens`; both go with the account.
 
 `DELETE /account` (a critically fresh session, and a second-factor proof when one is armed) locks the
 account, ends its sessions (revocation cause `deletion-scheduled`), mails a restore link and answers
 `202 {requestedAt, purgeAt}`. `purgeAt` is `min(requestedAt + NODE_ACCOUNT_DELETION_GRACE_DAYS,
 one calendar month later)`: the reasoning, the GDPR clock and the table of what a locked account
-loses are in [the retention page](../understand/data-retention.md#self-deletion-a-grace-under-one-month).
+loses are in [the retention page](../understand/data-retention-accounts.md#self-deletion-a-grace-under-one-month).
 
 Full detail: [Proving an address, deletion and data export](./account-proof-and-export.md#scheduled-deletion).
 
@@ -174,6 +186,12 @@ The built file lives in this module's own store (`services/export-store.ts`, `NO
 
 Full detail: [Proving an address, deletion and data export](./account-proof-and-export.md#data-export).
 
+The export is a background job that mails a link ([account: data export](../modules/account.md#data-export)),
+built one section at a time. Each paged collection it walks (api keys)
+goes through the shared `readAll(fetchPage, pageSize)` helper until a short page signals done, so
+there is no row ceiling and no silently truncated answer. The audit trail reads by cursor instead,
+so a long one costs a pass rather than a count and a skip per page.
+
 ## Breached passwords {#breached-passwords}
 
 Every path that SETS a password (signup, reset or setup link, change) refuses a breached one; login never
@@ -181,6 +199,10 @@ does, since refusing there would only confirm a guess. The check is this module'
 (`services/breached-passwords/`): a committed list, then optionally the Have I Been Pwned range API, both
 failing open. The list, the switches and the rungs are described in
 [Authentication defences](../understand/defences/authentication.md#guessing-the-credential).
+
+No row for HIBP: only the first 5 hex characters of the password's SHA-1 leave the server, which
+identifies no one. No row for the sign-in providers (Google, GitHub): the person picks one to sign
+in with, and the provider is their own controller, not ours to sign a DPA with.
 
 ## Abilities {#abilities}
 
@@ -210,6 +232,35 @@ neither answers nor declares the members. It costs one read per module per answe
 `NODE_TERMS_VERSION` and `termsVersion()` belong here, with the consent record signup writes: the
 version is stored beside the date the Terms were accepted. `GET /config` prints it as `termsVersion`.
 A module that freezes a record at creation (an order, in a shop) reads `termsVersion()` to stamp the version in force.
+
+## How its services are laid out
+
+`account` took the same step, and then a second one: two namespaces behind one `index.ts`, not one
+— `accountService` and `twoFactorService`. `export.ts` stays out of both on purpose (see the
+barrel's own docblock). A single
+object meant every caller of `accountService.login` was, to TypeScript, also coupled to 2FA;
+splitting along file boundaries removes that coupling without adding new ones, since
+neither group calls the other.
+
+Inside `services/`, one file per flow, as `account` does:
+
+| Files                                                                          | The flow                                                      |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `signup.ts`, `login.ts`, `logout.ts`, `refresh.ts`                             | getting in, getting out, staying in                           |
+| `password-reset-request.ts`, `password-reset.ts`, `password.ts`                | asking for a reset link, spending it, changing                |
+| `account-deletion.ts`, `purge-deletions.ts`                                    | locking the account, restoring it, and erasing it at the end  |
+| `email-change.ts`, `verification.ts`, `profile.ts`                             | the address, its proof, and the other profile fields          |
+| `two-factor-enrollment.ts`, `two-factor-challenge.ts`, `two-factor-lockout.ts` | `twoFactorService`: managing factors, the login step, the cap |
+| `two-factor-outcomes.ts`                                                       | internal: what the 2FA flows say back                         |
+
+`tokens.ts` is the one worth reading for the reason a
+split like this pays off in the first place:
+what makes a one-time token live — right type, not expired — is one function there, because a flow
+that forgot the expiry comparison would ship a link that worked forever.
+`local/no-persistence-imports` is what stops a controller reaching the `verificationtokens`
+repository to re-derive it.
+
+The shared [layers quick map](../understand/layers-quick-map.md#when-service-ts-becomes-services) says when a module's `service.ts` becomes a `services/` folder; this is the module that took the step furthest.
 
 ## Why it stays one module {#one-module}
 

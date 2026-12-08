@@ -76,7 +76,7 @@ stateDiagram-v2
 
 `lapse` is the end of the undo window: the nightly `reap:previous-emails` job clears `previousEmail`
 on an account with no live undo link. See
-[the retention page](../understand/data-retention.md#the-previous-email-after-a-change).
+[the retention page](../understand/data-retention-accounts.md#the-previous-email-after-a-change).
 
 Three things in the flow above are decisions rather than mechanics:
 
@@ -148,7 +148,7 @@ up-to-24-hours between the two.
 account, ends its sessions (revocation cause `deletion-scheduled`), mails a restore link and answers
 `202 {requestedAt, purgeAt}`. `purgeAt` is `min(requestedAt + NODE_ACCOUNT_DELETION_GRACE_DAYS,
 one calendar month later)`: the reasoning, the GDPR clock and the table of what a locked account
-loses are in [the retention page](../understand/data-retention.md#self-deletion-a-grace-under-one-month).
+loses are in [the retention page](../understand/data-retention-accounts.md#self-deletion-a-grace-under-one-month).
 The mail names the date, the time and UTC (`purgeAt` is usually not midnight); the screens print the reader's own time with its zone.
 
 | Way back        | Route                                        | Proof                                                               |
