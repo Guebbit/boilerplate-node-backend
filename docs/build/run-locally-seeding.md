@@ -53,3 +53,43 @@ See [Deploy and rollback](../operate/deploy-and-rollback.md).
 
 What the dataset actually contains, and how the rows inside it are produced rather than written,
 is [The demo profile](./demo-profile.md#how-a-scenario-is-built).
+
+# The seed runner
+
+The runner lives in `scenarios/apply.ts` and uses the Mongoose repository layer (not raw Mongo), so pre-save hooks (such as password hashing) run normally. `scenario:apply` waits at most `WEB_SERVER_SELECTION_TIMEOUT_MS` (5 s) for a reachable Mongo, like the server. Seeds populate the database with known test data for local development.
+
+## Commands
+
+| Script                                | What it does                                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `npm run scenario:apply [name]`       | Seed an empty database with a scenario (`furnished` by default, or `blank`). Refuses a non-empty one |
+| `npm run scenario:apply:reset [name]` | Empty the database first, then seed                                                                  |
+
+## What gets seeded
+
+Two named scenarios, registered in `scenarios/index.ts`:
+
+- **`furnished`** (the default) — the access model, then every module's starting rows
+  (`scenarios/module-fixtures.ts`). See [Demo profile](../build/demo-profile.md#how-a-scenario-is-built).
+- **`blank`** — the roles, the named accounts and the locales only.
+
+The accounts each scenario creates are listed in [Demo profile](../modules/users.md#demo-accounts).
+
+Fixed `ObjectId` values are used so the data is repeatable and predictable across resets — and so
+each record can date itself, since an ObjectId's leading bytes are a timestamp.
+
+---
+
+## Conformance is a test, not a build step
+
+No generated dataset file publishes what the API answers for a seeded row. Instead,
+`tests/integration/scenarios/furnished.test.ts` seeds the `furnished` scenario against a real database
+and checks the seeded rows directly, in `npm test`.
+
+The client collection (`npm run contracts:bundle -- bruno`) still need
+values that reference REAL rows, but only ids and credentials:
+`scripts/contracts/client-collections-bundle.ts` reads those from `scenarios/subjects.ts` rather
+than importing a module's fixtures directly, which would reintroduce the same `@api/` import cycle
+`scripts/contracts/openapi-bundle.ts` had to stop triggering (see
+[Contract Ownership & Fragmentation](../build/contract-fragmentation.md)). A generated example carries no realistic title, price
+or description — `npm run demo` plus the API is how you see the whole app.

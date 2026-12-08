@@ -37,7 +37,7 @@ src/modules/<name>/
 
 A handler file in `controllers/` starts with the HTTP method it serves (`get-`, `post-`, `put-`,
 `patch-`, `delete-`), or with `update-` for a PUT + PATCH group; the subject comes before the verb
-(`post-account-restore.ts`, `post-subscription-enable.ts`). A factory group may share one file
+(`put-note-cover.ts`). A factory group may share one file
 (`post-note-event.ts` holds three handlers), and a helper that is not a handler keeps its own name. A read of the whole collection is `get-<xs>.ts` and a read of
 one record is `get-<x>.ts` (`get-notes.ts` / `get-note.ts`): the pair the scaffolder writes.
 Never `get-<x>-item.ts` or `get-<x>-by-id.ts`; the exported handler keeps the operationId's name.
@@ -87,9 +87,8 @@ column, and the manifest entry, to drop it.
 | Capabilities (`actions`)   | `services/actions.ts`, `domain/lifecycle.ts`, `presenter.ts`                     | (on the wire)                          | each row carries what this caller may do: its moves (an event table built with `defineLifecycle`), edit, delete - computed per row by `permitsOnRows` in the kernel                                                      |
 | An idempotent create       | `idempotencyKey` in `routes.ts`                                                  | (the route)                            | a retried `POST /notes` with the same `Idempotency-Key` replays the first answer                                                                                                                                         |
 
-Left out on purpose, with the module that really needs each: `rawBodyPaths` (a signed body; see
-[Extension points](./extension-points.md)), `consumers` (`webhooks`: a queue), a config slice's own `check` (`account`'s session and OAuth
-settings, `payments`) and `onRegistered` (`locales`, `account`).
+Left out on purpose, for the module that really needs each: `rawBodyPaths` (a signed body; see
+[Extension points](./extension-points.md)), `consumers` (a queue), a config slice's own `check` and `onRegistered`.
 
 Four rules the table above cannot show, because each is about how a file BEHAVES rather than
 whether it exists:
@@ -106,7 +105,7 @@ whether it exists:
    than a process restart — and "it usually finishes" is not a survival strategy, it is an untested
    one. Name which of the three this sequence uses: one atomic write (a single `updateOne`, or a
    Mongo transaction across the two), OR a durable marker plus a **scheduled** sweep that finishes
-   what the request started (`inventory`'s reservation-expiry sweep is this shape). A retry loop
+   what the request started (a fork's `inventory` reservation-expiry sweep is this shape). A retry loop
    inside the request is not a fourth option — it still leaves the marker-less gap if the process
    dies mid-loop.
 3. **A version guard moves on every write.** `updateOne({ _id, version }, { $set: ..., $inc: {
@@ -120,7 +119,7 @@ version: 1 } })`, never a plain `findByIdAndUpdate` — a version that does not 
    compiler enforce the OUTPUT type — but nothing would enforce that two call sites for the same
    resource agree on how they got there, and a sibling wanting the same shape would find it cheaper
    to copy the cast than to ask. `presenter.ts` is the fix: one pure function per resource
-   (`presentProduct(document): Product`), the single place a Mongoose document becomes the wire
+   (`presentNote(document): Note`), the single place a Mongoose document becomes the wire
    shape, replacing every ad hoc cast in that module's own controllers. The cast is a narrowing,
    not a claim: `toJSON` (`persistence/serialize.ts`) turns every date and ObjectId into text after
    the model's own step, so a presenter's output already holds the text the API type says. The
@@ -134,8 +133,7 @@ version: 1 } })`, never a plain `findByIdAndUpdate` — a version that does not 
    service is the door for a write. That half is held by this rule, not by the compiler. Only the
    presenter's OUTPUT TYPE may leave the barrel, as
    `export type *`, the same treatment `model.ts` already gets — `barrel-allowed-sources` checks
-   both. A module presenting more than one resource shape (webhooks: subscriptions AND deliveries;
-   locales: a language AND its entries) uses `presenters.ts`, plural, one function per resource
+   both. A module presenting more than one resource shape uses `presenters.ts`, plural, one function per resource
    inside it; a module whose only shaping is a handful of identical call sites still gets the file
    — the point is one canonical transform, not a line-count minimum.
 
@@ -156,49 +154,27 @@ exactly one module imports it:
 
 None of this is hand-kept. [Package Dependencies](../reference/package-dependencies.md) derives who
 imports what straight from the source tree, and a module that owns one gets a `## Libraries`
-section on its own page — why this library, what was rejected — the same shape
-[`antibot`](../modules/antibot.md#choosing-a-provider) already uses to justify its provider choice.
+section on its own page — why this library, what was rejected — the same shape.
 
 ## The manifest
 
 ```ts
 export default {
-    name: 'orders',
-    mounts: [{ basePath: '/orders', routes: router }],
+    name: 'notes',
+    mounts: [{ basePath: '/notes', routes: router }],
     locales: path.join(__dirname, 'locales')
 } satisfies AppModule;
 ```
 
-Every field is read by something: each router in `mounts` is mounted at its `basePath`, `locales` is handed to
+Every field is read by something: each router in `mounts` is mounted at its `basePath`, its `locales/` folder is handed to
 i18next, `subscribe` attaches the module's event handlers, `onRegistered` runs once every module is
-known — installing a kernel port, or resolving a cross-module lookup like `locales`'
-`translatables`. That is the bar for a field being here at all. The subdomain and the `dependsOn` graph live next to
+known — installing a kernel port, or resolving a cross-module lookup. That is the bar for a field being here at all. The subdomain and the `dependsOn` graph live next to
 the manifest, in the module's own `module.yaml` — one plain file, read by `.dependency-cruiser.cjs`
 as the enforced allow-list behind `npm run check`, not by the app at runtime — see
 [Strategic DDD](./strategic-ddd.md) §2 and §4. Demo data is not on the manifest either:
 `scenarios/<module>.ts` reads a module's repository and factories directly.
 
-`workerMounts` is the same pair for the worker process (`src/worker.ts`), on its own port: only
-`observability` fills it, with the Prometheus scrape, because two alert counters move only in the
-worker. A route that needs a session or a rate limit belongs in `mounts`, never there.
-
-`mounts` is optional, so a domain that owns data but no URL is an ordinary
-entry rather than a special case — `access` declares none and `app/routes.ts` mounts only
-what a module lists. A mount is a pair, `{ basePath, routes }`, and a module may list several:
-`audit-logs` serves `/audit` and also `GET /account/consultations` at `/account`; `users` mounts two
-routers at `/users`:
-
-```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 50}}}%%
-flowchart LR
-    IAM["AppModule"]
-    R["<b>routed</b><br/>mounts: basePath + routes<br/><i>every other module</i>"]
-    H["<b>headless</b><br/>no mounts<br/><i>access</i>"]
-    IAM --> R
-    IAM --> H
-    classDef t fill:#dbeafe,stroke:#2563eb,color:#111827;
-    class IAM,R,H t;
-```
+`mounts` is optional, so a domain that owns data but no URL is an ordinary entry rather than a special case; `app/routes.ts` mounts only what a module lists. A mount is a pair, `{ basePath, routes }`, and a module may list several.
 
 `AppModule` is a plain interface with `mounts` optional. A mount carries its `basePath` and its
 router together, so a router with no mount point cannot be written; a module with no mounts is

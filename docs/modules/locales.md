@@ -356,6 +356,14 @@ the new language, and the old rows in the new default language are ignored from 
 "Changing your default language deletes your existing translations for the language that you switch
 to"). There is no swap script. The product's title sort and search use the default language only.
 
+## Where it departs from the template
+
+`onRegistered` is filled here, and the manifest carries `translatables`, the cross-module lookup other modules resolve through. Its presenters are `presenters.ts`, plural: a language AND its entries. See [The module template](../understand/modules-template.md).
+
+## Its apps
+
+The apps a deployment serves are enumerated in `src/modules/locales/apps.ts` and published at `GET /locales/apps`. See [Tenancy](../understand/tenancy.md).
+
 ## Read next
 
 - [Internationalisation](../understand/i18n.md) — the mechanism both tiers, and the translations collection, run on

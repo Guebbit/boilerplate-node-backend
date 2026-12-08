@@ -193,6 +193,33 @@ the retention window a replay is an ordinary 401
 with no revocation — a real limit, chosen rather than stumbled into, and asserted as such in
 `src/modules/account/tests/integration/jwt.test.ts`.
 
+## How the signing-key ring rotates
+
+```mermaid
+sequenceDiagram
+    participant Op as Operator
+    participant App as Deployment
+    Op->>App: ring = new,old (deploy)
+    Note over App: signs with ring[0] (new), verifies by kid against either
+    Op->>Op: wait the longest refresh window, or force logout-all
+    Op->>App: ring = new (deploy)
+    Note over App: tokens signed with old now answer 401, log in again
+```
+
+`NODE_TOKEN_ACCESS` and `NODE_TOKEN_REFRESH` are each an ordered, comma-separated **ring** of
+secrets, newest first — `account/session/config.ts`'s `getAccessTokenRing`/`getRefreshTokenRing`.
+`account/session/jwt.ts` signs every new token with `ring[0]` and stamps a `kid` header
+(`account/session/key-ring.ts#keyId`, a truncated SHA-256 of the secret itself, never its index —
+reordering the ring on rotation must not silently repoint an old `kid` at a different key).
+Verifying looks the claimed `kid` up in the ring and checks the signature against that one member;
+a `kid` naming no current member rejects as an ordinary bad token (401), not a 500 — it is a
+session signed by a key this deployment has since retired, which is exactly "log in again". A ring
+of one — no comma — behaves precisely as an unrotated deployment always has.
+
+**`jwt` mode only** — a `cookie` deployment signs nothing and has no ring to rotate.
+
+How to run a rotation: [Rotate keys and credentials](../modules/account.md#signing-keys).
+
 ## Read next
 
 - [account-sessions](./account-sessions.md) — the module's own page

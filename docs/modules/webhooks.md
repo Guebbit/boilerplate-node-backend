@@ -307,6 +307,14 @@ This module's own rules are in its `alerts.yaml`, with their `promtool` cases in
 | `WebhookDeliveriesFailingEverywhere` | zero successful webhook deliveries in 30 min while attempts keep arriving |
 | `WebhookRetriesStalled`              | webhook deliveries stay overdue for 15 min straight                       |
 
+## Where it departs from the template
+
+`consumers` is filled here: the module owns a queue (`worker.webhook.deliver`). Its presenters live in `presenters.ts`, plural, one function per resource shape: subscriptions AND deliveries. A route-per-file factory group shares one file for the subscription enable and disable doors (`post-subscription-enable.ts`). See [The module template](../understand/modules-template.md).
+
+## Tenancy
+
+The fan-out (`services/publish.ts`) matches every enabled subscription against an event with no tenant filter at all. That is correct here: there is only one site's subscriptions to match. `webhooks.tenant` is one of the explicit tenant columns the code keeps. See [Tenancy](../understand/tenancy.md).
+
 ## Read next
 
 - [Webhook delivery, switches and updates](./webhooks-delivery.md) — a deeper page of this module

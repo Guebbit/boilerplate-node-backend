@@ -234,6 +234,14 @@ Emits `metrics.snapshot` immediately on connect, then `metrics.updated` every 5 
 
 Use this for live widgets in a custom UI. For historical charts, query your backend (which can read Prometheus), not process-local memory.
 
+## Where it departs from the template
+
+`workerMounts` is the same pair as `mounts`, for the worker process (`src/worker.ts`) on its own port: only this module fills it, with the Prometheus scrape, because two alert counters move only in the worker. See [The module template](../understand/modules-template.md).
+
+## The analytics provider in the health answer
+
+`GET /observability/health` reports the active provider as `telemetry.analytics`, `{ provider, configured }`, so a provider selected without its credentials is visible rather than indistinguishable from a working one. See [Analytics](../understand/analytics.md).
+
 ## Read next
 
 - [`audit-logs`](./audit-logs.md) — the collection behind the audit route

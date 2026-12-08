@@ -16,63 +16,35 @@ one here would only go stale. What follows is the **rules** the generated graph 
 today's shape as an example.
 :::
 
-Every arrow is an import across a module boundary, through the target's barrel. `access` and `users`
-sit at the reached end: `account`, `api-keys`, `audit-logs` and `users` reach `access`, `account` and
-`api-keys` reach `users`, `observability` reaches `audit-logs`, and `access` reaches none. `notes`, `locales`, `site`, `webhooks` and `antibot` import
-no sibling at all; a module that needs another's data asks its barrel, never its files.
+Every arrow is an import across a module boundary, through the target's barrel; a module that needs another's data asks its barrel, never its files.
 
 The reverse direction is domain events, and it is a **separate** graph on purpose — an event edge is
-exactly the edge that would have made the import graph a cycle:
-
-| Event                      | Emitted by | Handled by                          |
-| -------------------------- | ---------- | ----------------------------------- |
-| `account.sessions_revoked` | `account`  | `api-keys` (revokes what it minted) |
-
-That is one example. Every module page's generated neighbourhood graph (see
-[the Modules overview](../modules/start.md)) draws its own event edges as dotted arrows.
-
-A user's hard delete is deliberately not in this table: it is not an event. Each module declares a
-`personalData.erase` hook and `users` runs them all inside one transaction, so a failing eraser
-aborts the whole erasure instead of being logged and skipped. The inactivity job's
-`personalData.minimise` hooks are the same shape without the transaction: each is idempotent, and
-the account is stamped minimised only once every hook succeeded, so a failure is retried next night.
-
-Note who emits: every one comes from a module low in the import graph telling a module above it
-something, because a module cannot import its own dependants. `inventory.reservation_expired` is the
-clearest case — the sweep releases the units itself and needs nobody's help for that, but cancelling
-the order behind the hold belongs to `orders`, which already imports `inventory`. An import back
-would be the cycle dependency-cruiser's `no-circular` refuses, so it is announced instead.
-
-There is deliberately **no** stock event. A ledger row written as a REACTION to a counter change
-would depend on every mover announcing it on every path, rollbacks included, and a counter change
-nobody recorded is a corrupt audit trail. The row is written by the same function call that moves
-the counter, so it cannot be forgotten.
+exactly the edge that would have made the import graph a cycle. Every module page's generated neighbourhood graph draws its own event edges as dotted arrows.
 
 Every solid arrow is also one of four **kinds** — `conformist`, `customer-supplier`,
 `published-language` or `shared-kernel` — though nothing on the map labels which; naming the kind
-is what turns "who touches `products`?" into "what does changing `products` cost?" — see
+is what turns "who touches `notes`?" into "what does changing `notes` cost?" — see
 [Strategic DDD](./strategic-ddd.md) for what each one means and how to tell them apart by hand.
 
-That pairing is the answer to mutual need. Deleting a product must empty it from every cart, while
-the cart needs the catalogue to price a line. As imports that is a cycle; as one import plus one
+That pairing is the answer to mutual need. When module A holds a reference to module B and B must tell A when a row goes, the two imports would be a cycle; as one import plus one
 event it is a straight edge:
 
 ```mermaid
 %%{init: {'sequence': {'mirrorActors': false}}}%%
 sequenceDiagram
-    participant P as products
+    participant P as B (owner)
     participant B as kernel/events
-    participant C as cart
-    Note over C,P: cart → products is the only IMPORT
+    participant C as A (dependant)
+    Note over C,P: A → B is the only IMPORT
     Note over P: row deleted + outbox row, one transaction
-    P->>B: the relay emits 'product.deleted'
+    P->>B: the relay emits 'b.deleted'
     B->>C: handler (awaited)
-    C-->>B: cart lines removed
+    C-->>B: references cleaned
     B-->>P: all handlers settled
     Note over P: a handler that threw is retried by the relay
 ```
 
-Handlers are **awaited in registration order** within one delivery. `product.deleted` rides the
+Handlers are **awaited in registration order** within one delivery. `b.deleted` rides the
 [transactional outbox](outbox.md), so the event is written with the delete and the relay
 delivers it right after the commit; a handler that throws leaves the row pending and the relay
 redelivers, so every handler must be idempotent. On the plain bus a throwing handler is logged and
@@ -81,8 +53,8 @@ does not fail the emitter — a listener must not roll back an operation that wa
 ### The bus is not transactional, and must not be made so
 
 That last sentence has a consequence worth stating outright, because it looks like a bug the first
-time you meet it: if cart cleanup throws while a product is being hard-deleted, **the product is
-still deleted and the orphaned cart lines stay**.
+time you meet it: if A's cleanup throws while a B row is being hard-deleted, **the row is
+still deleted and the orphaned references stay**.
 
 This is deliberate. The emitting module cannot reason about the failure modes of code it has never
 heard of, and a subscriber must not be able to veto an operation it never authorised.

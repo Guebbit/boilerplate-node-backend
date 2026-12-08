@@ -283,6 +283,10 @@ for where they sit among everything else this repo depends on.
 | The session row, rotation, reuse and the grace      | ours: a JWT is stateless, and the revocation rules are the point                 |
 | The epoch, the mint guard and the step-up freshness | ours: policy, not cryptography                                                   |
 
+## How a request finds its organisation
+
+The session resolver (`account/session/resolver.ts`) looks the user up (`findAuthenticatableById(claims.sub)`), then asks `access` for the roles it holds on `DEPLOYMENT_TENANT_ID` (`rolesOf`), and answers `AuthContext { tenantId, roles }`. See [Tenancy](../understand/tenancy.md).
+
 ## Read next
 
 - [JWT mode: tokens, keys and claims](./account-sessions-jwt.md) — a deeper page of this module

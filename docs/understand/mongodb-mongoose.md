@@ -117,8 +117,8 @@ reach, since every other test runs against a database that has never disagreed w
 
 ### TTL windows
 
-Several collections expire rows with a TTL index: `auditlogs`, the
-outbox, the `jobs` fallback queue, the idempotency ledger, and collections in `account` and `webhooks`. The
+Several collections expire rows with a TTL index: the
+outbox, the `jobs` fallback queue, the idempotency ledger, a fork's `auditlogs`, and any collection a module declares. The
 `expireAfterSeconds` of those is computed from an env var. Mongo will not modify an existing window in place: after changing one,
 `npm run db:sync` replaces the index: it drops it and rebuilds it. In development and test, where `autoIndex` is on,
 skipping that and just restarting **fails to boot** — Mongo refuses the conflicting options.
@@ -163,7 +163,7 @@ past it, instead of letting it hold a connection and a core for as long as it li
 
 ## Mongo down: the web app answers in 5 s
 
-The processes that boot the web app (the server and `scenario:apply`) wait at most `WEB_SERVER_SELECTION_TIMEOUT_MS` (**5 s**) for a reachable Mongo
+The processes that boot the web app (the server) wait at most `WEB_SERVER_SELECTION_TIMEOUT_MS` (**5 s**) for a reachable Mongo
 server, so a request during an outage answers `503` with `Retry-After` instead of hanging for the
 driver's 30 s. The worker and the scheduled jobs keep the driver's 30 s: nobody is waiting on them.
 
@@ -188,10 +188,7 @@ match every document.
 
 ## Seeds
 
-Seeds populate the database with **known test data** for local development.
-The seed runner lives in `scenarios/apply.ts` and uses the Mongoose repository layer (not raw Mongo), so pre-save hooks (e.g. password hashing) run normally.
-
-The dataset is split by ROLE, and the split matters:
+A test builds the rows it needs, and a deployment starts empty. The files below serve the demo profile, not a deployment.
 
 | File                              | Holds                                                                                                                                                                                                                                                 |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -200,39 +197,8 @@ The dataset is split by ROLE, and the split matters:
 | `scenarios/accounts.ts`           | The **shared literals** — the seed accounts' ids and credentials, plus the write that gives them their roles. Outside `src/` entirely, like the records above, since only scenario files need a piece of them                                         |
 | `scenarios/subjects.ts`           | The **named ids** a consumer that cannot import module code still needs — a generated API client collection, a future `GET /__test/scenario`. Imports only the plain literals of `@scenarios/accounts`, so it resolves before `api.generated/` exists |
 
-### Conformance is a test, not a build step
-
-No generated dataset file publishes what the API answers for a seeded row. Instead,
-`tests/integration/scenarios/furnished.test.ts` seeds the `furnished` scenario against a real database
-and checks the seeded rows directly, in `npm test`.
-
-The client collection (`npm run contracts:bundle -- bruno`) still need
-values that reference REAL rows, but only ids and credentials:
-`scripts/contracts/client-collections-bundle.ts` reads those from `scenarios/subjects.ts` rather
-than importing a module's fixtures directly, which would reintroduce the same `@api/` import cycle
-`scripts/contracts/openapi-bundle.ts` had to stop triggering (see
-[Contract Ownership & Fragmentation](../build/contract-fragmentation.md)). A generated example carries no realistic title, price
-or description — `npm run demo` plus the API is how you see the whole app.
-
-### Commands
-
-| Script                                | What it does                                                                                         |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `npm run scenario:apply [name]`       | Seed an empty database with a scenario (`furnished` by default, or `blank`). Refuses a non-empty one |
-| `npm run scenario:apply:reset [name]` | Empty the database first, then seed                                                                  |
-
-### What gets seeded
-
-Two named scenarios, registered in `scenarios/index.ts`:
-
-- **`furnished`** (the default) — the access model, then every module's starting rows
-  (`scenarios/module-fixtures.ts`). See [Demo profile](../build/demo-profile.md#how-a-scenario-is-built).
-- **`blank`** — the roles, the named accounts and the locales only.
-
-The accounts each scenario creates are listed in [Demo profile](../modules/users.md#demo-accounts).
-
-Fixed `ObjectId` values are used so the data is repeatable and predictable across resets — and so
-each record can date itself, since an ObjectId's leading bytes are a timestamp.
+Fixed `ObjectId` values are used so the data is repeatable and predictable — and so each record can
+date itself, since an ObjectId's leading bytes are a timestamp.
 
 ---
 

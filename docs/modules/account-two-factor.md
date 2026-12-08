@@ -364,6 +364,8 @@ where it sits among everything else this repo depends on.
 | `speakeasy`                         | unmaintained for years | the same RFCs, but a security-relevant dependency nobody patches  |
 | hand-rolled HMAC-SHA1 time-stepping | —                      | exactly the kind of crypto `CLAUDE.md` rules out writing by hand  |
 
+A delivered code (`account/two-factor/delivered-codes.ts`) is the one exception to the encryption-key rings: it is never persisted across a rotation (`DELIVERED_CODE_TTL_MS` is ten minutes), so it always signs and verifies against `ring[0]`. A rotation mid-flight invalidates a code in transit, the same trade the JWT rotation makes for a session mid-refresh. `NODE_TOTP_ENCRYPTION_KEY` is a ring of the same shape as the JWT secrets, but its labels are HKDF subkeys, not a hash of the secret. See [Key rotation](../understand/security-rotation.md).
+
 ## Read next
 
 - [`account`](./account.md) — the module this belongs to

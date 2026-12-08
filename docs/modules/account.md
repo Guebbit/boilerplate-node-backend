@@ -368,6 +368,8 @@ survives, write it in the incident log, as the
 [Art. 33 runbook](../understand/data-protection.md#breach-runbook-art-33-—-72-hours) already asks: the erasures that
 could not be re-applied, and why.
 
+The module declares collections that expire by TTL index, as `webhooks` does. See [MongoDB and Mongoose](../understand/mongodb-mongoose.md).
+
 ## Rotating its keys {#rotating-its-keys}
 
 The shared [Key rotation](../operate/key-rotation.md) page has the mechanism and the database credentials; these are this module's keys.
@@ -415,6 +417,14 @@ One early choice in a client's `.env`: `NODE_SESSION_MODE`, how people stay sign
 
 - **Errors:** the 2FA wrong-code lock answers `RATE_LIMITED` on the tenth wrong code of a window. The stop at 100 wrong codes in a row is a `422` `TWO_FACTOR_FACTORS_OFF` with its own sentence, not a 429: waiting does not help, only a backup code does.
 - **Responses:** the session list is an unpaged `{ sessions }`, and logout answers `204` with no body.
+
+## Where it departs from the template
+
+The config slice carries its own `check` (the session and OAuth settings) and fills `onRegistered`. Its restore door is `post-account-restore.ts`. See [The module template](../understand/modules-template.md).
+
+## Analytics consent
+
+The consent is the stored `users.analyticsConsent`, once the account has answered (`analyticsConsentAt` records when), read fresh on every request through `AuthContext` and settable through `PUT /account`. A sign-up, a login and a restore are gated on the account's own answer, the one the sign-up form just gave included; the banner header counts only for an account that never answered. An OAuth sign-up after a guest's decline is counted once with the setting off; its first `PATCH` of the no then deletes it under PostHog. See [Analytics](../understand/analytics.md#consent).
 
 ## Read next
 
