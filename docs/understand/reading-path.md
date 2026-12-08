@@ -62,9 +62,9 @@ order is behaviour, not documentation.
 
 ### 2 · `src/modules.ts` — what this build serves
 
-Mostly imports. Every domain, one array.
+Re-exports the generated list: every domain, one array.
 
-**Take away:** enabling or disabling a domain is one line here. Nothing else names a module: the
+**Take away:** a domain is enabled by having its folder, and `npm run regenerate` lists it. Nothing else names a module: the
 contract, the docs and the guard tests read each module's own folder.
 
 ### 3 · `src/kernel/registry.ts` — what a module _is_

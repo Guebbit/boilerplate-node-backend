@@ -17,7 +17,7 @@ this shape. This page is the short version you keep open while working.
 
 ## The bundles, `api.generated/` and the generated TypeScript are not committed
 
-`postinstall` runs `regenerate --install`: the steps of the chain flagged `install` (the scenario registries, the authorization bundle, the authorization roles, the personas, the permission vocabulary, the shared-rules step and then
+`postinstall` runs `regenerate --install`: the steps of the chain flagged `install` (the module registry, the scenario registries, the authorization bundle, the authorization roles, the personas, the permission vocabulary, the shared-rules step and then
 `contracts:bundle` + `gen:api` + `gen:asyncapi`), never the docs tables or the frontend hand-over, automatically after `npm install`/`npm ci`, so a
 fresh clone has all of it without anyone doing anything. The rest of this page still matters the
 moment you're actively editing a fragment mid-session — `postinstall` only fires on install, not on
@@ -196,7 +196,7 @@ refuses a commit where one of them is stale ([below](#the-pre-commit-hook)).
 | `api.generated/models/` · `api.generated/schemas.zod.ts`                                | `@types` and the services that validate input                                                                                                                                                   | no — gitignored, rebuilt by `postinstall` |
 | `api.generated/permission-vocabulary.ts`                                                | `kernel/permissions.ts` — the action vocabulary, from `shared/authorization-keys.generated.yaml` (see [Permission Vocabulary](../reference/permission-vocabulary.md))                           | no — gitignored, rebuilt by `postinstall` |
 | `src/types/asyncapi.generated.ts`                                                       | every SSE, domain-event and queue call site                                                                                                                                                     | no — gitignored, rebuilt by `postinstall` |
-| every other `*.generated.ts` (`src/`, `scenarios/`)                                     | this repo's own code only — built from the shared rules and the scenario files                                                                                                                  | no — gitignored, rebuilt by `postinstall` |
+| every other `*.generated.ts` (`src/`, `scenarios/`)                                     | this repo's own code only — built from the module folders, the shared rules and the scenario files                                                                                              | no — gitignored, rebuilt by `postinstall` |
 | `contract.generated.bruno.yml`                                                          | you, and whoever explores the API without running it                                                                                                                                            | no — generated on demand, see above       |
 | `shared/authorization-keys.generated.yaml`                                              | `kernel/permissions.ts` at boot · the PHP twin — assembled by `regenerate` from each module's `authorization.yaml`                                                                              | yes — read at boot and handed to the twin |
 | `shared/rules/authorization-roles.yaml`                                                 | `kernel/permissions.ts` at boot · the PHP twin — assembled by `regenerate` from `shared/rules/authorization-roles.root.yaml` and each module's `authorization-roles.yaml`                       | yes — read at boot and handed to the twin |
@@ -293,9 +293,8 @@ scenarios/<name>.ts                  the demo records — outside src/, see Demo
 ```
 
 Every one is optional: a module with no HTTP surface contributes no OpenAPI fragment, and that is a
-good sign rather than an omission. Deleting a module is `rm -rf` of the folder, its registration out of
-`src/modules.ts` and its `scenarios/<name>.ts` file — the scenario registry is generated from the
-files on disk (`npm run regenerate`), and a `moduleFixtures` key naming an unmounted module is a
+good sign rather than an omission. Deleting a module is `rm -rf` of the folder, its `scenarios/<name>.ts` file and a `npm run regenerate` — the module registry and the scenario registry are generated from the
+files on disk, and a `moduleFixtures` key naming an unmounted module is a
 compile error. A module that
 declared probes is also named in `scripts/contracts/client-collections-bundle.ts`, and that one
 announces itself: the import stops compiling.

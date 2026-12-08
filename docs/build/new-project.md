@@ -71,7 +71,7 @@ Start from the tier that already holds what you want, so there is nothing to rem
 | shop  | Core plus the demo shop: products, orders, payments, notifications and more. |
 
 Starting from a tier that carries more than you need? Delete a module by hand, the way
-[Remove a module](./module-removal.md) describes: the folder, its line in `src/modules.ts`, then what
+[Remove a module](./module-removal.md) describes: the folder, `npm run regenerate`, then what
 `npm run complete` still names.
 
 ```bash
@@ -91,7 +91,7 @@ files. It is also the anchor of the core tests, so it SHOULD stay standalone and
 module: the core tiers do not carry it, and its dependencies stay behind with it.
 
 **Or let the scaffolder start it for you.** `npm run scaffold:module -- <name>` writes a working
-`notes`-shaped module, its docs page and its registry line, then regenerates —
+`notes`-shaped module, and its docs page, then regenerates —
 [Module scaffolder](./module-scaffolder.md) says what it writes and what it leaves to you.
 `docs/understand/modules.md#the-module-template` is the shape a new module follows; `docs/build/module-lifecycle.md#adding-a-module` walks through adding one from
 nothing, the same way [Remove a module](./module-removal.md) walks through removing one.

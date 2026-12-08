@@ -3,8 +3,8 @@
  * The module registry: what turns the list in `src/modules.ts` into a running application.
  *
  * A module is a typed value, not a folder convention — everything it needs the application to do
- * *for* it is declared in one object. Modules are listed explicitly rather than discovered from
- * the filesystem, so the list stays statically typed and enabling a domain is a one-line edit.
+ * *for* it is declared in one object. The list is generated from the module folders into a typed
+ * file (`npm run regenerate`), so it stays statically typed and enabling a domain is its folder.
  *
  * @see docs/understand/modules.md#the-manifest
  */

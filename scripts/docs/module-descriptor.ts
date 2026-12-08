@@ -40,7 +40,7 @@ export const tierOfTags = (tags: readonly string[]): Tier | undefined => {
 /**
  * Everything a module says about itself outside its code. Every hand-kept table a new module used
  * to be entered in (the docs index, the audit exemptions) reads from here, so
- * adding a module edits its own folder and `src/modules.ts` and nothing else.
+ * adding a module edits its own folder and nothing else.
  *
  * Strict: an extra key is a typo or a misunderstanding of what this file is for.
  */

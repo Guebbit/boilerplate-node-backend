@@ -17,7 +17,7 @@ The other half of [Adding & removing a module](./module-lifecycle.md): delete th
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 45}}}%%
 flowchart LR
-    A["1 · rm -rf<br/>src/modules/&lt;name&gt;/"] --> B["2 · delete its line<br/>from src/modules.ts"]
+    A["1 · rm -rf<br/>src/modules/&lt;name&gt;/"] --> B["2 · npm run regenerate<br/>drops it from the registry"]
     B --> C["3 · nothing else<br/><i>the order lists are a preference</i>"]
     C --> D["4 · npm run regenerate +<br/>copy to the frontend"]
     D --> E["5 · npm run complete"]
@@ -26,11 +26,11 @@ flowchart LR
     class A,B,C,D,E,F s;
 ```
 
-### 1–3 · Delete the folder and the registration
+### 1–3 · Delete the folder
 
 ```bash
 rm -rf src/modules/<name>
-# delete the import, the array entry and the ModuleName member in src/modules.ts
+npm run regenerate                  # the registry (src/modules.generated.ts) drops it
 ```
 
 Its paths leave the contract, its probes leave the collections and its `module.yaml` entries leave
@@ -204,7 +204,7 @@ cp -al node_modules "$SB"/node_modules            # same filesystem, or copy it
 cd "$SB"
 
 rm -rf src/modules/{access,account,users}
-# drop the imports, array entries and ModuleName members from src/modules.ts
+npm run regenerate                                # the registry drops them
 npx tsc --noEmit                                  # THE assertion: 0 errors in scripts/db/**, and none
                                                   # in src/** from a module that did not DECLARE
                                                   # the dependency in its manifest
@@ -246,7 +246,7 @@ Nothing in the suite runs the deletion, and that is deliberate — the interesti
 ones a sweep cannot express:
 
 - **A count calibrated to the current build.** `expect(files.length).toBeGreaterThanOrEqual(6)` is
-  a copy of `src/modules.ts` expressed as an integer, in a file that mentions no domain and
+  a copy of the module registry expressed as an integer, in a file that mentions no domain and
   therefore reads as domain-free. There is no name to grep for. The fix is per-canary — assert the
   sweep is consistent with the disk (`found.length === onDisk.length`) with a floor of `≥ 1`.
 - **A mechanism test using a domain as sample data.** A test that renders every mail template
