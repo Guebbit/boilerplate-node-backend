@@ -164,10 +164,9 @@ export const enabledModules: AppModule[] = [access, account, auditLogs /* … */
 export type ModuleName = 'access' | 'account' | 'audit-logs' /* … */ | 'notes';
 ```
 
-A table keyed on `ModuleName` (`scenarios/module-fixtures.ts`) refuses a name no module carries. The order is a
-dependency before its dependents (`dependsOn` in `module.yaml`), ties alphabetical; it only decides
-route-mounting sequence, which is irrelevant for distinct base paths. A `dependsOn` cycle stops the
-generator and names the modules.
+A table keyed on `ModuleName` (`scenarios/module-fixtures.ts`) refuses a name no module carries. The list is alphabetical, and its order
+decides route-mounting sequence: irrelevant for distinct base paths, but two modules mounting on one base path
+(a literal path in one, a parameter in the other) must not rely on it, which their contract tests check.
 
 **Stop here if the domain serves no HTTP.** It is mounted, seeded, translated, audited and measured
 already — nothing below applies.
