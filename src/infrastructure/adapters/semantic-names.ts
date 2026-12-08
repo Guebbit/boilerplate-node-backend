@@ -27,7 +27,7 @@ type LogRecord = Record<string, unknown>;
  *
  * `traceId` and `spanId` become `trace_id` and `span_id`: the OpenTelemetry Logs Data Model
  * puts trace context at the top level of a record, and `@opentelemetry/instrumentation-winston`
- * writes exactly those two keys. Grafana's Loki -> Tempo link reads `trace_id`.
+ * writes exactly those two keys. Grafana's Loki -> Tempo link reads `trace_id` (docs/operate/loki.md).
  * The table is data: `shared/rules/semantic-log-names.yaml`.
  */
 export const SEMANTIC_LOG_NAMES: Readonly<Record<string, string>> = semanticLogNameData;

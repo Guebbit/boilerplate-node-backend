@@ -1,0 +1,36 @@
+# Prometheus for the dev `observability` profile: the host layer (itself and Alertmanager) and the alert rules mounted under /etc/prometheus/rules.
+# The app's scrape jobs, on a tier that has them, arrive as a file under /etc/prometheus/scrape.d.
+
+global:
+    # How often Prometheus pulls metrics from each target.
+    scrape_interval: 15s
+    # How often alert/recording rules are evaluated.
+    evaluation_interval: 15s
+
+# Load rule files mounted under /etc/prometheus/rules.
+rule_files:
+    - /etc/prometheus/rules/*.yml
+
+# Where firing alerts are sent after rule evaluation.
+alerting:
+    alertmanagers:
+        - static_configs:
+              - targets: ['alertmanager:9093']
+
+# Extra scrape jobs a compose file mounts under /etc/prometheus/scrape.d (the app's, on core and the shop).
+# No file there, no job.
+# https://prometheus.io/docs/prometheus/latest/configuration/configuration/#scrape_config_files
+scrape_config_files:
+    - '/etc/prometheus/scrape.d/*.yml'
+
+scrape_configs:
+    # Prometheus and Alertmanager themselves: the `alerting.rules` in prometheus.infra-rules.yaml
+    # read these (failed notifications, rule evaluation errors). Nothing else would notice either
+    # one misbehaving.
+    - job_name: prometheus
+      static_configs:
+          - targets: ['localhost:9090']
+
+    - job_name: alertmanager
+      static_configs:
+          - targets: ['alertmanager:9093']

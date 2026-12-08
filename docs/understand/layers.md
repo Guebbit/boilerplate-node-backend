@@ -217,7 +217,7 @@ Three signals, only one wired end-to-end by default:
 - **Logs** ([Winston](../operate/winston.md) → stdout) — slim per-request access logs and error logs, each carrying the `trace_id` that links back to a trace.
 - **Metrics** (opt-in) — Prometheus counters for HTTP rates/latency and a few business counters, served only where a module mounts a scrape route.
 
-When something breaks, the log line gives you a `trace_id`; with core's monitoring stack added ([Add monitoring from core](../operate/add-monitoring-from-core.md)) you paste it in Grafana → Tempo, and you get the full picture.
+When something breaks, the log line gives you a `trace_id`; with core's Tempo and Grafana added ([Add the app layer from core](../operate/add-monitoring-from-core.md)) you paste it in Grafana → Tempo, and you get the full picture.
 
 Those are the three that leave the process. The application emits four more — audit, analytics, the SSE metrics feed and queue jobs — and [Events & Logging](events-and-logging.md) is the map of all seven and when to use which.
 

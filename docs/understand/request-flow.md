@@ -67,7 +67,7 @@ flowchart LR
 
 ## Observability signals
 
-Every request produces three independent signal streams in parallel with the flow above. The collectors and the dashboard in the diagram (OTel Collector, Tempo, Alloy, Loki, Prometheus, Grafana) are core's monitoring stack, which this tier does not ship: [Add monitoring from core](../operate/add-monitoring-from-core.md).
+Every request produces three independent signal streams in parallel with the flow above. Alloy, Loki and Prometheus in the diagram are the host monitoring every tier ships ([Monitoring and alerts](../operate/first-deploy-monitoring.md)); the OTel Collector, Tempo and Grafana are core's ([Add the app layer from core](../operate/add-monitoring-from-core.md)).
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 55, 'rankSpacing': 80}}}%%

@@ -87,7 +87,7 @@ export const RUNTIME_GROUPS: DependencyGroup[] = [
         purpose: 'tracing, metrics, structured logs, and optional product analytics',
         readMore:
             '[OpenTelemetry](../operate/opentelemetry.md), [Winston & Audit Logs](../operate/winston.md), ' +
-            '[Add monitoring from core](../operate/add-monitoring-from-core.md), ' +
+            '[Prometheus](../operate/prometheus.md), [Add the app layer from core](../operate/add-monitoring-from-core.md), ' +
             '[Product Analytics](../understand/analytics.md)',
         match: ['@opentelemetry/*', 'prom-client', 'winston', 'posthog-node']
     },

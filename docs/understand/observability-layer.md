@@ -5,8 +5,8 @@ audience: [developer, architect]
 
 # The Observability Layer
 
-The **external stack** — Prometheus, Loki, Tempo, Grafana, the OTel collector — is core's, not this tier's:
-[Add monitoring from core](../operate/add-monitoring-from-core.md). This page is about the
+The **external stack** — Prometheus, Alertmanager, Loki and Alloy on every tier, and on core Tempo, Grafana and the OTel collector:
+[Monitoring and alerts](../operate/first-deploy-monitoring.md), [Add the app layer from core](../operate/add-monitoring-from-core.md). This page is about the
 **code in this repo**: what the layer is made of, and which seams hold it together.
 
 ## The layer, in one table

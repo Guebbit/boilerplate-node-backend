@@ -118,12 +118,23 @@ const dockerfile = [stageOf('build'), stageOf('runtime')].join('\n');
 const OWN_CODE_SERVICES = ['app', 'worker', 'worker-heavy', 'cron', 'setup'] as const;
 
 /**
- * The services that hold data: the bundled stores (`profiles: [bundled]`, which a deployment may
- * replace with managed instances but which are the crown jewels while they are here).
+ * The services that hold data or expose an unauthenticated UI: the bundled stores (`profiles:
+ * [bundled]`, which a deployment may replace with managed instances but which are the crown
+ * jewels while they are here) and the `monitoring` and `logs` profiles' four, whose Prometheus and
+ * Alertmanager web UIs have no login.
  *
  * Reachable on the compose network by design, and from nowhere else.
  */
-const BACKING_SERVICES = ['database', 'cache', 'limits', 'queue'] as const;
+const BACKING_SERVICES = [
+    'database',
+    'cache',
+    'limits',
+    'queue',
+    'prometheus',
+    'alertmanager',
+    'loki',
+    'alloy'
+] as const;
 
 /**
  * The host interface a port mapping binds, or `undefined` when it names none — which is compose's
@@ -438,6 +449,118 @@ const environmentOf = (name: string): Record<string, string> => {
     return environment ?? {};
 };
 
+describe('the monitoring profile', () => {
+    const MONITORING = ['prometheus', 'alertmanager', 'node-exporter'];
+
+    /** Off by default: a plain `up` must not start three more services. */
+    it.each(MONITORING)('%s starts only under the monitoring profile', (name) => {
+        expect(compose.services[name].profiles).toEqual(['monitoring']);
+    });
+
+    it.each(MONITORING)('%s drops every capability and gains no privilege', (name) => {
+        expect(compose.services[name].cap_drop).toEqual(['ALL']);
+        expect(compose.services[name].security_opt).toContain('no-new-privileges:true');
+    });
+
+    /** Alertmanager's credentials arrive as files, and Prometheus holds none: it only reads rules. */
+    it('hands Alertmanager its own secrets and Prometheus none', () => {
+        const holders = Object.entries(mountedSecrets())
+            .filter(([name, secrets]) => MONITORING.includes(name) && secrets.length > 0)
+            .map(([name, secrets]) => [name, secrets]);
+
+        expect(holders).toEqual([
+            [
+                'alertmanager',
+                [
+                    'smtp_password',
+                    'alert_webhook_url',
+                    'alert_heartbeat_token',
+                    'alert_ntfy_url',
+                    'alert_ntfy_token',
+                    'alert_telegram_bot_token',
+                    'alert_pushover_user_key',
+                    'alert_pushover_token'
+                ]
+            ]
+        ]);
+    });
+
+    /** The host rules load on every tier, so the file that holds them is always mounted. */
+    it('mounts the host rules into Prometheus', () => {
+        expect(compose.services.prometheus.volumes).toContain(
+            './docker/observability/prometheus.infra-rules.yaml:/etc/prometheus/rules/infra.yml:ro'
+        );
+    });
+
+    /**
+     * The scrape glob is what lets a tier with the app add its jobs by mounting one file; a job
+     * named here that the host does not run would read as DOWN on every tier.
+     */
+    it('scrapes only the host, and reads any extra scrape file from scrape.d', () => {
+        const config = parse(
+            readFileSync(
+                path.join(
+                    REPO_ROOT,
+                    'docker',
+                    'observability',
+                    'prometheus.production.config.yaml'
+                ),
+                'utf8'
+            )
+        ) as { scrape_config_files?: string[]; scrape_configs?: { job_name: string }[] };
+
+        expect(config.scrape_config_files).toEqual(['/etc/prometheus/scrape.d/*.yml']);
+        expect((config.scrape_configs ?? []).map((job) => job.job_name)).toEqual([
+            'node',
+            'prometheus',
+            'alertmanager'
+        ]);
+    });
+});
+
+describe('the logs profile', () => {
+    const LOGS = ['loki', 'alloy'];
+
+    /** Off by default, and not started by `monitoring` alone. */
+    it.each(LOGS)('%s starts only under the logs profile', (name) => {
+        expect(compose.services[name].profiles).toEqual(['logs']);
+    });
+
+    it.each(LOGS)('%s drops every capability and gains no privilege', (name) => {
+        expect(compose.services[name].cap_drop).toEqual(['ALL']);
+        expect(compose.services[name].security_opt).toContain('no-new-privileges:true');
+    });
+
+    /** Loki's ruler posts to Alertmanager, so `logs` without `monitoring` is refused by compose. */
+    it('makes Loki wait for Alertmanager', () => {
+        expect(compose.services.loki.depends_on).toContain('alertmanager');
+    });
+
+    /**
+     * No target, no off-host copy: the optional audit-forward file defaults to /dev/null (a valid,
+     * do-nothing Alloy config), so nothing leaves the host until an operator names a file.
+     */
+    it('mounts no audit target by default', () => {
+        const volumes = (compose.services.alloy as { volumes?: string[] }).volumes ?? [];
+        const auditMount = volumes.find((volume) => volume.endsWith('/audit-forward.alloy:ro'));
+
+        expect(auditMount).toBe(
+            '${ALLOY_AUDIT_FORWARD_CONFIG:-/dev/null}:/etc/alloy/conf.d/audit-forward.alloy:ro'
+        );
+    });
+
+    /**
+     * Alloy runs as root over the engine's whole container directory and Loki stores what it ships.
+     * A secret mounted into either would sit inside what the log shipper can read.
+     */
+    it('mounts no secret into the log shipper or the log store', () => {
+        const { alloy, loki } = mountedSecrets();
+
+        expect(alloy ?? []).toEqual([]);
+        expect(loki ?? []).toEqual([]);
+    });
+});
+
 describe('each service gets only its own secrets', () => {
     /**
      * The Mongo root account is for creating the app's own user and for starting the replica set.
@@ -511,7 +634,11 @@ describe('each service gets only its own secrets', () => {
     it('hands no secret value to any service through its environment', () => {
         const valueCarriers = Object.keys(compose.services).flatMap((name) =>
             Object.keys(environmentOf(name))
-                .filter((variable) => /(?:PASS|PASSWORD|SECRET|TOKEN)$/.test(variable))
+                .filter((variable) =>
+                    /(?:PASS|PASSWORD|SECRET|TOKEN)$|^ALERT_(?:WEBHOOK_URL|NTFY_URL|PUSHOVER_USER_KEY)$/.test(
+                        variable
+                    )
+                )
                 .map((variable) => `${name}: ${variable}`)
         );
 

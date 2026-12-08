@@ -70,7 +70,7 @@
         "tool": "tsx scripts/tool.ts",
         "compose": "${CONTAINER_ENGINE:-podman} compose",
         "compose:up": "npm run compose -- up -d",
-        "compose:up:full": "npm run compose -- --profile analytics --profile docs up -d",
+        "compose:up:full": "npm run compose -- --profile observability --profile analytics --profile docs up -d",
         "compose:restart": "npm run compose -- down && npm run compose -- up -d",
         "compose:rebuild": "npm run compose -- down -v && npm run compose -- build --no-cache && npm run compose -- up -d",
         "backup:drill": "bash docker/backup/drill.sh",

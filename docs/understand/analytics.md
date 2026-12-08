@@ -106,7 +106,7 @@ the setting lets through only who was never asked. There is deliberately no part
 join back to the person intact. It would also break the default provider: Umami keys visitors on
 an IP + user-agent hash, and an event sent without `X-Forwarded-For` is attributed to the API's
 own address, collapsing all such traffic onto one "visitor". If you want counts that do not
-depend on consent, add a Prometheus counter next to the emit — see [Add monitoring from core](../operate/add-monitoring-from-core.md).
+depend on consent, add a Prometheus counter next to the emit — see [Prometheus](../operate/prometheus.md) and [Add the app layer from core](../operate/add-monitoring-from-core.md).
 
 Consent travels through `CallerContext` the same way `ip`/`userAgent` do. For a logged-in caller
 it is the stored `analyticsConsent` of whatever account module is installed — read fresh on every request, via `AuthContext`; the empty tier has no account to store it. A stored

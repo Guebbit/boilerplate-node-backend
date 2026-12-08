@@ -8,7 +8,7 @@ audience: [operator]
 The deployment shape of this stack, not the development one. `compose.override.yaml` (loaded with `compose.yaml` when you run no `-f`) bind-mounts the
 working tree and brings up the dev services (the optional ones sit behind profiles) because seeing everything is the point
 of a dev box. `compose.production.yaml` is the other half, always run as `-f compose.yaml -f compose.production.yaml`: it runs the **built** image, binds
-the API port to loopback only, and keeps to what a host needs: `app`, `worker`, `worker-heavy`, `cron`, the one-shot `setup`, the datastores (`database`, `cache`, `limits`, `queue`), with `database`, `cache`, `limits` and `queue` in the `bundled` profile, on by default (`COMPOSE_PROFILES=bundled` in `.env-example`), and two opt-in profiles: `backup` (the backup job) and `restore-drill` (the restore drill).
+the API port to loopback only, and keeps to what a host needs: `app`, `worker`, `worker-heavy`, `cron`, the one-shot `setup`, the datastores (`database`, `cache`, `limits`, `queue`), with `database`, `cache`, `limits` and `queue` in the `bundled` profile, on by default (`COMPOSE_PROFILES=bundled` in `.env-example`), and four opt-in profiles: `backup` (the backup job), `restore-drill` (the restore drill), `monitoring` (`prometheus`, `alertmanager`, `node-exporter`) and `logs` (`loki`, `alloy`, which needs `monitoring`) — see [Monitoring and alerts](./first-deploy-monitoring.md#monitoring-and-alerts).
 
 ## Before you start
 
@@ -266,9 +266,9 @@ Mount a volume or lose uploads on redeploy: [Proxy, uploads and backups](./first
 
 Turn on the backup profile: [Proxy, uploads and backups](./first-deploy-proxy-and-storage.md#backups).
 
-## Monitoring
+## Monitoring and alerts
 
-This tier ships no monitoring tools: [Add monitoring from core](./add-monitoring-from-core.md).
+Enable the monitoring set and prove an alert: [Monitoring and alerts](./first-deploy-monitoring.md#monitoring-and-alerts).
 
 ## A staging copy
 
@@ -280,7 +280,7 @@ Rehearse on a second stack named `staging`: [A staging copy](./first-deploy-stag
 | ------------------------------------------------ | ----------------------------------------------------------------- |
 | Set the admin key                                | [After the first deploy](./first-deploy-after-launch.md)          |
 | Put TLS in front, keep uploads, back up          | [Proxy, uploads and backups](./first-deploy-proxy-and-storage.md) |
-| Watch it                                         | [Add monitoring from core](./add-monitoring-from-core.md)         |
+| Watch it                                         | [Monitoring and alerts](./first-deploy-monitoring.md)             |
 | Rehearse first                                   | [A staging copy](./first-deploy-staging.md)                       |
 | Run the dev stack instead                        | [Getting Started](../build/run-locally.md)                        |
 | Understand every container, dev or production    | [Docker & Podman](../build/docker-and-podman.md)                  |

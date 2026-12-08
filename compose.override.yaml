@@ -1,6 +1,13 @@
-# How each container's stdout is stored on the host. Docker writes a file by default (`json-file`),
-# podman defaults to `journald`: pick one driver for every service so the logs sit in the same
-# place whichever engine runs the stack. Anchored rather than repeated, so no service is missed.
+# How each container's stdout is stored on the host, and therefore whether Alloy can read it.
+#
+# Alloy tails log FILES. Docker writes them by default (`json-file`), podman does not: its
+# default here is `journald`, which keeps log lines in the systemd journal and writes no file at
+# all — so Alloy tails a glob that matches nothing, Loki stays empty, and whatever queries it
+# (Grafana, where a tier ships it) shows nothing, with no error anywhere. `k8s-file` is podman's file-based driver and writes the CRI
+# format `alloy.logs.config.alloy` already parses.
+#
+# Anchored rather than repeated: every service needs the same driver, because Alloy scrapes the
+# whole directory and a service left on the default would simply be missing from the logs.
 x-logging: &container-logging
     driver: ${CONTAINER_LOG_DRIVER:-json-file}
 
@@ -496,6 +503,150 @@ services:
         volumes:
             - rabbitmq_volume:/var/lib/rabbitmq
 
+    # Prometheus: evaluates the host rules and stores numeric time-series; a tier that has the app adds its scrape jobs.
+    prometheus:
+        logging: *container-logging
+        profiles: ['observability']
+        restart: unless-stopped
+        command:
+            - '--config.file=/etc/prometheus/prometheus.yml'
+            - '--storage.tsdb.retention.time=7d'
+        volumes:
+            - ./docker/observability/prometheus.config.yaml:/etc/prometheus/prometheus.yml:Z
+            - ./docker/observability/prometheus.infra-rules.yaml:/etc/prometheus/rules/infra.yml:Z
+            - prometheus_volume:/prometheus
+        ports:
+            - '127.0.0.1:${PROMETHEUS_PORT:-9090}:9090'
+        depends_on:
+            - alertmanager
+
+    # Alertmanager: receives firing alerts from Prometheus and routes notifications.
+    alertmanager:
+        logging: *container-logging
+        profiles: ['observability']
+        restart: unless-stopped
+        # Renders the routing template from the environment below, then starts Alertmanager on it.
+        # Why: Alertmanager reads no env vars itself. docs/operate/prometheus.md#alert-routing
+        entrypoint:
+            - '/bin/sh'
+            - '/etc/alertmanager/render.sh'
+            - '/etc/alertmanager/template.yml'
+            - '/tmp/alertmanager.yml'
+            - '/tmp/alertmanager-secrets'
+        command:
+            - '/bin/alertmanager'
+            - '--config.file=/tmp/alertmanager.yml'
+            - '--storage.path=/alertmanager'
+        environment:
+            # Local defaults deliver to mailpit (`integrations` profile). Set a knob to the empty
+            # string in `.env` to switch its route off; unset keeps the default.
+            ALERT_EMAIL_TO: '${ALERT_EMAIL_TO-ops@example.test}'
+            ALERT_EMAIL_FROM: '${ALERT_EMAIL_FROM-alertmanager@example.test}'
+            ALERT_WEBHOOK_URL: '${ALERT_WEBHOOK_URL:-}'
+            # The phone push. ntfy defaults to the local `ntfy` below, so the drill works with no
+            # `.env`; Telegram and Pushover have no local stand-in and stay off until set.
+            # docs/operate/prometheus.md#phone-push
+            ALERT_NTFY_URL: '${ALERT_NTFY_URL-http://ntfy/boilerplate-alerts}'
+            ALERT_NTFY_TOKEN: '${ALERT_NTFY_TOKEN:-}'
+            ALERT_TELEGRAM_BOT_TOKEN: '${ALERT_TELEGRAM_BOT_TOKEN:-}'
+            ALERT_TELEGRAM_CHAT_ID: '${ALERT_TELEGRAM_CHAT_ID:-}'
+            ALERT_PUSHOVER_USER_KEY: '${ALERT_PUSHOVER_USER_KEY:-}'
+            ALERT_PUSHOVER_TOKEN: '${ALERT_PUSHOVER_TOKEN:-}'
+            # Default: the local `gatus` below, so the heartbeat drill works without any .env.
+            ALERT_HEARTBEAT_URL: '${ALERT_HEARTBEAT_URL-http://gatus:8080/api/v1/endpoints/dev_alertmanager-heartbeat/external?success=true}'
+            ALERT_HEARTBEAT_TOKEN: '${ALERT_HEARTBEAT_TOKEN-dev-heartbeat-token}'
+            # The sink is mailpit, never the app's real SMTP server: a drill must not send real mail.
+            NODE_SMTP_HOST: 'mailpit'
+            NODE_SMTP_PORT: '1025'
+            ALERT_SMTP_REQUIRE_TLS: 'false'
+        volumes:
+            - ./docker/observability/alertmanager-render.sh:/etc/alertmanager/render.sh:ro,Z
+            - ./docker/observability/alertmanager.config.template.yaml:/etc/alertmanager/template.yml:ro,Z
+        ports:
+            - '127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093'
+
+    # ntfy: a local push server, the stand-in for the operator's own, so the whole critical-alert
+    # path can be proven without a phone: `curl http://localhost:3073/boilerplate-alerts/json?poll=1`.
+    # Development only: production gets a recipe, not a service (docs/operate/prometheus.md#phone-push).
+    # https://docs.ntfy.sh/config/
+    ntfy:
+        logging: *container-logging
+        profiles: ['observability']
+        image: docker.io/binwiederhier/ntfy:v2.38.1@sha256:038da2be5e668fee6d36a62884eea48975e1b71c29a56964e5298c1b9165a573
+        restart: unless-stopped
+        command: ['serve']
+        environment:
+            # Messages kept in a file, so a restart does not lose what a phone has not fetched.
+            NTFY_CACHE_FILE: '/var/cache/ntfy/cache.db'
+            NTFY_BASE_URL: 'http://localhost:${NTFY_PORT:-3073}'
+        healthcheck:
+            # The documented probe: /v1/health answers {"healthy":true}.
+            test:
+                [
+                    'CMD-SHELL',
+                    'wget -q --tries=1 http://localhost:80/v1/health -O - | grep -Eo ''"healthy"\s*:\s*true'' || exit 1'
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+        volumes:
+            - ntfy_volume:/var/cache/ntfy
+        ports:
+            # Loopback only: whoever can read a topic can read the alerts.
+            - '127.0.0.1:${NTFY_PORT:-3073}:80'
+
+    # Gatus: stands in for the off-host heartbeat service. Alertmanager pings it every minute; when
+    # the pings stop (stop `alertmanager` to drill it) it mails mailpit (`integrations` profile).
+    # In production it runs on another machine: docs/operate/gatus.md.
+    # https://github.com/TwiN/gatus#external-endpoints
+    gatus:
+        logging: *container-logging
+        profiles: ['observability']
+        image: docker.io/twinproduction/gatus:v5.38.0@sha256:085ed63da963728965d00a3c78aa6167e3bf135218485b893201758e079e8415
+        restart: unless-stopped
+        volumes:
+            - ./docker/observability/gatus.dev.config.yaml:/config/config.yaml:ro,Z
+        ports:
+            - '127.0.0.1:${GATUS_PORT:-3071}:8080'
+
+    # Loki: stores log lines shipped by Alloy. Query it with your own Grafana or `logcli`.
+    loki:
+        logging: *container-logging
+        profiles: ['observability']
+        restart: unless-stopped
+        command: ['-config.file=/etc/loki/loki-config.yaml']
+        volumes:
+            - ./docker/observability/loki.config.yaml:/etc/loki/loki-config.yaml:Z
+            - loki_volume:/var/loki
+        ports:
+            - '127.0.0.1:${LOKI_PORT:-3100}:3100'
+
+    # Alloy: tails the container log files and ships them to Loki. The same file the production
+    # stack runs, so dev and prod share one log pipeline.
+    alloy:
+        logging: *container-logging
+        profiles: ['observability']
+        restart: unless-stopped
+        # Root, because the engine's log files are root-owned (rootless podman maps it to your user).
+        user: root
+        command:
+            - 'run'
+            - '--server.http.listen-addr=0.0.0.0:12345'
+            - '--storage.path=/tmp/alloy'
+            # A directory: every `.alloy` file in it is one configuration.
+            # https://grafana.com/docs/alloy/latest/reference/cli/run/
+            - '/etc/alloy/conf.d'
+        volumes:
+            - ./docker/observability/alloy.logs.config.alloy:/etc/alloy/conf.d/logs.alloy:Z
+            # The only part of this stack that differs between docker and podman: where the host
+            # keeps container logs. Mounted at one fixed path whichever engine runs, which is why
+            # the log config can hardcode its globs. Docker's path is the default.
+            - ${CONTAINER_LOGS_PATH:-/var/lib/docker/containers}:/var/log/host-containers:ro
+        ports:
+            - '127.0.0.1:${ALLOY_UI_PORT:-12345}:12345' # Alloy UI — inspect the ingest pipeline while debugging
+        depends_on:
+            - loki
+
     # Umami: self-hosted product analytics (pageviews + custom events) — replaces PostHog cloud.
     # The frontend loads its tracking script from this origin; events land in umami-db.
     umami:
@@ -610,6 +761,9 @@ volumes:
     media_volume:
     rabbitmq_volume:
     umami_db_volume:
+    prometheus_volume:
+    loki_volume:
+    ntfy_volume:
 
 # Commands:
 # podman ps: list running containers (-a for all)
