@@ -135,7 +135,7 @@ straight from `.env-example`.
 Presence is not a shape rule because an unset secret is a correct state on a developer machine.
 `isRelaxedEnvironment()` (development or test, nothing else) decides who is a developer.
 
-Cross-field rules (`NODE_TOKEN_REUSE_WINDOW_MS` must exceed `NODE_TOKEN_ROTATION_GRACE_MS`; an SMTP
+Cross-field rules (an SMTP
 host needs its credentials) are a slice's `check`, and run at boot with the parsed values.
 
 A check that needs ANOTHER slice's variable reads it through that slice's `readIn(environment)`

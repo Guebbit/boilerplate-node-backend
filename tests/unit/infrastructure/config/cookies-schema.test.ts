@@ -7,7 +7,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { REPO_ROOT } from '@tests/paths';
-import { cookiesSchema } from '../../../../src/infrastructure/config/shared-rules/cookies';
+import {
+    cookiesFragmentSchema,
+    cookiesSchema
+} from '../../../../src/infrastructure/config/shared-rules/cookies';
 
 /** One valid row, to break one field at a time. */
 const row = {
@@ -63,5 +66,20 @@ describe('the cookies schema', () => {
         ['the same name twice', documentOf({ one: row, two: row })]
     ])('refuses %s', (_title, document) => {
         expect(cookiesSchema.safeParse(document).success).toBe(false);
+    });
+});
+
+describe('the cookies fragment schema', () => {
+    it("accepts a module's rows, even without the whole inventory's rules", () => {
+        expect(cookiesFragmentSchema.safeParse(documentOf({ thing: row })).success).toBe(true);
+        expect(cookiesFragmentSchema.safeParse(documentOf({})).success).toBe(true);
+    });
+
+    it.each([
+        ['an id that is not camelCase', documentOf({ 'Not-Camel': row })],
+        ['an unknown field', documentOf({ thing: { ...row, httpOnly: true } })],
+        ['a key beside cookies', { cookies: { thing: row }, extra: 1 }]
+    ])('refuses %s', (_title, document) => {
+        expect(cookiesFragmentSchema.safeParse(document).success).toBe(false);
     });
 });

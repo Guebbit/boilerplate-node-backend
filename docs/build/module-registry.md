@@ -45,7 +45,7 @@ Three order lists remain, and they are a PREFERENCE, not a registry:
 | `PREFERRED_ORDER`    | `scripts/contracts/authorization-bundle.ts` | order only — where its rules and sets sit in the authorization bundle |
 
 MEMBERSHIP is discovered from disk: a module folder either ships an `openapi.yaml` /
-`asyncapi.yaml` / `authorization.yaml` / `authorization-roles.yaml` / `personas.yaml` / `alerts.yaml` / `frontend-links.yaml` or it doesn't. The last four merge in
+`asyncapi.yaml` / `authorization.yaml` / `authorization-roles.yaml` / `personas.yaml` / `alerts.yaml` / `frontend-links.yaml` / `cookies.yaml` or it doesn't. The last five merge in
 alphabetical order, with no list to keep. `scripts/contracts/section-order.ts` orders the other three: it puts
 the discovered ones in the listed order, drops a listed module whose folder is gone, and appends
 one the list has never heard of in alphabetical order. The root OpenAPI document is treated the

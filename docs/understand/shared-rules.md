@@ -68,6 +68,13 @@ writes to the twin.
 
 `*.generated.*` is written by `npm run regenerate`; edit its sources, never the file.
 
+A table several modules contribute to is assembled, not hand-merged: `shared/rules/cookies.yaml` is
+written from `shared/rules/cookies.root.yaml` (the session cookie, which the kernel reads, and the `isAuth` hint the frontend shell reads) and the
+`cookies.yaml` each module ships for the cookies it sets. Each fragment is checked by
+`cookiesFragmentSchema`, the joined file by `cookiesSchema`, and a module taken out of the tree takes
+its rows with it. The frontend and the twin read the joined file only; the file's shape and path do
+not change. See `docs/build/contract-fragmentation.md`.
+
 ## 4 · How it loads
 
 ```mermaid

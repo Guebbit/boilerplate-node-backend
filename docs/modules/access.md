@@ -115,8 +115,38 @@ to grant and a signup has no role to assign.
 Revoking, demoting or deleting a tenant's last administrator is allowed, and leaves the tenant with
 none. A refusal would only guard against an operator who knows what they are doing, and the repair
 is one database write: give somebody an administrator membership again, with the command under
-[The first admin](../operate/first-deploy.md#the-first-admin).
+[The first administrator](#the-first-administrator).
 :::
+
+## The first administrator {#the-first-administrator}
+
+The shared [After the first deploy](../operate/first-deploy-after-launch.md#the-first-admin) page says this module owns the steps.
+
+`setup` gives the database its tenant and its preset roles, but nobody starts with a role above
+`customer` — the first signup racing to become admin is a known vulnerability pattern, so nothing
+does that automatically. Sign up through the app once, then the technician gives that account its
+role by writing the membership into the database by hand. There is no command for it, the first
+owner included, and the same hand-written fix is the way back if every admin is ever locked out.
+
+The write, from the stack's own `database` container (the id is the account's `_id`, shown by
+`db.users.findOne({ email: "<their email>" })`; the tenant id is the deployment's fixed one):
+
+```bash
+docker compose --env-file "clients/<name>/.env" -f compose.yaml -f compose.production.yaml \
+  exec database mongosh --tls --tlsCAFile /keyfile-dir/mongo-ca.crt \
+  -u "$MONGO_ROOT_USER" -p --authenticationDatabase admin "<MONGO_DB>" --eval '
+    db.memberships.updateOne(
+      { userId: "<the account id>", tenantId: "65dd20000000000000000001", scope: "tenant" },
+      { $set: { role: "admin" }, $currentDate: { updatedAt: true, createdAt: true } },
+      { upsert: true }
+    )
+  '
+```
+
+One membership per person per place, so the same command also _changes_ a role. An administrator
+that was switched off, or erased, comes back with `db.users.updateOne({ _id: ObjectId("<id>") },
+{ $set: { active: true }, $unset: { deletedAt: "" } })`. The app has no way to do either on an
+administrator's behalf: only a role manager changes one, and the app has no role manager above an administrator ([Authorization](../understand/authorization.md#protecting-people)).
 
 ## When the account is erased
 

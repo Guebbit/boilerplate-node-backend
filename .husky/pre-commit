@@ -43,7 +43,7 @@ npx lint-staged
 # papering over it. Costs about thirty seconds.
 #
 # What stays committed and is therefore checked: `shared/rules/schemas/*.json`,
-# `shared/authorization-keys.generated.yaml`, `shared/rules/authorization-roles.yaml`, `shared/rules/frontend-links.yaml`,
+# `shared/authorization-keys.generated.yaml`, `shared/rules/authorization-roles.yaml`, `shared/rules/frontend-links.yaml`, `shared/rules/cookies.yaml`,
 # `shared/scenarios/personas.yaml`, `docker/observability/prometheus.alert-rules.yaml` and its `.test.yaml`, `docker/crontab`
 # and the tables inside `docs/`. Everything else `regenerate` writes (`openapi.yaml`, both asyncapi
 # bundles, `api.generated/`, every `*.generated.ts`) is gitignored: postinstall rebuilds it, and the gates

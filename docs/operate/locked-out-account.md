@@ -13,7 +13,7 @@ database**. It is a technician's page; there is no command to run for it
 
 ## Before you start
 
-- A shell on the database, as in [After the first deploy](./first-deploy-after-launch.md#the-first-admin).
+- A shell on the database, as in [After the first deploy](../modules/access.md#the-first-administrator).
 - The account's id: `db.users.findOne({ email: "<their email>" })._id`.
 
 ## The order

@@ -44,13 +44,8 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
 2. **Restore the database**, then the files: the images back into the bucket (see
    [step 2 below](#uploaded-images)). The keys come first: the ring must still hold every key the
    backup's rows were written under (the old entries of a rotation included), or step 4e finds them unreadable.
-3. **Put the newest erasure ledger back.** The restored copy only knows erasures from before the snapshot.
-    - **The live database still answers:** copy its `erasureledgers` collection over the restored one
-      (`mongodump --collection erasureledgers`, then `mongorestore --nsInclude="<db>.erasureledgers" --drop`).
-    - **The host is gone:** restore the **newest** snapshot's `erasureledgers` the same way
-      (`--nsInclude` cannot be combined with `--oplogReplay`, so this is its own `mongorestore` run after the
-      full restore of step 2).
-4. **Re-apply the erasures, before anything starts:**
+3. **Re-apply erasures, if your modules keep an erasure ledger.** A stack with no ledger has nothing to re-apply; one whose modules erase personal data does this step here, before anything starts (see [Erasures after a restore](#erasures-after-a-restore)).
+4. **Before anything starts**, steps 4b to 4e run with the stack still stopped.
 
     ```sh
     docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
@@ -152,69 +147,11 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
     `db.users.updateOne({ _id: ObjectId("<id>") }, { $unset: { phone: "" } })`. A lost TOTP secret is
     a person locked out of their second factor: [the procedure](./locked-out-account.md).
 
-5. **Start the stack** and look: log in, fetch an image. Mail, the purge job
-   and webhooks only ever see the already-erased state.
+5. **Start the stack** and look: send an authenticated request, fetch an image.
 
 #### Erasures after a restore
 
-A backup kept for six months holds accounts erased since. GDPR's accepted standard (the ICO's guidance) lets a
-backup keep them until it ages out, **if** they stay "beyond use". The duty to **re-apply every erasure after a
-restore, before use** is the EDPB's: its 2025 coordinated enforcement report (p. 20) asks controllers to keep track
-of erasure requests and comply with them on restored systems. SDM Baustein 60 (M60.S10) says the same. This repo's
-promise is exactly that: [Data retention](../understand/data-retention.md#backups-and-erasure).
-
-```mermaid
-flowchart TD
-    Silence["0. silence ApiDown, WorkerDown"] --> Stop["1. stop app, worker, worker-heavy, cron, backup"]
-    Stop --> Restore["2. restore database and files"]
-    Restore --> Ledger["3. put the newest ledger back<br/><i>live DB, or newest snapshot</i>"]
-    Ledger --> Reapply["4. ops:reapply-erasures --since<br/><i>accounts, then their held jobs</i>"]
-    Reapply -->|failed greater than 0| Reapply
-    Reapply --> Queues["4b. empty worker.* queues<br/><i>and the mail .dead queues</i>"]
-    Queues --> Logout["4c. delete sessions and tokens,<br/>staff re-revoke from the list"]
-    Logout --> Cache["4d. clear the response cache"]
-    Cache --> Start["5. start the stack"]
-```
-
-The list is the **erasure ledger** (`erasureledgers`): `{ userId, at, kind }`, written inside the erasure's own
-transaction (an owner's schedule and cancel too; a staff cancel reaches it a moment later, through the outbox), kept `NODE_ERASURE_LEDGER_RETENTION_DAYS` (220 by default, above the oldest backup with the default
-keep knobs; raise it with them). Raise `BACKUP_KEEP_MONTHLY` and the ledger must outlive it, or a restore of the
-oldest snapshot brings back an account the ledger has forgotten.
-
-**Deletion locks follow the ledger too.** Besides `erased`, the ledger records `scheduled` (with the
-`purgeAt` the owner was promised, stored and never recomputed) and `canceled`. For each account the command
-applies the latest event since `--since`: `erased` always wins; otherwise a later `scheduled` locks the account
-at the stored date (and ends its sessions), a later `canceled` clears the lock even if `purgeAt` has passed,
-and cancel-then-ask-again stays scheduled. The log prints the counts and then the ids of every account in each outcome (`erased`, `alreadyGone`, `rescheduled`, `unscheduled`, `unchanged`, `failed`): the restored audit log lost the rows written after the snapshot, so these ids are the record.
-No manual check is needed before starting the stack.
-
-**Only if the ledger is lost** (the host, and the newest snapshot's copy): fall back to the audit events, which
-are shorter-lived (`auditlogs` keeps 180 days, `NODE_AUDIT_RETENTION_DAYS`; Loki 7 by default).
-
-- **The database still answers:**
-
-    ```js
-    db.auditlogs.find(
-        {
-            action: {
-                $in: ['admin.user.erased', 'system.user.erased', 'auth.account_delete.completed']
-            },
-            outcome: 'success',
-            timestamp: { $gt: ISODate('<the snapshot time>') }
-        },
-        { action: 1, targetId: 1, actorUserId: 1, timestamp: 1 }
-    );
-    ```
-
-    The erased user is `targetId` for the admin and system events, `actorUserId` for a self-deletion.
-
-- **The database is gone:** the same events were logged as Winston lines in Loki
-  (`{service="api"} |= "user.erased"`), if the logs survived off the host.
-
-Then erase each listed user again (admin `DELETE /users/{id}?hardDelete=true`) **before step 5**. If no source
-survives, write it in the incident log, as the
-[Art. 33 runbook](../understand/data-protection.md#breach-runbook-art-33-—-72-hours) already asks: the erasures that
-could not be re-applied, and why.
+A backup kept for six months holds whatever was erased since. The duty to **re-apply every erasure after a restore, before use** is the EDPB's: its 2025 coordinated enforcement report (p. 20) asks controllers to keep track of erasure requests and comply with them on restored systems. A stack whose modules keep no erasure ledger has nothing to re-apply; a module that erases personal data brings its ledger, its re-application script and the step above. The promise is stated at [Data retention](../understand/data-retention.md#backups-and-erasure).
 
 ### 2 · Uploaded images {#uploaded-images}
 

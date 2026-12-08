@@ -45,7 +45,7 @@ flowchart LR
 
 A deploy is **good** only when all of these hold:
 
-- `setup` (indexes and the tenant's row) exited 0;
+- `setup` (indexes and the media bucket) exited 0;
 - `app`, `worker`, `worker-heavy` and `cron` are running, have not restarted, and report `healthy`, and so is `backup` when the
   `backup` profile is on (a stack whose backups cannot start is not good);
 - `/readyz` answers from inside `app` (it checks Mongo, not just the process).
@@ -82,15 +82,15 @@ only when you run compose yourself.
 ## With a registry
 
 `publish-image` in `.github/workflows/ci.yml` builds the `runtime` stage of `docker/Dockerfile` once per push to
-`main` of a repository that publishes (`vars.PUBLISH_IMAGE` is `true`: core and the shop, not the empty tier) and pushes it, so a deploy runs the exact bytes CI proved. It is **off** until a registry
+`main` of a repository that publishes (`vars.PUBLISH_IMAGE` is `true`) and pushes it, so a deploy runs the exact bytes CI proved. It is **off** until a registry
 exists: with `IMAGE_REGISTRY` unset the job is skipped, and a run shows it as skipped.
 
-| Input (repository settings)    | Meaning                                                                         |
-| ------------------------------ | ------------------------------------------------------------------------------- |
-| `vars.PUBLISH_IMAGE`           | `true` on a repository that publishes (core, the shop); unset on the empty tier |
-| `vars.IMAGE_REGISTRY`          | host and namespace, e.g. `registry.example/team`; any OCI registry              |
-| `vars.IMAGE_REGISTRY_USER`     | the login name                                                                  |
-| `secrets.IMAGE_REGISTRY_TOKEN` | the login token or password                                                     |
+| Input (repository settings)    | Meaning                                                            |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `vars.PUBLISH_IMAGE`           | `true` on a repository that publishes; unset otherwise             |
+| `vars.IMAGE_REGISTRY`          | host and namespace, e.g. `registry.example/team`; any OCI registry |
+| `vars.IMAGE_REGISTRY_USER`     | the login name                                                     |
+| `secrets.IMAGE_REGISTRY_TOKEN` | the login token or password                                        |
 
 Chromium (the `browser` module's PDF rendering) is baked in when the `browser` module is in the repository: there is no setting for it.
 

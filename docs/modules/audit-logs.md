@@ -7,6 +7,8 @@ audience: [developer]
 
 Owns the audit trail; the read endpoint is its own, the platform operator's view lives in observability.
 
+An auditable action writes one JSON line on `auditLogger` and, for most, a row in Mongo; the line goes to stdout and on to [Loki](../operate/loki.md) like every other log.
+
 ::: tip At a glance
 **Owns** — the queryable audit trail, kept for `NODE_AUDIT_RETENTION_DAYS` (180 by default), which its TTL index enforces.
 **Depends on** — [`access`](./access.md), only for the refusal reasons its read side lists. Nothing, for the write side: nothing imports this module, it installs a sink instead.

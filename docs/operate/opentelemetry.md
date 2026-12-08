@@ -36,7 +36,7 @@ All of this is wired in `src/infrastructure/runtime/otel-sdk.ts`. `startTracing(
 
 `OTEL_EXPORTER_OTLP_HEADERS` is read by the exporter from the environment itself, so a token set there shows in `docker inspect`. When the collector needs a token, use `NODE_OTEL_EXPORTER_OTLP_HEADERS_FILE` instead ([secrets as files](configuration.md#secrets-as-files)): the app reads the file and hands the headers to the exporter as an option, so the process environment never holds them. Keep both empty if the collector is reached over the compose network.
 
-Local docker-compose leaves `OTEL_EXPORTER_OTLP_ENDPOINT` empty (no export), because the `observability` profile is opt-in. Set it to `http://otel-collector:4318` in `.env` when you start that profile.
+Local docker-compose leaves `OTEL_EXPORTER_OTLP_ENDPOINT` empty (no export), because the collector is opt-in. Where a tier ships one, its profile runs it at `http://otel-collector:4318`; otherwise set the variable to your collector's endpoint, e.g. `http://localhost:4318`, in `.env`.
 
 ## Trace flow (with OTel Collector)
 
