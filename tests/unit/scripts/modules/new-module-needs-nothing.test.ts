@@ -1,6 +1,6 @@
 // citation-fixture: the docs/… strings in this file are checker inputs, not citations
 /**
- * The genericity claim, asserted: a module folder plus its line in `src/modules.ts` is everything
+ * The genericity claim, asserted: a module folder is everything
  * a new module needs. A throwaway `widgets` module is written into a scratch tree, and every
  * table a new module would otherwise need a hand edit in is asked whether it includes it.
  *

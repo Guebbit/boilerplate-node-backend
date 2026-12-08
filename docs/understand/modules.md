@@ -5,8 +5,8 @@ audience: [developer, architect]
 
 # Modules
 
-A domain lives in exactly one folder. Adding one is a folder plus its registration in `src/modules.ts`, and at most three hand-kept lists
-([the central edits](../build/module-scaffolder.md#the-central-edits)); removing one is `rm -rf` plus deleting that registration. Everything on this page exists to make those
+A domain lives in exactly one folder. Adding one is a folder plus `npm run regenerate`, and at most one hand-kept list
+([the central edits](../build/module-scaffolder.md#the-central-edits)); removing one is `rm -rf` plus the same. Everything on this page exists to make those
 two sentences true; [Adding & removing a module](../build/module-lifecycle.md) walks the steps.
 
 > New to the words **domain** and **barrel**? They are defined with a picture each in
@@ -76,7 +76,7 @@ flowchart TD
 
 | File                                                 | Required?                                                                          | What it is                                                                                                                                                                                                                                                                           |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `module.ts`                                          | **yes**                                                                            | the manifest — the only file `src/modules.ts` imports                                                                                                                                                                                                                                |
+| `module.ts`                                          | **yes**                                                                            | the manifest — the only file the generated registry imports                                                                                                                                                                                                                          |
 | `index.ts`                                           | **yes**                                                                            | the public barrel                                                                                                                                                                                                                                                                    |
 | `routes.ts` + `controllers/`                         | only if the domain serves HTTP                                                     | only `access` has neither                                                                                                                                                                                                                                                            |
 | `service.ts` · `repository.ts` · `model.ts`          | only if it owns data                                                               | `observability` owns none — it serves URLs over other domains' data                                                                                                                                                                                                                  |
@@ -193,15 +193,15 @@ Full detail: [Boot order](./modules-graph.md).
 
 ## Adding and removing a domain
 
-Adding one is a folder plus its registration in `src/modules.ts`, and at most three hand-kept
-lists ([the central edits](../build/module-scaffolder.md#the-central-edits)); removing one is `rm -rf` plus
-deleting that registration. The full procedure — the conditional registries, the bundling, the two-repo step — is
+Adding one is a folder plus `npm run regenerate`, and at most one hand-kept
+list ([the central edits](../build/module-scaffolder.md#the-central-edits)); removing one is `rm -rf` plus
+the same. The full procedure — the conditional registries, the bundling, the two-repo step — is
 [Adding & removing a module](../build/module-lifecycle.md). What belongs on this page is why it works and
 what it measured.
 
 **It works because nothing central enumerates domains.** Route mounting, the seeder, the i18n boot,
 the audit vocabulary and the metrics registry all walk the registry rather than naming its entries,
-so none of them is on either checklist. `src/modules.ts` is the registry that names a domain, and
+so none of them is on either checklist. `src/modules.generated.ts` is the registry that names a domain (generated from the folders), and
 `scripts/scaffold/central-edits.ts` lists the files a new module still edits by hand. The three contract order lists name domains too, but only as a preferred position — membership is read
 off disk (`scripts/contracts/section-order.ts`), so they are not a census and never need an edit.
 

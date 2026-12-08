@@ -1126,6 +1126,7 @@ export default defineConfig(
                 { pattern: 'src/worker.ts', category: 'process-entry' },
                 { pattern: 'src/serve.ts', category: 'server-entry' },
                 { pattern: 'src/modules.ts', category: 'registry' },
+                { pattern: 'src/modules.generated.ts', category: 'registry' },
                 { pattern: 'src/globals.d.ts', category: 'ambient' },
                 { pattern: 'src/modules/*/tests/**/*.ts', category: 'spec' }
             ]

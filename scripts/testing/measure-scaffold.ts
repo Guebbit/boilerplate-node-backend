@@ -68,7 +68,7 @@ const CHECKS: readonly Check[] = [
     {
         label: 'lint (module, scripts, tests)',
         command: 'npx',
-        args: ['eslint', '--max-warnings', '0', ...FOLDERS, 'src/modules.ts', 'tests/cross-cutting']
+        args: ['eslint', '--max-warnings', '0', ...FOLDERS, 'tests/cross-cutting']
     },
     {
         label: 'prettier',
@@ -78,8 +78,7 @@ const CHECKS: readonly Check[] = [
             '--check',
             ...FOLDERS,
             `docs/modules/${PROBE}.md`,
-            `docs/modules/${QUIET}.md`,
-            'src/modules.ts'
+            `docs/modules/${QUIET}.md`
         ]
     },
     { label: "the modules' own tests", command: 'npx', args: ['jest', ...FOLDERS] },

@@ -8,7 +8,7 @@
 export interface ModuleNames {
     /** Folder and URL segment: `field-notes`. */
     kebab: string;
-    /** The default-import identifier in `src/modules.ts`: `fieldNotes`. */
+    /** The default-import identifier in `src/modules.generated.ts`: `fieldNotes`. */
     identifier: string;
     /** One record's type name: `FieldNote`. */
     entity: string;

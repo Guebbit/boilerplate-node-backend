@@ -39,8 +39,8 @@ Its `openapi.yaml` holds every operation under `/notes`:
 At which point the goal test the whole module architecture exists to satisfy finally includes the
 contract:
 
-> Deleting a domain is `rm -rf` of one folder plus removing one line from `src/modules.ts`. The
-> bundler's input is what is on disk, so it needs no edit.
+> Deleting a domain is `rm -rf` of one folder plus `npm run regenerate`, which rewrites the module
+> registry. The bundler's input is what is on disk, so it needs no edit.
 
 ## Current state
 
@@ -157,7 +157,7 @@ schemas they explain.
 
 What does not change:
 
-- the module registry, the `basePath` per module, and the one-line enable/disable in `src/modules.ts`
+- the module registry (generated from the folders), the `basePath` per module
 - `npm run lint:openapi`, `npm run gen:api`, and the spec-identity check
 - the frontend holding a byte-identical copy
 
