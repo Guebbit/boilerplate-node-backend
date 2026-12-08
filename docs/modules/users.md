@@ -215,6 +215,8 @@ state change with its own 409, not an overwrite, so two callers naming different
 and the last write wins. It still moves the row's `editRevision`, so an edit holding an older tag is
 refused.
 
+A user edited only through its `role` changes the membership, not the user document, so the write calls `markModified('updatedAt')`: two admins on one tag cannot both change the role.
+
 ## Actions
 
 `User.actions` (required, on every `/users` read and write, list rows included) is one boolean per
@@ -273,8 +275,6 @@ Full detail: [Sibling doors and erasure](./users-siblings-and-erasure.md#the-doo
 and `actions`. No phone, website or pending address: those are `GET /users/{id}`, the audited read. See
 [a list row is a list item](../reference/responses.md#a-list-row-is-a-list-item).
 
-A user's hard delete is deliberately not an event. Each module declares a `personalData.erase` hook and `users` runs them all inside one transaction, so a failing eraser aborts the whole erasure instead of being logged and skipped. The inactivity job's `personalData.minimise` hooks are the same shape without the transaction: each is idempotent, and the account is stamped minimised only once every hook succeeded, so a failure is retried next night. See [Modules graph](../understand/modules-graph.md).
-
 ## Soft delete vs. erasure {#soft-delete-vs-erasure}
 
 `DELETE /users/:id` soft-deletes by default — `deletedAt` is stamped, the account's sessions are
@@ -285,6 +285,8 @@ signs in again. `?hardDelete=true` is the one that runs every module's `personal
 actually removes the row.
 
 Full detail: [Sibling doors and erasure](./users-siblings-and-erasure.md#soft-delete-vs-erasure).
+
+A user's hard delete is deliberately not an event. Each module declares a `personalData.erase` hook and `users` runs them all inside one transaction, so a failing eraser aborts the whole erasure instead of being logged and skipped. The inactivity job's `personalData.minimise` hooks are the same shape without the transaction: each is idempotent, and the account is stamped minimised only once every hook succeeded, so a failure is retried next night. See [Modules graph](../understand/modules-graph.md).
 
 ## Webhook events
 

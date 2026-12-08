@@ -215,7 +215,7 @@ email change, both resends, and a data export can each be pointed at a stranger'
 
 ### On the wire and in an outage
 
-A login carries the global brake plus up to four credential budgets in `RateLimit-Policy` (the per-account one is skipped on a familiar device; the device one counts only a forged or stale device cookie): `"credentials-identity";q=10;w=900`, `"credentials-address";q=30;w=900`, `"credentials-block";q=100;w=900`. After a lockout this account's later windows double (up to 7200 s), so `t` and `Retry-After` can exceed `w`; `t` is the real wait. The doubling is in [authentication](defences/authentication.md). Login's challenge gate reads the same per-worker fallback when Redis is down, so it keeps working.
+A login carries the global brake plus up to four credential budgets in `RateLimit-Policy` (the per-account one is skipped on a familiar device; the device one counts only a forged or stale device cookie): `"credentials-identity";q=10;w=900`, `"credentials-address";q=30;w=900`, `"credentials-block";q=100;w=900`. After a lockout this account's later windows double (up to 7200 s), so `t` and `Retry-After` can exceed `w`; `t` is the real wait. The doubling is in [authentication](defences/authentication.md). Login's challenge gate reads the same per-worker fallback when Redis is down, so it keeps working. A refusal's budget is always listed in `RateLimit` with `r=0` and `t` equal to `Retry-After`, and named in `details.policy`, even a mailbox budget charged by hand that has no `RateLimit-Policy` item. Cooldowns and the 2FA lock send `Retry-After` only.
 
 ### Signing-key rotation
 

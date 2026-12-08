@@ -182,14 +182,42 @@ the export reads, answer it as the version of their `ETag`, so the tag of the ex
 the import. The cost is one retry: a write to app X refuses an open import into app Y once, and
 that is safe, where a per-app counter could not describe the all-apps list at all.
 
+The imports and the single-entry writes differ in what they fence:
+
+- **The imports take it.** `PUT` and `PATCH /locales/{locale}/apps/{app}/entries` send the tag of a
+  list read as `If-Match`; a language whose `revision` moved since is a 412 and nothing is written.
+  An import that would change nothing is checked too (RFC 9110 §13.1.1 evaluates the condition
+  before the method). The `PATCH` answers the new tag.
+- **The single-entry writes do not take it**, as the edit of one string is not an overwrite of a
+  list. They move the same counter, and the row and the bump are one transaction, so an import
+  cannot land between the two and pass a fence that has not moved yet.
+- **An import's check and its bump are inside its own transaction** too: the fence is a read of
+  the language row, so a bump that lands afterwards conflicts with the import's own and re-runs
+  the whole attempt against the new counter.
+- **Using a page's tag on the import URL is a house convention** (`if-match-edit-version`): the
+  tag came from a GET with a query, the import has none. The client strips the query when it files
+  a tag, and sends the all-apps list's tag explicitly on an import.
+
 ## Where its rules live
 
-`locales` is another, and it carries the constraint worth knowing before a split like it: its rules
+A module's rules do not always split into pure helpers. `locales` is the example of the constraint worth knowing before a split like it: its rules
 answer with a rejection, not a verdict, so they stay in `services/` and the pure ones have nowhere
 below it to go. `keys.ts` is where they live instead — the internal file, in
 `present.ts`'s role.
 
 Deleting the fallback language is refused with `LOCALE_LANGUAGE_IS_FALLBACK`, a 409: the lifecycle rule behind a delete, see [Write methods](../understand/write-methods.md).
+
+Inside `services/` the files are:
+
+| File              | What is in it                                                         |
+| ----------------- | --------------------------------------------------------------------- |
+| `keys.ts`         | the rules a key must pass to be stored and rendered (internal)        |
+| `capabilities.ts` | which languages the deployment offers, static tier and dynamic merged |
+| `languages.ts`    | registering, editing and removing a language                          |
+| `entries.ts`      | one language's rows: the editing page, the writes and the bulk import |
+| `messages.ts`     | the two reads that hand out stored copy                               |
+
+`PUT /locales/{locale}/apps/{app}/entries/{entryId}` has no `PATCH` twin: it writes one field, and a `PATCH` would say exactly what the `PUT` says. See [Write methods](../understand/write-methods.md).
 
 ## What is cached, and what clears it
 
