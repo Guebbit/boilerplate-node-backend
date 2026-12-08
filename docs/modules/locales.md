@@ -219,6 +219,15 @@ Inside `services/` the files are:
 
 `PUT /locales/{locale}/apps/{app}/entries/{entryId}` has no `PATCH` twin: it writes one field, and a `PATCH` would say exactly what the `PUT` says. See [Write methods](../understand/write-methods.md).
 
+## Why its rules stay in services
+
+A module may also carry module-owned declarations, each named for what it is: `audit.ts` (the actions it emits), `metrics.ts` (its Prometheus counters), `events.ts` (its
+domain events) and `locales/` (its copy, in every language it ships). None of these is enumerated
+anywhere central — `audit.ts` and `metrics.ts` register or augment themselves, `events.ts` holds the names of its events (their payloads are `asyncapi.domain-events.yaml`), while
+`locales` is declared in the manifest so the i18n boot can walk the registry without naming a
+domain. A module's slice of the demo records lives in `scenarios/<name>.ts` instead, deliberately
+outside this list — see [Data](../reference/data.md#the-demo-records).
+
 ## What is cached, and what clears it
 
 The five public reads are kept in Redis for an hour and are [language-neutral](../understand/redis-cache-keys.md#language-neutral-routes):
@@ -391,6 +400,17 @@ to"). There is no swap script. The product's title sort and search use the defau
 ## Its apps
 
 The apps a deployment serves are enumerated in `src/modules/locales/apps.ts` and published at `GET /locales/apps`. See [Tenancy](../understand/tenancy.md).
+
+## The manifest field it uses
+
+Every field is read by something: each router in `mounts` is mounted at its `basePath`, `locales` is handed to
+i18next, `subscribe` attaches the module's event handlers, `onRegistered` runs once every module is
+known — installing a kernel port, or resolving a cross-module lookup like `locales`'
+`translatables`. That is the bar for a field being here at all. The subdomain and the `dependsOn` graph live next to
+the manifest, in the module's own `module.yaml` — one plain file, read by `.dependency-cruiser.cjs`
+as the enforced allow-list behind `npm run check`, not by the app at runtime — see
+[Strategic DDD](../understand/strategic-ddd.md) §2 and §4. Demo data is not on the manifest either:
+`scenarios/<module>.ts` reads a module's repository and factories directly.
 
 ## Read next
 

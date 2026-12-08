@@ -392,6 +392,23 @@ See [Conditional writes](../understand/write-methods-conditional.md).
 
 `POST /account/signup` answers a refused address with the same `201` and the same `Location: /account` as an accepted one, and creates nothing: the antibot refusal must look like a success, or the answer would tell a bot which attempts were caught. It is a deliberate exception to the usual refusal rules in [Write methods](../understand/write-methods.md).
 
+## Where its jobs and its OAuth port live
+
+The `jobs/` row is the interesting one. Leaving a mechanism directory answered _which tier_ owns it —
+expiring a refresh token is `account`'s business, not the substrate's. Landing in `services/`
+answers _where in the module_, under the
+rule [Modules](../understand/modules.md#what-a-module-contains) states: a module root holds the manifest, the
+barrel, the contract files, the single-file layers and the self-registering slots, and everything
+else goes in a folder named for what it holds. A scheduled job is behaviour, so it sits with the
+rest of the module's behaviour.
+
+`account/oauth/providers/` is the one in the tree. It declares what an identity provider must do
+(a registry, errors, the state cookie) and selects on the provider's `NODE_OAUTH_<NAME>_CLIENT_ID` pair:
+`github.ts` and `google.ts` are both real; the `fake` used in dev and tests is a
+[test double](../build/test-doubles.md), outside `src/`. It is not
+`infrastructure` for the reason the table above gives: a substrate that knew what an
+OAuth handshake was would be holding a business rule.
+
 ## Rotating its keys {#rotating-its-keys}
 
 The shared [Key rotation](../operate/key-rotation.md) page has the mechanism and the database credentials; these are this module's keys.

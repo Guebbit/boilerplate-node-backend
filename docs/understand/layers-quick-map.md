@@ -42,6 +42,13 @@ See [Data](../reference/data.md) for what actually lives there.
 Inside a module, the layer files are `routes.ts`, `controllers/*`, `service.ts`, `repository.ts`,
 `model.ts`, plus `module.ts` (its manifest) and `index.ts` (its barrel).
 
+Enforced from both sides. `eslint-plugin-boundaries` (element type `'scenarios'`) gives it its own
+policies rather than folding it into `modules`, and `.dependency-cruiser.cjs`'s
+`src-cannot-reach-scenarios` rule is the reverse direction: no file under `src/` may import
+`scenarios/` at all, with no exception. The demo's control surface (`POST /__test/restore` and
+the rest) lives in `scenarios/support/demo.ts` and reaches the app the other way round:
+`scenarios/run-server.ts` passes it to `createApp` as an `extension`, so `src/` never imports it.
+
 ### When `service.ts` becomes `services/`
 
 A module's service starts as one file and stays one file for as long as reading it top to bottom is

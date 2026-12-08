@@ -162,6 +162,8 @@ db.outboxevents.find({ status: 'dead' });
 Fix the consumer, then set the row back with `status: 'pending', attempts: 0, nextAttemptAt: new Date()`.
 Reviving a dead row re-runs every listener of its event, so a consumer must be idempotent. There is deliberately no admin API: dead events are a defect to fix, not a queue to manage.
 
+Reviving a dead row re-runs every listener of its event.
+
 ## Operating it
 
 | Variable                     | Default | Meaning                                                                                                                                           |
