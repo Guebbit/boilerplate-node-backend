@@ -129,7 +129,7 @@ const OWN_CODE_SERVICES = ['app', 'worker', 'worker-heavy', 'cron', 'setup'] as 
 /**
  * The services that hold data or expose an unauthenticated UI: the bundled stores (`profiles:
  * [bundled]`, which a deployment may replace with managed instances but which are the crown
- * jewels while they are here) and the `monitoring` profile's four, whose Prometheus and
+ * jewels while they are here) and the `monitoring` and `logs` profiles' four, whose Prometheus and
  * Alertmanager web UIs have no login.
  *
  * Reachable on the compose network by design, and from nowhere else.
@@ -459,9 +459,9 @@ const environmentOf = (name: string): Record<string, string> => {
 };
 
 describe('the monitoring profile', () => {
-    const MONITORING = ['prometheus', 'alertmanager', 'loki', 'alloy'];
+    const MONITORING = ['prometheus', 'alertmanager', 'node-exporter'];
 
-    /** Off by default: a plain `up` must not start four more services. */
+    /** Off by default: a plain `up` must not start three more services. */
     it.each(MONITORING)('%s starts only under the monitoring profile', (name) => {
         expect(compose.services[name].profiles).toEqual(['monitoring']);
     });
@@ -469,6 +469,71 @@ describe('the monitoring profile', () => {
     it.each(MONITORING)('%s drops every capability and gains no privilege', (name) => {
         expect(compose.services[name].cap_drop).toEqual(['ALL']);
         expect(compose.services[name].security_opt).toContain('no-new-privileges:true');
+    });
+
+    /** Alertmanager's credentials arrive as files, never as values in its environment. */
+    it('hands Alertmanager its own secrets', () => {
+        expect(mountedSecrets().alertmanager).toEqual([
+            'smtp_password',
+            'alert_webhook_url',
+            'alert_heartbeat_token',
+            'alert_ntfy_url',
+            'alert_ntfy_token',
+            'alert_telegram_bot_token',
+            'alert_pushover_user_key',
+            'alert_pushover_token'
+        ]);
+    });
+
+    /** The host rules load on every tier, so the file that holds them is always mounted. */
+    it('mounts the host rules into Prometheus', () => {
+        expect(compose.services.prometheus.volumes).toContain(
+            './docker/observability/prometheus.infra-rules.yaml:/etc/prometheus/rules/infra.yml:ro'
+        );
+    });
+
+    /**
+     * The scrape glob is what lets a tier with the app add its jobs by mounting one file; a job
+     * named here that the host does not run would read as DOWN on every tier.
+     */
+    it('scrapes only the host, and reads any extra scrape file from scrape.d', () => {
+        const config = parse(
+            readFileSync(
+                path.join(
+                    REPO_ROOT,
+                    'docker',
+                    'observability',
+                    'prometheus.production.config.yaml'
+                ),
+                'utf8'
+            )
+        ) as { scrape_config_files?: string[]; scrape_configs?: { job_name: string }[] };
+
+        expect(config.scrape_config_files).toEqual(['/etc/prometheus/scrape.d/*.yml']);
+        expect((config.scrape_configs ?? []).map((job) => job.job_name)).toEqual([
+            'node',
+            'prometheus',
+            'alertmanager'
+        ]);
+    });
+});
+
+describe('the logs profile', () => {
+    const LOGS = ['loki', 'alloy'];
+
+    /** Off by default, and not started by `monitoring` alone. */
+    it.each(LOGS)('%s starts only under the logs profile', (name) => {
+        expect(compose.services[name].profiles).toEqual(['logs']);
+    });
+
+    it.each(LOGS)('%s drops every capability and gains no privilege', (name) => {
+        expect(compose.services[name].cap_drop).toEqual(['ALL']);
+        expect(compose.services[name].security_opt).toContain('no-new-privileges:true');
+    });
+
+    /** Loki's ruler posts to Alertmanager, so `logs` without `monitoring` is refused by compose. */
+    it('makes Loki wait for Alertmanager', () => {
+        expect(compose.services.loki.depends_on).toContain('alertmanager');
     });
 
     /**
@@ -484,30 +549,6 @@ describe('the monitoring profile', () => {
         );
     });
 
-    /** One credential, one rotation: Prometheus reads the file the app reads its own token from. */
-    it('hands the metrics token to Prometheus, and its own secrets to Alertmanager', () => {
-        const holders = Object.entries(mountedSecrets())
-            .filter(([name, secrets]) => MONITORING.includes(name) && secrets.length > 0)
-            .map(([name, secrets]) => [name, secrets]);
-
-        expect(holders).toEqual([
-            ['prometheus', ['metrics_token']],
-            [
-                'alertmanager',
-                [
-                    'smtp_password',
-                    'alert_webhook_url',
-                    'alert_heartbeat_token',
-                    'alert_ntfy_url',
-                    'alert_ntfy_token',
-                    'alert_telegram_bot_token',
-                    'alert_pushover_user_key',
-                    'alert_pushover_token'
-                ]
-            ]
-        ]);
-    });
-
     /**
      * Alloy runs as root over the engine's whole container directory and Loki stores what it ships.
      * A secret mounted into either would sit inside what the log shipper can read.
@@ -517,6 +558,23 @@ describe('the monitoring profile', () => {
 
         expect(alloy ?? []).toEqual([]);
         expect(loki ?? []).toEqual([]);
+    });
+});
+
+describe('the app layer of the monitoring profile', () => {
+    /** One credential, one rotation: Prometheus reads the file the app reads its own token from. */
+    it('hands the metrics token to Prometheus', () => {
+        expect(mountedSecrets().prometheus).toEqual(['metrics_token']);
+    });
+
+    /**
+     * The app's jobs live in their own file; if it is mounted anywhere but under scrape.d, the host
+     * config's glob matches nothing and Prometheus scrapes no app at all, with no error.
+     */
+    it('mounts the app scrape file where the host config reads it', () => {
+        expect(compose.services.prometheus.volumes).toContain(
+            './docker/observability/prometheus.app-scrape.production.yaml:/etc/prometheus/scrape.d/app.yml:ro'
+        );
     });
 });
 
@@ -550,7 +608,7 @@ describe('the faro profile: the browser-telemetry receiver, off by default', () 
     });
 
     it('waits for the Loki it writes to', () => {
-        expect(compose.services.loki.profiles).toEqual(['monitoring']);
+        expect(compose.services.loki.profiles).toEqual(['logs']);
         expect(faro.depends_on).toEqual(['loki']);
     });
 

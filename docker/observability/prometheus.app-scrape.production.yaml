@@ -1,0 +1,38 @@
+# The app's scrape jobs for the production `monitoring` profile, loaded through `scrape_config_files` (prometheus.production.config.yaml): the API and the queue worker behind the `metrics_token` secret.
+
+scrape_configs:
+    - job_name: api
+      metrics_path: /observability/metrics
+      # The scrape credential is the `metrics_token` compose secret, the same file the app reads
+      # its own `NODE_METRICS_TOKEN` from. Prometheus re-reads it on every scrape, so rotating the
+      # token needs no restart on this side.
+      authorization:
+          type: Bearer
+          credentials_file: /run/secrets/metrics_token
+      # A literal, as in the local file: Prometheus does no variable substitution. Keep it equal
+      # to NODE_PORT. The production service is named `app`.
+      static_configs:
+          - targets: ['app:3000']
+      relabel_configs:
+          # A stable instance label, so alerts and dashboards do not carry a container address.
+          - source_labels: [__address__]
+            target_label: instance
+            replacement: api
+
+    # The queue worker: the same scrape and token, its own port (`NODE_WORKER_PORT`, a literal here
+    # too). Two alert counters (`queue_jobs_dead_lettered_total`, `webhook_delivery_attempts_total`)
+    # move only in the worker, so without this job `QueueJobsParked` and
+    # `WebhookDeliveriesFailingEverywhere` would never fire.
+    - job_name: worker
+      metrics_path: /observability/metrics
+      authorization:
+          type: Bearer
+          credentials_file: /run/secrets/metrics_token
+      # Both worker roles under one job: `QueueJobsParked` and `WorkerDown` cover either.
+      static_configs:
+          - targets: ['worker:3010']
+            labels:
+                instance: worker
+          - targets: ['worker-heavy:3010']
+            labels:
+                instance: worker-heavy

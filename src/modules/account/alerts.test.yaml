@@ -1,0 +1,126 @@
+# Cases for `account/alerts.yaml`: joined into docker/observability/prometheus.alert-rules.test.yaml by
+# `npm run regenerate`. Cases only: `rule_files` and the interval are the root's.
+tests:
+    - interval: 1m
+      input_series:
+          - series: account_export_failed_total
+            values: 0 0 0 1 1 1 1 1
+      alert_rule_test:
+          - eval_time: 6m
+            alertname: AccountExportFailing
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: A personal-data export failed
+                      description: 'account_export_failed_total rose in the last 15 minutes: a data-subject request is unanswered, and the GDPR deadline is running.'
+    - interval: 1m
+      input_series:
+          - series: account_export_failed_total
+            values: 0x8
+      alert_rule_test:
+          - eval_time: 6m
+            alertname: AccountExportFailing
+            exp_alerts: []
+    - interval: 1m
+      input_series:
+          - series: auth_login_total{status="failure"}
+            values: 0+120x20
+      alert_rule_test:
+          - eval_time: 15m
+            alertname: LoginFailureRate
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: Failed logins above 1 per second
+                      description: "auth_login_total{status=\"failure\"} has averaged more than 1/s for 5 minutes \u2014 credential stuffing or a broken client."
+    - interval: 1m
+      input_series:
+          - series: auth_login_total{status="failure"}
+            values: 0+60x40
+          - series: auth_login_total{status="success"}
+            values: 0+6x40
+      alert_rule_test:
+          - eval_time: 30m
+            alertname: LoginFailureShare
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: More than half of login attempts are failing
+                      description: Over 50 % of logins failed for 10 minutes while traffic stayed above 3 per minute.
+    - interval: 1m
+      input_series:
+          - series: auth_two_factor_challenge_total{status="failure"}
+            values: 0+12x40
+      alert_rule_test:
+          - eval_time: 25m
+            alertname: TwoFactorChallengeFailures
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: Login-time 2FA challenges are failing
+                      description: auth_two_factor_challenge_total{status="failure"} averaged more than 0.1/s for 10 minutes.
+    - interval: 1m
+      input_series:
+          - series: auth_two_factor_disable_total{method="totp",status="failure"}
+            values: 0 0 1 1 1 1
+      alert_rule_test:
+          - eval_time: 5m
+            alertname: TwoFactorDisableFailures
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: Someone failed to disable two-factor authentication
+                      description: auth_two_factor_disable_total{status="failure"} increased in the last 15 minutes.
+    - interval: 1m
+      input_series:
+          - series: auth_two_factor_secret_unreadable_total
+            values: 0 0 1 1 1 1
+      alert_rule_test:
+          - eval_time: 5m
+            alertname: TwoFactorSecretUnreadable
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: An authenticator-app secret could not be decrypted
+                      description: 'auth_two_factor_secret_unreadable_total increased in the last 15 minutes: a TOTP key may be missing or swapped.'
+    - interval: 1m
+      input_series:
+          - series: auth_two_factor_secret_unreadable_total
+            values: 0 0 0 0 0 0
+      alert_rule_test:
+          - eval_time: 5m
+            alertname: TwoFactorSecretUnreadable
+            exp_alerts: []
+    - interval: 1m
+      input_series:
+          - series: auth_one_time_token_rejected_total{flow="password_reset"}
+            values: 0 0 30 30 30 30
+      alert_rule_test:
+          - eval_time: 5m
+            alertname: OneTimeTokenGuessing
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                      flow: password_reset
+                  exp_annotations:
+                      summary: Many one-time link tokens were refused on one flow
+                      description: auth_one_time_token_rejected_total for password_reset rose by more than 20 in 15 minutes.
+    - interval: 1m
+      input_series:
+          - series: auth_refresh_token_reuse_detected_total
+            values: 0 0 1 1 1 1
+      alert_rule_test:
+          - eval_time: 5m
+            alertname: RefreshTokenReuse
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: A refresh token was replayed after rotation
+                      description: "auth_refresh_token_reuse_detected_total increased \u2014 a session token leaked; the account was signed out everywhere."

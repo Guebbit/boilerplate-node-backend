@@ -1,5 +1,5 @@
 // Grafana Alloy — the production receiver for the browser's Grafana Faro SDK. OFF by default: it
-// runs only when the `faro` compose profile is on, next to `monitoring` (it writes to that Loki).
+// runs only when the `faro` compose profile is on, next to `logs` (it writes to that Loki).
 // Turn it on: docs/operate/first-deploy-monitoring.md#browser-telemetry
 //
 // Logs only: errors, console lines and web-vitals measurements become Loki lines. There is no
@@ -72,7 +72,7 @@ loki.process "redact" {
     forward_to = [loki.write.production.receiver]
 }
 
-// Loki of the `monitoring` profile.
+// Loki of the `logs` profile.
 loki.write "production" {
     endpoint {
         url = "http://loki:3100/loki/api/v1/push"

@@ -1,0 +1,16 @@
+# Cases for `observability/alerts.yaml`: joined into docker/observability/prometheus.alert-rules.test.yaml by
+# `npm run regenerate`. Cases only: `rule_files` and the interval are the root's.
+tests:
+    - interval: 1m
+      input_series:
+          - series: security_events_total{event="security.metrics_token.invalid"}
+            values: 0 0 1 1 1 1
+      alert_rule_test:
+          - eval_time: 5m
+            alertname: MetricsTokenGuessed
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: The metrics endpoint received a wrong bearer token
+                      description: security.metrics_token.invalid fired in the last 15 minutes. If it is your own scraper, its token is stale.

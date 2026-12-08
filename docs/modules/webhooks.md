@@ -307,6 +307,15 @@ npm run sync:frontend     # hands the same three to the paired frontend
 **A twin trusts the same CA** the way its runtime does: PHP's cURL reads `CURLOPT_CAINFO` or
 `SSL_CERT_FILE`, pointing at `webhook-sink-ca.pem`.
 
+## Alert rules {#alert-rules}
+
+This module's own rules are in its `alerts.yaml`, with their `promtool` cases in `alerts.test.yaml`; `npm run regenerate` joins them into the app rules ([Prometheus](../operate/prometheus.md#alert-rules)). Every threshold is a starting point: tune it to your traffic before trusting it. <!-- doc-paths:ignore -->
+
+| Alert                                | What it means                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------- |
+| `WebhookDeliveriesFailingEverywhere` | zero successful webhook deliveries in 30 min while attempts keep arriving |
+| `WebhookRetriesStalled`              | webhook deliveries stay overdue for 15 min straight                       |
+
 ## Read next
 
 - [Webhook delivery, switches and updates](./webhooks-delivery.md) — a deeper page of this module

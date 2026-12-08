@@ -215,6 +215,24 @@ The technician does this once, in Zammad, before setting `NODE_ZAMMAD_URL`.
 | `ZammadEraseStuck`       | An erase job has waited over an hour: the sweep is not running, Zammad is unreachable, or its task is not moving.                            |
 | Zammad's health check    | [Gatus](../operate/gatus.md) reads `/api/v1/monitoring/health_check`, which also reports a failing email channel (IMAP errors).              |
 
+Zammad's health check goes in the second machine's [Gatus](../operate/gatus.md#production-the-second-machine) config as one more endpoint beside the client's own:
+
+```yaml
+endpoints:
+    # The help desk: Zammad's own health check also goes red when its email channel (IMAP) is failing
+    # or its background jobs have stopped. The token is a monitoring token made in Zammad's admin
+    # (Settings > System > Monitoring), not the integration token.
+    - name: acme-helpdesk
+      group: clients
+      url: https://helpdesk.acme.example/api/v1/monitoring/health_check?token=A_MONITORING_TOKEN
+      interval: 5m
+      conditions:
+          - '[STATUS] == 200'
+          - '[BODY].healthy == true'
+      alerts:
+          - type: ntfy
+```
+
 The gauges are read from the database when Prometheus scrapes the app, not counted in the cron container, which nobody scrapes. The module is never part of `/readyz`: a help-desk outage must not take the shop down.
 
 ## Staff entry

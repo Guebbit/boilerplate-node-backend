@@ -206,6 +206,14 @@ permissions field is free text rather than a picker.
 **One person's keys share one retry memory.** An `Idempotency-Key` belongs to the account, so two programs whose keys one person minted must not
 send the same one: [Which id to send](../understand/idempotency.md#which-id).
 
+## Alert rules {#alert-rules}
+
+This module's own rules are in its `alerts.yaml`, with their `promtool` cases in `alerts.test.yaml`; `npm run regenerate` joins them into the app rules ([Prometheus](../operate/prometheus.md#alert-rules)). Every threshold is a starting point: tune it to your traffic before trusting it. <!-- doc-paths:ignore -->
+
+| Alert               | What it means                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `RevokedApiKeyUsed` | a revoked `sk_` key presented with its real secret (a suspended person's key never fires it) |
+
 ## Read next
 
 - [Security](../understand/security.md#machine-to-machine-credentials) — how a machine credential is checked

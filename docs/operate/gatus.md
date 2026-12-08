@@ -53,7 +53,7 @@ The `observability` profile starts Gatus beside Alertmanager (config:
 3. Within about 3 minutes Gatus mails mailpit (`http://localhost:8025`) that `alertmanager-heartbeat` is missing.
 4. `npm run compose -- start alertmanager`: the next ping resolves it, and Gatus mails the resolution.
 
-The other drill, stopping `api` and watching `ApiDown` arrive, is in
+The app's own drill, on a tier that scrapes the app, is in
 [Alert routing](./prometheus.md#the-local-drill).
 
 ## Production: the second machine
@@ -109,22 +109,10 @@ endpoints:
           - '[STATUS] == 200'
       alerts:
           - type: ntfy
-    # The help desk, when the `zammad` module is on: Zammad's own health check also goes red when its
-    # email channel (IMAP) is failing or its background jobs have stopped. The token is a monitoring
-    # token made in Zammad's admin (Settings > System > Monitoring), not the integration token.
-    - name: acme-helpdesk
+    # The real read path a visitor hits first, with no login.
+    - name: acme-config
       group: clients
-      url: https://helpdesk.acme.example/api/v1/monitoring/health_check?token=A_MONITORING_TOKEN
-      interval: 5m
-      conditions:
-          - '[STATUS] == 200'
-          - '[BODY].healthy == true'
-      alerts:
-          - type: ntfy
-    # The real read path a shopper hits first, with no login.
-    - name: acme-products
-      group: clients
-      url: https://app.acme.example/products?pageSize=1
+      url: https://app.acme.example/config
       interval: 5m
       conditions:
           - '[STATUS] == 200'
@@ -132,7 +120,7 @@ endpoints:
           - type: ntfy
 ```
 
-No login or cart check: that would need a shopper's password stored on the watcher, for a path
+No login check: that would need a user's password stored on the watcher, for a path
 the staging walk already covers.
 
 Run it:
@@ -174,7 +162,6 @@ alert. The second machine's weekly upkeep can have its own endpoint the same way
 ## Read next
 
 - [Prometheus](./prometheus.md#alert-routing): the routing and the knobs
-- [Grafana](./grafana.md)
 - [Docker & Podman](../build/docker-and-podman.md)
 - [Backups](./backups.md#the-heartbeat)
 

@@ -263,6 +263,15 @@ The same two numbers the gauges export reach the observability overview as `inve
 `inventory.unitsReserved`: this module declares them in its manifest, and the overview imports
 nothing of it. See [What other modules add to the overview](./observability.md#overview-figures).
 
+## Alert rules {#alert-rules}
+
+This module's own rules are in its `alerts.yaml`, with their `promtool` cases in `alerts.test.yaml`; `npm run regenerate` joins them into the app rules ([Prometheus](../operate/prometheus.md#alert-rules)). Every threshold is a starting point: tune it to your traffic before trusting it. <!-- doc-paths:ignore -->
+
+| Alert                      | What it means                                                                                                                                                               |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ReservationExpiryFailing` | `inventory_overdue_holds` (holds still open > 10 min past their deadline) stays above zero for 15 min; the sweep itself still succeeds, so `FrequentSweepStale` stays quiet |
+| `PaidOrderWithoutHold`     | a paid or shipping order has no stock hold to settle: [runbook](../modules/inventory-reservations.md#orphaned-hold)                                                         |
+
 ## Read next
 
 - [Reservations](./inventory-reservations.md) — the lifecycle and the sweep, in detail

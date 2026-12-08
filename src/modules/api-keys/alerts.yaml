@@ -1,0 +1,15 @@
+# The api-keys module's alerts: groups `npm run regenerate` joins into
+# docker/observability/prometheus.alert-rules.yaml. Rules only: the header and any other group are the root's.
+groups:
+    - name: api-keys.rules
+      rules:
+          # A retired secret is still in circulation, or a key leaked and was revoked too late.
+          # A rate above zero is the alert: the secret was CORRECT, so someone holds it.
+          - alert: RevokedApiKeyUsed
+            expr: sum(increase(security_events_total{event="security.api_key.revoked"}[15m])) > 0
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'A revoked API key was presented with its real secret'
+                description: 'security.api_key.revoked fired in the last 15 minutes — whoever holds the key was not told it was revoked.'

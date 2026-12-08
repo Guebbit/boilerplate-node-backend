@@ -1,0 +1,16 @@
+# Cases for `audit-logs/alerts.yaml`: joined into docker/observability/prometheus.alert-rules.test.yaml by
+# `npm run regenerate`. Cases only: `rule_files` and the interval are the root's.
+tests:
+    - interval: 1m
+      input_series:
+          - series: audit_sink_failures_total
+            values: 0 0 1 1 1 1
+      alert_rule_test:
+          - eval_time: 5m
+            alertname: AuditSinkFailing
+            exp_alerts:
+                - exp_labels:
+                      severity: critical
+                  exp_annotations:
+                      summary: Audit entries are not being persisted
+                      description: "audit_sink_failures_total increased in the last 5 minutes \u2014 GET /observability/audit is missing entries the log has."

@@ -50,11 +50,25 @@ another host): `init` (a one-shot that creates the repositories folder), `rest` 
 
 All of them run read-only, with every capability dropped, as uid 1000.
 
+### Monitoring and logs (production, opt-in)
+
+In `compose.production.yaml`, behind the `monitoring` and `logs` profiles
+(`COMPOSE_PROFILES=bundled,monitoring,logs`). `logs` needs `monitoring`: Loki's ruler posts to Alertmanager.
+None of them publishes a port, and all drop every capability.
+
+| Container       | Profile      | Role                                                                                                            | Read next                                                                                            |
+| --------------- | ------------ | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `prometheus`    | `monitoring` | Evaluates the host alert rules; the app's scrape and rules arrive on a tier that has them. 15-day retention     | [Prometheus](../operate/prometheus.md)                                                               |
+| `alertmanager`  | `monitoring` | Routes what Prometheus fires by the `ALERT_*` knobs; every `alert_*` credential arrives as a secret file        | [Alert routing](../operate/prometheus.md#alert-routing)                                              |
+| `node-exporter` | `monitoring` | The host's disk, and nothing else, for `DiskAlmostFull`                                                         | [Prometheus](../operate/prometheus.md#alerts-not-used)                                               |
+| `loki`          | `logs`       | Stores the container log lines Alloy ships                                                                      | [Loki](../operate/loki.md)                                                                           |
+| `alloy`         | `logs`       | Tails the engine's container log files and ships them to Loki; optionally forwards the audit lines off the host | [What the log shipper can read](../operate/first-deploy-monitoring.md#what-the-log-shipper-can-read) |
+
 ### Browser telemetry (production, opt-in)
 
-| Container    | Profile | Role                                                                                                                                | Read next                                                                    |
-| ------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `alloy-faro` | `faro`  | Alloy's Faro receiver for the frontend: logs only, to the `monitoring` profile's Loki. One port, on the loopback, behind your proxy | [Browser telemetry](../operate/first-deploy-monitoring.md#browser-telemetry) |
+| Container    | Profile | Role                                                                                                                          | Read next                                                                    |
+| ------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `alloy-faro` | `faro`  | Alloy's Faro receiver for the frontend: logs only, to the `logs` profile's Loki. One port, on the loopback, behind your proxy | [Browser telemetry](../operate/first-deploy-monitoring.md#browser-telemetry) |
 
 ### Observability stack
 

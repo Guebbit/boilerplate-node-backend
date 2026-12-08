@@ -6,7 +6,11 @@ audience: [operator]
 # Loki
 
 [Grafana Loki](https://grafana.com/oss/loki/) is the **log store** of this boilerplate.
-It receives container logs shipped by **Alloy** and makes them searchable in Grafana.
+It receives container logs shipped by **Alloy** and makes them searchable, in Grafana where the stack runs one.
+
+It runs in the `logs` compose profile in production, which needs `monitoring` (Loki's ruler posts to
+Alertmanager), and in the `observability` profile locally:
+[Monitoring and alerts](./first-deploy-monitoring.md#monitoring-and-alerts).
 
 ## How it is wired
 
@@ -14,7 +18,7 @@ It receives container logs shipped by **Alloy** and makes them searchable in Gra
 
 ```mermaid
 flowchart LR
-    C["All containers"] -->|stdout| J["Docker JSON log files"] --> A["Alloy"] --> L["Loki"] --> G["Grafana"]
+    C["All containers"] -->|stdout| J["Docker JSON log files"] --> A["Alloy"] --> L["Loki"] --> G["Grafana, where run"]
 ```
 
 - Alloy reads `/var/lib/docker/containers/*/*-json.log` on the host.
@@ -25,7 +29,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    C["All containers"] -->|stdout| J["Podman k8s-file log files<br/>(CRI format)"] --> A["Alloy (CRI stage)"] --> L["Loki"] --> G["Grafana"]
+    C["All containers"] -->|stdout| J["Podman k8s-file log files<br/>(CRI format)"] --> A["Alloy (CRI stage)"] --> L["Loki"] --> G["Grafana, where run"]
 ```
 
 - Alloy reads `$HOME/.local/share/containers/storage/overlay-containers/*/userdata/*.log` on the host.
@@ -34,9 +38,9 @@ flowchart LR
 - `CONTAINER_LOGS_PATH` in `.env` points Alloy at that path.
 - Run `npm run compose:rebuild` (or `compose:restart`) to use the Podman-ready stack.
 
-## Querying logs in Grafana
+## Querying logs
 
-Open **Grafana → Explore → Loki**:
+In Grafana (**Explore → Loki**), on a tier whose dev stack runs it, or in your own pointed at Loki:
 
 ```logql
 # All API logs
@@ -63,6 +67,8 @@ anywhere to say so.
 
 Because Winston logs include a `trace_id` field, you can:
 
+On a tier whose dev stack runs Grafana and Tempo:
+
 1. Find an error trace in Grafana → Tempo.
 2. Click the **Loki** link in the trace panel to jump to the exact log lines.
 3. Or vice-versa: find a `trace_id` in a log line and paste it into Tempo.
@@ -77,16 +83,14 @@ Config file: `docker/observability/loki.config.yaml`
 ## Works with
 
 - **[Winston](./winston.md)** — Winston writes structured JSON to stdout; Alloy tails those container log files and ships them here. Without Winston's `trace_id` field there would be no link between log lines and traces.
-- **[Tempo](./tempo.md)** — log lines carry `trace_id`; Grafana uses it to jump from a Loki log entry to the Tempo trace for that request, and back. → [Trace ↔ log correlation](#trace-log-correlation)
-- **[Grafana](./grafana.md)** — Loki is queried exclusively through Grafana's Explore view. Grafana also reads the `trace_id` derived field to render the clickable Tempo link next to each log line.
+- **Tempo and Grafana**, where the tier has them — log lines carry `trace_id`; Grafana uses it to jump from a Loki log entry to the Tempo trace for that request, and back. → [Trace ↔ log correlation](#trace-log-correlation)
 
 ## External references
 
-- [LogQL query language](https://grafana.com/docs/loki/latest/query/) — needed to write log queries in [Grafana](./grafana.md) Explore beyond the examples above
+- [LogQL query language](https://grafana.com/docs/loki/latest/query/) — needed to write log queries beyond the examples above
 
 ## Read next
 
-- [Observability Reference](./observability-reference.md)
-- [Grafana](./grafana.md)
+- [Monitoring and alerts](./first-deploy-monitoring.md#monitoring-and-alerts)
 - [Winston & Audit Logs](./winston.md)
 - [OpenTelemetry](./opentelemetry.md)

@@ -5,7 +5,7 @@
  * Mongo down the job and outbox gauges stop reporting, so every rule that reads them goes blind
  * exactly when it matters, and nothing else says a dependency died.
  *
- * @see docs/operate/prometheus.md#alert-rules
+ * @see docs/modules/observability.md#alert-rules
  */
 
 import { Gauge } from 'prom-client';

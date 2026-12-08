@@ -2,9 +2,10 @@
 #
 # The stack is three files. `compose.yaml` holds what both stacks share (service names, how `app` is
 # built, the image pins that are identical). `compose.override.yaml` is the DEVELOPMENT stack: it
-# bind-mounts the working tree, runs the dev server with hot reload, and brings up the full
-# observability estate (Prometheus, Loki, Tempo, Grafana, Alloy, Umami) because being able to see
-# everything is the point of a development box. This file is production.
+# bind-mounts the working tree, runs the dev server with hot reload, and brings up the observability
+# profile (Prometheus, Alertmanager, Loki, Alloy and, on a tier that has them, Tempo and Grafana) and the
+# optional analytics (Umami) because being able to see everything is the point of a development box.
+# This file is production.
 #
 # Always run it with BOTH files, `-f compose.yaml -f compose.production.yaml`. An explicit `-f` turns
 # off the auto-load of `compose.override.yaml`, so the development stack never arrives by accident.
@@ -104,10 +105,10 @@ x-data-hardening: &data-hardening
 # ── MONITORING, OFF BY DEFAULT ──────────────────────────────────────────────────────────────────
 # `profiles: [monitoring]` services start only when `COMPOSE_PROFILES` includes `monitoring`:
 #   COMPOSE_PROFILES=bundled,monitoring
-# Prometheus (scrape + the alert rules), Alertmanager (routing), node_exporter (the host's disk
-# only), Loki (log store) and Alloy (the container-log shipper). The rule files are the SAME ones the local stack loads. No Grafana: it
-# costs about a gigabyte of memory and the alerts do not need a screen — point your own at Loki and
-# Prometheus if you want one.
+# Prometheus (the host rules, and on this tier the app's scrape and rules), Alertmanager (routing) and
+# node_exporter (the host's disk only). The rule files are the SAME ones the local stack loads. No
+# Grafana: it costs about a gigabyte of memory and the alerts do not need a screen — point your own
+# at Prometheus (and at Loki, with `logs`) if you want one.
 #
 #   no host ports   nothing here publishes a port: they reach each other (and `app`) over the
 #                   compose network and nothing else reaches them. Prometheus and Alertmanager
@@ -117,6 +118,18 @@ x-data-hardening: &data-hardening
 #   a receiver      Alertmanager renders its routing from the `ALERT_*` knobs in the client's
 #                   `.env`. With none set every alert goes to `null`, which notifies no one — see
 #                   docs/operate/first-deploy.md#monitoring-and-alerts.
+#
+# Same hardening as the data services: every capability dropped, no privilege gain.
+x-monitoring-hardening: &monitoring-hardening
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+# ── LOGS, OFF BY DEFAULT ────────────────────────────────────────────────────────────────────────
+# `profiles: [logs]` services start only when `COMPOSE_PROFILES` includes `logs`:
+#   COMPOSE_PROFILES=bundled,monitoring,logs
+# Loki (log store) and Alloy (the container-log shipper). It needs `monitoring`: Loki's ruler posts
+# to Alertmanager, so a stack with `logs` and without `monitoring` is refused.
+#
 #   the logs        Alloy tails the container log files under `CONTAINER_LOGS_PATH` (Docker's
 #                   `/var/lib/docker/containers` by default; Podman needs its own path and
 #                   `CONTAINER_LOG_DRIVER=k8s-file`). It reads both engines' formats. Inside
@@ -124,16 +137,11 @@ x-data-hardening: &data-hardening
 #                   docs/operate/first-deploy-monitoring.md#what-the-log-shipper-can-read
 #   the audit copy  `ALLOY_AUDIT_FORWARD_CONFIG` names an Alloy file that forwards the audit
 #                   lines off the host. Unset, /dev/null is mounted and nothing leaves.
-#
-# Same hardening as the data services: every capability dropped, no privilege gain.
-x-monitoring-hardening: &monitoring-hardening
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
 
 # ── BROWSER TELEMETRY, OFF BY DEFAULT ───────────────────────────────────────────────────────────
 # `profiles: [faro]` starts `alloy-faro`, the receiver for the frontend's Grafana Faro SDK:
-#   COMPOSE_PROFILES=bundled,monitoring,faro
-# It needs `monitoring` (the Loki it writes to). `ALLOY_FARO_ALLOWED_ORIGINS` lists the origins the
+#   COMPOSE_PROFILES=bundled,monitoring,logs,faro
+# It needs `logs` (the Loki it writes to), which needs `monitoring`. `ALLOY_FARO_ALLOWED_ORIGINS` lists the origins the
 # browser may post from; empty (no `:?`, which would break every stack without this profile) allows
 # none, so every browser post is refused. Logs only, no traces.
 #
@@ -568,7 +576,7 @@ services:
     # No port is published. The process listens on `NODE_WORKER_PORT` (its own, so it never meets
     # `app`'s): `GET /livez` is this container's check, as supercronic's `/health` is `cron`'s, and
     # `GET /observability/metrics` is the Prometheus scrape (the `worker` job in
-    # docker/observability/prometheus.production.config.yaml), behind the same bearer token as the
+    # docker/observability/prometheus.app-scrape.production.yaml), behind the same bearer token as the
     # API's: two alert counters move only here. `stop_grace_period` stays above the shutdown delay plus the drain
     # (`NODE_SHUTDOWN_DELAY_MS` + `NODE_GRACEFUL_SHUTDOWN_TIMEOUT_MS`): a running job is given
     # time to finish and ack before the broker redelivers it.
@@ -1379,6 +1387,8 @@ services:
             - metrics_token
         volumes:
             - ./docker/observability/prometheus.production.config.yaml:/etc/prometheus/prometheus.yml:ro
+            # The app's jobs, matched by the host config's `scrape_config_files` glob.
+            - ./docker/observability/prometheus.app-scrape.production.yaml:/etc/prometheus/scrape.d/app.yml:ro
             - ./docker/observability/prometheus.alert-rules.yaml:/etc/prometheus/rules/alerts.yml:ro
             - ./docker/observability/prometheus.infra-rules.yaml:/etc/prometheus/rules/infra.yml:ro
             - prometheus-data:/prometheus
@@ -1449,7 +1459,7 @@ services:
         logging: *logging
         networks: [default]
         restart: unless-stopped
-        profiles: [monitoring]
+        profiles: [logs]
         <<: *monitoring-hardening
         command: ['-config.file=/etc/loki/loki-config.yaml']
         volumes:
@@ -1458,6 +1468,9 @@ services:
             # `fake` is the tenant name Loki gives a stack with `auth_enabled: false`.
             - ./docker/observability/loki.faro.rules.yaml:/var/loki/rules/fake/faro.yaml:ro
             - loki-data:/var/loki
+        # Its ruler posts to Alertmanager, so `logs` needs `monitoring`.
+        depends_on:
+            - alertmanager
 
     # node_exporter: the host's disk, and nothing else. Only the filesystem collector runs, so the
     # one thing it can tell Prometheus is how full each real mount is (`DiskAlmostFull`).
@@ -1489,7 +1502,7 @@ services:
         logging: *logging
         networks: [default]
         restart: unless-stopped
-        profiles: [monitoring]
+        profiles: [logs]
         <<: *monitoring-hardening
         user: root
         # With every capability dropped, root has no DAC_OVERRIDE, so it needs the image's own group
@@ -1521,8 +1534,8 @@ services:
 
     # ── faro profile (see "BROWSER TELEMETRY, OFF BY DEFAULT" above) ─────────────────────────────
 
-    # Alloy's Faro receiver for the browser: logs only, to the `monitoring` profile's Loki, which it
-    # needs, so turn both on. The image is the base file's `alloy` pin (a test keeps them equal).
+    # Alloy's Faro receiver for the browser: logs only, to the `logs` profile's Loki, which it
+    # needs, so turn `monitoring`, `logs` and `faro` on. The image is the base file's `alloy` pin (a test keeps them equal).
     # It mounts no log directory and no secret: it reads nothing on the host, it only listens.
     alloy-faro:
         logging: *logging
@@ -1632,7 +1645,7 @@ volumes:
     redis-data:
     limits-data:
     rabbitmq-data:
-    # The monitoring profile's stores.
+    # The monitoring and logs profiles' stores.
     prometheus-data:
     alertmanager-data:
     loki-data:
@@ -1672,8 +1685,8 @@ networks:
 # run, a managed backend, or nothing at all, which is what an empty value means and is a valid
 # choice.
 #
-# The `monitoring` profile above covers metrics, alerts and container logs; dashboards are left out
-# too.
+# The `monitoring` and `logs` profiles above cover metrics, alerts and container logs; dashboards are
+# left out too.
 #
 # The development stack in `compose.override.yaml` runs Tempo, Grafana and an OTel collector next to
 # the API for a developer who wants the whole estate on one machine; their definitions and the

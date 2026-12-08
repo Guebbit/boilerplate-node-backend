@@ -32,7 +32,7 @@ flowchart TB
 ```
 
 Every container, network and volume is namespaced by `COMPOSE_PROJECT_NAME` — the two stacks share
-nothing, not even a Docker network, except the `monitoring` profile's log shipper:
+nothing, not even a Docker network, except the `logs` profile's log shipper:
 [what it can read](first-deploy-monitoring.md#what-the-log-shipper-can-read). Each stack publishes its own loopback ports (the API's, and the image bucket's `MEDIA_WEB_PORT`, default 3074), so each
 needs its own proxy route, which you run yourself, and its own `MEDIA_WEB_PORT` in the client's `.env` and in the
 `/images/` snippet of its proxy.

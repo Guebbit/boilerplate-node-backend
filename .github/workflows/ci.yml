@@ -17,7 +17,7 @@ name: CI
 #                     it. The bundles, api.generated/ and the *.generated.ts files are not committed — see
 #                     `postinstall` in package.json — so there is nothing left to go stale for
 #                     them to check.
-#   - observability   alert-rules — skipped where the observability module is absent
+#   - observability   alert-rules — the host rules and routing everywhere; the app rules where the observability module is
 #   - proxy           proxy-configs
 #   - correctness     typecheck, test-unit, test-integration, test-contract, replicas, broker, storage
 #   - architecture    dependency-graph, docs
@@ -227,9 +227,8 @@ jobs:
         # The Prometheus alert rules: valid syntax (`check rules`) and the right answers
         # (`test rules`, cases in prometheus.alert-rules.test.yaml and prometheus.infra-rules.test.yaml). The image is the one
         # the compose stacks run, pinned by digest in `compose.yaml`. Then the Alertmanager routing, by `amtool`.
-        # Skipped where the observability module is absent: there are no app rules to check.
+        # The host rules and the routing run everywhere; the app rules only where the observability module is.
         needs: [detect-modules]
-        if: needs.detect-modules.outputs.observability == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:
@@ -240,7 +239,7 @@ jobs:
               with:
                   persist-credentials: false # no step after the checkout needs the token on disk
 
-            - name: Check and test the rules
+            - name: Check and test the host rules
               # promtool ships in the Prometheus image; the folder is mounted read-only. The image
               # is the one `compose.yaml` pins for both stacks (same extraction as
               # `validate-configs.sh`), so a bump there cannot leave the rules checked by an older tool.
@@ -250,11 +249,26 @@ jobs:
                   docker run --rm --entrypoint promtool \
                     -v "$PWD/docker/observability:/obs:ro" \
                     "$image" \
-                    check rules /obs/prometheus.alert-rules.yaml /obs/prometheus.infra-rules.yaml
+                    check rules /obs/prometheus.infra-rules.yaml
                   docker run --rm --entrypoint promtool \
                     -v "$PWD/docker/observability:/obs:ro" \
                     "$image" \
-                    test rules /obs/prometheus.alert-rules.test.yaml /obs/prometheus.infra-rules.test.yaml
+                    test rules /obs/prometheus.infra-rules.test.yaml
+
+            - name: Check and test the app rules
+              # The app rules: the root file bundled with each module's alerts.yaml (`npm run regenerate`), present where the observability module is.
+              if: needs.detect-modules.outputs.observability == 'true'
+              run: |
+                  image=$(sed -n -E 's#^ +image: (docker\.io/)?(prom/prometheus:[^ ]+).*#\2#p' compose.yaml | head -1)
+                  test -n "$image" || { echo "::error::no prom/prometheus image in compose.yaml"; exit 1; }
+                  docker run --rm --entrypoint promtool \
+                    -v "$PWD/docker/observability:/obs:ro" \
+                    "$image" \
+                    check rules /obs/prometheus.alert-rules.yaml
+                  docker run --rm --entrypoint promtool \
+                    -v "$PWD/docker/observability:/obs:ro" \
+                    "$image" \
+                    test rules /obs/prometheus.alert-rules.test.yaml
 
             - name: Check and test the alert routing
               # Renders alertmanager.config.template.yaml for each knob combination, then

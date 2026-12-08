@@ -26,8 +26,9 @@ The drill proves the machinery. For a real incident:
 Both read the dump from restic: `restic dump <snapshot> mongodump.archive | mongorestore --archive ...`.
 The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` requires it.
 
-0. **Silence the pages the restore will cause.** Stopping the stack on purpose fires `ApiDown`,
-   `WorkerDown` and the stale-job alerts. Hold those back for the restore window; monitoring itself stays up:
+0. **Silence the pages the restore will cause.** Stopping the stack on purpose fires the app alerts
+   (`ApiDown`, `WorkerDown` and the stale-job alerts), on a tier that scrapes the app. Hold them back for
+   the restore window; monitoring itself stays up. A tier without them matches nothing, so the silence is harmless:
 
     ```sh
     docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
