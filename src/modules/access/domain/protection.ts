@@ -3,7 +3,7 @@
  * The pure rule of protecting people: may a caller change an account. No I/O; the lookup that
  * feeds it lives in `services/protection.ts`.
  *
- * @see docs/understand/authorization.md#protecting-people
+ * @see docs/modules/access.md#protecting-people
  */
 
 /**

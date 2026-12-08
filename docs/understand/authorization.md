@@ -57,52 +57,6 @@ and no more.
 
 Full detail: [The model](./authorization-model.md).
 
-## Everyone is a customer first
-
-**Every signed-in account is a customer, staff included.** A request's _audience_ is computed, never
-stored or granted, and unioned with the one staff role the account may hold:
-
-| Audience     | When                                       | Holds                                              |
-| ------------ | ------------------------------------------ | -------------------------------------------------- |
-| `guest`      | no session                                 | the storefront: published products, the dictionary |
-| `unverified` | a session, the account has no `verifiedAt` | the above, plus its own orders, payments, basket   |
-| `customer`   | a session, the account has `verifiedAt`    | the above, plus `checkout:Cart`                    |
-
-```mermaid
-flowchart LR
-    accTitle: Effective rules are the audience's plus the staff role's
-    accDescr: The session and the account's verifiedAt pick one audience, a membership may add one staff role, and the caller holds the union. An API key gets only the guest rules and what it was minted with.
-    S["session + verifiedAt"] --> A["audience<br/>guest · unverified · customer"]
-    M["membership<br/>0 or 1 staff role"] --> R["staff role sets"]
-    A --> U["effective rules"]
-    R --> U
-    K["API key"] -. "guest rules + its minted rules" .-> U
-```
-
-So a staff role lists only the staff sets it adds, and the audience roles in
-`shared/rules/authorization-roles.yaml` hold every own-rows rule of the deployment. A rule an account holds
-twice would say one thing in two places, so `tests/unit/kernel/permissions.test.ts` refuses a staff
-role that lists an audience rule. Verifying an address is one write (`verifiedAt`), with nothing to
-promote; an operator who types an address in sets it the same way.
-
-**The staff role is the one part that can be switched off.** It contributes nothing while the
-account has no authenticator app armed, so an account that holds `admin` and no app is a customer
-that can enrol. See
-[Staff need an authenticator app](../modules/account-two-factor.md#staff-need-an-authenticator-app).
-
-Using a basket needs no rule: every signed-in account shops, staff included, so the cart routes,
-a reorder and a wishlist's move into the cart ask only for a signed-in session. Placing an order
-and the card steps ask `checkout:Cart`, which answers an unproven address with `EMAIL_NOT_VERIFIED` ("confirm your email") instead of a bare
-permissions error. An order's `actions.pay` is offered only to a caller who holds the checkout rule.
-
-## Protecting people
-
-A rule says _what kind_ of thing you may touch. It does not say _whose_. Without a second rule, a
-support agent who holds `update:User` may edit the administrator's account, which is a
-privilege escalation with extra steps. So one permission, `assign:Role`, protects people.
-
-Full detail: [Protecting people](./authorization-people.md).
-
 ## Who can do what, per module
 
 Each module's page carries a **Who can do what** table, generated from the model and not written by
@@ -110,12 +64,6 @@ hand: one row per rule the module declares, the set that bundles it, and a colum
 evaluator answers it (`own` where a condition pins the rule to the caller's own rows, `⚡` where a
 freshly proved session is demanded, and whether an API key can be minted with it).
 `npm run regenerate` rewrites them; `npm run check` fails the build on drift.
-
-| Module                                                              | Module                                             | Module                                             |
-| ------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------- |
-| [locales](../modules/locales.md#who-can-do-what) (and translations) | [users](../modules/users.md#who-can-do-what)       | [access](../modules/access.md#who-can-do-what)     |
-| [audit-logs](../modules/audit-logs.md#who-can-do-what)              | [webhooks](../modules/webhooks.md#who-can-do-what) | [api-keys](../modules/api-keys.md#who-can-do-what) |
-| [observability](../modules/observability.md#who-can-do-what)        | [the role matrix](#the-role-matrix)                |                                                    |
 
 ## The role matrix
 
@@ -155,17 +103,12 @@ enforced per rule.
   **`shared/cases/authorization.cases.yaml`** — dozens of cases, most of them denials, run by both backends. All three byte-identical in the PHP twin.
 - **`kernel/permissions.ts`** turns an account's audience and its two role names into the rules for
   ONE scope, expanding sets; **`kernel/ability.ts`** builds the CASL ability and answers `holds`.
-- **`@modules/access`** stores the ASSIGNMENT half — tenants and memberships, never a role's own
-  permissions — with the invariants as refusals: only a holder of `assign:Role` hands out a
-  role, and `customer`, `unverified` and `guest` are never granted because they are computed.
-  Removing a tenant's last administrator is allowed. It also answers the protection of staff
-  accounts (`canChangeAccount`). Routeless — `account`, `api-keys`, `users` and the modules that
-  write on a buyer's behalf are its consumers.
+  Removing a tenant's last administrator is allowed. Routeless. Protecting staff accounts (`assign:Role`, `canChangeAccount`) is core's `access` module, not the kernel, and a build without that module has neither.
 - **`kernel/access/query.ts`** compiles the rules into the Mongo filter every scoped read spreads,
   so a rule that grants more returns more without anybody editing a fragment.
-- **`abilities` on `GET /account`** (and on the sign-in and refresh answers) publishes the packed rules; the frontend evaluates _those_, not a
+- **`abilities`** on a sign-in module's session answers publishes the packed rules; the frontend evaluates _those_, not a
   copy of them.
-- Route guards take an action and a subject. `delete:User` and `create:Refund` carry `stepUp: critical`, and the
+- Route guards take an action and a subject. a rule such as `admin:Note` can carry `stepUp: critical`, and the
   guard demands the fresh session and audits that it did.
 
 **Where the boilerplate stops short, on purpose.** It ships one site, so most collections carry no
@@ -199,5 +142,4 @@ widened scope does not fail a test that only checks the right thing is allowed.
 ## Read next
 
 - [Authorization: the model](./authorization-model.md): the permission model in full.
-- [Two ways to stay signed in](./sessions.md)
 - [Security](./security.md)

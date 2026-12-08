@@ -90,7 +90,7 @@ the staff door of the inbox.
 
 **There is no wildcard of any kind.** No `manage`, no `all`. `admin` lists every declared tenant
 set **by name** (bar the ones every signed-in account already gets from its
-[audience](./authorization.md#everyone-is-a-customer-first)), spelled out in `shared/rules/authorization-roles.yaml` like
+[audience](../modules/access.md#everyone-is-a-customer-first)), spelled out in `shared/rules/authorization-roles.yaml` like
 every other role, so a set a new module needs is one line in the module's own `authorization-roles.yaml`. The conformance suite
 refuses a declared rule the list omits. See the file's own header note for why.
 

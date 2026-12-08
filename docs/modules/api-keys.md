@@ -193,7 +193,7 @@ A key follows the 401/403 rule from a third direction: it IS a credential, so a 
 
 **Revoking is not protected.** Any holder of `delete:ApiKey` revokes any key in the tenant, a
 fellow administrator's included: revoking only takes access away, so the
-[protection of staff accounts](../understand/authorization.md#protecting-people) has nothing to guard.
+[protection of staff accounts](access.md#protecting-people) has nothing to guard.
 
 **A revoke does not undo what the key made.** A webhook subscription it created keeps running,
 because it belongs to the tenant (see [webhooks](./webhooks.md)). What the key did is found with

@@ -189,6 +189,8 @@ answer with a rejection, not a verdict, so they stay in `services/` and the pure
 below it to go. `keys.ts` is where they live instead — the internal file, in
 `present.ts`'s role.
 
+Deleting the fallback language is refused with `LOCALE_LANGUAGE_IS_FALLBACK`, a 409: the lifecycle rule behind a delete, see [Write methods](../understand/write-methods.md).
+
 ## What is cached, and what clears it
 
 The five public reads are kept in Redis for an hour and are [language-neutral](../understand/redis-cache-keys.md#language-neutral-routes):

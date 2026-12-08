@@ -8,7 +8,7 @@
  * key, against every kind of account: a customer, a staff account, an administrator, a
  * platform-only account and the caller's own.
  *
- * @see docs/understand/authorization.md#protecting-people
+ * @see docs/modules/access.md#protecting-people
  */
 import '@tests/contract';
 import { api, authenticateAsRole } from '@tests/http';

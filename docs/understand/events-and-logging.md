@@ -19,20 +19,19 @@ If you only remember one thing: **pick by who reads it**, not by what happened.
 flowchart LR
     LOG["logger"] --> STDOUT["stdout"]
     AUDIT["emitAuditEvent"] --> STDOUT
-    AUDIT --> MONGO[("Mongo<br/>auditlogs")]
+    AUDIT -.-> MONGO[("a fork's Mongo<br/>auditlogs")]
     STDOUT --> LOKI[("Loki")]
 
     ANALYTICS["emitAnalyticsEvent"] --> SINK[("Umami / PostHog")]
     METRICS["metric counters"] --> PROM[("Prometheus")]
     TRACES["withSpan"] --> TEMPO[("Tempo")]
 
-    STREAM["streamObservabilityMetrics"] ==> SSE["SSE · admin dashboard"]
     QUEUE["enqueueEmail<br/>publishToQueue"] ==> RMQ["RabbitMQ · workers"]
 
     classDef sig fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef sink fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef cross fill:#ede9fe,stroke:#7c3aed,color:#111827;
-    class LOG,AUDIT,ANALYTICS,METRICS,TRACES,STREAM,QUEUE sig;
+    class LOG,AUDIT,ANALYTICS,METRICS,TRACES,QUEUE sig;
     class STDOUT,LOKI,MONGO,SINK,PROM,TEMPO sink;
     class SSE,RMQ cross;
 ```
@@ -53,6 +52,8 @@ them belongs on a code path whose correctness depends on the write succeeding.
 | **Live metrics feed** | `streamObservabilityMetrics` — `@modules/observability/services/stream` | SSE frames on `GET /observability/events`                | the admin dashboard        | [Frontend Observability](../operate/frontend-observability.md)              |
 | **Queue jobs**        | `enqueueEmail`, `publishToQueue` — `@infrastructure/adapters/*`         | RabbitMQ → `src/infrastructure/adapters/*.worker.ts`     | the workers themselves     | [RabbitMQ](./rabbitmq.md) · [Email & PDF](./email-and-rendering.md)         |
 
+Alloy, Loki and Prometheus in the table are the host monitoring every tier ships ([Monitoring and alerts](../operate/first-deploy-monitoring.md)); Tempo and Grafana are core's (the operate page "Add the app layer from core").
+
 Only the last two cross a process boundary. The rest are one-way recordings that never come back.
 
 ## Which one do I want?
@@ -61,14 +62,13 @@ Only the last two cross a process boundary. The rest are one-way recordings that
   the line to jump into the trace. Never audit — audit has a closed vocabulary and adding to it
   for debugging pollutes a compliance record.
 - **"Someone did something security-relevant, and I may need to prove it later."** Audit.
-  Logins, permission denials, admin writes, account deletion.
+  Permission denials, admin writes.
 - **"I want to know how users behave."** Analytics. Views, searches, funnel steps.
 - **"I want to know how the system is holding up."** Metrics.
 - **"This work should not block the response."** Queue job.
 
-The overlap that catches people out is audit vs analytics. `USER_SIGNED_UP` (analytics) and
-`auth.signup` (audit) describe the same instant, and both should exist: one answers
-"how many signups this week", the other answers "who created this account, from which IP". They
+The overlap that catches people out is audit vs analytics. A note published is both an analytics event and an audit action, and both should exist: one answers
+"how many notes this week", the other answers "who published this, from which IP". They
 are different questions with different retention rules and different readers.
 
 ## Audit is the one with two destinations
@@ -78,31 +78,54 @@ Everything else here has a single sink. Audit has two, on purpose:
 ```
 emitAuditEvent()
    ├─→ auditLogger (Winston) → stdout → Alloy → Loki      the compliance record
-   └─→ AuditSink → auditLogService.record → Mongo auditlogs  the queryable copy
+   └─→ AuditSink → a module's record → Mongo auditlogs        the queryable copy (where a module registers a sink)
 ```
 
 The **log** is the source of truth. It is append-only, shipped off the box, and is what an
 auditor is shown.
 
-The **Mongo collection** exists so `GET /observability/audit` can answer "what has actor X done"
-from the API, with no log backend wired up. It carries a TTL index
-(`NODE_AUDIT_RETENTION_DAYS`, default 180 days) and is allowed to fail: if the write rejects, the
+The **Mongo collection** exists so a module that serves an audit read can answer "what has actor X done"
+from the API, with no log backend wired up. With no sink registered there is no such read. A sink is allowed to fail: if the write rejects, the
 request continues and the log line has already gone out.
 
 Why a sink rather than a direct call — `src/infrastructure/**` is the bottom of the dependency graph and
 `eslint-plugin-boundaries` forbids it from reaching up into `@modules/*`, where the audit repository
 lives. So `audit.ts` declares
-the port and the `audit-logs` module registers the implementation at boot
+the port and a module registers the implementation at boot
 (`registerAuditSink`), the same shape as `ImageStore`. The practical payoff: swapping the
 destination touches one line there, not every call site.
+
+### Every action
+
+`npm run regenerate`, checked by `npm run check`. Every action this build can emit, its owning
+module, and, where a call site names one, the `targetType` it audits. `—` means no call site
+attaches a target; `(varies)` means the action is fired against more than one, from a generic
+helper that takes the target as a runtime parameter.
+
+<!-- audit-actions:start -->
+
+| Module           | Action                             | Value                              | Target type |
+| ---------------- | ---------------------------------- | ---------------------------------- | ----------- |
+| `infrastructure` | `SECURITY_API_KEY_REVOKED`         | `security.api_key.revoked`         | —           |
+| `infrastructure` | `SECURITY_FORBIDDEN`               | `security.forbidden`               | —           |
+| `infrastructure` | `SECURITY_RATE_LIMIT_HIT`          | `security.rate_limit_hit`          | —           |
+| `infrastructure` | `SECURITY_REAUTH_REQUIRED`         | `security.reauth_required`         | —           |
+| `infrastructure` | `SECURITY_TOKEN_INVALID_SIGNATURE` | `security.token.invalid_signature` | —           |
+| `infrastructure` | `SECURITY_TOKEN_MALFORMED`         | `security.token.malformed`         | —           |
+| `infrastructure` | `SECURITY_UNAUTHORIZED`            | `security.unauthorized`            | —           |
+| `notes`          | `NOTE_COVER_CHANGED`               | `note.cover_changed`               | `note`      |
+| `notes`          | `NOTE_CREATED`                     | `note.created`                     | `note`      |
+| `notes`          | `NOTE_DELETED`                     | `note.deleted`                     | `note`      |
+| `notes`          | `NOTE_STATUS_CHANGED`              | `note.status_changed`              | `note`      |
+| `notes`          | `NOTE_UPDATED`                     | `note.updated`                     | `note`      |
+
+<!-- audit-actions:end -->
 
 ## The domain event bus, and what it is not
 
 `src/kernel/events.ts` is an in-process bus, and it exists for exactly one job: letting two modules
-whose relationship is genuinely mutual talk without importing each other. Revoking an account's
-sessions has to revoke the keys that account minted, while the key module needs the account to
-re-check a credential. As imports that is a cycle; as an event it is `account` emitting
-`account.sessions_revoked` and `api-keys` listening, and the dependency arrow points one way only.
+whose relationship is genuinely mutual talk without importing each other. A module that revokes something has to tell the module that depends on it, while that module needs the first to
+re-check a credential. As imports that is a cycle; as an event it is one module emitting and the other listening, and the dependency arrow points one way only.
 
 It is not a signal in the table above. Nothing reads it, nothing stores it, and it never leaves the
 process — it is a call graph device, and the price it pays is the call graph itself: "find all
@@ -136,11 +159,7 @@ loses the event outright. An event that must not be lost goes through the
 in-process hop in front of a durable queue is backwards. Cache invalidation wants the opposite of
 async fan-out: it should happen immediately after the write, in the same process.
 
-`webhooks` is the case where cross-process fan-out genuinely was needed, and it does not grow this
-bus into a broker either: `webhooks/services/publish.ts` listens the same way any in-process
-subscriber does, but writes a durable delivery row BEFORE it publishes to the queue — a fire-and-forget
-publish that fails leaves the row `pending` for `sweep:webhook-retries` to pick up, never lost. That
-durable-row-then-publish shape is the pattern to copy, not a bus grown wider. See
+See
 [AsyncAPI Workflow](../build/asyncapi-workflow.md#naming-convention) for why a channel is only
 declared for something that actually travels on a wire.
 
@@ -170,8 +189,5 @@ log lines explaining it are one `app.request.id` query apart.
 ## Read next
 
 - [Winston & Audit Logs](../operate/winston.md)
-- [Observability Stack Reference](../operate/observability-reference.md) — the infrastructure the signals land in
-- [Observability Endpoints](../reference/observability.md)
 - [Product Analytics](./analytics.md)
-- [Prometheus](../operate/prometheus.md)
 - [RabbitMQ](./rabbitmq.md)

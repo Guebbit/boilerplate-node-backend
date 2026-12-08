@@ -48,12 +48,12 @@ flowchart TD
 
 ### Create → 201
 
-- The body answered is the created resource itself ([Success Responses](../reference/responses.md)) — a checkout answers the order
-  itself, an address write answers the address.
+- The body answered is the created resource itself ([Success Responses](../reference/responses.md)) — a note's create answers the note
+  itself.
 
 ### Action → 200
 
-- `POST /orders/{id}/cancel`, `/restore`, `/override-status`: a state change on a
+- `POST /notes/{id}/publish`, `/archive`, `/unarchive`: a state change on a
   thing that already exists. 200, with the thing as it now stands.
 
 #### A toggle is a pair of actions
@@ -69,8 +69,7 @@ A status or flag moves through an action when the move has its OWN effect, guard
 
 ### A line is written through its parent
 
-A **line** is a part of a parent with no life of its own: a cart line, a saved product, a
-back-in-stock request, an OAuth link, a task's note, a webhook subscription's secret. It is written through the
+A **line** is a part of a parent with no life of its own: a note's cover image. It is written through the
 parent. It has no read of its own: where a line has a URL, that URL only adds, changes or removes
 the line.
 
@@ -85,17 +84,16 @@ An action whose target state is already reached is **refused**, not answered wit
 
 #### An action whose target state is already reached
 
-`POST …/enable` on an enabled subscription, `POST …/disable` on a disabled one: **409**, with
-`<RESOURCE>_ALREADY_<STATE>` (`WEBHOOK_SUBSCRIPTION_ALREADY_ENABLED`) and a plain message. Not
-200, because an action may carry an effect a repeat must not re-run (enabling resets the failure
-streak). Not 400, which Google's [AIP-216](https://google.aip.dev/216) uses: the lifecycle rule is
+`POST …/publish` on a published note, `POST …/archive` on an archived one: **409**, with
+the resource's own code (`NOTE_NOT_PUBLISHABLE`, `NOTE_NOT_ARCHIVABLE`) and a plain message. Not
+200, because an action may carry an effect a repeat must not re-run (publishing stamps `publishedAt`). Not 400, which Google's [AIP-216](https://google.aip.dev/216) uses: the lifecycle rule is
 
 ### An item write has an item read
 
 A resource that can be changed by id can be read by id. Without `GET /x/{id}` a detail or edit page
 has to find its record in a list: past the page size it never finds it, and it cannot tell "gone"
 from "not loaded". The read is scoped like the list's rows (a row the caller may not see is a 404,
-never a 403 that confirms it exists), and answers the same shape the list rows carry. Webhook
+never a 403 that confirms it exists), and answers the same shape the list rows carry.
 
 ### Search → 200
 
@@ -140,23 +138,20 @@ to the stored one is no change — no second email, no role re-grant, no version
 Logging each request is allowed.
 
 **A PUT with no body points at something.** When the URI is the whole statement, the body is
-empty: `PUT /account/addresses/{id}/default` (this address is the default). Sent twice, nothing
-changes — Shopify's `PUT …/addresses/{id}/default.json` is the same shape. A line of a parent
-(a saved product, a cart line) is not this: it is written through the parent, see
+empty ("this address is the default"). Sent twice, nothing changes. A line of a parent is not
+this: it is written through the parent, see
 [A line is written through its parent](#a-line-is-written-through-its-parent).
 
 **A PUT never creates.** A PUT on an id that does not exist is a 404 (a PUT that creates MUST
 answer 201, RFC 9110 §9.3.4, and nothing here has a URL the client may name).
 
 **Offer a PUT only when the body can be the whole resource.** A route that changes part of a
-bigger record is a PATCH alone (`PATCH /delivery/shipments/{id}` changes only the tracking code),
-never a PUT that clears the rest.
+bigger record is a PATCH alone, never a PUT that clears the rest.
 
 **A server may transform.** RFC 9110 lets the stored state differ from the body. No route does
-today: the one that did, an email held as `pendingEmail` until proven, is its own door now
-(`POST /account/email-change`), so `PUT /account` stores exactly what it is sent.
+today: a PUT stores exactly what it is sent.
 
-**A keyed map is part of the representation.** A product's `translations` on a PUT is the whole
+**A keyed map is part of the representation.** A note's `translations` on a PUT is the whole
 set of the OTHER languages: a stored locale it leaves out is deleted (`{}` deletes them all), the
 default language is never a key (it is the top-level `title`/`description`), and a locale it states
 is stated whole (its omitted `description` is cleared).
@@ -180,9 +175,8 @@ JSON one.
 ## DELETE — remove
 
 A `DELETE` has no body; one is refused with 415 (see [Content-Type: 415](#content-type-415)).
-Success is 204; 200 when the answer is the parent (a cart or wishlist line) or the list left; 202
-when the removal is scheduled (`DELETE /account`). A webhook secret's removal is a 204 too: the
-subscription is one read away. A `DELETE` answer is never tagged.
+Success is 204; 200 when the answer is the parent (a line of it) or the list left; 202
+when the removal is scheduled. A `DELETE` answer is never tagged.
 
 Sent again, it writes nothing and sends no second domain event, mail or audit row (RFC 9110
 §9.2.2). An analytics hit or a stream refresh may repeat. What it answers with nothing left to
@@ -194,18 +188,17 @@ remove follows what the URI names now:
 | one thing that still answers a GET, marked deleted or revoked, for the caller allowed to delete it | the same success                  | a soft-deleted product, user or order; a revoked API key        |
 | a collection or a pending request                                                                  | the same success, even when empty | `DELETE /cart/items`, `/notifications`, `/account/email-change` |
 
-A row kept with its content withdrawn but with no GET of its own (an order note) is gone: 404.
+A row kept with its content withdrawn but with no GET of its own is gone: 404.
 
 A `DELETE` is never the "already done" 409 of an action (see
 [Repeating an action](#repeating-an-action-409)). A 409 on a `DELETE` is a guard
-(`ORDER_NOT_CANCELED`, `LOCALE_LANGUAGE_IS_FALLBACK`).
+(a fork's `ORDER_NOT_CANCELED`, core's `LOCALE_LANGUAGE_IS_FALLBACK`).
 
 Why: RFC 9110 §15.5.5 says 404 means the target has no current representation. §13.1.1 allows a
 2xx when the change was already applied to a representation that still exists, as after a lost
 response, and the RFC ranks above Google's AIP-164, which answers NOT_FOUND for a repeated soft
 delete (as does Solidus). The no-op success was chosen deliberately: a double-click is not an
-error. GitHub answers 204 for remove-all-labels and 404 for one label that is missing; Shopify's
-Ajax cart clear returns the empty cart. See
+error. GitHub answers 204 for remove-all-labels and 404 for one label that is missing. See
 [`collection-delete`](api-standards.md#where-we-differ-and-why) for the collection form
 against Google's AIP.
 
@@ -247,18 +240,17 @@ a `'null'` type in any response schema, and `tests/support/response-contract.ts`
 response body that holds a `null` anywhere, free-form objects included (an audit row's `changes`, a
 timeline row's `data`). An unset side of an audit `{ from, to }` is the absent key.
 
-One exception: permission rule conditions on the session answers (a sign-in, `GET /account`, a
-refresh). A permission rule's conditions are a query, not a value; `null` there is the operand "has no
+One exception: permission rule conditions on the session answers. A permission rule's conditions are a query, not a value; `null` there is the operand "has no
 value", and the only form allowed is `{ deletedAt: null }`. The client never evaluates a condition
 (`can()` takes a type name only); the rule travels as the server holds it. Any other `null`, and any
 other response carrying the same shape, is still refused.
 
 The same spelling is the house query rule for a soft delete: `deletedAt: null`, never
 `deletedAt: { $exists: false }`, so a permission rule and a repository filter read alike
-(`products`' `PUBLIC_SCOPE` follows it). The rule is limited to `deletedAt` and permission
+. The rule is limited to `deletedAt` and permission
 conditions: other fields legitimately ask `$exists` (`lockedUntil`, `supersededAt`, `trackingCode`).
 
-A stored `null` that means something (a product's `backorderLimit`: no cap) is mapped in the
+A stored `null` that means something (a limit field where `null` means no cap) is mapped in the
 presenter, so the wire still says "absent". RFC 7396 §1 is why: a `GET` that served `"x": null`,
 written back by a `PATCH`, would delete `x`.
 
@@ -285,7 +277,7 @@ Full detail: [Status codes a write answers](./write-methods-errors.md).
 
 ## Conditional writes: ETag and If-Match
 
-Two admins open the same product. Both save. Without a check, the second save silently overwrites
+Two editors open the same note. Both save. Without a check, the second save silently overwrites
 the first — the _lost update_. A versioned resource lets the client say "only if it is still the
 version I read" (RFC 9110 §13.1.1); the server refuses with **412** when it is not.
 
@@ -331,13 +323,7 @@ A new date filter picks one of the three; a fourth spelling needs a card.
 
 ## Deliberate exceptions
 
-| Route                                                                                                                    | Differs how                                                                                                     | Why                                                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `POST /account/signup`                                                                                                   | a refused address still gets a 201 and the same `Location: /account`, and nothing is created                    | antibot: the refusal must look like a success                                                       |
-| `PUT /cart/shipping-method`, `PUT /locales/{locale}/apps/{app}/entries/{entryId}`, `PUT /account/addresses/{id}/default` | no PATCH                                                                                                        | one field, or none; a PATCH would say exactly what the PUT says                                     |
-| `POST /payments`, `POST /orders/{id}/payments`                                                                           | 200 when they refresh or convert the order's one payment row                                                    | one payment per order is a database fact                                                            |
-| `PUT`/`PATCH /locales/{locale}/apps/{app}/entries`                                                                       | the app is a path segment; the body is `{ entries: { <key>: text } }`, and under PATCH a `null` deletes its key | a PUT replaces exactly what the GET on the same URI lists; the map is a real merge patch (RFC 7396) |
-| `PATCH /locales/translations/{entityType}/{id}`                                                                          | an empty `fields` for a locale is a 422                                                                         | a locale with no fields is not a translation; deleting one is the locale's own `null`               |
+A module that breaks a rule above names the exception on its own page; every other write follows them.
 
 ## How it is kept true
 

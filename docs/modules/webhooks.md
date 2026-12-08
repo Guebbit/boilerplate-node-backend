@@ -175,11 +175,15 @@ happening. The mapping (which domain event becomes which public name) lives on t
 To add a webhook: write the fragment, add the `publicEvents` entry, run `npm run regenerate`.
 `tests/cross-cutting/webhook-event-producers-core.test.ts` fails if a declared event has no producer.
 
+`webhooks/services/publish.ts` listens on the in-process bus like any subscriber, but writes a durable delivery row BEFORE it publishes to the queue: a fire-and-forget publish that fails leaves the row `pending` for `sweep:webhook-retries` to pick up, never lost. That durable-row-then-publish shape is the pattern to copy, not a bus grown wider into a broker. See [Events and logging](../understand/events-and-logging.md#why-it-is-not-a-substitute-for-the-broker).
+
 ## The delivery path {#the-delivery-path}
 
 Full detail: [Webhook delivery, switches and updates](./webhooks-delivery.md#the-delivery-path).
 
 The outbox gives the fan-out its idempotence. Delivery is at-least-once, so the relay may offer the same event twice; a unique `(subscriptionId, eventId)` index turns a redelivered fan-out into a no-op, and `webhooks/services/publish.ts` is the reference for the pattern: a unique index plus "duplicate key means already done". The fan-out attempts every target and then fails (`Promise.allSettled`, then a throw), so one bad subscription does not starve the rest and the relay retries, skipping rows already created. The module's own queue is the one process boundary the in-process event bus does not cross: see [the outbox](../understand/outbox.md).
+
+`POST …/enable` on an enabled subscription and `POST …/disable` on a disabled one answer **409** with `WEBHOOK_SUBSCRIPTION_ALREADY_ENABLED` (and its disabled twin), not 200, because enabling resets the failure streak and a repeat must not re-run it. A secret's removal is a 204: the subscription is one read away. See [Write methods](../understand/write-methods.md).
 
 ## On, off, and auto-off {#on-off-and-auto-off}
 

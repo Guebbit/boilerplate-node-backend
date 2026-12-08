@@ -108,7 +108,7 @@ instead, so an omitted argument can never mean "no check".
 Every invariant here is a refusal, not a comment: a granter cannot hand over a role they do not
 themselves hold, and `customer`, `unverified` and `guest` are not roles at all — an audience is
 computed from the session and `verifiedAt` (see
-[the audience roles](../understand/authorization.md#everyone-is-a-customer-first)), so there is nothing
+[the audience roles](access.md#everyone-is-a-customer-first)), so there is nothing
 to grant and a signup has no role to assign.
 
 ::: info The last administrator CAN be removed
@@ -117,6 +117,44 @@ none. A refusal would only guard against an operator who knows what they are doi
 is one database write: give somebody an administrator membership again, with the command under
 [The first administrator](#the-first-administrator).
 :::
+
+## Everyone is a customer first
+
+**Every signed-in account is a customer, staff included.** A request's _audience_ is computed, never
+stored or granted, and unioned with the one staff role the account may hold:
+
+| Audience     | When                                       | Holds                                              |
+| ------------ | ------------------------------------------ | -------------------------------------------------- |
+| `guest`      | no session                                 | the storefront: published products, the dictionary |
+| `unverified` | a session, the account has no `verifiedAt` | the above, plus its own orders, payments, basket   |
+| `customer`   | a session, the account has `verifiedAt`    | the above, plus `checkout:Cart`                    |
+
+```mermaid
+flowchart LR
+    accTitle: Effective rules are the audience's plus the staff role's
+    accDescr: The session and the account's verifiedAt pick one audience, a membership may add one staff role, and the caller holds the union. An API key gets only the guest rules and what it was minted with.
+    S["session + verifiedAt"] --> A["audience<br/>guest · unverified · customer"]
+    M["membership<br/>0 or 1 staff role"] --> R["staff role sets"]
+    A --> U["effective rules"]
+    R --> U
+    K["API key"] -. "guest rules + its minted rules" .-> U
+```
+
+So a staff role lists only the staff sets it adds, and the audience roles in
+`shared/rules/authorization-roles.yaml` hold every own-rows rule of the deployment. A rule an account holds
+twice would say one thing in two places, so `tests/unit/kernel/permissions.test.ts` refuses a staff
+role that lists an audience rule. Verifying an address is one write (`verifiedAt`), with nothing to
+promote; an operator who types an address in sets it the same way.
+
+**The staff role is the one part that can be switched off.** It contributes nothing while the
+account has no authenticator app armed, so an account that holds `admin` and no app is a customer
+that can enrol. See
+[Staff need an authenticator app](../modules/account-two-factor.md#staff-need-an-authenticator-app).
+
+Using a basket needs no rule: every signed-in account shops, staff included, so the cart routes,
+a reorder and a wishlist's move into the cart ask only for a signed-in session. Placing an order
+and the card steps ask `checkout:Cart`, which answers an unproven address with `EMAIL_NOT_VERIFIED` ("confirm your email") instead of a bare
+permissions error. An order's `actions.pay` is offered only to a caller who holds the checkout rule.
 
 ## The first administrator {#the-first-administrator}
 
@@ -146,7 +184,7 @@ docker compose --env-file "clients/<name>/.env" -f compose.yaml -f compose.produ
 One membership per person per place, so the same command also _changes_ a role. An administrator
 that was switched off, or erased, comes back with `db.users.updateOne({ _id: ObjectId("<id>") },
 { $set: { active: true }, $unset: { deletedAt: "" } })`. The app has no way to do either on an
-administrator's behalf: only a role manager changes one, and the app has no role manager above an administrator ([Authorization](../understand/authorization.md#protecting-people)).
+administrator's behalf: only a role manager changes one, and the app has no role manager above an administrator ([Authorization](access.md#protecting-people)).
 
 ## When the account is erased
 
@@ -170,6 +208,18 @@ Either the account and all its roles go, or none of them does: a failing later h
 role deletion back with it, so no account is ever left alive without the roles it held. No
 membership row survives the user it points at.
 
+## Protecting people
+
+A rule says _what kind_ of thing you may touch. It does not say _whose_. Without a second rule, a
+support agent who holds `update:User` may edit the administrator's account, which is a
+privilege escalation with extra steps. So one permission, `assign:Role`, protects people.
+
+Full detail: [Protecting people](../understand/authorization-people.md).
+
+## What it stores
+
+`@modules/access` stores the ASSIGNMENT half of authorization: tenants and memberships, never a role's own permissions. The invariants are refusals: only a holder of `assign:Role` hands out a role, and `customer`, `unverified` and `guest` are never granted because they are computed. Removing a tenant's last administrator is allowed. It also answers the protection of staff accounts (`canChangeAccount`). It is routeless: `account`, `api-keys` and `users` are its consumers. See [Authorization](../understand/authorization.md#where-it-lives).
+
 ## Whose accounts a role may touch
 
 A key says what kind of thing; it never said whose. An account that holds a staff role may be
@@ -179,7 +229,7 @@ changed only by a holder of `assign:Role`, or it is a `403 ROLE_MANAGEMENT_REQUI
 services return, and `holdsStaffRole` / `staffHoldersAmong` read from the memberships whether an
 account holds a role in either scope. A role has no level and nothing ranks. The rule, its
 exemptions and where each service asks it are on
-[Authorization](../understand/authorization.md#protecting-people); this module owns only the question,
+[Authorization](access.md#protecting-people); this module owns only the question,
 never the places it is asked.
 
 ## Who does the work a set names

@@ -15,6 +15,8 @@ An auditable action writes one JSON line on `auditLogger` and, for most, a row i
 **Breaks if you change** — the retention window (`NODE_AUDIT_RETENTION_DAYS`) on the `timestamp` index. It is the only thing deleting old entries.
 :::
 
+The sink is allowed to fail, so a Mongo hiccup cannot turn a rejected login into a 500. What the swallow cannot say on its own is counted: `audit_sink_failures_total`, because `GET /observability/audit` answering `{ items: [] }` otherwise looks exactly like "nothing happened". The collection carries a TTL index (`NODE_AUDIT_RETENTION_DAYS`, default 180 days), and the module registers the implementation of the audit port at boot. See [Events and logging](../understand/events-and-logging.md#audit-is-the-one-with-two-destinations).
+
 ## Its neighbourhood
 
 <!-- module-graph:audit-logs:start -->

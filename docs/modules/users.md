@@ -112,10 +112,10 @@ shared factory.
 **What an edit needs, beyond the route's key.** Two rules sit in `services/update.ts` and
 `services/remove.ts`, asked before anything is written:
 
-| Rule                           | Refusal                                            | Why                                                    |
-| ------------------------------ | -------------------------------------------------- | ------------------------------------------------------ |
-| the account holds a staff role | `403 ROLE_MANAGEMENT_REQUIRED`                     | [R1](../understand/authorization.md#protecting-people) |
-| handing a role out (create)    | `403 ROLE_MANAGEMENT_REQUIRED`, or `422` on `role` | only a holder of `assign:Role` hands out a staff role  |
+| Rule                           | Refusal                                            | Why                                                   |
+| ------------------------------ | -------------------------------------------------- | ----------------------------------------------------- |
+| the account holds a staff role | `403 ROLE_MANAGEMENT_REQUIRED`                     | [R1](access.md#protecting-people)                     |
+| handing a role out (create)    | `403 ROLE_MANAGEMENT_REQUIRED`, or `422` on `role` | only a holder of `assign:Role` hands out a staff role |
 
 The same protection covers soft delete, hard delete, restore and the activate / deactivate switch. A
 refused attempt on a staff account is audited as `security.forbidden` with

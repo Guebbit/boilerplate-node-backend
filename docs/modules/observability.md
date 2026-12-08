@@ -242,6 +242,20 @@ Use this for live widgets in a custom UI. For historical charts, query your back
 - [Observability Endpoints](../reference/observability.md) — the contract for these routes
 - [AsyncAPI Workflow](../build/asyncapi-workflow.md) — the SSE stream's contract
 
+## Two routes that are not contract-tested from the request side
+
+Both for transport reasons rather than contract ones:
+
+- `GET /observability/events` — SSE never completes, so supertest hangs on it. Its payload is
+  `asyncapi.yaml`'s to pin anyway.
+- `GET /observability/metrics` — the 200 needs `NODE_METRICS_TOKEN` in the process environment.
+  `src/modules/observability/tests/unit/metrics-scraper.test.ts` covers it there instead, including
+  the deny-by-default 503 that fires when the token is unset.
+
+## Why the dashboard reads counters by name
+
+`get-observability-metrics-overview.ts` calls `metricsRegistry.getSingleMetric('auth_login_total')` and reports zero when the metric is absent. That is the single most important line in the module: it is why the one component whose job is to report on every domain imports none of them. The totals that are not counters reach it the other way round: each module declares its own (`AppModule.figures`) and the overview collects them at boot, so neither direction imports a domain. See [What other modules add to the overview](#overview-figures). The health side has three endpoints on purpose: `GET /livez` (alive), `GET /readyz` (should this instance receive traffic right now) and `GET /observability/health` (what specifically is missing, one `leases` query plus a read per adapter). A load balancer polls `/readyz`, never the detailed snapshot.
+
 ## Its AsyncAPI contract
 
 The module declares its live feed as an SSE contract of its own (`asyncapi.yaml`, a public document that travels with the shared half): the channels `observability.metrics.snapshot`, `observability.metrics.updated` and `observability.heartbeat`. All three carry `ObservabilityMetricsPayload`, so all three get their own message alias, and the generated `OBSERVABILITY_CHANNELS` constant holds the frame names the stream code in `services/stream.ts` uses. The `sseLocal` server is declared here, because the server travels with the section whose channels bind to it. See [AsyncAPI workflow](../build/asyncapi-workflow.md).

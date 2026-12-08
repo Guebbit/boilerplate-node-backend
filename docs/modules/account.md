@@ -146,6 +146,10 @@ The auth resolver gives a token whose user no longer exists `undefined`, not a r
 
 `asyncapi.internal.yaml` declares the module's own queue: `worker.account.export`, with `AccountExportJobPayload`, consumed by the module's own worker. It declares no `servers`; the shared `rabbitmqLocal` binds it. With no broker the export runs inline after the `202`. See [AsyncAPI workflow](../build/asyncapi-workflow.md).
 
+`USER_SIGNED_UP` (analytics) and `auth.signup` (audit) describe the same instant, and both should exist: one answers "how many signups this week", the other "who created this account, from which IP". Logins and account deletion are audited as well. Revoking an account's sessions is announced as the domain event `account.sessions_revoked`, which `api-keys` listens to in order to revoke the keys that account minted: as imports that would be a cycle, as an event the dependency arrow points one way only.
+
+Two doors keep `PUT /account` honest: the one field that used to need a held state, the new address, has its own door (`POST /account/email-change`, held as `pendingEmail` until proven), so `PUT /account` stores exactly what it is sent; and `DELETE /account` answers 202 because the removal is scheduled, not done. The permission rule conditions on the session answers (a sign-in, `GET /account`, a refresh) are the one place `null` is an operand rather than a value. See [Write methods](../understand/write-methods.md).
+
 ## Proving an address {#proving-an-address}
 
 Two **kinds** of email verification share one mechanism, and the distinction is the whole design.
@@ -203,6 +207,8 @@ failing open. The list, the switches and the rungs are described in
 No row for HIBP: only the first 5 hex characters of the password's SHA-1 leave the server, which
 identifies no one. No row for the sign-in providers (Google, GitHub): the person picks one to sign
 in with, and the provider is their own controller, not ours to sign a DPA with.
+
+The packed rules the frontend evaluates are published as `abilities` on `GET /account`, and on the sign-in and refresh answers; the frontend evaluates _those_, not a copy of the rules. A rule that demands a recent proof (`delete:User` carries `stepUp: critical`) is checked on the way in.
 
 ## Abilities {#abilities}
 
