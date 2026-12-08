@@ -348,6 +348,11 @@ The shared [Backups](../operate/backups.md) page covers the mechanism. For this 
 
 One early choice in a client's `.env`: `NODE_SESSION_MODE`, how people stay signed in (`jwt`, the default, or `cookie`), which decides whether the two signing secrets are needed at all. Changing it later signs everyone out. See [Choosing the session mode](./account-sessions.md#choosing-the-session-mode).
 
+## What it adds to the shared reference {#reference-notes}
+
+- **Errors:** the 2FA wrong-code lock answers `RATE_LIMITED` on the tenth wrong code of a window. The stop at 100 wrong codes in a row is a `422` `TWO_FACTOR_FACTORS_OFF` with its own sentence, not a 429: waiting does not help, only a backup code does.
+- **Responses:** the session list is an unpaged `{ sessions }`, and logout answers `204` with no body.
+
 ## Read next
 
 - [Proving an address, deletion and data export](./account-proof-and-export.md) — a deeper page of this module

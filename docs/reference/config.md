@@ -5,8 +5,8 @@ audience: [anyone]
 
 # `GET /config` — the boot answer
 
-One public call carries what a client needs before anyone has signed in: the session settings, the
-sign-in providers, the antibot parameters, who runs the site once it is set, how to reach its support and which Terms are in force.
+One public call carries what a client needs before anyone has signed in: how to reach its support and, once it is set, who runs the site. Every module that has something a client needs before it has a
+session adds its own member.
 
 | Member           | Owner     | What it tells the client                                                                                       |
 | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
@@ -17,23 +17,21 @@ sign-in providers, the antibot parameters, who runs the site once it is set, how
 | `termsVersion`   | `account` | which text of the Terms is in force                                                                            |
 | `antibot`        | `antibot` | the active human challenge, its public parameters, and every rung's status                                     |
 
-Each module keeps its piece and declares it as `publicConfig` on its manifest (`account`: session,
-OAuth providers, Terms version; `site`: the operator; `antibot`: the challenge). The route lives in
+Each module keeps its piece and declares it as `publicConfig` on its manifest (a module's human-challenge settings, for one). The route lives in
 `src/app/config-routes.ts` because the answer belongs to neither owner: `app` merges what the enabled
-modules declare with `supportEmail`, and names none of them. A build with no module answers
+modules declare with `supportEmail`, and names none of them. A build with no module, or a `site` with no operator set, answers
 `{ supportEmail }` alone. The contract follows the same split: the root's `Config` holds
 `supportEmail`, and each module adds its members from its own `openapi.root.yaml`
 ([`x-properties-from`](../build/contract-fragmentation-other-bundles.md#extending-another-modules-contract)).
 
 None of it changes while the process runs, so a success answers `Cache-Control: public, max-age=60`.
-A refusal (an unknown `NODE_ANTIBOT_PROVIDER`, say, answers 500) keeps the app-wide `no-store`.
+A refusal (a module's settings that do not parse, say, answers 500) keeps the app-wide `no-store`.
 
 A route read from the environment is kept for the same minute through `environmentCache`. See
 [language-neutral routes](../understand/redis-cache-keys.md#language-neutral-routes).
 
-A module a project can remove has its own routes, and a core answer may not reach them, so the
-client asks for each in parallel. That is why the operator's legal identity is here: a project with
-only the core modules still prints it.
+A module a project can remove has its own routes, and the kernel's answer may not reach them, so a
+client with several such modules asks for each in parallel.
 
 ```mermaid
 sequenceDiagram

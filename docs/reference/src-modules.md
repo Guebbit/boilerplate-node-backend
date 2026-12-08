@@ -51,9 +51,8 @@ flowchart TD
 
 ## The core shape
 
-Most modules have all of these. `antibot`, `observability` and `site`
-are the exceptions — none owns a collection, so none has a `model.ts`/`repository.ts` — everything
-else here still holds.
+Most modules have all of these. A module that owns no collection has no `model.ts`/`repository.ts`;
+everything else here still holds.
 
 | Pattern                          | What it is                                                                                                                                                                                                                                                                                                               | Read next                                                                                                                   |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
@@ -96,16 +95,13 @@ Present when the domain needs it. A module that has none of these is not incompl
 
 ::: tip A module's seed records are not in this folder
 `scenarios/<name>.ts`, outside `src/` entirely, upserted through the shared seeding primitive and
-collected from disk by `npm run regenerate` into `scenarios/module-fixtures.generated.ts` — what `npm run scenario:apply` and the demo profile put in the
-database. See [Data](./data.md) and [Demo profile](../build/demo-profile.md).
+collected from disk by `npm run regenerate` into `scenarios/module-fixtures.generated.ts`.
 :::
 
 ## The one-offs
 
 A few shapes exist in exactly one module each (and `config.ts` in several). They are
-genuine one-offs rather than a naming drift: each is a piece of a domain no other domain has, and
-three of them are `account`'s, because proving who somebody is has more moving parts than any
-other domain here.
+genuine one-offs rather than a naming drift: each is a piece of a domain no other domain has.
 
 | Pattern                                     | What it is                                                                                                                                                                                                                                                                                                                                             | Read next                                                                                |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
