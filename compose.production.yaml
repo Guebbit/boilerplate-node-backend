@@ -328,7 +328,7 @@ services:
             # gitignored and throwaway — and it is THIS mount that makes each durable here
             # instead, not the folder name.
             #
-            # `tmp/storage/` holds the account exports, which rules
+            # `tmp/storage/` holds the stored files, which rules
             # tmpfs out on its own.
             - storage:/app/tmp/storage
             # `tmp/quarantine/` holds uploads awaiting their scan. `reap:quarantine` counts a file

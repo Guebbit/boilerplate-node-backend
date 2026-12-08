@@ -66,7 +66,15 @@ export const ALLOWED: { prefix: string; reason: string }[] = [
     { prefix: 'dist/', reason: 'the build output, written by build' },
     {
         prefix: 'public/images/seed/',
-        reason: 'the seed images folder, which a media bucket names (FIXTURE_FOLDERS) but core does not carry'
+        reason: 'the seed images folder, which a media bucket names (FIXTURE_FOLDERS) and a tier without seed images does not carry'
+    },
+    {
+        prefix: 'docs/modules/zammad.md',
+        reason: "the helpdesk module's page, cited by the CI job that proves it; a tier without that module does not carry it"
+    },
+    {
+        prefix: 'docs/operate/zammad.md',
+        reason: "the helpdesk operator's page, cited by the CI job that proves it; a tier without that module does not carry it"
     }
 ];
 

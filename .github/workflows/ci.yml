@@ -27,6 +27,8 @@ name: CI
 #                     its runtime user cannot write under `src/`
 #                     `backup-drill` — the backup image backs up a real Mongo and the restore drill restores it
 #                     `deploy-drill` — a bad deploy is refused and the previous image comes back
+#                     `zammad` — a real Zammad boots from the `helpdesk` services of the production compose file,
+#                     a token creates and reads a ticket, and the helpdesk drill passes on Docker
 #                     `publish-image` — where `vars.PUBLISH_IMAGE` is `true` (not the empty tier), pushes the
 #                     proven image to a registry as `<sha>` and the moving `latest`; skipped until
 #                     `vars.IMAGE_REGISTRY` is set
@@ -994,6 +996,7 @@ jobs:
         permissions:
             contents: read
         outputs:
+            zammad: ${{ steps.detect.outputs.zammad }}
             # The sign-in flow: `replicas` and `broker` start every case by signing up.
             account: ${{ steps.detect.outputs.account }}
             # The app's own alert rules (`alert-rules`).
@@ -1011,7 +1014,7 @@ jobs:
             - name: Look for the modules
               id: detect
               run: |
-                  for module in account antibot observability; do
+                  for module in zammad account antibot observability; do
                     if test -d "src/modules/$module"; then echo "$module=true" >> "$GITHUB_OUTPUT"; else echo "$module=false" >> "$GITHUB_OUTPUT"; fi
                   done
                   if test -d src/modules/antibot; then
@@ -1019,6 +1022,175 @@ jobs:
                   else
                     echo 'e2e-matrix={"include":[{"shard":"all","slice":""}]}' >> "$GITHUB_OUTPUT"
                   fi
+
+    zammad:
+        # A real Zammad, booted from the `helpdesk` services of compose.production.yaml BY NAME, so the
+        # pins CI proves are the pins an operator runs: a Dependabot bump is proven before it merges.
+        # Seeded by docker/zammad/autowizard.drill.json (`AUTOWIZARD_JSON`); the API token is minted with
+        # one basic-auth `POST /api/v1/user_access_token` (the wizard's own token is not an API token).
+        # Then a smoke check (the token creates and reads a ticket), `npm run tool -- zammad:setup` for our ticket
+        # fields, `npm run test:zammad` (the adapter contract, the module's journeys and its GDPR checks
+        # against this real Zammad), and `npm run helpdesk:drill` for the client-address,
+        # `Authorization` and geo-lookup checks on Docker (the same script runs on Podman on a laptop).
+        # The boot time goes to the job summary: if a boot is over ~10 minutes or flaky, this moves to a
+        # schedule and to pin-bump PRs (docs/operate/zammad.md).
+        # Not in the `ci` job's `needs:` until its first real run on GitHub has passed.
+        # Skipped where the module is absent.
+        needs: detect-modules
+        if: needs.detect-modules.outputs.zammad == 'true'
+        runs-on: ubuntu-latest
+        # Boot ~5 minutes, the suites ~10 (Zammad runs its Data Privacy tasks on a ten-minute tick), the drill ~10.
+        timeout-minutes: 60
+        permissions:
+            contents: read
+        env:
+            CONTAINER_ENGINE: docker
+            COMPOSE_PROJECT_NAME: boilerplate-zammad-ci
+            ZAMMAD_PORT: '3060'
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Setup
+              # `setup-mongod`: the journeys run the app in this process, on the in-memory mongod the base jest config starts.
+              uses: ./.github/actions/setup
+              with:
+                  setup-mongod: 'true'
+
+            - name: Make a throwaway client for the stack
+              # Every secret the compose file names gets a random value (an empty file is "unset" for the
+              # optional ones, and Zammad reads only its own three). The image variable is required by the
+              # file's interpolation and only `app` runs it, so Zammad's own image stands in.
+              run: |
+                  mkdir -p "clients/$COMPOSE_PROJECT_NAME/secrets"
+                  grep -oE 'secrets/[a-z_]+$' compose.production.yaml | cut -d/ -f2 | sort -u | while read -r name; do
+                      openssl rand -hex 32 >"clients/$COMPOSE_PROJECT_NAME/secrets/$name"
+                      chmod 0644 "clients/$COMPOSE_PROJECT_NAME/secrets/$name"
+                  done
+                  # `media` is not in the helpdesk profile, but compose interpolates its Garage key from here
+                  # (the same value as the secret file) and refuses a file without it.
+                  printf 'COMPOSE_PROFILES=helpdesk\nMEDIA_SECRET_KEY=%s\n' "$(cat "clients/$COMPOSE_PROJECT_NAME/secrets/media_secret_key")" >"clients/$COMPOSE_PROJECT_NAME/.env"
+                  {
+                      echo "COMPOSE=$CONTAINER_ENGINE compose --env-file clients/$COMPOSE_PROJECT_NAME/.env -f compose.yaml -f compose.production.yaml"
+                      echo "APP_IMAGE=$(sed -n -E 's/^x-zammad-image: &zammad-image (.+)$/\1/p' compose.production.yaml)"
+                      echo "ZAMMAD_AUTOWIZARD_JSON=$(base64 -w0 docker/zammad/autowizard.drill.json)"
+                  } >>"${GITHUB_ENV:-/dev/stderr}"
+
+            - name: Boot Zammad and run the seed
+              # `zammad-init` migrates and exits 0; nginx answers once Rails is healthy. A cold pull and
+              # the first migration take minutes. The wait is bounded at ten minutes, the line H13 drew.
+              run: |
+                  start=$(date +%s)
+                  $COMPOSE up -d zammad-init zammad-nginx zammad-scheduler zammad-websocket
+                  init=unknown
+                  for _ in $(seq 1 120); do
+                      id=$($CONTAINER_ENGINE ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --filter label=com.docker.compose.service=zammad-init | head -n 1)
+                      init=$($CONTAINER_ENGINE inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$id" 2>/dev/null || true)
+                      if [ "$init" = "exited 0" ] && curl -fsS "http://127.0.0.1:$ZAMMAD_PORT/api/v1/getting_started" >/dev/null 2>&1; then break; fi
+                      sleep 5
+                  done
+                  seconds=$(($(date +%s) - start))
+                  if [ "$init" != "exited 0" ]; then
+                      echo "zammad-init: $init"
+                      printf '### Zammad boot\n\nTimed out after **%s s** (zammad-init: %s).\n' "$seconds" "$init" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+                      exit 1
+                  fi
+                  # Running the wizard creates the admin and applies the file's settings, once.
+                  curl -fsS "http://127.0.0.1:$ZAMMAD_PORT/api/v1/getting_started/auto_wizard" | grep -q '"auto_wizard_success":true'
+                  seconds=$(($(date +%s) - start))
+                  echo "Zammad booted and seeded in ${seconds}s"
+                  printf '### Zammad boot\n\nBooted and seeded in **%s s** (from compose up to a seeded wizard).\n' "$seconds" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+            - name: Mint the API token and smoke-test it
+              # The token must be able to create a ticket and read it back: that is all the adapter does.
+              # Basic auth is only for this one call; everything after it carries the token.
+              # `field <name>` prints one top-level field of the JSON on stdin (node, so no `jq` to install).
+              run: |
+                  base="http://127.0.0.1:$ZAMMAD_PORT/api/v1"
+                  field() { node -e 'let b="";process.stdin.on("data",(c)=>{b+=c}).on("end",()=>{const v=JSON.parse(b)[process.argv[1]];if(v===undefined){process.exit(1)}process.stdout.write(String(v))})' "$1"; }
+                  token=$(curl -fsS -u 'drill-admin@example.com:Drill-Admin-Pass-2026' -H 'Content-Type: application/json' \
+                      -d '{"name":"ci-smoke","permission":["ticket.agent"]}' "$base/user_access_token" | field token)
+                  echo "::add-mask::$token"
+                  created=$(curl -fsS -H "Authorization: Token token=$token" -H 'Content-Type: application/json' \
+                      -d '{"title":"ci smoke","group":"Users","customer_id":"guess:ci-smoke@example.com","article":{"subject":"ci smoke","body":"hello","type":"note","internal":false}}' \
+                      "$base/tickets" | field id)
+                  title=$(curl -fsS -H "Authorization: Token token=$token" "$base/tickets/$created" | field title)
+                  [ "$title" = "ci smoke" ] || { echo "read back '$title'"; exit 1; }
+                  echo "the token created ticket $created and read it back"
+
+            - name: Set our ticket fields up, and mint the suites' tokens
+              # Without `zammad:setup` Zammad drops `request_ref` silently and the `condition` search finds
+              # nothing. Creating the fields makes Zammad restart itself once: wait for the NEW process (the
+              # container's start time moves), or the suites would meet the dying one. Two tokens: the
+              # integration user's and an admin's (the field setup, settings, throwaway users).
+              # The integration user holds exactly the role `App integration` (`ticket.agent`,
+              # `admin.data_privacy`, no group access until `zammad:setup` grants it), as
+              # docs/modules/zammad.md#setup step 5 has the installer make it, so the suites run with what
+              # production runs with, not the admin's reach. `zammad:setup` also leaves a marker in OUR
+              # database, so a throwaway mongod holds it for that one run.
+              run: |
+                  base="http://127.0.0.1:$ZAMMAD_PORT/api/v1"
+                  field() { node -e 'let b="";process.stdin.on("data",(c)=>{b+=c}).on("end",()=>{const v=JSON.parse(b)[process.argv[1]];if(v===undefined){process.exit(1)}process.stdout.write(String(v))})' "$1"; }
+                  mint() { curl -fsS -u 'drill-admin@example.com:Drill-Admin-Pass-2026' -H 'Content-Type: application/json' -d "{\"name\":\"$1\",\"permission\":$2}" "$base/user_access_token" | field token; }
+                  admin_auth='drill-admin@example.com:Drill-Admin-Pass-2026'
+                  role_id=$(curl -fsS -u "$admin_auth" -H 'Content-Type: application/json' -d "{\"name\":\"App integration\",\"active\":true,\"permissions\":[\"ticket.agent\",\"admin.data_privacy\"]}" "$base/roles" | field id)
+                  curl -fsS -u "$admin_auth" -H 'Content-Type: application/json' -d "{\"login\":\"integration@helpdesk.invalid\",\"email\":\"integration@helpdesk.invalid\",\"password\":\"$(openssl rand -hex 24)\",\"role_ids\":[$role_id]}" "$base/users" >/dev/null
+                  # The token comes from the Rails console, as docs/modules/zammad.md#setup step 6 has the installer
+                  # do it: a user mints tokens only for themselves, and the access-token permission is off in production.
+                  # `tail -n 1`: the console may print warnings before the token.
+                  integration=$($COMPOSE exec -T zammad-railsserver bash -c 'export POSTGRESQL_PASS="$(cat /run/secrets/zammad_postgres_password)"; bundle exec rails r "puts Token.create!(action: %q(api), user_id: User.find_by(login: %q(integration@helpdesk.invalid)).id, persistent: true, expires_at: 1.year.from_now, preferences: {permission: %w[ticket.agent admin.data_privacy]}).token"' | tail -n 1)
+                  admin=$(mint ci-admin '["admin"]')
+                  echo "::add-mask::$integration"
+                  echo "::add-mask::$admin"
+                  rails=$($CONTAINER_ENGINE ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --filter label=com.docker.compose.service=zammad-railsserver | head -n 1)
+                  started=$($CONTAINER_ENGINE inspect --format '{{.State.StartedAt}}' "$rails")
+                  # The setup leaves its "groups verified" marker in a throwaway mongod, removed with the step.
+                  mongod_bin="${MONGOMS_SYSTEM_BINARY:-mongod}"
+                  dbdir=$(mktemp -d)
+                  "$mongod_bin" --dbpath "$dbdir" --port 27099 --bind_ip 127.0.0.1 --fork --logpath "$dbdir/mongod.log" >/dev/null
+                  trap '"$mongod_bin" --dbpath "$dbdir" --shutdown >/dev/null 2>&1 || true' EXIT
+                  out=$(NODE_ENV=test NODE_DB_URI="mongodb://127.0.0.1:27099/zammad-setup" NODE_ZAMMAD_URL="http://127.0.0.1:$ZAMMAD_PORT" NODE_ZAMMAD_API_TOKEN="$admin" NODE_ZAMMAD_GROUP=Users ZAMMAD_ADMIN_TOKEN="$admin" npm run tool -- zammad:setup 2>&1) || { echo "$out"; exit 1; }
+                  echo "$out"
+                  if echo "$out" | grep -q '"restartNeeded":true'; then
+                      restarted=no
+                      for _ in $(seq 1 60); do
+                          now=$($CONTAINER_ENGINE inspect --format '{{.State.StartedAt}}' "$rails")
+                          if [ "$now" != "$started" ] && curl -fsS -H "Authorization: Token token=$admin" "$base/tickets?per_page=1" >/dev/null 2>&1; then restarted=yes; break; fi
+                          sleep 5
+                      done
+                      [ "$restarted" = yes ] || { echo "Zammad did not come back after the field setup"; exit 1; }
+                  fi
+                  {
+                      echo "NODE_TEST_ZAMMAD_URL=http://127.0.0.1:$ZAMMAD_PORT"
+                      echo "NODE_TEST_ZAMMAD_TOKEN=$integration"
+                      echo "NODE_TEST_ZAMMAD_ADMIN_TOKEN=$admin"
+                  } >>"${GITHUB_ENV:-/dev/stderr}"
+
+            - name: The real-Zammad suites (adapter contract, journeys, GDPR)
+              # `npm run test:zammad`: an unset variable fails it, never skips it. The journeys wait for
+              # Zammad's own Data Privacy scheduler (a ten-minute tick), so this step takes minutes.
+              run: |
+                  start=$(date +%s)
+                  npm run test:zammad
+                  printf '### Real-Zammad suites\n\nPassed in **%s s**.\n' "$(($(date +%s) - start))" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+            - name: Show the Zammad logs when a step failed
+              if: failure()
+              run: $COMPOSE logs --no-color --tail 200 zammad-init zammad-railsserver zammad-nginx
+
+            - name: Take the smoke stack down
+              # The drill below boots its own, and two Zammads at once are an avoidable memory bill.
+              # The client directory holds the throwaway secrets: it goes too.
+              if: always()
+              run: |
+                  $COMPOSE down -v --remove-orphans
+                  rm -rf "clients/$COMPOSE_PROJECT_NAME"
+
+            - name: The helpdesk drill (client address, Authorization, geo lookup)
+              # Docker leg of H20. Real Chromium (preinstalled on this runner) signs in through the drill's edge proxy.
+              run: npm run helpdesk:drill
 
     publish-image:
         # Builds the production image ONCE per push to `main` of a repository that publishes
@@ -1290,7 +1462,7 @@ jobs:
             - resolve-frontend
             - detect-modules
             - frontend-e2e
-            # `boot`, `backup-drill`, `deploy-drill`, `publish-image`, `audit` and (until its first
+            # `boot`, `backup-drill`, `deploy-drill`, `zammad`, `publish-image`, `audit` and (until its first
             # green run) `scaffold-measure` are deliberately excluded — see their own comments above.
         runs-on: ubuntu-latest
         timeout-minutes: 5

@@ -57,7 +57,8 @@ import {
 } from './openapi-document';
 
 /**
- * The narrative order the contract has always had — what a caller meets first, then the account — and the order the client collections group their requests in.
+ * The narrative order the contract has always had — what a caller meets first, then the modules
+ * built on the account — and the order the client collections group their requests in.
  *
  * A PREFERENCE, not a registry: {@link MODULE_SECTIONS} discovers membership from disk, so a
  * module that is deleted drops out and a new one is appended alphabetically (`scripts/contracts/section-order.ts`).

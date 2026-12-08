@@ -194,9 +194,13 @@ for service in app worker worker-heavy cron setup; do
     fi
     echo "$env_dump" | grep -qx 'NODE_SMTP_PASS_FILE=/run/secrets/smtp_password' ||
         die "$service has no NODE_SMTP_PASS_FILE"
-    if echo "$env_dump" | grep -qE '^(NODE_PSEUDONYM_KEY|NODE_PII_ENCRYPTION_KEY|NODE_DEVICE_COOKIE_SECRET|NODE_SMTP_PASS)='; then
-        die "$service holds a secret value in its environment"
-    fi
+    # A secret that arrives as a file (`NAME_FILE`) must not also sit in the environment as `NAME`.
+    # Derived from the `_FILE` entries, so no tier keeps a list of its own secret names.
+    for secret in $(echo "$env_dump" | sed -n -E 's/^([A-Z0-9_]+)_FILE=.*/\1/p'); do
+        if echo "$env_dump" | grep -q "^${secret}="; then
+            die "$service holds $secret as a value in its environment"
+        fi
+    done
 done
 
 step "deploy 2: an image that exits at once is refused and the first one comes back"
