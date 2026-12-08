@@ -327,6 +327,10 @@ throwing consumer would, so the row is retried and then parked `dead`. An unknow
 not refused. No broker is involved: nothing here crosses a process boundary that was not already
 crossed by `webhooks`' own queue.
 
+## When the broker is down
+
+A webhook delivery already is a durable row, so it does not write a `jobs` row. While the broker is down the worker runs the module's `fallbackSweep` (`sendDueWebhookDeliveries`) and sends what is due, and the cron sweep leaves those rows alone so nothing is sent twice. The worker also serves `GET /observability/metrics`, because `webhook_delivery_attempts_total` and `queue_jobs_dead_lettered_total` move only in the worker. See [RabbitMQ](../understand/rabbitmq.md#when-the-broker-is-down).
+
 ## The `integrations` profile is where a real consumer would go
 
 `webhook-tester` answers _"did we send it, and what did it look like?"_ — the everyday need, and

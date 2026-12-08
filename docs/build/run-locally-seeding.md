@@ -63,3 +63,7 @@ A deployment never runs any of it. `docker/deploy.sh <client>` starts the stack 
 | `db:bootstrap`: indexes **plus** the demo data | `deploy:setup`: indexes plus an empty site row |
 | Demo accounts with published passwords         | No seeded accounts at all                      |
 | Wiped and rebuilt freely                       | Real rows; `scenario:apply` is refused         |
+
+## Seeding and the Redis cache
+
+`npm run scenario:apply` writes straight to Mongo and never reaches Express, so nothing clears the cache for it. When Redis is unreachable, `scenario:apply` ignores that and keeps seeding (an unreachable Redis must not block a seed), while `db:cache:clear` exits `1`, since a recovery tool that announces `0 keys removed` and exits `0` lies. A freshly-seeded database can otherwise still render as an empty list from a stale entry. See [Redis cache](../understand/redis-cache.md#writes-that-bypass-the-api).

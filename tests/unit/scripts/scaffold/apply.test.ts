@@ -26,7 +26,6 @@ import { REPO_ROOT } from '@tests/paths';
 const COPIED = [
     '.prettierrc',
     '.prettierignore',
-    'src/modules.ts',
     'tests/cross-cutting/replace-patch-parity.test.ts'
 ];
 
@@ -64,13 +63,10 @@ afterEach(() => {
 });
 
 describe('applyScaffold', () => {
-    it('writes every planned file and registers the module', async () => {
+    it('writes every planned file', async () => {
         const plan = await applyScaffold(root, OPTIONS, identity);
 
         for (const file of plan.files) expect(existsSync(path.join(root, file.path))).toBe(true);
-        expect(readFileSync(path.join(root, 'src/modules.ts'), 'utf8')).toContain(
-            "import scaffoldProbe from './modules/scaffold-probe/module';"
-        );
         expect(
             readFileSync(
                 path.join(root, 'src/modules/scaffold-probe/authorization-roles.yaml'),
@@ -81,12 +77,8 @@ describe('applyScaffold', () => {
 
     it('refuses a second scaffold of the same name, listing why, and writes nothing more', async () => {
         await applyScaffold(root, OPTIONS, identity);
-        const registry = readFileSync(path.join(root, 'src/modules.ts'), 'utf8');
 
-        await expect(applyScaffold(root, OPTIONS, identity)).rejects.toThrow(
-            /already exists[\s\S]*already registered/
-        );
-        expect(readFileSync(path.join(root, 'src/modules.ts'), 'utf8')).toBe(registry);
+        await expect(applyScaffold(root, OPTIONS, identity)).rejects.toThrow(/already exists/);
     });
 
     it('refuses before writing anything when a central file has changed shape', async () => {

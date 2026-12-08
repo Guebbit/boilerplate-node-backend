@@ -1,19 +1,19 @@
 /**
  * @module
  * The edits a new module still makes OUTSIDE its own folder, as pure text transforms. Today that
- * is two files, and each is here because something reads a hand-kept list:
+ * is one file, because something reads a hand-kept list:
  *
- * | file                                            | when                  | why a module is named there                  |
- * | ----------------------------------------------- | --------------------- | -------------------------------------------- |
- * | `src/modules.ts`                                | always                | the registry: import, array, `ModuleName`    |
- * | `tests/cross-cutting/replace-patch-parity.test.ts` | a Replace/Update pair | the exact set of PUT/PATCH pairs          |
+ * | file                                               | when                  | why a module is named there      |
+ * | -------------------------------------------------- | --------------------- | -------------------------------- |
+ * | `tests/cross-cutting/replace-patch-parity.test.ts` | a Replace/Update pair | the exact set of PUT/PATCH pairs |
+ *
+ * The module registry is not one of them: `npm run regenerate` writes it from the folders.
  *
  * Each transform throws when its anchor is gone, so a file that changed shape refuses the
  * scaffold before anything is written instead of being silently skipped.
  */
 
 import type { ModuleNames } from './names';
-import { registerModule } from './registry';
 
 /** One edit to an existing file. */
 export interface CentralEdit {
@@ -63,7 +63,6 @@ const addParityEntry = (source: string, names: ModuleNames): string => {
  * @returns the edits, in a stable order
  */
 export const centralEdits = (names: ModuleNames): CentralEdit[] => [
-    { path: 'src/modules.ts', apply: (source) => registerModule(source, names) },
     {
         path: 'tests/cross-cutting/replace-patch-parity.test.ts',
         apply: (source) => addParityEntry(source, names)

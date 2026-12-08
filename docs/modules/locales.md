@@ -228,6 +228,10 @@ anywhere central — `audit.ts` and `metrics.ts` register or augment themselves,
 domain. A module's slice of the demo records lives in `scenarios/<name>.ts` instead, deliberately
 outside this list — see [Data](../reference/data.md#the-demo-records).
 
+## How its reads are cached
+
+The active locale manifest answers the SAME thing to every caller with the same read scope, so it stays cached, keyed by that scope and never per caller. A custom role or an API key can hold `display:Locale` without another subject's staff key; such a caller reads the anonymous scope and so shares the visitors' entry, which is why `scopeKey` alone is not trusted for a draft preview. The route list is in [Redis cache keys](../understand/redis-cache-keys.md).
+
 ## What is cached, and what clears it
 
 The five public reads are kept in Redis for an hour and are [language-neutral](../understand/redis-cache-keys.md#language-neutral-routes):
@@ -411,6 +415,10 @@ the manifest, in the module's own `module.yaml` — one plain file, read by `.de
 as the enforced allow-list behind `npm run check`, not by the app at runtime — see
 [Strategic DDD](../understand/strategic-ddd.md) §2 and §4. Demo data is not on the manifest either:
 `scenarios/<module>.ts` reads a module's repository and factories directly.
+
+## Language-neutral reads
+
+`locales` hands the merged list of every module's language-neutral reads (`AppModule.languageNeutralReads`) to `setCache`, so a response that does not depend on `Accept-Language` is cached once instead of once per language. See [Redis cache keys](../understand/redis-cache-keys.md#language-neutral-routes).
 
 ## Read next
 

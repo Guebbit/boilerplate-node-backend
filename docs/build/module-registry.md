@@ -9,8 +9,8 @@ Part of [Adding & removing a module](./module-lifecycle.md): the one folder-driv
 
 ## The one registry, and everything that reads from the folder
 
-A module is named in exactly one place that decides whether it exists: `enabledModules` in
-`src/modules.ts`. Everything else a module has to say about itself sits in its own folder, and the
+A module exists when its folder has a `module.ts`: `npm run regenerate` lists every such folder in
+`enabledModules` (`src/modules.generated.ts`, gitignored and rebuilt on install; `src/modules.ts` re-exports it). Everything else a module has to say about itself sits in its own folder, and the
 tables built from it read it from there.
 
 ```mermaid
@@ -19,7 +19,7 @@ flowchart LR
     M["src/modules/&lt;name&gt;/"] --> Y["module.yaml<br/><i>tier tag, summary, dependsOn</i>"]
     M --> F["openapi.yaml · asyncapi.yaml<br/>authorization.yaml · authorization-roles.yaml<br/>personas.yaml · alerts.yaml · frontend-links.yaml · probes.ts"]
     M --> T["module.ts<br/><i>name, routes, personalData…</i>"]
-    R["src/modules.ts<br/><i>the registry</i>"] --> T
+    R["src/modules.generated.ts<br/><i>the registry, generated</i>"] --> T
     Y --> D["docs index + sidebar"]
     F --> B["contract bundles<br/>client collections"]
     T --> A["app tier: routes, seeding,<br/>i18n, personal data<br/>+ the router-guard tests"]

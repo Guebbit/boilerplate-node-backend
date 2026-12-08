@@ -1,7 +1,7 @@
 /**
  * @module
  * The I/O half of the scaffolder: refuse when the module already exists, collect the schema names
- * already taken, then write the planned files and the registry lines. Everything decided lives in
+ * already taken, then write the planned files. Everything decided lives in
  * the pure files beside it; this one only touches the disk, under a `root` it is given so a test
  * can point it at a scratch directory.
  */
@@ -12,12 +12,8 @@ import type { ScaffoldOptions } from './options';
 import { collidingSchemas, planModule, type ScaffoldPlan } from './plan';
 import { centralEdits } from './central-edits';
 import type { FormatText } from './format-text';
-import { isRegistered } from './registry';
 import { modulesWith } from '../modules-on-disk';
 import { readModuleFragment } from '../contracts/fragments';
-
-/** Where the registry sits, relative to a repo root. */
-const REGISTRY = 'src/modules.ts';
 
 /**
  * Every schema name any module's contract fragment declares.
@@ -46,8 +42,6 @@ export const refusalsFor = (root: string, plan: ScaffoldPlan): string[] => {
         problems.push(`src/modules/${names.kebab}/ already exists.`);
     if (existsSync(path.join(root, 'docs/modules', `${names.kebab}.md`)))
         problems.push(`docs/modules/${names.kebab}.md already exists.`);
-    if (isRegistered(readFileSync(path.join(root, REGISTRY), 'utf8'), names.kebab))
-        problems.push(`${names.kebab} is already registered in ${REGISTRY}.`);
 
     const clash = collidingSchemas(names, takenSchemaNames(root));
     if (clash.length > 0)

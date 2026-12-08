@@ -220,6 +220,10 @@ This module's own rules are in its `alerts.yaml`, with their `promtool` cases in
 
 `GET /api-keys` adds `maxExpiresAt` next to `meta` in the paged answer ([Responses](../reference/responses.md)).
 
+## Its answers are never cached
+
+`POST /api-keys` answers a secret, so the response is uncacheable: a response is uncacheable unless a route says otherwise, and a secret in one (a minted key, a webhook secret, an audit page) cannot be kept by a shared cache or a browser's disk because an author forgot a header. See [Redis cache keys](../understand/redis-cache-keys.md#response-headers).
+
 ## Read next
 
 - [Security](../understand/security.md#machine-to-machine-credentials) — how a machine credential is checked

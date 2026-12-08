@@ -5,8 +5,8 @@ audience: [developer, architect]
 
 # Modules
 
-A domain lives in exactly one folder. Adding one is a folder plus its registration in `src/modules.ts`, and at most three hand-kept lists
-([the central edits](../build/module-scaffolder.md#the-central-edits)); removing one is `rm -rf` plus deleting that registration. Everything on this page exists to make those
+A domain lives in exactly one folder. Adding one is a folder plus `npm run regenerate`, and at most one hand-kept list
+([the central edits](../build/module-scaffolder.md#the-central-edits)); removing one is `rm -rf` plus the same. Everything on this page exists to make those
 two sentences true; [Adding & removing a module](../build/module-lifecycle.md) walks the steps.
 
 > New to the words **domain** and **barrel**? They are defined with a picture each in
@@ -76,7 +76,7 @@ flowchart TD
 
 | File                                                 | Required?                                                                          | What it is                                                                                                                                                                                                                                                                           |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `module.ts`                                          | **yes**                                                                            | the manifest — the only file `src/modules.ts` imports                                                                                                                                                                                                                                |
+| `module.ts`                                          | **yes**                                                                            | the manifest — the only file the generated registry imports                                                                                                                                                                                                                          |
 | `index.ts`                                           | **yes**                                                                            | the public barrel                                                                                                                                                                                                                                                                    |
 | `routes.ts` + `controllers/`                         | only if the domain serves HTTP                                                     | only `access` has neither                                                                                                                                                                                                                                                            |
 | `service.ts` · `repository.ts` · `model.ts`          | only if it owns data                                                               | `observability` owns none — it serves URLs over other domains' data                                                                                                                                                                                                                  |
@@ -94,17 +94,16 @@ flowchart TD
 | `tests/unit/` · `tests/contract/`                    | yes, in practice                                                                   | deleted with the module                                                                                                                                                                                                                                                              |
 
 The table lists what a module MAY have. What decides **where** in the module a file goes is one
-rule, and `account` is the module that forced it to be written down:
+rule:
 
 > A module root holds the manifest, the barrel, the contract files, the single-file layers and the
 > self-registering slots. Everything else goes in a folder named for what it holds.
 
-Under it, `account`'s token surface sits in `session/`, its behaviour in `services/`, and its
-collection files are plainly `model.ts` and `repository.ts`. A file at the root is a layer, and a
-folder is a subject.
+Under it, a module's behaviour sits in `services/`, and its collection files are plainly
+`model.ts` and `repository.ts`. A file at the root is a layer, and a folder is a subject.
 
 Nothing central enumerates these. `audit.ts` and `metrics.ts` register or augment
-themselves on import, and `events.ts` holds only the event names (the payloads are in `asyncapi.domain-events.yaml`); `locales` is declared in the manifest so the i18n boot can walk the registry
+themselves on import, and `events.ts` holds only the event names (the payloads are in `asyncapi.domain-events.yaml`); `locales/` is declared in the manifest so the i18n boot can walk the registry
 without naming a domain.
 
 `probes.ts` is the one row that is not obvious from the name. A generated API collection can only
@@ -115,16 +114,6 @@ the collection generator emits them after its contract-derived requests. A handf
 finds `probes.ts` files by scanning `src/modules/` (`scripts/contracts/client-collections-bundle.ts`), so there is no list to edit: a
 module that writes one is in the collections, and a deleted module simply has none. See
 [Contract Ownership & Fragmentation](../build/contract-fragmentation.md#the-client-collections-generated).
-
-`providers/` is a **module-tier port**: the same inversion as `AuditSink` and `ImageStore`, owned
-by a domain instead of by the substrate. `account/oauth/providers/` declares what an identity provider must
-do (`github.ts` and `google.ts` are real; the `fake` is a test double outside `src/`), and a provider is on when its
-client id and secret are set — so adding one means writing a file beside them, while the contract, the service and the
-frontend hear nothing. It belongs to `account` and not to `infrastructure` for the reason the
-`infrastructure` / `kernel` line already gives: the OAuth handshake is this domain's business, and a
-substrate that knew what one was would be holding a business rule. The shape is shared, not
-copied — `infrastructure/observability/analytics/index.ts` builds its own `NODE_ANALYTICS_PROVIDER`
-seam from `createProviderRegistry` (`infrastructure/runtime/provider-registry.ts`).
 
 `emails.ts` exists for a boundary reason. An email is rendered by
 `infrastructure/adapters/email.worker.ts`, which drains a queue possibly in another process, long after
@@ -182,8 +171,8 @@ one here would only go stale. What follows is the **rules** the generated graph 
 ### The bus is not transactional, and must not be made so
 
 That last sentence has a consequence worth stating outright, because it looks like a bug the first
-time you meet it: if cart cleanup throws while a product is being hard-deleted, **the product is
-still deleted and the orphaned cart lines stay**.
+time you meet it: if a subscriber's cleanup throws while a note is being hard-deleted, **the note is
+still deleted and what the subscriber was to clean stays**.
 
 Full detail: [The dependency graph](./modules-graph.md).
 
@@ -193,19 +182,19 @@ Full detail: [Boot order](./modules-graph.md).
 
 ## Adding and removing a domain
 
-Adding one is a folder plus its registration in `src/modules.ts`, and at most three hand-kept
-lists ([the central edits](../build/module-scaffolder.md#the-central-edits)); removing one is `rm -rf` plus
-deleting that registration. The full procedure — the conditional registries, the bundling, the two-repo step — is
+Adding one is a folder plus `npm run regenerate`, and at most one hand-kept
+list ([the central edits](../build/module-scaffolder.md#the-central-edits)); removing one is `rm -rf` plus
+the same. The full procedure — the conditional registries, the bundling, the two-repo step — is
 [Adding & removing a module](../build/module-lifecycle.md). What belongs on this page is why it works and
 what it measured.
 
 **It works because nothing central enumerates domains.** Route mounting, the seeder, the i18n boot,
 the audit vocabulary and the metrics registry all walk the registry rather than naming its entries,
-so none of them is on either checklist. `src/modules.ts` is the registry that names a domain, and
+so none of them is on either checklist. `src/modules.generated.ts` is the registry that names a domain (generated from the folders), and
 `scripts/scaffold/central-edits.ts` lists the files a new module still edits by hand. The three contract order lists name domains too, but only as a preferred position — membership is read
 off disk (`scripts/contracts/section-order.ts`), so they are not a census and never need an edit.
 
-**And it is measured, in both directions.** `wishlist` was added under it with its folder and its registration, and no edit to another module.
+**And it is measured, in both directions.** a fork's `wishlist` was added under it with its folder and its registration, and no edit to another module.
 
 Deleting a few depended-upon modules together gives these breaks:
 
@@ -265,12 +254,11 @@ tests; the tests live in `tests/cross-cutting/`, except `route-spec-parity.test.
 
 **`module-subscriptions.test.ts` is the least obvious of these**, because the thing it catches never
 fails on its own. `subscribe` is the one part of a manifest that is pure behaviour: `routes` and
-`locales` are values a test can read, but a subscription only exists as the side effect
+`locales/` are values a test can read, but a subscription only exists as the side effect
 of calling a function at boot. Nothing else in the suite calls these hooks — `app.ts` does, once —
 so an emptied `subscribe` body is invisible. The module still registers, still serves its routes,
 still passes every other check, and simply stops reacting to the rest of the system: deleting a
-product would stop emptying it out of carts and wishlists, a reservation timing out would stop
-cancelling its order.
+note would stop emptying out what refers to it.
 
 ## Read next
 

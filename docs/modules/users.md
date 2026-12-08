@@ -217,6 +217,10 @@ refused.
 
 A user edited only through its `role` changes the membership, not the user document, so the write calls `markModified('updatedAt')`: two admins on one tag cannot both change the role.
 
+## Why its reads are not cached in Redis
+
+The directory search and the item read of `users` answer something specific to the caller, so they never mount `setCache`: a shared Redis entry would not be an optimisation for them, only a store that must be proven private. The same holds for any read whose answer depends on who asks. See [Redis cache](../understand/redis-cache.md).
+
 ## Actions
 
 `User.actions` (required, on every `/users` read and write, list rows included) is one boolean per
