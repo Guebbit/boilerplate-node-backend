@@ -20,7 +20,7 @@ export const isPlainObject = (value: unknown): value is Record<string, unknown> 
  * Not named `compact` — that's lodash's own (array-only, falsy-dropping) function, and reusing
  * the name for this one invites the wrong assumption. `readInput` (`@infrastructure/http/request`)
  * needs it to keep a `||`-merged request from carrying explicit `undefined`s through to a
- * Mongoose filter, and every test factory needs it for the mirror reason: `{ stock: undefined }`
+ * Mongoose filter, and every test factory needs it for the mirror reason: `{ title: undefined }`
  * spread over a default would WIN, shadowing the model's own `default:`.
  *
  * @param source - the object to filter

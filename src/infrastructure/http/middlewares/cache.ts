@@ -267,7 +267,7 @@ interface CacheOptions {
      * browser revalidates and gets `304` when the ETag matches — one round trip, edit visible at once.
      *
      * GET only: a POST answer is `no-store` whatever this says, so a route that answers both
-     * spellings (`searchCache`) declares it once.
+     * spellings declares it once.
      */
     browserRevalidate?: boolean;
 
@@ -837,7 +837,7 @@ export const noStore = (_request: Request, response: Response, next: NextFunctio
 };
 
 /**
- * For a GET whose answer depends on who is asking (`notes`, `users`).
+ * For a GET whose answer depends on who is asking (`notes`, for example).
  *
  * Server:  never cached — RFC 9111 §3.5 rules out a shared cache storing an authenticated answer,
  *          and a per-caller key only grows the store for one caller's benefit.

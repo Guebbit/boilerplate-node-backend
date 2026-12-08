@@ -194,7 +194,7 @@ services:
     # `replicas: 1` is the other half of the mutual-exclusion story. The Mongo lease
     # (`src/infrastructure/persistence/lease.ts`) makes a second holder harmless even if this were
     # ever scaled up, but the orchestrator not scaling it in the first place is what actually keeps
-    # two `reap:orders` passes from racing.
+    # two passes of one job from racing.
     cron:
         logging: *container-logging
         build:
@@ -472,8 +472,8 @@ services:
         # Redis defaults to `maxmemory 0` — unlimited — and would grow until the host or the
         # container limit stops it. That is the wrong default for a cache: entries here are worth
         # keeping only while they are cheap, and nothing in the app bounds how many accumulate.
-        # `GET /products` is public and its answers live for an hour, so entry count follows
-        # traffic rather than catalogue size.
+        # A public read's answers live for an hour, so entry count follows
+        # traffic rather than data size.
         #
         # `allkeys-lru` is what makes the cap a cache policy rather than an error: at the ceiling
         # Redis evicts the least recently used key and accepts the write. The default

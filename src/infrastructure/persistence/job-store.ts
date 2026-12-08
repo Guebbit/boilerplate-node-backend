@@ -14,7 +14,7 @@
  *            drains is `HeldJobsStuck` (oldest held job over 15 minutes), fed by the gauges below.
  *            Only a `dead` row expires, after a week. A drained row is deleted at once, so a reset
  *            token or a 2FA code sits in Mongo only while it is undelivered.
- * Not here:  a webhook delivery keeps its own row (`webhooks`) and is sent from it by the worker's
+ * Not here:  a webhook delivery keeps its own row (in the module that sends it) and is sent from it by the worker's
  *            `fallbackSweep`, never copied in here. An image or an export IS held here: its
  *            pending marker only says "not done", not "queued".
  *
@@ -254,8 +254,7 @@ const mentionsAddress = (text: string, address: string): boolean => {
  * small by design (only jobs held while the broker was down, and dead ones for a week).
  *
  * A mail job carries an address, never a user id, so an erasure cannot find it by id: this is how
- * the erasure cascade (`users`' `remove.ts`) and the restore's final pass (`ops:reapply-erasures`,
- * through `account`) reach it.
+ * the erasure cascade of a module's remove service reaches it.
  *
  * @param emails - addresses to look for; any casing, they are normalised here
  * @param session - the erasure's transaction, so the delete commits or rolls back with it

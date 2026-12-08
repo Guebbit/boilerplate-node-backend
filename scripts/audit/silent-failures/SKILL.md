@@ -36,7 +36,7 @@ defined in RULES.md rule 4.
   `kernel`, `app`; the rest together), then `scripts/`. Small modules are never merged, so slice
   names stay stable between runs.
 - **Order:** money and stock, then auth, then data writes and deletes, then outbound effects
-  (payments, mail, the broker, webhooks), then the rest. Write the chosen order at the top of
+  (mail, the broker, webhooks), then the rest. Write the chosen order at the top of
   `whole-repo.md` before the first slice.
 - **Files:** each slice writes `whole-repo.<slice>.md`, starting with the HEAD sha it read. A slice
   with nothing to report still writes a one-line file. `whole-repo.md` is written last: the lint

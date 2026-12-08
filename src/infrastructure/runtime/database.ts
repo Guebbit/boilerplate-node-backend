@@ -279,7 +279,6 @@ export const { connection } = mongoose;
  * Needs:   a replica set; a standalone `mongod` refuses `startTransaction()` outright. Every
  *          entry point runs one: `scenarios/support/ephemeral-mongod.ts`, `compose.override.yaml`.
  *
- * @see docs/modules/payments.md#one-settlement-transaction
  * @param work - the work to run inside the transaction, given the session to pass to every write
  * @returns whatever `work` resolved with, once the transaction has committed
  */

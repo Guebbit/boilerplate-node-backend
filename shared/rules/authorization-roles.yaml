@@ -36,7 +36,7 @@
 # rules. An API key gets the `guest` rules and what it was minted with, never the audience of its
 # minter.
 #
-# Every role below is a demo persona, run against every screen — see `docs/use-the-shop/` — except
+# Every role below is a demo persona, run against every screen, except
 # `admin`, the one superuser account rather than a job. Reusing the others means the permission
 # model is exercised by the demo rather than only by its own tests.
 #

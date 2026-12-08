@@ -1,11 +1,11 @@
 /**
  * @module
  * AES-256-GCM at rest, versioned so a key rotation can decrypt an old row against the key it was
- * written under while signing new ones with the new key. Shared by `account/two-factor/totp.ts`
- * (`NODE_TOTP_ENCRYPTION_KEY`) and `webhooks/secrets.ts` (`NODE_WEBHOOK_SECRET_ENCRYPTION_KEY`) —
+ * written under while signing new ones with the new key. Shared by a TOTP wrapper
+ * (`NODE_TOTP_ENCRYPTION_KEY`) and a webhook secrets wrapper (`NODE_WEBHOOK_SECRET_ENCRYPTION_KEY`) —
  * same format, different keys, so the crypto is written once.
  *
- * Rotation is a RING, the same shape `account/session/config.ts`'s `parseKeyRing` gives the JWT
+ * Rotation is a RING, the same shape a session config's `parseKeyRing` gives the JWT
  * secrets: newest first, encrypt always with `ring[0]`, decrypt by looking up the ciphertext's own
  * stamped label among every entry the ring carries. The label is the key's own fingerprint (as the
  * login-token `keyId` is), so an operator cannot reuse or swap one.
@@ -61,7 +61,7 @@ export type SecretPurpose = 'pii' | 'totp' | 'webhook-secret';
  *
  * Fields:
  *   purpose - the ring (HKDF label).
- *   aad     - GCM associated data, e.g. `users:phone:<user _id>`. A ciphertext copied to another row
+ *   aad     - GCM associated data, e.g. `<collection>:phone:<user _id>`. A ciphertext copied to another row
  *             or field fails its auth tag instead of decrypting.
  */
 export interface SecretBinding {

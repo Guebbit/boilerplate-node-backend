@@ -198,6 +198,8 @@ The lane reviewer enforces it.
 - **Edit only this repository.** When a change belongs in another one, ask the user specifically:
   which repo, what change, why, and how it gets there (that repo's crew, or the user).
   `npm run sync:frontend` is the one standing exception.
+- **The shop is the maintained demo:** keep shared files identical to core; differences only in
+  shop modules.
 
 ## Asking vs. deciding
 

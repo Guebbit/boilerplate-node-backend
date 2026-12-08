@@ -91,7 +91,7 @@ export type UpdateControllerSpec<
     replaceSchema: TReplace;
     /**
      * PUT only, after the omitted fields are filled: clear what the schema alone cannot name — the
-     * stored keys of a keyed map the body left out (a product's `translations` locales), each set
+     * stored keys of a keyed map the body left out (a note's `translations` locales), each set
      * to `null`, the signal a PATCH would have used. Omit it when the resource has no such map.
      */
     completeReplace?: (id: string, changes: TPatch['_output']) => Promise<TPatch['_output']>;

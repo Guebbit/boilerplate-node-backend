@@ -607,15 +607,15 @@ export const imageStore: ImageStore = {
 };
 
 /**
- * The three fields an editable image occupies on a document — see {@link ServerImageFields}. `users`
- * and `products` each carry one of these, and all three always change together — never
+ * The three fields an editable image occupies on a document — see {@link ServerImageFields}. Every
+ * module with an editable image carries one of these, and all three always change together — never
  * independently, and never by any writer but the one below.
  */
 export type ImageWritebackFields = ServerImageFields;
 
 /**
- * Applies an image change onto a document in place — the one gate `users` and `products`
- * both need on their `update`, so neither hand-rolls it.
+ * Applies an image change onto a document in place — the one gate every module with an editable image
+ * needs on its `update`, so none hand-rolls it.
  *
  * Three cases, by the incoming `imageUrl`:
  *

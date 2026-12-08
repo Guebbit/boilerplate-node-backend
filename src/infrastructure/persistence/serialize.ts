@@ -27,7 +27,7 @@ export interface SerializeOptions {
      * Delete `_id` instead of renaming it to `id`.
      *
      * For collections with no addressable endpoint: exposing an id there would invite one to be
-     * built. `audit-logs` is the only such collection.
+     * built. the audit trail is the only such collection.
      */
     dropId?: boolean;
     /** Top-level keys stripped after the shared steps — secrets, or fields the contract omits. */
@@ -38,8 +38,8 @@ export interface SerializeOptions {
     virtuals?: boolean;
     /**
      * The currency every stored amount of this model is priced in; its money fields are padded to
-     * that currency's places last. Default: the document's own `currency`. Products pass the live
-     * shop currency, because a product stores none.
+     * that currency's places last. Default: the document's own `currency`. A module whose rows store
+     * no currency passes the live one.
      */
     currency?: (serialized: Record<string, unknown>) => string | undefined;
 }

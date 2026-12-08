@@ -49,7 +49,7 @@ const CONFIG_READ = '/config';
  * Matchers for the reads whose SUCCESS body does not depend on the visitor's language, as OpenAPI
  * path templates (`{name}` is one path segment): {@link CONFIG_READ} plus each module's
  * `languageNeutralReads`. Each is a `languageNeutral` `setCache` route (`GET /config` is not
- * cached in Redis); `tests/integration/language-neutral-routes.test.ts` keeps each module's list
+ * cached in Redis); the language-neutral-routes test keeps each module's list
  * and its routes equal.
  *
  * A list here, not a flag on the route, because `attachLocale` runs before routing (so a refusal
@@ -61,7 +61,7 @@ let languageNeutralPatterns: readonly RegExp[] = [];
 
 /**
  * Install the language-neutral reads the enabled modules declare, replacing any earlier list.
- * Called once from `locales`' `onRegistered`; a test calls it to install a fixture.
+ * Called once from the translation module's `onRegistered`; a test calls it to install a fixture.
  *
  * @param declared - the modules' `languageNeutralReads` (`resolveLanguageNeutralReads`)
  */

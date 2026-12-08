@@ -2,8 +2,7 @@
  * @module
  * The worked example behind the human-challenge port: Cloudflare Turnstile. Shipped as a
  * reference implementation, not a recommendation — a deployment that selects it accepts a
- * third-party script in its pages and the data-protection question that comes with it. See
- * `docs/modules/antibot.md` for the alternatives and what each costs.
+ * third-party script in its pages and the data-protection question that comes with it.
  */
 
 import type { HumanChallengeProvider } from './index';

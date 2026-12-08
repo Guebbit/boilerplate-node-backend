@@ -2,10 +2,10 @@
  * A promise chain started in a controller must end in `.catch()`.
  *
  * The global handler in `app.ts` answers a client-shaped status for an unhandled rejection,
- * so a missing `.catch()` usually looks right — until it does not: `POST /orders` with a
- * malformed `productId` answered 500 for exactly this reason, an ordinary bad request
+ * so a missing `.catch()` usually looks right — until it does not: a body with a
+ * malformed id answered 500 for exactly this reason, an ordinary bad request
  * reported as a server fault. The net also cannot clean up (an upload from a failed write
- * stays orphaned) or record a domain metric (a failed checkout still needs its counter).
+ * stays orphaned) or record a domain metric (a failed write still needs its counter).
  */
 
 import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils';

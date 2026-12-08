@@ -1,7 +1,7 @@
 /**
  * @module
  * The kernel's configuration: the step-up tiers `requireFreshAuth` demands and the outbox relay's
- * retry policy. Kernel-level, not `account`'s: any module with a money or identity route mounts
+ * retry policy. Kernel-level, not a sign-in module's: any module with a money or identity route mounts
  * `requireFreshAuth`, and none of them may reach into a sibling's config.
  *
  * @see docs/operate/configuration.md#who-owns-what

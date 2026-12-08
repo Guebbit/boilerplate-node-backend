@@ -4,7 +4,7 @@
  * and OAuth all share one shape — name in, implementation out — and this is it, written once.
  *
  * Resolution POLICY stays with the caller, on purpose: whether an unknown name throws (antibot,
- * analytics, payments — a typo must not silently downgrade a security control) or resolves to
+ * analytics — a typo must not silently downgrade a security control) or resolves to
  * `undefined` (OAuth, where "not configured" is routine) differs per port. This registry only
  * stores and looks up; {@link requireProvider} or a plain `resolve()` call is what expresses that
  * difference, one caller at a time.
@@ -49,7 +49,7 @@ const registryOver = <T>(providers: Map<string, T>): ProviderRegistry<T> => ({
 /**
  * Build a registry seeded with the given implementations.
  *
- * `T` is deliberately unconstrained: a plain implementation for antibot, analytics and payments,
+ * `T` is deliberately unconstrained: a plain implementation for antibot and analytics,
  * or a lazily-evaluated factory (`() => OAuthProvider | undefined`) for OAuth, where more than
  * one provider may be enabled at once and "configured" can change between calls. The registry
  * only stores and looks up — it never invokes `T` itself.
@@ -69,7 +69,7 @@ const sharedKey = (name: string): symbol =>
 /**
  * A registry that every copy of this module in the process shares, by `name`.
  *
- * Why: the doubles (a fake payment provider, a mail log) are registered once, before the
+ * Why: the doubles (a fake provider, a mail log) are registered once, before the
  * application loads — by the development doubles, or by jest's `setupFiles` — and a module registry that
  * is reset or isolated (`jest.resetModules`, `isolateModules`) re-evaluates the file that owns
  * the registry. A private map would come back empty and lose every double. The map lives on
@@ -93,7 +93,7 @@ export const createSharedProviderRegistry = <T>(
  * The implementation a selector variable names, or a refusal that lists what this build has.
  *
  * For a port where an unknown name is a typo that must not silently downgrade a control
- * (antibot, analytics, payments): the variable's slice reads the name, this resolves it, and the
+ * (antibot, analytics): the variable's slice reads the name, this resolves it, and the
  * app tier probes it at boot so the typo fails there instead of on the first request.
  *
  * @param registry - the port's registry

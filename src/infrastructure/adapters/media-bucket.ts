@@ -4,7 +4,7 @@
  * (the edge reads `/images/*` from that endpoint), and the committed fixture images
  * (`public/images/seed/`, `public/images/system/`) carried in. The fixtures ship inside the app
  * image, but the bucket is what `/images/*` is served from, so a stack on the S3 driver has to carry
- * them over once or every seeded product shows a 404.
+ * them over once or every seeded image shows a 404.
  *
  * @see docs/understand/image-processing.md#where-the-code-lives
  */

@@ -26,8 +26,8 @@ import {
 /** What makes one entity's delete different from another's. */
 export interface DeleteControllerSpec {
     /**
-     * The entity, lower-case and singular — `'order'`. Used to name the operation in the log
-     * line (`deleteOrder`), so the two cannot disagree.
+     * The entity, lower-case and singular — `'note'`. Used to name the operation in the log
+     * line (`deleteNote`), so the two cannot disagree.
      */
     entity: string;
     /**

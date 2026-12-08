@@ -5,7 +5,7 @@
  * `Model.updateOne`, an aggregate — so nothing is counted twice and nothing is missed.
  * `GET /observability/metrics/overview` reads the histogram's `_count` by name.
  *
- * @see docs/operate/prometheus.md#what-observability-metrics-exposes
+ * @see docs/understand/observability-layer.md#the-layer-in-one-table
  */
 
 import type { Connection, mongo } from 'mongoose';
@@ -37,7 +37,7 @@ interface PendingCommand {
 const NO_COLLECTION = 'none';
 
 /**
- * The collection a command targets: the value under its own name (`{ find: 'users' }`), or
+ * The collection a command targets: the value under its own name (`{ find: 'notes' }`), or
  * `collection` for `getMore`, whose own name holds a cursor id.
  */
 const collectionOf = (event: mongo.CommandStartedEvent): string => {

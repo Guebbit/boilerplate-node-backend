@@ -161,7 +161,7 @@ const readDictionaryFile = (
  * Merge `source` into `target`, descending into plain objects.
  *
  * Deep rather than shallow because two modules can legitimately contribute to the same top-level
- * namespace — `account` and `users` both write under keys the other does not — and a shallow
+ * namespace — each writes under keys the other does not — and a shallow
  * assign would let whichever loaded last erase the other's half.
  */
 const deepMerge = (
