@@ -102,9 +102,9 @@ A shared enum is a named schema (`TaskStatus`) that every property `$ref`s, and 
 Enum values are lowercase snake_case. Four exceptions:
 
 - JSON:API sort tokens (`-createdAt`).
-- i18n message keys (`notifications.staff.webhook-disabled`).
-- Event names (`order.created`, and `*` for every event): [Internal event names](./asyncapi-workflow.md#internal-event-names).
-- A value another standard defines (`no-store` from RFC 9111, `about:blank` from RFC 9457, and `MERCHANDISE_NOT_ENOUGH_STOCK` / `MERCHANDISE_OUT_OF_STOCK`, Shopify's `CartWarning` codes).
+- i18n message keys (`notes.published`).
+- Event names (`note.published`, and `*` for every event): [Internal event names](./asyncapi-workflow.md#internal-event-names).
+- A value another standard defines (`no-store` from RFC 9111, `about:blank` from RFC 9457, and a code another API defines).
 
 ## Commands used in this repo
 
@@ -128,7 +128,7 @@ An operationId is `<verb><Subject>`. The verbs, in the order a resource uses the
 | Verb      | Means                                                |
 | --------- | ---------------------------------------------------- |
 | `list`    | read a collection (`listLocales`)                    |
-| `get`     | read one record (`getOrderById`)                     |
+| `get`     | read one record (`getNoteById`)                      |
 | `search`  | read a collection with a body of filters             |
 | `create`  | POST a new record (`createAddress`, `createApiKey`)  |
 | `replace` | PUT                                                  |
@@ -149,13 +149,12 @@ The verb in the URI, the verb in the operationId and the verb in the `actions` f
 [AIP-190](https://google.aip.dev/190): VerbNoun, no prepositions). There are five shapes, and every
 POST operation fits one of them.
 
-| Shape                                            | Path                                                                             | operationId                  | `actions` flag                                             | Example                                                                                                               |
-| ------------------------------------------------ | -------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **An action on a thing**                         | `POST /<things>/{id}/<verb>[-<object>]`                                          | `<verb><Subject>[<Object>]`  | the path segment in camelCase, starting with the same verb | `/mark-lost`, `markShipmentLost`, `markLost`                                                                          |
-| **A child's action, flagged on its parent**      | `POST /<parents>/{id}/<children>/{childId}/<verb>`                               | `<verb><Child>[<Qualifier>]` | the operationId, with the same qualifier                   | `…/refunds/{refundId}/settle`, `settleRefundByHand`, `PaymentActions.settleRefundByHand`                              |
-| **A write that makes or replaces a named thing** | that thing's noun: `/payments`, `/shipments`, `/backup-codes`, `/password/reset` | the domain verb on the noun  | the domain verb, where a flag exists                       | `POST /account/2fa/backup-codes`, `regenerateBackupCodes`; `POST /account/password/reset`, `requestPasswordReset`     |
-| **A create on a child collection** (AIP-133)     | `POST /<parents>/{id}/<children>`                                                | `create<Child>`              | the child noun                                             | `POST /payments/{id}/refunds`, `createRefund`, flag `refund`; `POST /tasks/{id}/notes`, `createTaskNote`, flag `note` |
-| **A login step**                                 | `/login/<step>`                                                                  | `login<Step>`                | none                                                       | `/account/login/restore`, `loginRestore`                                                                              |
+| Shape                                            | Path                                               | operationId                  | `actions` flag                                             | Example                                                               |
+| ------------------------------------------------ | -------------------------------------------------- | ---------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------- |
+| **An action on a thing**                         | `POST /<things>/{id}/<verb>[-<object>]`            | `<verb><Subject>[<Object>]`  | the path segment in camelCase, starting with the same verb | `/publish`, `publishNote`, `publish`                                  |
+| **A child's action, flagged on its parent**      | `POST /<parents>/{id}/<children>/{childId}/<verb>` | `<verb><Child>[<Qualifier>]` | the operationId, with the same qualifier                   | a fork's `…/refunds/{refundId}/settle`, `settleRefundByHand`          |
+| **A write that makes or replaces a named thing** | that thing's noun: `/payments`, `/backup-codes`    | the domain verb on the noun  | the domain verb, where a flag exists                       | a fork's `POST /backup-codes`, `regenerateBackupCodes`                |
+| **A create on a child collection** (AIP-133)     | `POST /<parents>/{id}/<children>`                  | `create<Child>`              | the child noun                                             | a fork's `POST /payments/{id}/refunds`, `createRefund`, flag `refund` |
 
 - A create's flag is the child noun because it reads as "may add a refund". It is exempt from the
   verb match on purpose, and is a shape here rather than an exception.
@@ -169,8 +168,8 @@ POST operation fits one of them.
 ## Request body names
 
 Every top-level request body ends in `Request` (`RequestMultipart` for multipart). `*Input` is
-only for a nested writable sub-object (`OrderLineInput`, `LocaleEntryInput`), and a body a
-provider defines keeps its own name (`PaymentWebhookEvent`). A DELETE has no body: its target is
+only for a nested writable sub-object (`NoteTranslationInput`), and a body a
+provider defines keeps its own name. A DELETE has no body: its target is
 the path, and the flags ride in the query or the `/hard` form.
 
 ## Nullable fields (OpenAPI 3.1)
@@ -185,7 +184,7 @@ The contract is OpenAPI **3.1.0**, where `nullable: true` does not exist: JSON S
 
 `'null'` is legal in **request bodies only**: a response says "no value" by leaving the key out, and `tests/cross-cutting/contract-responses-never-null.test.ts` fails on a `'null'` in any response schema. The rule, both directions: [Empty, `null`, omitted](../understand/write-methods.md#empty-null-omitted).
 
-A 3.1 `$ref` may carry its own `description` beside it, so a shared parameter such as `OrderIdPathParam` is referenced with a per-operation description. The generated clients keep the component's description, not the sibling one.
+A 3.1 `$ref` may carry its own `description` beside it, so a shared parameter such as `IdPathParam` is referenced with a per-operation description. The generated clients keep the component's description, not the sibling one.
 
 ## Date fields
 
@@ -195,17 +194,16 @@ A string property named `*At` or `*Date` declares `format: date-time` (an instan
 
 Every operation declares `security`, and the `operation-security-declared` Spectral rule fails the lint when one does not: silence is ambiguous (public on purpose, or forgotten?).
 
-| `security`                                 | Meaning                                                                                                                                                                  |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `[]`                                       | public, no credential read                                                                                                                                               |
-| `[{}, {bearerAuth: []}]`                   | a session is optional; one changes the answer (an admin sees inactive rows)                                                                                              |
-| `[{}, {bearerAuth: []}, {apiKeyAuth: []}]` | as above, and an API key may also be the credential: the note reads, where a key holding the wider keys sees drafts                                                      |
-| `[{bearerAuth: []}]`                       | a session token is required, and an API key is refused                                                                                                                   |
-| `[{bearerAuth: []}, {apiKeyAuth: []}]`     | a session token or an `sk_...` API key: the route mounts `isAuthOrCredential` and its permission has no step-up                                                          |
-| `[{cookieAuth: []}]`                       | the `__Host-session` cookie (the refresh token in `jwt` mode, the session id in `cookie` mode) is required: the two SSE streams, since `EventSource` cannot set a header |
-| `[{metricsBearer: []}]`                    | the static scrape credential, for `GET /observability/metrics`                                                                                                           |
+| `security`                                 | Meaning                                                                                                         |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `[]`                                       | public, no credential read                                                                                      |
+| `[{}, {bearerAuth: []}]`                   | a session is optional; one changes the answer (an admin sees drafts)                                            |
+| `[{}, {bearerAuth: []}, {apiKeyAuth: []}]` | as above, and an API key may also be the credential: a fork's read open to API keys                             |
+| `[{bearerAuth: []}]`                       | a session token is required, and an API key is refused                                                          |
+| `[{bearerAuth: []}, {apiKeyAuth: []}]`     | a session token or an `sk_...` API key: the route mounts `isAuthOrCredential` and its permission has no step-up |
+| `[{cookieAuth: []}]`                       | the `__Host-session` cookie is required: an SSE stream, since `EventSource` cannot set a header                 |
 
-`apiKeyAuth` is written by hand on each operation a key can use, and `tests/cross-cutting/api-key-security.test.ts` derives the list from the mounted guards: an operation names it exactly when its route mounts `isAuthOrCredential` and its permission has no `stepUp` (a key can never re-authenticate). A route that gains or loses the guard fails the test until the spec follows. The three optional product reads mount no guard, so the test lists them by hand.
+`apiKeyAuth` is written by hand on each operation a key can use, and `tests/cross-cutting/api-key-security.test.ts` derives the list from the mounted guards: an operation names it exactly when its route mounts `isAuthOrCredential` and its permission has no `stepUp` (a key can never re-authenticate). A route that gains or loses the guard fails the test until the spec follows. The optional reads mount no guard, so the test lists them by hand.
 
 ## Orval configuration
 

@@ -12,7 +12,7 @@ Part of [Contract Ownership & Fragmentation](./contract-fragmentation.md): how A
 ### `asyncapi.yaml` — one whole document per section, merged
 
 A domain appears three times in this document (`channels:`, `components.messages:`,
-`components.schemas:`). **A section is one complete AsyncAPI document** (one exception: [`webhooks`](#module-owned-webhook-events)):
+`components.schemas:`). **A section is one complete AsyncAPI document** (one exception: the `webhooks` section, [below](#module-owned-webhook-events)):
 `src/modules/<name>/asyncapi.yaml` for a domain's public events, exactly as it carries one
 `openapi.yaml`; `src/modules/<name>/asyncapi.internal.yaml` for a queue the module owns; and
 `shared/contracts/asyncapi.workers.yaml` for the `worker.*` queues that belong to no domain — the
@@ -30,11 +30,9 @@ emits one ships `src/modules/<name>/asyncapi.domain-events.yaml`, a fragment mer
 binds to no server: `x-transport` says whether an event is stored through the outbox or emitted
 in-process. See [Domain events](./asyncapi-workflow.md#domain-events).
 
-`observability` and `notifications` own their SSE channels because the module serving the stream
-decides what it pushes down it. The `worker.email.send`/`worker.image.digest` queues are shared
+A module that serves an SSE stream owns its channel, because it decides what it pushes down it. The `worker.email.send`/`worker.image.digest` queues are shared
 because those two workers are substrate, enqueued by whichever domain needs one sent.
-`worker.webhook.deliver` and `worker.account.export` are the exception: `webhooks` and `account` own
-those queues outright, in a PRIVATE `asyncapi.internal.yaml` section — `backend`-scoped like the
+A queue only one module uses is the exception: that module owns it outright, in a PRIVATE `asyncapi.internal.yaml` section — `backend`-scoped like the
 shared queues file, but a module's, so deleting the module deletes the queue's contract along with
 everything else that names it.
 
@@ -58,21 +56,21 @@ internally. That file's header is the full argument. See also
 
 ### Module-owned webhook events {#module-owned-webhook-events}
 
-The `webhooks` section is the one section that is not complete on its own. Its file keeps the server
+A `webhooks` section, in a build that has one, is the one section that is not complete on its own. Its file keeps the server
 and the headers schema every event shares; each event is declared by the module that fires it, in
-`src/modules/<module>/asyncapi.webhooks.yaml` (`users`, `notes`).
+`src/modules/<module>/asyncapi.webhooks.yaml` (`notes` here).
 `scripts/contracts/asyncapi-webhook-events.ts` lists the event names, and `asyncapi-section-fragments.ts` finds those files on disk and
 `withSectionFragments` folds them into the section before it joins the bundle: one call, in
 `asyncapi-bundles.ts`. The same collision refusal applies, so two modules claiming one event name
 fail the bundle.
 
 Each channel also carries `x-read-rule`: `public`, or the declared tenant rule (no conditions) a subscriber
-must hold to receive that event. `webhooks/services/catalog.ts` reads it at boot and refuses a channel
+must hold to receive that event. a module that serves the catalogue reads it at boot and refuses a channel
 without a usable one; the bundler passes it through untouched into `asyncapi.public.yaml`
-([who may subscribe to what](../modules/webhooks.md#who-may-subscribe-to-what)).
+(who may subscribe to what).
 
 A payload field with a closed set of values `$ref`s the owning module's own REST schema
-(`./openapi.yaml#/components/schemas/ReturnReason`) rather than copying its enum. The bundle has to
+(`./openapi.yaml#/components/schemas/NoteStatus`) rather than copying its enum. The bundle has to
 stand alone, so `withSectionFragments` copies each referenced schema into the fragment's
 `components.schemas`, just before the first schema that uses it (the Zod emitter declares in order),
 and points the ref at the copy. A text written next to such a `$ref` is ignored by AsyncAPI, so the
@@ -86,7 +84,7 @@ flowchart LR
     S --> B["asyncapi.yaml +<br/>asyncapi.public.yaml"]
 ```
 
-Why: removing `users` removes its events from the contract with no hand edit, and removing `webhooks`
+Why: removing a module removes its events from the contract with no hand edit, and removing the webhooks section
 leaves the fragments unmerged. The fragments are not documents (they ref the shared server), so
 `lint:asyncapi:modules` skips them and `lint:asyncapi` lints the merged result.
 
@@ -105,7 +103,7 @@ The fragment's `x-extends` maps a schema name to what it appends. Both formats r
 entry or an undeclared variant fails the bundle the same way on either side. In OpenAPI the owner
 (`<owner>` in the file name) must be a module with an `openapi.yaml` that declares every extended schema,
 or `root`: `openapi.root.yaml` extends `shared/contracts/openapi.root.yaml`, for an answer the kernel serves
-and modules add to (`Config`, `AccountView`):
+and modules add to (`Config`, say):
 
 - **Enum**: values. The owner keeps its written `enum` and adds `x-enum-from: <its own name>`; the
   appended values follow the written ones. The bundle fails on a duplicate value, and on a target
@@ -117,7 +115,7 @@ and modules add to (`Config`, `AccountView`):
 - **Union**: schema names the fragment declares under `components.schemas`. Each is added to the
   `oneOf`, and to the discriminator `mapping` under the value its `<propertyName>.enum` holds
   (`propertyName` is the union's own `discriminator.propertyName`). The fragment is staged into
-  redocly's tree, so its refs (`../users/openapi.yaml#/components/schemas/X`) resolve like any
+  redocly's tree, so its refs (`../notes/openapi.yaml#/components/schemas/X`) resolve like any
   module's and a ref that answers nothing fails the bundle; a schema name the bundle already holds is
   a collision and fails.
 - **Object**: the owner declares `x-properties-from: <its own name>`; each named schema in the fragment
@@ -138,7 +136,7 @@ tool beside the bundler's existing `x-` steps. One mechanism for both formats wo
 
 ### The analytics names — owned by the module, published to no one
 
-`USER_SIGNED_UP` is a fact about accounts and `NOTE_PUBLISHED` one about notes, so each
+`NOTE_PUBLISHED` is a fact about notes, so each
 module owns its names as **ordinary TypeScript**, in `src/modules/<name>/analytics.ts`, exported as a
 normal `as const` its own controllers import and augmenting the analytics port's `AnalyticsEventMap`
 exactly as `audit.ts` augments `AuditActionMap`. `src/infrastructure/` stays free of domain names.
@@ -189,8 +187,7 @@ property of that configuration rather than of the package.
   declared response;
 - **values come from `scenarios/subjects.ts` and `scenarios/values/<module>.ts`** — the first
   holds the credentials, each of the others the example ids its module knows, so `GET
-/notes/{id}` asks for a note the database actually holds and `POST /account/login` sends
-  credentials that work. A deleted module's file leaves with it; the bundler scans the folder.
+/notes/{id}` asks for a note the database actually holds. A deleted module's file leaves with it; the bundler scans the folder.
   That is the difference between a collection you can click and one you have to fix first. Only
   ids and credentials, though: those files cannot import a module's own fixtures without
   pulling in the `@api/` client the bundler is still building (see below), so a body field this

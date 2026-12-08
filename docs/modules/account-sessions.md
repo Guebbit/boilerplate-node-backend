@@ -256,6 +256,19 @@ that changes on every use", so a copy presented after the original has moved is 
 
 Full detail: [JWT mode: tokens, keys and claims](./account-sessions-jwt.md#refresh-rotation).
 
+## Testing under both session modes {#both-session-modes}
+
+The contract suite runs under either `NODE_SESSION_MODE` (`npm run test:contract` is `jwt`, the default; `npm run test:contract:cookie` is `cookie`), and CI runs both. So a contract test never reads `data.token` straight off a login, nor calls `POST /account/refresh` to get a fresh bearer: both are `jwt`-only. It asks for the credential in a way that works in either mode:
+
+| Need                                            | Use                                                                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| A signed-in account, from `POST /account/login` | `authenticateAs()` or `loginBearer(email)`: `transport: "bearer"` makes `cookie` mode answer with a `ses_…` id |
+| A bearer for a session a cookie names           | `bearerForCookie(cookie)`: a `ses_…` id is its own bearer, a refresh token is exchanged                        |
+| A session that proved only what the test says   | `mintSession(userId, { amr })` (`account`'s `tests/factories.ts`): goes through the strategy                   |
+| What a re-proof claimed (`amr`)                 | `claimedAmr(response, userId)` (`account`'s contract `support.ts`): the token's claim, or the row              |
+
+A case that is about one mode's own machinery (refresh rotation, the origin check) lives in `account`'s `session-modes.test.ts`, which names the mode it is about.
+
 ## Libraries
 
 `jose` and `bowser` are `account`'s alone — see [Package Dependencies](../reference/package-dependencies.md)

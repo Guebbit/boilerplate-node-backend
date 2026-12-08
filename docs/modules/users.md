@@ -328,6 +328,15 @@ no phone never reads the stored one. The fix is the ring: put the dropped key ba
 [the key rotation](../operate/key-rotation.md#encryption-keys). A person who sends a new phone replaces
 the unreadable one.
 
+## Its contract test
+
+The `/users` suite in `src/modules/users/tests/contract/` leans on two shapes:
+
+- **Both sides of the role branch.** A by-id read is asserted for an unrestricted caller and for a scoped one. The suite exists because those two branches once returned _different shapes_ (the scoped path aggregated computed totals in, the unscoped path did a plain `findById` and didn't), and nothing before the contract layer crossed HTTP to notice. `authenticateAs('admin' | 'user')` covers those two; `authenticateAsRole('editor')` and friends drive any other preset role through the same HTTP surface.
+- **The credential-leak guard, as an explicit assertion.** A hand-written `assertNoCredentials()` checks the serialized JSON for `password` and a password hash prefix, next to the automatic contract check. The explicit check states the intent; the contract check makes it general: `openapi.yaml`'s `User` schema declares `additionalProperties: false`, so _any_ undeclared field fails, not just the two named here.
+
+How the contract layer works for every module: [Contract Testing](../build/contract-testing.md).
+
 ## Libraries
 
 None. Passwords are hashed with argon2id from `node:crypto` (`infrastructure/security/password-hash.ts`),
@@ -404,3 +413,21 @@ platform role only, with no tenant membership, so it holds none of a tenant's ke
 
 Their logins, roles and starting state (`manager`, `support`, `operator`) are entries of
 `accounts` in `shared/scenarios/personas.yaml`.
+
+### Seed credentials are published, not copied
+
+`NODE_SEED_ADMIN_PASSWORD` / `NODE_SEED_USER_PASSWORD` / `NODE_SEED_EDITOR_PASSWORD` /
+`NODE_SEED_MODERATOR_PASSWORD` (and the persona and staff overrides, see
+the two sections above) are resolved here and SERVED: the demo
+profile's `GET /__test/scenario` answers with every seeded login, and the frontend's
+`boilerplate-vue-frontend/tests/support/e2e/scenario.ts` reads them rather than keeping literals
+of its own. Override a
+password here and the paired suite follows on its next run, with nothing to edit on the other side.
+
+A deployed backend mounts no `/__test/*`; only the `scenarios/` entries do. The live e2e entry
+(`npm run e2e:live`) is one of them, so the frontend's `LIVE_RESET_COMMAND` asks it the same two
+questions the demo is asked (`POST /__test/restore`, then `GET /__test/scenario`) and writes the
+answer to `{describeTo}`. The antibot run keeps the old path: `scenario:apply --describe-to=<file>`
+writes exactly what the route serves.
+
+See [Demo profile](../build/demo-profile.md#how-a-scenario-is-built) and [Pairing and ports](../build/pairing-and-ports.md).

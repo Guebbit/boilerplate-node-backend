@@ -281,6 +281,16 @@ anything.
 The comparison is `timingSafeEqual`, not `===`: a byte-by-byte comparison that returns early leaks
 the token's prefix to anyone willing to measure, and the whole token to anyone patient.
 
+## Reaching its dashboards from a phone
+
+With `NODE_HOST=0.0.0.0` in `.env` the API and the Faro telemetry receiver (which a phone's frontend posts to) publish to every interface. Every dashboard (Grafana, Prometheus, Umami, the Alloy UI, the docs) still binds `127.0.0.1` in `compose.override.yaml`, hard-coded, because several have no login at all and Grafana is an anonymous Admin.
+
+See [Pairing and ports](../build/pairing-and-ports.md).
+
+## How its scrape route is declared {#scrape-security}
+
+`GET /observability/metrics` declares `[{metricsBearer: []}]`: the static scrape credential, not a session. See [OpenAPI Workflow](../build/openapi-workflow.md).
+
 ## Read next
 
 - [`audit-logs`](./audit-logs.md) — the collection behind the audit route

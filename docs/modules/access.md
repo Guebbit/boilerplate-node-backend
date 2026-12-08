@@ -237,6 +237,20 @@ name). An empty list of sets means administrators only. Roles are matched in mem
 file; the database is asked once, for the members of those roles, through the
 `{ tenantId, role }` index on `membership`. The caller is whichever module tells staff.
 
+## How the authorization sweep holds it
+
+`tests/contract/authorization-contract.test.ts` sends every route that mounts an identity guard a callerless request. It then sends every guarded route a request as each tenant persona (the two audiences with no stored role, and every preset role, the administrator included) and holds the answer to the role file. `tests/cross-cutting/identity-guards-follow-the-spec.test.ts` holds the other half: no route is missing the guard its `security` names, and no route locks what the spec calls open.
+
+A module's contract file therefore asserts a 401 or a 403 only when it checks more than the status: an error `code`, a row left untouched, a refusal decided after the row is loaded (an ownership-aware rule, a stale session asked to re-authenticate). Malformed path, body and query ids are owned the same way by `tests/integration/malformed-ids.test.ts`, with the same exceptions: a module test sends one only when it checks more than the status, or when it is the route's only contract test of that 404 or 422.
+
+See [Contract Testing](../build/contract-testing.md).
+
+## Its contract fragment is components only {#contract-fragment}
+
+`access` is the one module with no HTTP surface: headless by design, its manifest declares no `mounts`. Its `openapi.yaml` is components only (`paths: {}`): the abilities schemas `GET /account` carries, and the `roles` section of the data export. A components-only fragment owns no folder in the client collections.
+
+See [Contract fragmentation](../build/contract-fragmentation.md).
+
 ## Read next
 
 - [`account`](./account.md) — resolves a bearer token into an `AuthContext` via `rolesOf`

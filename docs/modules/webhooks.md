@@ -65,7 +65,7 @@ _Nothing reaches `webhooks` and it reaches nothing — no imports either way, no
 
 ## Its AsyncAPI contracts
 
-The module owns two documents. `asyncapi.yaml` is the public event catalogue (`user.*`, `note.*`, and the rest), served by `GET /webhooks/events`; it is what the `webhooks` section of the shared bundle is made from. `asyncapi.internal.yaml` is its own queue: `worker.webhook.deliver`, with `WebhookDeliverJobPayload`, consumed by the module's own worker; it declares no `servers`, the shared `rabbitmqLocal` binds it. See [AsyncAPI workflow](../build/asyncapi-workflow.md).
+The module owns two documents. `asyncapi.yaml` is the public event catalogue (`user.*`, `note.*`, and the rest), served by `GET /webhooks/events`; it is what the `webhooks` section of the shared bundle is made from. `asyncapi.internal.yaml` is its own queue: `worker.webhook.deliver`, with `WebhookDeliverJobPayload`, consumed by the module's own worker; it declares no `servers`, the shared `rabbitmqLocal` binds it. See [AsyncAPI workflow](../build/asyncapi-workflow.md). The `webhooks` section is the one section of the shared bundle that is not complete on its own: its file keeps the server, the `Id` and the `WebhookHeaders`, and every module that emits an event adds its own `asyncapi.webhooks.yaml` (here `users` and `notes`). `services/catalog.ts` reads the catalogue at boot and refuses a channel with no declared permission, so removing `users` removes its events from the contract with no hand edit ([who may subscribe to what](#who-may-subscribe-to-what)).
 
 ## Who can do what
 
@@ -326,6 +326,24 @@ a name the contract does not declare, or a payload that fails its schema, fails 
 throwing consumer would, so the row is retried and then parked `dead`. An unknown field is dropped,
 not refused. No broker is involved: nothing here crosses a process boundary that was not already
 crossed by `webhooks`' own queue.
+
+## The `integrations` profile is where a real consumer would go
+
+`webhook-tester` answers _"did we send it, and what did it look like?"_ — the everyday need, and
+the reason it is the default sink.
+
+It does not answer _"can a real consumer actually use this?"_. No sink we point at ourselves can:
+that claim needs a tool the audience already uses — n8n, Zapier, Make — verifying a Standard
+Webhooks signature in its own environment and calling back in with an API key.
+
+**Nothing is planned for that, deliberately.** It is recorded here because the profile is the
+seam it would attach to: another service on this same group, SQLite-backed, a seeded workflow
+mounted read-only, and **nothing under `src/`** — the application must not be able to tell whether
+it is running. Anyone reaching for it should know the licence question comes first: n8n is
+fair-code under the Sustainable Use License, where the line is internal use versus reselling, not
+commercial versus non-commercial.
+
+The containers: [Docker & Podman reference](../build/docker-and-podman-reference.md).
 
 ## Read next
 

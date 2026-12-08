@@ -156,24 +156,6 @@ flowchart TD
     C -- yes --> R[Refuse: point FRONTEND_PATH at the<br/>paired worktree, or sync after merging]
 ```
 
-### Seed credentials are published, not copied
-
-`NODE_SEED_ADMIN_PASSWORD` / `NODE_SEED_USER_PASSWORD` / `NODE_SEED_EDITOR_PASSWORD` /
-`NODE_SEED_MODERATOR_PASSWORD` (and the persona and staff overrides, see
-[Demo profile](../modules/users.md#demo-accounts)) are resolved here and SERVED: the demo
-profile's `GET /__test/scenario` answers with every seeded login, and the frontend's
-`boilerplate-vue-frontend/tests/support/e2e/scenario.ts` reads them rather than keeping literals
-of its own. Override a
-password here and the paired suite follows on its next run, with nothing to edit on the other side.
-
-A deployed backend mounts no `/__test/*`; only the `scenarios/` entries do. The live e2e entry
-(`npm run e2e:live`) is one of them, so the frontend's `LIVE_RESET_COMMAND` asks it the same two
-questions the demo is asked (`POST /__test/restore`, then `GET /__test/scenario`) and writes the
-answer to `{describeTo}`. The antibot run keeps the old path: `scenario:apply --describe-to=<file>`
-writes exactly what the route serves.
-
-See [Demo profile](./demo-profile.md#how-a-scenario-is-built).
-
 ## The shared-file list, and what earns a place on it
 
 `scripts/pairing/spec-identity.ts` holds the files that must be **byte-identical** in both checkouts. The
@@ -249,11 +231,9 @@ than on the release that ships the mismatch.
 
 ## Reaching the stack from another device on the Wi-Fi
 
-Set `NODE_HOST=0.0.0.0` in `.env`, so the API (and the Faro telemetry receiver, which a phone's
-frontend posts to) publish to every interface rather than to loopback, then reach the host by its
-LAN address. Nothing else follows it: Mongo, Redis, RabbitMQ and every dashboard (Grafana, Prometheus,
-Umami, the Alloy UI, the docs) bind `127.0.0.1` in `compose.override.yaml`, hard-coded, because several
-have no login at all and Grafana is an anonymous Admin.
+Set `NODE_HOST=0.0.0.0` in `.env`, so the API publishes to every interface rather than to loopback, then reach the host by its
+LAN address. Nothing else follows it: Mongo, Redis, RabbitMQ, Umami and the docs bind `127.0.0.1` in `compose.override.yaml`, hard-coded, because several
+have no login at all.
 
 ```bash
 podman ps                      # confirm the mapping is 0.0.0.0:3000->8080/tcp (the dev `edge`)
