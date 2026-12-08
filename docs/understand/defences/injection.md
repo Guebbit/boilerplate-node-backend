@@ -33,12 +33,9 @@ It does not stop an operator on a declared path.
 Zod is the guard against that, and the lookups keyed by a value an outsider supplied add a second one:
 per-query `sanitizeFilter` (`infrastructure/persistence/external-key-query.ts`). It wraps an operator
 object in `$eq`, so `{ "$ne": null }` standing where a string belongs fails the cast instead of
-matching every row. The sinks are the login and reset email lookups, the signup and email-change
-duplicate checks, the federated-identity lookup and the payment provider reference. A lookup keyed by
-a digest (a link token, a session or API key hash) cannot be widened: the hash is a string whatever the
-caller sent. The same goes for the API key's public prefix, which is cut out of a header string. A
-payment adapter's event is parsed against the contract by the port before any lookup, so an adapter
-that skipped its own validation cannot reach the repository with an operator object either.
+matching every row. The sinks are the lookups a caller's value reaches: a sign-in resolver compares the
+bearer in constant time and queries nothing. A lookup keyed by a digest cannot be widened: the hash is
+a string whatever the caller sent.
 
 The global switch, `mongoose.set('sanitizeFilter', true)`, was weighed and declined. About 200 filters
 carry an operator of their own (`$in`, `$ne`, `$gt`) and would each need `mongoose.trusted()`; one that

@@ -130,17 +130,7 @@ flowchart LR
 | RabbitMQ                              | Receives heavy async jobs (email, webhook deliveries, image digests, account exports). The HTTP handler responds immediately; a separate worker processes the job at its own pace.                                 |
 
 A module records its audit action from `service.ts` or `services/*.ts`, beside the write itself.
-The exceptions are handlers that each argue in place why they have to emit themselves: the two
-`account` ones below, `get-oauth-callback` (only a genuine login owes the row, known once the
-callback has finished), `orders`' `get-order` (a staff read of someone else's order,
-`ADMIN_ORDER_VIEWED`) and `payments`' `post-payment-webhook` (an invalid signature, which never
-reaches a service).
-`post-login` keeps the failure and success emits together at the handler because the success one may
-only fire once the refresh token, the cookies and the access token all exist, which is a step later
-than `login()` proving the credentials matched. `post-reset-request` emits **unconditionally**,
-whether or not the address belongs to an account, because an emit reachable only after a user is
-found would make the audit trail leak the existence the identical response deliberately hides — the
-same user-enumeration guarantee, one layer down.
+The exceptions are handlers that each argue in place why they have to emit themselves. A module with no such handler lists none.
 
 The exceptions are all about a fact the service cannot see: when the emit must fire, and whether it
 fires at all. Anything decided by the write itself belongs with the write.

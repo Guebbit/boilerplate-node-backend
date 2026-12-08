@@ -180,8 +180,8 @@ with an organisation.
 
 ## 8 · Hands-on: two clients on your laptop
 
-The full walkthrough — bringing up two independent stacks, granting the first admin, placing a real
-order, and the two demonstrations that make silo a fact rather than a claim (an order in one stack
+The full walkthrough — bringing up two independent stacks, signing in to each, writing a real
+note, and the two demonstrations that make silo a fact rather than a claim (a note in one stack
 invisible to the other; deleting one stack leaving the other untouched) — lives on its own page:
 **[Two Client Stacks](../operate/two-client-stacks.md)**. Everything there was run for real, not
 sketched — including two rough edges an actual attempt surfaces that a diagram never would (a

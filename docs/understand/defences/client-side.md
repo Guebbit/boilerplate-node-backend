@@ -50,12 +50,7 @@ land in — but two things here shape how much an XSS would be worth.
 | Service-worker abuse           | an XSS registers a worker that outlives the original bug             | Frontend.                                                                                                                      |
 | Formjacking / Magecart         | an injected third-party script skims form data                       | Frontend — and [Supply chain](supply-chain.md#things-served-from-elsewhere) on this side: this process loads no remote script. |
 
-**What this backend does to limit the blast radius.** In `jwt` mode the access token is short-lived and the
-refresh token is `httpOnly`, so an XSS steals a token that expires rather than a session that does
-not; in `cookie` mode nothing is readable at all, because the session id is `httpOnly`. And no sensitive action accepts a merely-valid session: changing the email, deleting the
-account, checking out and confirming payment all demand a RECENT one — see
-[Step-up authentication](authentication.md#step-up-authentication). An XSS is still very bad; it
-is just not automatically account takeover plus a purchase.
+**What this backend does to limit the blast radius.** Where the credential is one the browser holds in `sessionStorage` (the shared secret of `admin-key`), an XSS reads it: the page keeps it out of any URL and any cookie. A rule that demands a RECENT proof (`stepUp`) is a kernel mechanism that only a rule of an installed module declares. Where that key is the only sign-in, an XSS is very bad: it is the whole sign-in, so the defence is not letting a script run at all (see the rows above).
 
 ## Cross-origin reading and navigation
 
