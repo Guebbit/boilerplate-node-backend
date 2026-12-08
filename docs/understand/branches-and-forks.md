@@ -73,7 +73,8 @@ Shop behaviour lives in a shop module that extends the core one through its cont
 What keeps this true:
 
 - **Imports** are checked by `tsc` and by the dependency wall, which is keyed on each module's `tier:` tag.
-- **Words** are kept out by review and the DDD audit. Nothing greps for them.
+- **Words** are kept out by review and the DDD audit's tier-words class (D9,
+  `scripts/audit/ddd-drift/SKILL.md`). No check greps for them.
 - **Examples** stay allowed when they are worded as examples.
 
 Why: a fix in a mixed module cannot land in the lowest tier. In a simulation made during the decision,

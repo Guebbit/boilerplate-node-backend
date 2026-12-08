@@ -227,6 +227,7 @@ to everyone who has not opened the tree. This is the only check that looks for i
 | Code citations are checked too     | A `docs/…md#anchor` in code, tests, configs, root docs, YAML or `.env-example` must resolve.       |
 | `npm run <x>` is checked too       | Any page, fenced or inline: `x` must be a script here or in the paired frontend.                   |
 | `<!-- doc-paths:ignore -->`        | Skips the whole line, for prose that names an absent path on purpose (a rename table).             |
+| `scripts/audit/**` is swept too    | Paths must exist on THIS tier, unless "on a tier that has the `m` module" and `m` is absent.       |
 
 The code-citation half only asks whether a link is dead (page tracked, anchor a heading, same
 slugger); a peer repo's page, a URL and a `../` path are left alone. A test file whose `docs/…`
