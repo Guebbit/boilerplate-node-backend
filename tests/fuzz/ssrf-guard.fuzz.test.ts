@@ -3,10 +3,10 @@
  * ranges, loopback, link-local (the cloud metadata endpoint), IPv6-mapped IPv4, decimal/octal/hex
  * IPv4 literals, DNS names resolving to private space, and credentials in the URL.
  *
- * Here:     not under `src/modules/webhooks/tests/fuzz/`: the guard is infrastructure and
- *           `webhooks` is its only caller, not its owner. Deleting that module must not delete the
- *           guard's only tests. a webhook SSRF fuzz test there keeps what belongs to
- *           `deliverWebhook` (redirect, timeout, plain HTTP), which reaches this guard on its own path.
+ * Here:     not under a module's `tests/fuzz/`: the guard is infrastructure, and a module that calls
+ *           it is a caller, not its owner. Deleting that module must not delete the guard's only
+ *           tests. The module's own fuzz test keeps what belongs to its delivery code (redirect,
+ *           timeout, plain HTTP), which reaches this guard on its own path.
  * Table:    deterministic, not a `fast-check` arbitrary: every case has one correct answer (refuse
  *           or don't), and the inputs worth having are the known bypass techniques, not byte soup.
  * 6to4 and Teredo literals are in it: both embed an IPv4 address `embeddedIPv4()` never unwraps, so

@@ -1,9 +1,19 @@
 /**
- * @module
- * The HTTP harness on the empty tier: the app built with an admin key, and the one caller that key
- * makes. Core's version creates accounts and signs them in; here there is no account, so every
- * "signed in" helper resolves to the key's holder, and a persona the tier cannot make is refused
- * by the type.
+ * HTTP-level test harness.
+ *
+ * The unit suites call services and repositories directly. These helpers drive the app the way
+ * a client does — through routing, middleware, auth, serialization and the error handler — which
+ * is the only layer where a response can be compared to `openapi.yaml`.
+ *
+ * `src/app.ts`'s `createApp()` builds the fully mounted express app synchronously and
+ * starts no server, no Mongo connection, no Redis and no queue — only calling its own `boot`/
+ * `start` would. The database comes from `setupTestDb()` (in-memory Mongo); Redis is genuinely
+ * optional, because `getCacheValue` resolves `undefined` on any failure and the request is
+ * treated as a cache miss.
+ *
+ * On the empty tier the app is built with an admin key and the one caller that key makes: there is
+ * no account to create or sign in, so every "signed in" helper resolves to the key's holder, and a
+ * persona the tier cannot make is refused by the type.
  */
 import { apiWithEnv } from './api';
 

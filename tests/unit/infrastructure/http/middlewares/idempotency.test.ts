@@ -3,7 +3,7 @@
  * what has to hold is that two logically-equal bodies produce the SAME one and two different
  * ones do not. Asserted through the model call the middleware makes — its "public door" — with
  * `idempotency-model` mocked so no database is needed. Real-database behaviour — the
- * 409/422/replay outcomes — is covered in the idempotency contract test.
+ * 409/422/replay outcomes — is covered in `tests/contract/idempotency.test.ts`.
  */
 
 import { createHash } from 'node:crypto';

@@ -12,7 +12,7 @@
  * Usage: `import '@tests/contract';` — nothing else. A response that fails the contract fails
  * whichever `it()` produced it, from `afterEach`, exactly as if it had its own assertion.
  *
- * The fuzz suite does NOT import this file: it needs the
+ * The fuzz suite (`tests/fuzz/endpoints.fuzz.test.ts`) does NOT import this file: it needs the
  * judge to throw INSIDE `fast-check`'s property function, so a mismatch shrinks to the smallest
  * failing input, and calls `assertResponseMatchesContract` from `./response-contract` directly.
  */

@@ -56,7 +56,7 @@ describe('the declared jobs', () => {
     });
 
     it('holds every lease for a positive time', () => {
-        expect(JOBS.filter((job) => job.lease && job.lease.ttlMs <= 0)).toEqual([]);
+        expect(JOBS.filter((job) => job.lease && !(job.lease.ttlMs > 0))).toEqual([]);
     });
 });
 

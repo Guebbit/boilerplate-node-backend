@@ -1,7 +1,8 @@
 /**
  * @module
- * Conditional writes (RFC 9110 §13.1.1) on the empty tier's one versioned row, a note: `ETag` on a
- * read, optional `If-Match` on PATCH and DELETE, 412 when the row moved since the caller read it.
+ * Conditional writes (RFC 9110 §13.1.1) on versioned rows: `ETag` on a read, optional `If-Match`
+ * on a write, 412 when the row moved since the caller read it. A note is always driven; a tier
+ * with more versioned resources drives those beside it.
  *
  * The version is the row's `editRevision` counter (see `src/infrastructure/persistence/versioning.ts`).
  */
@@ -20,7 +21,7 @@ const resource = {
     collection: 'notes',
     /** Creates a note as the key's holder: the path that writes and reads it, the bearer, and the id. */
     seed: async () => {
-        const { bearer } = await authenticateAs();
+        const { bearer } = await authenticateAs('admin');
         const created = await api()
             .post('/notes')
             .set('Authorization', bearer)

@@ -206,14 +206,14 @@ describe.each(
     )
 )('%s', (_label, operation) => {
     it('never answers 5xx, and always answers something the spec documents — as an admin', async () => {
-        const { user, bearer } = await authenticateAs();
+        const { user, bearer } = await authenticateAs('admin');
         const world = await seedWorld(user);
 
         await fuzzAs(operation, bearer, world, FUZZ_RUNS_PER_OPERATION, neverCrashesOffContract);
     }, 120_000);
 
     it('answers 401 without credentials where the spec requires them, and never crashes', async () => {
-        const { user: admin } = await authenticateAs();
+        const { user: admin } = await authenticateAs('admin');
         const world = await seedWorld(admin);
 
         await fuzzAs(operation, undefined, world, REFUSED_CALLER_RUNS, (response) => {
@@ -244,7 +244,7 @@ describe.each(
     MERGE_PATCH_FUZZABLE.map((operation) => [`PATCH ${operation.path}`, operation] as const)
 )('%s (merge-patch)', (_label, operation) => {
     it('never answers 5xx, and always answers something the spec documents — as an admin', async () => {
-        const { user, bearer } = await authenticateAs();
+        const { user, bearer } = await authenticateAs('admin');
         const world = await seedWorld(user);
 
         await fuzzAs(

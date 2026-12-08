@@ -28,7 +28,7 @@ jest.mock('@infrastructure/persistence/job-store', () => ({
 /** The logger, so a case can assert what was logged. */
 const loggerMock = { info: jest.fn(), debug: jest.fn(), warn: jest.fn(), error: jest.fn() };
 
-/** Getter, not a property: for why the factory must not read the const early. */
+/** Getter, not a property: `jest.mock` is hoisted above the `const`, and a getter reads it only when a case runs. */
 jest.mock('@infrastructure/adapters/logger', () => ({
     __esModule: true,
     get logger() {

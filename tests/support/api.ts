@@ -2,8 +2,8 @@
  * The app as a client sees it, with no module-specific helper attached.
  *
  * `src/app.ts`'s `createApp()` builds the fully mounted express app synchronously and
- * starts no server, no Mongo connection, no Redis and no queue. Kept apart from the HTTP harness so a
- * test that needs only the app survives a build that leaves out the modules the HTTP harness imports.
+ * starts no server, no Mongo connection, no Redis and no queue. Kept apart from `http.ts` so a
+ * test that needs only the app survives a build that leaves out the modules `http.ts` imports.
  */
 import request from 'supertest';
 import { createApp, type AppOptions } from '../../src/app';

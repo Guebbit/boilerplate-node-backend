@@ -8,7 +8,7 @@
  *            its one use ("an engine is available but downloading a binary is not wanted") is a
  *            capability neither path lacks, and it would make an engine mandatory to run a test.
  * Starting:  not this module's job. `./ephemeral-mongod.ts` is the one implementation, and every
- *            caller (the demo server, `tests/support/global-setup.ts`,
+ *            caller (`scenarios/run-server.ts`, `tests/support/global-setup.ts`,
  *            `tests/replicas/support/copies.ts`) passes `startInProcessMongod` itself.
  * Required:  `startInProcess` has no default, so this file never statically imports
  *            `./ephemeral-mongod`: `unit-layer-stays-database-free` (`.dependency-cruiser.cjs`) is

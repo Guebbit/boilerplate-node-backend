@@ -91,9 +91,9 @@ beforeAll(connect);
 afterAll(disconnect);
 
 /**
- * Two throwaway models with one unique index each: this tier's own models declare none, and
- * `uniqueIndexes()` reads whatever is registered, so the pre-flight needs a unique index to
- * look at. `mongoose.models` is shared by the whole file, so each is registered once.
+ * Two throwaway models with one unique index each, so the test does not depend on which shipped
+ * model declares one: `uniqueIndexes()` reads whatever is registered, and the pre-flight needs a
+ * unique index to look at. `mongoose.models` is shared by the whole file, so each is registered once.
  */
 const probe = (name: string, field: string) =>
     mongoose.models[name] ??
