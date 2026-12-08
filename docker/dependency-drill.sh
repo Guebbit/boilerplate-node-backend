@@ -8,6 +8,8 @@
 #      200 for the other three
 #   3. a read and a write each answer inside the 5 s server-selection limit (the database: 503)
 #   4. start the service: `/readyz` is 200 again, and a read and a write work
+# Then, with the rate-limit Redis down again and the note-create budget set to 3, four note creates
+# answer 201, 201, 201 and 429 with a `Retry-After`: the budget still refuses from the process's memory.
 # The drill reports what it sees. A surprise is a FINDING, printed and counted: it is a card for the
 # owner, never an auto-fix, and it makes the drill exit 1.
 # The client has generated secrets and lives under `clients/` (gitignored); the stack, its volumes, the
@@ -77,9 +79,9 @@ compose() {
 container_of() { drill_container_of "$PROJECT" "$1"; }
 
 # Calls the API with method $1 and path $2 (and JSON body $3). Sets `status` and `millis`, and leaves
-# the body in $TMP/body. A call that gets no answer in 30 s is status 000.
+# the body in $TMP/body and the response headers in $TMP/headers. A call that gets no answer in 30 s is status 000.
 call() {
-    local args=(-sS -o "$TMP/body" -w '%{http_code} %{time_total}' --max-time 30 -H "Authorization: Bearer $ADMIN_KEY" -X "$1")
+    local args=(-sS -o "$TMP/body" -D "$TMP/headers" -w '%{http_code} %{time_total}' --max-time 30 -H "Authorization: Bearer $ADMIN_KEY" -X "$1")
     if [ -n "${3:-}" ]; then args+=(-H 'Content-Type: application/json' -d "$3"); fi
     local out
     out="$(curl "${args[@]}" "http://127.0.0.1:$PORT$2" 2>/dev/null)" || out="000 30"
@@ -161,6 +163,28 @@ drill() {
     expect_answer "write POST /notes after the restart" 201 "$service after the restart"
 }
 
+# The note-create budget with `limits` down: the in-memory fallback must still refuse, not wave writes through.
+# The earlier phases wrote notes through Redis, so the app restarts with the budget at 3 and an empty
+# counter; a budget is read at boot, and every create the limiter admits counts.
+drill_limit_holds() {
+    local id attempt
+    step "limits: the note-create budget refuses with the store down"
+    echo "NODE_NOTE_RATE_LIMIT_MAX=3" >>"clients/$PROJECT/.env"
+    # `--force-recreate` makes compose read the changed `.env` into a new container; `--no-deps` leaves the stack alone.
+    compose up -d --no-build --no-deps --force-recreate app >/dev/null
+    wait_readyz 200 || die "/readyz never answered 200 after the app restarted with the note budget at 3"
+    id="$(container_of limits)"
+    [ -n "$id" ] || die "no limits container in the stack"
+    $ENGINE stop -t 5 "$id" >/dev/null
+    for attempt in 1 2 3 4; do
+        write_note "limits-budget"
+        if [ "$attempt" -lt 4 ]; then expect_answer "create $attempt of 3" 201 limits; else expect_answer "create 4 (over the budget)" 429 limits; fi
+    done
+    if [ "$status" = 429 ]; then
+        grep -qi '^retry-after:' "$TMP/headers" || finding "limits down: the refused create carries no Retry-After"
+    fi
+}
+
 step "a throwaway client and the app image"
 if curl -sS -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null; then die "port $PORT is already in use"; fi
 # No mail leaves the drill: the empty tier mails nothing on a note write, so the SMTP host is a name nobody answers.
@@ -179,6 +203,7 @@ drill database 503
 drill cache 200
 drill queue 200
 drill limits 200
+drill_limit_holds
 
 [ "${#FINDINGS[@]}" -eq 0 ] || exit 1
 PASS=1

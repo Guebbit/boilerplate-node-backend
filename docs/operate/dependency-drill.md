@@ -48,6 +48,10 @@ The rate-limit Redis holds the budgets' counters and the single-use claims. With
 instead of refusing: budgets fall back to a counter in each process's memory, so a limit still holds, per
 process rather than per deployment.
 
+The drill proves it after the four dependencies: it restarts the app with `NODE_NOTE_RATE_LIMIT_MAX=3`, stops
+`limits`, and sends four note creates. The first three answer 201, the fourth 429 with a `Retry-After`. The
+restart is what gives the in-memory counter a clean start, and what lets the earlier phases write freely.
+
 ## Where it runs
 
 | Where   | How                                                                                                                                                                                                           |
