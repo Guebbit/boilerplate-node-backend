@@ -29,17 +29,10 @@ move the stack trace off the handler, degrade the inference `parseBody`'s return
 hide the literal `.catch(` that `scripts/eslint/controller-chain-must-catch.ts` looks for.
 
 **A refusal about one field names it**, whatever its code: `details.field` carries the dotted path
-(`shippingAddress.zip`), so a client shows the message under that input instead of in a banner.
+(`cover.alt`), so a client shows the message under that input instead of in a banner.
 A schema failure is `VALIDATION_ERROR`; a business rule about one field keeps its domain code
-(`RETURN_DEDUCTION_INVALID` on `handlingDeduction`). Both build their item with `fieldError` from
+(a code of the module's own, on the field it concerns). Both build their item with `fieldError` from
 `@infrastructure/http/response`. This is Stripe's `param`, and RFC 9457's `errors[].pointer`.
-
-**Two endpoints deliberately do not parse a generated schema, and say so in place.**
-`post-signup` is validated by its service against `SignupBody` plus the two rules the contract
-cannot say (the repeat matches, terms accepted), so a direct caller of the service gets the same 422. `post-login` answers one
-way for every wrong credential: parsing first makes a too-short password a 422 while a wrong
-password of the right length is a 401, and it answers before `recordLoginFailure`, so the attempt
-most worth recording never reaches the audit trail.
 
 Business rules live in the
 service, and the ones worth proving without a database live in `domain/`.
@@ -50,11 +43,11 @@ service, and the ones worth proving without a database live in `domain/`.
 
 ### Async offloading
 
-Heavy tasks (email, PDF generation) are pushed to [RabbitMQ](rabbitmq.md) so the HTTP response returns immediately.
+Heavy tasks (email, image digests) are pushed to [RabbitMQ](rabbitmq.md) so the HTTP response returns immediately.
 
 ### Fire-and-forget work
 
-A promise nobody awaits (the verification mail after a signup, a cache write) has no caller left to
+A promise nobody awaits (a mail after a write, a cache write) has no caller left to
 catch its rejection. `void p` does not change that: it only discards the value. The lint rule
 `@typescript-eslint/no-floating-promises` runs with `ignoreVoid: false`, so `void p` is checked
 like `p`.
@@ -84,7 +77,7 @@ flowchart TD
 
 ### Signals everywhere
 
-[Winston](../operate/winston.md), [Prometheus](../operate/prometheus.md), [OpenTelemetry](../operate/opentelemetry.md), and [Grafana](../operate/grafana.md) make it easier to debug the same request from multiple angles. Each log line carries a `trace_id` that links back to the full trace in Grafana → Tempo.
+[Winston](../operate/winston.md), Prometheus, [OpenTelemetry](../operate/opentelemetry.md), and Grafana make it easier to debug the same request from multiple angles. Each log line carries a `trace_id` that links back to the full trace in Grafana → Tempo.
 
 ## PUT replaces, PATCH merges
 
@@ -95,16 +88,6 @@ Most resources with an update answer both verbs through one shared controller �
 `createUpdateController` in `@infrastructure/surfaces/create-update-controller`. The verb only
 changes the front of the pipeline; the module's own `update(id, changes)` never learns which one
 produced the change-set.
-
-**Not factory-backed:**
-
-- **Entity translations** (`PUT`/`PATCH /locales/translations/{entityType}/{id}`) and the locale
-  entries bulk import (`PUT`/`PATCH /locales/{locale}/apps/{app}/entries`) are hand-written.
-  Their bodies differ by verb where it matters: a PATCH locale entry merges field by field (a
-  `null` clears one), a PUT states each locale whole.
-- **PUT-only resources** — `PUT /locales/{locale}/apps/{app}/entries/{entryId}`,
-  `PUT /cart/shipping-method`, `PUT /account/addresses/{id}/default` —
-  have no PATCH.
 
 ```mermaid
 flowchart LR
@@ -120,7 +103,7 @@ flowchart LR
   survive an omission — `imageUrl`, whose only writer is an upload. An explicit `null` still
   clears it: the field is unset and the old file and thumbnail are deleted after the save.
 - **`completeReplace`** is the PUT-only hook for a keyed map the schema alone cannot name: a
-  product's `translations` sets every stored locale the body left out to `null`, the signal a
+  note's `translations` sets every stored locale the body left out to `null`, the signal a
   PATCH uses to delete one.
 - **A cleared field is unset on disk, never a stored `null`.** `clearedOrValue`
   (`@infrastructure/persistence/changes`) turns the change-set's `null` into `undefined`, which

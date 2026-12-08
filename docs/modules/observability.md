@@ -291,6 +291,19 @@ See [Pairing and ports](../build/pairing-and-ports.md).
 
 `GET /observability/metrics` declares `[{metricsBearer: []}]`: the static scrape credential, not a session. See [OpenAPI Workflow](../build/openapi-workflow.md).
 
+## The narrowest barrel
+
+The narrowest surface in the repo is `observability`'s — it owns no collection and no data a
+sibling could want, so its barrel publishes services nothing has needed to import yet (see that
+module's own page). The widest is `users`, and it is wide
+because it is the `users` end of the one shared-kernel relationship in the repo — `account`
+authenticates the record `users` administers. The credentials stay on that record deliberately;
+the reasoning is in [account-two-factor](../modules/account-two-factor.md#what-the-user-document-carries).
+
+## Server-Sent Events
+
+**In this repo.** `GET /observability/events` streams live process metrics — an initial snapshot, then updates every 5 s and a heartbeat every 15 s. It is an ordinary Express route (`src/modules/observability/services/stream.ts`), so all the usual middleware applies. Event names and payload shapes come from `asyncapi.yaml`.
+
 ## Read next
 
 - [`audit-logs`](./audit-logs.md) — the collection behind the audit route

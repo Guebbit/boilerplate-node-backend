@@ -185,7 +185,7 @@ One row per attack, with what stops it.
 | Insufficient anti-automation                   | [Business logic and money](business-logic.md#abuse-of-a-legitimate-feature)                      |
 | Insufficient logging and monitoring            | [Infrastructure, configuration and deployment](infrastructure.md#seeing-it-happen)               |
 | Insufficient session expiry                    | [Authentication](authentication.md#taking-the-session)                                           |
-| Insufficient work factor                       | [Cryptography, secrets and transport](crypto-and-secrets.md#hashing-passwords)                   |
+| Insufficient work factor                       | [Cryptography, secrets and transport](../../modules/account.md#hashing-passwords)                |
 | Integer overflow in native code                | [Runtime and language level](runtime.md#native-code)                                             |
 | Integer overflow / precision loss              | [Business logic and money](business-logic.md#arithmetic-and-money)                               |
 | Internal service reach                         | [Server-side request forgery](ssrf.md#what-an-ssrf-primitive-would-reach)                        |
@@ -364,7 +364,7 @@ One row per attack, with what stops it.
 | Time / clock drift                             | [Infrastructure, configuration and deployment](infrastructure.md#a-boot-that-refuses)            |
 | Time-of-check / time-of-use (TOCTOU)           | [Authorization](authorization.md#bypassing-the-check-rather-than-passing-it)                     |
 | Timing attack on comparison                    | [Authentication](authentication.md#knowing-an-account-exists)                                    |
-| Timing side channel                            | [Cryptography, secrets and transport](crypto-and-secrets.md#hashing-passwords)                   |
+| Timing side channel                            | [Cryptography, secrets and transport](../../modules/account.md#hashing-passwords)                |
 | Tracking pixels / privacy                      | [Email and notifications](email.md#mail-this-app-sends)                                          |
 | Trusted-proxy misconfiguration                 | [HTTP, proxies and caches](http-and-caches.md#headers-and-the-proxy)                             |
 | Trusting client-side validation                | [Business logic and money](business-logic.md#who-the-server-derives-and-who-the-client-supplies) |
@@ -397,7 +397,7 @@ One row per attack, with what stops it.
 | Weak cache / broker credentials                | [The data layer](data-layer.md#reaching-the-store)                                               |
 | Weak key length                                | [Cryptography, secrets and transport](crypto-and-secrets.md#randomness-and-keys)                 |
 | Weak Math.random / Date.now tokens             | [Runtime and language level](runtime.md#the-language-s-own-sharp-edges)                          |
-| Weak password hashing                          | [Cryptography, secrets and transport](crypto-and-secrets.md#hashing-passwords)                   |
+| Weak password hashing                          | [Cryptography, secrets and transport](../../modules/account.md#hashing-passwords)                |
 | Weak password policy                           | [Authentication](authentication.md#guessing-the-credential)                                      |
 | Weak reset tokens                              | [Authentication](authentication.md#recovery-and-changing-the-credential)                         |
 | Weak secret                                    | [Authentication](authentication.md#jwt-specifically)                                             |

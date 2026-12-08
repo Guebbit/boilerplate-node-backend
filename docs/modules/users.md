@@ -221,6 +221,22 @@ A user edited only through its `role` changes the membership, not the user docum
 
 The directory search and the item read of `users` answer something specific to the caller, so they never mount `setCache`: a shared Redis entry would not be an optimisation for them, only a store that must be proven private. The same holds for any read whose answer depends on who asks. See [Redis cache](../understand/redis-cache.md).
 
+## What its barrel publishes and why
+
+`users/index.ts` states the case in its header: `userRepository` and the model's runtime stay inside even so. A sibling goes through `userService`; `account`'s own steps sit behind `friends/account.ts` (`accountUserService`, everything `account` calls), which the barrel does not publish. A second lint policy refuses `account` the public `userService`, so a new `account`-only function can only be added to `accountUserService`.
+
+Where a sibling has to change a record the barrel cannot hand over as a loaded document, the module names a narrower door for it: `users` serves `account` through `updateOwnProfile`, `scheduleOwnDeletion`, `restoreOwnAccount`, `eraseScheduledDeletion`, `softDeleteInactive` and `eraseInactive`. `userService.toAccount` is `users/presenter.ts`'s `presentAccount`, reached this way by `account`.
+
+The widest barrel in the repo is `users`' because it is one end of the repo's one shared-kernel relationship: `account` authenticates the record `users` administers, and the credentials stay on that record deliberately. See [what the user document carries](account-two-factor.md#what-the-user-document-carries).
+
+## The shared kernel with `account`
+
+The `account` and `users` pair is the "shared kernel" in Evans' original two-context sense: two modules that agree on one record's shape and change it together. See [the layers rulebook](../understand/layers.md).
+
+## Its `locale` field
+
+A user's `locale` is stored on the record, and a signup saves the language of the request that made it. See [i18n](../understand/i18n.md#language-tags).
+
 ## Actions
 
 `User.actions` (required, on every `/users` read and write, list rows included) is one boolean per

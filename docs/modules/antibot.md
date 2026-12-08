@@ -123,6 +123,10 @@ imports what straight from the source tree, and a module that owns one gets a `#
 section on its own page — why this library, what was rejected — the same shape
 [`antibot`](../modules/antibot.md#choosing-a-provider) already uses to justify its provider choice.
 
+## An empty barrel
+
+A module with nothing to publish yet still gets a barrel, just an empty one: `antibot` is the case.
+
 ## Read next
 
 - [Modules overview](./start.md) — the whole context map

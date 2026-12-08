@@ -32,7 +32,7 @@ flowchart TD
         HELMET["helmet"]
         CORS["cors"]
         RATE["express-rate-limit"]
-        JWT["jose · argon2id"]
+        KEY["sign-in"]
         ZOD["Zod"]
         MULTER["multer"]
     end
@@ -73,7 +73,7 @@ flowchart TD
     classDef obs fill:#fce7f3,stroke:#db2777,color:#111827;
     class NODE,TS,EXPRESS run;
     class MONGOOSE,MONGO,REDIS,RMQ data;
-    class HELMET,CORS,RATE,JWT,ZOD,MULTER sec;
+    class HELMET,CORS,RATE,KEY,ZOD,MULTER sec;
     class ORVAL,SPECTRAL,MODELINA,PRISM contract;
     class JEST,SUPERTEST,MEMSERVER,FC,STRYKER test;
     class OTEL,PROM,WINSTON,POSTHOG obs;
@@ -104,9 +104,9 @@ prevent.
 
 **What it is.** Helmet is a collection of small Express middleware functions that set HTTP response headers that browsers use to enable security policies (Content-Security-Policy, X-Frame-Options, HSTS, etc.).
 
-### JWT (jose) and password hashing (argon2id)
+### The admin key
 
-**What it is.** JSON Web Tokens (JWT) are signed, compact tokens that carry claims (user ID, role, expiry) without a server-side session store. argon2id (from `node:crypto`) is a password hashing algorithm designed to be slow and memory-hungry — which makes brute-force attacks expensive.
+**What it is.** Where the `admin-key` module is installed: one shared secret in the environment, accepted as a bearer token and compared in constant time (`node:crypto`'s `timingSafeEqual`). It involves no JWT, no password and no hash.
 
 ### express-rate-limit
 
@@ -152,7 +152,7 @@ Full detail: [Data layer](./tools-explained-core.md).
 
 **In this repo.** Used for the mail a module sends (none where no module sends one). Templates live in `src/modules/*/templates/*.ejs`, one directory per owning module — only the shared layout partials stay under `shared/templates/`. Calls go through `enqueueEmail()` which either publishes to RabbitMQ (if configured) or calls Nodemailer directly.
 
-→ [Email & PDF Rendering](./email-and-rendering.md)
+→ [Email & Rendering](./email-and-rendering.md)
 
 ---
 
@@ -162,21 +162,17 @@ Full detail: [Data layer](./tools-explained-core.md).
 
 **Problem it solves.** HTTP is request-response: the client asks, the server answers. For live dashboards the server needs to push without waiting for a poll, which is wasteful and adds latency proportional to the poll interval. SSE gets that push for the common server → client case with no new protocol, no upgrade handshake, and no extra dependency.
 
-**In this repo.** `GET /observability/events` streams live process metrics — an initial snapshot, then updates every 5 s and a heartbeat every 15 s. It is an ordinary Express route (`src/modules/observability/services/stream.ts`), so all the usual middleware applies. Event names and payload shapes come from `asyncapi.yaml`.
-
 **Why not WebSockets.** This boilerplate has no bidirectional realtime layer on purpose. WebSockets bypass Express entirely (they are handled on the HTTP server's `'upgrade'` event), so auth, rate limiting and request logging all have to be re-implemented for them; and because a connection is pinned to one copy, anything shared between connections needs a Redis/NATS backplane. That is a real architectural commitment, not scaffolding — so it is left to you rather than half-shipped as a demo. If you need it, add `ws` and an `'upgrade'` listener in `src/app.ts`. The backplane is yours to write: `src/infrastructure/adapters/cache.ts` opens one Redis client for commands and nothing else — a subscriber has to be a second connection, because a client in subscribe mode accepts no other commands.
-
-→ [Observability Endpoints](../reference/observability.md)
 
 ---
 
 ### PostHog (product analytics)
 
-**What it is.** PostHog is an open-source product analytics platform. It captures user and business events (signups, page views, purchases) and lets you analyse funnels, retention, and feature adoption through a web UI. It can be self-hosted or used as a cloud service.
+**What it is.** PostHog is an open-source product analytics platform. It captures user and business events (a note published, page views) and lets you analyse funnels, retention, and feature adoption through a web UI. It can be self-hosted or used as a cloud service.
 
-**Problem it solves.** Infrastructure metrics (Prometheus) tell you the API is healthy but not whether users are actually completing signups or dropping off at checkout. Product analytics answer the "are users doing what we expect?" question from a product/business perspective rather than an infrastructure one.
+**Problem it solves.** Infrastructure metrics (Prometheus) tell you the API is healthy but not whether users are actually finishing what they started. Product analytics answer the "are users doing what we expect?" question from a product/business perspective rather than an infrastructure one.
 
-**In this repo.** Example events (login, product view, checkout) are emitted from controllers through one helper, and `NODE_ANALYTICS_PROVIDER` decides which backend receives them: Umami (the default, self-hosted next to the app), PostHog, or none.
+**In this repo.** Example events (a note viewed, published) are emitted from controllers through one helper, and `NODE_ANALYTICS_PROVIDER` decides which backend receives them: Umami (the default, self-hosted next to the app), PostHog, or none.
 
 → [Product Analytics](./analytics.md)
 
@@ -222,7 +218,7 @@ Observability is the ability to understand what a running system is doing from i
 
 **What it is.** Grafana is an open-source observability UI. It connects to data sources (Prometheus, Tempo, Loki, and many others), renders dashboards and charts from queries, and lets you explore metrics, traces, and logs side by side.
 
-Full detail: [Observability stack](./tools-explained-observability.md).
+Full detail: Observability stack.
 
 ## Project workflow tools
 

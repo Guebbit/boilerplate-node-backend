@@ -423,6 +423,34 @@ OAuth handshake was would be holding a business rule.
 
 `account/services/mail.ts` is the caller of `enqueueEmail` for the reset, verification and restore links. The few mails a person is sitting on a screen waiting for go to the urgent queue, `worker.email.urgent`: the verification link, the password-reset link, a two-factor code, the export-ready link and the account-deletion link. Security notices (a password changed, an email-change undo link) stay on the ordinary queue. While the broker is down, a reset token or a two-factor code sits in the database only while undelivered, and an account export is held like any other job, because its pending marker only says "not done", not "queued". See [RabbitMQ](../understand/rabbitmq.md).
 
+## Two endpoints that do not parse a generated schema
+
+`post-signup` is validated by its service against `SignupBody` plus the two rules the contract cannot say (the repeat matches, terms accepted), so a direct caller of the service gets the same 422. `post-login` answers one way for every wrong credential: parsing first would make a too-short password a 422 while a wrong password of the right length is a 401, and it answers before `recordLoginFailure`, so the attempt most worth recording would never reach the audit trail. Both say so in place. See [request flow strategies](../understand/request-flow-strategies.md).
+
+## Hashing passwords
+
+| Attack                   | How it works                                               | This boilerplate                                                                                                                                                                                                                                     |
+| ------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Weak password hashing    | MD5/SHA-1, unsalted, fast hashes; rainbow tables           | argon2id from `node:crypto`, salted per hash, applied in a pre-save hook so a plaintext value never reaches storage — `users/model.ts`, `infrastructure/security/password-hash.ts`                                                                   |
+| Insufficient work factor | argon2 memory or passes too low, PBKDF2 iterations too few | m = 19 MiB, t = 2, p = 1 (OWASP's second argon2id profile), written once as named constants; a stored hash carries its own parameters, so raising them later never strands an account — `infrastructure/security/password-hash.ts`                   |
+| Timing side channel      | a non-constant-time compare, or an early-exit loop         | A login miss compares against a dummy argon2id hash, so an unknown email costs the same as a wrong password — `account/services/login.ts#DUMMY_PASSWORD_HASH`. The metrics credential uses `timingSafeEqual` — `metrics-scraper.ts#isMetricsScraper` |
+
+**Why argon2id, and why from `node:crypto`.** It is OWASP's first choice, and unlike bcrypt it has no
+72-byte input limit: bcrypt silently ignored everything after byte 72, so two long passwords sharing
+that prefix were the same password. Node 24.7 added `crypto.argon2`, so there is no native addon to
+rebuild on every Node major and no package to patch; the boilerplate's `engines.node` is `>=24.15`
+for it. Node supplies the primitive; the PHC string and the constant-time compare are the small
+part this repository still writes, tested for the cases that matter (a 100-byte password, a foreign
+hash, a hash made at another cost).
+
+## Files on disk are plaintext, on purpose
+
+A built data export (`NODE_ACCOUNT_EXPORT_STORE_PATH`) sits unencrypted on the host's disk, like the Mongo data files: at-rest protection is the host's (disk encryption), not this code's. It is kept apart from what that would make worse: private (never under the public directory), regenerable (the frozen rows in Mongo are the record, so they are not backed up), and reaped after a retention window. See [Cryptography, secrets and transport](../understand/defences/crypto-and-secrets.md).
+
+## The tools it uses: jose and argon2id
+
+**What it is.** JSON Web Tokens (JWT) are signed, compact tokens that carry claims (user ID, role, expiry) without a server-side session store. argon2id (from `node:crypto`) is a password hashing algorithm designed to be slow and memory-hungry — which makes brute-force attacks expensive.
+
 ## Rotating its keys {#rotating-its-keys}
 
 The shared [Key rotation](../operate/key-rotation.md) page has the mechanism and the database credentials; these are this module's keys.

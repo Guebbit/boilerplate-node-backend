@@ -420,6 +420,14 @@ as the enforced allow-list behind `npm run check`, not by the app at runtime —
 
 `locales` hands the merged list of every module's language-neutral reads (`AppModule.languageNeutralReads`) to `setCache`, so a response that does not depend on `Accept-Language` is cached once instead of once per language. See [Redis cache keys](../understand/redis-cache-keys.md#language-neutral-routes).
 
+## Database overrides and the collection behind them
+
+The files are **defaults**: someone who never opens a code editor can override any key from the admin screens, and those edits are backend-tenant rows in this module's collection. They are separate from the frontend-tenant rows a frontend downloads for its own UI. Which languages exist and which are `active` is the same `locales` collection that tier 2's override rows key off, read through `localeRepository`: not a second list. The files still stand alone: nothing in the overlay is awaited on the request path, so with Mongo down or no provider registered `t()` resolves from the deployed files exactly as it did before overrides existed. That is the property the whole module was arranged around. See [i18n](../understand/i18n.md#database-overrides).
+
+## Writes that are not factory-backed
+
+Entity translations (`PUT`/`PATCH /locales/translations/{entityType}/{id}`) and the locale entries bulk import (`PUT`/`PATCH /locales/{locale}/apps/{app}/entries`) are hand-written. Their bodies differ by verb where it matters: a `PATCH` locale entry merges field by field (a `null` clears one), a `PUT` states each locale whole. `PUT /locales/{locale}/apps/{app}/entries/{entryId}` has no `PATCH`. See [PUT replaces, PATCH merges](../understand/request-flow-strategies.md#put-replaces-patch-merges).
+
 ## Read next
 
 - [Internationalisation](../understand/i18n.md) — the mechanism both tiers, and the translations collection, run on
