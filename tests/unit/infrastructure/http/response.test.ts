@@ -24,6 +24,7 @@ import {
     resolveErrorTitle,
     successResponse,
     createdOrOk,
+    createdResponse,
     noContentResponse,
     acceptedResponse,
     rejectResponse
@@ -389,6 +390,18 @@ const stubWithLocation = () => {
     Object.assign(response, { location });
     return { response, location };
 };
+
+describe('createdResponse', () => {
+    it('answers 201 and names the new resource', () => {
+        const { response, location } = stubWithLocation();
+
+        createdResponse(response, { id: 'x' }, '/things/x');
+
+        expect(location).toHaveBeenCalledWith('/things/x');
+        expect(response.status).toHaveBeenCalledWith(201);
+        expect(response.json).toHaveBeenCalledWith({ id: 'x' });
+    });
+});
 
 describe('noContentResponse', () => {
     it('answers 204 and ends without a body', () => {

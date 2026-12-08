@@ -377,7 +377,7 @@ rules:
       severity: medium
       rule: >
           Adding an address to a marketing/newsletter list must be confirmed by the recipient (double
-          opt-in) before bulk sends begin, not merely inferred from an unrelated action like checkout.
+          opt-in) before bulk sends begin, not merely inferred from an unrelated action like signup.
       applies_when: >
           Only once a marketing/newsletter email feature exists. NOT-APPLICABLE today — no such
           feature exists (every template is transactional). Pairs with marketing-email-unsubscribe:
@@ -654,8 +654,8 @@ rules:
       notes: >
           The EDPB guidelines are written for social media platforms and are applied here by analogy:
           they describe how the DPAs read GDPR Art. 5(1)(a), 7 and 25 for any interface. DSA Art. 25
-          binds providers of online platforms, which this shop is not; cite it as the legislator's
-          direction, not as a duty on the shop. Art. 25(2) leaves practices covered by GDPR to GDPR.
+          binds providers of online platforms, which this app is not; cite it as the legislator's
+          direction, not as a duty on the app. Art. 25(2) leaves practices covered by GDPR to GDPR.
           Pairs with `tracking-pixel-before-consent` (nothing loads before the answer) and
           `signup-mandatory-consent-checkbox`.
 

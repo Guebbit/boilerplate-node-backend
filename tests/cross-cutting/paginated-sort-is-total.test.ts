@@ -87,6 +87,24 @@ const pagedSortStages = (): SortStage[] =>
         }));
     });
 
+/**
+ * A `find().sort(NAME).skip()` page whose sort is a constant declared in the same file as an inline
+ * literal: the file, the constant and its literal. Core pages this way (`audit-logs`), not through
+ * an aggregation `$skip`, so the `$sort` scan above has nothing to read there.
+ */
+const pagedFindSorts = (): { file: string; name: string; spec: string }[] =>
+    listSourceFiles(SOURCE_ROOT).flatMap((filePath) => {
+        const source = readFileSync(filePath, 'utf8');
+        return [...source.matchAll(/\.sort\((\w+)\)\s*\.skip\(/g)].flatMap(([, name]) => {
+            const declaration = new RegExp(String.raw`const ${name}\b[^=]*=\s*(\{[^{}]*\})`).exec(
+                source
+            );
+            return declaration
+                ? [{ file: path.relative(SOURCE_ROOT, filePath), name, spec: declaration[1] }]
+                : [];
+        });
+    });
+
 describe('every paged $sort is total', () => {
     it('finds no pipeline paging through a sort that can tie', () => {
         expect(pagedSortStages().filter(({ spec }) => !isTotal(spec))).toEqual([]);
@@ -102,5 +120,13 @@ describe('every paged $sort is total', () => {
          * `orders` is the one that does, so without it there may be nothing to find.
          */
         expect(pagedSortStages().length > 0).toBe(isDeployed('orders'));
+    });
+
+    it('closes every sort constant a find() page uses on a unique key, and finds one to check', () => {
+        const sorts = pagedFindSorts();
+
+        // A canary: the audit-log consultations page through `.sort(AUDIT_SORT).skip()`.
+        expect(sorts.length).toBeGreaterThan(0);
+        expect(sorts.filter(({ spec }) => !isTotal(spec))).toEqual([]);
     });
 });

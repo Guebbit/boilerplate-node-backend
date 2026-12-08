@@ -3,7 +3,7 @@
  * honours them: the body stays on the request as `rawBody`, matched at a segment boundary under
  * the module's own mount and regardless of case.
  *
- * The module list is a single fake one, so the paths are the test's own rather than payments'.
+ * The module list is a single fake one, so the paths are the test's own rather than any real module's.
  */
 import express from 'express';
 import supertest from 'supertest';

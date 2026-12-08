@@ -77,7 +77,7 @@ describe('the seeded model', () => {
         );
         expect(shopRoles.map((one) => one?.role)).toEqual(['manager', 'support']);
 
-        // A pure platform operator holds no shop's keys — that is what separates it from the admin.
+        // A pure platform operator holds no tenant's keys — that is what separates it from the admin.
         const operatorMemberships = await accessService.membershipsOf(SEED_OPERATOR_ID);
         expect(operatorMemberships.map((one) => ({ scope: one.scope, role: one.role }))).toEqual([
             { scope: 'platform', role: 'operator' }

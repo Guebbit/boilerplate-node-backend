@@ -97,7 +97,7 @@ const grandparentOf = (
  *
  * Only that one owes the chain a `.catch()`, and the reason is who calls it: Express,
  * which does nothing with a returned promise. A private helper that returns its chain
- * is delegating to its caller — `post-reset-request.ts` does exactly this, and the
+ * is delegating to its caller — a reset-request handler does exactly this, and the
  * caller's `.catch` is deliberately the one that swallows, to keep the response
  * identical for a known and an unknown email.
  */

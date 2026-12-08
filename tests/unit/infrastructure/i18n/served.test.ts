@@ -184,7 +184,7 @@ describe('the served languages', () => {
 
         /**
          * A user who saved Italian before it was switched off: their next request, mail and order
-         * snapshot are in the default language, not a language the shop no longer serves.
+         * snapshot are in the default language, not a language the deployment no longer serves.
          */
         it('falls back for a language switched off since it was saved', () => {
             setServedLanguages([], ['it']);
