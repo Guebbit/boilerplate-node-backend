@@ -361,6 +361,10 @@ This module is one of the two paths where a URL that comes from outside is fetch
 
 The delivery has a four-state status and no transition table: its moves are atomic claims in `repository.ts`, a database concern. The `domain/` folder exists for the retry ladder and the auto-disable limits (`backoff.ts`, `rules.generated.ts`) and the event filter. See [The domain folder](../understand/domain-layer-folder.md).
 
+## Its public events
+
+`webhooks` is labelled `core`: delivery, retries and signing are generic, and each module declares its own public events on its manifest (`publicEvents`, resolved by `kernel/registry.ts`'s `resolvePublicEvents`), so `webhooks` subscribes to whatever is registered instead of importing another module's event constants directly. See [Subdomains](../understand/strategic-ddd-subdomains.md#4a-core-and-shop).
+
 ## Read next
 
 - [Webhook delivery, switches and updates](./webhooks-delivery.md) — a deeper page of this module

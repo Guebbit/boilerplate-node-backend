@@ -241,6 +241,14 @@ A user's `locale` is stored on the record, and a signup saves the language of th
 
 `POST /users/{id}/activate` on an active account answers `USER_ALREADY_ACTIVE`; `deactivate` on a deactivated one, `USER_ALREADY_INACTIVE`. `POST /users/{id}/revoke-role` on an account with no staff role answers `USER_ROLE_NOT_ASSIGNED`; `POST …/assign-role` naming the role it holds already, `USER_ROLE_ALREADY_ASSIGNED`. Both write and audit nothing. See [Write methods: POST](../understand/write-methods-post.md).
 
+## Its upload doors
+
+A user create reads the upload by hand, and both `users` and the other modules that own an image reach the shared `enqueueIfImagePending` helper through their own `enqueueIfPending`. See [Image processing](../understand/image-processing.md).
+
+## What soft delete means here
+
+`Soft delete` is a destroyed account in `users`: the glossary keeps one section per module because the same word legitimately means different things in two of them. See [Strategic DDD](../understand/strategic-ddd.md).
+
 ## Actions
 
 `User.actions` (required, on every `/users` read and write, list rows included) is one boolean per

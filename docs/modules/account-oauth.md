@@ -220,6 +220,10 @@ An OAuth link is a line of the account: it is written through the account and th
 
 The other path where a URL from outside is fetched is the one-off download of an OAuth provider's avatar at signup (`adapters/remote-image.ts`). It is reached through the same guarded request function as webhook delivery, and every other outbound `fetch` in `src/` targets a hard-coded host. See [SSRF](../understand/defences/ssrf.md).
 
+## Re-hosting the avatar
+
+The avatar is re-hosted once, at OAuth signup (`adapters/remote-image.ts`): downloaded through the guarded request function and stored under the account. `rehostRemoteImage` rejects on any failure; the signup (`account/services/oauth.ts`) catches it, logs a warning and creates the account without an image. See [Image processing](../understand/image-processing.md#clearing-an-image-and-records-with-none).
+
 ## Read next
 
 - [OAuth registration, outcomes and endpoints](./account-oauth-flow.md) — a deeper page of this module

@@ -17,8 +17,7 @@ differs, and use the simplest thing that works everywhere else.
   the build-vs-buy call, not a ban: how much logic a module has picks the pattern, the label only
   predicts it (Khononov, _Learning Domain-Driven Design_, ch. 10).
 - The **cheap** two this repo already uses, `Money` and a transition table, go wherever the rule lives:
-  `tasks` and `notes` (`generic`) and `payments`, `delivery` and `returns` (`supporting`) all carry tables.
-  No `core` module has an aggregate today.
+  `notes` (`generic`) carries a table. No `core` module has an aggregate today.
 
 | Subdomain    | Meaning                                                         | Here, for example                                   |
 | ------------ | --------------------------------------------------------------- | --------------------------------------------------- |
@@ -35,8 +34,7 @@ goes in `domain/`, whatever the label.**
 
 - Where the pure rules live is a separate question from which pattern the module uses. A `domain/` of
   pure functions is not a tactical pattern: it is a functional core inside an imperative shell, and any
-  pattern, even a Transaction Script, can have one. `account` (`generic`) keeps its session-revocation
-  and email-change rules there.
+  pattern, even a Transaction Script, can have one.
 - Evans says the same from the other side: a generic subdomain still gets its own model, and the label
   sets priority and buy-versus-build ([DDD Reference](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf)).
 - Keep the useful half of the old rule as a smell, not a ban: expect a generic module's `domain/` to be
@@ -44,7 +42,7 @@ goes in `domain/`, whatever the label.**
 
 ::: warning These values are an example, not a finding
 A boilerplate has no core domain. It cannot know what the next project's will be, and what it ships
-— products, orders, cart — is the textbook case of a _generic_ subdomain dressed as a core one. The
+— a note — is the textbook case of a _generic_ subdomain dressed as a core one. The
 mechanism is the deliverable; the first thing a real project should do is re-decide every row of
 that table.
 :::
@@ -60,15 +58,11 @@ lands and nothing points back at it; it is not a claim that the label is enforce
 
 ## 4a. Core and shop — an enforced fact, not a naming convention {#4a-core-and-shop}
 
-The API docs' "Core" family is the platform (every `tier:core` module), NOT the DDD core
-subdomain: products, orders and cart are the core subdomain here and sit under "Catalogue" and "Buying".
-
 Subdomain distillation (§4) asks "how much modelling effort does this deserve". A second, separate
 question asks "does this module ship with every deployment, or is it the demo shop's own worked
-example" — the `tier:` tag in `module.yaml`, `core | shop`.
+example" — the `tier:` tag in `module.yaml`, `empty | core | shop`.
 
-The two axes are independent: `access` is `generic` (§4) AND `core` (this section);
-`payments` is `supporting` AND `shop`. Neither implies the other.
+The two axes are independent: a `generic` module can sit in any tier, and a tier says nothing about a module's subdomain.
 
 | Group  | Meaning                                                                            |
 | ------ | ---------------------------------------------------------------------------------- |
@@ -79,10 +73,7 @@ Unlike `subdomain`, this line is enforced for **imports** only: `tsc` checks the
 `.dependency-cruiser.cjs`'s `core-cannot-reach-shop` rule, keyed on the `tier:` tags, fails closed on a
 `core` module importing a `shop` one, the same way `module-coupling-<name>` fails closed on an
 undeclared sibling import. Shop words in a core module are kept out by review and the DDD audit's
-tier-words class (D9), not by a tool. `webhooks` is labelled `core`: delivery, retries and signing are
-generic, and each module declares its own public events on its manifest (`publicEvents`,
-`kernel/registry.ts`'s `resolvePublicEvents`), so `webhooks` subscribes to whatever is registered
-instead of importing `orders`/`payments` event constants directly. `notes` is `core` too: a real
+tier-words class (D9), not by a tool. `notes` is `core` too: a real
 feature, and the module to copy ([the module template](./modules.md#the-module-template)). Its one
 rule is its draft, published, archived lifecycle. The core tiers carry no `shop` tier; `notes` stays in every tier until you
 delete it, so a deployment copies it first and then removes it.

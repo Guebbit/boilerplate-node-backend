@@ -455,6 +455,14 @@ A built data export (`NODE_ACCOUNT_EXPORT_STORE_PATH`) sits unencrypted on the h
 
 In production `smtp` is the only transport, and `log` renders then drops every reset, verification and two-factor mail. The email second factor asks the transport whether mail sent through it reaches a person, through `mailDelivers`, instead of naming a transport. A live end-to-end run fires signup and reset mail at invented recipients, which is why the e2e guard exists. See [Email and rendering](../understand/email-and-rendering.md).
 
+## Its session-revocation and email-change rules
+
+`account` (`generic`) keeps its session-revocation and email-change rules in `domain/`, the folder that exists for rules a Transaction Script can also have. See [Subdomains](../understand/strategic-ddd-subdomains.md).
+
+## Erasing its images
+
+Under the `local` driver an account erasure deletes the avatar and its thumbnail, so the container that runs it needs the images folder mounted, the same one `app` writes; without it the orphan sweep and the erasure both walk an empty directory. See [Image processing](../understand/image-processing.md#maintenance).
+
 ## Rotating its keys {#rotating-its-keys}
 
 The shared [Key rotation](../operate/key-rotation.md) page has the mechanism and the database credentials; these are this module's keys.
