@@ -5,12 +5,12 @@ audience: [developer]
 
 # site
 
-Who runs the site: the operator identity `GET /config` publishes and the mails print.
+Who runs the site: the operator identity `GET /config` publishes once it is set, and other modules print.
 
 ::: tip At a glance
 **Owns** — the operator's legal identity: the `NODE_LEGAL_*` variables, `operatorIdentity()` that
 reads them, the `Operator` schema, and `operator` on `GET /config`. No routes and no collection.
-**Depends on** — nothing. Any module that prints the seller reads `operatorIdentity()` from its barrel; the frontend shows it in the footer and the legal pages.
+**Depends on** — nothing. A module that sells reads `operatorIdentity()` from its barrel and requires the identity in its own config check (`requireOperator`); the frontend shows it in the footer and the legal pages.
 **Breaks if you change** — the `Operator` wire shape, which the paired frontend prints in its footer,
 Terms, Legal notice and Privacy page.
 :::
@@ -25,11 +25,12 @@ _Nothing reaches `site` and it reaches nothing — no imports either way, no eve
 
 ## Operator identity {#operator-identity}
 
-Who runs the site: `NODE_LEGAL_NAME`, `_STREET`, `_CITY`, `_ZIP`, `_COUNTRY` (required at boot; an ISO 3166-1
+Who runs the site: `NODE_LEGAL_NAME`, `_STREET`, `_CITY`, `_ZIP`, `_COUNTRY` (optional for the site; until the five are set,
+`GET /config` has no `operator` and the frontend shows its missing-text box. The country is an ISO 3166-1
 alpha-2 code in any case, upper-cased, refused unless two letters),
 `_EMAIL` (default `NODE_SUPPORT_EMAIL`), `_PHONE`, `_VAT_NUMBER`, `_TRADE_REGISTER`,
 `_REGISTRATION_NUMBER` (optional). `operatorIdentity()` reads them live and `GET /config` serves
-them as `operator`.
+them as `operator` once the five are set.
 
 It is here, not in a feature module, because any online service owes its provider identity (e-Commerce
 Directive Art. 5(1), GDPR Art. 13(1)(a)), so a project with no shop keeps its footer, Terms,
@@ -37,14 +38,16 @@ Legal notice and Privacy page. Any module that prints the seller reads the rest.
 
 ## Why it is a module of its own {#own-module}
 
-Putting the identity inside `account` would make every reader of the operator's name depend on the
-credential machinery. It is a separate context: nothing about signing in changes it, and nothing
-about it changes signing in. `termsVersion` stays with [`account`](./account.md#terms-version),
-beside the consent record that stores it; `site` does not depend on `account` and `account` does not
-depend on `site`.
+Putting the identity inside a sign-in module would make every reader of the operator's name depend on
+the credential machinery. It is a separate context: nothing about signing in changes it, and nothing
+about it changes signing in. `site` depends on no module, and the page that shows the Terms version
+is the sign-in module's, beside the consent record that stores it.
 
-A build with no `site` module has no `operator` on `GET /config`, no `NODE_LEGAL_*` variables to
-set and no operator line anywhere. That is a skeleton, not a legal or working site.
+A build where the operator is not set has no `operator` on `GET /config`, no operator line in the
+footer, and a Legal page that opens with the red missing-text box; the site still boots. A module
+that sells to consumers refuses to boot without the five, so a shop never runs without them. A
+build with no `site` module has no `NODE_LEGAL_*` variables to set and no operator line anywhere.
+That is a skeleton, not a legal or working site.
 
 ## Read next
 

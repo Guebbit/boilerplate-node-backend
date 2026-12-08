@@ -1,8 +1,9 @@
 /**
  * @module
  * The operator's identity: read live off `NODE_LEGAL_*`, the optional fields only when set, the
- * support address standing in for an unset legal email, and boot refusing a missing name or
- * postal address. Pure env reads, so the unit suite is enough.
+ * support address standing in for an unset legal email, and boot refusing nothing: the site runs
+ * without an operator, and `requireOperator` is the check a module that sells adds. Pure env
+ * reads, so the unit suite is enough.
  *
  * Driven through `assertModuleConfig` for the boot half, which short-circuits under
  * `NODE_ENV=test`, so each such case sets `NODE_ENV` away from it first.
@@ -10,7 +11,7 @@
 import { assertModuleConfig } from '@kernel/module-config';
 import siteModule from '../../module';
 import { withoutEnvironmentInThisFile, setEnvironment } from '@tests/environment';
-import { operatorIdentity } from '../../services';
+import { operatorIdentity, operatorIdentityIfSet, requireOperator } from '../../services';
 
 /** The variables an operator must set, each with a value that satisfies its rule. */
 const REQUIRED = {
@@ -34,13 +35,11 @@ withoutEnvironmentInThisFile([
     'NODE_SUPPORT_EMAIL'
 ] as const);
 
-describe('the operator boot gate', () => {
-    it.each(REQUIRED_VARIABLES)('refuses to boot with no %s', (name) => {
+describe('the operator at boot', () => {
+    it('boots with no NODE_LEGAL_* at all: the site does not need an operator', () => {
         setEnvironment({ NODE_ENV: 'development' });
-        setEnvironment(REQUIRED);
-        setEnvironment({ [name]: undefined });
 
-        expect(() => assertModuleConfig([siteModule], [])).toThrow(new RegExp(name));
+        expect(() => assertModuleConfig([siteModule], [])).not.toThrow();
     });
 
     it('boots with no phone: the site does not need one', () => {
@@ -91,5 +90,44 @@ describe('operatorIdentity', () => {
         setEnvironment({ NODE_LEGAL_CITY: undefined });
 
         expect(() => operatorIdentity()).toThrow(/NODE_LEGAL_CITY/);
+    });
+});
+
+describe('operatorIdentityIfSet', () => {
+    it('is undefined with none of the five set', () => {
+        expect(operatorIdentityIfSet()).toBeUndefined();
+    });
+
+    it.each(REQUIRED_VARIABLES)('is undefined with only %s unset', (name) => {
+        setEnvironment(REQUIRED);
+        setEnvironment({ [name]: undefined });
+
+        expect(operatorIdentityIfSet()).toBeUndefined();
+    });
+
+    it('is the identity with all five set', () => {
+        setEnvironment(REQUIRED);
+        setEnvironment({ NODE_SUPPORT_EMAIL: 'support@example.com' });
+
+        expect(operatorIdentityIfSet()).toEqual(operatorIdentity());
+    });
+});
+
+describe('requireOperator', () => {
+    it('names every unset variable, with the module that needs it', () => {
+        const problems = requireOperator('the shop')(undefined, {
+            NODE_LEGAL_NAME: 'Example S.r.l.'
+        });
+
+        expect(problems).toEqual([
+            'NODE_LEGAL_STREET is required with the shop',
+            'NODE_LEGAL_CITY is required with the shop',
+            'NODE_LEGAL_ZIP is required with the shop',
+            'NODE_LEGAL_COUNTRY is required with the shop'
+        ]);
+    });
+
+    it('has nothing to say with all five set', () => {
+        expect(requireOperator('the shop')(undefined, REQUIRED)).toEqual([]);
     });
 });

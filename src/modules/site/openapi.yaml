@@ -16,6 +16,8 @@ components:
                 Who runs the site: the provider identity a visitor is entitled to before any sale or
                 signup (e-Commerce Directive Art. 5(1), GDPR Art. 13(1)(a)). Set once by the deployment
                 in `NODE_LEGAL_*`; the footer, the Terms, the Legal notice and the Privacy page print it.
+                `GET /config` leaves `operator` out until the deployment sets `NODE_LEGAL_NAME`, `_STREET`,
+                `_CITY`, `_ZIP` and `_COUNTRY`.
             properties:
                 legalName:
                     type: string

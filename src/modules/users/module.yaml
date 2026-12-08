@@ -3,3 +3,4 @@ subdomain: generic
 tags: [tier:core]
 dependsOn:
     - access # assignRole/revokeRole/rolesOf, the role half of a user's write ops
+    - site # the privacy link row its mails carry (site/frontend-links.yaml)

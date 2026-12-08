@@ -13,7 +13,6 @@ If you pair it with the Vue frontend, that repository has its own `INSTALL.md`.
 ## Required to boot
 
 - [ ] Secrets: [Secrets](docs/operate/first-deploy.md#secrets), [First run](docs/operate/configuration.md#first-run-npm-run-setup)
-- [ ] The operator's legal identity: [Operator identity](docs/modules/site.md)
 - [ ] Session mode: [Choosing the session mode](docs/modules/account-sessions.md#choosing-the-session-mode)
 - [ ] A domain and TLS: [Reverse proxy](docs/operate/first-deploy.md#putting-a-reverse-proxy-in-front)
 - [ ] The first admin: [The first admin](docs/operate/first-deploy.md#the-first-admin)
@@ -29,6 +28,7 @@ If you pair it with the Vue frontend, that repository has its own `INSTALL.md`.
 - [ ] An outside watcher on a second machine: [Gatus](docs/operate/gatus.md#production-the-second-machine), rehearsed locally first: [Rehearse the dead man's switch](docs/build/run-locally.md#rehearse-the-dead-man-s-switch)
 - [ ] Backups, and a restore drill: [Backups](docs/operate/first-deploy.md#backups)
 - [ ] Uploads on a volume: [Uploaded images](docs/operate/first-deploy.md#uploaded-images-do-not-outlive-the-container)
+- [ ] The operator's legal identity: [Operator identity](docs/modules/site.md#operator-identity) (optional to boot; the pages show a missing-text box until it is set)
 - [ ] A disclosure contact: [Publish a disclosure contact](docs/operate/first-deploy.md#publish-a-disclosure-contact)
 
 ## Before the first customer: a staging copy

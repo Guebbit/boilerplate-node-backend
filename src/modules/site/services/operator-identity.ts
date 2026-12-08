@@ -8,6 +8,7 @@
 
 import { ConfigError } from '@infrastructure/config/define';
 import { supportEmail } from '@infrastructure/adapters/config';
+import type { Environment } from '@infrastructure/config/store';
 import type { Operator } from '@types';
 import { siteConfig } from '../config';
 
@@ -47,3 +48,41 @@ export const operatorIdentity = (): Operator => {
         ...(phone ? { phone } : {})
     };
 };
+
+/**
+ * The five variables that make an operator: name and postal address (e-Commerce Directive
+ * Art. 5(1)(a)-(c), GDPR Art. 13(1)(a)). The country is the fifth; `operatorIdentity()` refuses
+ * without all of them.
+ */
+const REQUIRED = [
+    'NODE_LEGAL_NAME',
+    'NODE_LEGAL_STREET',
+    'NODE_LEGAL_CITY',
+    'NODE_LEGAL_ZIP',
+    'NODE_LEGAL_COUNTRY'
+] as const;
+
+/**
+ * The operator's identity when the deployment has set the five required variables.
+ * @returns the identity, or `undefined` while any of them is unset
+ */
+export const operatorIdentityIfSet = (): Operator | undefined => {
+    const config = siteConfig();
+    return REQUIRED.every((name) => config[name] !== undefined) ? operatorIdentity() : undefined;
+};
+
+/**
+ * A module's boot check that it cannot run without the operator (a seller owes it to consumers).
+ * @param owner - the module that needs it, named in the refusal ("is required with the shop")
+ * @returns a slice `check`: one problem per unset required variable
+ */
+export const requireOperator =
+    (owner: string) =>
+    (_config: unknown, environment: Environment): string[] => {
+        // `undefined`: the site slice itself is misfit, and it reports that on its own.
+        const operator = siteConfig.readIn(environment);
+        if (!operator) return [];
+        return REQUIRED.filter((name) => operator[name] === undefined).map(
+            (name) => `${name} is required with ${owner}`
+        );
+    };

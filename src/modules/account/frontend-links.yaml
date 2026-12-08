@@ -1,0 +1,13 @@
+links:
+    verify: verify-email/confirm#token={token}
+    reset: password-reset/confirm#token={token}
+    # The first password of an account staff created: the same token and endpoint as a reset, on its own page.
+    setup: account-setup#token={token}
+    restore: account-restore#token={token}
+    emailChange: email-change/confirm#token={token}
+    emailUndo: email-change/undo#token={token}
+    export: account-export
+    terms: terms
+
+staticPages:
+    - terms

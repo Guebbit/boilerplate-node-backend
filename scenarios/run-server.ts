@@ -97,11 +97,7 @@ const REQUIRED_DEFAULTS: Record<string, string> = {
         'f0affe382aa45708b641b8274977884f2b6e0041de1f7c639cdfcd8ab77a1444',
     /** The mail sender, and the support address `mailConfig` refuses to boot without. */
     NODE_SMTP_SENDER: 'Demo Site <noreply@example.com>',
-    /**
-     * `site`'s own boot-time requirements — `assertModuleConfig` gates this profile too, so it
-     * satisfies the gate the ordinary way, with the same values `.env-example` ships for a plain
-     * developer checkout.
-     */
+    /** The operator the suites and the demo show; `site` leaves it optional. */
     NODE_LEGAL_COUNTRY: 'IT',
     NODE_LEGAL_NAME: 'Example S.r.l.',
     NODE_LEGAL_STREET: 'Via Roma 1',

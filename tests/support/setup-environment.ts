@@ -128,7 +128,7 @@ process.env.NODE_PASSWORD_CHECK_RATE_LIMIT_BLOCK_MAX ??= '1000';
 /** The one user-facing support address; mail config refuses to load without it. */
 process.env.NODE_SUPPORT_EMAIL ??= 'support@example.com';
 
-/** The site's legal identity (`site/config.ts`), required in production. */
+/** The operator the suites and the demo show; `site` leaves it optional. */
 process.env.NODE_LEGAL_COUNTRY ??= 'IT';
 process.env.NODE_LEGAL_NAME ??= 'Example S.r.l.';
 process.env.NODE_LEGAL_STREET ??= 'Via Roma 1';

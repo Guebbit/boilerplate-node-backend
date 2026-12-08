@@ -146,7 +146,7 @@ Ships with every deployment, whatever the project becomes.
 - [`locales`](./locales.md) — Language discovery and the API's own message dictionary.
 - [`notes`](./notes.md) — The module to copy when starting a new domain, and the anchor of the core tests: a small note with a draft, published, archived life. It SHOULD stay standalone (no dependency either way) and SHOULD NOT change shape lightly.
 - [`observability`](./observability.md) — Health, metrics, the platform operator's audit read and the SSE stream.
-- [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes and invoices and order mails print.
+- [`site`](./site.md) — Who runs the site: the operator identity `GET /config` publishes once it is set, and other modules print.
 - [`users`](./users.md) — Admin-side user management; the self-service half is account. Deeper: [Sibling doors and erasure](./users-siblings-and-erasure.md).
 - [`webhooks`](./webhooks.md) — Outbound event delivery to a subscriber's own URL. Deeper: [Webhook delivery, switches and updates](./webhooks-delivery.md).
 
