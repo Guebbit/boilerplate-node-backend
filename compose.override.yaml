@@ -97,8 +97,8 @@ services:
         # `NODE_ENV=development`, so the `log` mail transport registers) reconciled against the schemas,
         # then the media bucket sync, then the seeder (demo data) before the server starts, so a fresh
         # `compose up` yields a populated, browsable stack instead of empty lists that read as "not
-        # wired". `db:sync` and the media sync are idempotent; the seeder is not — it writes its history
-        # through the repositories — so it SKIPS a database that holds data and exits 0, which keeps a
+        # wired". `db:sync` and the media sync are idempotent; the seeder is not — it writes the demo
+        # history — so it SKIPS a database that holds data and exits 0, which keeps a
         # later boot from either duplicating the history or stopping the container. The exception is a
         # seed that died halfway: its note says `running`, so the next boot (`restart: on-failure:5`,
         # set on this service) wipes and rebuilds, and a seed that always crashes ends as
