@@ -16,8 +16,7 @@
  *                             should react through its own door (e.g. the reservation sweep)
  *   `POST /__test/jobs/:name` run one declared job now; the colon becomes a dash (`reap-orders`)
  *   `GET /__test/jobs`        the lever names of every declared job
- * Plus each shop module's own levers (`./doubles/<module>/levers.ts`), e.g. `POST
- * /__test/payments/refund-failure` and `POST /__test/payments/dispute`.
+ * Plus each module's own levers (`./doubles/<module>/levers.ts`), when it has any.
  *
  * Built:  a scenario is BUILT once per process and REPLAYED after that ({@link buildOnce}).
  * Auth:   none, since both entries bind loopback only and refuse a deployment.
@@ -35,7 +34,7 @@ import {
 import { rejectResponse } from '@infrastructure/http/response';
 import { refreshLocaleOverrides } from '@infrastructure/i18n';
 import type { JobDeclaration } from '@kernel/registry';
-import { seedCredentials } from '@scenarios/accounts';
+import { describeSeed } from '@scenarios/accounts';
 import { DEFAULT_SCENARIO, buildScenario, isScenarioName } from '@scenarios/index';
 import {
     captureDatabase,
@@ -108,7 +107,7 @@ let currentScenario: string | undefined;
  * Build `name` from scratch into the currently empty database, and keep a copy of the result.
  *
  * This is the expensive half of a restore, and the reason the copy exists at all: building a
- * scenario means the password hashes of every seeded account. It happens once and every later
+ * scenario means every write its fixtures make. It happens once and every later
  * restore replays the rows it produced.
  *
  * Empties the database itself, and only on the path that actually builds: `buildScenario` assumes
@@ -201,17 +200,14 @@ export const restoreScenario = (scenario?: string): Promise<void> => {
 };
 
 /**
- * What `GET /__test/scenario` answers: which scenario is loaded, the logins, and a row id per
- * guarantee name.
- *
- * `accounts` comes from `scenarios/accounts.ts` as the `NODE_SEED_*` overrides resolved it, so the
- * paired frontend never keeps a second copy of a password. `subjects` are the ids the scenario pinned.
+ * What `GET /__test/scenario` answers: which scenario is loaded, the logins and a row id per
+ * guarantee name — see `describeSeed`, so the paired frontend never keeps a second copy of a password.
  */
-const describeScenario = (): Record<string, unknown> => ({
-    scenario: currentScenario,
-    accounts: seedCredentials,
-    subjects: currentScenario ? (copies.get(currentScenario)?.subjects ?? {}) : {}
-});
+const describeScenario = (): Record<string, unknown> =>
+    describeSeed(
+        currentScenario,
+        currentScenario ? (copies.get(currentScenario)?.subjects ?? {}) : {}
+    );
 
 /**
  * The demo clock, or the 501 a profile without one answers — in which case the caller stops.
@@ -336,7 +332,7 @@ export const installDemo = (
             });
     });
 
-    // Levers a `tier:shop` module owns (e.g. the payments refund failure) mount themselves.
+    // Levers a module owns mount themselves.
     installModuleLevers(app);
 
     /**

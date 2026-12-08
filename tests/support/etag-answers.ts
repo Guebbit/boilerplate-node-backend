@@ -3,12 +3,10 @@
  * What the ETag-on-every-answer suite shares: the shape of a door, the edit each resource
  * accepts, the write helper, and the census of which writes the contract holds to carry a tag.
  *
- * `tests/contract/etag-on-every-answer-core.test.ts` holds the core's doors.
+ * `tests/contract/etag-on-every-answer-core.test.ts` holds the doors.
  */
 import { declaredResponseHeaders, readSpec, listOperations } from '@tests/spec-walk';
 import { api } from '@tests/http';
-import { readAllModuleDescriptors, tierOf } from '../../scripts/docs/module-descriptor';
-import { MODULES_ROOT } from '../../scripts/modules-on-disk';
 
 /** What a write answered, and who may follow it up. */
 export interface Answered {
@@ -30,11 +28,9 @@ export interface Door {
     run: () => Promise<Answered>;
 }
 
-/** An admin edit of a user (`username`), of a product (`tags`), of an order or note. */
+/** An edit of a user (`username`), a note (`title`), a subscription, a language or the caller's account. */
 export const EDITS = {
     user: { username: 'afterwards' },
-    product: { tags: ['afterwards'] },
-    order: { email: 'afterwards@example.com' },
     note: { title: 'Afterwards' },
     subscription: { description: 'afterwards' },
     language: { nativeName: 'Afterwards' },
@@ -104,25 +100,9 @@ const answers = () => {
 };
 
 /**
- * The module an operation belongs to, from its `x-module` extension.
- * @param operation - a parsed operation node, narrowed here because the walk types it `unknown`
+ * The versioned resources and the writes the contract holds to a tag.
  */
-const moduleOf = (operation: unknown): string =>
-    // Parsed YAML: the bundler writes `x-module` on every operation (checked by the contract bundles test).
-    String((operation as { 'x-module'?: string })['x-module']);
-
-/**
- * The versioned resources and the writes the contract holds to a tag, for the modules of one side
- * of the shop line: `shop` is the `tier:shop` modules, `core` is every other one installed.
- */
-export const taggedWrites = (side: 'core' | 'shop') => {
-    const tiers = Object.fromEntries(
-        Object.entries(readAllModuleDescriptors(MODULES_ROOT)).map(([name, descriptor]) => [
-            name,
-            tierOf(descriptor)
-        ])
-    );
-    const spec = readSpec();
+export const taggedWrites = () => {
     const walked = answers();
     // A versioned schema is one a GET hands out with an ETag.
     const versioned = new Set(
@@ -137,12 +117,10 @@ export const taggedWrites = (side: 'core' | 'shop') => {
         versioned.has(schema) || versioned.has(FLAT_COPIES[schema]);
     const writes = walked.filter(
         // A PUT answer never carries a validator (RFC 9110 §9.3.4), and a delete is not tagged.
-        ({ method, schema, operationId, route }) =>
+        ({ method, schema, operationId }) =>
             !['get', 'put', 'delete'].includes(method) &&
             isVersioned(schema) &&
-            !(operationId in EXEMPT) &&
-            // `x-module` names the module that owns the operation; its tier says which side it is on.
-            (tiers[moduleOf(spec.paths[route][method])] === 'shop') === (side === 'shop')
+            !(operationId in EXEMPT)
     );
     return { versioned, writes };
 };

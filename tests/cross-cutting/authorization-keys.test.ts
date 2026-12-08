@@ -162,6 +162,6 @@ describe('assertDeclared', () => {
     });
 
     it('returns the declared rule for one that exists', () => {
-        expect(assertDeclared('read', 'User').id).toBe(ruleId('read', 'User'));
+        expect(assertDeclared('read', 'Note').id).toBe(ruleId('read', 'Note'));
     });
 });

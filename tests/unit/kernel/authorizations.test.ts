@@ -359,6 +359,7 @@ describe('getAuth', () => {
     });
 
     it.each([
+        ['the config read', 'GET', '/config'],
         ['login', 'POST', '/account/login'],
         ['refresh', 'POST', '/account/refresh'],
         ['signup', 'POST', '/account/signup']

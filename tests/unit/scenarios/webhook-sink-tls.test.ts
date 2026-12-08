@@ -4,8 +4,8 @@
  *
  * Asserted two ways: the chain itself (who signed it, what it covers, how long it lasts), and a
  * real handshake — a server on the leaf, a client that does not trust the CA, which must refuse.
- * The trusting side is `webhook-sink.test.ts`. The remake recipe is
- * `scenarios/tools/generate-webhook-sink-tls.ts`.
+ * The remake recipe is `scenarios/tools/generate-webhook-sink-tls.ts`; the frontend's Cypress sink
+ * serves the same pair (`scripts/e2e/tls/`), which the spec-identity check keeps identical.
  */
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';

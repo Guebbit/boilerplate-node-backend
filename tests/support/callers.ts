@@ -52,7 +52,7 @@ export const asCustomer = (id = 'test-customer'): AuthContext => asRole('custome
 /** Unrestricted inside the tenant, and only inside it. */
 export const asAdmin = (id = 'test-admin'): AuthContext => asRole('admin', id);
 
-/** Runs the tenant's content: notes, locales, webhooks. */
+/** Runs the tenant's content. */
 export const asManager = (id = 'test-manager'): AuthContext => asRole('manager', id);
 
 /**

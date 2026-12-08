@@ -3,7 +3,7 @@
  *
  * Risk:      a password hash or stored session digest is as good as its account, and the only
  *            thing between one and a response body is a string in an `omit` list
- *            (`users/model.ts` passes `omit: ['password', …]`, `account/model.ts`
+ *            (a user model passes `omit: ['password', …]`, an account model
  *            `omit: ['tokenHash']`). A new schema field is one line; the `omit` entry beside it is
  *            a second line nothing asks for.
  * Not enough: `select: false` is a query default. It keeps a field out of reads that do not ask,

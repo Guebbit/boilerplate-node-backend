@@ -88,17 +88,14 @@ const REQUIRED_DEFAULTS: Record<string, string> = {
     NODE_TOKEN_ACCESS: '644fdac9f3bfa73cb8631497e4db1ebded912c7145e4a3ac63d79a46009c7dc1',
     NODE_TOKEN_REFRESH: 'be6d19cc08ee1fd32e2edb158e250e51b70dd1cc1ba3e5e4c7e3350e33f8299f',
     /**
-     * Same for the at-rest encryption keys: the seed writes address-book PII, and a key ring with
-     * no key cannot encrypt it — a checkout with no `.env` (every CI runner) died seeding.
+     * Same for the at-rest encryption keys: a key ring with no key cannot encrypt, and a checkout
+     * with no `.env` (every CI runner) died on it.
      */
     NODE_PII_ENCRYPTION_KEY: '0de7cfab8ea0f3676609c67a34b42cee6355e7e72c8a51e30d66633e60529dc9',
     NODE_TOTP_ENCRYPTION_KEY: '371235f9725b90a6a87b6b9877e29313e804682717b699e1264bd816973f5769',
     NODE_WEBHOOK_SECRET_ENCRYPTION_KEY:
         'f0affe382aa45708b641b8274977884f2b6e0041de1f7c639cdfcd8ab77a1444',
-    /**
-     * The mailbox a contact request is notified to falls back to the sender; with none, the
-     * operator's mail is never queued and the e2e that reads it can only fail.
-     */
+    /** The mail sender, and the support address `mailConfig` refuses to boot without. */
     NODE_SMTP_SENDER: 'Demo Site <noreply@example.com>',
     /**
      * `site`'s own boot-time requirements — `assertModuleConfig` gates this profile too, so it
@@ -252,7 +249,7 @@ startEphemeralMongo({ startInProcess: startInProcessMongod })
         /**
          * Import AFTER the environment is shaped: both load every module, and a model reads some
          * of it at import. `createApp()` builds the app with the demo extension; its own `start()`
-         * seeds `shop` (the extension's `afterBoot`) before it starts listening.
+         * seeds the default scenario (the extension's `afterBoot`) before it starts listening.
          */
         const port = currentEnvironment().NODE_PORT ?? '3000';
         return Promise.all([
