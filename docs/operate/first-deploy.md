@@ -6,7 +6,7 @@ audience: [operator]
 # Getting Started — Production
 
 The deployment shape of this stack, not the development one. `compose.override.yaml` (loaded with `compose.yaml` when you run no `-f`) bind-mounts the
-working tree and brings up the whole observability estate because seeing everything is the point
+working tree and brings up the dev services (the optional ones sit behind profiles) because seeing everything is the point
 of a dev box. `compose.production.yaml` is the other half, always run as `-f compose.yaml -f compose.production.yaml`: it runs the **built** image, binds
 the API port to loopback only, and keeps to what a host needs: `app`, `worker`, `worker-heavy`, `cron`, the one-shot `setup`, the datastores (`database`, `cache`, `limits`, `queue`), with `database`, `cache`, `limits` and `queue` in the `bundled` profile, on by default (`COMPOSE_PROFILES=bundled` in `.env-example`), and four opt-in profiles: `backup` (the backup job), `restore-drill` (the restore drill), `monitoring` (`prometheus`, `alertmanager`, `node-exporter`) and `logs` (`loki`, `alloy`, which needs `monitoring`) — see [Monitoring and alerts](./first-deploy-monitoring.md#monitoring-and-alerts).
 
@@ -34,7 +34,7 @@ flowchart TD
     Dir["mkdir clients/acme,\ncp .env-example clients/acme/.env"] --> Name["export COMPOSE_PROJECT_NAME=acme"]
     Name --> Secrets["fill in every MUST SET value —\nboot refuses and names the first missing one"]
     Secrets --> Up["docker/deploy.sh acme\n(build, start, check, undo on failure)"]
-    Up --> Setup["setup runs once:\nindexes + the tenant's row"]
+    Up --> Setup["setup runs once:\nindexes + the media bucket"]
     Setup --> Running(["app, cron, database, cache, limits, queue\npublished to 127.0.0.1 only"])
     Running --> Proxy["reverse proxy terminates TLS\nin front — the app does not"]
 
@@ -57,9 +57,9 @@ it selects `clients/acme/.env` below. Unset, the stack refuses to start rather t
 run a second client on the same host, repeat with a different name and a different `NODE_PORT` —
 nothing is shared between them.
 
-Then edit `clients/acme/.env` and set real values. One early choice: `NODE_SESSION_MODE`, how people stay signed in (`jwt`, the default, or `cookie`), which decides whether the two signing secrets are needed at all — see [Choosing the session mode](../modules/account-sessions.md#choosing-the-session-mode). Changing it later signs everyone out. The credentials and keys are **not** in this file
+Then edit `clients/acme/.env` and set real values. The credentials and keys are **not** in this file
 (see [Secrets](#secrets)); delete their lines from your copy. Delete the `NODE_SEED_*` demo
-passwords too: production never seeds, and they would sit in the app's environment for nothing. Rather than a hand-copied list here —
+passwords too: they only feed a generated API client collection, and would sit in the app's environment for nothing. Rather than a hand-copied list here —
 which goes stale the moment a new setting is added — boot itself tells you what it needs: start the
 stack with the shipped placeholders still in place and it refuses, naming the first one it hit.
 
@@ -261,7 +261,7 @@ Point the app at a security contact: [After the first deploy](./first-deploy-aft
 
 ## The first third-party integration
 
-Wire SMTP or OAuth: [After the first deploy](./first-deploy-after-launch.md#the-first-third-party-integration).
+Wire the first integration: [After the first deploy](./first-deploy-after-launch.md#the-first-third-party-integration).
 
 ## What's different from dev
 

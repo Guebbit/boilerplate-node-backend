@@ -32,7 +32,7 @@ of one — no comma — behaves precisely as an unrotated deployment always has.
 
 **`jwt` mode only** — a `cookie` deployment signs nothing and has no ring to rotate.
 
-How to run a rotation: [Rotate keys and credentials](../operate/key-rotation.md#signing-keys).
+How to run a rotation: [Rotate keys and credentials](../modules/account.md#signing-keys).
 
 ## Encryption-key rings
 

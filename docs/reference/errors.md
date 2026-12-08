@@ -63,7 +63,7 @@ rejection into a problem, so no service or controller builds the body itself.
 - `code` is the stable machine key. Branch on it, never on `message` or `title`.
 - `message` is translated text, safe to show.
 - `details.field` names the request field a refusal is about, as a dotted path
-  (`shippingAddress.zip`), so a form can put the message under that input.
+  (`translations.it.title`), so a form can put the message under that input.
 
 A response always carries at least one item: a status-only failure (a bare 404) answers one built
 from the status.
@@ -119,9 +119,7 @@ Two rules keep it total:
   would leak internals.
 
 `RATE_LIMITED` is a cause, not a status default: it is what a spent budget answers (a request
-limiter, a mailbox's send budget, the 2FA wrong-code lock, answered by the tenth wrong code of a
-window). The 2FA stop at 100 wrong codes in a row is a `422` `TWO_FACTOR_FACTORS_OFF` with its own
-sentence, not a 429: waiting does not help, only a backup code does. `TOO_MANY_REQUESTS` is only the
+limiter, a mailbox's send budget). `TOO_MANY_REQUESTS` is only the
 derived code of a bare 429, which nothing sends today. A global error handler and a controller's
 own `.catch` both go through `rejectResponse(status)`, so one failure has one code wherever it is
 caught.

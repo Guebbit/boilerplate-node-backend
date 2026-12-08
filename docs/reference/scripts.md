@@ -9,8 +9,7 @@ audience: [anyone]
 entry. Most of it never ships — `scripts/ops/` and `scripts/db/` are the two exceptions,
 because those run against a live deployment rather than from a developer's terminal;
 The `runtime` stage of `docker/Dockerfile` copies all of `scripts/ops/`, `scripts/run-script.ts`, `scripts/cli.ts`, `scripts/tool.ts` and four named
-files from `scripts/db/` (`index-sync.ts`, `sync-indexes.ts`, `cache-clear.ts`,
-`bootstrap-access.ts`) into the production image and nothing else under `scripts/`. `scripts/eslint/` holds the lint rules this codebase wrote for itself, `scripts/audit/`
+files from `scripts/db/` (`index-sync.ts`, `sync-indexes.ts`, `cache-clear.ts`) into the production image and nothing else under `scripts/`. `scripts/eslint/` holds the lint rules this codebase wrote for itself, `scripts/audit/`
 holds the AI audit prompts beside the scripts they run, and `.husky/` holds the git hooks.
 
 Every script's user-facing name and when to run it is on
@@ -43,8 +42,8 @@ scripts/
 └── eslint/                   the repo's own lint rules, documented below
 ```
 
-The demo profile and the data it serves live in `scenarios/`, outside `scripts/` entirely —
-see [Data](./data.md) and [Demo profile](../build/demo-profile.md).
+The development doubles live in `scenarios/support/`, outside `scripts/` entirely —
+see [Data](./data.md).
 
 The folder's word is not repeated in the filename: `scripts/mutation/run-diff.ts`, not a
 mutation-prefixed name. Deliberately NOT aligned with the `npm run` namespaces — those group by

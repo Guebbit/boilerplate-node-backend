@@ -6,6 +6,7 @@ audience: [operator]
 # OpenTelemetry
 
 OpenTelemetry (OTel) is the **trace** layer of this boilerplate.
+The collector, Tempo and Grafana sections below belong to the `observability` profile and to the `observability` module's pages; a tier without them keeps the app-side instrumentation only.
 A trace is the timeline of a single request: HTTP in, every Mongoose query, every Redis call, the response out.
 
 ## Why it is here

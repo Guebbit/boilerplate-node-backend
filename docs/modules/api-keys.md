@@ -216,6 +216,10 @@ This module's own rules are in its `alerts.yaml`, with their `promtool` cases in
 | ------------------- | -------------------------------------------------------------------------------------------- |
 | `RevokedApiKeyUsed` | a revoked `sk_` key presented with its real secret (a suspended person's key never fires it) |
 
+## What it adds to the shared reference {#reference-notes}
+
+`GET /api-keys` adds `maxExpiresAt` next to `meta` in the paged answer ([Responses](../reference/responses.md)).
+
 ## Read next
 
 - [Security](../understand/security.md#machine-to-machine-credentials) — how a machine credential is checked

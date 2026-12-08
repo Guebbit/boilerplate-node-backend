@@ -14,10 +14,9 @@ Tests live in two places, split by whose rule they check rather than by what the
   changing this module.
 - **The system's rules** live in `tests/` — infrastructure, the kernel, a rule every module must
   hold, the demo scenarios, and any flow no single module depends on all of: two modules joined
-  only by a port or an event (`notes` + `locales`, `users` + `webhooks`).
+  only by a port or an event (two modules).
 
-When several modules qualify, the one highest in the dependency chain owns the test — a flow
-through `account` and `users` sits in `account`, which depends on `users`.
+When several modules qualify, the one highest in the dependency chain owns the test.
 
 A test asserts only its own module's rules. The modules below it are setup; their rules are proven
 in their own folders. So removing a module removes its tests and nothing a dependency needs.
@@ -192,8 +191,8 @@ green and checked nothing.
 - A race with two legal outcomes: read every value first, then one `toEqual` against the whole
   outcome each order allows. A hybrid then matches neither.
 - A check that only holds when a module is deployed: `expect(found > 0).toBe(isDeployed('x'))`.
-- A branch with no honest unconditional form takes a described `eslint-disable`. There are two
-  (`malformed-ids.test.ts`, `spec-identity.test.ts`); a third is a sign to rewrite, not to disable.
+- A branch with no honest unconditional form takes a described `eslint-disable`. There is one
+  (`spec-identity.test.ts`); a second is a sign to rewrite, not to disable.
 
 ---
 
@@ -344,7 +343,7 @@ flowchart LR
 ```
 
 A seed or a boot logs enough for this to happen within seconds. Spawn asynchronously and `await`
-the result: `tests/integration/scenarios/apply.test.ts` is the worked example.
+the result.
 
 ### A test leaves no files behind
 
@@ -363,8 +362,8 @@ Two rules, both enforced:
 - **Redirected.** `tests/support/setup-file-sandbox.ts` assigns every one before a test file loads,
   overriding `.env` and the shell. Without `globalSetup` it refuses to run rather than fall back.
 - **Removed.** A test that writes a file for real deletes it — `afterEach(emptyFileSandbox)` is
-  the whole idiom. Code that builds exports in the background (`settleInlineExports()`) waits for
-  the build first: `afterEach(() => settleInlineExports().then(emptyFileSandbox))`. Teardown lists what is left, deletes the sandbox anyway, then fails the run
+  the whole idiom. Code that builds files in the background waits for
+  the build first, then empties the sandbox. Teardown lists what is left, deletes the sandbox anyway, then fails the run
   naming each offending test file.
 
 ```mermaid

@@ -222,7 +222,7 @@ A login carries the global brake plus up to four credential budgets in `RateLimi
 `NODE_TOKEN_ACCESS` and `NODE_TOKEN_REFRESH` are each an ordered, comma-separated **ring** of
 secrets, newest first — `account/session/config.ts`'s `getAccessTokenRing`/`getRefreshTokenRing`.
 
-Full detail: [Signing-key rotation](../operate/key-rotation.md#signing-keys).
+Full detail: [Signing-key rotation](../modules/account.md#signing-keys).
 
 ### The sign-in properties
 

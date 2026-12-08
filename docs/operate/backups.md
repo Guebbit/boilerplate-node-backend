@@ -64,7 +64,7 @@ openssl rand -hex 32 > clients/acme/secrets/mongo_backup_password
 and every backup is unreadable.
 
 **The keys are not in the backups, on purpose.** `clients/<name>/secrets/` (on Kubernetes, the Secret
-`app-secrets`) holds the encryption keys of every stored 2FA secret, phone and webhook secret, and a
+`app-secrets`) holds the encryption keys of every stored encrypted value, and a
 backup that held both would hand them over together. Copy the folder apart, off the host, and each
 quarter compare a hash of that copy with the live files. A restore without the key a row was written
 under leaves it unreadable: [how to check: step 4e](./backups-restoring.md).
@@ -78,10 +78,10 @@ under leaves it unreadable: [how to check: step 4e](./backups-restoring.md).
    restic runs the command itself (`--stdin-from-command`) and refuses the snapshot if the dump
    exits non-zero, so a half-written dump is never kept.
 2. **The counts.** The dump's own log says how many documents each collection had
-   (`done dumping api.users (4100 documents)`). They are saved as a tiny snapshot of the same run
+   (`done dumping api.notes (4100 documents)`). They are saved as a tiny snapshot of the same run
    (tagged `counts`), for a restore to compare against.
 3. **The files.** The media bucket (mirrored first into the `backup-media` volume with `rclone sync`, which only
-   reads it), as plain files. The rendered PDFs are left out: regenerable.
+   reads it), as plain files.
 4. **Forget.** `restic forget` per the keep knobs, unless `BACKUP_PRUNE=false`. With `BACKUP_PRUNE=false` (an append-only
    repository) the client skips it, and [the second machine's upkeep](./backup-server.md#the-upkeep) prunes.
 5. **The heartbeat.** Green when all of it worked, red with the reason when any step failed.
@@ -95,7 +95,7 @@ to open it (wrong password, unreachable server) stays a failure.
 ### Why the dump is one stream
 
 `mongodump --oplog` is the only way to a copy that is **consistent across collections** while writes
-keep arriving: a user and the sessions and audit rows about it are captured together or not at all.
+keep arriving: a note and the rows about it are captured together or not at all.
 It refuses to run scoped to one database ("`--oplog mode only supported on full dumps`"), so the
 dump covers the whole deployment: `admin`, the client's database and the few `config` collections it
 keeps. `local` is skipped by design.
