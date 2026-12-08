@@ -12,9 +12,15 @@
  * treated as a cache miss.
  *
  * On the empty tier the app is built with an admin key and the one caller that key makes: there is
- * no account to create or sign in, so every "signed in" helper resolves to the key's holder, and a
- * persona the tier cannot make is refused by the type.
+ * no account to create or sign in, so `authenticateAs` resolves to the key's holder. A role other
+ * than `admin` (`authenticateAsRole`) is a bearer the identity step of the admin-key module is
+ * made to accept for the length of one test; every guard behind it stays the real one.
  */
+import { createHash } from 'node:crypto';
+import type { AuthContext } from '@types';
+import { DEPLOYMENT_TENANT_ID } from '@kernel/access/tenant';
+import { adminKeyResolver } from '@modules/admin-key/resolver';
+import { asRole } from './callers';
 import { apiWithEnv } from './api';
 
 /** The admin key every app built here runs with: 32 bytes as hex, the shortest accepted. */
@@ -52,10 +58,69 @@ export const authenticateAs = (_role: 'admin' = 'admin'): Promise<AuthenticatedT
         bearer: `Bearer ${ADMIN_KEY}`
     });
 
+/** What a role's bearer starts with; the rest of the token is the role's name. */
+const ROLE_TOKEN_PREFIX = 'role:';
+
 /**
- * The key's holder, signed in, under a role name. Only `admin` exists here.
+ * The id a role signs in as: a fixed ObjectId per role, so two roles are two callers (an
+ * idempotency key is scoped by `caller.id`, and a note stores its owner as an ObjectId).
  *
- * @param _role - `admin`
+ * @param role - the persona's name
  */
-export const authenticateAsRole = (_role: 'admin'): Promise<AuthenticatedTestUser> =>
-    authenticateAs('admin');
+const roleUserId = (role: string): string =>
+    createHash('sha256').update(`persona:${role}`).digest('hex').slice(0, 24);
+
+/**
+ * The caller a role's bearer stands for: the preset role, inside the deployment's one tenant.
+ *
+ * @param role - the persona's name
+ */
+const roleContext = (role: string): AuthContext => ({
+    ...asRole(role, roleUserId(role)),
+    tenantId: DEPLOYMENT_TENANT_ID
+});
+
+/**
+ * The admin-key module's identity step, as it was before a test replaced it. Captured at load,
+ * so the replacement can hand every other token back to the real one.
+ */
+const realFromBearer = adminKeyResolver.fromBearer.bind(adminKeyResolver);
+
+/** The spy standing in for the identity step during one test, so `afterEach` restores exactly it. */
+let roleIdentity: jest.SpyInstance | undefined;
+
+/**
+ * Makes `role:<name>` a token the identity step accepts, and sends every other token (the admin
+ * key, a wrong key) to the real step. Only identity is faked: `getAuth`, `isAuth`,
+ * `requirePermission` and the ability check run for real.
+ */
+beforeEach(() => {
+    roleIdentity = jest
+        .spyOn(adminKeyResolver, 'fromBearer')
+        .mockImplementation((token) =>
+            token.startsWith(ROLE_TOKEN_PREFIX)
+                ? Promise.resolve({ ok: roleContext(token.slice(ROLE_TOKEN_PREFIX.length)) })
+                : realFromBearer(token)
+        );
+});
+
+/** Puts the real identity step back, so no test sees another's persona. Only this spy: a file's own mocks stay. */
+afterEach(() => {
+    roleIdentity?.mockRestore();
+    roleIdentity = undefined;
+});
+
+/**
+ * Signs a persona in: `admin` is the key's holder, any other role is a caller of that role.
+ *
+ * @param role - a preset tenant role (`editor`, `manager`, …) or an audience (`customer`, `unverified`)
+ */
+export const authenticateAsRole = (role: string): Promise<AuthenticatedTestUser> => {
+    if (role === 'admin') return authenticateAs('admin');
+    const token = `${ROLE_TOKEN_PREFIX}${role}`;
+    return Promise.resolve({
+        user: { id: roleUserId(role) },
+        token,
+        bearer: `Bearer ${token}`
+    });
+};

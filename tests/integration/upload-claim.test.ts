@@ -1,0 +1,83 @@
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { Types } from 'mongoose';
+import { api, authenticateAsRole } from '@tests/http';
+import { emptyFileSandbox } from '@tests/file-sandbox';
+import { setupTestDb } from '@tests/setup-test-db';
+import { eventually } from '@tests/eventually';
+import { createNote } from '@modules/notes/tests/factories';
+import { decodablePng, publicDirectory } from '@tests/images';
+
+/**
+ * Who owns an upload once the request is over.
+ *
+ * The upload middleware deletes an upload whose response closed 4xx/5xx and which no write
+ * claimed (`claimUpload`); a write that succeeds claims it and the file stays. Driven through the
+ * controller that claims by hand — replace a note's cover — asserting on the disk, since that is
+ * where an orphan would show.
+ */
+
+/**
+ * `tests/support/setup-file-sandbox.ts` assigns this before any test file's own top-level code
+ * runs, so it is never actually unset here — the `!` narrows what the compiler cannot.
+ */
+const UPLOAD_DIRECTORY = path.join(publicDirectory(), 'images');
+
+/** A genuinely decodable PNG: with no broker the upload is digested inline, so sharp decodes it. */
+let PNG_BYTES: Buffer;
+
+beforeAll(async () => {
+    PNG_BYTES = await decodablePng();
+});
+
+/** Image files present — files only, the `thumbs/` directory is not what these assertions read. */
+const uploadedFiles = () =>
+    existsSync(UPLOAD_DIRECTORY)
+        ? readdirSync(UPLOAD_DIRECTORY).filter((name) =>
+              statSync(path.join(UPLOAD_DIRECTORY, name)).isFile()
+          )
+        : [];
+
+/**
+ * The close hook runs after the answer is sent, so the delete trails the response by a moment.
+ *
+ * @param isDone - true once the disk is in the state the test expects
+ */
+const settled = (isDone: () => boolean): Promise<void> => eventually(isDone, 1000);
+
+setupTestDb();
+
+afterEach(emptyFileSandbox);
+
+/** The file metadata of a valid image upload. */
+const IMAGE = { filename: 'upload.png', contentType: 'image/png' };
+
+describe('PUT /notes/:id/cover', () => {
+    it('keeps the upload of a cover that was stored', async () => {
+        const { user, bearer } = await authenticateAsRole('editor');
+        const mine = await createNote({ userId: user.id });
+
+        const response = await api()
+            .put(`/notes/${String(mine._id)}/cover`)
+            .set('Authorization', bearer)
+            .attach('imageUpload', PNG_BYTES, IMAGE);
+        await settled(() => false);
+
+        expect(response.status).toBe(200);
+        expect(uploadedFiles()).toHaveLength(1);
+    });
+
+    it('deletes the upload for a note that is not the caller’s', async () => {
+        const { bearer } = await authenticateAsRole('editor');
+        const theirs = await createNote({ userId: String(new Types.ObjectId()) });
+
+        const response = await api()
+            .put(`/notes/${String(theirs._id)}/cover`)
+            .set('Authorization', bearer)
+            .attach('imageUpload', PNG_BYTES, IMAGE);
+        await settled(() => uploadedFiles().length === 0);
+
+        expect(response.status).toBe(404);
+        expect(uploadedFiles()).toEqual([]);
+    });
+});
