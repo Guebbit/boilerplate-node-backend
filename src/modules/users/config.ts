@@ -14,7 +14,7 @@ import { text, withPresence } from '@infrastructure/config/fields';
 import { frontendLink, linkTemplate, ownLinkRows } from '@infrastructure/http/frontend-link';
 import { PII_ENCRYPTION_KEY_FIELD } from '@infrastructure/security/config';
 
-/** The privacy link row from the shared file; a missing or misspelt row stops the boot. */
+/** The privacy link row, which `site` declares; a missing or misspelt row stops the boot. */
 const LINKS = ownLinkRows('links', { privacy: linkTemplate });
 
 /**

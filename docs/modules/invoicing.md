@@ -322,8 +322,9 @@ holding the documents.
 | `NODE_INVOICE_BUYER_RETENTION_YEARS` | `10`                    | Years after the end of the issue year that the buyer block stays on a document; see [Retention](#retention) |
 | `NODE_DOCUMENT_STORE_PATH`           | `tmp/storage/documents` | Where those PDFs live — private, plaintext, regenerable; mount a volume                                     |
 
-The seller's identity (legal name, VAT number, address) is [`site`'s](./site.md#operator-identity): the
-withdrawal notice prints it too, and `orders` cannot import this module. Every getter is read fresh
+The seller's identity (legal name, VAT number, address) is [`site`'s](./site.md#operator-identity), and
+this module requires `NODE_LEGAL_NAME`, `_STREET`, `_CITY`, `_ZIP` and `_COUNTRY` at boot (`site` leaves them
+optional): the withdrawal notice prints it too, and `orders` cannot import this module. Every getter is read fresh
 per call, so a correction needs no restart. It reaches only the documents issued after it: an
 invoice keeps the seller it was issued with, and a credit note copies the invoice's.
 

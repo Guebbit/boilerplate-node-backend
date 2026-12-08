@@ -1,17 +1,19 @@
 /**
  * @module
  * How an invoice document is issued. The seller's own identity (legal name, VAT number, address)
- * lives in `site` (`services/operator-identity.ts`). Read per call, so a test can vary it per
- * case.
+ * lives in `site` (`services/operator-identity.ts`), and this module requires it at boot. Read
+ * per call, so a test can vary it per case.
  */
 
 import path from 'node:path';
 import { defineConfig } from '@infrastructure/config/define';
 import { int, text } from '@infrastructure/config/fields';
+import { requireOperator } from '@modules/site';
 
 /** How the invoice document is issued. */
 export const invoicingConfig = defineConfig({
     name: 'invoicing',
+    check: requireOperator('the invoicing module'),
     shape: {
         /** The e-invoicing provider the port resolves to. */
         NODE_EINVOICING_PROVIDER: text({ default: 'pdf', case: 'lower' }),

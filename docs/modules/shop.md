@@ -94,7 +94,8 @@ calendar, so a screen never needs it to print one; it is there for a screen that
 calendar. Google AIP-142 and Zalando's guidelines both want a calendar day as a `date`, with an
 IANA zone named beside it.
 
-**Required at boot.** The time zone, and the operator's phone, which `site` leaves optional
+**Required at boot.** The time zone, the operator's identity (`NODE_LEGAL_NAME`, `_STREET`, `_CITY`, `_ZIP`,
+`_COUNTRY`) and its phone, which `site` leaves optional
 (the withdrawal form's "To" row prints it; CRD Art. 6(1)(c), Directive 2011/83/EU as amended). A
 project without this module boots with no phone. The return address stays optional: one that is
 only partly set reads as none and falls back to the operator's postal address, rather than telling
@@ -108,13 +109,13 @@ the same variable.
 
 These settings are deploy-time env on purpose: a correction is a restart, not an admin screen. Commerce platforms keep them in a database; this boilerplate declines to become one.
 
-| Variable                                             | Meaning                                                                                                                                                               |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_LEGAL_*`                                       | The operator's identity, owned by [`site`](./site.md#operator-identity); the shop requires `NODE_LEGAL_PHONE` of it and reads `NODE_LEGAL_COUNTRY` as the VAT country |
-| `NODE_SHOP_TIMEZONE`                                 | The IANA zone whose calendar numbering series and reports follow                                                                                                      |
-| `NODE_RETURN_ADDRESS_*`, `NODE_RETURN_POSTAGE_PAYER` | Where returns go (default: the operator's postal address; the country is a two-letter code, upper-cased at boot) and who pays the postage                             |
-| `NODE_SHIP_TO_COUNTRIES`                             | Countries a physical order ships to, ISO 3166-1 alpha-2 in any case, upper-cased at boot (default: the operator's country)                                            |
-| `NODE_DEFAULT_CURRENCY`                              | The one ISO-4217 currency, `EUR` by default; an unknown code is refused                                                                                               |
+| Variable                                             | Meaning                                                                                                                                                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NODE_LEGAL_*`                                       | The operator's identity, owned by [`site`](./site.md#operator-identity); the shop requires its name, address, country and `NODE_LEGAL_PHONE` at boot and reads `NODE_LEGAL_COUNTRY` as the VAT country |
+| `NODE_SHOP_TIMEZONE`                                 | The IANA zone whose calendar numbering series and reports follow                                                                                                                                       |
+| `NODE_RETURN_ADDRESS_*`, `NODE_RETURN_POSTAGE_PAYER` | Where returns go (default: the operator's postal address; the country is a two-letter code, upper-cased at boot) and who pays the postage                                                              |
+| `NODE_SHIP_TO_COUNTRIES`                             | Countries a physical order ships to, ISO 3166-1 alpha-2 in any case, upper-cased at boot (default: the operator's country)                                                                             |
+| `NODE_DEFAULT_CURRENCY`                              | The one ISO-4217 currency, `EUR` by default; an unknown code is refused                                                                                                                                |
 
 ## Read next
 
