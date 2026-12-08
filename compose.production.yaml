@@ -38,7 +38,7 @@
 # driver writes forever, and a busy API fills the host's disk with its own log. Ten megabytes times
 # five files bounds each container at 50 MB.
 #
-#   driver  `json-file`, because every shipper can tail it (Fluent Bit, a file
+#   driver  `json-file`, because every shipper can tail it (Alloy, Fluent Bit, a file
 #           agent) and `local` is a binary format only Docker reads. The variable exists because
 #           Podman runs production too: its default is `journald`, which writes no file at all, and
 #           `k8s-file` is the file-based driver there.
@@ -179,7 +179,7 @@ x-app-key-env: &app-key-env
     NODE_MEDIA_S3_SECRET_ACCESS_KEY_FILE: '/run/secrets/media_secret_key'
 
 # The queue, cache and limits clients: `app` and `cron` reach both Redis instances and RabbitMQ,
-# `setup` (indexes and the media bucket, Mongo only) does not, and so is given no password.
+# `setup` (the one-shot that prepares the database and the bucket) does not, and so is given no password.
 x-backing-env: &backing-env
     NODE_REDIS_PASSWORD_FILE: '/run/secrets/redis_password'
     NODE_RATE_LIMIT_REDIS_PASSWORD_FILE: '/run/secrets/limits_password'
@@ -567,7 +567,7 @@ services:
         <<: *hardening
 
         volumes:
-            # Same reasoning as `app`'s own mount — `db:sync`/`db:sync-media` connect to Mongo too.
+            # Same reasoning as `app`'s own mount — `db:sync` connects to Mongo too.
             - mongo-ca-dir:/ca-dir:ro
 
         command:
@@ -744,8 +744,8 @@ services:
 
     # A one-shot: calls rs.initiate() once the real, replSet-enabled mongod is up, then waits for
     # PRIMARY before exiting — see docker/mongo-rs-init.sh for why this cannot live in
-    # docker-entrypoint-initdb.d. `setup` depends on this finishing successfully, since db:sync and
-    # db:sync-media both need a set that can take writes.
+    # docker-entrypoint-initdb.d. `setup` depends on this finishing successfully, since db:sync
+    # needs a set that can take writes.
     mongo-rs-init:
         logging: *logging
         networks: [default]
@@ -1114,3 +1114,8 @@ volumes:
 # https://docs.docker.com/reference/compose-file/networks/
 networks:
     default: {}
+
+# ── TRACES ARE NOT IN THIS FILE, ON PURPOSE ─────────────────────────────────────────────────────
+# The API exports OTLP to whatever `OTEL_EXPORTER_OTLP_ENDPOINT` names — a collector you already
+# run, a managed backend, or nothing at all, which is what an empty value means and is a valid
+# choice.

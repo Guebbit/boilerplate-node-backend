@@ -53,7 +53,7 @@ export default defineConfig({
                      * One schema per DOCUMENTED STATUS (`Login200Response`, `Login422Response`, …)
                      * instead of one per operation. Without this, only the single "success" branch
                      * gets a schema at all — `tests/support/contract.ts` and the fuzz suite
-                     * both need to judge an ERROR response
+                     * (`tests/fuzz/endpoints.fuzz.test.ts`) both need to judge an ERROR response
                      * (a 401, a 422) against its own declared shape too.
                      * https://orval.dev/docs/reference/configuration/output#generateeachhttpstatus
                      */

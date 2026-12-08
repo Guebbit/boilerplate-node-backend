@@ -316,7 +316,7 @@ module.exports = {
          *
          * Turned on, the graph also carries `import type` edges, and every rule here then reports
          * on a graph that does not exist after compilation. It showed up immediately: eight
-         * "cycles" across `cache.ts`, `queue.ts`, the dependency-health read and the payments provider port,
+         * "cycles" across `cache.ts`, `queue.ts` and the dependency-health read,
          * every one of them closed by an `import type` that TypeScript erases. None can produce
          * the boot-order failure the cycle rule is for, and none can be fixed except by deleting
          * a type import that is doing its job.

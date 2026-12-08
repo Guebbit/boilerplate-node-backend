@@ -4,7 +4,7 @@
  * purpose (see `handleUnhandledRejection`) and a survived failure nobody counts is invisible.
  * Registers against the shared registry — see `metrics-registry.ts`.
  *
- * @see docs/operate/add-monitoring-from-core.md#what-empty-keeps
+ * @see docs/understand/observability-layer.md#the-layer-in-one-table
  */
 
 import { Counter } from 'prom-client';

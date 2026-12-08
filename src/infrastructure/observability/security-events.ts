@@ -4,7 +4,7 @@
  * not alertable: the audit entry is the evidence, the counter is what a rate rule can watch.
  * Emitted together so the two can never disagree about how many there were.
  *
- * @see docs/operate/add-monitoring-from-core.md#what-empty-keeps
+ * @see docs/understand/observability-layer.md#the-layer-in-one-table
  */
 
 import { Counter } from 'prom-client';

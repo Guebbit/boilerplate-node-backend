@@ -44,7 +44,7 @@ export const moduleConfigSlices = (appModules: readonly AppModule[]): readonly C
  * Presence and cross-field rules are skipped under `NODE_ENV=test` (jest builds its own
  * environment per suite, never this one); shape rules are not. The demo profile carries no
  * exemption: it satisfies this gate the ordinary way, by setting every variable a slice
- * asks for (the demo server's `REQUIRED_DEFAULTS`), the same as any other deployment.
+ * asks for (`scenarios/run-server.ts`'s `REQUIRED_DEFAULTS`), the same as any other deployment.
  *
  * @param appModules - the enabled module list, each contributing its own slices
  * @param appSlices - what belongs to neither a module nor the kernel

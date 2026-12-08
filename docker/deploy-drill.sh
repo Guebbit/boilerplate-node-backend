@@ -164,15 +164,20 @@ assert_heavy_worker_consuming
 
 # `app`, `worker`, `worker-heavy`, `cron` and `setup` read the whole client `.env`, so a plain `NODE_X=value` left in it would
 # show in `inspect`, even though the file wins over it (secret-files.ts). Production refused to boot above without
-# the PII-key and SMTP files; this proves no value, only the paths, reached the containers.
+# the pseudonym key (and the device-cookie secret where the account module is present); this proves no value, only the paths, reached the containers.
 step "no secret value in the environment of app, worker, worker-heavy, cron or setup"
 for service in app worker worker-heavy cron setup; do
     env_dump="$($ENGINE inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(container_of "$service")")"
-    echo "$env_dump" | grep -qx 'NODE_PII_ENCRYPTION_KEY_FILE=/run/secrets/pii_encryption_key' ||
-        die "$service has no NODE_PII_ENCRYPTION_KEY_FILE"
+    echo "$env_dump" | grep -qx 'NODE_PSEUDONYM_KEY_FILE=/run/secrets/pseudonym_key' ||
+        die "$service has no NODE_PSEUDONYM_KEY_FILE"
+    # The device-cookie secret belongs to the account module: no module, no file to check.
+    if test -d src/modules/account; then
+        echo "$env_dump" | grep -qx 'NODE_DEVICE_COOKIE_SECRET_FILE=/run/secrets/device_cookie_secret' ||
+            die "$service has no NODE_DEVICE_COOKIE_SECRET_FILE"
+    fi
     echo "$env_dump" | grep -qx 'NODE_SMTP_PASS_FILE=/run/secrets/smtp_password' ||
         die "$service has no NODE_SMTP_PASS_FILE"
-    if echo "$env_dump" | grep -qE '^(NODE_PII_ENCRYPTION_KEY|NODE_SMTP_PASS)='; then
+    if echo "$env_dump" | grep -qE '^(NODE_PSEUDONYM_KEY|NODE_PII_ENCRYPTION_KEY|NODE_DEVICE_COOKIE_SECRET|NODE_SMTP_PASS)='; then
         die "$service holds a secret value in its environment"
     fi
 done

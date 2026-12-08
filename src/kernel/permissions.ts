@@ -542,7 +542,7 @@ export const assertDeclared = (action: string, subject: string): DeclaredRule =>
  *           privilege confusion the two-scope split exists to prevent — an operator administers
  *           the installation and reads no site's rows.
  *
- * Exported for `@modules/api-keys`' own floor check — re-deriving a minter's CURRENT permissions is
+ * Exported for a credential module's own floor check — re-deriving a minter's CURRENT permissions is
  * the same "never trust a cached list" shape this file's own callers already need.
  *
  * @param roleName - the staff role held in this scope, or `null` for none

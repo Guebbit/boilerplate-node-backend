@@ -179,9 +179,9 @@ const readEventEdgesInFile = (source: string, subscriber: string): EventEdge[] =
  * import points at the owner while the message travels the other way. Resolvable because the shape
  * never varies — `onDomainEvent(CONST, …)` with `CONST` imported from a sibling's barrel.
  *
- * The subscription itself does not have to sit in `module.ts` — webhooks' five all live in
- * a publisher, reached through `subscribe: subscribeToWebhookEvents` — so every one of
- * the module's own files is a candidate, not just its manifest.
+ * The subscription itself does not have to sit in `module.ts` — a module may reach it through
+ * `subscribe:` from any of its own files — so every one of the module's own files is a candidate,
+ * not just its manifest.
  */
 const readEventEdges = (): EventEdge[] => {
     const edges: EventEdge[] = [];

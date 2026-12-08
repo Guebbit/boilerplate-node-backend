@@ -17,6 +17,7 @@ name: CI
 #                     it. The bundles, api.generated/ and the *.generated.ts files are not committed — see
 #                     `postinstall` in package.json — so there is nothing left to go stale for
 #                     them to check.
+#   - observability   alert-rules — skipped where the observability module is absent
 #   - proxy           proxy-configs
 #   - correctness     typecheck, test-unit, test-integration, test-contract, replicas, broker, storage
 #   - architecture    dependency-graph, docs
@@ -220,6 +221,56 @@ jobs:
                   FRONTEND_PATH: .spec-sibling
               run: npx tsx scripts/pairing/check-spec-identity.ts
 
+    alert-rules:
+        # The Prometheus alert rules: valid syntax (`check rules`) and the right answers
+        # (`test rules`, cases in prometheus.alert-rules.test.yaml and prometheus.infra-rules.test.yaml). The image is the one
+        # the compose stacks run, pinned by digest in `compose.yaml`. Then the Alertmanager routing, by `amtool`.
+        # Skipped where the observability module is absent: there are no app rules to check.
+        needs: [detect-modules]
+        if: needs.detect-modules.outputs.observability == 'true'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Check and test the rules
+              # promtool ships in the Prometheus image; the folder is mounted read-only. The image
+              # is the one `compose.yaml` pins for both stacks (same extraction as
+              # `validate-configs.sh`), so a bump there cannot leave the rules checked by an older tool.
+              run: |
+                  image=$(sed -n -E 's#^ +image: (docker\.io/)?(prom/prometheus:[^ ]+).*#\2#p' compose.yaml | head -1)
+                  test -n "$image" || { echo "::error::no prom/prometheus image in compose.yaml"; exit 1; }
+                  docker run --rm --entrypoint promtool \
+                    -v "$PWD/docker/observability:/obs:ro" \
+                    "$image" \
+                    check rules /obs/prometheus.alert-rules.yaml /obs/prometheus.infra-rules.yaml
+                  docker run --rm --entrypoint promtool \
+                    -v "$PWD/docker/observability:/obs:ro" \
+                    "$image" \
+                    test rules /obs/prometheus.alert-rules.test.yaml /obs/prometheus.infra-rules.test.yaml
+
+            - name: Check and test the alert routing
+              # Renders alertmanager.config.template.yaml for each knob combination, then
+              # `amtool check-config` and `amtool config routes test` prove where each alert
+              # lands. amtool ships in the Alertmanager image, read from `compose.yaml` like the one above.
+              run: |
+                  image=$(sed -n -E 's#^ +image: (docker\.io/)?(prom/alertmanager:[^ ]+).*#\2#p' compose.yaml | head -1)
+                  test -n "$image" || { echo "::error::no prom/alertmanager image in compose.yaml"; exit 1; }
+                  docker run --rm --entrypoint sh \
+                    -v "$PWD/docker/observability:/obs:ro" \
+                    "$image" \
+                    /obs/alertmanager-routes-test.sh
+
+            - name: Validate the Loki and production Alloy configs
+              # Each config is checked with the image pinned in compose.yaml (the one both stacks use),
+              # so an image bump and a config the new version refuses cannot land apart.
+              run: bash docker/observability/validate-configs.sh
+
     proxy-configs:
         # The proxy snippets an operator includes (nginx, Caddy), each checked with the image the
         # repository pins, so an image bump and a snippet the new version refuses cannot land apart.
@@ -303,7 +354,7 @@ jobs:
     images:
         # The service-container images, read from the compose files so there is one place a version lives
         # (Dependabot's `docker-compose` entry watches them). `services.<id>.image` cannot read a file, so
-        # this job does and hands the strings over as outputs.
+        # this job does and hands the strings over as outputs. The sed is the one `alert-rules` uses.
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
@@ -658,6 +709,36 @@ jobs:
             - name: Run contract tests
               run: npm run test:contract
 
+    test-contract-cookie:
+        # The contract suite again, with `NODE_SESSION_MODE=cookie`: the same routes, the same spec,
+        # signed in by a session id in a cookie instead of an access token. `test-contract` above
+        # covers the default `jwt` mode, so between them both ways of staying signed in answer every
+        # operation as the spec says. Same budget and same setup as that job, for the same suite.
+        # Skipped where the account module is absent: there is no cookie session to test.
+        needs: [detect-modules]
+        if: needs.detect-modules.outputs.account == 'true'
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no step after the checkout needs the token on disk
+
+            - name: Setup
+              uses: ./.github/actions/setup
+              with:
+                  setup-mongod: 'true'
+
+            - name: Run contract tests in cookie mode
+              run: npm run test:contract:cookie
+
+            - name: Run the journeys in cookie mode
+              # `npm run test:integration` runs them in jwt mode; this is the other mode.
+              run: npm run test:journeys:cookie
+
     resolve-frontend:
         # One `git ls-remote` per run, so `spec-identity` and every `frontend-e2e` slice check out the
         # SAME frontend commit. Slices start minutes apart (20 concurrent jobs on this plan); a
@@ -698,18 +779,29 @@ jobs:
         # `scripts/e2e/run-shards.ts`. The frontend is checked out at the commit `resolve-frontend`
         # pinned, its default branch: the version a merge here would meet.
         #
-        # One job, the whole suite: the empty tier ships a handful of specs, so the frontend's shard
-        # runner (`scripts/e2e/run-shards.ts`) runs every shard of its balanced split on this one runner.
-        # A tier with more specs splits it into slices with `E2E_SLICE` (the frontend's
-        # boilerplate-vue-frontend/docs/build/live-e2e.md#ci-slices).
-        needs: [resolve-frontend]
+        # A matrix, ONE SLICE PER RUNNER where the suite is large: the whole suite on one 4-vCPU runner
+        # measured ~178 min of Cypress time against a 75-minute limit, so every run was cancelled.
+        # `detect-modules` builds the matrix. Where the antibot module exists, `E2E_SLICE` names the
+        # slice each job owns (the frontend's boilerplate-vue-frontend/docs/build/live-e2e.md#ci-slices):
+        # shard 1..5 of its balanced split, plus `antibot`, the specs that need the human-challenge
+        # provider on. Where it does not, the suite is small and one job runs all of it (`E2E_SLICE`
+        # blank means no slicing). This job is jwt only; the frontend's own CI covers both session
+        # modes. The slice count (5) is in `detect-modules`; change it there. The frontend must be
+        # pushed first: a runner without `E2E_SLICE` support would run the whole suite in every slice.
+        needs: [resolve-frontend, detect-modules]
         runs-on: ubuntu-latest
         timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            # https://docs.github.com/en/actions/using-jobs/using-a-matrix-for-your-jobs#expanding-or-adding-matrix-configurations
+            matrix: ${{ fromJSON(needs.detect-modules.outputs.e2e-matrix) }}
         permissions:
             contents: read
         env:
             # Where the frontend lands, beside this checkout rather than inside its tree walks.
             FRONTEND_PATH: .frontend
+            # Read by the frontend's `scripts/e2e/run-shards.ts`.
+            E2E_SLICE: ${{ matrix.slice }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -762,7 +854,7 @@ jobs:
               if: failure() || cancelled()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: frontend-e2e-shard-logs
+                  name: frontend-e2e-shard-logs-${{ matrix.shard }}
                   path: .frontend/reports/e2e/
                   retention-days: 14
                   if-no-files-found: ignore
@@ -771,7 +863,7 @@ jobs:
               if: failure()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: frontend-e2e-screenshots
+                  name: frontend-e2e-screenshots-${{ matrix.shard }}
                   path: .frontend/tests/e2e/screenshots
                   retention-days: 14
                   if-no-files-found: ignore
@@ -904,6 +996,12 @@ jobs:
         outputs:
             # The sign-in flow: `replicas` and `broker` start every case by signing up.
             account: ${{ steps.detect.outputs.account }}
+            # The app's own alert rules (`alert-rules`).
+            observability: ${{ steps.detect.outputs.observability }}
+            # The human-challenge provider: it decides how `frontend-e2e` is sliced.
+            antibot: ${{ steps.detect.outputs.antibot }}
+            # The `frontend-e2e` matrix: `{shard, slice}` pairs, `slice` being what `E2E_SLICE` is set to.
+            e2e-matrix: ${{ steps.detect.outputs.e2e-matrix }}
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -913,9 +1011,14 @@ jobs:
             - name: Look for the modules
               id: detect
               run: |
-                  for module in account; do
+                  for module in account antibot observability; do
                     if test -d "src/modules/$module"; then echo "$module=true" >> "$GITHUB_OUTPUT"; else echo "$module=false" >> "$GITHUB_OUTPUT"; fi
                   done
+                  if test -d src/modules/antibot; then
+                    echo 'e2e-matrix={"include":[{"shard":"1","slice":"1/5"},{"shard":"2","slice":"2/5"},{"shard":"3","slice":"3/5"},{"shard":"4","slice":"4/5"},{"shard":"5","slice":"5/5"},{"shard":"antibot","slice":"antibot"}]}' >> "$GITHUB_OUTPUT"
+                  else
+                    echo 'e2e-matrix={"include":[{"shard":"all","slice":""}]}' >> "$GITHUB_OUTPUT"
+                  fi
 
     publish-image:
         # Builds the production image ONCE per push to `main` of a repository that publishes
@@ -1164,6 +1267,7 @@ jobs:
             - prettier
             - lint-openapi
             - lint-asyncapi
+            - alert-rules
             - spec-identity
             - proxy-configs
             - images
@@ -1179,6 +1283,7 @@ jobs:
             - test-unit
             - test-integration
             - test-contract
+            - test-contract-cookie
             - container-gate
             - hadolint
             - kube-linter

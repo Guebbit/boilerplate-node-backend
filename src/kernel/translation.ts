@@ -2,13 +2,13 @@
  * @module
  * The translation port: how a read path resolves user-authored content — a product's title, a
  * category's description — into a caller's language, and how an owner's hard delete or erasure
- * takes its translation rows with it. Registered by `modules/locales` the same way `kernel/authentication.ts`'s
+ * takes its translation rows with it. Registered by the `locales` module the same way `kernel/authentication.ts`'s
  * `AuthResolver` is registered by `account` — the kernel declares the hook, the module answers, so
  * a decorator over `createRepository` can depend on it without importing `src/modules/*` and
  * risking a cycle.
  *
  * `removeAll` is the only removal shape here: a `null` in a PATCH and a language's own delete
- * cascade are both driven from inside `modules/locales` itself, against its own repository — this
+ * cascade are both driven from inside the `locales` module itself, against its own repository — this
  * port exists only for the direction nothing else can reach, an owner's hard delete or erasure asking
  * its translations to go with it.
  *
@@ -51,7 +51,7 @@ export type TranslationOrigin = 'machine' | 'human';
 
 /**
  * One or more locales for one entity, keyed by locale tag — an object upserts that locale's row,
- * `null` deletes it. The kernel's own vocabulary for what `modules/locales`' contract calls
+ * `null` deletes it. The kernel's own vocabulary for what the `locales` module's contract calls
  * `ReplaceEntityTranslationsRequest`: a caller building this needs no import from `src/modules/*`, and
  * this file keeps working (falling back, see {@link planTranslations}) with `locales` absent.
  */
@@ -61,7 +61,7 @@ export type TranslationBatch = Record<
 >;
 
 /**
- * What `modules/locales` supplies once, from its own `onRegistered`.
+ * What the `locales` module supplies once, from its own `onRegistered`.
  */
 export interface TranslationPort {
     /**
@@ -189,13 +189,13 @@ export interface TranslationWritePlan {
     planned: TranslationWriteSlot[];
 }
 
-/** The registered port, or `undefined` before `modules/locales` has supplied one. */
+/** The registered port, or `undefined` before the `locales` module has supplied one. */
 let translationPort: TranslationPort | undefined;
 
 /**
  * Declare where translated fields come from and go to, replacing any previous port.
  *
- * Unregistered is a valid state: a unit test that never imports `modules/locales` gets no
+ * Unregistered is a valid state: a unit test that never imports the `locales` module gets no
  * resolution and no removal, which is correct — there is nothing registered to ask.
  */
 export const registerTranslationPort = (port?: TranslationPort): void => {

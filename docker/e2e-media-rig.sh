@@ -11,6 +11,7 @@
 # else the one in `.env`, else `../boilerplate-vue-frontend`.
 # Every container is named `boilerplate-e2e-*`, carries `crew=boilerplate` and is removed by exact name on
 # exit, failure included (CLAUDE.md § Containers). Nothing is pruned.
+# Docs: docs/build/demo-profile.md#the-s3-rig
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

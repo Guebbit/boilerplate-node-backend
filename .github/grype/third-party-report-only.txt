@@ -18,3 +18,4 @@ docker.io/library/redis          Alpine zlib 1.4-r0 not yet in the official imag
 docker.io/library/rabbitmq       Alpine openssl 3.5.9-r1 / zlib 1.4-r0 not yet in the official image; Erlang's bundled openssl 3.5.9 waits for 3.5.10
 docker.io/rclone/rclone          Alpine openssl 3.5.9-r1 / zlib 1.4-r0 not yet in the 1.76.0 image; the next rclone release rebuilds it
 docker.io/library/mongo          js-yaml 3.13.1 inside mongosh in the official image; waits for a mongosh release
+docker.io/prom/prometheus        v3.13.5 still bundles grpc 1.83.1 (fixed in 1.83.2) and klauspost/compress 1.18.7 (fixed in 1.20.2); waits for the next v3.13 patch

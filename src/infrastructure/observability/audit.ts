@@ -18,7 +18,7 @@ import { coreAuditActions } from './audit-actions.generated';
  * (`auth.*`, `note.*`) and a typo at a call site can't silently defeat an alert.
  *
  * Only the app-level actions live here — every domain action belongs to its own module
- *, because `infrastructure` must not know which domains exist.
+ * (each module's `audit.ts`), because `infrastructure` must not know which domains exist.
  * These are the exception: the guards emit them for requests refused before any domain saw
  * them, so no module could own them. The list is `shared/rules/audit-actions.yaml`.
  */
@@ -29,7 +29,7 @@ type CoreAuditAction = (typeof coreAuditActions)[keyof typeof coreAuditActions];
 
 /**
  * Module name → that module's action strings. Augmented per module (declaration merging), so
- * `infrastructure` never imports from a module — for the shape.
+ * `infrastructure` never imports from a module — each module's `audit.ts` shows the shape.
  * `app` holds the app-level actions, so the map is never empty and a build with no module still
  * has a union to read.
  *
@@ -157,7 +157,7 @@ export type AuditSink = (entry: AuditEntry) => void;
 let auditSink: AuditSink | undefined;
 
 /**
- * Install the persistence sink. Called once, by `@modules/audit-logs/module`'s `onRegistered` —
+ * Install the persistence sink. Called once, by the module that stores the audit trail, in its `onRegistered` —
  * module registration, not database connect, so the sink must cope with being called while
  * disconnected (see `bufferCommands: false` on the audit-log schema).
  *

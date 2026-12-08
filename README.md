@@ -74,7 +74,7 @@ npm run compose:up         # podman by default, CONTAINER_ENGINE=docker for Dock
 ```
 
 That is the whole setup. The `app` container runs `npm run db:bootstrap` before starting, so the
-database is indexed on first boot.
+database is indexed and seeded on first boot — you get demo notes rather than empty lists.
 
 ```bash
 curl http://localhost:3000/            # health probe, with trace headers

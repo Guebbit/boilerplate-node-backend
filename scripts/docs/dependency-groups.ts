@@ -137,7 +137,7 @@ export const DEV_GROUPS: DependencyGroup[] = [
             'supertest',
             'mongodb-memory-server',
             /**
-             * The demo profile's `Date`-only clock; jest's own
+             * The demo profile's `Date`-only clock (`scenarios/support/demo-clock.ts`); jest's own
              * fake timers depend on the same package.
              */
             '@sinonjs/fake-timers'

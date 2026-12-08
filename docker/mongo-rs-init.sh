@@ -44,7 +44,7 @@ mongosh --host database "${TLS_OPTS[@]}" --quiet --eval "$AUTHENTICATE
     "
 
 # `setup`'s own depends_on trusts this exiting 0 only once the set can actually take writes —
-# `rs.initiate()` returns before election finishes, so `db:sync`/`db:sync-media` racing this
+# `rs.initiate()` returns before election finishes, so `db:sync` racing this
 # exit would otherwise see a set with no PRIMARY yet.
 until mongosh --host database "${TLS_OPTS[@]}" --quiet --eval "$AUTHENTICATE rs.isMaster().ismaster" 2>/dev/null \
     | grep -q true; do

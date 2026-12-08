@@ -523,7 +523,7 @@ export function createRepository<TDocument extends Document, TWire>(
      * anything but 24 hex chars), and without `async` that throw would escape before the
      * caller's `.then().catch()` is even built — Express then answers with an unauthenticated
      * 500 instead of a handled rejection (`POST /notes/search` with `{"id": ""}`, found by
-     * the endpoint fuzz test).
+     * `tests/fuzz/endpoints.fuzz.test.ts`).
      */
     const search = async (
         filters: object = {},

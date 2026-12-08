@@ -190,7 +190,7 @@ export interface PublicEventProjection {
  * A module's declaration that firing one of its domain events is also a public, webhook-visible
  * integration event.
  *
- * a webhook publisher may not import the modules that publish (the
+ * A webhook publisher may not import the modules that publish (the
  * boundary the module groups draw) — the same wall {@link ImageTarget} and
  * {@link TranslatableTarget} are built around — so it cannot know which domain events exist to
  * listen for. A module registers this instead, keyed under `publicEvents` on its manifest by the

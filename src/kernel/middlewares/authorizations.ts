@@ -379,7 +379,7 @@ const refuseInvalidApiKey = (response: Response): void => {
  *             proceeds anonymous. The global handler answers 503 for an outage
  *             (RFC 9110 §15.5.4; see `infrastructure/http/errors.ts#isInfrastructureError`), 500
  *             for anything else, and logs it — never "your credentials are wrong" (§15.5.2).
- * Credential: `sk_...` (resolved by `@modules/api-keys` when present) that does not resolve is
+ * Credential: `sk_...` (resolved by a credential module when one is present) that does not resolve is
  *             refused here with a 401 and `WWW-Authenticate: Bearer error="invalid_token"`; a
  *             valid one also gets `apiKeyLimiter`'s 429 for one over its own request budget.
  *

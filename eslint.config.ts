@@ -838,17 +838,16 @@ export default defineConfig(
      *
      * A collection is reached through `repository.ts` and nowhere else. That file owns the query
      * shapes, the lean/hydrated decision and the mapping from a document to plain data, and it
-     * owns them so that a schema change has ONE place to land. Every other holder of `orderModel`
+     * owns them so that a schema change has ONE place to land. Every other holder of a module's model
      * is a second door: the rename in `model.ts` becomes a hunt through callers, and an
      * `updateOne` runs from a service with none of the repository's guards around it.
      *
-     * This block is the general rule and applies to a module's whole tree, minus the three files
+     * This block is the general rule and applies to a module's whole tree, minus the two files
      * that are the exception by definition — `model.ts` declares the schema, `repository.ts` is
-     * the door, the demo seeder is a seeder whose entire job is bulk-writing fixtures past the domain
-     * rules (already documented as an exception elsewhere) — and minus `tests/**`, where reaching
-     * the model directly is how a schema contract gets asserted at all.
+     * the door — and minus `tests/**`, where reaching the model directly is how a schema contract
+     * gets asserted at all.
      *
-     * Only `Model` bindings, deliberately. A service holding `productRepository` is the intended
+     * Only `Model` bindings, deliberately. A service holding its module's repository is the intended
      * design, not a violation; the wall this block defends is the one between a module and the
      * raw mongoose handle. Controllers get the stricter reading in the block below.
      */
@@ -1358,10 +1357,10 @@ export default defineConfig(
                         },
 
                         /**
-                         * Friend files. a friend file is the one file of `users` that
-                         * `account` may import besides the barrel; the owner publishes it for ONE
+                         * Friend files. A module's `friends/<sibling>.ts` is the one file that
+                         * sibling may import besides the barrel; the owner publishes it for ONE
                          * named friend, and the template lets only that module in. A friend uses
-                         * only its friend object: `account` may not also import the public one.
+                         * only its friend object: the sibling may not also import the public one.
                          */
                         {
                             from: { element: { type: 'module' } },
@@ -1403,7 +1402,7 @@ export default defineConfig(
                          * the one door above grants a sibling module — see the element descriptor
                          * above for why that trade is fine here specifically. It also reaches its
                          * own files freely, the same way `infrastructure` and `kernel` do below —
-                         * the furnished scenario reads the module fixtures directly.
+                         * `scenarios/furnished.scenario.ts` reads `scenarios/module-fixtures.ts` directly.
                          */
                         {
                             from: { element: { type: 'scenarios' } },
