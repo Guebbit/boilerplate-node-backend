@@ -23,6 +23,7 @@ plus the resolved `scopeKey` and the locale (a [language-neutral route](#languag
 has none, so its segment is `-`):
 
 ```ts
+// The locales module's route, where installed.
 const messagesCache = setCache(HOUR_SECONDS, {
     tags: languageTags,
     languageNeutral: true,
@@ -39,8 +40,8 @@ router.get('/:locale/messages', getAuth, messagesCache, getMessages);
 `keyParameters` is required rather than optional, because it decides which requests share a cached
 response — a parameter the controller reads but the key omits would serve one search's results
 for another, and that is a correctness bug rather than a missed optimisation. Most routes declare
-`[]`: a path-only route has no query parameter that changes anything. The one cached search
-controller, `products`', exports its own as `Object.keys(schema.shape)`, derived from the very
+`[]`: a path-only route has no query parameter that changes anything. A cached search
+controller exports its own as `Object.keys(schema.shape)`, derived from the very
 schema it validates against, so the list cannot drift from what the controller actually reads.
 
 Two URLs asking for the same thing therefore land on one entry, and an undeclared parameter
@@ -85,7 +86,7 @@ cannot grow without bound between invalidations.
 ## Entry size is bounded
 
 Caching turns a cheap request into long-lived server state, and that is a different risk from
-simply answering it: `GET /products` is public and `setCache(3600, …)` keeps its answers for an
+simply answering it: a public `GET` with `setCache(3600, …)` keeps its answers for an
 hour. The declared-parameter key above bounds how many entries a caller can mint; this bounds how
 large any one of them may be, at whatever size the endpoint happens to return.
 
@@ -98,7 +99,7 @@ normally — skipping is a lost optimisation, not a failure — so the endpoint 
 loses its cache.
 
 This is deliberately independent of the request layer's own bounds. `PageSize.maximum` is `100`
-in `openapi.yaml` and a full page of products serializes to roughly 50 KB, so the guard never
+in `openapi.yaml` and a full page of rows serializes to roughly 50 KB, so the guard never
 fires in normal traffic; it exists so the property holds regardless of which endpoint is writing,
 and regardless of whether that endpoint's page size is ever raised.
 
@@ -110,21 +111,19 @@ this middleware owns, and decides whether the request is even a candidate for th
 
 **`Cache-Control` itself:** every response starts as `no-store` (`installRoutes`, after the static
 files, so an image keeps its year-long cache), and the rules below overwrite it on the routes that
-opt in. A response is uncacheable unless a route says it is, so a secret in one (`POST /api-keys`,
-a webhook secret, an audit page) cannot be kept by a shared cache or a browser's disk because an
+opt in. A response is uncacheable unless a route says it is, so a secret in one cannot be kept by a shared cache or a browser's disk because an
 opt-in was forgotten. An error answer is `no-store` too, whatever the route set before it failed
 (`rejectResponse`).
 
 - A cached POST (`POST /x/search`, keyed the same as its GET twin) is a SERVER-side arrangement
   only — the wire always says `no-store`, since a shared cache holding a POST response could
   answer a later POST from it, including a real write on some other route.
-- A GET whose module owns the answer and stores it itself (the availability reads, see
-  inventory) mounts `publicNoCache`: `public,
+- A GET whose module owns the answer and stores it itself (a fork's availability reads, say) mounts `publicNoCache`: `public,
 no-cache` and `Vary: Authorization`, and no Redis entry from this middleware. Its `x-cache` is
   `revalidate`.
 - A cacheable GET gets `max-age`/`stale-*` (a shared cache in front of this server is what absorbs
   a guest-scope stampede), or `no-cache` when the route asked for `browserRevalidate` instead. The
-  product reads (`GET /products/:id`, `GET /products`) do: staff edits clear Redis but cannot reach a
+  public reads that staff edit do: staff edits clear Redis but cannot reach a
   copy in someone's browser, so the browser re-checks and gets a 304 while nothing changed.
 - `browserRevalidate` is read on a GET only. A POST answers `no-store` whatever it says, so a route
   with a cached POST twin declares it once for both spellings.
@@ -132,22 +131,19 @@ no-cache` and `Vary: Authorization`, and no Redis entry from this middleware. It
   [the scope-key rule above](./redis-cache.md#no-caching-depends-on-who-is-asking) — answers `private, no-cache`
   regardless of `browserRevalidate`: `serveOrArm` is about to bypass Redis for this same request,
   and a shared/browser cache must not store this ONE caller's wider answer as if it were generic.
-- A response that already carries a `Set-Cookie` (the dead-session clear `getAuth` writes in cookie
-  mode) is answered `private, no-cache` and skips Redis too: RFC 9111 §7.3 lets a shared cache store
+- A response that already carries a `Set-Cookie` (the dead-session clear `getAuth` writes when a cookie is the credential) is answered `private, no-cache` and skips Redis too: RFC 9111 §7.3 lets a shared cache store
   and replay a cookie, which would log everyone out. Only a cookie set before `setCache` is seen.
 
-**The `Vary` headers:** `Authorization`, because `getAuth` derives `authContext` from it, or from
-the session cookie in cookie mode — without this, a shared cache could serve one anonymous response
-back to an admin, the same class of bug `GET /account` once had. `Accept-Language`, because
+**The `Vary` headers:** `Authorization`, because `getAuth` derives `authContext` from it, — without this, a shared cache could serve one anonymous response
+back to an admin. `Accept-Language`, because
 `attachLocale` already sets it and a route reaching this by another path should still declare it
 — except on a [language-neutral route](#language-neutral-routes), whose success has no words in it.
-`Cookie`, set by `getAuth` itself and only in cookie mode, since there the cookie is the credential;
+`Cookie`, set by `getAuth` itself when a session cookie is the credential;
 `cache.ts` may not import the kernel, so it cannot say it.
 
 **One throw guards a mounting mistake, not a runtime condition:** `noStore` already forbade
 caching. Left unchecked, the `Cache-Control` set here would REPLACE that header rather than merge —
-exactly how `GET /account` once cached a caller's profile for an hour behind a router-wide no-store
-mount.
+the failure a router-wide no-store mount would otherwise hide.
 
 ## Language-neutral routes
 
@@ -164,9 +160,9 @@ A read whose success body is the same in every language says so, and is cached o
 The route every build has: `/config`. A fork that adds a language module adds its dictionary reads here.
 
 `attachLocale` runs before routing, so it cannot read a flag off the route that will match. Each
-module lists its own reads (`AppModule.languageNeutralReads`), `locales` hands the merged list to
+module lists its own reads (`AppModule.languageNeutralReads`), `onRegistered` hands the merged list to
 `middlewares/locale.ts` at boot, and each cached route also declares `languageNeutral: true` on its
-`setCache`. `tests/integration/language-neutral-routes.test.ts` fails when a module's list and its
+`setCache`. A test fails when a module's list and its
 routes differ, and checks that two `Accept-Language` values get one body and one entry.
 
 A fork's `/shop`, `/payments/methods` and `/delivery/methods` mount `environmentCache` (not every build has such a route): their bodies come

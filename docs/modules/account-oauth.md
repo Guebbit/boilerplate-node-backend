@@ -200,6 +200,18 @@ they were told about.
 
 `services/oauth.ts` is the standing example of a flow that many ports funnel through: sign-in, sign-up and the refusal of an unlinked address are one choreography for every provider.
 
+## The providers folder is a module-tier port
+
+`providers/` is a **module-tier port**: the same inversion as `AuditSink` and `ImageStore`, owned
+by a domain instead of by the substrate. `account/oauth/providers/` declares what an identity provider must
+do (`github.ts` and `google.ts` are real; the `fake` is a test double outside `src/`), and a provider is on when its
+client id and secret are set — so adding one means writing a file beside them, while the contract, the service and the
+frontend hear nothing. It belongs to `account` and not to `infrastructure` for the reason the
+`infrastructure` / `kernel` line already gives: the OAuth handshake is this domain's business, and a
+substrate that knew what one was would be holding a business rule. The shape is shared, not
+copied — `infrastructure/observability/analytics/index.ts` builds its own `NODE_ANALYTICS_PROVIDER`
+seam from `createProviderRegistry` (`infrastructure/runtime/provider-registry.ts`).
+
 ## Read next
 
 - [OAuth registration, outcomes and endpoints](./account-oauth-flow.md) — a deeper page of this module

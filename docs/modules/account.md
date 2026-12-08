@@ -409,6 +409,18 @@ rest of the module's behaviour.
 `infrastructure` for the reason the table above gives: a substrate that knew what an
 OAuth handshake was would be holding a business rule.
 
+## Why the module root has a `session/` folder
+
+`account` is the module that forced the layout rule on [Modules](../understand/modules.md#what-a-module-contains) to be written down. Its token surface sits in `session/`, its behaviour in `services/`, and its collection files are plainly `model.ts` and `repository.ts`: a file at the module root is a layer, and a folder is a subject.
+
+## `GET /account` is never cached
+
+`GET /account` once cached a caller's profile for an hour behind a router-wide no-store mount, and was once exposed to the same class of bug as an anonymous answer served back to an admin when `Vary: Authorization` was missing. Both are why a credential-bearing read is uncacheable unless the route says otherwise. See [Redis cache keys](../understand/redis-cache-keys.md#response-headers).
+
+## Its mail and the broker
+
+`account/services/mail.ts` is the caller of `enqueueEmail` for the reset, verification and restore links. The few mails a person is sitting on a screen waiting for go to the urgent queue, `worker.email.urgent`: the verification link, the password-reset link, a two-factor code, the export-ready link and the account-deletion link. Security notices (a password changed, an email-change undo link) stay on the ordinary queue. While the broker is down, a reset token or a two-factor code sits in the database only while undelivered, and an account export is held like any other job, because its pending marker only says "not done", not "queued". See [RabbitMQ](../understand/rabbitmq.md).
+
 ## Rotating its keys {#rotating-its-keys}
 
 The shared [Key rotation](../operate/key-rotation.md) page has the mechanism and the database credentials; these are this module's keys.

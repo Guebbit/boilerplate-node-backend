@@ -287,6 +287,10 @@ for where they sit among everything else this repo depends on.
 
 The session resolver (`account/session/resolver.ts`) looks the user up (`findAuthenticatableById(claims.sub)`), then asks `access` for the roles it holds on `DEPLOYMENT_TENANT_ID` (`rolesOf`), and answers `AuthContext { tenantId, roles }`. See [Tenancy](../understand/tenancy.md).
 
+## Cache headers in cookie mode
+
+A response that already carries a `Set-Cookie` (the dead-session clear `getAuth` writes in cookie mode) is answered `private, no-cache` and skips Redis too. In cookie mode `Vary` also lists `Cookie`, set by `getAuth` itself, since there the cookie is the credential and `Authorization` alone would not tell two callers apart. See [Redis cache keys](../understand/redis-cache-keys.md#response-headers).
+
 ## Read next
 
 - [JWT mode: tokens, keys and claims](./account-sessions-jwt.md) — a deeper page of this module

@@ -45,17 +45,14 @@ flowchart LR
 ## No caching depends on who is asking
 
 RFC 9111 §3.5: a shared cache must not store a response to an authenticated request unless the
-response says it may be shared. `orders`, and `users`' own directory search and item read, and
-`tasks` never belong here at all — each answer is specific to the caller (their own orders, an
-admin's filtered queue), so a shared Redis entry is not an optimisation for them, only a store that
+response says it may be shared. A read whose answer is specific to the caller (`notes`, the caller's own) never belongs here at all, so a shared Redis entry is not an optimisation for those reads, only a store that
 keeps growing for no caller but the one who filled it. Those routes mount `privateNoCache`
 instead: `Cache-Control: private, no-cache` — the BROWSER may keep its own copy, but must always
 revalidate before reusing it (cheap, since `app.set('etag', 'strong')` gives every GET a
 conditional-request target for free), and there is no server-side entry to invalidate at all.
 
-`products` and `locales`, by contrast, answer the SAME thing to every caller with the same READ
-SCOPE — the published catalogue, the active locale manifest — so those stay cached, but never
-keyed per caller. Every route that still mounts `setCache` supplies a `scopeKey`
+A route that answers the SAME thing to every caller with the same READ
+SCOPE stays cached, but never keyed per caller. Every route that still mounts `setCache` supplies a `scopeKey`
 (`CacheOptions.scopeKey`, `infrastructure/http/middlewares/cache.ts`) — a `(request) => boolean`
 predicate, checked per request:
 
@@ -73,7 +70,7 @@ filters unequal on its own, with nobody needing to remember to touch the cache k
 ## Draft previews
 
 A third case beside `scopeKey`'s `true` and `false`: the draft-preview flag. A staff caller whose
-first `Accept-Language` choice is a switched-off language is answered in it ([previewing a draft](../modules/locales.md#previewing-a-draft)), and that answer must never meet a
+first `Accept-Language` choice is a switched-off language is answered in it (previewing a draft), and that answer must never meet a
 visitor.
 
 |          | Behaviour                                                                                   |
@@ -85,8 +82,8 @@ visitor.
 | 304      | Evaluated as on every read (RFC 9110 §13.1.2); only the same preview answer can match       |
 | Order    | Mount before `setCache`: its key is built from `request.locale`                             |
 
-Why not trust `scopeKey`: a custom role or an API key can hold `display:Locale` without
-`display:Product`, which reads the anonymous catalogue scope and so shares the visitors' entry.
+Why not trust `scopeKey`: a custom role or an API key can hold a staff key on one subject without
+the staff key of another, which reads the anonymous scope and so shares the visitors' entry.
 
 ## Response headers
 
@@ -108,7 +105,7 @@ The key is built BEFORE the controller validates anything, so what feeds it is b
 
 Full detail: [The key is what the request asked for, not how it was written](./redis-cache-keys.md).
 
-## What the product answer caches
+## What a public list caches
 
 A public list that staff edit is the one hot entry set a cache earns its place on: Redis keeps it for the
 hour, any staff edit clears the whole resource's tag, and the browser is sent `public, no-cache` so it
@@ -118,7 +115,7 @@ re-checks and gets a `304` instead of holding a copy no clear can reach. A modul
 ## Entry size is bounded
 
 Caching turns a cheap request into long-lived server state, and that is a different risk from
-simply answering it: `GET /products` is public and `setCache(3600, …)` keeps its answers for an
+simply answering it: a public `GET` with `setCache(3600, …)` keeps its answers for an
 hour. The declared-parameter key above bounds how many entries a caller can mint; this bounds how
 large any one of them may be, at whatever size the endpoint happens to return.
 
@@ -129,7 +126,9 @@ Full detail: [Entry size is bounded](./redis-cache-keys.md).
 A popular key expiring is a cache **stampede**: every request being served from it misses at the
 same instant, and all of them run the same expensive query. `scopeKey` answers `true` for
 every cacheable caller (see [No caching depends on who is asking](#no-caching-depends-on-who-is-asking)),
-so the crowd behind one entry is exactly that — every visitor to `GET /products` who reads the
+so the crowd behind one entry is exactly that — every visitor to `GET /notes` who reads the
+published notes shares one entry; a caller who sees more bypasses
+Redis and has no crowd to be part of.
 
 ### The two advertised windows
 
@@ -159,7 +158,7 @@ from `.env`:
 The variables are in [the configuration table](#configuration).
 
 Redis' own default is `maxmemory 0` — unlimited — which is the wrong default for a cache: entry
-count here follows traffic rather than data size, since `GET /products` is public and its answers
+count here follows traffic rather than data size, since a public `GET`'s answers
 live for an hour. Left uncapped, Redis grows until the host or the container limit stops it.
 
 Keep the policy on an `allkeys-` variant. That is what makes the ceiling a cache policy rather
@@ -205,9 +204,9 @@ This is **cache-aside**: reads fill the cache, and whoever writes the data is re
 invalidating it. `invalidateCache` (in `src/infrastructure/http/middlewares/cache.ts`) does that for every write the
 API handles.
 
-Nothing does it for writes that never reach Express — `npm run scenario:apply`, a one-off `scripts/ops/` script, a
+Nothing does it for writes that never reach Express — a one-off `scripts/ops/` script, a
 `mongosh` session, a GUI. Those change Mongo while Redis keeps serving the answer it computed
-beforehand, which is how a freshly-seeded database can still render as an empty product list.
+beforehand, which is how a database filled by hand can still render as an empty list.
 
 Two mitigations, because neither is sufficient alone:
 
@@ -222,9 +221,7 @@ declared TTLs everywhere. Production is never clamped, because there the API is 
 
 `clearCache()` never throws, but it does report whether it got through: it resolves
 `{ deleted, reachable }`, where `reachable: false` means caching is switched on and Redis could
-not be reached, so stale entries survived. Its two callers then differ on purpose — `scenario:apply`
-ignores the flag and keeps seeding (an unreachable Redis must not block a seed), while
-`db:cache:clear` exits `1`, since a recovery tool that announces `0 keys removed` and exits `0`
+not be reached, so stale entries survived. `db:cache:clear` exits `1` on that, since a recovery tool that announces `0 keys removed` and exits `0`
 having done nothing is indistinguishable from a genuinely empty cache.
 
 The complete answer is to have the database announce its own changes — MongoDB change streams,
@@ -243,7 +240,7 @@ That shared keyspace is what makes invalidation a solved problem rather than a c
 
 ### Queue workers
 
-`src/infrastructure/adapters/` (email, image digest) plus the module-owned consumers (webhook delivery, account export) are a different meaning of the word.
+`src/infrastructure/adapters/` (email, image digest) plus any module-owned consumers are a different meaning of the word.
 
 ### When invalidation cannot reach Redis
 
@@ -285,5 +282,4 @@ difference shows up as a `warn` on boot in the second case and silence in the fi
 - [Scaling & Graceful Shutdown](scaling.md) — where the workers sharing this cache come from
 - [Request Flow](request-flow.md)
 - [MongoDB & Mongoose](./mongodb-mongoose.md)
-- [Prometheus](../operate/prometheus.md)
 - [OpenTelemetry](../operate/opentelemetry.md) — Redis spans show every command
