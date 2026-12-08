@@ -208,6 +208,13 @@ create or update has committed, a failed image hand-off is logged and the saved 
 a 500 on a write that landed. Ending sessions is not such a step — it rides in the same save as the
 session epoch.
 
+## Conditional writes
+
+The role door (`POST /users/{id}/assign-role`, `/revoke-role`) is not among the versioned writes in the [conditional writes](../understand/write-methods-conditional.md) table: a POST is a
+state change with its own 409, not an overwrite, so two callers naming different roles both succeed
+and the last write wins. It still moves the row's `editRevision`, so an edit holding an older tag is
+refused.
+
 ## Actions
 
 `User.actions` (required, on every `/users` read and write, list rows included) is one boolean per
@@ -331,3 +338,65 @@ which `account` verifies against as well: no package to choose, keep patched or 
 - [Strategic DDD](../understand/strategic-ddd.md#_5-published-language-—-the-barrel) — why a wide barrel is a map edge, not a private detail
 - [Security](../understand/security.md) — password hashing and the token shapes
 - [Events & Logging](../understand/events-and-logging.md) — the domain-event bus
+
+## Demo accounts
+
+The demo profile's accounts, kept here because `users` owns the record. The shared [demo profile](../build/demo-profile.md) says how a scenario is built; who the seeded people are is this module's. How the database gets seeded locally is [run locally: the seeded database](../build/run-locally-seeding.md).
+
+### The named accounts
+
+Who they are, what they hold and the state they start in is `shared/scenarios/personas.yaml`, merged
+by `npm run regenerate` from `shared/scenarios/personas.root.yaml` and each module's `personas.yaml`; their
+ids live in `scenarios/accounts.ts` — outside `src/` entirely, like every other scenario file, even
+though `users` owns the record. Four of them are the owner and the ordinary customer, plus one per
+tenant role worth trying on its own.
+
+Their logins, roles and starting state (`admin`, `user`, `editor`, `moderator`) are entries of
+`accounts` in `shared/scenarios/personas.yaml`.
+
+Several scenario files need a piece of them: `users` seeds the accounts, and `notes` seeds rows that
+belong to a person. Reaching into `@modules/users` for that would buy a `src/`-crossing import
+for what is otherwise pure data. Repeating the ids in each of those files is worse in the other
+direction: a drift is a dangling reference nothing catches until a demo renders an empty page.
+
+Note what is deliberately **not** shared: the account records. A sibling gets the handle it needs to
+name a person without taking on the shape of a user.
+
+::: warning Two things not to change
+**The credentials must stay fixed.** A human reads them off a page and types them into a login form,
+and the paired frontend's e2e reads them from the scenario description. Everything else about the
+dataset can move; these are the part a person types. Each password is overridable —
+`NODE_SEED_ADMIN_PASSWORD` for the owner, `NODE_SEED_USER_PASSWORD`, `NODE_SEED_EDITOR_PASSWORD`,
+`NODE_SEED_MODERATOR_PASSWORD`, and one per persona and staff account (below).
+
+Every staff login also carries an authenticator app (a staff role grants nothing without one), all
+armed with the same `NODE_SEED_STAFF_TOTP_SECRET`. The login asks a code on top of the password; the
+scenario description publishes the secret beside each staff login as `totpSecret`, so a journey
+computes the code instead of keeping a copy.
+
+**The password is stored plaintext on purpose.** `userSchema`'s pre-save hook hashes it on the way
+in, so a hash written there would drift from that hook and lose its plaintext. It never reaches a
+response — `password` is `select: false` and the user transform omits it — which is why
+`scenarios/subjects.ts` and `@scenarios/accounts` state these credentials as literals rather than
+reading them back off a serialized user.
+:::
+
+### The persona accounts
+
+Five more customers, each in one state a journey starts from. They are written straight to the
+collection (`scenarios/users.ts`), because reaching the state through the API needs a mail or a
+code the seeder never reads. Each password is `NODE_SEED_<NAME>_PASSWORD`.
+
+Their logins, roles and starting state (`unverified`, `twoFactor`, `pendingEmail`, `banned`,
+`secondUser`) are entries of `accounts` in `shared/scenarios/personas.yaml`.
+
+The banned persona exists so `blank` carries one too.
+
+### The staff accounts
+
+Three more logins, each holding exactly one role. Two are tenant roles; the operator holds a
+platform role only, with no tenant membership, so it holds none of a tenant's keys. Each password is
+`NODE_SEED_<NAME>_PASSWORD`.
+
+Their logins, roles and starting state (`manager`, `support`, `operator`) are entries of
+`accounts` in `shared/scenarios/personas.yaml`.

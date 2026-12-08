@@ -62,6 +62,8 @@ vendor-hosted ones (`turnstile`) there is nothing to fetch, so it answers `404`
 body from the vendor all resolve to `refused`. The alternative — failing open when the vendor is
 down — would make an outage at Cloudflare into an open door here.
 
+A failed human check is not a 401: it answers 403 `ANTIBOT_VERIFICATION_FAILED`, so no client reads it as a logout. See [401 or 403](../understand/security-decisions.md#_401-or-403-and-why-the-guards-agree).
+
 ## Choosing a provider
 
 Three implementations ship in the registry: `none`, `turnstile` (vendor-hosted, documented as an

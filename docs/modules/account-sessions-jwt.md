@@ -88,7 +88,7 @@ flowchart LR
 newest first. `jwt.ts` signs with `ring[0]` and stamps a `kid` (`key-ring.ts#keyId`, a digest of
 the secret itself); verifying looks the token's `kid` up in the ring rather than assuming
 `ring[0]`, so a token signed moments before a rotation still verifies. Full rotation procedure:
-[Security](../understand/security.md#signing-key-rotation).
+[Security](../understand/security-auth.md#signing-key-rotation).
 
 ## What a token says, and who it is for {#token-claims}
 

@@ -93,7 +93,7 @@ See [JWT mode: tokens, keys and claims](./account-sessions-jwt.md#remember-me-un
 newest first. `jwt.ts` signs with `ring[0]` and stamps a `kid` (`key-ring.ts#keyId`, a digest of
 the secret itself); verifying looks the token's `kid` up in the ring rather than assuming
 `ring[0]`, so a token signed moments before a rotation still verifies. Full rotation procedure:
-[Security](../understand/security.md#signing-key-rotation).
+[Security](../understand/security-auth.md#signing-key-rotation).
 
 Full detail: [JWT mode: tokens, keys and claims](./account-sessions-jwt.md#the-signing-key-is-a-ring-not-a-single-secret).
 
@@ -296,3 +296,25 @@ for where they sit among everything else this repo depends on.
 - [Security](../understand/security.md) — hashing, headers, and rate limits
 - [Request Flow](../understand/request-flow.md) — where the guard sits
 - [Strategic DDD](../understand/strategic-ddd.md#_2-context-map-—-how-a-module-reaches-its-siblings) — what `shared-kernel` costs
+
+## Why the SSE endpoints authenticate by cookie
+
+`EventSource` — the only way a browser consumes SSE — **cannot set request headers**. That is a
+limitation of the browser API, not an oversight, so `isAuth`, which reads `Authorization: Bearer`,
+can never be satisfied by an SSE connection.
+
+What `EventSource` does send, given `withCredentials: true`, is cookies, and this app already
+issues an `HttpOnly` refresh cookie at login. So `requirePermissionViaCookie` takes the same
+action and subject every other guard takes and verifies that cookie exactly as `POST /account/refresh`
+does — signature **and** presence on the user document — so a revoked or
+logged-out token is rejected, not merely an expired one.
+
+A stream of the caller's own data (a per-user stream) asks no rule, only a signed-in
+account, so it mounts `requireSessionViaCookie`: the same cookie check, no rule. Its 30-second
+re-check, `stillSignedInViaCookie`, ends the stream on revocation or a ban just as the rule version
+does.
+
+::: danger Not a query-string token
+The obvious alternative is `?token=…`. URLs land in access logs, proxy logs, browser history and
+`Referer` headers, and a refresh token in any of those is a full account takeover.
+:::

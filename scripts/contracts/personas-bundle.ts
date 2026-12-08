@@ -7,7 +7,7 @@
  *        written as code from the same assembly, and `scenarios/personas-schema.ts` imports it.
  * `--check`: asserts both files are not stale.
  *
- * @see docs/build/demo-profile.md#the-named-accounts
+ * @see docs/modules/users.md#demo-accounts
  */
 
 import path from 'node:path';

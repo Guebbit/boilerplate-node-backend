@@ -9,7 +9,7 @@ ETag and If-Match: optimistic locking on versioned resources.
 
 ## Conditional writes: ETag and If-Match
 
-Two admins open the same product. Both save. Without a check, the second save silently overwrites
+Two admins open the same note. Both save. Without a check, the second save silently overwrites
 the first — the _lost update_. A versioned resource lets the client say "only if it is still the
 version I read" (RFC 9110 §13.1.1); the server refuses with **412** when it is not.
 
@@ -56,25 +56,21 @@ POST answer's body is "unidentified", and its tag ambiguous). The next edit then
 sequenceDiagram
     participant C as Client
     participant S as Server
-    C->>S: POST /users/{id}/assign-role
-    S-->>C: 200 + ETag "5.q81x…" + Content-Location /users/{id}
-    C->>S: PATCH /users/{id} + If-Match "5.q81x…"
+    C->>S: POST /notes/{id}/publish
+    S-->>C: 200 + ETag "5.q81x…" + Content-Location /notes/{id}
+    C->>S: PATCH /notes/{id} + If-Match "5.q81x…"
     S-->>C: 200 (not 412)
 ```
 
-- **Who:** creates (products, users, notes, orders, cart checkout, webhook subscriptions,
-  languages), restores (products, users, orders) and actions (user activation, role;
-  order cancel, override, process; note publish, archive, unarchive; subscription enable,
-  disable and secret rotation; language activate, deactivate; the caller's own email-change
-  request, which answers what `GET /account` does).
+- **Who:** the create of a note, and its actions (publish, archive, unarchive).
 - **How:** the controller calls `answerAsResource(response, row, uri)`: `setEtag` plus
   `Content-Location`, in the path convention `Location` uses. The body must be what a `GET` on that
-  URI returns right after (§8.7); users share `toUserContract`, products `presentForCaller`.
+  URI returns right after (§8.7).
 - **The hook marks, it does not guess.** `setEtag` marks the response; on any write that is not a
   PUT, `dropUnownedValidators` removes an `ETag` that nothing marked. That is Express's byte-hash,
   which no `If-Match` accepts. On a PUT it removes every validator, whoever set it.
 - **Replays:** an idempotent retry replays `ETag` and `Content-Location` and keeps the tag.
-- **Not tagged:** signup and login (nothing to edit yet), a search, a delete. A POST that answers a
+- **Not tagged:** a search, a delete. A POST that answers a
   row nobody can edit later answers no tag.
 - **Contract:** `x-versioned: [post]` on the create's or the action's own path item. The bundler adds
   `ETag` and `Content-Location` (both required) to its 2xx, and no `If-Match` or 412. The optional
@@ -90,11 +86,6 @@ sequenceDiagram
 | a language's dictionary entries | `GET /locales/{locale}/entries`, `GET /locales/{locale}/apps/{app}/entries` | the two imports, `PUT`, `PATCH /locales/{locale}/apps/{app}/entries` (the single-entry writes take none) |
 | translations of an entity       | `GET /locales/translations/{entityType}/{id}`                               | `PUT`, `PATCH /locales/translations/{entityType}/{id}`                                                   |
 
-The role door (`POST /users/{id}/assign-role`, `/revoke-role`) is not in that column: a POST is a
-state change with its own 409, not an overwrite, so two callers naming different roles both succeed
-and the last write wins. It still moves the row's `editRevision`, so an edit holding an older tag is
-refused.
-
 On a versioned `DELETE`, `If-Match` is optional: without it the delete runs, with it a mismatch deletes
 nothing and answers 412 (RFC 9110 §13.1.1). Our frontend sends none, so staff deleting from its screens
 are never refused for a stale version.
@@ -104,40 +95,10 @@ concurrency rule. A `PUT` or
 `DELETE` with `If-Match` on one of those is simply not declared; the reasons are in
 [`unversioned-writes`](api-standards.md#where-we-differ-and-why).
 
-A language is addressed by its tag, so its `If-Match` is keyed by the tag (case-insensitive: `pt-br`
-is `pt-BR`), while the counter lives on its row. Switching it on or off moves the edit counter and
-`updatedAt`, so an open name form is refused after a toggle; writing a dictionary entry moves
-neither.
-
-A language's entries are fenced on a second counter of the same row, its `revision` (what clients
-re-fetch on). One counter per language, not per app: both lists, the one app's and the all-apps one
-the export reads, answer it as the version of their `ETag`, so the tag of the export is the tag of
-the import. The cost is one retry: a write to app X refuses an open import into app Y once, and
-that is safe, where a per-app counter could not describe the all-apps list at all.
-
-- **The imports take it.** `PUT` and `PATCH /locales/{locale}/apps/{app}/entries` send the tag of a
-  list read as `If-Match`; a language whose `revision` moved since is a 412 and nothing is written.
-  An import that would change nothing is checked too (RFC 9110 §13.1.1 evaluates the condition
-  before the method). The `PATCH` answers the new tag.
-- **The single-entry writes do not take it**, as the edit of one string is not an overwrite of a
-  list. They move the same counter, and the row and the bump are one transaction, so an import
-  cannot land between the two and pass a fence that has not moved yet.
-- **An import's check and its bump are inside its own transaction** too: the fence is a read of
-  the language row, so a bump that lands afterwards conflicts with the import's own and re-runs
-  the whole attempt against the new counter.
-- **Using a page's tag on the import URL is a house convention** (`if-match-edit-version`): the
-  tag came from a GET with a query, the import has none. The client strips the query when it files
-  a tag, and sends the all-apps list's tag explicitly on an import.
-
-The translations of an entity are fenced on the OWNER's counter (the product's or the note's
-`editRevision`), not on one of their own: a translation save already moves it, and a product read
-shows the translations. So a translation save and a product edit refuse each other's stale tag, on
-purpose; a non-edit write (a stock move, a delivery's health stamp) refuses neither. The read
-answers 404 for an entity that does not exist.
-
-A webhook subscription's delivery bookkeeping (the failure streak, the auto-disable) writes with
-`timestamps: false`, so a delivery outcome never moves the edit counter and never refuses an open
-edit form.
+A translation of a note is fenced on the OWNER's counter (the note's `editRevision`), not on one of
+its own: a translation save already moves it, and a note read shows the translations. So a translation
+save and a note edit refuse each other's stale tag, on purpose. The read answers 404 for an entity that
+does not exist.
 
 ### The pattern: optimistic locking
 
@@ -190,23 +151,11 @@ Three rules keep it honest. Break any one and a lost update gets through:
   `timestamps` stamps `updatedAt` on every `save()` and query update that is an edit, and the
   plugin (`persistence/revision-plugin.ts`) adds the `$inc` beside that stamp — through `save()`,
   `updateOne`, `updateMany` and `findOneAndUpdate`, pipeline updates included. A write that is NOT
-  an editor's edit passes `timestamps: false` and so never touches either: the stock mirror, the
-  image digest, a session token, a password change, the reaper's warning, and another module's
-  report on an order (a refund or return word, the stamp that money landed, a shipment's
-  fulfillment summary, a guarantee extension). A status move stays an edit, a full shipment
-  included. An admin's form is never invalidated by a customer logging in.
+  an editor's edit passes `timestamps: false` and so never touches either: the image digest and any
+  other bookkeeping write. A status move stays an edit.
 - **Where the counter lives.** It is the schema's Mongoose version key (`editRevision`, replacing
-  `__v` on every versioned schema). It is not called `revision` because `locales` owns a wire
-  field of that name with another meaning. It is stripped from every response and carried beside
+  `__v` on every versioned schema). It is not called `revision`, a name a wire field may carry with another meaning. It is stripped from every response and carried beside
   the shaped object (`carryVersion`) so a presenter can reshape a row without losing its tag.
-- **An edit that changes nothing on the row still moves it, by stamping `updatedAt` by hand.**
-    - A product edited only through its `translations` writes rows outside the product document
-      (`TranslatableTarget.markEdited`, also for `PUT`/`PATCH /locales/translations/product/{id}`,
-      whichever locale it names).
-    - A user edited only through its `role` changes the membership, not the user document
-      (`markModified('updatedAt')`): two admins on one tag cannot both change the role.
-- **The orders anonymisation sweep is an edit.** It stamps `updatedAt`, so the counter moves and
-  an edit form opened before it cannot put the scrubbed email back.
 - **One private Mongoose touch.** `save()` has no public door for "increment, but add no version
   filter" (`Document#increment()` does both, which would turn every unconditional save into a
   failure when the row moved), so the plugin sets Mongoose's own `VERSION_INC` bit. A Mongoose
@@ -233,18 +182,18 @@ Three rules keep it honest. Break any one and a lost update gets through:
   `repository.deleteOne` meet it. A module's service never sees a header.
 - **The body is validated first.** A 422 for a body the schema refuses wins over a 412.
 - **The whole tag validates reads; the edit part validates writes.** A versioned item read
-  (`products`, `users`, `orders`, `notes`) answers `If-None-Match` with `304` when the whole tag
+  (`notes`) answers `If-None-Match` with `304` when the whole tag
   matches, on a Redis miss and a hit alike. The digest moves with price, language and the caller's `actions`, so a
   `304` is never stale; the edit part is the only thing a write checks.
 - **The cached reads are a separate case.** Two families answer `If-None-Match` with `304` on no
-  change, through Express's own ETag check: the `privateNoCache` reads (`orders`, `users`,
-  `tasks`, `payments`, `returns`, `stats`, `notes`: a private copy the browser revalidates) and every
-  `setCache` read (`locales`, `products` `/facets` and `/:id`: the shared copy, revalidated once
+  change, through Express's own ETag check: the `privateNoCache` reads (`notes`: a private copy the browser revalidates) and every
+  `setCache` read (the shared copy, revalidated once
   `max-age` runs out or at once under `browserRevalidate`). Each such `GET` carries
   `x-cache` in its fragment, and the bundler declares the answer (the shared `NotModified`: no
   body, an `ETag` header) on every operation that does, so no fragment repeats it.
   `tests/cross-cutting/cache-policy-declared.test.ts` walks the mounted routers and holds them
   equal to the `x-cache` operations, both ways.
+  The sitemap streams its XML and carries no `ETag`, so it is not one of them.
 - **`no-store` reads get no declared `304`**: a compliant cache never revalidates them. A client that
   sends `If-None-Match` anyway is still answered per RFC 9110 §13.1.2, undeclared.
 - **Browsers** may send `If-Match` and read `ETag` cross-origin: both are in the CORS allow and

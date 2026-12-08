@@ -173,6 +173,8 @@ To add a webhook: write the fragment, add the `publicEvents` entry, run `npm run
 
 Full detail: [Webhook delivery, switches and updates](./webhooks-delivery.md#the-delivery-path).
 
+The outbox gives the fan-out its idempotence. Delivery is at-least-once, so the relay may offer the same event twice; a unique `(subscriptionId, eventId)` index turns a redelivered fan-out into a no-op, and `webhooks/services/publish.ts` is the reference for the pattern: a unique index plus "duplicate key means already done". The fan-out attempts every target and then fails (`Promise.allSettled`, then a throw), so one bad subscription does not starve the rest and the relay retries, skipping rows already created. The module's own queue is the one process boundary the in-process event bus does not cross: see [the outbox](../understand/outbox.md).
+
 ## On, off, and auto-off {#on-off-and-auto-off}
 
 A subscription is stored with two timestamps and no `enabled` flag, so the states cannot disagree.

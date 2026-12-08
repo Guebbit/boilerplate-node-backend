@@ -81,7 +81,7 @@ flowchart LR
 
 Everything that sends an email calls `enqueueEmail()` from `src/infrastructure/adapters/mailer.ts`,
 from a module's service (not a controller). A mail to a customer about an order, payment, shipment
-or return is sent from an outbox-event listener — see [outbox.md](outbox.md#customer-mail):
+or return is sent from an outbox-event listener — see [outbox.md](outbox.md#mail-from-an-event):
 
 - **Queue enabled** → the email job is published to the `worker.email.send` queue (or `worker.email.urgent`, see [Urgent mail](#urgent-mail)). The `email.worker.ts` consumer picks it up and calls `sendTemplatedEmail()` in the background.
 - **Broker configured but down** → the job is held in the durable fallback queue and a worker sends it: see [When the broker is down](#when-the-broker-is-down).

@@ -47,6 +47,8 @@ flowchart LR
 
 <!-- module-graph:account:end -->
 
+Account mail goes out inline: the reset, verification and deletion links answer a request the user is waiting on, so the request sends them itself instead of waiting for an outbox listener (see [the outbox](../understand/outbox.md#using-it)).
+
 ## The story
 
 This module answers the kernel's one question: **who is making this request?** It registers an
@@ -135,6 +137,10 @@ that never accepted. An account that already has a record ignores the field.
 The OAuth callback checks `twoFactorEnabledAt` like the password login does and issues the same
 challenge — see [OAuth](./account-oauth.md#two-consequences-worth-naming).
 :::
+
+### A deleted account and a bad token answer the same
+
+The auth resolver gives a token whose user no longer exists `undefined`, not a rejection, so a deleted account gets the same 401 as a bad token and the answer never tells a caller whether an account exists. See [401 or 403](../understand/security-decisions.md#_401-or-403-and-why-the-guards-agree).
 
 ## Proving an address {#proving-an-address}
 

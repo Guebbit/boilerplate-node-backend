@@ -169,6 +169,19 @@ flowchart TD
 | Polylang Pro | Deactivated languages visible to logged-in editors                        |
 | Contentful   | A separate Preview API, with the delivery fallback rules                  |
 
+## Conditional writes
+
+A language is addressed by its tag, so its `If-Match` is keyed by the tag (case-insensitive: `pt-br`
+is `pt-BR`), while the counter lives on its row. Switching it on or off moves the edit counter and
+`updatedAt`, so an open name form is refused after a toggle; writing a dictionary entry moves
+neither.
+
+A language's entries are fenced on a second counter of the same row, its `revision` (what clients
+re-fetch on). One counter per language, not per app: both lists, the one app's and the all-apps one
+the export reads, answer it as the version of their `ETag`, so the tag of the export is the tag of
+the import. The cost is one retry: a write to app X refuses an open import into app Y once, and
+that is safe, where a per-app counter could not describe the all-apps list at all.
+
 ## What is cached, and what clears it
 
 The five public reads are kept in Redis for an hour and are [language-neutral](../understand/redis-cache-keys.md#language-neutral-routes):

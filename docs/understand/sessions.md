@@ -158,7 +158,7 @@ The idle answer is not kept for private pages. A public page (a product, a searc
 bearer with the same `401 SESSION_IDLE` instead of serving the person as a guest, so the client
 learns why the session ended and an editor who only browses is not silently logged out by the
 clock. The same holds for an expired or revoked bearer (`401 invalid_token`); see
-[A bad bearer on a public page](security.md#a-bad-bearer-on-a-public-page).
+[A bad bearer on a public page](security-auth.md#a-bad-bearer-on-a-public-page).
 
 ## The staff lifetime cap
 

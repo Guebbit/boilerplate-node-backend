@@ -229,7 +229,7 @@ Two named scenarios, registered in `scenarios/index.ts`:
   (`scenarios/module-fixtures.ts`). See [Demo profile](../build/demo-profile.md#how-a-scenario-is-built).
 - **`blank`** — the roles, the named accounts and the locales only.
 
-The accounts each scenario creates are listed in [Demo profile](../build/demo-profile.md#the-named-accounts).
+The accounts each scenario creates are listed in [Demo profile](../modules/users.md#demo-accounts).
 
 Fixed `ObjectId` values are used so the data is repeatable and predictable across resets — and so
 each record can date itself, since an ObjectId's leading bytes are a timestamp.

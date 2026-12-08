@@ -15,7 +15,7 @@ import { appAnswering, statusOf, withReloadedRateLimits } from '@tests/rate-limi
  * one. Built against trivial handlers, like `submissionLimiter`'s own tests — the property under
  * test belongs to the limiter, not to `postSignup`/`postResetRequest`.
  *
- * @see docs/understand/security.md#identity-and-block-keyed-budgets-—-signup-password-reset-the-contact-form
+ * @see docs/understand/security-auth.md#identity-and-block-keyed-budgets-—-signup-password-reset-the-contact-form
  */
 
 /**

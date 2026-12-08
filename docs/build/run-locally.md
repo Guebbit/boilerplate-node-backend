@@ -5,7 +5,7 @@ audience: [developer]
 
 # Getting Started
 
-From a fresh clone to a browsable API with demo data. Five minutes, three commands, no manual
+From a fresh clone to a browsable API. Five minutes, three commands, no manual
 editing.
 
 ## Before you start
@@ -55,8 +55,8 @@ On Podman, also set `CONTAINER_LOGS_PATH` and `CONTAINER_LOG_DRIVER` in `.env`
 running. Nothing to set on Docker.
 
 That is the whole setup. The `app` container runs `npm run db:bootstrap` before starting the
-server, so the database is indexed and seeded on first boot — you get demo users and
-notes rather than empty lists, without asking for them. Which mongod that lands in, and what
+server, so the database is indexed on first boot. What it holds beyond that is the tier's
+[demo profile](./demo-profile.md). Which mongod that lands in, and what
 happens on the second boot, is [Which database am I looking at?](#which-database-am-i-looking-at)
 below.
 
@@ -65,7 +65,6 @@ below.
 ```bash
 curl http://localhost:3000/                          # health probe — also returns trace headers
 curl http://localhost:3000/config                    # the public configuration
-curl http://localhost:3000/observability/metrics      # Prometheus exposition
 ```
 
 | What                | Where                    | Notes                                                      |
@@ -107,8 +106,8 @@ Ask for a collection and one lands at the repo root:
 npm run contracts:bundle -- bruno
 ```
 
-`contract.generated.bruno.yml` carries one request per operation the contract declares, pre-filled with **values the seeded database actually holds**.
-Import it into Bruno and start clicking; `POST /account/login` already carries credentials that work.
+`contract.generated.bruno.yml` carries one request per operation the contract declares, pre-filled with the example values the contract declares.
+Import it into Bruno and start clicking.
 
 It is generated rather than hand-written, which is why it cannot rot, and `.gitignore`d rather
 than committed, because its only reader is whoever just asked for one. `@guebbit/openapi-runnable-collections` can also emit Insomnia, Postman and Mockoon collections: add the tool's name to `COLLECTION_TOOLS` in `scripts/contracts/client-collections-bundle.ts` (and a bundle in `bundle-registry.ts`) to get one. See
@@ -116,23 +115,22 @@ than committed, because its only reader is whoever just asked for one. `@guebbit
 
 ## Which database am I looking at?
 
-This repo ships **one** dataset — the `furnished` scenario. What changes between the commands below is
-not the data, it is which mongod receives it and who put it there.
+This repo ships **no dataset file**: what a fresh database holds is what the tier's
+[demo profile](./demo-profile.md) restores, and nothing else. What changes between the commands below is which mongod
+you reach and who prepared it (indexes, the media bucket).
 
 ```mermaid
 flowchart LR
-    Demo["npm run demo"] --> Throwaway[("throwaway mongod\nin a temp dir")]
     Compose["npm run compose:restart\n(app container)"] --> Volume[("boilerplate_mongodb_volume\ndatabase container")]
     HostDev["npm run host -- dev"] --> Volume
 
-    Throwaway -.->|"process exits"| Gone(["gone"])
-    Volume -.->|"compose down -v"| Gone
+    Volume -.->|"compose down -v"| Gone(["gone"])
 
     classDef cmd fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef store fill:#dcfce7,stroke:#16a34a,color:#111827;
     classDef gone fill:#fee2e2,stroke:#dc2626,color:#111827;
-    class Demo,Compose,HostDev cmd;
-    class Throwaway,Volume store;
+    class Compose,HostDev cmd;
+    class Volume store;
     class Gone gone;
 ```
 
@@ -142,21 +140,20 @@ flowchart LR
 | `npm run compose:restart` | the `database` container's `boilerplate_mongodb_volume` | the **`app` container**, running `db:bootstrap` before its server | Yes — until `compose down -v` |
 | `npm run host -- dev`     | that same volume, over the published port               | **nobody** — this path seeds nothing                              | Yes                           |
 
-### "I destroyed the volumes, and the data was back"
+### "I destroyed the volumes, and the indexes were back"
 
-`npm run host -- dev` did not put it there. `compose up` starts two things that matter here — the
+`npm run host -- dev` did not put them there. `compose up` starts two things that matter here — the
 `database` container and the `app` container — and `app`'s startup command is
-`docker/ensure-deps.sh && npm run db:bootstrap && npm run dev:docker`. The container seeded the fresh volume before it began
+`docker/ensure-deps.sh && npm run db:bootstrap && npm run dev:docker`. The container indexed the fresh volume before it began
 serving.
 
-Your host process then connects to that same mongod and finds the furnished demo. Two app processes,
-one database.
+Your host process then connects to that same mongod. Two app processes, one database.
 
 ```bash
 podman compose logs app | head -40    # the bootstrap output, before the server starts listening
 ```
 
-To make the host process the only API running, start the data services alone and seed them
+To make the host process the only API running, start the data services alone and prepare them
 yourself:
 
 ```bash
@@ -164,26 +161,20 @@ podman compose up database cache queue
 npm run host -- db:bootstrap
 ```
 
-### The seeding is not repeated, and not automatic in production
+### Development and production run different scripts
 
-`db:sync` is idempotent. The seeder is not — it builds its history by driving the real endpoints —
-so it **skips a database that already holds anything** and exits 0. That is what keeps the second
-`compose up` from giving the demo a second history. `npm run scenario:apply:reset` empties and
-rebuilds on purpose.
+`db:sync` is idempotent, so the second `compose up` changes nothing.
 
-A deployment never runs any of it: `docker/deploy.sh <client>` starts the stack and its one-shot
-`setup` runs `db:sync` and then `access:bootstrap` (the same scripts as `npm run deploy:setup`, started with `node --import tsx` because the image has no npm), which upserts the shop row and
-nothing else, and `scenario:apply` refuses outright unless `NODE_ENV` is `development` or `test`.
-See [Deploy and rollback](../operate/deploy-and-rollback.md).
+A deployment runs `docker/deploy.sh <client>`, which starts the stack and its one-shot `setup`:
+`db:sync` and then `db:sync-media` (the same scripts as `npm run deploy:setup`, started with
+`node --import tsx` because the image has no npm). They reconcile indexes and the media bucket and
+nothing else. See [Deploy and rollback](../operate/deploy-and-rollback.md).
 
-| Local                                           | Production                                      |
-| ----------------------------------------------- | ----------------------------------------------- |
-| `db:bootstrap` — indexes **plus** the demo data | `deploy:setup` — indexes plus an empty site row |
-| Demo accounts with published passwords          | No seeded accounts at all                       |
-| Wiped and rebuilt freely                        | Real rows; `scenario:apply` is refused          |
-
-What the dataset actually contains, and how the rows inside it are produced rather than written,
-is [The demo profile](./demo-profile.md#how-a-scenario-is-built).
+| Local                                                    | Production                                     |
+| -------------------------------------------------------- | ---------------------------------------------- |
+| `db:bootstrap` — indexes (pruned), then the media bucket | `deploy:setup` — indexes plus the media bucket |
+| Sign-in: whatever the installed modules offer            | The same                                       |
+| Wiped and rebuilt freely                                 | Real rows                                      |
 
 ## Running on the host instead
 
@@ -195,19 +186,18 @@ the stack (or at least Mongo and Redis) first:
 ```bash
 npm run host -- dev              # the API on the host, against the containerised database
 npm run host -- db:bootstrap     # any script works the same way
-npm run host -- scenario:apply:reset
 npm run host -- tool -- db:cache:clear
 ```
 
 `.env-example` ships `NODE_RABBITMQ_URL` commented out, so a host-run API has no broker configured
 and does its jobs inline. To use the containerised broker, set it to `amqp://guest:guest@127.0.0.1:5672`
 and run `npm run host -- dev:worker` as well: the API only publishes, and the worker (its own port,
-`NODE_WORKER_PORT`, 3010) is what takes the jobs. Image digests and data exports go to the heavy role:
+`NODE_WORKER_PORT`, 3010) is what takes the jobs. Image digests go to the heavy role:
 run `npm run host -- dev:worker:heavy` too (port 3011). `host` does not redirect the queue host.
 
 Only the **hostname** moves. The database name, ports and everything else still come from your
 `.env`, so there is no second env file to keep in sync — see
-[Package Scripts](../reference/package-scripts.md#database-seed-scripts) for the mechanics.
+[Package Scripts](../reference/package-scripts.md) for the mechanics.
 
 The target is the literal `127.0.0.1`, not the name `localhost`, and that is not a style choice.
 On a dual-stack machine `localhost` resolves to both `::1` and `127.0.0.1`, in an order the

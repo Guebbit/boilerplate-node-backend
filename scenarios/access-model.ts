@@ -4,7 +4,7 @@
  * Apart from `accounts.ts` because this half drives the `access` module and that file is only ids
  * and logins, which a build with no module (the generated client collections) still reads.
  *
- * @see docs/build/demo-profile.md#the-named-accounts
+ * @see docs/modules/users.md#demo-accounts
  */
 
 import { accessService } from '@modules/access';

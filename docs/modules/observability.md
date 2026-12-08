@@ -241,3 +241,24 @@ Use this for live widgets in a custom UI. For historical charts, query your back
 - [Observability Reference](../operate/observability-reference.md) — every metric and its meaning
 - [Observability Endpoints](../reference/observability.md) — the contract for these routes
 - [AsyncAPI Workflow](../build/asyncapi-workflow.md) — the SSE stream's contract
+
+## Why the metrics endpoint has its own credential
+
+`/observability/metrics` cannot use the bearer token the other observability routes check
+`read:ObservabilitySnapshot` on: it is scraped by Prometheus, which has no way to log in, refresh
+a token or hold a session. What Prometheus does
+support is a static bearer credential in its `scrape_configs`, so that is the credential here.
+
+Left open, the endpoint is free reconnaissance: request volumes, error rates, latency percentiles,
+in-flight counts, login success/failure counters, process uptime and heap. None of it is user data;
+all of it is a map of how the service behaves and when it is weakest.
+
+::: warning Deny by default
+An unauthenticated metrics endpoint is not a state to arrive at by forgetting a variable, so an
+unset `NODE_METRICS_TOKEN` denies rather than opens. The shipped `.env-example` and compose config
+both set it, so the stack works out of the box — change it, like any other secret, before it faces
+anything.
+:::
+
+The comparison is `timingSafeEqual`, not `===`: a byte-by-byte comparison that returns early leaks
+the token's prefix to anyone willing to measure, and the whole token to anyone patient.

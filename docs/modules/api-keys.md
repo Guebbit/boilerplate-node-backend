@@ -187,6 +187,8 @@ Every ingredient it is built from — `kernel/authentication.ts`'s `CredentialRe
 miss for one instead of throwing, exactly like a build with no `account` has no JWTs to verify.
 :::
 
+A key follows the 401/403 rule from a third direction: it IS a credential, so a route it holds no permission for is 403 like any other refusal. A route that asks a platform-scope rule refuses it outright rather than merely never granting it, since a tenant-scoped credential can never reach one by construction. A bad `sk_` key answers `error="invalid_token"`, and a step-up `error="insufficient_user_authentication"`. See [401 or 403](../understand/security-decisions.md#_401-or-403-and-why-the-guards-agree).
+
 ## Managing it
 
 **Revoking is not protected.** Any holder of `delete:ApiKey` revokes any key in the tenant, a

@@ -107,7 +107,7 @@ Three things in the flow above are decisions rather than mechanics:
   resend button. The caller is signed in, so the answer can be honest. A password-reset request is
   paced the same way but SILENTLY: inside the minute it answers the same `204` and sends nothing,
   because a `429` would tell a stranger which addresses have an account. Both also spend the
-  recipient's mailbox budget ([security](../understand/security.md#mail-to-one-mailbox-—-the-victim-s-budget)),
+  recipient's mailbox budget ([security](../understand/security-auth.md#mail-to-one-mailbox-—-the-victim-s-budget)),
   which a refused request does not.
 - **A display name is printed only to a mailbox that has proven itself.** `username` is free text
   (up to 50 characters, no charset rule: one would refuse real names). A mail to an address nobody
