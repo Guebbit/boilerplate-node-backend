@@ -375,6 +375,10 @@ None. Passwords are hashed with argon2id from `node:crypto` (`infrastructure/sec
 which `account` verifies against as well: no package to choose, keep patched or list on the
 [Package Dependencies](../reference/package-dependencies.md) page.
 
+## Its request model
+
+`model.ts` `.extend()`s the generated bodies. `.extend()` replaces a field outright, so the model restates each bound; the request-contract walk ([Contract request data](../build/contract-request-data.md)) is what notices a bound that was dropped. Its spec-world seeder gives `/users/{id}` a real row, so fuzzed paths reach the handler.
+
 ## Read next
 
 - [Sibling doors and erasure](./users-siblings-and-erasure.md) — a deeper page of this module

@@ -72,7 +72,7 @@ These are weighted rather than uniform. Uniform random strings essentially never
 The same generator fills **query parameters** from each operation's `in: query` declarations —
 required ones always, optional ones sometimes, an array as a repeated key. **Path parameters**
 name real rows where the path says which kind: each installed module seeds its own rows (today
-users and notes) before each operation, so `/notes/{id}/publish` reaches the publish rather than stopping at a 404.
+notes) before each operation, so `/notes/{id}/publish` reaches the publish rather than stopping at a 404.
 A path whose resource is not seeded still gets a well-formed id nothing holds.
 
 ### `allOf` is folded, not flattened
@@ -83,7 +83,7 @@ siblings into one node: keywords merge, `properties` union, `required` unions, t
 siblings win. A nullable `$ref` is `oneOf: [{ $ref }, { type: 'null' }]` (OpenAPI 3.1), which
 `resolveSchema()` folds into the referenced node with `'null'` added to its `type`. An earlier
 version rebuilt every `allOf` as an empty object, so a nullable string like `locale` was drawn as `{}` and the operation was refused at the edge on every
-run, 11 of them (among them the `PUT`/`PATCH` of `/account` and `/users/{id}`). Green, and testing
+run, 11 of them. Green, and testing
 the validator. `tests/unit/support/spec-walk.test.ts` pins the fold.
 
 ## The merge-patch body
@@ -93,17 +93,17 @@ caller). Same field schemas, different content type and a different reading of `
 it is its own route through the body parser. A test asserts the set is non-empty and all `PATCH`,
 the same guard the multipart set has.
 
-## Three callers
+## The callers
 
-Each operation is fuzzed three times over:
+Each operation is fuzzed once per kind of caller the build has:
 
-| Caller           | What it proves                                                               |
-| ---------------- | ---------------------------------------------------------------------------- |
-| an admin         | the deepest code paths never 5xx and always answer on-contract               |
-| a plain customer | the surface refused to a customer is refused on-contract, never with a crash |
-| no credentials   | every operation the spec marks as secured answers exactly 401, never a 5xx   |
+| Caller               | What it proves                                                                   |
+| -------------------- | -------------------------------------------------------------------------------- |
+| the most-privileged  | the deepest code paths never 5xx and always answer on-contract                   |
+| a plain role, if any | the surface refused to a plain caller is refused on-contract, never with a crash |
+| no credentials       | every operation the spec marks as secured answers exactly 401, never a 5xx       |
 
-The two refused callers run a quarter of the requests: a refusal rarely depends on the body.
+A plain role needs a second kind of identity: a build with only one has nobody to be it, so that row is absent there. The refused callers run a quarter of the requests: a refusal rarely depends on the body.
 
 ## The two assertions
 
@@ -147,9 +147,9 @@ One table, two readers: `tests/support/contract-data.ts` reads it too, so a tric
 
 ## What it does not cover
 
-`multipart/form-data` operations are skipped. Their bodies are files, and `fast-check` has nothing useful to say about a PNG; the upload path is covered by `tests/integration/upload-security.test.ts`, which drives real magic-byte checks. A test asserts that the skipped set stays small, so "skipped" cannot quietly become "skipped everything".
+`multipart/form-data` operations are skipped. Their bodies are files, and `fast-check` has nothing useful to say about a PNG; the upload path is covered by its own integration test, which drives real magic-byte checks. A test asserts that the skipped set stays small, so "skipped" cannot quietly become "skipped everything".
 
-It also drives **one request at a time**. `create order → pay → cancel → pay again` is a real class of bug — a status check that only runs on the happy path, a reservation released twice — and nothing above can see it, because nothing above remembers the response of one request while building the next.
+It also drives **one request at a time**. `create note → publish → archive → publish again` is a real class of bug — a status check that only runs on the happy path, a transition applied twice — and nothing above can see it, because nothing above remembers the response of one request while building the next.
 
 ## Negative mode
 
@@ -183,7 +183,7 @@ covered with no list to update. The sibling sweep for wrong methods is
 Neither is fuzzed. Each is covered by a test that builds the state it needs:
 
 - **Sequences:** the lifecycle tests in each module's `tests/contract/` and `tests/integration/`, which walk a note through draft, publish and archive over real HTTP.
-- **Cross-user access:** `tests/contract/ownership-contract.test.ts`. Customer B sends every id customer A owns, in the path, the body or a list filter, and must get the same answer as for an id that does not exist. The list of such ids is derived from the routes and the contract, so a route added tomorrow is caught.
+- **Cross-user access:** the ownership sweep, which runs only in a build with a second kind of caller. One caller sends every id another owns, in the path, the body or a list filter, and must get the same answer as for an id that does not exist. The list of such ids is derived from the routes and the contract, so a route added tomorrow is caught.
 
 ## Where the per-request fuzzer runs
 

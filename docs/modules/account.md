@@ -556,6 +556,13 @@ The same page says how the session credential is declared: `[{cookieAuth: []}]` 
 
 See [OpenAPI Workflow](../build/openapi-workflow.md).
 
+## What the request-contract walk needs from it
+
+The walk ([Contract request data](../build/contract-request-data.md)) cannot reach a 2xx on `signup`, `changePassword` or `confirmPasswordReset` with generated bodies alone:
+
+- `SignupBody.passwordConfirm` has its own `.min(8)` and no `.refine()` tying it to `password`; the "must match" rule lives in application code. `FIELD_OVERRIDES` relinks `passwordConfirm = payload.password` for those three operations, except in the one case where the confirmation is the field under test.
+- A legal body can still meet a wrong password; those operations are named in `NEEDS_STATE_OR_SIGNATURE`.
+
 ## Read next
 
 - [Proving an address, deletion and data export](./account-proof-and-export.md) — a deeper page of this module

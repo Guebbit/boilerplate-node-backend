@@ -428,6 +428,10 @@ The files are **defaults**: someone who never opens a code editor can override a
 
 Entity translations (`PUT`/`PATCH /locales/translations/{entityType}/{id}`) and the locale entries bulk import (`PUT`/`PATCH /locales/{locale}/apps/{app}/entries`) are hand-written. Their bodies differ by verb where it matters: a `PATCH` locale entry merges field by field (a `null` clears one), a `PUT` states each locale whole. `PUT /locales/{locale}/apps/{app}/entries/{entryId}` has no `PATCH`. See [PUT replaces, PATCH merges](../understand/request-flow-strategies.md#put-replaces-patch-merges).
 
+## What the request-contract walk found
+
+`PUT` and `PATCH /locales/{locale}` answered an undeclared 409 until the walk, which judges every response against the contract, caught it. The fuzz suite's nullable-`locale` fold also hit `PUT`/`PATCH` of `/account` and `/users/{id}` ([Fuzz testing](../build/fuzz-testing.md)).
+
 ## Read next
 
 - [Internationalisation](../understand/i18n.md) — the mechanism both tiers, and the translations collection, run on

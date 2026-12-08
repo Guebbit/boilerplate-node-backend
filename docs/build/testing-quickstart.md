@@ -52,7 +52,7 @@ must not run concurrently.
 
 ```bash
 npx jest --runInBand -- src/modules/notes      # every suite the module owns
-npx jest --runInBand -- src/modules/account/tests/unit
+npx jest --runInBand -- src/modules/notes/tests/unit
 ```
 
 **Watch mode** — jest's own flag, no script needed:
@@ -79,12 +79,11 @@ look like real bugs.
 [test-report] 1754 tests in 124 suites — 1754 passed, 0 failed (100.1s of suite time)
 
   module           suites  tests  failed     time
-  account              13    147       0    20.9s
   notes                 7     72       0     2.7s
   (cross-cutting)      20    177       0     4.1s
 
   slowest suites
-     10.4s  src/modules/account/tests/unit/jwt-strategy.test.ts
+     10.4s  src/modules/notes/tests/unit/domain.test.ts
 
   failures
   ✖ [notes] noteService.publish stamps publishedAt
