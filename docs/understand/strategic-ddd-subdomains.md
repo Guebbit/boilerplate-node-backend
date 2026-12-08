@@ -73,8 +73,8 @@ The two axes are independent: `admin-key` is `generic` (§4) AND `tier:empty` (t
 Unlike `subdomain`, this line is enforced for **imports** only: `tsc` checks them, and
 `.dependency-cruiser.cjs`'s `core-cannot-reach-shop` rule, keyed on the `tier:` tags, fails closed on a
 `core` module importing a `shop` one, the same way `module-coupling-<name>` fails closed on an
-undeclared sibling import. Shop words in a core module are kept out by review and the DDD audit, not
-by a tool. `notes` is `core` too: a real
+undeclared sibling import. Shop words in a core module are kept out by review and the DDD audit's
+tier-words class (D9), not by a tool. `notes` is `core` too: a real
 feature, and the module to copy ([the module template](./modules.md#the-module-template)). Its one
 rule is its draft, published, archived lifecycle. The core tiers carry no `shop` tier; `notes` stays in every tier until you
 delete it, so a deployment copies it first and then removes it.

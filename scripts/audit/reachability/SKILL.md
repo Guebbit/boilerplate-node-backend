@@ -114,7 +114,7 @@ For each module in scope:
 - A door is wherever a check runs that the step then trusts as a **parameter**: a verified
   signature, a redeemed token's claim, a checked state. That can be a service, a controller or a
   middleware. The tell: a step whose parameter docs say "already verified" or "already checked"
-  (e.g. `applyWebhookDelivery`, `settlement.ts`). Not a door: anything that judges the **caller or
+  (e.g. on a tier that has a payment module, `applyWebhookDelivery` and `settlement.ts`). Not a door: anything that judges the **caller or
   the request** (`isAuth`, `requirePermission` including its step-up tier, antibot, rate limits):
   that is the house layer.
 - That function is a finding when it is not tagged `@internal`, unless it is a friend step: a step

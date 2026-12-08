@@ -33,8 +33,8 @@ rules:
               - each module's `frontend-links.yaml` `staticPages` (assembled into `shared/rules/frontend-links.yaml`), and the sitemap where the `sitemap` module is
               - .env-example `NODE_LEGAL_*`
           frontend:
-              - routes `terms` (src/modules/account/routes.ts), `privacy` (cookie section `#cookies`, `BrowserStorageTable`) and `legal` (src/modules/site/routes.ts)
-              - src/modules/account/views/TermsPage.vue, src/modules/site/views/PrivacyPage.vue, LegalPage.vue
+              - routes `terms` (src/modules/account/routes.ts), `privacy` (cookie section `#cookies`, `BrowserStorageTable`) and `legal` (src/modules/site/routes.ts) # on a tier that has the account module
+              - src/modules/account/views/TermsPage.vue, src/modules/site/views/PrivacyPage.vue, LegalPage.vue # on a tier that has the account module
               - footer links in src/app/layouts/LayoutDefault.vue
       references:
           - GDPR Art. 12-14 (transparent information)
@@ -73,10 +73,10 @@ rules:
           -> setup link). Demo and test data (scenarios, factories) are out of scope.
       evidence:
           backend:
-              - src/modules/account/services/signup.ts, oauth.ts, password-reset.ts (where the record is stamped)
-              - src/modules/account/consent-record.ts, src/modules/users/model.ts (`termsAcceptedAt` / `termsVersion`)
-              - src/modules/account/openapi.yaml (`SignupRequest`, `PasswordResetConfirmRequest`; the root bundle `openapi.yaml` is generated)
-              - src/modules/account/emails.ts (`setupRequestEmail`, links the privacy notice)
+              - src/modules/account/services/signup.ts, oauth.ts, password-reset.ts (where the record is stamped) # on a tier that has the account module
+              - src/modules/account/consent-record.ts, src/modules/users/model.ts (`termsAcceptedAt` / `termsVersion`) # on a tier that has the account module, and on a tier that has the users module
+              - src/modules/account/openapi.yaml (`SignupRequest`, `PasswordResetConfirmRequest`; the root bundle `openapi.yaml` is generated) # on a tier that has the account module
+              - src/modules/account/emails.ts (`setupRequestEmail`, links the privacy notice) # on a tier that has the account module
           frontend:
               - Signup.vue and the `account-setup` view (PasswordResetConfirm.vue in setup mode); the shared Terms checkbox (default value must be false)
               - routed pages for /terms and /privacy
@@ -132,7 +132,7 @@ rules:
           Always applicable — this is a baseline, not context-dependent.
       evidence:
           backend:
-              - src/modules/users/model.ts (password hashing call site)
+              - src/modules/users/model.ts (password hashing call site) # on a tier that has the users module
               - docs/understand/security.md (single-use token entropy + sha256-digest-at-rest section)
               - src/infrastructure/adapters/logger.ts + NODE_LOG_PERSONAL_FIELDS
           frontend: []
@@ -431,8 +431,8 @@ rules:
           backend: []
           frontend:
               - src/app/components/AppAnalyticsConsentBanner.vue (the two choices, their weight and order)
-              - src/modules/account/components/TermsAcceptanceCheckbox.vue and src/modules/account/views/Signup.vue (the terms box starts unticked)
-              - src/modules/account/views/Profile.vue (the consent controls, and how a choice is withdrawn: one that only takes effect on save is slower than the one click that gave it)
+              - src/modules/account/components/TermsAcceptanceCheckbox.vue and src/modules/account/views/Signup.vue (the terms box starts unticked) # on a tier that has the account module
+              - src/modules/account/views/Profile.vue (the consent controls, and how a choice is withdrawn: one that only takes effect on save is slower than the one click that gave it) # on a tier that has the account module
       references:
           - EDPB Guidelines 03/2022 on deceptive design patterns in social media platform interfaces, Version 2.0, adopted 2023-02-14: the patterns Deceptive Snugness, Emotional Steering and Hidden in plain sight, and consent under GDPR Art. 4(11) and 7 (read at https://www.edpb.europa.eu/system/files/documents/2023-02/edpb_03-2022_guidelines_on_deceptive_design_patterns_in_social_media_platform_interfaces_v2_en_0.pdf; the executive summary and category list were read, the per-pattern text was not)
           - Regulation (EU) 2022/2065 (DSA) Art. 25(1) and 25(3)(a): no design that deceives or manipulates, and no more prominence for one choice (verified, https://eur-lex.europa.eu/eli/reg/2022/2065/oj)
@@ -462,7 +462,7 @@ suggested_rules:
           version field; judge its changes on the notice alone.
       evidence:
           backend:
-              - src/modules/users/model.ts (termsVersion)
+              - src/modules/users/model.ts (termsVersion) # on a tier that has the users module
               - src/app/config-routes.ts (termsVersion)
           frontend:
               - a notice surface (mail or inbox)

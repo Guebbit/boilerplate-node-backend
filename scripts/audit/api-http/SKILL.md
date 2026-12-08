@@ -87,7 +87,7 @@ Output goes to `tmp/reports/audit-<run>/api-http/<SCOPE>…`. `<run>` and `<SCOP
         - `tests/cross-cutting/api-standards.test.ts`, `tests/contract/route-spec-parity.test.ts`
         - `tests/cross-cutting/rate-limit-budgets.test.ts`,
           `tests/cross-cutting/rate-limit-keys-conformance.test.ts`
-        - `tests/integration/conditional-writes.test.ts` (412 on a stale `If-Match`; a write without
+        - `tests/integration/conditional-writes-core.test.ts` (412 on a stale `If-Match`; a write without
           one runs, so no 428 is ever answered)
         - `x-app-level-responses` (`shared/contracts/openapi.root.yaml`), merged by
           `scripts/contracts/openapi-bundle.ts` and tested in
@@ -96,7 +96,7 @@ Output goes to `tmp/reports/audit-<run>/api-http/<SCOPE>…`. `<run>` and `<SCOP
         - A 429 and the idempotency ledger: `tests/cross-cutting/limiters-before-the-idempotency-key.test.ts`
     - Part B:
         - a bundler step (`scripts/contracts/openapi-bundle.ts`) adds `ETag`, `If-Match`, 412 and 304;
-          `tests/integration/conditional-writes.test.ts`
+          `tests/integration/conditional-writes-core.test.ts`
         - `tests/cross-cutting/cache-policy-declared.test.ts`: each module's `x-cache` GETs (except
           `no-store`, declared only) equal the routes that mount `setCache`/`privateNoCache`, value
           for value (`privateNoCache`, `revalidate` or `max-age: N`), and every value is a known
@@ -151,8 +151,9 @@ Output goes to `tmp/reports/audit-<run>/api-http/<SCOPE>…`. `<run>` and `<SCOP
           `buildRateLimiter` budget writes (named items, `q`/`w`/`r`/`t`, no `pk`, no `X-RateLimit-*`,
           stacked budgets all shown, a skipped limiter adds nothing, its own 429 names it with
           `r=0`). It does not see budgets charged by hand (`chargeBudget`), cooldowns or the 2FA lock
-        - `src/modules/account/tests/integration/mail-recipient-budget.test.ts`: `mail-recipient`'s
-          doors, the route ones (signup, reset) and the service ones (the resends, the email change)
+        - On a tier that has the `account` module, `src/modules/account/tests/integration/mail-recipient-budget.test.ts`:
+          `mail-recipient`'s doors, the route ones (signup, reset) and the service ones (the resends,
+          the email change)
         - `tests/cross-cutting/rate-limit-budgets.test.ts`: the budget set (unique names, env vars and
           namespaces, one declaration each)
         - `scripts/contracts/response-headers.ts` (declares both RateLimit fields on every response)
@@ -178,7 +179,7 @@ Output goes to `tmp/reports/audit-<run>/api-http/<SCOPE>…`. `<run>` and `<SCOP
       every operation on a resource that sends an `ETag` (reads for `If-None-Match`, writes for
       `If-Match`).
       Part B also reads the paired frontend, **read-only**, at `../boilerplate-vue-frontend` (as
-      `compliance-frontend` does; absent: say so and judge the backend half only): `src/infrastructure/http/etag.ts`
+      `compliance-frontend` does; absent: say so and judge the backend half only): `boilerplate-vue-frontend/src/infrastructure/http/etag.ts`
       and the stores. Judgement items no test can see, each a verdict on `rfc9111-*` or
       `rfc9110-conditional-requests`:
         - a global tag where a per-record one is needed
