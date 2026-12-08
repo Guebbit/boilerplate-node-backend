@@ -20,7 +20,7 @@ export interface LocaleOverlay {
     /**
      * The current overrides, keyed by locale, already nested.
      *
-     * Nested rather than flat: only the `locales` module can expand a dotted key safely (it refuses
+     * Nested rather than flat: only the translation module can expand a dotted key safely (it refuses
      * `__proto__` and rejects an ambiguous string/group key), so `infrastructure` must not redo that.
      */
     overrides: Record<string, Record<string, unknown>>;

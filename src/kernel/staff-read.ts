@@ -1,7 +1,7 @@
 /**
  * @module
  * The audit entry for staff reading someone else's record: `admin.<resource>.viewed`. A customer
- * reading their own order is not an event, so only a caller holding the resource's staff read rule
+ * reading their own note is not an event, so only a caller holding the resource's staff read rule
  * (`display:<Subject>` or `read:<Subject>`) is recorded, and not when the record is their own.
  * "Own" means a session caller's own record: a key shares its minter's id, so a key reading its
  * minter is recorded. Detail reads only — a list
@@ -22,7 +22,7 @@ export interface StaffReadTarget {
     key: PermissionRuleId;
     /** The `admin.<resource>.viewed` action to record. */
     action: AuditAction;
-    /** The resource kind, e.g. `order`. */
+    /** The resource kind, e.g. `note`. */
     targetType: string;
     /** The record's id. */
     targetId: string;

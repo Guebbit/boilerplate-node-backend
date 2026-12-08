@@ -18,7 +18,7 @@ export type EmailPolicy = 'off' | 'disposable' | 'mx';
 
 /**
  * The active policy, read fresh per call — the arrangement every
- * module's `config.ts` follows. Exported so `antibot` on `GET /config` can publish it alongside rung 3's provider.
+ * module's `config.ts` follows. Exported so the human-challenge module's `GET /config` entry can publish it alongside rung 3's provider.
  *
  * @throws {Error} when the variable names something outside the closed set; silently falling
  *   back to `off` would turn a deployment's typo into an unnoticed loss of protection.

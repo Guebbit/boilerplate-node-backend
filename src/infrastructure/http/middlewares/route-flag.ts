@@ -10,7 +10,7 @@ import type { RequestHandler } from 'express';
 /**
  * Let a route say what it means, as a route param the controller reads like any other.
  *
- * `DELETE /users/:id/hard` and `DELETE /users/:id?hardDelete=true` are the same operation
+ * `DELETE /notes/:id/hard` and `DELETE /notes/:id?hardDelete=true` are the same operation
  * spelled two ways, and this is what lets `readInput` read either without a second controller.
  * Writes to `request.params`, not `request.query`, because express 5 exposes `query` through a
  * getter that isn't writable — and the path segment genuinely *is* a route param.

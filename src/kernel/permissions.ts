@@ -760,7 +760,7 @@ export const isSystemActor = (caller: AuthContext | undefined): boolean =>
  */
 export const systemCallerContext = (subject: PermissionSubject): CallerContext => ({
     caller: callerForSubject(SYSTEM_ACTOR, subject),
-    // Nobody answered: a job is not a person who said no (a lost order's event emits from here).
+    // Nobody answered: a job is not a person who said no (a lost event emits from here).
     analyticsConsent: undefined
 });
 

@@ -53,7 +53,7 @@ export interface ChallengeParameters {
  * than as a pass.
  */
 export interface HumanChallengeProvider {
-    /** The name `NODE_ANTIBOT_PROVIDER` selects, and the one `antibot` on `GET /config` publishes. */
+    /** The name `NODE_ANTIBOT_PROVIDER` selects, and the one the human-challenge module's `GET /config` entry publishes. */
     name: string;
 
     /**

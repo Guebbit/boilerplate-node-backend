@@ -28,7 +28,7 @@ import { mailConfig, type MailConfig } from './config';
 export interface OutgoingMail {
     /** The envelope as the caller wrote it — recipient, subject, attachment names. */
     request: EmailJobPayload['request'];
-    /** The template's outbox name (`account.verify-request`), which a recording transport keeps. */
+    /** The template's outbox name (`<module>.<template>`), which a recording transport keeps. */
     templateName: string;
     /** The variables the template prints, already translated. */
     data: Data;

@@ -46,7 +46,7 @@ export interface AuditActionMap {
 export type AuditAction = AuditActionMap[keyof AuditActionMap];
 
 /**
- * Every privilege level an entry can record. Written here, not read off the audit-logs contract,
+ * Every privilege level an entry can record. Written here, not read off the audit-trail module's contract,
  * because the emitter exists in a build without that module; the audit-log model holds this list
  * and the contract's `actorRole` enum equal at compile time.
  */

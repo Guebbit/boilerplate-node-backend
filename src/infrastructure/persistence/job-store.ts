@@ -14,7 +14,7 @@
  *            drains is `HeldJobsStuck` (oldest held job over 15 minutes), fed by the gauges below.
  *            Only a `dead` row expires, after a week. A drained row is deleted at once, so a reset
  *            token or a 2FA code sits in Mongo only while it is undelivered.
- * Not here:  a webhook delivery keeps its own row (`webhooks`) and is sent from it by the worker's
+ * Not here:  a webhook delivery keeps its own row (in the module that sends it) and is sent from it by the worker's
  *            `fallbackSweep`, never copied in here. An image or an export IS held here: its
  *            pending marker only says "not done", not "queued".
  *

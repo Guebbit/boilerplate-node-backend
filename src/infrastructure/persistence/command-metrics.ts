@@ -37,7 +37,7 @@ interface PendingCommand {
 const NO_COLLECTION = 'none';
 
 /**
- * The collection a command targets: the value under its own name (`{ find: 'users' }`), or
+ * The collection a command targets: the value under its own name (`{ find: 'notes' }`), or
  * `collection` for `getMore`, whose own name holds a cursor id.
  */
 const collectionOf = (event: mongo.CommandStartedEvent): string => {

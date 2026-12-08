@@ -82,7 +82,7 @@ export function databaseErrorInterpreter(error: unknown): [number, string] {
         if (Object.prototype.hasOwnProperty.call(error, 'kind')) return [422, 'Invalid identifier'];
         /**
          * A unique index refused the write: something with that value already exists. This is what
-         * makes `unique: true` on `users.email` safe to declare — without it, closing the signup race
+         * makes `unique: true` on a module's email field safe to declare — without it, closing the signup race
          * would merely convert a duplicate account into a 500.
          */
         if (isDuplicateKey(error)) return [409, 'Already exists'];
@@ -105,7 +105,7 @@ export function databaseErrorInterpreter(error: unknown): [number, string] {
          * anywhere for `instanceof` to disagree with (the caveat that rules it out for `BSONError`
          * above does not apply). The STATUS this deserves is a request-shape/state-conflict
          * question exactly like the other four branches above, not the server's fault, so it
-         * belongs here and not as a one-off `.catch()` at each of `users`' three write paths.
+         * belongs here and not as a one-off `.catch()` at each of a module's write paths.
          */
         if (error instanceof ConflictError) return [409, error.message || 'Unknown error'];
         // The caller's `If-Match` no longer describes the row: 412, and the row is untouched.

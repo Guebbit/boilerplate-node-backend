@@ -24,8 +24,8 @@ const NO_LABEL = '\0no-label';
 /**
  * The human name of the field an issue is about.
  *
- * Walks the path from the END: the innermost segment that has a label wins (`items.0.productId`
- * reads "Product"), numeric indexes and unlabelled segments are skipped. Nothing labelled leaves
+ * Walks the path from the END: the innermost segment that has a label wins (`items.0.noteId`
+ * reads "Note"), numeric indexes and unlabelled segments are skipped. Nothing labelled leaves
  * the neutral `validation.attribute-fallback` ("This field"), so a raw property name never reaches
  * a person.
  *

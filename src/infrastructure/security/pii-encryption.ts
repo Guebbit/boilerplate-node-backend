@@ -30,7 +30,7 @@ export const piiBinding = (aad: string): SecretBinding => ({ purpose: 'pii', aad
 /**
  * Encrypt one PII field for storage. See `encryptVersionedSecret` for the wire format.
  *
- * @param aad - where the value lives, e.g. `users:phone:<user _id>`; decrypting needs the same one
+ * @param aad - where the value lives, e.g. `<collection>:phone:<user _id>`; decrypting needs the same one
  */
 export const encryptPii = (plaintext: string, aad: string): string =>
     encryptVersionedSecret(plaintext, getPiiEncryptionKeyRing(), { purpose: 'pii', aad });

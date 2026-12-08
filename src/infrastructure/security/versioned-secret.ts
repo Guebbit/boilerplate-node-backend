@@ -61,7 +61,7 @@ export type SecretPurpose = 'pii' | 'totp' | 'webhook-secret';
  *
  * Fields:
  *   purpose - the ring (HKDF label).
- *   aad     - GCM associated data, e.g. `users:phone:<user _id>`. A ciphertext copied to another row
+ *   aad     - GCM associated data, e.g. `<collection>:phone:<user _id>`. A ciphertext copied to another row
  *             or field fails its auth tag instead of decrypting.
  */
 export interface SecretBinding {

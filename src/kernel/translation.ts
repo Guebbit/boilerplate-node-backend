@@ -1,14 +1,14 @@
 /**
  * @module
- * The translation port: how a read path resolves user-authored content — a product's title, a
- * category's description — into a caller's language, and how an owner's hard delete or erasure
- * takes its translation rows with it. Registered by the `locales` module the same way `kernel/authentication.ts`'s
- * `AuthResolver` is registered by `account` — the kernel declares the hook, the module answers, so
+ * The translation port: how a read path resolves user-authored content — a note's title, a
+ * page's description — into a caller's language, and how an owner's hard delete or erasure
+ * takes its translation rows with it. Registered by the translation module the same way `kernel/authentication.ts`'s
+ * `AuthResolver` is registered by a sign-in module — the kernel declares the hook, the module answers, so
  * a decorator over `createRepository` can depend on it without importing `src/modules/*` and
  * risking a cycle.
  *
  * `removeAll` is the only removal shape here: a `null` in a PATCH and a language's own delete
- * cascade are both driven from inside the `locales` module itself, against its own repository — this
+ * cascade are both driven from inside the translation module itself, against its own repository — this
  * port exists only for the direction nothing else can reach, an owner's hard delete or erasure asking
  * its translations to go with it.
  *
@@ -32,7 +32,7 @@ import { carryVersion } from '@infrastructure/persistence/versioning';
 
 /**
  * One entity's translated field values, keyed by field name — `{ title, description }` for a
- * product. An absent key means untranslated, never an empty string.
+ * note. An absent key means untranslated, never an empty string.
  */
 export type TranslatedFields = Record<string, string>;
 
@@ -44,16 +44,16 @@ export type TranslatedFields = Record<string, string>;
 export type TranslationFieldChanges = Record<string, string | null>;
 
 /**
- * What produced a translation row's fields. The kernel's own vocabulary for `locales`' contract
- * enum of the same name (held equal by the locales model), so this file names no module's schema.
+ * What produced a translation row's fields. The kernel's own vocabulary for the translation module's contract
+ * enum of the same name (held equal by that module's model), so this file names no module's schema.
  */
 export type TranslationOrigin = 'machine' | 'human';
 
 /**
  * One or more locales for one entity, keyed by locale tag — an object upserts that locale's row,
- * `null` deletes it. The kernel's own vocabulary for what the `locales` module's contract calls
+ * `null` deletes it. The kernel's own vocabulary for what the translation module's contract calls
  * `ReplaceEntityTranslationsRequest`: a caller building this needs no import from `src/modules/*`, and
- * this file keeps working (falling back, see {@link planTranslations}) with `locales` absent.
+ * this file keeps working (falling back, see {@link planTranslations}) with the translation module absent.
  */
 export type TranslationBatch = Record<
     string,
@@ -61,7 +61,7 @@ export type TranslationBatch = Record<
 >;
 
 /**
- * What the `locales` module supplies once, from its own `onRegistered`.
+ * What the translation module supplies once, from its own `onRegistered`.
  */
 export interface TranslationPort {
     /**
@@ -87,7 +87,7 @@ export interface TranslationPort {
     /**
      * Removes every locale's row of these entities — an owner's HARD delete or erasure taking its
      * translations with it, in the same operation. Never called for a soft delete: that flip is a
-     * restore candidate, and a restored product with no translated name is the bug this port
+     * restore candidate, and a restored note with no translated name is the bug this port
      * exists to prevent.
      *
      * @param session - joins the removal to the caller's transaction; omitted, it stands alone
@@ -127,8 +127,8 @@ export interface TranslationPort {
     canPreviewDrafts: (caller: Caller | undefined) => boolean;
 
     /**
-     * Validates a PATCH-shaped batch — see `ReplaceEntityTranslationsRequest` — against the `locales`
-     * collection and the registry's declared fields, WITHOUT writing anything. No entity id: every
+     * Validates a PATCH-shaped batch — see `ReplaceEntityTranslationsRequest` — against the translation
+     * module's collection and the registry's declared fields, WITHOUT writing anything. No entity id: every
      * check is about the locale and the field names, never about a specific row, which is what
      * lets a caller creating a new entity in the SAME request validate before that entity even exists.
      *
@@ -177,7 +177,7 @@ export interface TranslationPort {
 /**
  * One locale slot {@link TranslationPort.plan} decided on: upsert with these fields, or delete.
  * Never `origin` — that is the generic translator's-door concept a caller writing its OWN
- * document (an editor's product write) has no use for; {@link TranslationPort.write}'s
+ * document (an editor's note write) has no use for; {@link TranslationPort.write}'s
  * implementation defaults it.
  */
 export type TranslationWriteSlot =
@@ -189,13 +189,13 @@ export interface TranslationWritePlan {
     planned: TranslationWriteSlot[];
 }
 
-/** The registered port, or `undefined` before the `locales` module has supplied one. */
+/** The registered port, or `undefined` before the translation module has supplied one. */
 let translationPort: TranslationPort | undefined;
 
 /**
  * Declare where translated fields come from and go to, replacing any previous port.
  *
- * Unregistered is a valid state: a unit test that never imports the `locales` module gets no
+ * Unregistered is a valid state: a unit test that never imports the translation module gets no
  * resolution and no removal, which is correct — there is nothing registered to ask.
  */
 export const registerTranslationPort = (port?: TranslationPort): void => {
@@ -246,7 +246,7 @@ export const searchTranslatedEntityIds = (
 
 /**
  * The draft language the ambient request is previewing, or `undefined`. Only a request the
- * preview middleware bound says anything; a worker or an order snapshot (`runWithLocale`) never
+ * preview middleware bound says anything; a worker or a stored snapshot (`runWithLocale`) never
  * does, so a draft's text cannot reach a message that outlives the request.
  */
 export const previewDraftTag = (): string | undefined => {
@@ -256,7 +256,7 @@ export const previewDraftTag = (): string | undefined => {
 
 /**
  * Whether the caller may preview draft languages. `false` with no port registered: without
- * `locales` there are no drafts to read.
+ * the translation module there are no drafts to read.
  *
  * @param caller - `request.caller`, or `undefined` for an anonymous request
  */
@@ -275,7 +275,7 @@ export const isTranslationAvailable = (): boolean => translationPort !== undefin
  * translations — see {@link TranslationPort.plan}.
  *
  * Unregistered: no language but the default exists, and that one is the entity's own text, so
- * any locale named is a 422 — `locales` being absent makes the app monolingual, it does not make
+ * any locale named is a 422 — the translation module being absent makes the app monolingual, it does not make
  * writing content impossible.
  */
 export const planTranslations = (

@@ -61,7 +61,7 @@ let languageNeutralPatterns: readonly RegExp[] = [];
 
 /**
  * Install the language-neutral reads the enabled modules declare, replacing any earlier list.
- * Called once from `locales`' `onRegistered`; a test calls it to install a fixture.
+ * Called once from the translation module's `onRegistered`; a test calls it to install a fixture.
  *
  * @param declared - the modules' `languageNeutralReads` (`resolveLanguageNeutralReads`)
  */

@@ -810,7 +810,7 @@ export const noStore = (_request: Request, response: Response, next: NextFunctio
 };
 
 /**
- * For a GET whose answer depends on who is asking (`notes`, `users`).
+ * For a GET whose answer depends on who is asking (`notes`, for example).
  *
  * Server:  never cached — RFC 9111 §3.5 rules out a shared cache storing an authenticated answer,
  *          and a per-caller key only grows the store for one caller's benefit.

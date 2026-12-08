@@ -373,7 +373,7 @@ const refuseInvalidApiKey = (response: Response): void => {
  *             what gate a route. A cookie that names no session does the same.
  * Bad bearer:  an invalid, expired, revoked or idle bearer, or one naming a user who no longer
  *             exists, is refused with 401 `invalid_token` (`SESSION_IDLE` when idle) — except on
- *             an operation whose contract says `security: []`. A build with no `account` module
+ *             an operation whose contract says `security: []`. A build with no sign-in module
  *             has no sessions, so every bearer is bad there.
  * Failure:    any failure resolving a credential or a session goes to `next(error)`; only a miss
  *             proceeds anonymous. The global handler answers 503 for an outage
@@ -398,7 +398,7 @@ export const getAuth = (request: Request, response: Response, next: NextFunction
     if (cookieAuthenticatesRequests()) response.vary('Cookie');
 
     /**
-     * Two modules can share a URL prefix (e.g. `account` and `addresses` both under `/account`),
+     * Two modules can share a URL prefix (e.g. two modules both under `/account`),
      * each mounting this guard on its own router. An unmatched request in the first router falls
      * through Express to the second, which would otherwise redo the verify / user read /
      * membership read — and spend a second unit of an `sk_` caller's request budget — for work
@@ -513,7 +513,7 @@ const isCredentialCaller = (request: Request): boolean =>
  *
  * Session only, deliberately. An `sk_...` credential resolves to `request.caller` and no
  * `authContext`, so it is refused here — which is the right answer for every route whose subject
- * is the caller themselves. A machine credential has no cart, no sessions and no second factor,
+ * is the caller themselves. A machine credential has no per-user state, no sessions and no second factor,
  * and the controllers behind these routes say so in their types: they read
  * `request.authContext!.id`, an assertion that is sound precisely BECAUSE this guard admits
  * nothing else.
