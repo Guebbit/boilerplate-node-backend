@@ -31,6 +31,16 @@ const cookieRowSchema = z.strictObject({
 /** A row's id: camelCase, because the frontend uses it as a translation key. */
 const rowId = z.string().regex(/^[a-z][A-Za-z0-9]*$/);
 
+/**
+ * Shape of a module's own `cookies.yaml`: its rows, joined into `shared/rules/cookies.yaml` by
+ * `npm run regenerate`. The whole-inventory rules (not empty, no repeated name) are checked on the
+ * joined file by {@link cookiesSchema}, since a name can clash across two fragments.
+ */
+export const cookiesFragmentSchema = z.strictObject({
+    /** Rows by id. */
+    cookies: z.record(rowId, cookieRowSchema)
+});
+
 /** Shape of `shared/rules/cookies.yaml`. */
 export const cookiesSchema = z.strictObject({
     /** Rows by id. */

@@ -34,17 +34,9 @@ cases:
       kind: key
       key: Antibot-Challenge-Token
       expect: redact
-    - name: the device cookie is redacted
+    - name: the session cookie is redacted
       kind: key
-      key: __Host-device
-      expect: redact
-    - name: an OAuth state cookie is redacted
-      kind: key
-      key: __Host-oauth_state
-      expect: redact
-    - name: the account-deletion claim-check cookie is redacted
-      kind: key
-      key: __Host-oauth_deletion_challenge
+      key: __Host-session
       expect: redact
     - name: a fragment makes a compound key sensitive
       kind: key

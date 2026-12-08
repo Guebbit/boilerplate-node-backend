@@ -3,8 +3,8 @@
  * Reading a module's own contract fragments off disk — the one door the build steps use, instead of
  * each declaring a throwaway type for the three keys it happens to look at.
  *
- * Four shapes, because there are four kinds of fragment: a module's `openapi.yaml`, its
- * `authorization.yaml`, its `authorization-roles.yaml` and its `frontend-links.yaml`. Each reader takes a file (one also takes
+ * Five shapes, because there are five kinds of fragment: a module's `openapi.yaml`, its
+ * `authorization.yaml`, its `authorization-roles.yaml`, its `frontend-links.yaml` and its `cookies.yaml`. Each reader takes a file (one also takes
  * a root), never a cache: tests feed scratch trees, and a module-keyed cache would answer for the
  * wrong one.
  */
@@ -13,6 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml, parseDocument, type Document } from 'yaml';
 import { z } from 'zod';
+import { cookiesFragmentSchema } from '../../src/infrastructure/config/shared-rules/cookies';
 
 /** One entry of a fragment's top-level `tags:`. */
 export interface DeclaredTag {
@@ -196,5 +197,27 @@ export const readFrontendLinksFragment = (
     const result = frontendLinksFragmentSchema.safeParse(document.toJS());
     if (!result.success)
         throw new Error(`[frontend-links] ${file}:\n${z.prettifyError(result.error)}`);
+    return { data: result.data, document };
+};
+
+/** What a module's `cookies.yaml` declares, once it passed the schema. */
+export type CookiesFragment = z.output<typeof cookiesFragmentSchema>;
+
+/**
+ * Read a module's `cookies.yaml` twice: as data to check, and as a document whose nodes (comments
+ * included) the cookies bundle moves into the root file.
+ *
+ * @param file - the file's path
+ * @returns the validated data and the document it came from
+ * @throws {Error} naming the file when the YAML or its shape is wrong
+ */
+export const readCookiesFragment = (
+    file: string
+): { data: CookiesFragment; document: Document.Parsed } => {
+    const document = parseDocument(readFileSync(file, 'utf8'));
+    if (document.errors.length > 0)
+        throw new Error(`[cookies] ${file}: ${document.errors[0].message}`);
+    const result = cookiesFragmentSchema.safeParse(document.toJS());
+    if (!result.success) throw new Error(`[cookies] ${file}:\n${z.prettifyError(result.error)}`);
     return { data: result.data, document };
 };
