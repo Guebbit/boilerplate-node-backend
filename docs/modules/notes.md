@@ -82,8 +82,8 @@ the app listens.
 `notes` registers a `sitemapSources` entry, `notes` (`src/modules/notes/sitemap.ts`), so a search
 engine finds every **published** note at `notes/published/{id}`, the `notePublished` row of its
 `frontend-links.yaml`. A draft or an archived note has no public page and is not listed. `lastmod`
-is the note's `updatedAt`. The empty tier has no sitemap module, so the source waits for one: the kernel registry collects it, and a sitemap
-module would read it from there, importing nothing from here.
+is the note's `updatedAt`. The `sitemap` module, on a tier that has it, reads the source through the kernel registry and imports
+nothing from here; on a tier without it the source waits unused.
 
 ## Personal data
 
