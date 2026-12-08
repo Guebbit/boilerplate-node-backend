@@ -90,8 +90,8 @@ Two questions per budget.
 | account across sessions | a new account. Every session of one account shares the bucket: a stolen session's failures also refuse the owner's other sessions for the window, and signing in again is the way out |
 
 **What does one request cost us?** What it writes or spends: an audit row, a mail, a job, an outbound
-call, CPU. A weak key with a costly request is worse than a weak key with a free one (the payment
-webhook, whose unauthenticated requests each write an audit row).
+call, CPU. A weak key with a costly request is worse than a weak key with a free one (on a tier
+that has a payment module, its webhook: each unauthenticated request writes an audit row).
 
 Anything in the top two rows is only acceptable when something else covers the
 same route. Which brings the actual finding:
@@ -136,7 +136,7 @@ same route. Which brings the actual finding:
 
 `deliberate weak key` must cite the comment that says so, and re-check that comment's premise
 against the controller: what one request writes or spends. A premise nobody re-checked is not a
-reason (RK-1: the payment webhook was "deliberate" on a cost premise nobody checked).
+reason (RK-1: a payment webhook was "deliberate" on a cost premise nobody checked).
 
 For a `WEAK KEY, UNCOVERED`, give the concrete bypass in one line: what the
 attacker changes between requests, and what it costs.
