@@ -8,7 +8,7 @@
 import mongoose, { model, Schema } from 'mongoose';
 import { setupTestDb } from '@tests/setup-test-db';
 import { applyMongooseDefaults } from '@infrastructure/runtime/mongoose-defaults';
-import { localeEntryModel } from '@modules/locales/model';
+import { noteModel } from '@modules/notes/model';
 
 setupTestDb();
 
@@ -40,13 +40,13 @@ describe('strictQuery', () => {
         await expect(probeModel.find({ name: 'a' }).exec()).resolves.toHaveLength(1);
     });
 
-    it('refuses a locales bulkWrite whose filter names an undeclared path', async () => {
+    it('refuses a notes bulkWrite whose filter names an undeclared path', async () => {
         await expect(
-            localeEntryModel.bulkWrite([
+            noteModel.bulkWrite([
                 {
                     updateOne: {
-                        filter: { locale: 'en', nope: 'x' },
-                        update: { $set: { value: 'v' } },
+                        filter: { title: 'a', nope: 'x' },
+                        update: { $set: { body: 'b' } },
                         upsert: true
                     }
                 }
