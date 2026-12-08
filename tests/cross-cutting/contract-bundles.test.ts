@@ -337,7 +337,7 @@ describe('the domain-events section', () => {
         expect([...generatedTypes.DOMAIN_EVENT_NAMES].toSorted()).toEqual(addresses);
     });
 
-    it('stores every event except the six decided in-process ones', () => {
+    it('stores every event except the decided in-process ones', () => {
         const inProcess = domainChannels
             .filter(([, channel]) => channel['x-transport'] === 'in-process')
             .map(([, channel]) => channel.address)

@@ -12,7 +12,6 @@
  * @see docs/build/module-removal.md#what-to-clean-up-by-hand
  */
 import { randomUUID } from 'node:crypto';
-import type { UserDocument } from '@modules/users';
 import { modulesWith } from '../../scripts/modules-on-disk';
 import { MODULES_ROOT } from './paths';
 import type { Operation } from './spec-walk';
@@ -22,17 +21,23 @@ export const OBJECT_ID = '65dc8a99604c307b702b5ccc';
 
 /**
  * The rows a fuzzed path can name, created fresh for each operation: each contribution's `key`
- * (`productId`, `orderId`, `userId`, ...) mapped to the id of the row it seeded. Only the keys of
+ * (`noteId`, ...) mapped to the id of the row it seeded. Only the keys of
  * the modules this checkout still has are present.
  */
 export type World = Record<string, string>;
+
+/** The account a sweep runs as: on the empty tier, the admin key's holder. */
+export interface SpecWorldOwner {
+    /** The account's id, as a string. */
+    id: string;
+}
 
 /**
  * What one module adds to the world: the row it owns, how to seed it, and which path parameters
  * and URL prefixes name it.
  */
 export interface SpecWorldContribution {
-    /** The {@link World} key the seeded row's id is stored under (`productId`). */
+    /** The {@link World} key the seeded row's id is stored under (`noteId`). */
     key: string;
     /** Keys that must be seeded first; their ids are in `world` when {@link seed} runs. */
     needs?: string[];
@@ -42,7 +47,7 @@ export interface SpecWorldContribution {
      * @param owner - the account the first pass runs as, for a row that belongs to someone
      * @param world - the rows seeded so far, the ones {@link needs} names among them
      */
-    seed: (owner: UserDocument, world: World) => Promise<string>;
+    seed: (owner: SpecWorldOwner, world: World) => Promise<string>;
     /**
      * Bring the seeded row into a state its DELETE accepts, when the module refuses to delete the
      * row as seeded (an order must be canceled first).
@@ -131,7 +136,7 @@ const namesRowOf = (entry: SpecWorldContribution, path: string): boolean =>
  * @throws {Error} when a contribution needs a key no module seeds
  */
 export const seedWorld = async (
-    owner: UserDocument,
+    owner: SpecWorldOwner,
     path?: string,
     alsoKeys: string[] = []
 ): Promise<World> => {

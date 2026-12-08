@@ -12,7 +12,7 @@ import { createNote } from './factories';
 /** A stored note owned by the account the sweep runs as. */
 export const specWorld: SpecWorldContribution = {
     key: 'noteId',
-    seed: (owner) => createNote({ userId: String(owner._id) }).then((row) => String(row._id)),
+    seed: (owner) => createNote({ userId: owner.id }).then((row) => String(row._id)),
     pathPrefixes: [/^\/locales\/translations\//, /^\/notes\//],
     // The translation paths name the entity kind, and the seeded row is a note.
     literals: { entityType: 'note' },

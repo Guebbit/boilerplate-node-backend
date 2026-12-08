@@ -39,8 +39,8 @@ const IGNORED_FOR_EMPTINESS: ReadonlySet<string> = new Set(['leases', SEED_MARKE
  *
  * `dropDatabase()` looks like the obvious reset, but it clears each model's index build along
  * with the data — Mongoose only runs `Model.init()` at connect and at schema compile, neither of
- * which fires again after a drop. Everything a unique or TTL index enforces (duplicate-email
- * refusal, payment idempotency, cart expiry) is silently gone until the process restarts. Emptying
+ * which fires again after a drop. Everything a unique or TTL index enforces (an idempotency
+ * key's uniqueness, a TTL expiry) is silently gone until the process restarts. Emptying
  * leaves every collection, and every index on it, exactly where `start()` built it.
  *
  * Used by `./demo`'s `restoreScenario` and `scenarios/apply.ts --reset` — the same bug,
@@ -100,7 +100,7 @@ export type DatabaseCopy = Readonly<Record<string, Document[]>>;
  * Read the whole database into memory.
  *
  * Exists for `./demo`: a restore replays this copy instead of reseeding, which
- * skips the password hashes of the seeded accounts. Nothing else should reach for it — a copy of the database in a
+ * skips the work of building it. Nothing else should reach for it — a copy of the database in a
  * process's heap is only affordable because the demo profile's database is small and disposable.
  */
 export const captureDatabase = (): Promise<DatabaseCopy> =>

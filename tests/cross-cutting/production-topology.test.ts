@@ -786,7 +786,7 @@ describe('the Kubernetes manifests, compose, the rig and boot-check name the sam
     for (const variable of BACKING_PASSWORDS) composeFiles.delete(variable);
 
     /**
-     * boot-check.sh names its throwaway files short (`totp`, `pii`) and sets only the variables the
+     * boot-check.sh names its throwaway files short (`pii`, `pseudonym`) and sets only the variables the
      * production gate needs to boot. The map is explicit: the short name is not derivable from the variable.
      */
     const BOOT_CHECK_FILE_NAMES: Record<string, string> = {

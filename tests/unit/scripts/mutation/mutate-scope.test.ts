@@ -47,7 +47,7 @@ describe('changedMutable', () => {
              * never walked it) or excluded by Stryker's own globs, the two cases that must stay apart.
              */
             'src/modules/orders/index.ts',
-            'docs/modules/webhooks.md'
+            'docs/modules/notes.md'
         ];
         const mutable = ['src/modules/orders/service.ts', 'src/modules/products/service.ts'];
 

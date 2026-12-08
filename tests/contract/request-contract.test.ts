@@ -391,8 +391,8 @@ const contentTypesOf = (operation: Operation): string[] => [
 ];
 
 /**
- * Sends `body` to `operation` as an admin (a customer on the shopping routes, which an
- * administrator holds no key for), against a world where its path names real rows.
+ * Sends `body` to `operation` as the caller that reaches it (an admin, or a plain user on the
+ * routes of the caller's own account), against a world where its path names real rows.
  *
  * @param operation - what to call
  * @param body - the payload under test

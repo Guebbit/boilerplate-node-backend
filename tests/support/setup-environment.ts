@@ -67,9 +67,8 @@ process.env.NODE_RESET_RATE_LIMIT_ADDRESS_MAX ??= '1000';
 process.env.NODE_RESET_RATE_LIMIT_BLOCK_MAX ??= '1000';
 
 /**
- * `uploadLimiter` needs the same treatment: it
- * spends its budget on a SUCCESSFUL upload, and any suite calling signup, product-create or
- * account-update with an image more than `DEFAULT_UPLOAD_RATE_LIMIT_MAX` (20) times from one
+ * `uploadLimiter` needs the same treatment: it spends its budget on a SUCCESSFUL upload, and any
+ * suite uploading an image more than `DEFAULT_UPLOAD_RATE_LIMIT_MAX` (20) times from one
  * address inside a window would trip it on an otherwise-passing run.
  */
 process.env.NODE_UPLOAD_RATE_LIMIT_MAX ??= '1000';
@@ -82,7 +81,7 @@ process.env.NODE_MAIL_RECIPIENT_RATE_LIMIT_MAX ??= '1000';
 
 /**
  * `createNoteLimiter` needs the same treatment: keyed on the ACCOUNT, and a contract suite
- * creates many notes as the one seeded customer.
+ * creates many notes as the one signed-in caller.
  */
 process.env.NODE_NOTE_RATE_LIMIT_MAX ??= '1000';
 
@@ -126,13 +125,15 @@ process.env.NODE_API_KEY_RATE_LIMIT_MAX ??= '1000';
 process.env.NODE_PASSWORD_CHECK_RATE_LIMIT_MAX ??= '1000';
 process.env.NODE_PASSWORD_CHECK_RATE_LIMIT_BLOCK_MAX ??= '1000';
 
+/** The one user-facing support address; mail config refuses to load without it. */
+process.env.NODE_SUPPORT_EMAIL ??= 'support@example.com';
+
 /** The site's legal identity (`site/config.ts`), required in production. */
 process.env.NODE_LEGAL_COUNTRY ??= 'IT';
 process.env.NODE_LEGAL_NAME ??= 'Example S.r.l.';
 process.env.NODE_LEGAL_STREET ??= 'Via Roma 1';
 process.env.NODE_LEGAL_CITY ??= 'Milano';
 process.env.NODE_LEGAL_ZIP ??= '20100';
-process.env.NODE_SUPPORT_EMAIL ??= 'support@example.com';
 process.env.NODE_LEGAL_PHONE ??= '+39 02 1234567';
 
 /**
@@ -184,7 +185,7 @@ process.env.NODE_WEBHOOK_SECRET_ENCRYPTION_KEY ??= 'test-webhook-secret-encrypti
  */
 process.env.NODE_PSEUDONYM_KEY ??= 'test-pseudonym-key-for-the-suite';
 
-/** Same reasoning again — address-book and user-phone PII (`src/infrastructure/security/pii-encryption.ts`). */
+/** The PII encryption ring (`src/infrastructure/security/pii-encryption.ts`). */
 process.env.NODE_PII_ENCRYPTION_KEY ??= 'test-pii-encryption-key';
 
 /**
@@ -196,10 +197,9 @@ process.env.NODE_PII_ENCRYPTION_KEY ??= 'test-pii-encryption-key';
 process.env.NODE_MAIL_TRANSPORT = 'log';
 
 /**
- * Declares this environment mail-capable, which is what gates the `email` second factor
- * (`account/two-factor/methods/email.ts`). Nothing is actually delivered — nodemailer runs on
- * `jsonTransport` under `NODE_ENV=test` — but a suite that could not enroll the method would be
- * testing the deployment check rather than the factor.
+ * Declares this environment mail-capable. Nothing is actually delivered — nodemailer runs on
+ * `jsonTransport` under `NODE_ENV=test` — but a suite that sees no mail host would be testing the
+ * deployment check rather than the code.
  */
 process.env.NODE_SMTP_HOST ??= 'smtp.test.invalid';
 

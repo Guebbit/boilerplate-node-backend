@@ -16,13 +16,12 @@ const realBudgetVariables: ReadonlySet<string> = new Set([
 ]);
 
 describe('the live entry rate limits', () => {
-    it.each(LIVE_SPEC_BUDGETS)(
-        'keeps %s a budget that exists and is one the scripted run raises',
-        (name) => {
+    it('keeps every excluded budget one that exists and one the scripted run raises', () => {
+        for (const name of LIVE_SPEC_BUDGETS) {
             expect(realBudgetVariables.has(name)).toBe(true);
             expect(Object.keys(SCRIPTED_RATE_LIMITS)).toContain(name);
         }
-    );
+    });
 
     it('raises every declared budget but the challenge guess limit', () => {
         expect(

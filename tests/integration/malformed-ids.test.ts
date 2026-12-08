@@ -11,8 +11,8 @@
  * schema (`tests/support/spec-ids.ts`), so a route added tomorrow is held to the rule on its first
  * run — and a route whose controller forgot the check answers 422 or 500 here instead of 404.
  *
- * Callers are admin, so a refusal is the controller's own and never a permission gate; the shopping
- * routes are the one exception: they are sent as a customer, whose basket the suite builds.
+ * The caller is an admin (a plain user on the routes of the caller's own account), so a refusal is
+ * the controller's own and never a permission gate.
  *
  * @see docs/understand/request-flow.md#a-malformed-id-has-one-answer-per-position
  */
@@ -157,13 +157,17 @@ const fillParameter = (
  * owner lookup.
  */
 const BODY_THAT_REACHES_THE_404: Record<string, unknown> = {
+    'put /notes/{id}': { title: 'A title', body: 'A body' },
+    'patch /notes/{id}': {},
     'put /locales/translations/{entityType}/{id}': {},
     'patch /locales/translations/{entityType}/{id}': {}
 };
 
 /** The rows that must be compared: the ones a 404 body carries its own error code on. */
-const MUST_COMPARE: string[] = PATH_SITES.map(([label]) => label).filter((label) =>
-    label.includes('/locales/translations/{entityType}/{id} {id}')
+const MUST_COMPARE: string[] = PATH_SITES.map(([label]) => label).filter(
+    (label) =>
+        label.includes('/notes/{id} {id}') ||
+        label.includes('/locales/translations/{entityType}/{id} {id}')
 );
 
 describe('the id sites the spec declares', () => {
@@ -248,8 +252,9 @@ describe('an id in the URL path', () => {
         }, 60_000);
     });
 
-    it('names the translations rows that must be compared, so none can be dropped quietly', () => {
-        expect(MUST_COMPARE).toHaveLength(3);
+    it('names the rows that must be compared, so none can be dropped quietly', () => {
+        // The note rows (4) and the translation rows (3).
+        expect(MUST_COMPARE).toHaveLength(7);
     });
 });
 

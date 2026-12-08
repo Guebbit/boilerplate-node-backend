@@ -83,7 +83,7 @@ registerTemplateDirectories(
 );
 
 /**
- * DNS, for the webhook URL check (`webhooks/services/subscriptions.ts`) and every suite that
+ * DNS, for an outbound URL check and every suite that
  * subscribes to a URL like `https://example.test/inbox`: a public address for any name, so no
  * test depends on a real resolver — or on the network being there. A suite that needs a private
  * or failing answer mocks `node:dns/promises` itself; a test file's own `jest.mock` wins.

@@ -3,7 +3,7 @@
  * ordinary API response, and a spoofed `X-Forwarded-For` buys no fresh rate-limit bucket when
  * `NODE_TRUST_PROXY_HOPS` is `0` (the deployment default).
  *
- * The trust-proxy case drives the real app, unlike `identity-rate-limit.test.ts`'s address-block
+ * The trust-proxy case drives the real app, unlike an identity rate-limit test's address-block
  * cases: those prove a limiter's own budget arithmetic against a trivial harness with
  * `appAnswering`'s `trustProxyHop` set by the test, which is a property of `express-rate-limit`,
  * not of this repo's code. This file's job is proving `src/app/security.ts` itself applied
