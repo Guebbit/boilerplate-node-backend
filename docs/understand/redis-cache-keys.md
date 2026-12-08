@@ -151,7 +151,7 @@ A read whose success body is the same in every language says so, and is cached o
 
 | Where              | What a language-neutral route does                                                                             |
 | ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Key                | The language segment is `-`: one entry for every visitor (`GET:/shop?:guest:-`)                                |
+| Key                | The language segment is `-`: one entry for every visitor (`GET:/config?:guest:-`)                              |
 | `Vary`             | `Authorization` only. No `Accept-Language` on the success                                                      |
 | `Content-Language` | Absent, except the two dictionary reads, which name the language of the PATH (`/locales/it/dictionary` → `it`) |
 | Refusal            | Still translated into the visitor's language, so `rejectResponse` adds `Content-Language` and `Vary`           |

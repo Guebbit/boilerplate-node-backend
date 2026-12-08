@@ -64,7 +64,7 @@ and no more:
 
 | Layer              | What it is                                                         | Example                            | Declared in                                                                              |
 | ------------------ | ------------------------------------------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| **Rule**           | one `action` on one `subject`, optionally narrowed by conditions   | `display:Order`, `create:Refund`   | the owning module's `authorization.yaml`                                                 |
+| **Rule**           | one `action` on one `subject`, optionally narrowed by conditions   | `display:Note`, `create:ApiKey`    | the owning module's `authorization.yaml`                                                 |
 | **Permission set** | a named bundle of rules, per module                                | `OrderDisplay`, `PaymentRefunding` | the same file, beside its rules                                                          |
 | **Role**           | a list of sets, nothing else: no level, no rank, no inherited bits | `support`, `moderator`             | `shared/rules/authorization-roles.root.yaml` and the modules' `authorization-roles.yaml` |
 
@@ -78,7 +78,7 @@ own-rows rule is the **action**, and that is why the vocabulary has two staff ac
 
 | Plain action (the caller's own rows, or the public ones) | Staff action (every row) | Implies            |
 | -------------------------------------------------------- | ------------------------ | ------------------ |
-| `read:Order`, `read:Payment`, `read:Product`             | `display`                | `read`             |
+| `read:User`, `read:ApiKey`, `read:Note`                  | `display`                | `read`             |
 | `update:Note`, `delete:Note`                             | `admin`                  | `update`, `delete` |
 
 A role that holds `read:Note` (its own notes) would be let in by a guard that accepted it for the staff list.

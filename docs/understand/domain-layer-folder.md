@@ -145,7 +145,7 @@ is why the folder carries that name.
 
 | Arriving from                      | Reaction                                               |
 | ---------------------------------- | ------------------------------------------------------ |
-| Java/Spring, .NET, Go, or any DDD  | instant — `orders/domain/` is the expected layout      |
+| Java/Spring, .NET, Go, or any DDD  | instant — `webhooks/domain/` is the expected layout    |
 | Nx / modular monorepos             | familiar — the "domain library" split is the same idea |
 | typical Express or Vue application | often not — this is the page that has to explain it    |
 
@@ -174,12 +174,9 @@ barrel line and a hop.
 
 Both halves are live:
 
-| Kept              | Why it clears the floor                                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `sumLineItems`    | Three modules — `cart`, `orders` and `returns` total through it, so a summary cannot disagree with the order it previews |
-| `orderTotal`      | Every place that owes the customer one number reads it, so the order and the payment intent cannot disagree              |
-| `steppedQuantity` | Frontend (the paired repo's cart quantity helpers): one caller, but a real trap — the clamp catches a double click       |
-| `checkOrderLines` | Ordered reasons that map to distinct status codes and analytics labels                                                   |
+| Kept              | Why it clears the floor                                                |
+| ----------------- | ---------------------------------------------------------------------- |
+| `checkOrderLines` | Ordered reasons that map to distinct status codes and analytics labels |
 
 | Removed             | Why it did not                                                                |
 | ------------------- | ----------------------------------------------------------------------------- |

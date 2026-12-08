@@ -79,6 +79,11 @@ A **line** is a part of a parent with no life of its own. It is written through 
 parent. It has no read of its own: where a line has a URL, that URL only adds, changes or removes
 the line.
 
+| Parent                               | Line collection                        | Add                                                      | Change | Remove                                   |
+| ------------------------------------ | -------------------------------------- | -------------------------------------------------------- | ------ | ---------------------------------------- |
+| the caller's OAuth links             | `/account/oauth/links`                 | `POST /account/oauth/links/{provider}` (a redirect flow) | none   | `DELETE /account/oauth/links/{provider}` |
+| a webhook subscription's secret ring | `/webhooks/subscriptions/{id}/secrets` | `POST …/secrets`                                         | none   | `DELETE …/secrets/{secretId}`            |
+
 - The collection is `/items` when the parent holds one kind of line, the line's own noun when it
   has one (`/secrets`, `/links`), and the parent itself when it is nothing but the list.
 - Every write answers **200 + the whole parent**: no 201, no `Location`, no GET of one line. A GET

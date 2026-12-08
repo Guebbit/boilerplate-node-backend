@@ -24,7 +24,30 @@ It activates only when the relevant env vars are configured.
 
 One row per template (`src/modules/<name>/templates/*.ejs`, collected by `registerTemplateDirectories` in `src/infrastructure/adapters/template-registry.ts`). The `partials/` are includes. The module page describes each flow; this table is the list.
 
-A module that sends a mail adds one row per template here; a build with no such module has no rows.
+A module that sends a mail adds one row per template here; a build with no such module has no rows. This table is a per-tier list and is allowed to differ between tiers: the prose around it stays the same.
+
+| Mail                        | Brief description                                                                                        | Template and module                                                                 | Who receives it          |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------ |
+| Verify request              | Signup, re-send, or a requested address change                                                           | `account.verify-request` ([account](../modules/account.md))                         | the address being proven |
+| Email change notice         | An address change is requested                                                                           | `account.email-change-notice` ([account](../modules/account.md))                    | the OLD address          |
+| Reset request               | A password reset is requested                                                                            | `account.reset-request` ([account](../modules/account.md))                          | the account's address    |
+| Setup request               | An admin created the account with no password (links Terms + privacy)                                    | `account.setup-request` ([account](../modules/account.md))                          | the new user             |
+| Reset confirm               | A reset actually changed the password                                                                    | `account.reset-confirm` ([account](../modules/account.md))                          | the account owner        |
+| Password changed            | A signed-in password change                                                                              | `account.password-changed` ([account](../modules/account.md))                       | the account owner        |
+| Two factor code             | A login with the email second factor, setting that factor up, or "Confirm it's you" with an emailed code | `account.two-factor-code` ([account](../modules/account-two-factor.md))             | the account owner        |
+| Two factor changed          | A factor is added, replaced or removed, 2FA is turned off, or the codes replaced                         | `account.two-factor-changed` ([account](../modules/account-two-factor.md))          | the account owner        |
+| Two factor locked           | Too many wrong codes lock the 2FA checks, or stop the app and emailed codes                              | `account.two-factor-locked` ([account](../modules/account-two-factor.md))           | the account owner        |
+| Two factor backup code used | A backup code signs someone in, or confirms it is them for a guarded action, with the count left         | `account.two-factor-backup-code-used` ([account](../modules/account-two-factor.md)) | the account owner        |
+| Reauth code                 | Step-up for an account with no password                                                                  | `account.reauth-code` ([account](../modules/account-sessions.md))                   | the account owner        |
+| Sign in method changed      | A provider is connected to, or removed from, an existing account                                         | `account.sign-in-method-changed` ([account](../modules/account-oauth.md))           | the account owner        |
+| Deletion scheduled          | An account deletion is requested                                                                         | `account.deletion-scheduled` ([account](../modules/account.md))                     | the account owner        |
+| Restored                    | A scheduled deletion is cancelled                                                                        | `account.restored` ([account](../modules/account.md))                               | the account owner        |
+| Deleted                     | The purge job erases the account                                                                         | `account.deleted` ([account](../modules/account.md))                                | the account owner        |
+| Inactivity warning          | The inactivity reaper's first stage                                                                      | `account.inactivity-warning` ([account](../modules/account.md))                     | the account owner        |
+| Export ready                | A data export finished                                                                                   | `account.export-ready` ([account](../modules/account.md))                           | the account owner        |
+| Export failed               | A data export did not finish                                                                             | `account.export-failed` ([account](../modules/account.md))                          | the account owner        |
+| Minted                      | A credential is created                                                                                  | `api-keys.minted` ([api-keys](../modules/api-keys.md))                              | the minter               |
+| Revoked                     | Credentials are revoked wholesale                                                                        | `api-keys.revoked` ([api-keys](../modules/api-keys.md))                             | the account owner        |
 
 Kept by hand: a change that adds, removes or re-times a mail updates this table in the same change.
 

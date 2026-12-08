@@ -418,7 +418,7 @@ as the enforced allow-list behind `npm run check`, not by the app at runtime —
 
 ## Language-neutral reads
 
-`locales` hands the merged list of every module's language-neutral reads (`AppModule.languageNeutralReads`) to `setCache`, so a response that does not depend on `Accept-Language` is cached once instead of once per language. See [Redis cache keys](../understand/redis-cache-keys.md#language-neutral-routes).
+`attachLocale` runs before routing, so it cannot read a flag off the route that will match. Each module lists its own reads (`AppModule.languageNeutralReads`), `onRegistered` hands the merged list to `setLanguageNeutralReads` (`middlewares/locale.ts`) at boot, and each cached route also declares `languageNeutral: true` on its `setCache`, so a response that does not depend on `Accept-Language` is cached once instead of once per language. See [Redis cache keys](../understand/redis-cache-keys.md#language-neutral-routes).
 
 ## Database overrides and the collection behind them
 
