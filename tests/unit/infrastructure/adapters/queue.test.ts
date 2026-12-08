@@ -894,7 +894,7 @@ describe('consumeFromQueue acknowledgement policy', () => {
         expect(mockAck).not.toHaveBeenCalled();
         /**
          * The broker moves it to `<queue>.dead`; this counter is the only thing that surfaces a
-         * parked job to an operator (see prometheus.alert-rules.yaml's QueueJobsParked).
+         * parked job to an operator.
          */
         expect(await deadLetteredCountFor('jobs')).toBe(before + 1);
     });

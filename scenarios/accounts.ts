@@ -140,3 +140,16 @@ export const SEED_ADMIN_PASSWORD = seedCredentials.admin.password;
 
 /** The demo user's login password — PLAINTEXT; see the file header for why. */
 export const SEED_USER_PASSWORD = seedCredentials.user.password;
+
+/**
+ * What `GET /__test/scenario` and `--describe-to` publish: the scenario's name, the logins the
+ * harness signs in with and the row ids each guarantee name points at.
+ *
+ * @param scenario - the scenario that was built, or `undefined` before the first build
+ * @param subjects - what each guarantee name points at, by name to id
+ * @returns the JSON body the paired frontend reads
+ */
+export const describeSeed = (
+    scenario: string | undefined,
+    subjects: Readonly<Record<string, string>>
+): Record<string, unknown> => ({ scenario, accounts: seedCredentials, subjects });

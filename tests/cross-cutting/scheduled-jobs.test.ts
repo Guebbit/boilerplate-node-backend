@@ -55,12 +55,9 @@ describe('the declared jobs', () => {
         expect(job.staleAfter).toBeDefined();
     });
 
-    it.each(JOBS.filter((job) => job.lease).map((job) => [job.name, job] as const))(
-        '%s holds its lease for a positive time',
-        (_name, job) => {
-            expect(job.lease!.ttlMs).toBeGreaterThan(0);
-        }
-    );
+    it('holds every lease for a positive time', () => {
+        expect(JOBS.filter((job) => job.lease && !(job.lease.ttlMs > 0))).toEqual([]);
+    });
 });
 
 /**

@@ -9,8 +9,8 @@ import { isDeployed, MODULES_ROOT } from '@tests/paths';
  * holds data about an account. A hard delete (Art. 17) runs every module's `personalData.erase`
  * hook inside one transaction, so a module that holds such a model and declares no hook leaves the
  * person's rows behind, silently, in the one place nobody looks. This pins the declaration: its
- * presence, not its correctness (each module's own tests hold that; the real cascade is
- * `tests/integration/erasure.test.ts`).
+ * presence, not its correctness (each module's own tests hold that; the cascade
+ * across modules is a root integration test, on a tier that has one).
  *
  * Read as text, not by loading the modules: the question is what a developer wrote down, and a
  * module that fails to load would otherwise vanish from the check instead of failing it.

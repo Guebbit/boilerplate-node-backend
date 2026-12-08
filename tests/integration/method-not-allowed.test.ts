@@ -2,13 +2,12 @@
  * A known path asked with the wrong method answers 405 + `Allow`, through the real app; an
  * unknown path is still a 404, and the preflight and HEAD keep working (RFC 9110 §15.5.6).
  */
-import { api } from '@tests/http';
+import { api, authenticateAs } from '@tests/http';
 import { setupTestDb } from '@tests/setup-test-db';
 import { listOperations, type HttpMethod, type Operation } from '@tests/spec-walk';
 import { buildUrl, seedWorld } from '@tests/spec-world';
 import { isDeployed } from '@tests/paths';
 import { createUser } from '@modules/users/tests/factories';
-import { authenticateAs } from '@tests/http';
 
 setupTestDb();
 
@@ -125,7 +124,22 @@ describe('what stays as it was', () => {
 });
 
 describe('OPTIONS says what a path accepts', () => {
-    it('answers Allow and Accept-Patch where the path has a PATCH', async () => {
+    it('answers Allow and Accept-Patch where a note path has a PATCH', async () => {
+        const response = await api().options('/notes/some-id');
+
+        expect(response.status).toBe(204);
+        expect(response.headers.allow).toContain('PATCH');
+        expect(response.headers['accept-patch']).toContain('application/merge-patch+json');
+    });
+
+    it('lets a literal note path win over its templated sibling', async () => {
+        const response = await api().options('/notes/search');
+
+        expect(response.headers.allow).toBe('OPTIONS, POST');
+        expect(response.headers['accept-patch']).toBeUndefined();
+    });
+
+    it('answers Allow and Accept-Patch where a user path has a PATCH', async () => {
         const response = await api().options('/users/some-id');
 
         expect(response.status).toBe(204);

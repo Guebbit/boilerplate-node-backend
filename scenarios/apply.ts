@@ -33,7 +33,7 @@ import '@infrastructure/config/dotenv';
 import { deploymentRateLimitRedisUrl } from './support/scripted-environment';
 // Before any model loads: Mongoose defaults are read at schema build.
 import '@infrastructure/runtime/mongoose-boot';
-// Registers the doubles a seed drives (the fake payment provider, the mail log) — see its header.
+// Registers the doubles a seed drives (the mail log) — see its header.
 import './support/development-doubles';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -50,7 +50,7 @@ import { clearRateLimitCounters } from '@infrastructure/http/middlewares/rate-li
 import { isRelaxedEnvironment, nodeEnvironment } from '@infrastructure/runtime/config';
 import { runScript } from '../scripts/run-script';
 import { DEFAULT_SCENARIO, isScenarioName, buildScenario } from '@scenarios/index';
-import { seedCredentials } from '@scenarios/accounts';
+import { describeSeed } from '@scenarios/accounts';
 
 /** `--reset`: empty the database before building, rather than refusing a non-empty one. */
 const reset = process.argv.includes('--reset');
@@ -161,10 +161,7 @@ async function seed() {
          * not make parents. `recursive` also makes an existing directory a no-op.
          */
         await mkdir(path.dirname(describeTo), { recursive: true });
-        await writeFile(
-            describeTo,
-            JSON.stringify({ scenario: scenarioName, accounts: seedCredentials, subjects }, null, 2)
-        );
+        await writeFile(describeTo, JSON.stringify(describeSeed(scenarioName, subjects), null, 2));
         logger.info(`Scenario description written to ${describeTo}.`);
     }
 

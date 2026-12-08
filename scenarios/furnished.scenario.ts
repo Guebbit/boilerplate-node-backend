@@ -15,7 +15,7 @@ import { runInWaves } from './waves';
 
 /**
  * The STARTING rows: the access model, then every `moduleFixtures` entry, in the fewest sequential
- * waves its `after` graph allows (`./waves`). Nothing can resolve a caller until there is a shop
+ * waves its `after` graph allows (`./waves`). Nothing can resolve a caller until there is a tenant
  * to be a member of, which is why the access model runs before any of it.
  *
  * Seeded and never driven, a catalogue has an empty shelf — no product carries stock and each

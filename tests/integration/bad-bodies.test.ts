@@ -18,8 +18,8 @@
  * when no parser matched — not `{}`, the way express 4 did — so an unguarded destructure throws
  * synchronously, before any promise chain's `.catch` can see it. The fix is a guard at each read,
  * NOT a 400: the request reaches its route and gets whatever that route says about a request
- * missing every field, which for login is a 422 — see the enumeration test below for why that is
- * NOT the same answer a wrong password gets, and is not meant to be.
+ * missing every field, which for a create is a 422 — and for login too: see the enumeration test
+ * below for why that is NOT the same answer a wrong password gets, and is not meant to be.
  *
  * Also holds the hostile-CONTENT cases (depth, `__proto__`), which are a different question —
  * well-formed bodies carrying something nasty — but need this exact harness.
@@ -41,17 +41,34 @@ setupTestDb();
 /** Comfortably past `NODE_JSON_BODY_LIMIT` (`src/app/config.ts`, 100kb by default). */
 const OVERSIZED_BODY = JSON.stringify({ email: 'a'.repeat(200_000) });
 
+/** The admin signed in for the running test, made on first use: a loop over doors needs one, not one per door. */
+let signedIn: Promise<string> | undefined;
+
+beforeEach(() => {
+    signedIn = undefined;
+});
+
 /**
- * Every route that reads `request.body` without parsing it through Zod first — the four sites a
- * guard is required at, or an unguarded destructure throws a `TypeError` on a body express never
- * parsed.
+ * The bearer of an admin made inside the test that uses it: `setupTestDb` empties the database
+ * between tests, so an account made once at module level would not exist any more.
+ * @returns the bearer of this test's admin
+ */
+const adminBearer = (): Promise<string> =>
+    (signedIn ??= authenticateAs('admin').then(({ bearer }) => bearer));
+
+/**
+ * Every route that reads `request.body` without parsing it through Zod first — the sites a guard
+ * is required at, or an unguarded destructure throws a `TypeError` on a body express never parsed.
  *
- * `POST /account/signup` and `PUT /account` are multipart routes and are here deliberately:
- * multer is no protection, it calls `next()` untouched when the content-type is not multipart.
- * `PUT /account` and `POST /users` sit behind an auth guard, so `authorize` gets a session onto
- * the request before the guard can turn a body-parsing question into a 401 one.
+ * `POST /account/signup`, `PUT /account` and `PUT /notes/{id}/cover` are multipart routes and are
+ * here deliberately: multer is no protection, it calls `next()` untouched when the content-type is
+ * not multipart. `PUT /account`, `POST /users`, `POST /notes` and the cover door sit behind an
+ * auth guard, so `authorize` gets a session onto the request before the guard can turn a
+ * body-parsing question into a 401 one.
  */
 const BODY_READING_ROUTES = [
+    { method: 'post' as const, path: '/notes', authorize: adminBearer },
+    { method: 'put' as const, path: `/notes/${MISSING_ID}/cover`, authorize: adminBearer },
     { method: 'post' as const, path: '/account/login', authorize: undefined },
     { method: 'post' as const, path: '/account/signup', authorize: undefined },
     {
@@ -62,20 +79,30 @@ const BODY_READING_ROUTES = [
             return bearer;
         }
     },
-    {
-        method: 'post' as const,
-        path: '/users',
-        authorize: async () => {
-            const { bearer } = await authenticateAs('admin');
-            return bearer;
-        }
-    }
+    { method: 'post' as const, path: '/users', authorize: adminBearer }
 ];
 
+/**
+ * The POST doors the refusals below are driven through: a guarded one (a note) and a public one
+ * (the login). Every refusal is app-level and runs before any route, so it must hold on both.
+ */
+const DOORS = [
+    { label: 'POST /notes', path: '/notes', authorize: adminBearer },
+    { label: 'POST /account/login', path: '/account/login', authorize: undefined }
+];
+
+/**
+ * The `Authorization` header a door needs, or none.
+ * @param authorize - the door's sign-in, when it has one
+ */
+const credentialOf = async (authorize?: () => Promise<string>): Promise<Record<string, string>> =>
+    authorize ? { Authorization: await authorize() } : {};
+
 describe('a body the parser refused', () => {
-    it('answers 413 when the body is over the size limit', async () => {
+    it.each(DOORS)('answers 413 when the body is over the size limit: $label', async (door) => {
         const response = await api()
-            .post('/account/login')
+            .post(door.path)
+            .set(await credentialOf(door.authorize))
             .set('Content-Type', 'application/json')
             .send(OVERSIZED_BODY);
 
@@ -83,9 +110,10 @@ describe('a body the parser refused', () => {
         expect(response.body.errors[0].code).toBe('CONTENT_TOO_LARGE');
     });
 
-    it('answers 400 when the JSON is malformed', async () => {
+    it.each(DOORS)('answers 400 when the JSON is malformed: $label', async (door) => {
         const response = await api()
-            .post('/account/login')
+            .post(door.path)
+            .set(await credentialOf(door.authorize))
             .set('Content-Type', 'application/json')
             .send('{"email":');
 
@@ -99,26 +127,53 @@ describe('a body the parser refused', () => {
      * into `{}` (a 200 no-op on a PATCH, an unfiltered search, a soft delete on a DELETE).
      */
     it.each([
-        ['POST /account/login', 'post', '/account/login', 'application/json'],
+        ['POST /notes', 'post', '/notes', 'application/json', adminBearer],
+        [
+            'PATCH merge-patch /notes/{id}',
+            'patch',
+            `/notes/${MISSING_ID}`,
+            'application/merge-patch+json',
+            adminBearer
+        ],
+        ['POST /notes/search', 'post', '/notes/search', 'application/json', adminBearer],
+        [
+            'POST /notes/{id}/publish',
+            'post',
+            `/notes/${MISSING_ID}/publish`,
+            'application/json',
+            adminBearer
+        ],
+        ['POST /account/login', 'post', '/account/login', 'application/json', undefined],
         [
             'PATCH merge-patch /users/{id}',
             'patch',
             `/users/${MISSING_ID}`,
-            'application/merge-patch+json'
+            'application/merge-patch+json',
+            undefined
         ],
-        ['POST /orders/search', 'post', '/orders/search', 'application/json'],
-        ['POST /orders/{id}/cancel', 'post', `/orders/${MISSING_ID}/cancel`, 'application/json']
-    ])('answers 422 on a body that is not an object: %s', async (_label, method, url, type) => {
-        for (const body of ['5', '"x"', 'true', 'null', '[]']) {
-            const response = await api()
-                [method as 'post' | 'patch'](url)
-                .set('Content-Type', type)
-                .send(body);
+        ['POST /orders/search', 'post', '/orders/search', 'application/json', undefined],
+        [
+            'POST /orders/{id}/cancel',
+            'post',
+            `/orders/${MISSING_ID}/cancel`,
+            'application/json',
+            undefined
+        ]
+    ])(
+        'answers 422 on a body that is not an object: %s',
+        async (_label, method, url, type, authorize) => {
+            for (const body of ['5', '"x"', 'true', 'null', '[]']) {
+                const response = await api()
+                    [method as 'post' | 'patch'](url)
+                    .set(await credentialOf(authorize))
+                    .set('Content-Type', type)
+                    .send(body);
 
-            expect(response.status).toBe(422);
-            expect(response.body.errors[0].code).toBe('VALIDATION_ERROR');
+                expect(response.status).toBe(422);
+                expect(response.body.errors[0].code).toBe('VALIDATION_ERROR');
+            }
         }
-    });
+    );
 
     /**
      * 415, and BOTH ways body-parser reaches it — `charset.unsupported` and
@@ -140,32 +195,40 @@ describe('a body the parser refused', () => {
             { 'Content-Type': 'application/json', 'Content-Encoding': 'nonsense' }
         ]
     ])('answers 415 on %s', async (_label, headers) => {
-        const response = await api().post('/account/login').set(headers).send('{"email":"a@b.c"}');
+        for (const door of DOORS) {
+            const response = await api()
+                .post(door.path)
+                .set(await credentialOf(door.authorize))
+                .set(headers)
+                .send('{"email":"a@b.c"}');
 
-        expect(response.status).toBe(415);
-        expect(response.body.errors[0].code).toBe('UNSUPPORTED_MEDIA_TYPE');
+            expect(response.status).toBe(415);
+            expect(response.body.errors[0].code).toBe('UNSUPPORTED_MEDIA_TYPE');
+        }
     });
 
     /**
      * The contract half of the same change. 415 is an APP-level response — nothing in
-     * `account`'s fragment declares it — so it reaches the spec only through
+     * a module's fragment declares it — so it reaches the spec only through
      * `x-app-level-responses`, and an operation that accepts a body must carry it. Asserted here
      * rather than in a contract test because the status and its declaration were added together
      * and are worth failing together.
      *
      * Under the operation's OWN `responses`, not just present somewhere in the file: the
      * component the ref points at is declared once regardless of whether the merge that attaches
-     * it to `POST /account/login` ran at all.
+     * it to the operation ran at all.
      */
     it('is a status the contract declares for the operation that answered it', () => {
         const bundled = parseYaml(
             readFileSync(path.join(__dirname, '..', '..', 'openapi.yaml'), 'utf8')
         ) as { paths: Record<string, { post?: { responses?: Record<string, unknown> } }> };
 
-        const responses = bundled.paths['/account/login']?.post?.responses;
+        for (const door of DOORS) {
+            const responses = bundled.paths[door.path]?.post?.responses;
 
-        expect(responses).toHaveProperty('415');
-        expect(JSON.stringify(responses?.['415'])).toContain('UnsupportedMediaType');
+            expect(responses).toHaveProperty('415');
+            expect(JSON.stringify(responses?.['415'])).toContain('UnsupportedMediaType');
+        }
     });
 
     /**
@@ -173,20 +236,25 @@ describe('a body the parser refused', () => {
      * so the message must stay a constant of ours. body-parser's own text is short and harmless
      * today; forwarding it is the habit that eventually forwards a driver error naming a host.
      */
-    it('says nothing about what the parser actually objected to', async () => {
-        const response = await api()
-            .post('/account/login')
-            .set('Content-Type', 'application/json')
-            .send('{"email":');
+    it.each(DOORS)(
+        'says nothing about what the parser actually objected to: $label',
+        async (door) => {
+            const response = await api()
+                .post(door.path)
+                .set(await credentialOf(door.authorize))
+                .set('Content-Type', 'application/json')
+                .send('{"email":');
 
-        expect(JSON.stringify(response.body)).not.toContain('JSON');
-        expect(JSON.stringify(response.body)).not.toContain('position');
-    });
+            expect(JSON.stringify(response.body)).not.toContain('JSON');
+            expect(JSON.stringify(response.body)).not.toContain('position');
+        }
+    );
 });
 
 describe('a malformed multipart body', () => {
-    /** A customer upload door and a staff one: both sit behind multer. */
+    /** A note's cover, a customer upload door and a staff one: all sit behind multer. */
     const UPLOAD_ROUTES = [
+        { method: 'put' as const, path: `/notes/${MISSING_ID}/cover`, role: 'admin' as const },
         { method: 'put' as const, path: '/account', role: 'user' as const },
         { method: 'put' as const, path: '/users/65dc8a99604c307b702b5ccc', role: 'admin' as const }
     ];
@@ -234,17 +302,17 @@ describe('a body express never parsed', () => {
     );
 
     /**
-     * Express matches `/Account` to the `/account` routes, so the gate has to as well: a path
-     * spelled in another case must not wave a body through unchecked.
+     * Express matches `/Notes` to the `/notes` routes, so the gate has to as well: a path spelled in
+     * another case must not wave a body through unchecked.
      */
     it('answers 415 to a text/plain body on a path spelled in another case', async () => {
-        const { bearer } = await authenticateAs('user');
+        const { bearer } = await authenticateAs('admin');
 
         const response = await api()
-            .patch('/Account')
+            .patch(`/Notes/${MISSING_ID}`)
             .set('Authorization', bearer)
             .set('Content-Type', 'text/plain')
-            .send('{"username":"x"}');
+            .send('{"title":"x"}');
 
         expect(response.status).toBe(415);
     });
@@ -294,6 +362,18 @@ describe('a body express never parsed', () => {
         );
     });
 
+    /** The same shape still creates a note, so the guard did not quietly break the happy path. */
+    it('still creates a note from a correct body', async () => {
+        const { bearer } = await authenticateAs('admin');
+
+        const response = await api()
+            .post('/notes')
+            .set('Authorization', bearer)
+            .send({ title: 'A title', body: 'A body' });
+
+        expect(response.status).toBe(201);
+    });
+
     /** And the same shape still logs in, so the guard did not quietly break the happy path. */
     it('still logs in a correct credential', async () => {
         const user = await createUser({ verifiedAt: new Date() }, 'customer');
@@ -312,28 +392,38 @@ describe('hostile content in a well-formed body', () => {
      * of `[[[…]]]` made every recursive walker behind it throw `RangeError` (a repeatable 500).
      * `limitJsonDepth` refuses past 32 levels, right after the parser, with a 400.
      */
-    it('refuses a body nested past the depth limit with a 400, not a 500', async () => {
-        let nested = '{"email":"a@b.test"}';
-        for (let depth = 0; depth < 200; depth += 1) nested = `{"a":${nested}}`;
+    it.each(DOORS)(
+        'refuses a body nested past the depth limit with a 400, not a 500: $label',
+        async (door) => {
+            let nested = '{"title":"t"}';
+            for (let depth = 0; depth < 200; depth += 1) nested = `{"a":${nested}}`;
 
-        const response = await api()
-            .post('/account/login')
-            .set('Content-Type', 'application/json')
-            .send(nested);
+            const response = await api()
+                .post(door.path)
+                .set(await credentialOf(door.authorize))
+                .set('Content-Type', 'application/json')
+                .send(nested);
 
-        expect(response.status).toBe(400);
-        expect(response.body.errors[0]).toMatchObject({
-            code: 'BAD_REQUEST',
-            details: { reason: 'body-too-deep', maxDepth: 32 }
-        });
-    });
+            expect(response.status).toBe(400);
+            expect(response.body.errors[0]).toMatchObject({
+                code: 'BAD_REQUEST',
+                details: { reason: 'body-too-deep', maxDepth: 32 }
+            });
+        }
+    );
 
     it('refuses the 100 kB `[[[…]]]` body that overflowed every recursive walker', async () => {
         const hostile = `{"title":${'['.repeat(49_990)}${']'.repeat(49_990)}}`;
 
-        for (const route of ['/users/search', '/account/login']) {
+        for (const route of [
+            { path: '/notes/search', authorize: adminBearer },
+            { path: '/notes', authorize: adminBearer },
+            { path: '/users/search', authorize: undefined },
+            { path: '/account/login', authorize: undefined }
+        ]) {
             const response = await api()
-                .post(route)
+                .post(route.path)
+                .set(await credentialOf(route.authorize))
                 .set('Content-Type', 'application/json')
                 .send(hostile);
 
@@ -341,12 +431,13 @@ describe('hostile content in a well-formed body', () => {
         }
     });
 
-    it('still accepts a body nested within the limit', async () => {
-        let nested = '{"email":"a@b.test","password":"whatever12"}';
+    it.each(DOORS)('still accepts a body nested within the limit: $label', async (door) => {
+        let nested = '{"title":"t","body":"b","email":"a@b.test","password":"whatever12"}';
         for (let depth = 0; depth < 20; depth += 1) nested = `{"a":${nested}}`;
 
         const response = await api()
-            .post('/account/login')
+            .post(door.path)
+            .set(await credentialOf(door.authorize))
             .set('Content-Type', 'application/json')
             .send(nested);
 
@@ -354,30 +445,41 @@ describe('hostile content in a well-formed body', () => {
         expect(response.status).toBeLessThan(500);
     });
 
-    it('also guards an Idempotency-Key request, whose fingerprint walks the body', async () => {
-        const hostile = `{"email":${'['.repeat(49_990)}${']'.repeat(49_990)}}`;
+    it.each([
+        { label: 'POST /notes', path: '/notes', authorize: adminBearer },
+        { label: 'POST /account/signup', path: '/account/signup', authorize: undefined }
+    ])(
+        'also guards an Idempotency-Key request, whose fingerprint walks the body: $label',
+        async (door) => {
+            const hostile = `{"title":${'['.repeat(49_990)}${']'.repeat(49_990)}}`;
 
-        const response = await api()
-            .post('/account/signup')
-            .set('Content-Type', 'application/json')
-            .set('Idempotency-Key', 'deep-body-1')
-            .send(hostile);
+            const response = await api()
+                .post(door.path)
+                .set(await credentialOf(door.authorize))
+                .set('Content-Type', 'application/json')
+                .set('Idempotency-Key', 'deep-body-1')
+                .send(hostile);
 
-        expect(response.status).toBe(400);
-    });
+            expect(response.status).toBe(400);
+        }
+    );
 
     /**
      * One end-to-end statement that an ordinary route does not pollute the prototype. The ledger
      * path and the serializer are covered elsewhere; what was missing is the plain case, and it
      * is expected green — body schemas are strict (`z.strictObject`), so an unknown key is refused.
      */
-    it('does not let a __proto__ key in a body reach Object.prototype', async () => {
-        const response = await api()
-            .post('/account/login')
-            .set('Content-Type', 'application/json')
-            .send('{"email":"a@b.test","password":"whatever12","__proto__":{"polluted":true}}');
+    it.each(DOORS)(
+        'does not let a __proto__ key in a body reach Object.prototype: $label',
+        async (door) => {
+            const response = await api()
+                .post(door.path)
+                .set(await credentialOf(door.authorize))
+                .set('Content-Type', 'application/json')
+                .send('{"title":"t","body":"b","__proto__":{"polluted":true}}');
 
-        expect(response.status).toBeLessThan(500);
-        expect(asStub<{ polluted?: unknown }>({}).polluted).toBeUndefined();
-    });
+            expect(response.status).toBeLessThan(500);
+            expect(asStub<{ polluted?: unknown }>({}).polluted).toBeUndefined();
+        }
+    );
 });

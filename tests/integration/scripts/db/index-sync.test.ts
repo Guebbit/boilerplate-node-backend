@@ -90,6 +90,26 @@ const models = (): RegisteredModel[] => Object.values(mongoose.models);
 beforeAll(connect);
 afterAll(disconnect);
 
+/**
+ * Two throwaway models with one unique index each, so the test does not depend on which shipped
+ * model declares one: `uniqueIndexes()` reads whatever is registered, and the pre-flight needs a
+ * unique index to look at. `mongoose.models` is shared by the whole file, so each is registered once.
+ */
+const probe = (name: string, field: string) =>
+    mongoose.models[name] ??
+    mongoose.model(name, new mongoose.Schema({ [field]: { type: String, unique: true } }));
+
+/** The two probe models, registered on first use and with their indexes built. */
+const probeModels = async () => {
+    const models = {
+        first: probe('IndexSyncProbe', 'email'),
+        second: probe('IndexSyncOther', 'tag')
+    };
+    // Mongoose builds the declared index in the background; wait, so a later drop is not raced by it.
+    await Promise.all([models.first.init(), models.second.init()]);
+    return models;
+};
+
 describe('db:sync', () => {
     it('registered a model from every enabled module that ships one', () => {
         /**
@@ -164,19 +184,19 @@ describe('db:sync', () => {
         await dropAllIndexes();
         await applyIndexSync();
         await nativeDb()
-            .collection('users')
+            .collection('notes')
             .createIndex(
                 { createdAt: -1 },
-                { name: 'users_orphan', expireAfterSeconds: 2_592_000 },
+                { name: 'notes_orphan', expireAfterSeconds: 2_592_000 },
                 undefined
             );
 
         const plan = await applyIndexSync();
 
-        const stored = await nativeDb().collection('users').indexes();
-        expect(stored.map(({ name }) => name)).toContain('users_orphan');
-        expect(plan.find(({ collection }) => collection === 'users')?.kept).toEqual([
-            'users_orphan'
+        const stored = await nativeDb().collection('notes').indexes();
+        expect(stored.map(({ name }) => name)).toContain('notes_orphan');
+        expect(plan.find(({ collection }) => collection === 'notes')?.kept).toEqual([
+            'notes_orphan'
         ]);
         // Kept is information, not work: `--check` must not exit non-zero for it.
         expect(plan.some((diff) => hasChanges(diff))).toBe(false);
@@ -186,19 +206,19 @@ describe('db:sync', () => {
         await dropAllIndexes();
         await applyIndexSync();
         await nativeDb()
-            .collection('users')
-            .createIndex({ createdAt: -1 }, { name: 'users_orphan' }, undefined);
+            .collection('notes')
+            .createIndex({ createdAt: -1 }, { name: 'notes_orphan' }, undefined);
 
         const plan = await planIndexSync({ prune: true });
-        expect(plan.find(({ collection }) => collection === 'users')).toMatchObject({
-            toDropUndeclared: ['users_orphan'],
+        expect(plan.find(({ collection }) => collection === 'notes')).toMatchObject({
+            toDropUndeclared: ['notes_orphan'],
             kept: []
         });
 
         await applyIndexSync({ prune: true });
 
-        const stored = await nativeDb().collection('users').indexes();
-        expect(stored.map(({ name }) => name)).not.toContain('users_orphan');
+        const stored = await nativeDb().collection('notes').indexes();
+        expect(stored.map(({ name }) => name)).not.toContain('notes_orphan');
     });
 
     it('replaces a declared index whose options changed', async () => {
@@ -252,36 +272,36 @@ describe('db:sync', () => {
     it('drops a name its model retired, and only that name', async () => {
         await dropAllIndexes();
         await applyIndexSync();
-        const users = models().find(({ collection }) => collection.name === 'users');
-        if (!users) throw new Error('no users model registered');
-        retireIndexes(users.schema, 'users_gone');
+        const notes = models().find(({ collection }) => collection.name === 'notes');
+        if (!notes) throw new Error('no notes model registered');
+        retireIndexes(notes.schema, 'notes_gone');
         await nativeDb()
-            .collection('users')
-            .createIndex({ createdAt: -1 }, { name: 'users_gone' }, undefined);
+            .collection('notes')
+            .createIndex({ createdAt: -1 }, { name: 'notes_gone' }, undefined);
         await nativeDb()
-            .collection('users')
-            .createIndex({ updatedAt: -1 }, { name: 'users_stays' }, undefined);
+            .collection('notes')
+            .createIndex({ updatedAt: -1 }, { name: 'notes_stays' }, undefined);
 
         const plan = await planIndexSync();
-        expect(plan.find(({ collection }) => collection === 'users')).toMatchObject({
-            toDropRetired: ['users_gone'],
-            kept: ['users_stays']
+        expect(plan.find(({ collection }) => collection === 'notes')).toMatchObject({
+            toDropRetired: ['notes_gone'],
+            kept: ['notes_stays']
         });
 
         await applyIndexSync();
 
-        const stored = await nativeDb().collection('users').indexes();
+        const stored = await nativeDb().collection('notes').indexes();
         const names = stored.map(({ name }) => name);
-        expect(names).not.toContain('users_gone');
-        expect(names).toContain('users_stays');
+        expect(names).not.toContain('notes_gone');
+        expect(names).toContain('notes_stays');
     });
 
     it('treats a retired name that is not stored as nothing to do', async () => {
         await dropAllIndexes();
         await applyIndexSync();
-        const users = models().find(({ collection }) => collection.name === 'users');
-        if (!users) throw new Error('no users model registered');
-        retireIndexes(users.schema, 'users_never_existed');
+        const notes = models().find(({ collection }) => collection.name === 'notes');
+        if (!notes) throw new Error('no notes model registered');
+        retireIndexes(notes.schema, 'notes_never_existed');
 
         await expect(planIndexSync()).resolves.toEqual([]);
         await expect(applyIndexSync()).resolves.toEqual([]);
@@ -319,17 +339,18 @@ describe('db:sync', () => {
          * Two collections are given colliding rows and only one is named in the plan, so a scan
          * that quietly ignored its scope would report both and fail here.
          */
+        const { first, second } = await probeModels();
         await dropAllIndexes();
         await nativeDb()
-            .collection('users')
+            .collection(first.collection.name)
             .insertMany([{ email: 'both@example.com' }, { email: 'both@example.com' }]);
         await nativeDb()
-            .collection('locales')
+            .collection(second.collection.name)
             .insertMany([{ tag: 'dupe-tag' }, { tag: 'dupe-tag' }]);
 
-        const usersOnly = [
+        const firstOnly = [
             {
-                collection: 'users',
+                collection: first.collection.name,
                 toCreate: [{ email: 1 }],
                 toReplace: [],
                 toDropRetired: [],
@@ -338,20 +359,20 @@ describe('db:sync', () => {
             }
         ];
 
-        await expect(findBlockingDuplicates(usersOnly)).resolves.toEqual([
+        await expect(findBlockingDuplicates(firstOnly)).resolves.toEqual([
             expect.stringContaining('both@example.com')
         ]);
 
         /**
-         * Unscoped, the same database reports the locale collision too — so the scoping above is
+         * Unscoped, the same database reports the second collision too — so the scoping above is
          * what suppressed it, not an absence of anything to find.
          */
         await expect(findBlockingDuplicates()).resolves.toEqual(
             expect.arrayContaining([expect.stringContaining('dupe-tag')])
         );
 
-        await nativeDb().collection('users').deleteMany({ email: 'both@example.com' });
-        await nativeDb().collection('locales').deleteMany({ tag: 'dupe-tag' });
+        await nativeDb().collection(first.collection.name).deleteMany({});
+        await nativeDb().collection(second.collection.name).deleteMany({});
     });
 
     it('refuses to build a unique index the existing rows already violate', async () => {
@@ -364,9 +385,10 @@ describe('db:sync', () => {
          * Written through the driver rather than the model: the model's own unique index is
          * exactly what this case proves can be absent.
          */
+        const { first } = await probeModels();
         await dropAllIndexes();
         await nativeDb()
-            .collection('users')
+            .collection(first.collection.name)
             .insertMany([{ email: 'clash@example.com' }, { email: 'clash@example.com' }]);
 
         await expect(findBlockingDuplicates()).resolves.toEqual([
@@ -374,7 +396,7 @@ describe('db:sync', () => {
         ]);
         await expect(applyIndexSync()).rejects.toThrow(/more than one document/);
 
-        await nativeDb().collection('users').deleteMany({ email: 'clash@example.com' });
+        await nativeDb().collection(first.collection.name).deleteMany({});
     });
 
     it('plans and builds, pruning, against a database that has no collections yet', async () => {

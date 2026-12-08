@@ -303,7 +303,7 @@ describe('the contract: every core write that answers a versioned resource decla
     it('has a door for every POST it holds', () => {
         const doors = new Set(Object.values(CORE_DOOR_OPERATIONS));
         const unproven = writes
-            // An edit's own answer is held by `tests/integration/conditional-writes-core.test.ts`.
+            // An edit's own answer is held by `tests/contract/write-methods.test.ts`.
             .filter(({ method }) => method === 'post')
             .filter(({ operationId }) => !doors.has(operationId))
             .map(({ operationId }) => operationId);
@@ -329,6 +329,15 @@ describe('the contract: every core write that answers a versioned resource decla
 
 describe('a write that answers no resource of its own carries no tag', () => {
     it('answers a search, which Express would hash, without an ETag', async () => {
+        const { bearer } = await authenticateAs('admin');
+
+        const answer = await post('/notes/search', bearer).send({}).expect(200);
+
+        expect(answer.headers).not.toHaveProperty('etag');
+        expect(answer.headers).not.toHaveProperty('content-location');
+    });
+
+    it('answers a users search, which Express would hash, without an ETag', async () => {
         const { bearer } = await authenticateAs('admin');
 
         const answer = await post('/users/search', bearer).expect(200);

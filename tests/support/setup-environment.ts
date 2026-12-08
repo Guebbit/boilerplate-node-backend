@@ -136,7 +136,7 @@ process.env.NODE_RETURNS_RATE_LIMIT_MAX ??= '1000';
 
 /**
  * `createNoteLimiter` needs the same treatment: keyed on the ACCOUNT, and a contract suite
- * creates many notes as the one seeded customer.
+ * creates many notes as the one signed-in caller.
  */
 process.env.NODE_NOTE_RATE_LIMIT_MAX ??= '1000';
 
@@ -186,6 +186,9 @@ process.env.NODE_API_KEY_RATE_LIMIT_MAX ??= '1000';
 process.env.NODE_PASSWORD_CHECK_RATE_LIMIT_MAX ??= '1000';
 process.env.NODE_PASSWORD_CHECK_RATE_LIMIT_BLOCK_MAX ??= '1000';
 
+/** The one user-facing support address; mail config refuses to load without it. */
+process.env.NODE_SUPPORT_EMAIL ??= 'support@example.com';
+
 /**
  * Bank transfer at checkout, which `GET /payments/methods` offers only where a deployment names
  * both of these. Set here, since a test run loads no `.env`: the `shop` scenario declares
@@ -207,7 +210,6 @@ process.env.NODE_LEGAL_NAME ??= 'Guebbit Demo Shop Srl';
 process.env.NODE_LEGAL_STREET ??= 'Via Roma 1';
 process.env.NODE_LEGAL_CITY ??= 'Milano';
 process.env.NODE_LEGAL_ZIP ??= '20100';
-process.env.NODE_SUPPORT_EMAIL ??= 'support@example.com';
 process.env.NODE_LEGAL_PHONE ??= '+39 02 1234567';
 process.env.NODE_VAT_RATE_DEFAULT ??= '0.22';
 process.env.NODE_VAT_RATE_REDUCED ??= '0.10';
@@ -261,7 +263,7 @@ process.env.NODE_WEBHOOK_SECRET_ENCRYPTION_KEY ??= 'test-webhook-secret-encrypti
  */
 process.env.NODE_PSEUDONYM_KEY ??= 'test-pseudonym-key-for-the-suite';
 
-/** Same reasoning again — address-book and user-phone PII (`src/infrastructure/security/pii-encryption.ts`). */
+/** The PII encryption ring (`src/infrastructure/security/pii-encryption.ts`). */
 process.env.NODE_PII_ENCRYPTION_KEY ??= 'test-pii-encryption-key';
 
 /**
@@ -286,10 +288,9 @@ process.env.NODE_PAYMENT_PROVIDER ??= 'fake';
 process.env.NODE_PAYMENT_WEBHOOK_SECRET ??= 'test-payment-webhook-secret';
 
 /**
- * Declares this environment mail-capable, which is what gates the `email` second factor
- * (`account/two-factor/methods/email.ts`). Nothing is actually delivered — nodemailer runs on
- * `jsonTransport` under `NODE_ENV=test` — but a suite that could not enroll the method would be
- * testing the deployment check rather than the factor.
+ * Declares this environment mail-capable. Nothing is actually delivered — nodemailer runs on
+ * `jsonTransport` under `NODE_ENV=test` — but a suite that sees no mail host would be testing the
+ * deployment check rather than the code.
  */
 process.env.NODE_SMTP_HOST ??= 'smtp.test.invalid';
 

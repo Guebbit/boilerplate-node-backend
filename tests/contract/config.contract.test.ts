@@ -1,7 +1,7 @@
 /**
- * Contract tests for `GET /config` — the one public answer a client boots from: the session config
- * and the OAuth providers (`account`) with the human-challenge config (`antibot`), and who runs the
- * site (`site`) with the Terms version (`account`). Each piece keeps
+ * Contract tests for `GET /config` — the one public answer a client boots from. On core it carries
+ * the session config and the OAuth providers (`account`) with the human-challenge config
+ * (`antibot`), and who runs the site (`site`) with the Terms version (`account`). Each piece keeps
  * its own owner; what is pinned here is that they arrive together, public and briefly cacheable.
  */
 import '@tests/contract';

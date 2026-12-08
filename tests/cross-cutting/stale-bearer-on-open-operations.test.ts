@@ -1,14 +1,14 @@
 /**
  * A bearer that names no live session is refused with 401 `invalid_token` wherever the contract
  * lets a sign-in be presented (`getAuth`), but never on an operation whose contract says
- * `security: []`: sign-in, sign-up, refresh, logout, password reset and the like are exactly where
+ * `security: []`: the config read and the like are exactly where
  * a client holding a stale token must still be answered.
  *
  * The set of exempt operations is read from the bundled spec, not listed here, so a new open
  * operation is covered the moment its contract declares it. Every one is sent a stale bearer
  * over the real mounted chain; none may answer the `invalid_token` challenge.
  *
- * @see docs/understand/security.md#a-bad-bearer-on-a-public-page
+ * @see docs/understand/security.md#where-token-verification-happens
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -53,7 +53,7 @@ describe('a stale bearer on an operation whose contract takes no sign-in', () =>
     it('finds the open operations to send it to', () => {
         // A spec that parsed to nothing would make every case below pass without sending anything.
         expect(openOperations.length).toBeGreaterThan(0);
-        expect(openOperations.map(({ route }) => route)).toContain('/account/login');
+        expect(openOperations.map(({ route }) => route)).toContain('/config');
     });
 
     it.each(
@@ -69,7 +69,7 @@ describe('a stale bearer on an operation whose contract takes no sign-in', () =>
 
     it('is the same bearer that a sign-in-accepting operation refuses', async () => {
         // The canary: without it, a bearer that was simply never bad would pass every case above.
-        const response = await api().get('/account').set('Authorization', STALE_BEARER);
+        const response = await api().get('/notes').set('Authorization', STALE_BEARER);
 
         expect(response.status).toBe(401);
         expect(response.headers['www-authenticate']).toBe(INVALID_TOKEN);

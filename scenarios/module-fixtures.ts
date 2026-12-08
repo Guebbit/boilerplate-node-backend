@@ -23,10 +23,7 @@ export interface ModuleFixtureEntry {
      */
     after?: readonly string[];
     /**
-     * Also seeded by `blank` — the harness-only scenario that exists before there is a shop.
-     * `locales` is the one entry today: a spec that creates its own product still needs the
-     * fallback language active. `users` is NOT baseline — `blank` seeds the NAMED accounts
-     * (`./users`'s `seedNamedUsersCollection`), not the full demo set this entry's `seed` writes.
+     * Also seeded by `blank` — the harness-only scenario, for rows a spec cannot create itself.
      */
     baseline?: boolean;
     /**
@@ -84,8 +81,8 @@ export const historyEdits = (): ((owner: Caller) => Promise<void>)[] => {
 
 /**
  * `moduleFixtures`, narrowed to the entries `blank` also seeds — `blank.ts` runs this (via
- * {@link asWaveEntries}) alongside its own blank-specific fixtures (the named accounts) rather
- * than duplicating a second copy of whichever entries happen to be baseline today.
+ * {@link asWaveEntries}) rather than duplicating a second copy of whichever entries happen to be
+ * baseline today.
  */
 export const baselineModuleFixtures = (): Record<string, ModuleFixtureEntry> => {
     /**

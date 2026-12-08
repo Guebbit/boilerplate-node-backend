@@ -10,6 +10,9 @@
  * `start` would. The database comes from `setupTestDb()` (in-memory Mongo); Redis is genuinely
  * optional, because `getCacheValue` resolves `undefined` on any failure and the request is
  * treated as a cache miss.
+ *
+ * On core the helpers create real accounts and sign them in through `POST /account/login`, so a
+ * test holds a real session.
  */
 import type request from 'supertest';
 import { cookieValue, setCookie } from './cookies';
@@ -39,7 +42,7 @@ interface AuthenticatedTestUser {
  * tests honest: if login stops issuing usable tokens, every contract test fails.
  *
  * `customer` membership, `verifiedAt: new Date()` — this is the account most tests want: a
- * logged-in caller free to use the whole app, checkout and payment included. A test asserting
+ * logged-in caller free to use the whole app. A test asserting
  * UNVERIFIED behaviour builds its own user with `createUser({}, 'unverified')` (`account`'s own
  * suites do exactly that) rather than fighting this default.
  */

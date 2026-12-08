@@ -12,8 +12,7 @@ import { plantSession } from './factories';
 /** A second session besides the one the sweep signs in with, so revoking it leaves the caller in. */
 export const specWorld: SpecWorldContribution = {
     key: 'sessionId',
-    seed: (owner) =>
-        plantSession(String(owner._id), randomUUID()).then((row) => String(row.familyId)),
+    seed: (owner) => plantSession(owner.id, randomUUID()).then((row) => String(row.familyId)),
     parameters: ['sessionId'],
     pathPrefixes: [/^\/account\/sessions\//],
     personalData: 'sessions'

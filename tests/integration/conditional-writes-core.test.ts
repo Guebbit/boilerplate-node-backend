@@ -1,7 +1,8 @@
 /**
  * @module
- * Conditional writes (RFC 9110 §13.1.1) on the core's versioned rows: `ETag` on a read, optional
- * `If-Match` on PUT/PATCH/DELETE, 412 when the row moved since the caller read it.
+ * Conditional writes (RFC 9110 §13.1.1) on versioned rows: `ETag` on a read, optional `If-Match`
+ * on a write, 412 when the row moved since the caller read it. A note is always driven; a tier
+ * with more versioned resources drives those beside it.
  *
  * The twin of `tests/integration/conditional-writes.test.ts`, which keeps the product and order samples: the same
  * rule branches, driven through users, the caller's own account, webhook subscriptions and
@@ -15,6 +16,7 @@ import { createUser } from '@modules/users/tests/factories';
 import { webhookSubscriptionModel } from '@modules/webhooks/model';
 import { webhookSubscriptionRepository } from '@modules/webhooks/repository';
 import { userModel } from '@modules/users/model';
+import { noteModel } from '@modules/notes/model';
 import { userRepository } from '@modules/users/repository';
 import { setPassword } from '@modules/users/services/credentials';
 import type { UserDocument } from '@modules/users/model';
@@ -38,7 +40,7 @@ interface Resource {
     collection: string;
     /** Seeds a row: the path that writes it, the path that reads it, the caller, and the row's id. */
     seed: () => Promise<{ path: string; readPath: string; bearer: string; id: string }>;
-    /** Brings a seeded row to a state its hard delete accepts (an order must be canceled). */
+    /** Brings a seeded row to a state its hard delete accepts (a row whose lifecycle forbids it is moved on first). */
     readyToDelete?: (id: string) => Promise<unknown>;
     /** A body the resource accepts on PATCH; `n` makes two edits differ. */
     edit: (n: number) => Record<string, unknown>;
@@ -50,8 +52,25 @@ interface Resource {
     deleteQuery?: string;
 }
 
-/** The four versioned resources. Each edit touches one field no lifecycle rule guards. */
+/** The versioned resources. Each edit touches one field no lifecycle rule guards. */
 const RESOURCES: Resource[] = [
+    {
+        name: 'a note',
+        collection: 'notes',
+        seed: async () => {
+            const { bearer } = await authenticateAs('admin');
+            const created = await api()
+                .post('/notes')
+                .set('Authorization', bearer)
+                .send({ title: 'First', body: 'Hello' })
+                .expect(201);
+            const id = String(created.body.id);
+            return { path: `/notes/${id}`, readPath: `/notes/${id}`, bearer, id };
+        },
+        edit: (n) => ({ title: `edited-${n.toString()}` }),
+        expected: (n) => `edited-${n.toString()}`,
+        stored: (id) => noteModel.findById(id).then((row) => row?.title)
+    },
     {
         name: 'a user',
         collection: 'users',

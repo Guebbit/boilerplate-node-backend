@@ -39,8 +39,8 @@ const IGNORED_FOR_EMPTINESS: ReadonlySet<string> = new Set(['leases', SEED_MARKE
  *
  * `dropDatabase()` looks like the obvious reset, but it clears each model's index build along
  * with the data — Mongoose only runs `Model.init()` at connect and at schema compile, neither of
- * which fires again after a drop. Everything a unique or TTL index enforces (duplicate-email
- * refusal, payment idempotency, cart expiry) is silently gone until the process restarts. Emptying
+ * which fires again after a drop. Everything a unique or TTL index enforces (an idempotency
+ * key's uniqueness, a TTL expiry) is silently gone until the process restarts. Emptying
  * leaves every collection, and every index on it, exactly where `start()` built it.
  *
  * Used by `./demo`'s `restoreScenario` and `scenarios/apply.ts --reset` — the same bug,
