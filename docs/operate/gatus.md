@@ -53,7 +53,7 @@ The `observability` profile starts Gatus beside Alertmanager (config:
 3. Within about 3 minutes Gatus mails mailpit (`http://localhost:8025`) that `alertmanager-heartbeat` is missing.
 4. `npm run compose -- start alertmanager`: the next ping resolves it, and Gatus mails the resolution.
 
-The other drill, stopping `api` and watching `ApiDown` arrive, is in
+The app's own drill, on a tier that scrapes the app, is in
 [Alert routing](./prometheus.md#the-local-drill).
 
 ## Production: the second machine
@@ -162,7 +162,6 @@ alert. The second machine's weekly upkeep can have its own endpoint the same way
 ## Read next
 
 - [Prometheus](./prometheus.md#alert-routing): the routing and the knobs
-- [Grafana](./grafana.md)
 - [Docker & Podman](../build/docker-and-podman.md)
 - [Backups](./backups.md#the-heartbeat)
 

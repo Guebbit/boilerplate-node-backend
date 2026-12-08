@@ -1,0 +1,15 @@
+# The audit-logs module's alerts: groups `npm run regenerate` joins into
+# docker/observability/prometheus.alert-rules.yaml. Rules only: the header and any other group are the root's.
+groups:
+    - name: audit-logs.rules
+      rules:
+          # The audit trail missed an entry the log still carries. The sink fails open on purpose,
+          # so this counter is the only thing that says the queryable trail has a hole.
+          - alert: AuditSinkFailing
+            expr: increase(audit_sink_failures_total[5m]) > 0
+            for: 0m
+            labels:
+                severity: critical
+            annotations:
+                summary: 'Audit entries are not being persisted'
+                description: 'audit_sink_failures_total increased in the last 5 minutes — GET /observability/audit is missing entries the log has.'

@@ -1,0 +1,16 @@
+# Cases for `api-keys/alerts.yaml`: joined into docker/observability/prometheus.alert-rules.test.yaml by
+# `npm run regenerate`. Cases only: `rule_files` and the interval are the root's.
+tests:
+    - interval: 1m
+      input_series:
+          - series: security_events_total{event="security.api_key.revoked"}
+            values: 0 0 1 1 1 1
+      alert_rule_test:
+          - eval_time: 5m
+            alertname: RevokedApiKeyUsed
+            exp_alerts:
+                - exp_labels:
+                      severity: warning
+                  exp_annotations:
+                      summary: A revoked API key was presented with its real secret
+                      description: "security.api_key.revoked fired in the last 15 minutes \u2014 whoever holds the key was not told it was revoked."

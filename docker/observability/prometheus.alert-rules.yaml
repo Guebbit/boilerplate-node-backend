@@ -168,39 +168,6 @@ groups:
                 summary: 'The transactional outbox parked an event as dead'
                 description: 'outbox_events_dead_total increased in the last 15 minutes — a consumer of a domain event kept failing. Inspect `outboxevents` rows with status "dead".'
 
-          # Fleet-wide webhook delivery failure: a failed delivery never parks (it reschedules on
-          # its own row, and the sweep republishes it), so `QueueJobsParked` above never fires for
-          # this queue — this is the signal that actually surfaces it. Zero successes while
-          # attempts keep landing is our-side (egress, DNS, signing), never one subscriber's
-          # endpoint — that stays quiet by design, see `docs/modules/webhooks.md`.
-          - alert: WebhookDeliveriesFailingEverywhere
-            # `outcome` differs on each side, so each side is summed down to one value first: an
-            # `and` between the raw series never matched. `or vector(0)` covers a success series
-            # that never existed at all.
-            expr: |
-                (sum(increase(webhook_delivery_attempts_total{outcome="success"}[30m])) or vector(0)) == 0
-                and
-                sum(increase(webhook_delivery_attempts_total{outcome="failure"}[30m])) > 10
-            for: 0m
-            labels:
-                severity: critical
-            annotations:
-                summary: 'Every webhook delivery attempt is failing'
-                description: 'No successful webhook delivery in 30 minutes while attempts keep arriving — a platform-side outage (egress, DNS, signing), not one endpoint.'
-
-          # The retry sweep (`sweep:webhook-retries`, every minute) is what moves a
-          # `pending` row back onto the queue once its `nextAttemptAt` arrives. A nonzero, growing
-          # `webhook_deliveries_overdue` (`metrics.ts`) for 15 minutes straight means the cron
-          # itself stopped running, not that deliveries are merely retrying on schedule.
-          - alert: WebhookRetriesStalled
-            expr: webhook_deliveries_overdue > 0
-            for: 15m
-            labels:
-                severity: warning
-            annotations:
-                summary: 'Webhook retries are not being swept'
-                description: 'webhook_deliveries_overdue has stayed above zero for 15 minutes — the retry sweep cron may not be running.'
-
           # A job that has not recorded a success for longer than it may. How long is the job's own
           # `staleAfter` (`shared/rules/jobs.yaml`, a module's `module.yaml`), exported by every
           # process as `job_stale_after_seconds`. This rule takes the jobs that may go a day or more
@@ -255,8 +222,67 @@ groups:
 
     # Security signals. Every threshold below is a starting point sized for a quiet site:
     # "tune to your traffic" before trusting it. A busy deployment raises the rates; a quiet one
-    # may lower them. Label names are the ones the metrics register (see docs/operate/prometheus.md).
+    # may lower them. Label names are the ones the metrics register (see docs/modules/observability.md#alert-rules).
     - name: security.rules
+      rules:
+          # Forced browsing and token probing: 401 and 403 answers per second, all routes together.
+          # Tune to your traffic: a SPA whose sessions expire together produces a short burst of 401.
+          - alert: UnauthorizedForbiddenRate
+            expr: sum(rate(http_requests_total{status_code=~"401|403"}[5m])) > 2
+            for: 10m
+            labels:
+                severity: warning
+            annotations:
+                summary: '401 and 403 answers above 2 per second'
+                description: 'The API has refused more than 2 requests per second for 10 minutes — a scanner, a broken client or an expired deployment secret.'
+
+          # The limits Redis is unreachable, so budgets count per process. A limit is
+          # weaker than configured for as long as this rises.
+          - alert: RateLimitStoreFallback
+            expr: increase(rate_limit_store_fallback_total[5m]) > 0
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'Rate limits are running without the limits Redis'
+                description: 'rate_limit_store_fallback_total increased in the last 5 minutes for namespace {{ $labels.namespace }} — budgets are per process.'
+
+          # Callers are hitting a rate limit hard, the global brake included (it writes no audit
+          # entry, so this is its only trace). Tune to your traffic: 1/s is sustained, not a burst.
+          - alert: RateLimitRefusals
+            expr: sum by (budget) (rate(rate_limit_refusals_total[5m])) > 1
+            for: 10m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'A rate limit is refusing more than 1 request per second'
+                description: 'Budget {{ $labels.budget }} has refused over 1 request per second for 10 minutes.'
+
+          # A promise nobody handled: an error lost, and whatever the promise was meant to finish.
+          # The process keeps running on purpose, so nothing else says it happened.
+          - alert: UnhandledRejections
+            expr: increase(process_unhandled_rejections_total[15m]) > 0
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'A promise rejection went unhandled'
+                description: 'process_unhandled_rejections_total increased in the last 15 minutes — a bug, find it in the logs.'
+
+          # Credential attacks the guards audit and count (`security_events_total`, one series per
+          # `security.*` audit action). Tune to your traffic before trusting these thresholds.
+          # A forged or garbled bearer has no customer behind it. A handful is a scanner; a steady
+          # stream is someone testing tokens. Tune to your traffic: 10 per 15 minutes.
+          - alert: ForgedBearerTokens
+            expr: sum(increase(security_events_total{event=~"security.token.(invalid_signature|malformed)"}[15m])) > 10
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'Bearer tokens with a bad signature or no JWT shape are arriving'
+                description: 'security_events_total for security.token.* rose by more than 10 in 15 minutes — see the audit trail for the route and address.'
+
+    - name: account.rules
       rules:
           # Credential stuffing, as a volume: failed logins per second, all accounts together.
           # Tune to your traffic: 1/s is about a hundred failures a minute, far above typos.
@@ -321,95 +347,6 @@ groups:
                 summary: 'An authenticator-app secret could not be decrypted'
                 description: 'auth_two_factor_secret_unreadable_total increased in the last 15 minutes: a TOTP key may be missing or swapped.'
 
-          # The audit trail missed an entry the log still carries. The sink fails open on purpose,
-          # so this counter is the only thing that says the queryable trail has a hole.
-          - alert: AuditSinkFailing
-            expr: increase(audit_sink_failures_total[5m]) > 0
-            for: 0m
-            labels:
-                severity: critical
-            annotations:
-                summary: 'Audit entries are not being persisted'
-                description: 'audit_sink_failures_total increased in the last 5 minutes — GET /observability/audit is missing entries the log has.'
-
-          # Forced browsing and token probing: 401 and 403 answers per second, all routes together.
-          # Tune to your traffic: a SPA whose sessions expire together produces a short burst of 401.
-          - alert: UnauthorizedForbiddenRate
-            expr: sum(rate(http_requests_total{status_code=~"401|403"}[5m])) > 2
-            for: 10m
-            labels:
-                severity: warning
-            annotations:
-                summary: '401 and 403 answers above 2 per second'
-                description: 'The API has refused more than 2 requests per second for 10 minutes — a scanner, a broken client or an expired deployment secret.'
-
-          # The limits Redis is unreachable, so budgets count per process. A limit is
-          # weaker than configured for as long as this rises.
-          - alert: RateLimitStoreFallback
-            expr: increase(rate_limit_store_fallback_total[5m]) > 0
-            for: 0m
-            labels:
-                severity: warning
-            annotations:
-                summary: 'Rate limits are running without the limits Redis'
-                description: 'rate_limit_store_fallback_total increased in the last 5 minutes for namespace {{ $labels.namespace }} — budgets are per process.'
-
-          # Callers are hitting a rate limit hard, the global brake included (it writes no audit
-          # entry, so this is its only trace). Tune to your traffic: 1/s is sustained, not a burst.
-          - alert: RateLimitRefusals
-            expr: sum by (budget) (rate(rate_limit_refusals_total[5m])) > 1
-            for: 10m
-            labels:
-                severity: warning
-            annotations:
-                summary: 'A rate limit is refusing more than 1 request per second'
-                description: 'Budget {{ $labels.budget }} has refused over 1 request per second for 10 minutes.'
-
-          # A promise nobody handled: an error lost, and whatever the promise was meant to finish.
-          # The process keeps running on purpose, so nothing else says it happened.
-          - alert: UnhandledRejections
-            expr: increase(process_unhandled_rejections_total[15m]) > 0
-            for: 0m
-            labels:
-                severity: warning
-            annotations:
-                summary: 'A promise rejection went unhandled'
-                description: 'process_unhandled_rejections_total increased in the last 15 minutes — a bug, find it in the logs.'
-
-          # Credential attacks the guards audit and count (`security_events_total`, one series per
-          # `security.*` audit action). Tune to your traffic before trusting these thresholds.
-          # A forged or garbled bearer has no customer behind it. A handful is a scanner; a steady
-          # stream is someone testing tokens. Tune to your traffic: 10 per 15 minutes.
-          - alert: ForgedBearerTokens
-            expr: sum(increase(security_events_total{event=~"security.token.(invalid_signature|malformed)"}[15m])) > 10
-            for: 0m
-            labels:
-                severity: warning
-            annotations:
-                summary: 'Bearer tokens with a bad signature or no JWT shape are arriving'
-                description: 'security_events_total for security.token.* rose by more than 10 in 15 minutes — see the audit trail for the route and address.'
-
-          # A retired secret is still in circulation, or a key leaked and was revoked too late.
-          # A rate above zero is the alert: the secret was CORRECT, so someone holds it.
-          - alert: RevokedApiKeyUsed
-            expr: sum(increase(security_events_total{event="security.api_key.revoked"}[15m])) > 0
-            for: 0m
-            labels:
-                severity: warning
-            annotations:
-                summary: 'A revoked API key was presented with its real secret'
-                description: 'security.api_key.revoked fired in the last 15 minutes — whoever holds the key was not told it was revoked.'
-
-          # Prometheus holds the token; anyone else sending one is guessing it.
-          - alert: MetricsTokenGuessed
-            expr: sum(increase(security_events_total{event="security.metrics_token.invalid"}[15m])) > 0
-            for: 0m
-            labels:
-                severity: warning
-            annotations:
-                summary: 'The metrics endpoint received a wrong bearer token'
-                description: 'security.metrics_token.invalid fired in the last 15 minutes. If it is your own scraper, its token is stale.'
-
           # One-time links (reset, verify, email change, delete) refused as unknown or expired.
           # Stale links are normal; a burst on one flow is link guessing. Tune to your traffic.
           - alert: OneTimeTokenGuessing
@@ -432,9 +369,6 @@ groups:
                 summary: 'A refresh token was replayed after rotation'
                 description: 'auth_refresh_token_reuse_detected_total increased — a session token leaked; the account was signed out everywhere.'
 
-    # Signals the business cannot ignore, each a counter that has no other watcher.
-    - name: business.rules
-      rules:
           # A person asked for their Art. 15 copy and did not get it, and the one-month deadline of
           # Art. 12(3) is running.
           - alert: AccountExportFailing
@@ -445,6 +379,44 @@ groups:
             annotations:
                 summary: 'A personal-data export failed'
                 description: 'account_export_failed_total rose in the last 15 minutes: a data-subject request is unanswered, and the GDPR deadline is running.'
+
+    - name: api-keys.rules
+      rules:
+          # A retired secret is still in circulation, or a key leaked and was revoked too late.
+          # A rate above zero is the alert: the secret was CORRECT, so someone holds it.
+          - alert: RevokedApiKeyUsed
+            expr: sum(increase(security_events_total{event="security.api_key.revoked"}[15m])) > 0
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'A revoked API key was presented with its real secret'
+                description: 'security.api_key.revoked fired in the last 15 minutes — whoever holds the key was not told it was revoked.'
+
+    - name: audit-logs.rules
+      rules:
+          # The audit trail missed an entry the log still carries. The sink fails open on purpose,
+          # so this counter is the only thing that says the queryable trail has a hole.
+          - alert: AuditSinkFailing
+            expr: increase(audit_sink_failures_total[5m]) > 0
+            for: 0m
+            labels:
+                severity: critical
+            annotations:
+                summary: 'Audit entries are not being persisted'
+                description: 'audit_sink_failures_total increased in the last 5 minutes — GET /observability/audit is missing entries the log has.'
+
+    - name: observability.rules
+      rules:
+          # Prometheus holds the token; anyone else sending one is guessing it.
+          - alert: MetricsTokenGuessed
+            expr: sum(increase(security_events_total{event="security.metrics_token.invalid"}[15m])) > 0
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'The metrics endpoint received a wrong bearer token'
+                description: 'security.metrics_token.invalid fired in the last 15 minutes. If it is your own scraper, its token is stale.'
 
     - name: users.rules
       rules:
@@ -459,3 +431,38 @@ groups:
             annotations:
                 summary: 'A stored phone number could not be read'
                 description: 'users_phone_unreadable_total rose in the last 15 minutes: an encryption key was dropped from the ring, or a value was copied to another account. The account pages leave the phone out and a data export of that account fails. See docs/operate/key-rotation.md.'
+
+    - name: webhooks.rules
+      rules:
+          # Fleet-wide webhook delivery failure: a failed delivery never parks (it reschedules on
+          # its own row, and the sweep republishes it), so `QueueJobsParked` never fires for
+          # this queue — this is the signal that actually surfaces it. Zero successes while
+          # attempts keep landing is our-side (egress, DNS, signing), never one subscriber's
+          # endpoint — that stays quiet by design, see `docs/modules/webhooks.md`.
+          - alert: WebhookDeliveriesFailingEverywhere
+            # `outcome` differs on each side, so each side is summed down to one value first: an
+            # `and` between the raw series never matched. `or vector(0)` covers a success series
+            # that never existed at all.
+            expr: |
+                (sum(increase(webhook_delivery_attempts_total{outcome="success"}[30m])) or vector(0)) == 0
+                and
+                sum(increase(webhook_delivery_attempts_total{outcome="failure"}[30m])) > 10
+            for: 0m
+            labels:
+                severity: critical
+            annotations:
+                summary: 'Every webhook delivery attempt is failing'
+                description: 'No successful webhook delivery in 30 minutes while attempts keep arriving — a platform-side outage (egress, DNS, signing), not one endpoint.'
+
+          # The retry sweep (`sweep:webhook-retries`, every minute) is what moves a
+          # `pending` row back onto the queue once its `nextAttemptAt` arrives. A nonzero, growing
+          # `webhook_deliveries_overdue` (`metrics.ts`) for 15 minutes straight means the cron
+          # itself stopped running, not that deliveries are merely retrying on schedule.
+          - alert: WebhookRetriesStalled
+            expr: webhook_deliveries_overdue > 0
+            for: 15m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'Webhook retries are not being swept'
+                description: 'webhook_deliveries_overdue has stayed above zero for 15 minutes — the retry sweep cron may not be running.'

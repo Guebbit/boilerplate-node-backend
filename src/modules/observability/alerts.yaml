@@ -1,0 +1,14 @@
+# The observability module's alerts: groups `npm run regenerate` joins into
+# docker/observability/prometheus.alert-rules.yaml. Rules only: the header and any other group are the root's.
+groups:
+    - name: observability.rules
+      rules:
+          # Prometheus holds the token; anyone else sending one is guessing it.
+          - alert: MetricsTokenGuessed
+            expr: sum(increase(security_events_total{event="security.metrics_token.invalid"}[15m])) > 0
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'The metrics endpoint received a wrong bearer token'
+                description: 'security.metrics_token.invalid fired in the last 15 minutes. If it is your own scraper, its token is stale.'

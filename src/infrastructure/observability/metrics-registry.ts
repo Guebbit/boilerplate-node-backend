@@ -55,7 +55,7 @@ const _processUptimeGauge = new Gauge({
  * prom-client ships `used`/`total` but not this: `total` is heap V8 has committed so far and
  * grows on demand, so `used / total` sits near 1 on a healthy process — an alert on that ratio
  * fires permanently. `heap_size_limit` is the fixed ceiling, so `used / limit` is what actually
- * means "close to OOM" (see `HighHeapUsage` in `prometheus.alert-rules.yaml`).
+ * means "close to OOM".
  */
 const _heapSizeLimitGauge = new Gauge({
     ...gaugeConfig(infrastructureMetricData.nodejsHeapSizeLimitBytes),

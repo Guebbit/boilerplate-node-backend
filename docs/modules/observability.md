@@ -146,6 +146,94 @@ module's locale, and shows an unlabelled key as it is.
 The contract is `ObservabilityFigure` in this module's `openapi.yaml`; the registry side is
 `resolveFigures` in `kernel/registry.ts`; the read is `services/figures.ts`.
 
+## What `/observability/metrics` exposes
+
+| Metric                                                    | Why it is here                                                                                  |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `http_requests_total`                                     | request rate, split by method/route/status                                                      |
+| `http_request_duration_seconds`                           | latency histogram for p50/p95/p99                                                               |
+| `http_request_errors_total`                               | 4xx/5xx counts                                                                                  |
+| `http_requests_in_flight`                                 | concurrency at a glance                                                                         |
+| `dependency_up`                                           | each backing service serving (1) or not (0); unconfigured ones are not reported                 |
+| `cache_invalidation_failures_total`                       | writes whose stale cached response survived                                                     |
+| `cache_requests_total`                                    | `setCache` lookups by outcome — hit/miss/stale/refresh                                          |
+| `query_timeouts_total`                                    | database queries killed at the time limit (answered 503 `QUERY_TIMEOUT`)                        |
+| `rate_limit_store_fallback_total`                         | limiter operations served without the `limits` Redis                                            |
+| `rate_limit_refusals_total`                               | requests refused with 429, by budget                                                            |
+| `process_unhandled_rejections_total`                      | promise rejections nobody handled (the process keeps running)                                   |
+| `queue_jobs_dead_lettered_total`                          | jobs parked in a `<queue>.dead`, or as `dead` in the fallback queue, by queue name              |
+| `queue_held_jobs`, `queue_held_jobs_oldest_age_seconds`   | jobs held in the database while the broker was down, by channel: how many, and the oldest's age |
+| `webhook_delivery_attempts_total`                         | outbound webhook delivery attempts, by outcome                                                  |
+| `webhook_subscriptions_auto_disabled_total`               | subscriptions auto-disabled for sustained failure                                               |
+| `webhook_deliveries_overdue`                              | pending deliveries more than 10 min past due                                                    |
+| `security_events_total`                                   | forged or guessed credentials, by `security.*` action                                           |
+| `auth_stale_credentials_total`                            | expired, revoked, idle or suspended credentials presented, by kind and reason                   |
+| `auth_one_time_token_rejected_total`                      | refused reset/verify/email-change/restore links, by flow                                        |
+| `auth_refresh_token_reuse_detected_total`                 | refresh tokens replayed after rotation                                                          |
+| `audit_sink_failures_total`                               | audit entries that could not be persisted                                                       |
+| `account_export_failed_total`                             | data exports whose build failed                                                                 |
+| `outbox_events_published_total` (+ `_retried_`, `_dead_`) | [outbox](../understand/outbox.md) delivery outcomes                                             |
+| `db_client_operation_duration_seconds`                    | histogram of every database command, by collection, operation, outcome                          |
+| `auth_login_total`, `account_export_failed_total`, …      | business counters                                                                               |
+| `process_*` and `nodejs_*`                                | default `prom-client` runtime metrics                                                           |
+
+The `route` label is the template Express matched — `/notes/:id` — read on `finish`, or
+`unmatched` for a request that reached no handler. Never a requested path: prom-client evicts
+nothing, and a public deployment is scanned against a near-infinite path dictionary, so a label
+derived from the URL grows the registry for the life of the process.
+
+## Alert rules {#alert-rules}
+
+The app's rules are `docker/observability/prometheus.alert-rules.yaml`, a generated file: `npm run regenerate` joins `prometheus.alert-rules.root.yaml` (the rules that belong to no module) with each module's own `alerts.yaml`, so a removed module takes its alerts with it. Its `promtool` cases (`prometheus.alert-rules.test.yaml`) are joined the same way from `prometheus.alert-rules.test.root.yaml` and each module's `alerts.test.yaml`. Edit a root or a module file, never the output. The `security.rules` group that stays in the root (401/403, rate-limit, unhandled-rejection and forged-bearer signals) is sized for a quiet shop, and the rules each module owns follow it: every threshold carries a "tune to your traffic" comment, and none should be trusted before it has seen yours. <!-- doc-paths:ignore -->
+
+The rules of the host (`Watchdog`, `AlertmanagerNotificationsFailing`, `PrometheusRuleEvaluationFailures`, `DiskAlmostFull`) are on [Prometheus](../operate/prometheus.md#alert-rules). The rules on a module's own metrics are on that module's page: [`account`](./account.md#alert-rules), [`webhooks`](./webhooks.md#alert-rules), [`audit-logs`](./audit-logs.md#alert-rules), [`api-keys`](./api-keys.md#alert-rules) and [`users`](./users.md#a-phone-that-cannot-be-read). This module owns the metrics route's own alert and the app-wide ones:
+
+| Alert                        | What it means                                                                                                                                                                                                                                |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ApiDown`                    | scrape target unreachable > 1 min                                                                                                                                                                                                            |
+| `WorkerDown`                 | the queue worker's scrape target unreachable > 1 min: queued jobs (mail, image digests, webhooks) are not being taken                                                                                                                        |
+| `HeldJobsStuck`              | the oldest job held in the database fallback queue for a channel has waited > 15 min (`queue_held_jobs_oldest_age_seconds`): no worker of the role that takes it is draining. Held jobs have no TTL                                          |
+| `DependencyUnavailable`      | the app reports Mongo (critical, 1 min), Redis or RabbitMQ (warning, 5 min) as not serving (`dependency_up`)                                                                                                                                 |
+| `ApiRestarting`              | more than 2 process starts in 15 min: a crash loop (scrape every copy as its own target; `ApiDown` mutes it)                                                                                                                                 |
+| `HighErrorRate`              | 5xx rate > 5 % of requests over 5 min (4xx are the client's, and have their own rules)                                                                                                                                                       |
+| `HighP95Latency`             | p95 latency > 2 s over 5 min                                                                                                                                                                                                                 |
+| `HighInFlightRequests`       | > 100 concurrent requests for 2 min                                                                                                                                                                                                          |
+| `HighHeapUsage`              | heap > 90 % for 5 min                                                                                                                                                                                                                        |
+| `QueueJobsParked`            | any job parked in `<queue>.dead` in the last 15 min                                                                                                                                                                                          |
+| `OutboxEventsDead`           | any outbox event given up on in the last 15 min                                                                                                                                                                                              |
+| `ScheduledJobStale`          | a job that may go a day or more between successes (the nightly ones, the weekly one) has not recorded one within its own `staleAfter`, 48 h unless it declares another; keeps firing until the job runs again or its `leases` row is deleted |
+| `FrequentSweepStale`         | a job whose `staleAfter` is under a day (the every-minute and every-5-minute sweeps) has not recorded a success within it, 30 or 60 minutes today                                                                                            |
+| `ScheduledJobNeverSucceeded` | a job has been recorded as run for over an hour and has never recorded a success                                                                                                                                                             |
+| `UnauthorizedForbiddenRate`  | 401 and 403 answers above 2 per second for 10 min                                                                                                                                                                                            |
+| `RateLimitStoreFallback`     | any limiter operation served without the `limits` Redis in 5 min                                                                                                                                                                             |
+| `RateLimitRefusals`          | one budget refusing over 1 request per second for 10 min                                                                                                                                                                                     |
+| `UnhandledRejections`        | any unhandled promise rejection in 15 min                                                                                                                                                                                                    |
+| `ForgedBearerTokens`         | more than 10 bad-signature or malformed bearer tokens in 15 min                                                                                                                                                                              |
+| `MetricsTokenGuessed`        | a wrong bearer token on `/observability/metrics`                                                                                                                                                                                             |
+
+The expression, the `for` and the severity of each are in the rules file; the conditions above are the meaning, not a copy of the thresholds.
+
+## Observability endpoints
+
+See [Observability Endpoints](../reference/observability.md) for the full list. Key routes:
+
+| Route                                 | Auth                                  | Returns                                                                                                         |
+| ------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `GET /observability/metrics`          | scraper bearer (`NODE_METRICS_TOKEN`) | Raw Prometheus exposition (text/plain) — scrape target                                                          |
+| `GET /observability/health`           | `read:ObservabilitySnapshot`          | Full health snapshot: DB status, memory, CPU, integration flags, uptime                                         |
+| `GET /observability/metrics/overview` | `read:ObservabilitySnapshot`          | KPI summary: HTTP totals, error rate, in-flight count, p50/p95 latency, auth counters, totals other modules add |
+| `GET /observability/audit`            | `read:ObservabilitySnapshot`          | Recent incidents from the persisted audit trail, newest first                                                   |
+
+These endpoints return **curated, domain-shaped summaries** — they are the data layer for a custom frontend, not raw Prometheus query results.
+
+## SSE metrics stream
+
+- `GET /observability/events` (`text/event-stream`, authenticated by refresh cookie, needs `read:ObservabilitySnapshot`)
+
+Emits `metrics.snapshot` immediately on connect, then `metrics.updated` every 5 s and a `heartbeat` every 15 s.
+
+Use this for live widgets in a custom UI. For historical charts, query your backend (which can read Prometheus), not process-local memory.
+
 ## Read next
 
 - [`audit-logs`](./audit-logs.md) — the collection behind the audit route

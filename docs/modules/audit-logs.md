@@ -418,6 +418,14 @@ Mongo refuses the conflicting options. `npm run db:sync` replaces the index (dro
 why `db:bootstrap` syncs before the server starts.
 :::
 
+## Alert rules {#alert-rules}
+
+This module's own rules are in its `alerts.yaml`, with their `promtool` cases in `alerts.test.yaml`; `npm run regenerate` joins them into the app rules ([Prometheus](../operate/prometheus.md#alert-rules)). Every threshold is a starting point: tune it to your traffic before trusting it. <!-- doc-paths:ignore -->
+
+| Alert              | What it means                          |
+| ------------------ | -------------------------------------- |
+| `AuditSinkFailing` | any audit entry not persisted in 5 min |
+
 ## Read next
 
 - [`observability`](./observability.md) — the module's OTHER reader, `GET /observability/audit`

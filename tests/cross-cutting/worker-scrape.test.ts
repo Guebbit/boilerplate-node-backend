@@ -49,8 +49,8 @@ const jobOf = (file: string, job: string) => {
 const workerPort = String(serverConfig().NODE_WORKER_PORT);
 
 describe.each([
-    'docker/observability/prometheus.config.yaml',
-    'docker/observability/prometheus.production.config.yaml'
+    'docker/observability/prometheus.app-scrape.yaml',
+    'docker/observability/prometheus.app-scrape.production.yaml'
 ])('%s', (file) => {
     it('scrapes the worker at its own port, on the API scrape path with the API token', () => {
         const worker = jobOf(file, 'worker');

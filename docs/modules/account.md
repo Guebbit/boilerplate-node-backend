@@ -214,6 +214,21 @@ Identity is one generic subdomain. Keycloak, Auth0 and better-auth all keep it a
 - No capability modules (a "login" module, a "tokens" module): they would share one collection.
 - No external identity provider: the contract is the core of a two-backend boilerplate.
 
+## Alert rules {#alert-rules}
+
+This module's own rules are in its `alerts.yaml`, with their `promtool` cases in `alerts.test.yaml`; `npm run regenerate` joins them into the app rules ([Prometheus](../operate/prometheus.md#alert-rules)). Every threshold is a starting point: tune it to your traffic before trusting it. <!-- doc-paths:ignore -->
+
+| Alert                        | What it means                                                                                                                                                    |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LoginFailureRate`           | failed logins above 1 per second for 5 min                                                                                                                       |
+| `LoginFailureShare`          | over half of logins failing for 10 min, with real traffic                                                                                                        |
+| `TwoFactorChallengeFailures` | login-time 2FA failures above 0.1 per second for 10 min                                                                                                          |
+| `TwoFactorDisableFailures`   | any failed attempt to disable 2FA in 15 min                                                                                                                      |
+| `TwoFactorSecretUnreadable`  | an authenticator-app secret the server cannot decrypt (a key lost or swapped) in 15 min: the person's app codes are refused while their other factors still work |
+| `OneTimeTokenGuessing`       | more than 20 refused one-time link tokens on one flow in 15 min                                                                                                  |
+| `RefreshTokenReuse`          | a refresh token was replayed after rotation                                                                                                                      |
+| `AccountExportFailing`       | any personal-data export failed in 15 min (the GDPR deadline is running)                                                                                         |
+
 ## Read next
 
 - [Proving an address, deletion and data export](./account-proof-and-export.md) — a deeper page of this module

@@ -44,7 +44,7 @@ exporters:
             insecure: true
 
     # Expose the derived service-graph metrics for Prometheus to scrape. This is a *pull*
-    # endpoint on the collector itself (job `otel-collector-spanmetrics` in prometheus.config.yaml),
+    # endpoint on the collector itself (job `otel-collector-spanmetrics` in prometheus.app-scrape.yaml),
     # deliberately not the same port as the collector's own internal telemetry on 8888 — mixing
     # them would make "is the collector healthy" and "what did the collector derive" one target.
     prometheus:

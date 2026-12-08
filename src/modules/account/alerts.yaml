@@ -1,0 +1,100 @@
+# The account module's alerts: groups `npm run regenerate` joins into
+# docker/observability/prometheus.alert-rules.yaml. Rules only: the header and any other group are the root's.
+groups:
+    - name: account.rules
+      rules:
+          # Credential stuffing, as a volume: failed logins per second, all accounts together.
+          # Tune to your traffic: 1/s is about a hundred failures a minute, far above typos.
+          - alert: LoginFailureRate
+            expr: sum(rate(auth_login_total{status="failure"}[5m])) > 1
+            for: 5m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'Failed logins above 1 per second'
+                description: 'auth_login_total{status="failure"} has averaged more than 1/s for 5 minutes — credential stuffing or a broken client.'
+
+          # Credential stuffing, as a share: most attempts failing while there is real traffic.
+          # The second condition keeps one stray failure on a quiet night from reading as 100 %.
+          # Tune to your traffic: both the 50 % and the 0.05/s floor.
+          - alert: LoginFailureShare
+            expr: |
+                (
+                    sum(rate(auth_login_total{status="failure"}[10m]))
+                    /
+                    sum(rate(auth_login_total[10m]))
+                ) > 0.5
+                and
+                sum(rate(auth_login_total[10m])) > 0.05
+            for: 10m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'More than half of login attempts are failing'
+                description: 'Over 50 % of logins failed for 10 minutes while traffic stayed above 3 per minute.'
+
+          # A failed 2FA challenge means the PASSWORD already checked out, so this is the sharpest
+          # sign of a stolen password. Tune to your traffic: 0.1/s is six failures a minute.
+          - alert: TwoFactorChallengeFailures
+            expr: sum(rate(auth_two_factor_challenge_total{status="failure"}[10m])) > 0.1
+            for: 10m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'Login-time 2FA challenges are failing'
+                description: 'auth_two_factor_challenge_total{status="failure"} averaged more than 0.1/s for 10 minutes.'
+
+          # A stolen-but-fresh session probing for the second factor before it can strip it off.
+          # A rate above zero is the alert; there is no meaningful threshold above that.
+          - alert: TwoFactorDisableFailures
+            expr: sum(increase(auth_two_factor_disable_total{status="failure"}[15m])) > 0
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'Someone failed to disable two-factor authentication'
+                description: 'auth_two_factor_disable_total{status="failure"} increased in the last 15 minutes.'
+
+          # An authenticator-app secret the server cannot decrypt (a key lost or swapped): the person's
+          # app codes are refused while their other factors still work. A rate above zero is the alert.
+          - alert: TwoFactorSecretUnreadable
+            expr: sum(increase(auth_two_factor_secret_unreadable_total[15m])) > 0
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'An authenticator-app secret could not be decrypted'
+                description: 'auth_two_factor_secret_unreadable_total increased in the last 15 minutes: a TOTP key may be missing or swapped.'
+
+          # One-time links (reset, verify, email change, delete) refused as unknown or expired.
+          # Stale links are normal; a burst on one flow is link guessing. Tune to your traffic.
+          - alert: OneTimeTokenGuessing
+            expr: sum by (flow) (increase(auth_one_time_token_rejected_total[15m])) > 20
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'Many one-time link tokens were refused on one flow'
+                description: 'auth_one_time_token_rejected_total for {{ $labels.flow }} rose by more than 20 in 15 minutes.'
+
+          # A refresh token was replayed after its rotation: the value leaked. The account's whole
+          # refresh set was revoked in the same breath, so this is the signal that someone had it.
+          - alert: RefreshTokenReuse
+            expr: increase(auth_refresh_token_reuse_detected_total[15m]) > 0
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'A refresh token was replayed after rotation'
+                description: 'auth_refresh_token_reuse_detected_total increased — a session token leaked; the account was signed out everywhere.'
+
+          # A person asked for their Art. 15 copy and did not get it, and the one-month deadline of
+          # Art. 12(3) is running.
+          - alert: AccountExportFailing
+            expr: increase(account_export_failed_total[15m]) > 0
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'A personal-data export failed'
+                description: 'account_export_failed_total rose in the last 15 minutes: a data-subject request is unanswered, and the GDPR deadline is running.'

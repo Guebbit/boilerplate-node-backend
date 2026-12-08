@@ -2,8 +2,8 @@
 #
 # Alloy tails log FILES. Docker writes them by default (`json-file`), podman does not: its
 # default here is `journald`, which keeps log lines in the systemd journal and writes no file at
-# all — so Alloy tails a glob that matches nothing, Loki stays empty, and Grafana's log panels
-# are blank with no error anywhere. `k8s-file` is podman's file-based driver and writes the CRI
+# all — so Alloy tails a glob that matches nothing, Loki stays empty, and whatever queries it
+# (Grafana, where a tier ships it) shows nothing, with no error anywhere. `k8s-file` is podman's file-based driver and writes the CRI
 # format `alloy.logs.config.alloy` already parses.
 #
 # Anchored rather than repeated: every service needs the same driver, because Alloy scrapes the
@@ -256,7 +256,7 @@ services:
     # See docs/understand/rabbitmq.md#where-the-code-lives.
     #
     # It listens on `NODE_WORKER_PORT` inside the container: `GET /livez` is its health check and
-    # `GET /observability/metrics` the Prometheus scrape (docker/observability/prometheus.config.yaml).
+    # `GET /observability/metrics` the Prometheus scrape (docker/observability/prometheus.app-scrape.yaml).
     # No host port is published, so it never competes with `app`'s.
     worker:
         logging: *container-logging
@@ -563,10 +563,12 @@ services:
             - '--storage.tsdb.retention.time=7d'
         volumes:
             - ./docker/observability/prometheus.config.yaml:/etc/prometheus/prometheus.yml:Z
+            # The app's scrape jobs, read through the host config's `scrape_config_files`.
+            - ./docker/observability/prometheus.app-scrape.yaml:/etc/prometheus/scrape.d/app.yml:Z
             - ./docker/observability/prometheus.alert-rules.yaml:/etc/prometheus/rules/alerts.yml:Z
             - ./docker/observability/prometheus.infra-rules.yaml:/etc/prometheus/rules/infra.yml:Z
             - prometheus_volume:/prometheus
-            # Written by `npm run setup`, read-only here — see prometheus.config.yaml's own comment.
+            # Written by `npm run setup`, read-only here — see prometheus.app-scrape.yaml's own comment.
             - ./tmp/secrets/prometheus-metrics-token:/etc/prometheus/secrets/metrics-token:ro,Z
         ports:
             - '127.0.0.1:${PROMETHEUS_PORT:-9090}:9090'
