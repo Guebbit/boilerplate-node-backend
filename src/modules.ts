@@ -1,23 +1,21 @@
 /**
  * @module
- * THE registry: which domains this build serves. Adding one is a folder under `src/modules/` plus
- * three edits here (the import, the {@link enabledModules} entry and the {@link ModuleName}
- * member), plus the conditional lists in `scripts/scaffold/central-edits.ts`; removing one is `rm -rf` plus deleting those, and any resulting break is real
- * coupling worth seeing (`docs/build/module-lifecycle.md`). Order is alphabetical only to keep
- * diffs boring — import resolution and `subscribe` timing don't depend on it. The
- * contract bundlers do not read this list: they run before `enabledModules` is even importable
+ * THE registry: which domains this build serves. The list itself is generated, so nothing here
+ * names a module: adding one is a folder under `src/modules/` plus `npm run regenerate`, and
+ * removing one is `rm -rf` plus the same (`docs/build/module-lifecycle.md`). Any resulting break
+ * is real coupling worth seeing.
+ *
+ * The contract bundlers do not read the list: they run before `enabledModules` is even importable
  * (its modules import the generated `@api/` client the bundler produces), so they discover
- * modules from disk instead
- * (`scripts/contracts/section-order.ts`).
+ * modules from disk instead (`scripts/contracts/section-order.ts`). The generator does the same
+ * (`scripts/docs/module-registry.ts`).
+ *
+ * @see docs/build/module-registry.md#the-one-registry-and-everything-that-reads-from-the-folder
  */
 
-import type { AppModule } from '@kernel/registry';
-import adminKey from './modules/admin-key/module';
-import notes from './modules/notes/module';
-import site from './modules/site/module';
+import { enabledModules } from './modules.generated';
 
-/** Every module this build serves, in the one list the app tier, docs and scripts all walk. */
-export const enabledModules: AppModule[] = [adminKey, notes, site];
+export { enabledModules, type ModuleName } from './modules.generated';
 
 /**
  * The names of the modules this build mounts: what decides whether a contract path is a path this
@@ -39,16 +37,3 @@ export const enabledModuleDirectories = (kind: 'locales' | 'templates'): string[
     enabledModules
         .map((appModule) => appModule[kind])
         .filter((directory) => directory !== undefined);
-
-/**
- * Every name a module in this build can carry — what a module table may key itself on instead of
- * `string`, so naming one this build does not mount is a compile error rather than a test that has
- * to run first (the scenario index's `moduleFixtures`).
- *
- * Hand-listed rather than read off {@link enabledModules}: `AppModule.name` is `string`, and a
- * plain object literal widens a literal property to its declared field type regardless — there is
- * no `typeof` expression that would claw the literal back. One more line here is the cost of
- * adding a module already; this one carries an alphabetical order to keep it boring, same as the
- * array above.
- */
-export type ModuleName = 'admin-key' | 'notes' | 'site';

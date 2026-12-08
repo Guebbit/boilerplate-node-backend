@@ -229,7 +229,7 @@ controller, so their declarations would need unioning; and orval generates clien
 not server-side input declarations, so this would be new machinery to own.
 
 The cheaper first move is a **test**, not a generator, and it exists:
-`tests/contract/request-sources.test.ts`. It recovers the route table statically — `src/modules.ts` and each
+`tests/contract/request-sources.test.ts`. It recovers the route table statically — `src/modules.generated.ts` and each
 `module.ts` for the enabled modules and their base paths, `src/app/routes.ts` for the system
 router it still mounts by name, the router files for each mounted path and its controller — reads
 that controller's `readInput` declarations, and asserts they are a subset of what `openapi.yaml`

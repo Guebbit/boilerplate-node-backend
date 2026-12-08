@@ -64,8 +64,8 @@ flowchart LR
 
 ## 1. Bounded context — the folder
 
-One module is one context. `rm -rf src/modules/notes` plus its import, its `enabledModules` entry
-and its `ModuleName` member in `src/modules.ts` deletes the domain, and anything that breaks is real
+One module is one context. `rm -rf src/modules/notes` plus `npm run regenerate` (which drops its import, its `enabledModules` entry
+and its `ModuleName` member) deletes the domain, and anything that breaks is real
 coupling worth seeing ([Removing a module](../build/module-lifecycle.md#removing-a-module) walks it).
 
 This is the oldest rule in the repo and the one everything else hangs off. It is covered in

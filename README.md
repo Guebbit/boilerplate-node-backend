@@ -128,8 +128,8 @@ each on its own loopback port, your own proxy) is in [Two Client Stacks](docs/op
 Four ideas carry the whole repository:
 
 1. **A module is a value, not a convention.** Every domain declares what it needs — routes,
-   locales, event subscriptions, contract fragments — in one typed object. `src/modules.ts`
-   lists them, and the registry refuses to boot on missing or placeholder config rather than
+   locales, event subscriptions, contract fragments — in one typed object. `src/modules.generated.ts`
+   (generated from the folders) lists them, and the registry refuses to boot on missing or placeholder config rather than
    failing at the first request. See [Adding & removing a module](docs/build/module-lifecycle.md)
    for what a domain actually costs to add or remove.
 2. **The contract is an output, not a document.** `openapi.yaml` is assembled from per-module

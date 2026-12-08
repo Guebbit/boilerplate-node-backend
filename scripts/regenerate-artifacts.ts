@@ -60,6 +60,14 @@ interface Step {
  */
 const STEPS: readonly Step[] = [
     {
+        name: 'module registry',
+        command: ['tsx', 'scripts/docs/generate-module-registry.ts'],
+        checks: true,
+        install: true,
+        because:
+            'src/modules.generated.ts, from the module folders on disk — it reads only module.yaml, and the app, the docs generators and the tests below import it'
+    },
+    {
         name: 'scenario registries',
         command: ['tsx', 'scripts/docs/generate-scenario-registries.ts'],
         checks: true,

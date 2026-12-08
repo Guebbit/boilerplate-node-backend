@@ -10,10 +10,10 @@ shape; this page is what you actually type.
 
 Both halves are the same claim read in two directions:
 
-> A domain is one folder plus its registration in `src/modules.ts` (the import, the `enabledModules`
-> entry and the `ModuleName` member), and at most three hand-kept lists
-> ([the central edits](module-scaffolder.md#the-central-edits)). Adding it costs a folder and those; removing it
-> costs `rm -rf` and deleting it. Anything else that breaks is **real coupling**, and seeing it is the
+> A domain is one folder, plus at most one hand-kept list
+> ([the central edits](module-scaffolder.md#the-central-edits)). `npm run regenerate` writes its registration
+> (`src/modules.generated.ts`: the import, the `enabledModules` entry and the `ModuleName` member). Adding it costs a
+> folder and those; removing it costs `rm -rf`. Anything else that breaks is **real coupling**, and seeing it is the
 > point.
 
 That claim is not aspirational — the cost of one real addition is recorded below, honestly,
@@ -33,8 +33,8 @@ The one folder-driven registry, and everything that reads from it: [The module r
 
 ::: tip Steps 1 to 5 can be generated
 `npm run scaffold:module -- <name>` writes the folder, the contract fragment, the permission rules and set,
-the smoke tests, the docs page and the registry edits, then regenerates. It also makes the two
-edits outside the folder that a keyed module still needs (the registry `src/modules.ts`, the PUT/PATCH
+the smoke tests and the docs page, then regenerates (which registers the module). It also makes the one
+edit outside the folder that a keyed module still needs (the PUT/PATCH
 parity canary); the grant to `admin` is the folder's own `authorization-roles.yaml`. [Module scaffolder](module-scaffolder.md) has the
 flow; the steps below are what it automates, and what you do by hand for a module of another shape.
 :::
@@ -42,7 +42,7 @@ flow; the steps below are what it automates, and what you do by hand for a modul
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 45}}}%%
 flowchart LR
-    A["1 · mkdir src/modules/&lt;name&gt;/<br/>write module.ts"] --> B["2 · register in<br/>src/modules.ts"]
+    A["1 · mkdir src/modules/&lt;name&gt;/<br/>write module.ts"] --> B["2 · the registry<br/><i>generated, step 4</i>"]
     B --> C["3 · the contract fragments<br/><i>if it serves HTTP</i>"]
     C --> D["4 · npm run regenerate"]
     D --> E["5 · write<br/>docs/modules/&lt;name&gt;.md"]
@@ -61,7 +61,7 @@ file when the domain needs it, not because the table has a row for it.
 
 ```
 src/modules/<name>/
-    module.ts                      the manifest — the only file src/modules.ts imports
+    module.ts                      the manifest — the only file the generated registry imports
     module.yaml                    always — the `tier:` tag, summary, subdomain, siblings it may reach; see strategic-ddd.md §2
     routes.ts                      if it serves HTTP
     controllers/*.ts               ditto
@@ -151,8 +151,11 @@ module with none is skipped rather than reported.
 
 ### 2 · The registration
 
+Nothing to write. `npm run regenerate` (step 4) lists every folder that has a `module.ts` in
+`src/modules.generated.ts`, which `src/modules.ts` re-exports:
+
 ```ts
-// src/modules.ts
+// src/modules.generated.ts — generated, gitignored
 import notes from './modules/notes/module';
 
 export const enabledModules: AppModule[] = [adminKey /* … */, notes];
@@ -160,10 +163,9 @@ export const enabledModules: AppModule[] = [adminKey /* … */, notes];
 export type ModuleName = 'admin-key' /* … */ | 'notes';
 ```
 
-The third edit is the `ModuleName` member: a table keyed on `ModuleName`
-refuses a name no module carries, so a module left out of the union is a false type error later.
-Keep the array and the union alphabetical. Order only decides route-mounting sequence, which is irrelevant for
-distinct base paths, so alphabetical keeps diffs boring.
+A table keyed on `ModuleName` refuses a name no module carries. The order is a dependency before its
+dependents (`dependsOn` in `module.yaml`), ties alphabetical; it only decides route-mounting sequence,
+which is irrelevant for distinct base paths. A `dependsOn` cycle stops the generator and names the modules.
 
 **Stop here if the domain serves no HTTP.** It is mounted, seeded, translated, audited and measured
 already — nothing below applies.
@@ -258,7 +260,7 @@ made optional or automatic:
 |                                                  |                                                            |
 | ------------------------------------------------ | ---------------------------------------------------------- |
 | files added                                      | one folder                                                 |
-| lines changed elsewhere                          | 1 in `src/modules.ts` + its section-order entries          |
+| lines changed elsewhere                          | its section-order entries                                  |
 | documentation written by hand                    | two sections of one page — the rest is generated           |
 | existing files needing an edit to accommodate it | **0**                                                      |
 | generated unasked                                | the bundles; the client collections when asked for by name |

@@ -10,7 +10,7 @@
  *            undeclared source is undocumented input (the "path-form deletes read a body" bug).
  *            The converse is not asserted: `readInput` merges every key it finds, so a route may
  *            accept a declared body it names no field of.
- * Mapping:   recovered statically. `src/modules.ts` and each `module.ts` give modules and base
+ * Mapping:   recovered statically. `src/modules.generated.ts` and each `module.ts` give modules and base
  *            paths, `src/app/routes.ts` the system router's prefix, router files each mounted path
  *            and controller, the controller its `readInput` declarations. No server is booted: the
  *            point is to compare two written claims, and a probe shows only what one request carried.
@@ -50,7 +50,7 @@ const read = (relative: string): string => readFileSync(path.join(REPO_ROOT, rel
  * Every router file the app mounts, with the prefix it is mounted under.
  *
  * Every domain mounts itself: `src/modules/<name>/module.ts` declares a `basePath` and a router,
- * and `src/modules.ts` decides which modules are enabled. `src/app/routes.ts` mounts exactly one
+ * and `src/modules.generated.ts` decides which modules are enabled. `src/app/routes.ts` mounts exactly one
  * thing by name — the system router, which belongs to no domain — and that is read too, so
  * `GET /` is held to the contract like everything else.
  */
@@ -62,7 +62,7 @@ const readMountPrefixes = (): Map<string, string> => {
      * array is absent from the build, so its routes must not count as mounted — which is exactly
      * the mistake this check should catch rather than paper over.
      */
-    const registry = read('src/modules.ts');
+    const registry = read('src/modules.generated.ts');
     const listed = new Set(
         (/enabledModules[^=]*=\s*\[([^\]]*)\]/.exec(registry)?.[1] ?? '')
             .split(',')

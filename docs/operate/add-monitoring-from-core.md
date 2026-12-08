@@ -31,7 +31,7 @@ For the host layer, see [Monitoring and alerts](./first-deploy-monitoring.md#mon
 
 ## How to add it
 
-1. Copy the `observability` module from `core` (its `dependsOn` modules come with it) and register it in `src/modules.ts`.
+1. Copy the `observability` module from `core` (its `dependsOn` modules come with it) and run `npm run regenerate`, which registers it.
 2. Copy the files in the table that you want, and the compose mounts and services that name them. Take a tool's compose service and its config together: each config names the others.
 3. Run `npm run regenerate`, then `npm run setup` for the metrics token.
 

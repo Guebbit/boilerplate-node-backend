@@ -54,16 +54,14 @@ says which files to add for each.
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 55}}}%%
 flowchart LR
     C["scaffold:module -- name"] --> P["plan<br/><i>pure: names + templates</i>"]
-    P --> R{"refuse?<br/><i>folder, docs page, registry line,<br/>or a schema name already taken</i>"}
+    P --> R{"refuse?<br/><i>folder, docs page,<br/>or a schema name already taken</i>"}
     R -->|yes| X["exit 1, nothing written"]
     R -->|no| M["src/modules/&lt;name&gt;/<br/><i>module.yaml · module.ts · index.ts<br/>model · repository · presenter<br/>services/ · domain/ · routes · controllers/ · factories<br/>openapi.yaml · authorization.yaml · authorization-roles.yaml · audit.ts<br/>tests/unit · tests/integration · tests/contract</i>"]
     R -->|no| D["docs/modules/&lt;name&gt;.md<br/><i>graph markers included</i>"]
     R -->|no| E["central edits"]
-    E --> E1["src/modules.ts"]
     E --> E2["tests/cross-cutting/<br/>replace-patch-parity.test.ts"]
     M --> G["regenerate --no-sync<br/><i>bundles the fragment, generates the types</i>"]
     D --> G
-    E1 --> G
     E2 --> G
     G --> O["prints the decisions left to you"]
 
@@ -71,7 +69,7 @@ flowchart LR
     classDef shared fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef stop fill:#fee2e2,stroke:#b91c1c,color:#111827;
     class M,D own;
-    class E1,E2 shared;
+    class E2 shared;
     class X stop;
 ```
 
@@ -81,9 +79,9 @@ instead of leaving a half-written module.
 
 ## The central edits
 
-[The lifecycle page](module-lifecycle.md) promises one registration. That holds for
-routing, seeding, i18n, contracts and the docs index. One registration (`src/modules.ts`) is
-always needed. One hand-kept list also names a module, only when it applies, edited by the
+[The lifecycle page](module-lifecycle.md) promises a folder and nothing else. That holds for
+routing, seeding, i18n, contracts and the docs index; the registry is generated from the folders by
+`npm run regenerate`, which the scaffolder runs last. One hand-kept list also names a module, only when it applies, edited by the
 scaffolder, and a candidate for deletion rather than for more tooling. The grant of the module's set
 to `admin` is not one: it is the module's own `authorization-roles.yaml`, written with the folder.
 
@@ -104,11 +102,11 @@ It prints these instead of guessing:
 
 ## How it is checked
 
-| Check                                       | Where                                                       | Cost    |
-| ------------------------------------------- | ----------------------------------------------------------- | ------- |
-| The plan, names, registry and central edits | `tests/unit/scripts/scaffold/` — pure functions             | unit    |
-| A real scaffold into a scratch registry     | the same folder — writes to a temp directory, refuses twice | unit    |
-| The generated module passes the gate        | `npm run measure:scaffold`                                  | minutes |
+| Check                                   | Where                                                       | Cost    |
+| --------------------------------------- | ----------------------------------------------------------- | ------- |
+| The plan, names and central edits       | `tests/unit/scripts/scaffold/` — pure functions             | unit    |
+| A real scaffold into a scratch registry | the same folder — writes to a temp directory, refuses twice | unit    |
+| The generated module passes the gate    | `npm run measure:scaffold`                                  | minutes |
 
 `measure:scaffold` copies the checkout to a scratch directory, scaffolds a module there and runs
 `regenerate`, `ts-check`, `lint`, the module's own tests, the cross-cutting suite and `docs:build`.
