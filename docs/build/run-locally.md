@@ -19,11 +19,12 @@ This stack is **container-first**: the shipped `.env` uses compose service hostn
 | Profile (compose) | Containers                                                      |
 | ----------------- | --------------------------------------------------------------- |
 | default (lean)    | `app`, `worker`, `cron`, `database`, `cache`, `limits`, `queue` |
+| `observability`   | prometheus, alertmanager, ntfy, gatus, loki, alloy              |
 | `analytics`       | umami, umami-db, umami-init                                     |
 | `docs`            | this site                                                       |
 | `integrations`    | mailpit                                                         |
 
-`npm run compose:up:full` starts `analytics` and `docs`; set `COMPOSE_PROFILES` in `.env` to keep any of them across every restart. The `bundled` value `.env-example` ships belongs to the production compose file.
+`npm run compose:up:full` starts `observability`, `analytics` and `docs`; set `COMPOSE_PROFILES` in `.env` to keep any of them across every restart. The `bundled` value `.env-example` ships belongs to the production compose file.
 
 ## Steps {#first-run}
 
@@ -49,7 +50,9 @@ flowchart TD
 What `setup` touches, and what it leaves for you, is on
 [First run: `npm run setup`](../operate/configuration.md#first-run-npm-run-setup).
 
-On Podman, also set `CONTAINER_LOG_DRIVER` in `.env` (see `.env-example` → _container logs_). Nothing to set on Docker.
+On Podman, also set `CONTAINER_LOGS_PATH` and `CONTAINER_LOG_DRIVER` in `.env`
+(see `.env-example` → _log collection_) — only read once the `observability` profile is
+running. Nothing to set on Docker.
 
 That is the whole setup. The `app` container runs `npm run db:bootstrap` before starting the
 server, so the database is indexed on first boot. It starts empty: create the first note with the
@@ -67,7 +70,6 @@ curl http://localhost:3000/config                    # the public configuration
 | What                | Where                    | Notes                                                      |
 | ------------------- | ------------------------ | ---------------------------------------------------------- |
 | API                 | `http://localhost:3000`  | `NODE_PORT`                                                |
-| Grafana             | `http://localhost:3001`  | needs `compose:up:full` — dashboards, logs, traces         |
 | Docs (this site)    | `http://localhost:3090`  | needs `compose:up:full`, or `npm run docs:dev` on the host |
 | Prometheus          | `http://localhost:9090`  | needs `compose:up:full`                                    |
 | RabbitMQ management | `http://localhost:15672` |                                                            |
@@ -82,6 +84,18 @@ owns `8080–8099`, which is what lets both stacks be up at once.
 `app`, `worker` and `cron` restart on failure at most five times, so a boot refusal (a bad variable, a
 development setting in the wrong place) ends as `Exited (1)` in `podman ps -a` instead of looping.
 `npm run compose -- logs app`: the first lines name the refusal.
+
+### Rehearse the dead man's switch
+
+The alert pipeline watches itself: Alertmanager pings an outside watcher (Gatus) every minute, and
+silence is the alarm. Locally Gatus mails Mailpit, so you can see it work before you rely on it
+(`compose:up:full`, plus the `integrations` profile for Mailpit):
+
+1. `npm run compose -- stop alertmanager`
+2. Within about 3 minutes the mail lands in Mailpit (`http://localhost:8025`): `alertmanager-heartbeat` is missing.
+3. `npm run compose -- start alertmanager`: the next ping resolves it, and Gatus mails the resolution.
+
+The full chain, and the production setup on a second machine, are in [Gatus](../operate/gatus.md).
 
 ## Explore the API without writing a client
 

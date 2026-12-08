@@ -57,9 +57,12 @@ The empty tier ships everything below switched off. One line and one command or 
 - **OpenTelemetry tracing** — set `OTEL_EXPORTER_OTLP_ENDPOINT`, e.g. `http://localhost:4318`. Unset, no trace
   leaves the app. [OpenTelemetry](docs/operate/opentelemetry.md)
 - **Browser crash reports (Faro)** — set the frontend's `VITE_FARO_URL` to a Faro receiver's collect URL. The empty
-  tier ships no receiver: it comes from core. [Add monitoring from core](docs/operate/add-monitoring-from-core.md)
-- **The monitoring stack** (Prometheus, Grafana, Loki, Tempo, alerts) — not in this tier.
-  [Add monitoring from core](docs/operate/add-monitoring-from-core.md) lists what to copy from core.
+  tier ships no receiver: it comes from core. [Add the app layer from core](docs/operate/add-monitoring-from-core.md)
+- **Host monitoring and alerts** — `COMPOSE_PROFILES=bundled,monitoring` for Prometheus, Alertmanager and node_exporter,
+  `bundled,monitoring,logs` to add Loki and Alloy; the `ALERT_*` knobs in `.env` say who is told.
+  [Monitoring and alerts](docs/operate/first-deploy-monitoring.md)
+- **The app layer** (the metrics route and the app's alert rules, Grafana, Tempo, the Faro receiver) — not in this tier.
+  [Add the app layer from core](docs/operate/add-monitoring-from-core.md) lists what to copy from core.
 
 ---
 

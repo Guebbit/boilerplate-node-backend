@@ -50,15 +50,45 @@ another host): `init` (a one-shot that creates the repositories folder), `rest` 
 
 All of them run read-only, with every capability dropped, as uid 1000.
 
+### Monitoring and logs (production, opt-in)
+
+In `compose.production.yaml`, behind the `monitoring` and `logs` profiles
+(`COMPOSE_PROFILES=bundled,monitoring,logs`). `logs` needs `monitoring`: Loki's ruler posts to Alertmanager.
+None of them publishes a port, and all drop every capability.
+
+| Container       | Profile      | Role                                                                                                            | Read next                                                                                            |
+| --------------- | ------------ | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `prometheus`    | `monitoring` | Evaluates the host alert rules; the app's scrape and rules arrive on a tier that has them. 15-day retention     | [Prometheus](../operate/prometheus.md)                                                               |
+| `alertmanager`  | `monitoring` | Routes what Prometheus fires by the `ALERT_*` knobs; every `alert_*` credential arrives as a secret file        | [Alert routing](../operate/prometheus.md#alert-routing)                                              |
+| `node-exporter` | `monitoring` | The host's disk, and nothing else, for `DiskAlmostFull`                                                         | [Prometheus](../operate/prometheus.md#alerts-not-used)                                               |
+| `loki`          | `logs`       | Stores the container log lines Alloy ships                                                                      | [Loki](../operate/loki.md)                                                                           |
+| `alloy`         | `logs`       | Tails the engine's container log files and ships them to Loki; optionally forwards the audit lines off the host | [What the log shipper can read](../operate/first-deploy-monitoring.md#what-the-log-shipper-can-read) |
+
+### Observability stack
+
+Behind the `observability` profile: start it with `--profile observability` or `npm run compose:up:full`.
+Versions are in `compose.override.yaml`, not here; `docker/observability/validate-configs.sh` (CI `alert-rules` job) checks the Loki and production Alloy configs against the image their compose file names. Dev-only configs are not checked: a bad one fails on `compose up`.
+
+| Container      | Role                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `prometheus`   | Evaluates the host alert rules; a tier that has the app adds its scrape jobs. 7-day retention.                                             |
+| `alertmanager` | Receives firing alerts from Prometheus. Routes/groups notifications by the `ALERT_*` knobs; email goes to mailpit by default in local dev. |
+| `ntfy`         | A local push server, the stand-in for the operator's own, so the critical-alert path can be proven without a phone.                        |
+| `gatus`        | Stand-in for the off-host heartbeat service: mails mailpit when Alertmanager's `Watchdog` pings stop.                                      |
+| `loki`         | Stores log lines shipped by Alloy. 7-day retention.                                                                                        |
+| `alloy`        | Tails container log files and pushes entries to Loki. Needs `CONTAINER_LOGS_PATH` in `.env` on Podman.                                     |
+
+Images are in `compose.override.yaml`; the host ports are [the host port map](./pairing-and-ports.md#host-port-map).
+
 ### Analytics and docs (opt-in)
 
 Behind the `analytics` profile: `umami` (self-hosted product analytics, see [Product Analytics](../understand/analytics.md)), its `umami-db` Postgres and a one-shot `umami-init`. Behind the `docs` profile: `docs`, the VitePress site on Nginx (`DOCS_PORT`, default `3090`).
 
 ### Integrations (opt-in)
 
-One of three groups behind a compose **profile** in `compose.override.yaml`: `analytics`,
+One of four groups behind a compose **profile** in `compose.override.yaml`: `observability`, `analytics`,
 `docs` and `integrations`. A plain `up` starts none of them, and `npm run compose:up:full` starts the
-first two. This one is started on its own:
+first three. This one is started on its own:
 
 ```bash
 npm run compose -- --profile integrations up -d
@@ -73,8 +103,9 @@ all. It is development furniture, which is why it is gated rather than always-on
 
 ## Service groups
 
-| Group        | Services                               | Why they are here                                            |
-| ------------ | -------------------------------------- | ------------------------------------------------------------ |
-| App runtime  | `app`, `worker`, `cron`                | runs the backend, its queue consumers and its scheduled jobs |
-| Core data    | `database`, `cache`, `limits`, `queue` | persistence, cache, rate-limit counters, and async jobs      |
-| Integrations | `mailpit`                              | an opt-in mail sink; `--profile integrations`                |
+| Group         | Services                                                       | Why they are here                                            |
+| ------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
+| App runtime   | `app`, `worker`, `cron`                                        | runs the backend, its queue consumers and its scheduled jobs |
+| Core data     | `database`, `cache`, `limits`, `queue`                         | persistence, cache, rate-limit counters, and async jobs      |
+| Observability | `prometheus`, `alertmanager`, `ntfy`, `gatus`, `loki`, `alloy` | host metrics, alerts and logs; `--profile observability`     |
+| Integrations  | `mailpit`                                                      | an opt-in mail sink; `--profile integrations`                |

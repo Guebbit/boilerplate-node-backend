@@ -583,11 +583,14 @@ export default defineConfig({
                 {
                     text: 'Observe',
                     items: [
+                        { text: 'Prometheus', link: '/operate/prometheus' },
+                        { text: 'Loki', link: '/operate/loki' },
+                        { text: 'OpenTelemetry', link: '/operate/opentelemetry' },
+                        { text: 'Gatus', link: '/operate/gatus' },
                         {
-                            text: 'Add monitoring from core',
+                            text: 'Add the app layer from core',
                             link: '/operate/add-monitoring-from-core'
                         },
-                        { text: 'OpenTelemetry', link: '/operate/opentelemetry' },
                         { text: 'Winston & Audit Logs', link: '/operate/winston' }
                     ]
                 }

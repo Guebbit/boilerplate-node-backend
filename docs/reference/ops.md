@@ -40,6 +40,7 @@ flowchart LR
 | `compose*.yaml` (repo root) | The shared base, the development stack (auto-loaded beside it), its production shape (built image, no dev tooling), the backup server's second machine, and the shared proxy for several client stacks | [Docker & Podman](../build/docker-and-podman.md) · [First deploy](../operate/first-deploy.md) |
 | `docker/`                   | The Dockerfiles, the container scripts (Mongo init and replica-set bootstrap, `deploy.sh`, `boot-check.sh`, `ensure-deps.sh`), the generated `crontab`, the nginx and Caddy configs                    | [Deploy and rollback](../operate/deploy-and-rollback.md)                                      |
 | `docker/backup/`            | The backup container's scripts: entrypoint, one backup run, weekly maintenance                                                                                                                         | [Backups](../operate/backups.md)                                                              |
+| `docker/observability/`     | The Prometheus, Alertmanager, Loki and Alloy configs the stack mounts                                                                                                                                  | [Prometheus](../operate/prometheus.md)                                                        |
 | `.dockerignore`             | What never enters the build context, `.git` included (the in-container `complete` gate mounts it read-only instead)                                                                                    | [Docker & Podman](../build/docker-and-podman.md)                                              |
 
 ## Images
@@ -48,13 +49,17 @@ flowchart LR
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `docker/` (Dockerfiles) | `Dockerfile` holds the development image (`dev`), the production image (`runtime`, no toolchain) and the docs image (`docs`, VitePress served by nginx) as stages; `Dockerfile.backup` is the backup image (restic and the Mongo tools, pinned by SHA-256) | [Docker & Podman](../build/docker-and-podman.md) · [Backups](../operate/backups.md) |
 
-## The observability folder
+## The observability stack
 
-The empty tier ships no monitoring stack (see [Add monitoring from core](../operate/add-monitoring-from-core.md)); `docker/observability/` keeps one config, mounted into its container by the compose file.
+One config per service in the chain. Each is mounted into its container by the compose file. The app's own layer (its scrape jobs, its alert rules, Grafana, Tempo) comes from core: [Add the app layer from core](../operate/add-monitoring-from-core.md).
 
-| Service | Its config under `docker/observability/` | Read next                                       |
-| ------- | ---------------------------------------- | ----------------------------------------------- |
-| Umami   | The analytics database initialisation    | [Product Analytics](../understand/analytics.md) |
+| Service in the chain | Its config under `docker/observability/`                                                   | Read next                                       |
+| -------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| Prometheus           | The scrape configuration (dev and production) and the rules about the alerting path itself | [Prometheus](../operate/prometheus.md)          |
+| Alertmanager         | Where a firing alert goes: the config template and its render and route-test scripts       | [Alerting](../operate/prometheus.md)            |
+| Loki and Alloy       | Loki's storage and schema; Alloy's container-log pipeline                                  | [Loki](../operate/loki.md)                      |
+| Gatus                | The development status page's checks                                                       | [Gatus](../operate/gatus.md)                    |
+| Umami                | The analytics database initialisation                                                      | [Product Analytics](../understand/analytics.md) |
 
 `ls docker/observability` is the file list; the compose file mounts each into its container.
 

@@ -26,7 +26,19 @@ The drill proves the machinery. For a real incident:
 Both read the dump from restic: `restic dump <snapshot> mongodump.archive | mongorestore --archive ...`.
 The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` requires it.
 
-0. **Silence the pages the restore will cause, if you added monitoring.** The empty tier ships no Alertmanager, so there is nothing to silence until a fork copies it from core ([Add monitoring from core](./add-monitoring-from-core.md)); then hold back `ApiDown`, `WorkerDown` and the stale-job alerts for the restore window.
+0. **Silence the pages the restore will cause.** Stopping the stack on purpose fires the app alerts
+   (`ApiDown`, `WorkerDown` and the stale-job alerts), on a tier that scrapes the app. Hold them back for
+   the restore window; monitoring itself stays up. A tier without them matches nothing, so the silence is harmless:
+
+    ```sh
+    docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
+        exec alertmanager amtool --alertmanager.url=http://localhost:9093 silence add \
+        --author "<your name>" --comment "restore of <restic id>" --duration 2h \
+        'alertname=~"ApiDown|WorkerDown|ScheduledJobStale|FrequentSweepStale|HeldJobsStuck"'
+    ```
+
+    Skip this step when the monitoring profile is off: there is no Alertmanager. The silence ends by itself. Expire it earlier with `amtool silence expire <id>` once step 5 is healthy.
+
 1. **Stop every process that touches the database, by name.** `docker compose stop app worker worker-heavy cron backup`.
    Leave the rest of the stack running (the database, the broker, Redis). They stay stopped until step 5.
 2. **Restore the database**, then the files: the images back into the bucket (see

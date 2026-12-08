@@ -2,8 +2,9 @@
 #
 # The stack is three files. `compose.yaml` holds what both stacks share (service names, how `app` is
 # built, the image pins that are identical). `compose.override.yaml` is the DEVELOPMENT stack: it
-# bind-mounts the working tree, runs the dev server with hot reload, and brings up the optional
-# analytics (Umami) because being able to see everything is the point of a development box.
+# bind-mounts the working tree, runs the dev server with hot reload, and brings up the observability
+# profile (Prometheus, Alertmanager, Loki, Alloy and, on a tier that has them, Tempo and Grafana) and the
+# optional analytics (Umami) because being able to see everything is the point of a development box.
 # This file is production.
 #
 # Always run it with BOTH files, `-f compose.yaml -f compose.production.yaml`. An explicit `-f` turns
@@ -100,6 +101,40 @@ x-data-hardening: &data-hardening
     cap_drop: [ALL]
     cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
     security_opt: [no-new-privileges:true]
+
+# ── MONITORING, OFF BY DEFAULT ──────────────────────────────────────────────────────────────────
+# `profiles: [monitoring]` services start only when `COMPOSE_PROFILES` includes `monitoring`:
+#   COMPOSE_PROFILES=bundled,monitoring
+# Prometheus (the host rules: itself, Alertmanager and the disk), Alertmanager (routing) and
+# node_exporter (the host's disk only). The rule files are the SAME ones the local stack loads. No
+# Grafana: it costs about a gigabyte of memory and the alerts do not need a screen — point your own
+# at Prometheus (and at Loki, with `logs`) if you want one.
+#
+#   no host ports   nothing here publishes a port: they reach each other (and `app`) over the
+#                   compose network and nothing else reaches them. Prometheus and Alertmanager
+#                   have web UIs with no login, which is the reason.
+#   a receiver      Alertmanager renders its routing from the `ALERT_*` knobs in the client's
+#                   `.env`. With none set every alert goes to `null`, which notifies no one — see
+#                   docs/operate/first-deploy.md#monitoring-and-alerts.
+#
+# Same hardening as the data services: every capability dropped, no privilege gain.
+x-monitoring-hardening: &monitoring-hardening
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+# ── LOGS, OFF BY DEFAULT ────────────────────────────────────────────────────────────────────────
+# `profiles: [logs]` services start only when `COMPOSE_PROFILES` includes `logs`:
+#   COMPOSE_PROFILES=bundled,monitoring,logs
+# Loki (log store) and Alloy (the container-log shipper). It needs `monitoring`: Loki's ruler posts
+# to Alertmanager, so a stack with `logs` and without `monitoring` is refused.
+#
+#   the logs        Alloy tails the container log files under `CONTAINER_LOGS_PATH` (Docker's
+#                   `/var/lib/docker/containers` by default; Podman needs its own path and
+#                   `CONTAINER_LOG_DRIVER=k8s-file`). It reads both engines' formats. Inside
+#                   the client's trust domain: it can read every container on this host.
+#                   docs/operate/first-deploy-monitoring.md#what-the-log-shipper-can-read
+#   the audit copy  `ALLOY_AUDIT_FORWARD_CONFIG` names an Alloy file that forwards the audit
+#                   lines off the host. Unset, /dev/null is mounted and nothing leaves.
 
 # ── BACKUPS, OFF BY DEFAULT ─────────────────────────────────────────────────────────────────────
 # `profiles: [backup]` starts the `backup` service: COMPOSE_PROFILES=bundled,backup
@@ -1053,6 +1088,161 @@ services:
         healthcheck:
             disable: true
 
+    # ── monitoring profile (see "MONITORING, OFF BY DEFAULT" above) ──────────────────────────────
+
+    # Prometheus: evaluates the host rules; the app's scrape and rules arrive on a tier that has them.
+    prometheus:
+        logging: *logging
+        networks: [default]
+        restart: unless-stopped
+        profiles: [monitoring]
+        <<: *monitoring-hardening
+        command:
+            - '--config.file=/etc/prometheus/prometheus.yml'
+            - '--storage.tsdb.retention.time=15d'
+        volumes:
+            - ./docker/observability/prometheus.production.config.yaml:/etc/prometheus/prometheus.yml:ro
+            - ./docker/observability/prometheus.infra-rules.yaml:/etc/prometheus/rules/infra.yml:ro
+            - prometheus-data:/prometheus
+        depends_on:
+            - alertmanager
+
+    # Alertmanager: groups and routes what Prometheus fires, by the `ALERT_*` knobs (empty = `null`).
+    alertmanager:
+        logging: *logging
+        networks: [default]
+        restart: unless-stopped
+        profiles: [monitoring]
+        <<: *monitoring-hardening
+        # Renders the routing template from the environment below, then starts Alertmanager on it.
+        # Why: Alertmanager reads no env vars itself. docs/operate/prometheus.md#alert-routing
+        entrypoint:
+            - '/bin/sh'
+            - '/etc/alertmanager/render.sh'
+            - '/etc/alertmanager/template.yml'
+            - '/tmp/alertmanager.yml'
+            - '/tmp/alertmanager-secrets'
+        command:
+            - '/bin/alertmanager'
+            - '--config.file=/tmp/alertmanager.yml'
+            - '--storage.path=/alertmanager'
+        # From the client's `.env` through `--env-file`, never `env_file:`: the app's other
+        # secrets stay out of this container. The SMTP password, the webhook URL, the heartbeat
+        # token and every push credential arrive as files, never as values: the URL of a push
+        # channel is a credential too.
+        # Every knob empty = every route goes to `null`.
+        secrets:
+            - smtp_password
+            - alert_webhook_url
+            - alert_heartbeat_token
+            - alert_ntfy_url
+            - alert_ntfy_token
+            - alert_telegram_bot_token
+            - alert_pushover_user_key
+            - alert_pushover_token
+        environment:
+            ALERT_EMAIL_TO: '${ALERT_EMAIL_TO:-}'
+            ALERT_EMAIL_FROM: '${ALERT_EMAIL_FROM:-}'
+            ALERT_WEBHOOK_URL_FILE: '/run/secrets/alert_webhook_url'
+            ALERT_HEARTBEAT_URL: '${ALERT_HEARTBEAT_URL:-}'
+            ALERT_HEARTBEAT_TOKEN_FILE: '/run/secrets/alert_heartbeat_token'
+            # The phone push: each channel is on when all its knobs are set. The ntfy topic URL is
+            # the credential, so it is a file like the others; the chat id is a number.
+            ALERT_NTFY_URL_FILE: '/run/secrets/alert_ntfy_url'
+            ALERT_NTFY_TOKEN_FILE: '/run/secrets/alert_ntfy_token'
+            ALERT_TELEGRAM_BOT_TOKEN_FILE: '/run/secrets/alert_telegram_bot_token'
+            ALERT_TELEGRAM_CHAT_ID: '${ALERT_TELEGRAM_CHAT_ID:-}'
+            ALERT_PUSHOVER_USER_KEY_FILE: '/run/secrets/alert_pushover_user_key'
+            ALERT_PUSHOVER_TOKEN_FILE: '/run/secrets/alert_pushover_token'
+            # The app's own SMTP account, so alerts need no second provider.
+            NODE_SMTP_HOST: '${NODE_SMTP_HOST:-}'
+            NODE_SMTP_PORT: '${NODE_SMTP_PORT:-587}'
+            NODE_SMTP_USER: '${NODE_SMTP_USER:-}'
+            NODE_SMTP_PASS_FILE: '/run/secrets/smtp_password'
+        volumes:
+            - ./docker/observability/alertmanager-render.sh:/etc/alertmanager/render.sh:ro
+            - ./docker/observability/alertmanager.config.template.yaml:/etc/alertmanager/template.yml:ro
+            # Silences and the notification log: without it a restart forgets every silence and
+            # re-sends what it already sent.
+            - alertmanager-data:/alertmanager
+
+    # node_exporter: the host's disk, and nothing else. Only the filesystem collector runs, so the
+    # one thing it can tell Prometheus is how full each real mount is (`DiskAlmostFull`).
+    # The host root is mounted READ-ONLY at /host: that is how it sees the host's filesystems and
+    # not the container's. Virtual and container-storage mounts are excluded: they are not disks.
+    # It is the only exporter on purpose: docs/operate/prometheus.md#alerts-not-used.
+    # https://github.com/prometheus/node_exporter#docker
+    node-exporter:
+        logging: *logging
+        networks: [default]
+        image: docker.io/prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+        restart: unless-stopped
+        profiles: [monitoring]
+        <<: *monitoring-hardening
+        command:
+            - '--path.rootfs=/host'
+            - '--collector.disable-defaults'
+            - '--collector.filesystem'
+            - '--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+|var/lib/containers/storage/.+)($$|/)'
+        volumes:
+            - /:/host:ro,rslave
+
+    # ── logs profile (see "LOGS, OFF BY DEFAULT" above) ─────────────────────────────────────────────
+
+    # Loki: stores the container logs Alloy ships. Its config is the local stack's.
+    loki:
+        logging: *logging
+        networks: [default]
+        restart: unless-stopped
+        profiles: [logs]
+        <<: *monitoring-hardening
+        command: ['-config.file=/etc/loki/loki-config.yaml']
+        volumes:
+            - ./docker/observability/loki.config.yaml:/etc/loki/loki-config.yaml:ro
+            - loki-data:/var/loki
+        # Its ruler posts to Alertmanager, so `logs` needs `monitoring`.
+        depends_on:
+            - alertmanager
+
+    # Alloy: tails the container log files and ships them to Loki. The dev stack loads the same
+    # config file. Runs as root because the engine's log files are root-owned; the capability set is
+    # empty, so it can read them (as their owner) and do nothing else. Inside the client's trust
+    # domain: it can read every container on this host. See
+    # docs/operate/first-deploy-monitoring.md#what-the-log-shipper-can-read
+    alloy:
+        logging: *logging
+        networks: [default]
+        restart: unless-stopped
+        profiles: [logs]
+        <<: *monitoring-hardening
+        user: root
+        # With every capability dropped, root has no DAC_OVERRIDE, so it needs the image's own group
+        # to write `/var/lib/alloy`: that directory is 0770, owned by uid/gid 473 (`alloy`).
+        # 473 is the alloy image's own uid/gid: re-check it whenever the image is bumped.
+        # Compose: https://docs.docker.com/reference/compose-file/services/#group_add
+        group_add: ['473']
+        # The root filesystem is never written: the state lives in the named volume, and the two
+        # tmpfs mounts take what Alloy scratches (`/tmp`, and the CLI's `$HOME/.cache`).
+        read_only: true
+        tmpfs:
+            - /tmp:mode=1777,size=64m,noexec,nosuid
+            - /root/.cache:mode=0700,size=16m,noexec,nosuid
+        command:
+            - 'run'
+            - '--server.http.listen-addr=127.0.0.1:12345'
+            - '--storage.path=/var/lib/alloy/data'
+            # A directory: every `.alloy` file in it is one configuration.
+            - '/etc/alloy/conf.d'
+        volumes:
+            - ./docker/observability/alloy.logs.config.alloy:/etc/alloy/conf.d/logs.alloy:ro
+            # The optional off-host copy of the audit stream. Empty (a valid, do-nothing config)
+            # until ALLOY_AUDIT_FORWARD_CONFIG names a file — see alloy.audit-forward.example.alloy.
+            - ${ALLOY_AUDIT_FORWARD_CONFIG:-/dev/null}:/etc/alloy/conf.d/audit-forward.alloy:ro
+            - ${CONTAINER_LOGS_PATH:-/var/lib/docker/containers}:/var/log/host-containers:ro
+            - alloy-data:/var/lib/alloy/data
+        depends_on:
+            - loki
+
 # One file per secret, under the client's own directory — see "SECRETS ARE FILES" in the header.
 # `COMPOSE_PROJECT_NAME` selects the client, the same way it selects `env_file:` above.
 # https://docs.docker.com/reference/compose-file/secrets/
@@ -1085,6 +1275,20 @@ secrets:
         file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/antibot_turnstile_secret
     posthog_personal_api_key:
         file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/posthog_personal_api_key
+    alert_webhook_url:
+        file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/alert_webhook_url
+    alert_heartbeat_token:
+        file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/alert_heartbeat_token
+    alert_ntfy_url:
+        file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/alert_ntfy_url
+    alert_ntfy_token:
+        file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/alert_ntfy_token
+    alert_telegram_bot_token:
+        file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/alert_telegram_bot_token
+    alert_pushover_user_key:
+        file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/alert_pushover_user_key
+    alert_pushover_token:
+        file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/alert_pushover_token
     backup_heartbeat_token:
         file: ./clients/${COMPOSE_PROJECT_NAME}/secrets/backup_heartbeat_token
     media_rpc_secret:
@@ -1099,6 +1303,11 @@ volumes:
     redis-data:
     limits-data:
     rabbitmq-data:
+    # The monitoring and logs profiles' stores.
+    prometheus-data:
+    alertmanager-data:
+    loki-data:
+    alloy-data:
     # The backup profile's: restic's cache, and a repository on a local disk.
     backup-cache:
     backup-repo:
@@ -1119,3 +1328,14 @@ networks:
 # The API exports OTLP to whatever `OTEL_EXPORTER_OTLP_ENDPOINT` names — a collector you already
 # run, a managed backend, or nothing at all, which is what an empty value means and is a valid
 # choice.
+#
+# The `monitoring` and `logs` profiles above cover metrics, alerts and container logs; dashboards are
+# left out too.
+#
+# The development stack in `compose.override.yaml` runs Tempo, Grafana and an OTel collector on a tier
+# that has them, next to the API, for a developer who wants the whole estate on one machine; their
+# definitions and the configuration under `docker/observability/` work unchanged if you want them here.
+# Compose merges files left to right, so
+#   docker compose -f compose.yaml -f compose.production.yaml -f compose.override.yaml up -d
+# is the wrong way to do it — it drags the bind-mounts and dev commands back in. Copy the services
+# you want into an override file of your own instead.

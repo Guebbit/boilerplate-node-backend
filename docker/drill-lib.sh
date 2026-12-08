@@ -13,6 +13,13 @@ DRILL_EMPTY_SECRETS="restic_repository_env
 antibot_altcha_secret
 antibot_turnstile_secret
 posthog_personal_api_key
+alert_webhook_url
+alert_heartbeat_token
+alert_ntfy_url
+alert_ntfy_token
+alert_telegram_bot_token
+alert_pushover_user_key
+alert_pushover_token
 backup_heartbeat_token"
 
 # Creates `clients/$1` with a secret file per `secrets:` entry of compose.production.yaml and an `.env`.

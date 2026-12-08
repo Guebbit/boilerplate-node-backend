@@ -51,7 +51,7 @@ them belongs on a code path whose correctness depends on the write succeeding.
 | **Traces**            | `withSpan` — `@infrastructure/observability/tracer`              | OTel Collector → Tempo                                     | you, debugging across hops | [OpenTelemetry](../operate/opentelemetry.md) · Tempo          |
 | **Queue jobs**        | `enqueueEmail`, `publishToQueue` — `@infrastructure/adapters/*`  | RabbitMQ → `src/infrastructure/adapters/*.worker.ts`       | the workers themselves     | [RabbitMQ](./rabbitmq.md) · [Email](./email-and-rendering.md) |
 
-Alloy, Loki, Prometheus, Tempo and Grafana in the table are core's monitoring stack; the empty tier ships none of it ([Add monitoring from core](../operate/add-monitoring-from-core.md)).
+Alloy, Loki and Prometheus in the table are the host monitoring every tier ships ([Monitoring and alerts](../operate/first-deploy-monitoring.md)); Tempo and Grafana are core's ([Add the app layer from core](../operate/add-monitoring-from-core.md)).
 
 Only the last two cross a process boundary. The rest are one-way recordings that never come back.
 
