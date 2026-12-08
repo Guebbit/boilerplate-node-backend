@@ -59,9 +59,12 @@ below reads it. The failure it closes: a safety switch that turned on only for t
 | Switch                                | Strict (a deployment)        | Relaxed (development/test)    |
 | ------------------------------------- | ---------------------------- | ----------------------------- |
 | Presence rules marked production-only | checked                      | skipped                       |
-| Stack traces in logs                  | left out                     | kept                          |
+| Stack traces in logs                  | top app frame only           | kept                          |
 | Log level, console format             | `info`, JSON                 | `debug`, pretty on a terminal |
 | Cache `max-age`, `autoIndex`          | as declared, `autoIndex` off | clamped, Mongoose's default   |
+
+A strict log line keeps where an error was thrown and nothing more: the first stack frame inside the repository, as `code.filepath`, `code.lineno` and `code.function`
+([what a line looks like](../operate/winston.md#what-an-error-log-looks-like)). A stack's first line repeats the message unmasked and its other frames name paths and dependencies, so the stack itself stays out of logs and spans.
 
 A switch that must differ between environments gets its own explicit variable, never a relaxed `NODE_ENV`. Standards:
 [OWASP secure by default](https://devguide.owasp.org/en/04-design/02-web-app-checklist/01-secure-by-default/),

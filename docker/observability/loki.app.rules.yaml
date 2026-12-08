@@ -1,0 +1,24 @@
+# Backend error lines, from the container logs Alloy ships (compose profile `logs`, or `observability` locally).
+# Loki's ruler evaluates this and sends what fires to the Alertmanager `loki.config.yaml` names;
+# the route is by severity, so it reaches the same receivers as the other warnings.
+#
+# One alert for every backend process, because the labels are the ones `alloy.logs.config.alloy` sets
+# from the app's own JSON line: `level` and `service` (the logger's `service.name`: the API, the workers
+# and the cron container each write their own name). `service=~".+"` keeps out any other JSON line
+# that merely has a `level`.
+#
+# Threshold: more than 5 lines in 15 minutes, per service. A failing request writes two error lines
+# (the failure itself and the request log's 5xx line), so 6 lines is about three failures in a quarter
+# of an hour: one stray bug stays quiet, one that repeats does not. Tune it to your traffic.
+# https://grafana.com/docs/loki/latest/alert/
+groups:
+    - name: app-errors
+      rules:
+          - alert: BackendErrorLogs
+            expr: sum by (service) (count_over_time({level="error", service=~".+"} [15m])) > 5
+            for: 0m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'The backend {{ $labels.service }} logged {{ $value }} error lines in 15 minutes'
+                description: 'Read them in Loki with {level="error", service="{{ $labels.service }}"}; a line that logged an error carries code.filepath and code.lineno, where it was thrown.'

@@ -41,12 +41,18 @@ export const SEMANTIC_LOG_NAMES: Readonly<Record<string, string>> = semanticLogN
  */
 const exceptionAttributes = (error: unknown): LogRecord => {
     if (!isPlainObject(error)) return { 'exception.message': String(error) };
-    const { name, message, stack, cause, ...rest } = error;
+    const { name, message, stack, cause, frame, ...rest } = error;
     return {
         ...(name !== undefined && { 'exception.type': name }),
         ...(message !== undefined && { 'exception.message': message }),
         ...(stack !== undefined && { 'exception.stacktrace': stack }),
         ...(cause !== undefined && { 'exception.cause': cause }),
+        // The top app frame a production line keeps in place of the stack: https://opentelemetry.io/docs/specs/semconv/registry/attributes/code/
+        ...(isPlainObject(frame) && {
+            'code.filepath': frame.filepath,
+            'code.lineno': frame.lineno,
+            ...(frame.function !== undefined && { 'code.function': frame.function })
+        }),
         // Anything else on the error (an `ApiError`'s code, a Mongo error's index) stays visible.
         ...(Object.keys(rest).length > 0 && { 'exception.details': rest })
     };

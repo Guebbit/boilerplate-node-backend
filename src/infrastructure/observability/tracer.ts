@@ -19,6 +19,7 @@ import { trace, SpanStatusCode, type Span } from '@opentelemetry/api';
  */
 import { extractErrorMessage } from '@guebbit/js-toolkit';
 import { isRelaxedEnvironment } from '@infrastructure/runtime/config';
+import { topAppFrame } from '@infrastructure/adapters/top-app-frame';
 
 /**
  * Single tracer scoped to this service.
@@ -88,6 +89,7 @@ export const withSpan = <T>(spanName: string, callback: (span: Span) => Promise<
  * carry request data (a duplicate-key error names the email) and a trace backend keeps it.
  * The exception event is cut the same way, and `recordException(error)` would also write
  * `exception.stacktrace` (absolute paths, dependency internals), so only `{ name }` is recorded.
+ * Where it failed is kept instead, as the top app frame in `code.*` attributes on the span itself.
  * The exporter (`src/infrastructure/runtime/span-scrub.ts`) applies the same rule to spans other libraries recorded.
  *
  * @param span - the span to annotate
@@ -103,6 +105,14 @@ const markSpanFailed = (span: Span, error: unknown): void => {
     });
     // https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-spans/
     if (error instanceof Error) span.recordException(relaxed ? error : { name: error.name });
+    // A relaxed environment keeps the whole stack above; outside it only the top app frame, which names no data.
+    const frame = !relaxed && error instanceof Error ? topAppFrame(error.stack) : undefined;
+    if (frame)
+        span.setAttributes({
+            'code.filepath': frame.filepath,
+            'code.lineno': frame.lineno,
+            ...(frame.function && { 'code.function': frame.function })
+        });
 };
 
 /**

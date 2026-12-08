@@ -93,7 +93,7 @@ const loggableError = (error: Error, declaredClientError: boolean): unknown => {
 };
 
 /**
- * Global error handler — log once, stack in OTel span.
+ * Global error handler — log once; where it was thrown goes on the log line and the span.
  *
  * Exported so it can be driven directly. Mounted last, after the 404 catch-all, which is what an
  * error handler has to be and also what makes it unreachable from a route registered afterwards

@@ -44,6 +44,7 @@ expect webhook alertname=AlertmanagerNotificationsFailing integration=email seve
 expect email alertname=AlertmanagerNotificationsFailing integration=webhook severity=warning
 expect critical alertname=ApiDown severity=critical
 expect email alertname=HighErrorRate severity=warning
+expect email alertname=BackendErrorLogs severity=warning
 
 echo "email only"
 render ALERT_EMAIL_TO=ops@example.test ALERT_EMAIL_FROM=alerts@example.test NODE_SMTP_HOST=smtp.example.test
@@ -52,6 +53,7 @@ expect null alertname=AlertmanagerNotificationsFailing integration=email
 expect email alertname=AlertmanagerNotificationsFailing integration=webhook
 expect critical alertname=ApiDown severity=critical
 expect email alertname=HighErrorRate severity=warning
+expect email alertname=BackendErrorLogs severity=warning
 
 echo "webhook only"
 render ALERT_WEBHOOK_URL=https://ntfy.example.test/alerts
@@ -59,6 +61,7 @@ expect webhook alertname=AlertmanagerNotificationsFailing integration=email
 expect null alertname=AlertmanagerNotificationsFailing integration=webhook
 expect critical alertname=ApiDown severity=critical
 expect null alertname=HighErrorRate severity=warning
+expect null alertname=BackendErrorLogs severity=warning
 
 echo "every knob empty"
 render
@@ -67,6 +70,7 @@ expect null alertname=AlertmanagerNotificationsFailing integration=email
 expect null alertname=AlertmanagerNotificationsFailing integration=webhook
 expect null alertname=ApiDown severity=critical
 expect null alertname=HighErrorRate severity=warning
+expect null alertname=BackendErrorLogs severity=warning
 
 mkdir -p "$work/in"
 
@@ -89,6 +93,7 @@ echo "ntfy only: the template and the urgent priority are added to the topic URL
 render ALERT_NTFY_URL=https://ntfy.example.test/topic
 expect critical alertname=ApiDown severity=critical
 expect null alertname=HighErrorRate severity=warning
+expect null alertname=BackendErrorLogs severity=warning
 has "url_file: '$work/secrets/ntfy-url'"
 # Its priority is part of the URL, so the resolution must not be pushed.
 has 'send_resolved: false'
@@ -120,6 +125,7 @@ echo "Telegram only"
 render ALERT_TELEGRAM_BOT_TOKEN=123:dummy ALERT_TELEGRAM_CHAT_ID=-100123
 expect critical alertname=ApiDown severity=critical
 expect null alertname=HighErrorRate severity=warning
+expect null alertname=BackendErrorLogs severity=warning
 has "bot_token_file: '$work/secrets/telegram-bot-token'"
 has 'chat_id: -100123'
 lacks 'webhook_configs'
@@ -136,6 +142,7 @@ echo "Pushover only: urgent while firing, an ordinary message on resolution"
 render ALERT_PUSHOVER_USER_KEY=userdummy ALERT_PUSHOVER_TOKEN=tokendummy
 expect critical alertname=ApiDown severity=critical
 expect null alertname=HighErrorRate severity=warning
+expect null alertname=BackendErrorLogs severity=warning
 has "user_key_file: '$work/secrets/pushover-user-key'"
 has "token_file: '$work/secrets/pushover-token'"
 has 'priority: '"'"'{{ if eq .Status "firing" }}2{{ else }}0{{ end }}'"'"
@@ -156,6 +163,7 @@ render ALERT_EMAIL_TO=ops@example.test ALERT_EMAIL_FROM=alerts@example.test \
     ALERT_PUSHOVER_USER_KEY=userdummy ALERT_PUSHOVER_TOKEN=tokendummy
 expect critical alertname=ApiDown severity=critical
 expect email alertname=HighErrorRate severity=warning
+expect email alertname=BackendErrorLogs severity=warning
 expect webhook alertname=AlertmanagerNotificationsFailing integration=email severity=warning
 has "url_file: '$work/secrets/webhook-url'"
 has "url_file: '$work/secrets/ntfy-url'"

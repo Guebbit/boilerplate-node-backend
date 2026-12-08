@@ -244,7 +244,51 @@ describe('recordErrorOnActiveSpan', () => {
             .getFinishedSpans()
             .find((s) => s.name === 'prod-active')
             ?.events.find((e) => e.name === 'exception');
-        expect(event?.attributes).not.toHaveProperty('exception.stacktrace');
+        expect(event?.attributes).toEqual({ 'exception.type': 'Error' });
+        expect(event?.attributes).not.toHaveProperty(['exception.stacktrace']);
+    });
+
+    it('keeps only where it failed, the top app frame, on the span in production', () => {
+        setEnvironment({ NODE_ENV: 'production' });
+        const tracer = getTracer();
+        tracer.startActiveSpan('prod-frame', (span) => {
+            recordErrorOnActiveSpan(new Error('x'));
+            span.end();
+        });
+
+        const span = exporter.getFinishedSpans().find((s) => s.name === 'prod-frame');
+        expect(span?.attributes).toMatchObject({
+            'code.filepath': 'tests/unit/infrastructure/observability/tracer.test.ts',
+            'code.lineno': expect.any(Number)
+        });
+        expect(span?.events.find((e) => e.name === 'exception')?.attributes).toEqual({
+            'exception.type': 'Error'
+        });
+    });
+
+    it('adds no code.* attribute in a relaxed environment, where the stack says it', () => {
+        setEnvironment({ NODE_ENV: 'development' });
+        const tracer = getTracer();
+        tracer.startActiveSpan('dev-frame', (span) => {
+            recordErrorOnActiveSpan(new Error('x'));
+            span.end();
+        });
+
+        const span = exporter.getFinishedSpans().find((s) => s.name === 'dev-frame');
+        expect(span?.attributes).not.toHaveProperty(['code.filepath']);
+    });
+
+    it('adds no code.* attribute when no frame is the repository own', () => {
+        setEnvironment({ NODE_ENV: 'production' });
+        const error = Object.assign(new Error('x'), { stack: 'Error: x\n    at y (node:fs:2:2)' });
+        const tracer = getTracer();
+        tracer.startActiveSpan('no-frame', (span) => {
+            recordErrorOnActiveSpan(error);
+            span.end();
+        });
+
+        const span = exporter.getFinishedSpans().find((s) => s.name === 'no-frame');
+        expect(span?.attributes).not.toHaveProperty(['code.filepath']);
     });
 
     it('records the exception event on the active span', () => {

@@ -44,7 +44,9 @@ On a tier that has the observability module, Prometheus also scrapes `app` and t
   `docker compose exec` or an SSH tunnel, not a published port.
 - **The rules** are the files the local stack loads: `docker/observability/prometheus.infra-rules.yaml`
   for the host, and on a tier with the observability module `docker/observability/prometheus.alert-rules.yaml`, <!-- doc-paths:ignore -->
-  whose `security` group carries a "tune to your traffic" comment on every threshold.
+  whose `security` group carries a "tune to your traffic" comment on every threshold. With the `logs` profile,
+  Loki's ruler also loads `docker/observability/loki.app.rules.yaml`: a warning when the backend logs more than a few error lines in
+  15 minutes ([Loki](loki.md#alert-rule)).
 - **You need an alert receiver.** Alerts that fire into nothing are a dashboard nobody opens.
   With no `ALERT_*` knob set, Alertmanager sends every alert to `null`, which notifies no one.
   Set `ALERT_EMAIL_TO` / `ALERT_EMAIL_FROM` (sent through the app's own `NODE_SMTP_*`),

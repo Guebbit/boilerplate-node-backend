@@ -282,6 +282,11 @@ jobs:
                     "$image" \
                     /obs/alertmanager-routes-test.sh
 
+            - name: Check that the Loki rules load
+              # promtool does not read LogQL: a throwaway Loki from the image `compose.yaml` pins loads the
+              # rules file and the ruler must report it healthy.
+              run: bash docker/observability/loki-rules-test.sh
+
             - name: Validate the Loki and production Alloy configs
               # Each config is checked with the image pinned in compose.yaml (the one both stacks use),
               # so an image bump and a config the new version refuses cannot land apart.
