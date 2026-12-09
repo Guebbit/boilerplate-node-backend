@@ -58,7 +58,7 @@ export const pruneStrayGenerated = (repoRoot: string): string[] => {
                 .filter(Boolean);
         } catch (error: unknown) {
             // Exit 1 means none is ignored; anything else (git missing, not a repo: 128) is a real failure.
-            if ((error as { status?: number }).status === 1) return [];
+            if (error instanceof Error && 'status' in error && error.status === 1) return [];
             throw error;
         }
     })();
