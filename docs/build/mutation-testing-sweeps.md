@@ -31,7 +31,7 @@ recording an intentional change (§[The per-file ratchet](./mutation-testing-rat
 ### Why the full sweep is sharded {#why-the-full-sweep-is-sharded}
 
 The mutate scope is measured, not estimated: `scopeWithLines()` in `scripts/mutation/mutate-scope.ts`
-reports **918 files, 93,921 mutable lines** on 2026-10-22 (`stryker.json`'s `mutate`), and `observability` — its cheapest module — took 49m35s for 421
+reports **918 files, 93,921 mutable lines** on 2026-10-22 (`stryker.json`'s `mutate`), and the cheapest module measured took 49m35s for 421
 mutants, ~7.1 seconds each at `--concurrency 2`. Applied to the whole scope that is on the
 order of **a hundred and more runner-hours** (it grows with the line total): no per-shard timeout GitHub allows, and no number of module-shaped shards, makes
 that fit in one run, because splitting work does not shrink the total, it only changes how many
@@ -140,7 +140,7 @@ flowchart TB
 ```
 
 **Preflight.** Before wave 1, `preflight` runs Stryker's initial test run (`--dryRunOnly`, no
-mutant tested) for `src/modules/users/model.ts` — imported by nearly every test file, so the
+mutant tested) for the model nearly every test file imports, so the
 widest initial run any shard makes, and the one that ran out of memory in 30 shards on 2026-09-27.
 It uses the wave shards' exact runner setup (`.github/actions/mutation-runner`). If it fails, no
 wave starts. Tick **check-only** in _Run workflow_ to run just this, in about 20 minutes, before

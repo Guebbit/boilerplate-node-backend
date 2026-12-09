@@ -575,6 +575,13 @@ The walk ([Contract request data](../build/contract-request-data.md)) cannot rea
 
 `POST /account/signup` takes the `Idempotency-Key`: a retried signup must not create two accounts, and the memory is keyed by the caller's address while there is no account yet. A refresh, 2FA setup and its backup codes answer a one-time secret, so they take no key (a refresh retried past the rotation grace is read as theft, by design). A password reset, an email change and `DELETE /account` are harmless to repeat, and a mail resend answers its second call 429. See [Idempotency: named exceptions](../understand/idempotency.md#named-exceptions).
 
+## What the dependency and comment pages name of it
+
+- **Its manifest.** `account/module.yaml` is the worked example of `dependsOn`: `access` (`rolesOf`, `assignRole`, `assignDefaultRole`) and `users` (the User document, the repo's one shared kernel) ([Dependency graph](../build/dependency-graph.md)).
+- **The cycle shape.** `account ↔ users` is the example of a two-module cycle one function creates, and the OAuth provider port is one of the ports that closes an import ([Dependency graph](../build/dependency-graph.md)).
+- **Its header docblock** is the worked `@module` example: "Authentication and the account lifecycle", owning the address book, sharing the User document with `users`, reaching far through `POST /account/export` ([Code comments](../build/code-comments.md)).
+- **Its race file.** `tests/integration/auth-races.test.ts` (signup, login, session revocation, one-time reset tokens, the limiter proof) and `tests/support/race.ts` are listed in [Concurrency testing](../build/concurrency-testing.md).
+
 ## Read next
 
 - [Proving an address, deletion and data export](./account-proof-and-export.md) — a deeper page of this module

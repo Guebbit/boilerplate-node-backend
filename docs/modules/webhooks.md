@@ -373,6 +373,10 @@ The delivery has a four-state status and no transition table: its moves are atom
 
 `POST /webhooks/subscriptions` answers the signing secret once, so it takes no `Idempotency-Key`: the ledger would store and replay the secret. See [Idempotency: named exceptions](../understand/idempotency.md#named-exceptions).
 
+## What the dependency page names of it
+
+`webhooks` is the worked example of a subscriber that reacts to the domain event bus (`kernel/events.ts`) instead of being imported ([Dependency graph](../build/dependency-graph.md)). Its AsyncAPI server `subscriberEndpoint` is a variable server, listed in [AsyncAPI workflow](../build/asyncapi-workflow.md).
+
 ## Read next
 
 - [Webhook delivery, switches and updates](./webhooks-delivery.md) — a deeper page of this module

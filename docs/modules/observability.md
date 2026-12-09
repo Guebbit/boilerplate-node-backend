@@ -303,6 +303,10 @@ This module owns no collection and no data a sibling could want, so its barrel i
 
 The module's rules are platform rules, a rule with `scope: platform`: the `ObservabilityDisplay` permission set bundles `read:ObservabilitySnapshot`. See [The authorization model](../understand/authorization-model.md).
 
+## What the build pages name of it
+
+It serves the `sseLocal` AsyncAPI server (the SSE stream, public bundle). It is also the cheapest module a mutation sweep measured: 49m35s for 421 mutants on 2026-10-22 ([Mutation testing sweeps](../build/mutation-testing-sweeps.md)).
+
 ## Read next
 
 - [`audit-logs`](./audit-logs.md) — the collection behind the audit route

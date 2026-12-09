@@ -387,6 +387,10 @@ which `account` verifies against as well: no package to choose, keep patched or 
 
 `POST /users/{id}/deactivate` is a state-guarded transition (a repeat answers 409), and `POST /users` is guarded by its unique email (Zalando 231). See [Idempotency: named exceptions](../understand/idempotency.md#named-exceptions).
 
+## What the sweep page names of it
+
+`users/model.ts` is imported by nearly every test file, so its initial run loads most of the suite into one process: on a 4 GB runner 30 shards ran out of memory in 10–20 minutes, before any mutant ran ([Mutation testing sweeps](../build/mutation-testing-sweeps.md)).
+
 ## Read next
 
 - [Sibling doors and erasure](./users-siblings-and-erasure.md) — a deeper page of this module
