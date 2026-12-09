@@ -145,7 +145,7 @@ const testAndDocumentFiles = (names: ModuleNames, options: ScaffoldOptions): Pla
 };
 
 /**
- * Plan a module: every file it needs, and none of the central edits (those are
+ * Plan a module: every file it needs, and none of the edits outside the folder (those are
  * `registerModule`'s).
  * @param options - the parsed options
  * @returns the names and the files

@@ -177,8 +177,7 @@ The entity names are examples.
 
 ### Adding a domain
 
-One folder under `src/modules/` with a `module.ts`, plus `npm run regenerate`, and at most
-one hand-kept list ([the central edits](../build/module-scaffolder.md#the-central-edits)).
+One folder under `src/modules/` with a `module.ts`, plus `npm run regenerate`.
 
 Every module gets an `index.ts`, structurally, whether a sibling imports it today or not — a
 convenience barrel (`export *` from services, domain rules, events and emails, plus `export type *`
