@@ -38,7 +38,7 @@ It is also the lightest way for a human to get a working API for anything — a 
 
 ## The control surface
 
-`npm run demo` and `npm run e2e:live` hand `createApp` an `extension` (`scenarios/support/demo.ts`) in-process — the only two callers, so no environment variable can switch this on, and nothing under `src/` imports it. It additionally mounts the routes below, of its own, before the 404 catch-all, and builds the first scenario before listening:
+`npm run demo` and `npm run e2e:live` hand `createApp` an `extension` (`scenarios/support/demo.ts`) in-process — the only two callers, so no environment variable can switch this on, and nothing under `src/` imports it. It additionally mounts six routes of its own, before the 404 catch-all, and builds the first scenario before listening:
 
 | Route                     | What it does                                                                                                                                                                                                                                                                                                                                                                                         |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

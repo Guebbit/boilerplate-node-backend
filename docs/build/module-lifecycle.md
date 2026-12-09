@@ -69,7 +69,7 @@ src/modules/<name>/
     services/                      instead of service.ts, once one file stops being readable
     repository.ts · model.ts       if it owns a collection
     domain/                        if it has rules worth proving without a database
-    providers/                     if it owns an outbound port — see account/oauth/
+    providers/                     if it owns an outbound port
     index.ts                       always — the convenience barrel, see strategic-ddd.md §5
     locales/{en,it,es}.json        if it produces user-facing text
     audit.ts · metrics.ts          if it records actions or numbers
@@ -114,7 +114,6 @@ A module's scheduled jobs are the exception to the exception: they are declared 
 (`jobs`), and `npm run regenerate` writes `docker/crontab`
 from them, so there is no line to remember to delete. `tests/cross-cutting/scheduled-jobs.test.ts`
 holds the declarations to their rules, and `npm run check` holds the generated files to them.
-See `sweep:webhook-retries` (`src/modules/webhooks/jobs.ts`) for the pattern.
 
 The manifest is the whole contract between the domain and the application:
 
@@ -145,7 +144,7 @@ the boundary: the question is easiest to answer now and hardest once the module 
 See [Strategic DDD](../understand/strategic-ddd.md) for the four kinds of relationship worth naming in it.
 
 ::: tip A domain with no URL is a first-class module
-Omit `mounts` entirely and you get a headless module — `access` is one.
+Omit `mounts` entirely and you get a headless module.
 `AppModule` is a plain interface, and `app/routes.ts` mounts only what a module lists in `mounts`, so a
 module with none is skipped rather than reported.
 :::
@@ -159,9 +158,9 @@ Nothing to write. `npm run regenerate` (step 4) lists every folder that has a `m
 // src/modules.generated.ts — generated, gitignored
 import notes from './modules/notes/module';
 
-export const enabledModules: AppModule[] = [access, account, auditLogs /* … */, notes];
+export const enabledModules: AppModule[] = [adminKey /* … */, notes];
 
-export type ModuleName = 'access' | 'account' | 'audit-logs' /* … */ | 'notes';
+export type ModuleName = 'admin-key' /* … */ | 'notes';
 ```
 
 A table keyed on `ModuleName` (`scenarios/module-fixtures.ts`) refuses a name no module carries. The order is a
@@ -190,7 +189,7 @@ copied to the paired frontend. `asyncapi.internal.yaml` is a queue crossing a br
 cannot open, and never leaves this bundle. A domain can own either, both, or neither.
 
 A module that fires a public webhook adds `asyncapi.webhooks.yaml` (a fragment of the `webhooks`
-section, merged only while `webhooks` exists) and a `publicEvents` entry on its manifest; `notes`
+section, merged only while that section exists) and a `publicEvents` entry on its manifest; `notes`
 is the one to copy.
 
 A listed order entry with no fragment on disk is ignored, and a fragment on disk with no entry is

@@ -72,8 +72,8 @@ every step that adds references, dropping the components nothing reaches and the
 uses: a deleted module leaves nothing orphaned behind. A security scheme no operation names goes
 with them.
 
-**The data export's schema is assembled the same way.** `AccountExportResponse` lives in
-`account/openapi.yaml` as a stub (`exportedAt`, `profile`). Each module that contributes a
+**The data export's schema is assembled the same way.** The export response lives in
+its owning module's `openapi.yaml` as a stub. Each module that contributes a
 section declares it beside its paths:
 
 ```yaml
@@ -126,7 +126,7 @@ documents, and the client collections are generated whole.
 ### Which schemas stayed shared, and why
 
 A schema lives with the module that owns the thing it describes, and other modules `$ref` it by
-file (`../users/openapi.yaml#/components/schemas/UserListItem`). Only what has no single owner stays in
+file (`../notes/openapi.yaml#/components/schemas/Note`). Only what has no single owner stays in
 `shared/contracts/openapi.root.yaml`:
 
 | Kind                  | Examples                                                           | Why shared                                                                           |
@@ -137,8 +137,7 @@ file (`../users/openapi.yaml#/components/schemas/UserListItem`). Only what has n
 | Cross-domain requests | `RequiredIdempotencyKeyHeader`                                     | belongs to a middleware in `infrastructure`                                          |
 | The shell's own       | `HealthPing`, the `System` tag                                     | `GET /` belongs to no module, so neither does its answer                             |
 
-The root file is the authority for the exact set. Everything else is owned: `Note` by `notes`, the password fields by
-`account`, the abilities schemas by `access`.
+The root file is the authority for the exact set. Everything else is owned: `Note` by `notes`.
 
 **A `$ref` between two modules follows `module.yaml` `dependsOn`.** Nothing checks it: deleting
 the sibling fails the bundle on a dangling reference, which is how an undeclared one shows.

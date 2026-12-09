@@ -563,6 +563,14 @@ The walk ([Contract request data](../build/contract-request-data.md)) cannot rea
 - `SignupBody.passwordConfirm` has its own `.min(8)` and no `.refine()` tying it to `password`; the "must match" rule lives in application code. `FIELD_OVERRIDES` relinks `passwordConfirm = payload.password` for those three operations, except in the one case where the confirmation is the field under test.
 - A legal body can still meet a wrong password; those operations are named in `NEEDS_STATE_OR_SIGNATURE`.
 
+## What the build pages name of it
+
+- **Export schema.** `AccountExportResponse` lives in `account/openapi.yaml` as a stub (`exportedAt`, `profile`); each contributing module adds its part, and the bundler assembles the response ([Contract fragmentation: state](../build/contract-fragmentation-state.md)).
+- **Owned schemas.** The password fields are `account`'s own.
+- **Outbound port.** `account/oauth/` is the worked example of a `providers/` folder ([Module lifecycle](../build/module-lifecycle.md)).
+- **Development double.** `account/development.ts` registers the OAuth `fake`, which says "signed in"; it is the one development double the build ships ([Test doubles](../build/test-doubles.md)).
+- **Removal drill.** `rm -rf src/modules/{access,account,users}` is the set the drill removes, because `account → users`, `account → access` and `users → access` are declared edges ([Module removal](../build/module-removal.md)).
+
 ## Read next
 
 - [Proving an address, deletion and data export](./account-proof-and-export.md) — a deeper page of this module

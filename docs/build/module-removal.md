@@ -46,7 +46,7 @@ now-deleted script, and once that entry is gone too, the same test fails the `do
 that named IT.
 
 A module that owns more outside `src/modules/` lists it on its own page — see
-[webhooks](../modules/webhooks.md#not-wanted-remove-the-module).
+webhooks.
 
 Drop any `package.json` dependency this module owned alone too — [Package
 Dependencies](../reference/package-dependencies.md), regenerated, shows which; a leftover reads as
@@ -134,7 +134,7 @@ Deleting a module leaves residue in the shared files. Take it out yourself, then
 - **The module's cookie rows go with its folder.** Its `cookies.yaml` holds the cookies it sets, and
   `npm run regenerate` rebuilds `shared/rules/cookies.yaml` (and so the frontend's privacy table, after
   `sync:frontend`) without them. Code that still reads one of those names stops compiling.
-- **The alert rules on the module's own metrics go**, with their `promtool` cases. A module's own
+- **The alert rules on the module's own metrics go**, with their `promtool` cases (a module that ships its own rules; the host rules are not a module's). A module's own
   `alerts.yaml` and `alerts.test.yaml` go with its folder; <!-- doc-paths:ignore --> clear what the root files
   still read (`docker/observability/prometheus.alert-rules*.root.yaml`), and `npm run regenerate`
   rebuilds the two alert files from them. A metric is the module's when only its folder registers it.
@@ -144,7 +144,7 @@ Deleting a module leaves residue in the shared files. Take it out yourself, then
   `scenarios/values/<name>.ts` (its example values for the generated client collections) and
   `scenarios/support/doubles/<name>/`. Nothing is edited to unlist them — the registries that
   collected them are generated from the files on disk, see
-  [the scenario registries](demo-profile.md#the-scenario-registries-are-generated).
+  the scenario registries.
 
 Writing a test that survives this is one rule: **a test that needs a module to say something says so
 in its imports, and a core test never borrows one as sample data.** A test about a core
@@ -153,15 +153,12 @@ through `isDeployed(<module>)` from `@tests/paths`, and a canary floor is `≥ 1
 (see below).
 
 A rule that holds for every module but is easiest to prove on another module's sample has two homes, so
-deleting the sample never takes the rule with it: the generic file proves it on a core entity (`notes`,
-`users`, a language, the caller's own account), and the other module's rows live in a sibling file or in
-that module's own `tests/`. Examples: `conditional-writes-core.test.ts` and
-`etag-on-every-answer-core.test.ts` (their shared doors and census are
-`tests/support/etag-answers.ts`).
+deleting the sample never takes the rule with it: the generic file proves it on a core entity (`notes`), and the other module's rows live in a sibling file or in
+that module's own `tests/`.
 
 The app-wide sweeps (fuzz, negative, request-contract, method-not-allowed, malformed-ids) need rows
-for `{id}` to name, and a module owns the row it seeds: it ships `tests/spec-world.ts` exporting a
-`specWorld` (`SpecWorldContribution`, in `tests/support/spec-world.ts`), found from disk. A removed
+for `{id}` to name, and a module owns the row it seeds: it ships a
+`specWorld`, found from disk. A removed
 module takes its seeder with it, and the sweeps run on what is left.
 
 ---
@@ -203,7 +200,7 @@ rsync -a --exclude node_modules --exclude .git ./ "$SB"/
 cp -al node_modules "$SB"/node_modules            # same filesystem, or copy it
 cd "$SB"
 
-rm -rf src/modules/{access,account,users}
+rm -rf src/modules/<module> [...]
 npm run regenerate                                # the registry drops them
 npx tsc --noEmit                                  # THE assertion: 0 errors in scripts/db/**, and none
                                                   # in src/** from a module that did not DECLARE
@@ -215,9 +212,9 @@ npx spectral lint openapi.yaml --ruleset shared/contracts/spectral.yaml
 npm test                                          # everything else: a report, not a verdict
 ```
 
-Pick domains that are **depended upon**, not leaves — deleting a leaf proves very little. The three
-above are the interesting set because `account → users`, `account → access` and `users → access` are
-all declared edges.
+Pick domains that are **depended upon**, not leaves — deleting a leaf proves very little. On a tier
+with dependent modules, the interesting set is the one whose edges are declared in manifests; a
+build whose modules declare none has nothing to remove here.
 
 ### What it finds
 
@@ -232,7 +229,7 @@ number this exercise defends.
 files of the dependent modules go with their modules.
 
 **Residue: central specs using a domain as sample data.** For example a mechanism test that
-imports several modules' `emails.ts` or `analytics.ts` to render or sweep them, or a spec that
+imports several modules' mail or analytics builders to render or sweep them, or a spec that
 drives a race between two deleted modules. Also sibling `tests/` reaches that
 `eslint-plugin-boundaries` permits and only this exercise makes visible.
 
@@ -250,7 +247,7 @@ ones a sweep cannot express:
   therefore reads as domain-free. There is no name to grep for. The fix is per-canary — assert the
   sweep is consistent with the disk (`found.length === onDisk.length`) with a floor of `≥ 1`.
 - **A mechanism test using a domain as sample data.** A test that renders every mail template
-  imports each module's `emails.ts`; `mailer-templates.test.ts` holds the core's. Every such import is through a legitimate public
+  imports each module's mail builder. Every such import is through a legitimate public
   surface, so no import rule can distinguish it from a correct one. What makes it fragile is
   the _reason_ for the import, and that is a judgement call.
 - **A named export from a generated file.** The client-collection generator reads
@@ -264,8 +261,8 @@ ones a sweep cannot express:
     annoying. An import that fails loudly when a module goes away is not coupling to design out; it
     is the checklist entry the compiler is holding for you.
 
-- **A whole-word scan for domain names.** Tried and rejected: `observability` and `locales` are
-  module names _and_ infrastructure folder names, and a module's `scenarios/<name>.ts` names
+- **A whole-word scan for domain names.** Tried and rejected: a module name can also be an
+  infrastructure folder name, and a module's `scenarios/<name>.ts` names
   collections forever by design. The false-positive rate makes it unusable.
 
 What the suite does cover is the neighbouring ground: `eslint-plugin-boundaries` holds a
