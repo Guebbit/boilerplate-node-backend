@@ -85,7 +85,7 @@ is the right way round.
 flowchart TB
     Proxy(["TLS-terminating proxy\n(not shipped — put any in front)"]) --> App
     subgraph Stack["one client's compose.production.yaml"]
-        Setup["setup\none-shot: db:sync + db:sync-media"] -.->|"must finish first"| App["app"]
+        Setup["setup\none-shot: db:sync, access:bootstrap, db:sync-media"] -.->|"must finish first"| App["app"]
         Setup -.-> Cron["cron"]
         App --> DB[("database\nreplica set rs0")]
         Cron --> DB
@@ -193,7 +193,7 @@ Until then, the answer to "should this be pooled multi-tenant?" is **no, on purp
 
 **Pooled multi-tenancy** — one process, one database, every row tagged `tenantId`, a CASL filter on
 every read. It is real work: only a few modules compile a scoped read filter today
-(`notes` here) — every other one would need one added — and only
+(`notes` and `locales` here) — every other one would need one added — and only
 a few Mongoose models carry an organisation column.
 
 **A concrete example of what "declined, not merely undone" means:** an event fan-out that matches

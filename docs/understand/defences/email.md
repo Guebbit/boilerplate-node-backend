@@ -41,9 +41,11 @@ else, this row is the note that says what the replacement has to do.
 ## How much mail
 
 An unbounded send endpoint is two attacks at once: a bomb aimed at one victim's inbox, and a way
-to burn your domain's sending reputation using your own credits.
+to burn your domain's sending reputation using your own credits. The send endpoints that carry a cooldown and a per-mailbox budget are listed in [Account](../../modules/account.md#denial-of-service).
 
 ## The address itself
+
+Whether the address a person typed is theirs is a question only a tier with sign-in has. Its rows (an unverified address at signup) are in [Account](../../modules/account.md#email).
 
 ## Boot-time refusal
 

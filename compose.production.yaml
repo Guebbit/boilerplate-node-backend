@@ -13,7 +13,7 @@
 #
 # This file is the deployment. It runs the image built by the `runtime` stage of `docker/Dockerfile`, mounts
 # no source, exposes no database port to the host, and stops at the four services the application
-# cannot run without. Its `setup` service runs `deploy:setup` (the indexes, the tenant row and the media bucket) and
+# cannot run without. Its `setup` service runs `deploy:setup` (the indexes, the access bootstrap and the media bucket) and
 # NEVER the demo seeder — `scenarios/apply.ts` refuses NODE_ENV=production outright, so a
 # production database starts empty and fills with real rows. Telemetry is exported over OTLP to a collector that is deliberately NOT
 # defined here — see the note at the bottom.

@@ -166,6 +166,8 @@ follows the account's stored answer, since a restore carries no session).
 
 ## Data export {#data-export}
 
+> **In a test:** an export is built in the background and written to the file sandbox, so a test that requests one waits for the build before sweeping: `afterEach(() => settleInlineExports().then(emptyFileSandbox))` (`account/tests/contract/api.contract.test.ts`).
+
 "Give me my data" (GDPR Art. 15 and 20) is a job, not a request. Building the answer reads every
 module's section of the account, and doing that inside the HTTP request held all of them in one
 object, per call, for as long as the slowest took. So asking only records a row and queues a

@@ -19,9 +19,15 @@ Two things, in order:
 
 ### Where does this go?
 
+Anything you could test without a database: [Where does this go?](./domain-layer-folder.md#where-does-this-go).
+
 ### The rule, enforced by lint
 
+A lint block aims at `src/modules/*/domain/**` and refuses what a rule must not reach: [the rule](./domain-layer-folder.md#the-rule-enforced-by-lint).
+
 ### The shape: verdict, not rejection
+
+A rule returns a verdict the caller acts on, it does not throw: [the shape](./domain-layer-folder.md#the-shape-verdict-not-rejection).
 
 ### Why bother
 

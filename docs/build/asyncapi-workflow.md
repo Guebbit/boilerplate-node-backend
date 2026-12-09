@@ -15,7 +15,7 @@ For this boilerplate, keep REST and async contracts separate:
 Current scope of `asyncapi.yaml`:
 
 - SSE channels, one per module that streams
-- The webhook event catalogue (`note.*`, ...)
+- The webhook event catalogue (`user.*`, `note.*`, ...), served by `GET /webhooks/events`; each module that ships one lists its own
 - RabbitMQ worker queues: the domainless ones (`worker.email.send`, `worker.image.digest`) plus
   each module's own
 - The [domain events](#domain-events) modules tell each other (`domain.*`), backend-only
@@ -23,6 +23,11 @@ Current scope of `asyncapi.yaml`:
 ## Two bundles: the whole contract, and the shared half
 
 The async contract is published twice, from one set of sources:
+
+| File                   | Holds                                                 | Who reads it                                    |
+| ---------------------- | ----------------------------------------------------- | ----------------------------------------------- |
+| `asyncapi.yaml`        | every channel: SSE, the queues, the domain events     | this repo: `gen:asyncapi`, `lint:asyncapi`      |
+| `asyncapi.public.yaml` | every channel except the queues and the domain events | the paired frontend, as its own `asyncapi.yaml` |
 
 The queues are backend-only because a browser can neither publish to nor consume from RabbitMQ. A
 frontend holding `EmailJobPayload` would carry the shape of a message it cannot send, and read as a
@@ -43,7 +48,7 @@ Both bundles merge the same section documents, so neither can describe a shared 
 `asyncapi.public.yaml` is in `SHARED_FILES`; `asyncapi.yaml` is marked `shared: false` and compared
 against nothing.
 
-A server travels with the section whose channels bind to it — `sseLocal` is declared in `asyncapi.root.yaml`, `rabbitmqLocal` in `asyncapi.workers.yaml` — which is what keeps the broker
+A server travels with the section whose channels bind to it — `sseLocal` is declared in `src/modules/observability/asyncapi.yaml`, `rabbitmqLocal` in `asyncapi.workers.yaml` — which is what keeps the broker
 out of the public bundle without a second list to maintain.
 
 ## Where to edit it
@@ -57,7 +62,7 @@ src/modules/<module>/asyncapi.yaml             a module's public events — a mo
                                                exactly as it carries one openapi.yaml
 src/modules/<module>/asyncapi.internal.yaml    a module's own queue
 src/modules/<module>/asyncapi.webhooks.yaml    a module's own webhook events, merged into the
-                                               `webhooks` section (notes)
+                                               `webhooks` section (`users`, `notes`)
 src/modules/<module>/asyncapi.domain-events.yaml  the domain events a module emits, merged into the
                                                `domain-events` section (backend-only)
 shared/contracts/asyncapi.domain-events.yaml   that section's own document: the kernel's `outbox.event_dead`
@@ -136,6 +141,11 @@ This script is NOT byte-identical to `scripts/contracts/generate-asyncapi-types.
 `boilerplate-vue-frontend`, though both write the same path: the frontend's copy also emits an inlined-JSON-Schema map for its own runtime SSE-frame
 validation, which this backend copy has no use for and emits queue-payload Zod validators instead.
 What both copies still share is the input format and the channel/message-naming machinery.
+
+| Repo     | Command                                                                                  | Reads                                                          |
+| -------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Backend  | `tsx scripts/contracts/generate-asyncapi-types.ts --out src/types/asyncapi.generated.ts` | this repo's `asyncapi.yaml`: every channel                     |
+| Frontend | `tsx scripts/contracts/generate-asyncapi-types.ts --out src/types/asyncapi.generated.ts` | its `asyncapi.yaml`, which is a copy of `asyncapi.public.yaml` |
 
 The INPUT differs too: only this repo's output carries the queue payload
 types (`EmailJobPayload`, `ImageDigestJobPayload`, and each module's own) and `WORKER_CHANNELS`, because only this
@@ -250,7 +260,7 @@ Channels use dot-separated topic-style naming (for example `worker.email.send`, 
 A domain event is named `<prefix>.<what_happened>`:
 
 - the prefix is the resource or namespace the contract exposes (`note`…): it is kept as is, even where it is a module name;
-- snake_case inside each segment, never a dash (`note.moved_to_archive`);
+- snake_case inside each segment, never a dash (`account.sessions_revoked`);
 - the second segment is a past participle or a reached-state word (like Stripe `invoice.overdue`).
 
 Two families are outside it: worker queues are imperative commands (`worker.email.send`), and SSE channels are `<stream>.<event>`; a build without such a module has none.

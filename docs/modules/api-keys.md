@@ -226,6 +226,8 @@ This module's own rules are in its `alerts.yaml`, with their `promtool` cases in
 
 ## Its API-standard exception
 
+| id                 | Standard says                                                                | We do                                                                       | Why                                                                                                                                                                                                                                                           | Source                                                           |
+| ------------------ | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `revoke-keeps-row` | AIP-135 and AIP-164: a soft delete returns the resource; a delete removes it | `DELETE /api-keys/{id}` answers 204 and keeps the row, with `revokedAt` set | the credential stops working at once, which is what a DELETE means to a client (RFC 9110 §9.3.5), while the row and its audit history stay readable. There is no undelete door, and the secret is never shown again, so a returned resource would add nothing | verified: https://google.aip.dev/135, https://google.aip.dev/164 |
 
 ## Read next

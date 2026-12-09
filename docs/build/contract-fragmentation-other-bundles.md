@@ -58,7 +58,7 @@ internally. That file's header is the full argument. See also
 
 A `webhooks` section, in a build that has one, is the one section that is not complete on its own. Its file keeps the server
 and the headers schema every event shares; each event is declared by the module that fires it, in
-`src/modules/<module>/asyncapi.webhooks.yaml` (`notes` here).
+`src/modules/<module>/asyncapi.webhooks.yaml` (each module that ships one lists its own: `users` declares `user.erased` and `user.updated`, `notes` its `note.*`).
 `scripts/contracts/asyncapi-webhook-events.ts` lists the event names, and `asyncapi-section-fragments.ts` finds those files on disk and
 `withSectionFragments` folds them into the section before it joins the bundle: one call, in
 `asyncapi-bundles.ts`. The same collision refusal applies, so two modules claiming one event name

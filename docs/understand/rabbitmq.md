@@ -152,7 +152,11 @@ check is `docker exec -u rabbitmq <container> rabbitmq-diagnostics -q ping`, nev
 
 ### Publishing a message
 
+How a module publishes a job: [Publishing a message](./rabbitmq-usage.md#publishing-a-message).
+
 ### Consuming messages
+
+How a worker consumes one: [Consuming messages](./rabbitmq-usage.md#consuming-messages).
 
 ### Retries and parking
 

@@ -60,6 +60,8 @@ filter that matches nothing. Failing closed is a property of the shape, not of t
 
 ## Secrets stored with the data
 
+The row for a tier with sign-in (tokens kept as digests, a TOTP secret under a versioned key) is in [Account](../../modules/account.md#its-rows-in-the-attack-tables).
+
 ## Read next
 
 - [Injection](injection.md#into-a-database-query) — what reaches the query planner

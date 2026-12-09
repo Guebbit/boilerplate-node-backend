@@ -70,6 +70,8 @@ a note that was withdrawn.
 
 ### How it is enforced
 
+Every move goes through `services/transition.ts`, which reads the table in `domain/lifecycle.ts`; `notes/tests/unit/lifecycle.property.test.ts` holds the table itself to its rules.
+
 ### Action endpoints execute; `update` does not decide
 
 Whether a flip is an action or a field is one test, written once in

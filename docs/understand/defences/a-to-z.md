@@ -273,7 +273,6 @@ One row per attack, with what stops it.
 | Phishing                                       | [Human and social](human-and-social.md#getting-the-credential-from-the-person)                   |
 | postMessage abuse                              | [Client-side](client-side.md#cross-origin-reading-and-navigation)                                |
 | Pre-account-takeover                           | [Authentication](authentication.md#federated-login)                                              |
-| Pre-account-takeover                           | [Email and notifications](email.md#the-address-itself)                                           |
 | Predictable session tokens                     | [Authentication](authentication.md#taking-the-session)                                           |
 | Pretexting support                             | [Human and social](human-and-social.md#getting-it-from-the-staff)                                |
 | Protocol DoS (L3/L4)                           | [Denial of service](denial-of-service.md#volume)                                                 |
