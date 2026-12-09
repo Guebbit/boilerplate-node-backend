@@ -12,7 +12,7 @@ audience: [developer]
 
 `tests/unit/infrastructure/adapters/queue.test.ts` mocks `amqplib`. It proves the arguments we pass
 (`x-delivery-limit`, a TTL, a dead-letter target) and never what RabbitMQ does with them. Every
-case in `tests/broker/queue-broker.test.ts` is one only a broker can answer:
+case in the broker suite (`tests/broker/`) is one only a broker can answer:
 
 | Case                                   | What only a real broker proves                                                                                                            |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -23,8 +23,7 @@ case in `tests/broker/queue-broker.test.ts` is one only a broker can answer:
 | prefetch                               | a consumer holds at most `prefetch` unacknowledged jobs                                                                                   |
 | reconnect                              | a connection closed from the broker's side is recovered and the consumer is re-bound                                                      |
 
-Left out as redundant: the webhook path through the broker (the live e2e and
-`modules/webhooks/tests/integration/delivery.test.ts`), and publish-confirm refusal and timeout — a
+Left out as redundant: the delivery path of a module that publishes through the broker (the live e2e), and publish-confirm refusal and timeout — a
 broker cannot be made to refuse on demand without testing RabbitMQ itself, and the unit tests cover
 our branch.
 

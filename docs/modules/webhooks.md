@@ -381,6 +381,10 @@ The delivery has a four-state status and no transition table: its moves are atom
 
 `GET /webhooks/subscriptions` and `/{id}` carry a failure streak and auto-disable state that deliveries write (`timestamps: false`). Cache `private, no-cache`, FE staleTime 0: passes, because the FE re-checks, so health is never kept.
 
+## What the broker page cites of it
+
+The webhook path through the broker is covered by the live e2e and `tests/integration/delivery.test.ts`, which is why the broker suite leaves it out ([Broker testing](../build/broker-testing.md)).
+
 ## Read next
 
 - [Webhook delivery, switches and updates](./webhooks-delivery.md) — a deeper page of this module

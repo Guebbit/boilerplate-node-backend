@@ -608,6 +608,12 @@ Rows of the exceptions table in [API standards](../understand/api-standards.md),
 
 `GET /account` changes `lastActiveAt` on every read, so its ETag changes on every read: `no-store`, forced read, and nobody polls it.
 
+## What the testing pages cite of it
+
+- `services/login.ts` is the worked example of blast-radius ordering (a login service at 53% mattered more than a lower-scoring model) and of a fast mutant run ([Mutation testing ratchet](../build/mutation-testing-ratchet.md), [Running mutation tests](../build/mutation-testing-running.md)).
+- Its mandatory signup-consent checkbox is the example of a rule spanning both repos with one home ([AI auditing](../build/ai-auditing.md)).
+- `tests/integration/` holds the dynamic `await import(...)` that the `isolatedModules` note protects ([Unit testing](../build/unit-testing.md)).
+
 ## Read next
 
 - [Proving an address, deletion and data export](./account-proof-and-export.md) — a deeper page of this module

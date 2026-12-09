@@ -45,11 +45,11 @@ Visually, the difference:
 flowchart TB
     subgraph Normal["NORMAL mutant — inside a function"]
         direction LR
-        N1["mutate\nservices/login.ts"] --> N2["run 3 covering tests"] --> N3["~0.2s"]
+        N1["mutate\nservices/notes.ts"] --> N2["run 3 covering tests"] --> N3["~0.2s"]
     end
     subgraph Static["STATIC mutant — runs at import"]
         direction LR
-        S1["mutate\nmodels/users.ts schema"] --> S2["reload everything,\nrun ALL 991 tests"] --> S3["~33s each"]
+        S1["mutate\nmodel.ts schema"] --> S2["reload everything,\nrun ALL 991 tests"] --> S3["~33s each"]
     end
     Normal --> Cost["a minority of mutants are static\nbut cause most of the work"]
     Static --> Cost
@@ -64,7 +64,7 @@ flowchart TB
 
 **One static mutant runs the entire suite.** The share is worth measuring rather than guessing: the run's summary prints `tests per mutant on average`, and the JSON reporter labels each mutant `static`, so counting them per file names the handful that dominate the wall clock.
 
-The mutate scope has one real number now, from `observability` — its cheapest module, at 5 files and
+The mutate scope has one real number now, from the cheapest module measured, at 5 files and
 421 mutants: **49m35s at `--concurrency 2`, ~7.1 seconds per mutant.** The other files in
 `stryker.json`'s `mutate` (`scopeWithLines()` in `scripts/mutation/mutate-scope.ts` counts the scope: 918 files, 93,921 mutable lines on 2026-10-22) have never completed a run;
 extrapolating that one file's rate to the whole scope is what the sharding in

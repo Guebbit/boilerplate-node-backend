@@ -72,7 +72,7 @@ A fact asserted twice is a fact maintained twice — and it costs more than it l
 
 Two things, and the second is the more instructive:
 
-**A real bug.** `sumLineItems` promised in its docblock never to return `NaN`. `Number(x) || 0` rejects `NaN` because `NaN` is falsy — but `Infinity` is truthy and passes straight through, and `Infinity * 0` is `NaN`. One line with an infinite quantity poisoned an entire order total, which reaches a customer as a blank price. Found on the seventh generated case.
+**A real bug.** a money sum promised in its docblock never to return `NaN`. `Number(x) || 0` rejects `NaN` because `NaN` is falsy — but `Infinity` is truthy and passes straight through, and `Infinity * 0` is `NaN`. One line with an infinite quantity poisoned an entire order total, which reaches a customer as a blank price. Found on the seventh generated case.
 
 **A wrong test.** A property asserted that no sensitive value appears in `JSON.stringify(redacted)`. Generation produced the secret `"p"` — which occurs inside the _key_ `"password"`. The claim had never been about key names. The property was rewritten to walk the output's string values.
 

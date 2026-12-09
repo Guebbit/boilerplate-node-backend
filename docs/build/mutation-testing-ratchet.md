@@ -49,8 +49,8 @@ far more product code than this — but that code is written once, by whoever fo
 fork inherits _unchanged_ is the core: the cache adapter, the queue adapter, the upload pipeline,
 the auth service, the error interpreter. A bug there ships to every project that ever started here.
 
-So the order is by **blast radius**, not by percentage. the account login service (`src/modules/account/services/login.ts` since the split) at 53% mattered more
-than a lower-scoring model, because every application has logins and not every one has that model.
+So the order is by **blast radius**, not by percentage. a bearer resolver at 53% mattered more
+than a lower-scoring model, because every application has one and not every one has that model.
 
 ### `total` versus `covered` — two different jobs
 
@@ -103,7 +103,7 @@ test is needed to defend it.
 ## Thresholds — measured, not invented
 
 `high` and `low` only colour the report — `stryker.json` carries `80` / `60`, unchanged by the
-ruler merge. `break` is deliberately `null`: 40% of `observability`'s mutants were `NoCoverage` on
+ruler merge. `break` is deliberately `null`: 40% of one module's mutants were `NoCoverage` on
 its own first real measurement under the wider ruler, which makes any single global number invented
 rather than measured for a scope this partially covered. The per-file ratchet in
 `mutation-baseline.json` is the gate instead, for the reason [The per-file ratchet](#the-per-file-ratchet)

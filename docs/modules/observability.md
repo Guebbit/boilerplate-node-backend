@@ -307,6 +307,10 @@ The module's rules are platform rules, a rule with `scope: platform`: the `Obser
 
 It serves the `sseLocal` AsyncAPI server (the SSE stream, public bundle). It is also the cheapest module a mutation sweep measured: 49m35s for 421 mutants on 2026-10-22 ([Mutation testing sweeps](../build/mutation-testing-sweeps.md)).
 
+## What the mutation pages cite of it
+
+40% of its mutants were `NoCoverage`, which is why the ratchet's `break` threshold is `null`; its cheapest-module run is the one real number for the mutate scope ([Mutation testing ratchet](../build/mutation-testing-ratchet.md), [Running mutation tests](../build/mutation-testing-running.md)).
+
 ## Read next
 
 - [`audit-logs`](./audit-logs.md) — the collection behind the audit route
