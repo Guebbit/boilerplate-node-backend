@@ -1,0 +1,4 @@
+# Files that are large on purpose: the code-shape audit's Large Class step skips them.
+# Each entry is a repo-relative path and the reason one job needs that many lines. Add an entry
+# only after the audit named the file's jobs and found one.
+files: []

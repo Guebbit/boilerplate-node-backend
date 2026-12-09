@@ -7,15 +7,19 @@
  * without running it.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { gitEnvironment } from '../git-base';
 
-/** What git says about one repo at one moment. Each key is one `git` view, one entry per line. */
-export type RepoSnapshot = Record<'head' | 'refs' | 'stash' | 'status' | 'index', string[]>;
+/** What git says about one repo at one moment, plus file contents. Each key is one view, one entry per line. */
+export type RepoSnapshot = Record<
+    'head' | 'refs' | 'stash' | 'status' | 'index' | 'content',
+    string[]
+>;
 
-/** The git views a snapshot records, as the arguments handed to `git`. */
-const VIEWS: Record<keyof RepoSnapshot, string[]> = {
+/** The git views a snapshot records, as the arguments handed to `git`. `content` is hashed apart. */
+const VIEWS: Record<Exclude<keyof RepoSnapshot, 'content'>, string[]> = {
     head: ['rev-parse', 'HEAD'],
     refs: ['for-each-ref'],
     stash: ['stash', 'list'],
@@ -47,7 +51,56 @@ const git = (repo: string, arguments_: string[]): string[] =>
         .filter((line) => line !== '');
 
 /**
- * Records every git view of a repo.
+ * The gitignored outputs an audit must not rewrite, as git pathspecs. One list for both repos
+ * (the twin copies of this file are identical); a path a repo lacks matches nothing.
+ * `status --ignored` shows an ignored folder as one entry, so these are hashed by content instead.
+ * https://git-scm.com/docs/gitglossary#def_pathspec
+ */
+const GUARDED_OUTPUTS = [
+    ':(glob)openapi.yaml',
+    ':(glob)asyncapi*.yaml',
+    ':(glob)src/**/*.generated.ts',
+    ':(glob)tests/**/*.generated.ts',
+    'contracts/rest.generated',
+    'reports',
+    'tmp/reports',
+    '.work'
+];
+
+/**
+ * One `<sha256> <path>` row per file whose content a git view cannot see change: the guarded
+ * ignored outputs, every untracked file, and every tracked file edited since the index.
+ * A second edit to a file that was already dirty shows up here, because the hash moves.
+ *
+ * @param repo - the repo directory
+ * @returns the rows, a missing file hashed as `missing`
+ */
+const hashContent = (repo: string): string[] => {
+    // `ls-files` flags: `--others` untracked, `--ignored --exclude-standard` only the ignored ones,
+    // `-m` tracked files modified in the work tree.
+    const paths = new Set([
+        ...git(repo, [
+            'ls-files',
+            '--others',
+            '--ignored',
+            '--exclude-standard',
+            '--',
+            ...GUARDED_OUTPUTS
+        ]),
+        ...git(repo, ['ls-files', '--others', '--exclude-standard']),
+        ...git(repo, ['ls-files', '-m'])
+    ]);
+    return [...paths].map((file) => {
+        const full = path.join(repo, file);
+        const hash = existsSync(full)
+            ? createHash('sha256').update(readFileSync(full)).digest('hex')
+            : 'missing';
+        return `${hash} ${file}`;
+    });
+};
+
+/**
+ * Records every git view of a repo, and the content hashes git does not show.
  *
  * @param repo - the repo directory
  */
@@ -56,7 +109,8 @@ export const snapshotRepo = (repo: string): RepoSnapshot => ({
     refs: git(repo, VIEWS.refs),
     stash: git(repo, VIEWS.stash),
     status: git(repo, VIEWS.status),
-    index: git(repo, VIEWS.index)
+    index: git(repo, VIEWS.index),
+    content: hashContent(repo)
 });
 
 /**
@@ -85,8 +139,8 @@ export const diffSnapshots = (
     after: RepoSnapshot,
     folder: string
 ): string[] =>
-    // `Object.keys` answers `string[]`; `VIEWS` is declared per `RepoSnapshot` key, so each one is.
-    (Object.keys(VIEWS) as (keyof RepoSnapshot)[]).flatMap((view) => {
+    // `Object.keys` answers `string[]`; `before` is a whole `RepoSnapshot`, so each key is one of its views.
+    (Object.keys(before) as (keyof RepoSnapshot)[]).flatMap((view) => {
         const was = new Set(before[view]);
         const now = new Set(after[view]);
         return [
@@ -104,13 +158,19 @@ export const diffSnapshots = (
 const repoRoot = (repo: string): string => git(repo, ['rev-parse', '--show-toplevel'])[0] ?? repo;
 
 /**
- * Where a repo's snapshot is kept: inside the run folder, named by the repo directory.
+ * Where a repo's snapshot is kept: inside the run folder, named by the repo directory plus a short
+ * hash of its full path. The name alone is not enough: the backend and frontend worktrees of one slot
+ * are both `slot-4`, and one would overwrite the other's snapshot.
  *
+ * @param runFolder - where this run's report and snapshots go
  * @param root - the repo root
  * @returns the snapshot file path
  */
-const snapshotFile = (runFolder: string, root: string): string =>
-    path.join(runFolder, `.tripwire.${path.basename(root)}.json`);
+export const snapshotFile = (runFolder: string, root: string): string =>
+    path.join(
+        runFolder,
+        `.tripwire.${path.basename(root)}-${createHash('sha256').update(root).digest('hex').slice(0, 8)}.json`
+    );
 
 /**
  * Parses the command line into the mode, run folder and repos.

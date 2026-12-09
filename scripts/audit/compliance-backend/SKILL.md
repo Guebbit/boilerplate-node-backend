@@ -73,6 +73,20 @@ Rules:
 | **NOT-APPLICABLE**   | `applies_when` evaluates false for this app today, reason cited.                                                                       |
 | **NEEDS-BOTH-SIDES** | A `both` rule whose own-side half is fine but whose closure depends on the `compliance-frontend` audit — see that report by rule `id`. |
 
+## Outside the rules
+
+A report with no `VIOLATION` says the registry's rules are met. It does not say the backend is
+compliant. Put this list at the foot of every report, and never judge these from the code:
+
+- **The legal basis of a purpose** (consent, contract, legitimate interest) and whether it is the right one.
+- **Contracts with processors and transfers abroad**: the register names them; whether a contract exists is the operator's.
+- **Breach handling in practice**: the runbook exists in `docs/understand/data-protection.md`; whether anyone has run it does not show in code.
+- **A data protection impact assessment**, where a purpose needs one.
+- **How long a retention window should be.** The retention rule checks that a window exists and is enforced, never its length.
+- **Text a lawyer owns**: the terms, the privacy notice and the legal notice.
+- **Anything about the operator's own systems**: staff access, devices, the hosting provider, backups kept off this machine.
+- **A law this registry has no rule for.** Absence of a rule is not absence of a duty.
+
 ## Never carry
 
 Every in-scope rule is judged fresh, so `carried` is not used. A rule out of this run's scope is

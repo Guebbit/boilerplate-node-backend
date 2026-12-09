@@ -73,9 +73,12 @@ limit: `obj.fn` on an interface-typed object is not followed, so only its `{ fn 
 library does this: TypeScript's
 find-references and knip both miss `obj.fn`. It lives in `scripts/audit/code-shape/scripts/`.
 
-Two more shapes have no tool: Large Class (a service, controller or repository over 300 lines doing
+Two more shapes have no counting tool: Large Class (a non-test, non-generated file over 300 lines doing
 several jobs; verdict SPLIT) and Repeated Switches (two chains over the same union in different
-files; verdict LIFT). Their reviewers read the scope themselves and say how each row was found.
+files; verdict LIFT). Large Class is triggered by ESLint's own `max-lines` (300, blanks and comments not
+counted), run ad hoc with `--rule`, and a function past `complexity` 20 is a separate "long function" row; a
+file long for one job goes in `scripts/audit/code-shape/large-by-design.yaml`. The reviewers read the scope
+themselves and say how each row was found.
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 40, 'rankSpacing': 50}}}%%

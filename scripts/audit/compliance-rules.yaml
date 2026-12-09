@@ -456,6 +456,130 @@ rules:
           Pairs with `tracking-pixel-before-consent` (nothing loads before the answer) and
           `signup-mandatory-consent-checkbox`.
 
+    - id: data-subject-access-portability
+      title: A person can obtain a copy of their own data, in a machine-readable format, through the app
+      category: data-subject-rights
+      responsibility: backend
+      severity: high
+      rule: >
+          Where the app holds personal data about an account, the account holder can ask for a copy of
+          it and receive it in a structured, commonly used, machine-readable format (a file download),
+          without asking the operator by hand. The export covers what the app itself holds about that
+          person across every module that stores it, not only the account row.
+      applies_when: >
+          The app has an account module, or any module whose collections hold personal data tied to
+          a person (`personalData` on a module manifest). A build that mounts no route a person can
+          use to ask (no `/account`) has no data subject to answer to: NOT-APPLICABLE, saying so.
+      evidence:
+          backend:
+              - src/modules/account/controllers/post-account-export.ts, get-account-export.ts (the request and the download) # on a tier that has the account module
+              - src/modules/account/services/export.ts, personal-data-registry.ts # on a tier that has the account module
+              - src/kernel/registry.ts (`PersonalDataSubject`, the manifest's `personalData`) and each module's `services/personal-data.ts`
+              - docs/understand/data-protection.md (processing register, "not exported" column)
+          frontend: []
+      references:
+          - GDPR Art. 15 (right of access)
+          - GDPR Art. 20 (data portability)
+          - GDPR Art. 12(3) (one month to answer)
+      notes: >
+          Judge the chain, not the route alone: every module whose register row says it holds personal data
+          appears in the export, or its row says why it does not ("not exported" with a reason). VIOLATION: a
+          personal-data collection in the register with no `personalData` entry and no stated reason; an
+          export that is not machine-readable; an export reachable by someone other than its subject. The
+          export file's own retention and storage are the data-retention rule's, not this one's.
+
+    - id: data-subject-erasure
+      title: A person can have their account and the data tied to it erased, and an erasure survives a backup restore
+      category: data-subject-rights
+      responsibility: backend
+      severity: high
+      rule: >
+          Where the app holds personal data about an account, the account holder can ask for erasure
+          through the app. The request locks the account, erases (or anonymises where a legal duty
+          keeps a record) what every module holds about that person within the legal time, and
+          records the erasure so it can be applied again after a database restore.
+      applies_when: >
+          The same as the access rule: an account module or a module whose manifest declares
+          `personalData`. No route for a person to ask: NOT-APPLICABLE, saying so.
+      evidence:
+          backend:
+              - src/modules/account/controllers/delete-account.ts # on a tier that has the account module
+              - src/modules/account/services/erasure-ledger.ts, config.ts (the purge delay, the ledger's retention) # on a tier that has the account module
+              - src/kernel/registry.ts (`PersonalDataSubject`, `AfterErase`) and each module's `services/personal-data.ts`
+              - docs/understand/data-retention.md (backups and erasure, and the script that re-applies erasures after a restore)
+          frontend: []
+      references:
+          - GDPR Art. 17 (erasure), Art. 17(3) (what may be kept)
+          - GDPR Art. 12(3) (one month to answer)
+          - GDPR Art. 5(1)(e) (storage limitation)
+      notes: >
+          Judge two things: every personal-data module has an erase step, and what a law lets the
+          operator keep (invoices, the audit trail) is kept scrubbed of personal fields and says
+          why. The ledger must outlast the oldest backup, or a restore brings an erased person back.
+          VIOLATION: a module that stores personal data with no erase step; an erasure that leaves the
+          person's own fields in a kept record; a ledger that expires before the oldest backup.
+
+    - id: personal-data-retention-limits
+      title: Every kind of personal data has a stated retention window, and the code enforces it
+      category: data-minimisation
+      responsibility: backend
+      severity: medium
+      rule: >
+          Each collection or store that holds personal data has a retention window and a trigger in
+          the processing register, and something in the code enforces it: a TTL index, a scheduled
+          sweep, or deletion at the end of the purpose. An unbounded keep needs a stated legal
+          reason, not an omission.
+      applies_when: >
+          Always applicable: any app that stores personal data in its own database, files or logs.
+      evidence:
+          backend:
+              - docs/understand/data-protection.md (the processing register: retention and erasure columns)
+              - docs/understand/data-retention.md
+              - src/modules/*/model.ts and src/kernel/*.ts (`expires` / TTL indexes, `expiresAt`)
+              - shared/rules/jobs.yaml (the sweeps) and the jobs they name
+          frontend: []
+      references:
+          - GDPR Art. 5(1)(e) (storage limitation)
+          - GDPR Art. 5(1)(c) (data minimisation)
+          - GDPR Art. 30 (record of processing)
+      notes: >
+          This rule checks that a window exists and is enforced, never that its length is right
+          (that is a decision, `docs/understand/data-retention.md` gives the reasons). Compare the
+          register against the schemas: a model that holds an email, an IP address or a name and has
+          no register row, or a row whose window no index or sweep applies, is the VIOLATION. A
+          "kept until deleted by hand" window needs the reason in the row.
+
+    - id: personal-data-in-logs
+      title: Logs, traces and error reports carry no personal data beyond what the log mode allows
+      category: data-security
+      responsibility: backend
+      severity: high
+      rule: >
+          Credentials are never logged (the plaintext-storage rule). Personal data that is not a
+          credential (an email address, an IP address, a phone number, a street, a name) is hashed,
+          redacted or left plain only by the operator's log setting, and appears in no log line,
+          trace span or error report outside that setting. A new field that carries personal data
+          is added to the redaction lists in the same change.
+      applies_when: >
+          Always applicable: the app logs requests and errors and ships traces.
+      evidence:
+          backend:
+              - shared/rules/log-redaction.yaml (`personalFields`, `traceUrlSecrets`)
+              - src/infrastructure/config/shared-rules/log-redaction.ts
+              - src/infrastructure/adapters/logger.ts (`NODE_LOG_PERSONAL_FIELDS`)
+              - grep `logger\.` calls and span attributes for the names in `personalFields`, and for
+                request bodies, query strings and error messages logged whole
+      references:
+          - GDPR Art. 5(1)(c) (minimisation)
+          - GDPR Art. 32 (security of processing)
+          - GDPR Art. 25 (data protection by design)
+      notes: >
+          The sensitive-data rule covers secrets; this one is the rest. VIOLATION: a log or span call
+          that passes an email, an IP address, a phone number or a person's name outside the redacting
+          path (a raw request body, a whole `error`, an interpolated string the redactor cannot see
+          into); a personal field in a payload that no list names. An error message that echoes user
+          input into a log line counts. Confirm absence with the grep, not by assertion.
+
 suggested_rules:
     - id: policy-material-change-reconsent
       title: No notice to existing accounts when the Terms or privacy notice change materially

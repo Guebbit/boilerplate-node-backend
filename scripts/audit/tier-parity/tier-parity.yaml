@@ -1,0 +1,54 @@
+# The tiers and the differences allowed between them. Read by tier-parity.ts.
+# Rule: files outside src/modules/ are identical on every tier (CLAUDE.md), apart from what is listed here.
+# A path ending in `/` is a folder, anything else one file. Each entry names its two tiers and a reason.
+
+# The tiers in merge-forward order; `ref` is the branch that holds each one in this repo.
+tiers:
+    - { name: empty, ref: hand/fork-empty }
+    - { name: core, ref: core }
+    - { name: shop, ref: main }
+
+# Differ with the modules by design (the per-module tables, the modules' tests, their images):
+# counted in the report, never listed.
+counted:
+    - docs/
+    - tests/
+    - public/
+    - cypress/
+    - .claude/
+    - .2brain/
+
+allowed:
+    - between: [empty, core]
+      path: package.json
+      reason: each tier lists its own scripts and dependencies
+    - between: [core, shop]
+      path: package.json
+      reason: each tier lists its own scripts and dependencies
+    - between: [empty, core]
+      path: package-lock.json
+      reason: follows package.json
+    - between: [core, shop]
+      path: package-lock.json
+      reason: follows package.json
+    - between: [empty, core]
+      path: README.md
+      reason: describes the tier's own modules
+    - between: [core, shop]
+      path: README.md
+      reason: describes the tier's own modules
+    - between: [core, shop]
+      path: INSTALL.md
+      reason: describes the tier's own modules
+    - between: [core, shop]
+      path: mutation-baseline.json
+      reason: the baseline covers the modules the tier has
+    - between: [core, shop]
+      path: scenarios/
+      reason: the demo scenarios and their doubles belong to the shop modules
+    - between: [empty, core]
+      path: scenarios/
+      reason: the demo scenarios and their doubles belong to the tier's modules
+    - between: [empty, core]
+      path: docker/observability/
+      reason: the observability module first exists on core, and its stack config goes with it

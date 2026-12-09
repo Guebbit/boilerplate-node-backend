@@ -183,6 +183,14 @@ There is no analytics event catalogue on the list: pageviews are automatic and e
 request behind it is reported from the handler here that decided it. See
 [Product Analytics](../understand/analytics.md#one-namespace-two-repositories).
 
+### The audit twin files
+
+The same check also compares two files that are authored on either side, not produced here:
+`scripts/audit/RULES.md` and `scripts/audit/check-clean.ts`. Both repos run the same audits under the same
+rules, so a rule or a tripwire change on one side must reach the other. `scripts/pairing/audit-twin.ts` holds the
+list and compares them. A line of `RULES.md` that may differ (the report root, the mutation commands) ends with
+`<!-- per-repo -->` and is left out. The check runs inside `check-spec-identity.ts`, so it runs wherever that does.
+
 **A the spec-identity check failure right after switching which backend you're pairing with is usually
 not a new defect.** The frontend compares against whichever backend its own `.env` names in
 `BACKEND_PATH` — not whichever one last ran `sync:frontend` — so the fix is to point that at this

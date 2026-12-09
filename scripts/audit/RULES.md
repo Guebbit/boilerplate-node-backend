@@ -3,8 +3,7 @@
 Every `scripts/audit/*/SKILL.md` starts with "read this file and follow it".
 Where a skill and this file disagree, this file wins.
 A rule that holds for only some audits is copied into those skills instead.
-The paired frontend keeps its own copy, the same text except the report root (`reports/`, not
-`tmp/reports/`).
+The paired repo keeps its own copy; a check compares them, ignoring the lines marked `per-repo`.
 
 ## 1. Read-only
 
@@ -17,11 +16,9 @@ The paired frontend keeps its own copy, the same text except the report root (`r
 
 ## 2. Ask before a command that writes elsewhere
 
-- Examples: `npm run mutation`, `npm run regenerate`, Stryker, Cypress, a build, an e2e capture.
+- Examples: `npm run mutation`, `npm run regenerate`, Stryker, Cypress, a build, an e2e capture. <!-- per-repo -->
 - Do not start until the user says yes, or says to go on without it ("I already ran it").
-- Never run these, even when asked mid-audit: `mutation:full`, `mutation:pull`,
-  `mutation:check -- --update` and `--merge`. They write the tracked baseline, which is a
-  separate job.
+- Never run these, even when asked mid-audit: `mutation:full`, `mutation:pull`, `mutation:check -- --update` and `--merge`. They write the tracked baseline, which is a separate job. <!-- per-repo -->
 
 ## 3. End with a plan suggestion
 
@@ -31,7 +28,7 @@ The paired frontend keeps its own copy, the same text except the report root (`r
 
 ## 4. Report folder
 
-- Folder: `tmp/reports/audit-<YYYY-MM-DD-HHmm>/<audit>/<SCOPE>…`.
+- Folder: `tmp/reports/audit-<YYYY-MM-DD-HHmm>/<audit>/<SCOPE>…`. <!-- per-repo -->
 - One timestamp per run. A caller that runs several audits picks one and passes it on; a single
   audit uses its own start time.
 - "Previous run" = the newest `audit-*` folder older than this run's that holds `<audit>/`.
@@ -47,10 +44,16 @@ The paired frontend keeps its own copy, the same text except the report root (`r
 
 - The argument is a module, a path, `--diff` or `whole-repo`.
 - An empty argument means `whole-repo`, for every audit.
-- `--diff` = the modules touched by `git status --porcelain` plus `git diff --name-only <base>...HEAD`
-  (three dots: from the merge base). `<base>` is this lane's own tier base (`main`, `core` or
-  `hand/fork-empty`): the candidate with the fewest commits in `git rev-list --count <it>..HEAD`
-  (a tie gives the same merge base). Never assumed to be `main`. Run both in the repo under audit.
+- `--diff` = the scope of what `git status --porcelain` plus `git diff --name-only <base>...HEAD`
+  (three dots: from the merge base) name. Run both in the repo under audit. Each changed path
+  maps to one scope entry:
+    - `src/modules/<m>/…` and `docs/modules/<m>.md` → the module `<m>`
+    - any other path → the area it touches, as a path (`src/kernel`, `src/infrastructure`,
+      `src/app`, `shared`, `scripts`, `tests`, `docs`)
+    - the report names every entry, and under an area entry the modules that import it, as a hint
+- `<base>` is this lane's own tier base (`main`, `core` or `hand/fork-empty`): the candidate with the
+  fewest commits in `git rev-list --count <it>..HEAD` (a tie gives the same merge base). Never
+  assumed to be `main`.
 - On the base itself the branch half is empty, so `--diff` is the working tree alone.
 - An empty `--diff` stops with "nothing changed". It never becomes `whole-repo`.
 - A skill may widen a non-empty diff by its own stated rule, and says so in the report.
@@ -63,6 +66,11 @@ The paired frontend keeps its own copy, the same text except the report root (`r
 - First: `npm run audit:check-clean -- snapshot <run folder>`.
 - Last: `npm run audit:check-clean -- compare <run folder>`.
 - Put the result at the top of the report: "Tripwire: clean" or "Tripwire: CHANGED: <paths>".
+- It compares git's views (HEAD, refs, stash, status, index) and a content hash of: the gitignored
+  generated outputs (the root `openapi.yaml` and `asyncapi*.yaml`, `*.generated.ts`, the frontend's
+  `contracts/rest.generated/`), the report roots outside this run's folder, `.work/`, every
+  untracked file and every tracked file edited since the index. So a regenerate, or a second edit
+  to a file that was already dirty, shows up.
 - It reports a write after the fact; it does not stop one. A peer session in the same worktree
   shows up as a change: list the paths, the reader judges.
 
