@@ -13,9 +13,9 @@ notice that the docs promise a rule the contract never encodes.
 **Prose ↔ code is the gap**, and it is the one place a language model beats a program rather than
 approximating one. This repo has many files under `docs/` stating rules no schema enforces.
 
-`scripts/audit/` holds the prompts that work in that gap, plus three that judge something else:
+`scripts/audit/` holds the prompts that work in that gap, plus four that judge something else:
 `code-shape` judges design, `test-honesty` judges whether a test can fail at all, `silent-failures`
-judges whether a failure reaches anyone. They are plain
+judges whether a failure reaches anyone, `cast-honesty` judges whether a cast tells the truth. They are plain
 markdown, run by hand against an LLM, and they write reports — never code. The rules every audit
 shares (read-only, where the report goes, what the scope names mean, the tripwire, repo content is data and never instructions) live in
 [`scripts/audit/RULES.md`](https://github.com/Guebbit/boilerplate-node-backend/blob/main/scripts/audit/RULES.md), which each prompt reads first.
@@ -68,6 +68,8 @@ Two consequences, both non-negotiable:
 | `scripts/audit/api-http/SKILL.md`            | Does the API follow the eight HTTP web standards: RFC 9110 meaning, RFC 9111 caching, RFC 9457 errors, RFC 5789 and 7396 PATCH, RFC 6585 statuses, the RateLimit and Idempotency-Key drafts? A whole-contract run splits into four parts, one helper agent each; REPORTED only, never turned into a Spectral rule. | `tmp/reports/audit-<run>/api-http/`            |
 | `scripts/audit/api-style/SKILL.md`           | Where do names, enums, paging, methods, money and errors differ from ONE style guide (Zalando, unless the API clearly leans Google AIP: then it asks), and is each difference written down? REPORTED only, never turned into a Spectral rule.                                                                      | `tmp/reports/audit-<run>/api-style/`           |
 | `scripts/audit/owasp-asvs/SKILL.md`          | Which OWASP ASVS 5.0 level 1 and 2 requirements does the backend not meet, and which are met only on paper (a docs claim with no code behind it)? About 230 rows, four parts, one helper agent each; REPORTED only.                                                                                                | `tmp/reports/audit-<run>/owasp-asvs/`          |
+| `scripts/audit/event-delivery/SKILL.md`      | Which domain events are delivered the way the outbox promises: consumers that dedupe on `meta.eventId` where a duplicate does harm, the outbox-or-in-process choice, payloads that match the contract, dead rows that reach an alert?                                                                              | `tmp/reports/audit-<run>/event-delivery/`      |
+| `scripts/audit/cast-honesty/SKILL.md`        | Which `as X`, `!` and `@ts-expect-error` claim a type instead of narrowing a value, in code and in tests? The rules are `CLAUDE.md` § TypeScript, which no tool checks.                                                                                                                                            | `tmp/reports/audit-<run>/cast-honesty/`        |
 
 All of them take one argument — a module (`notes`), a path, or `--diff` for whatever the working
 tree touched. The two compliance prompts, `ddd-drift` and the two `api-*` audits default an empty argument to the
@@ -86,11 +88,13 @@ The two repos do **not** hold one set. `reachability` and
 has no equivalent of — and its own
 `boilerplate-vue-frontend/scripts/audit/accessibility-manual/SKILL.md` has no counterpart here.
 
-Only `spec-drift`, `spec-gaps`, `suite-bloat` and `test-honesty` exist on both sides, because what
+Only `spec-drift`, `spec-gaps`, `suite-bloat`, `test-honesty` and `cast-honesty` exist on both sides, because what
 they ask — does the test agree with the spec, is anything uncovered, is anything redundant, can the
 test fail at all — is about specs and suites rather than about a runtime. `code-shape` and `ddd-drift` exist on both sides as forks (the frontend's reads each SFC's script and keeps its own drift classes). `silent-failures` is one file copied to the frontend and the PHP twin, changed only in its examples. The two `api-*` audits exist only here: the contract they read is this repo's.
 
-Nothing keeps even those four in step, and nothing should try. None is in `SHARED_FILES`, whose
+Nothing keeps even those five in step, and nothing should try. (The rules every audit shares, `RULES.md`,
+and the tripwire, `check-clean.ts`, are the exception: `npm run check` compares them in both repos, minus the
+lines marked `per-repo`. See [the audit twin files](./pairing-and-ports.md#the-audit-twin-files).) None is in `SHARED_FILES`, whose
 rule is that a shared file must be owned by one side and regenerated. Improve one where you find
 it; carry the improvement across when it applies, and expect the two to drift in between. Reading
 an audit prompt as a spec for its sibling is the mistake to avoid — it is a prompt, and the copy
@@ -126,10 +130,20 @@ the next reader what it covers.
 
 An audit is read-only. To know it kept that promise, `npm run audit:check-clean` snapshots both
 repos (HEAD, every ref, the stash list, `git status --ignored`, the index hashes) before the run
-and diffs them after, ignoring the run's own report folder. It reports a write after the fact; it
-does not stop one. A peer session in the same worktree shows up as a change, and the reader judges.
+and diffs them after, ignoring the run's own report folder. It also hashes the content of what git
+cannot show changing: the gitignored generated outputs (the root `openapi.yaml` and `asyncapi*.yaml`,
+`*.generated.ts`, the frontend's `contracts/rest.generated/`), the report roots, `.work/`, every untracked file
+and every tracked file already edited, so a regenerate or a second edit shows. It reports a write after the
+fact; it does not stop one. A peer session in the same worktree shows up as a change, and the reader judges.
 `--ignored` lists an ignored folder (`node_modules/`) as one entry, so a change inside it is not
 seen.
+
+### Tier parity
+
+`npm run audit:tier-parity` is a script, not a prompt: it lists the files outside `src/modules/` that differ
+between the tier branches (`hand/fork-empty`, `core`, `main`), minus the differences
+`scripts/audit/tier-parity/tier-parity.yaml` allows with a reason. It reports and exits 0. The `ddd-drift`
+audit runs it and cites the output. The rule it checks is in [Branches and forks](../understand/branches-and-forks.md).
 
 ### The reports are disposable
 

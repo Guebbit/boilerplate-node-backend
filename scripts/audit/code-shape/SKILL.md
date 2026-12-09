@@ -36,7 +36,7 @@ Anything else is a candidate. The shapes, with the names the literature gives th
 | **Speculative Generality** | a parameter, option, generic or interface no caller needs | Fowler — fix: _Remove Parameter_, _Inline Class_      |
 | **Dead Code**              | an unused file, export, type or dependency                | Fowler — fix: delete it                               |
 | **Duplicated Code**        | the same logic pasted twice or more                       | Fowler — fix: _Extract Function_                      |
-| **Large Class**            | a service, controller or repository doing several jobs    | Fowler — fix: _Extract Class_ / _Extract Function_    |
+| **Large Class**            | a file doing several jobs, or a function doing too much   | Fowler — fix: _Extract Class_ / _Extract Function_    |
 | **Repeated Switches**      | two `if`/`switch` chains over the same union              | Fowler — fix: _Replace Conditional with Polymorphism_ |
 
 The first four say "too much structure". The last three say "too little". Both directions are judged in
@@ -91,21 +91,41 @@ Hand each list to its own reviewer: a sub-agent where your tool has them, otherw
 another in a fresh pass each. A reviewer reads the code around every candidate it is given, and
 nothing else.
 
-| #   | Reviewer               | Its input                                                                                                                                                                            |
-| --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Lazy Element           | `shallow.json` → `smallAndRare`                                                                                                                                                      |
-| 2   | Middle Man             | `shallow.json` → `passThroughs`                                                                                                                                                      |
-| 3   | Classitis              | `shallow.json` → `lazyFiles`                                                                                                                                                         |
-| 4   | Speculative Generality | `shallow.json` → `optionalNeverPassed`, plus its own read of the scope (below)                                                                                                       |
-| 5   | Dead Code              | `knip.json`                                                                                                                                                                          |
-| 6   | Duplicated Code        | `jscpd-report.json` — `kind: exact` and `kind: similar` (near-miss) both                                                                                                             |
-| 7   | Large Class            | its own read: every service, controller or repository over 300 lines in scope — list them with `wc -l`, then name each job it does; two or more unrelated jobs is a candidate        |
-| 8   | Repeated Switches      | its own read: `rg -n -e "switch \(" -e "=== '"` over a `*Status` or kind union; two `switch`/`if` chains over the same union in different files is a candidate. Say how it was found |
+| #   | Reviewer               | Its input                                                                                                                                                                                                       |
+| --- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Lazy Element           | `shallow.json` → `smallAndRare`                                                                                                                                                                                 |
+| 2   | Middle Man             | `shallow.json` → `passThroughs`                                                                                                                                                                                 |
+| 3   | Classitis              | `shallow.json` → `lazyFiles`                                                                                                                                                                                    |
+| 4   | Speculative Generality | `shallow.json` → `optionalNeverPassed`, plus its own read of the scope (below)                                                                                                                                  |
+| 5   | Dead Code              | `knip.json`                                                                                                                                                                                                     |
+| 6   | Duplicated Code        | `jscpd-report.json` — `kind: exact` and `kind: similar` (near-miss) both                                                                                                                                        |
+| 7   | Large Class            | `large.json` (below): every non-test, non-generated file over 300 lines, then name each job it does; two or more unrelated jobs is a candidate. A function over complexity 20 is a separate "long function" row |
+| 8   | Repeated Switches      | its own read: `rg -n -e "switch \(" -e "=== '"` over a `*Status` or kind union; two `switch`/`if` chains over the same union in different files is a candidate. Say how it was found                            |
 
 Reviewers 4, 7 and 8 are the only ones allowed to find candidates no tool listed, because no tool counts them:
 an interface with one implementation, a generic parameter only ever given one type, a config key
 nothing sets to anything but its default. Each such row says how it was found — the search and its
 count — so the reader can repeat it.
+
+#### Large Class: the trigger is ESLint's, not `wc -l`
+
+ESLint's `max-lines` (300, blank lines and comments not counted) and `complexity` (20) are its own
+defaults for "too long" and "too branchy". Run them ad hoc over the scope, with no new dependency and
+no change to the lint config, and keep the output in the run folder:
+
+```sh
+npx eslint --no-warn-ignored -f json \
+  --rule '{"max-lines":["error",{"max":300,"skipBlankLines":true,"skipComments":true}],"complexity":["error",20]}' \
+  <paths> > tmp/reports/audit-<run>/code-shape/large.json
+```
+
+Drop test files and generated files from the result, then drop every file `large-by-design.yaml` lists
+(next to this file: a path and the reason it is big on purpose). A size is a trigger, never a verdict:
+the verdict is the count of jobs the file does. Two rows come out:
+
+- `max-lines` → Large Class: name each job; a file that does one job at length is `KEEP` `one-job` (reason code
+  below), and its path goes to `large-by-design.yaml` in the report's suggestions, never into the file.
+- `complexity` → a "long function" row, judged on its own: the steps it could split into.
 
 ### 3 — the verdicts
 
@@ -117,7 +137,7 @@ count — so the reader can repeat it.
 | **DELETE**   | Nothing uses it.                                                                                                      | 4, 5    |
 | **FIX**      | knip found a real defect: an unlisted dependency, an unresolved import.                                               | 5       |
 | **EXTRACT**  | Real duplication: name the shared function and where it goes.                                                         | 6       |
-| **SPLIT**    | Large Class: name the pieces and which job each takes.                                                                | 7       |
+| **SPLIT**    | Large Class: name the pieces and which job each takes. A long function: name the steps it splits into.                | 7       |
 | **LIFT**     | Repeated Switches: name the one place the chain belongs (a map, a domain function).                                   | 8       |
 | **KEEP**     | It earns its place. Give the reason code below.                                                                       | all     |
 
@@ -142,6 +162,7 @@ KEEP reason codes — one per row, never "seems fine":
   reads it.
 - `lookalike` — (jscpd) two blocks shaped alike by the contract or a test table, not by shared
   logic; changing one would not mean changing the other.
+- `one-job` — (Large Class) the file does one job and the row names it; it is long because that job is.
 - `false-positive` — (knip) the tool cannot see the use; say what uses it. If it will recur, say so:
   the fix is an entry in `knip.config.ts`, which the human decides on.
 

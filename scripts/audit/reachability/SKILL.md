@@ -41,7 +41,7 @@ and move on.
 ### 1 — enumerate the defences
 
 From `docs/understand/defences/*.md`, `docs/understand/security.md`, the module's own docs
-page, and every guard, middleware and error handler in scope. One testable
+page, and every guard, middleware and error handler in scope. Entry points that are not HTTP come in at step 4c. One testable
 sentence each: what does this refuse, and what happens when it fires?
 
 Include the error paths. "Answers 413 rather than 500" is a defence — of the
@@ -129,6 +129,45 @@ For each module in scope:
 - Verdict: `reachable, behaviour differs` when published untagged; `not traced` when only
   unpublished and untagged (a missing tag, not a hole). Proving request: the sibling call that
   skips the check, as `import` line plus call.
+
+### 4c — entry points that are not HTTP
+
+A request is not the only way in. A queue message, a scheduled job, the outbox relay and an ops
+script each reach state with no router, no `isAuth`, no `requirePermission`, no rate limit and no
+global error handler in front. The question is the same as 4b: **does the defence the route has also
+hold on this path, and does anything on this path change what a defence reads?**
+
+List the entry points in scope, then trace each one inward:
+
+| entry point    | where to list it                                                                                                                                             | what runs before it                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| queue consumer | `consumers` in each `src/modules/<m>/module.ts` (e.g. on a tier that has the `webhooks` module, its `module.ts`; on one with `account`, its export consumer) | the contract `schema` in `src/infrastructure/adapters/queue.ts`, then nothing |
+| scheduled job  | `shared/rules/jobs.yaml`, each module's `module.yaml` `jobs:`, the code in `src/app/jobs.ts`                                                                 | its lease and what it needs booted                                            |
+| outbox relay   | `relayOutbox` and `sweep:outbox` in `src/kernel/outbox.ts`                                                                                                   | a row's schema check, the handlers subscribed in this process                 |
+| ops script     | `scripts/ops/*.ts` and the `npm run` scripts that call them                                                                                                  | nothing: a person's shell and the database credentials                        |
+
+For each:
+
+- **The step beneath a door.** A consumer or script that calls the write a route's guard protects
+  (4b's guarded steps) skips the guard. Trusting a message as "already checked" is only right if the
+  producer checked it, so open the producer: the route or service that publishes the message must
+  have run the check, and the message must carry what the consumer relies on.
+- **State read at consume time.** A message is a snapshot. A consumer that acts on an id without
+  re-reading the row (the account may be locked, the delivery already sent, the subscription
+  disabled) can act on a state the HTTP path would have refused. Find the read, or its absence.
+- **A job or relay touching a defence's state.** This is the 4 tell again, from the other entry
+  point. List every job and relay that deletes, rotates or overwrites state a defence inspects (a
+  session, a token, a lease, a counter, a quarantine row), and when it runs relative to the request
+  that reads it.
+- **A path with the wrong boot.** `relayOutbox` refuses to run where no module has subscribed; a
+  worker, a job runner and a script each boot a different set. A handler registered only in the
+  HTTP process never sees a row the relay in another process dispatches.
+- **An ops script that reimplements.** A script that writes a collection directly instead of through
+  the module's service skips the service's checks and its audit-log entry. Cite the service it could
+  have called.
+
+Classify with step 5. The proving request is the message body, the job name or the command line
+that reaches the state, plus any step the real path runs that the test omits.
 
 ### 5 — classify
 

@@ -54,6 +54,7 @@
         "audit:unused": "knip --no-progress --no-exit-code",
         "audit:duplicates": "jscpd",
         "audit:check-clean": "tsx scripts/audit/run-check-clean.ts",
+        "audit:tier-parity": "tsx scripts/audit/tier-parity/run-tier-parity.ts",
         "audit:test-candidates": "eslint --no-config-lookup -c scripts/audit/test-honesty/eslint.candidates.config.ts -f json",
         "test:prism": "tsx scripts/testing/run-prism-smoke-test.ts",
         "test:replicas": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.replicas.js",

@@ -16,6 +16,7 @@
  * @see docs/build/pairing-and-ports.md#keeping-the-pair-in-step
  */
 import { existsSync } from 'node:fs';
+import { compareAuditTwin, formatAuditTwinProblems } from './audit-twin';
 import { DEFAULT_FRONTEND_PATH, resolveFrontendPath } from './paired-frontend-path';
 import {
     compareSharedFiles,
@@ -58,7 +59,15 @@ if (problems) {
     process.exit(1);
 }
 
+/** The audit twin files (RULES.md, check-clean.ts), compared in the same run. */
+const twinProblems = formatAuditTwinProblems(compareAuditTwin(siblingRoot), siblingRoot);
+
+if (twinProblems) {
+    console.error(`\n[spec-identity] ${twinProblems}\n`);
+    process.exit(1);
+}
+
 // Everything matched.
 console.log(
-    `[spec-identity] ${SHARED_FILES.length} shared files identical to ${siblingRoot} (as ${THIS_REPO}).`
+    `[spec-identity] ${SHARED_FILES.length} shared files and the audit twin files identical to ${siblingRoot} (as ${THIS_REPO}).`
 );
