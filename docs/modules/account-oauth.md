@@ -200,6 +200,30 @@ they were told about.
 
 `services/oauth.ts` is the standing example of a flow that many ports funnel through: sign-in, sign-up and the refusal of an unlinked address are one choreography for every provider.
 
+## The providers folder is a module-tier port
+
+`providers/` is a **module-tier port**: the same inversion as `AuditSink` and `ImageStore`, owned
+by a domain instead of by the substrate. `account/oauth/providers/` declares what an identity provider must
+do (`github.ts` and `google.ts` are real; the `fake` is a test double outside `src/`), and a provider is on when its
+client id and secret are set — so adding one means writing a file beside them, while the contract, the service and the
+frontend hear nothing. It belongs to `account` and not to `infrastructure` for the reason the
+`infrastructure` / `kernel` line already gives: the OAuth handshake is this domain's business, and a
+substrate that knew what one was would be holding a business rule. The shape is shared, not
+copied — `infrastructure/observability/analytics/index.ts` builds its own `NODE_ANALYTICS_PROVIDER`
+seam from `createProviderRegistry` (`infrastructure/runtime/provider-registry.ts`).
+
+## Unlinking a provider answers the account
+
+An OAuth link is a line of the account: it is written through the account and the write answers the parent, the same shape commercetools' cart update actions and Auth0's identity unlink have. See [Write methods: POST](../understand/write-methods-post.md).
+
+## SSRF: the avatar download
+
+The other path where a URL from outside is fetched is the one-off download of an OAuth provider's avatar at signup (`adapters/remote-image.ts`). It is reached through the same guarded request function as webhook delivery, and every other outbound `fetch` in `src/` targets a hard-coded host. See [SSRF](../understand/defences/ssrf.md).
+
+## Re-hosting the avatar
+
+The avatar is re-hosted once, at OAuth signup (`adapters/remote-image.ts`): downloaded through the guarded request function and stored under the account. `rehostRemoteImage` rejects on any failure; the signup (`account/services/oauth.ts`) catches it, logs a warning and creates the account without an image. See [Image processing](../understand/image-processing.md#clearing-an-image-and-records-with-none).
+
 ## Read next
 
 - [OAuth registration, outcomes and endpoints](./account-oauth-flow.md) — a deeper page of this module

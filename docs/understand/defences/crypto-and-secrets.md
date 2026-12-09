@@ -6,11 +6,11 @@ audience: [developer, architect]
 # Cryptography, secrets and transport
 
 Secrets, keys and TLS. The defining property of this family: **failures are silent.** Bad
-authorization throws a 403 someone notices; a fixed IV, a fast password hash or a non-constant-time
+authorization throws a 403 someone notices; a fixed IV or a non-constant-time
 compare all work perfectly, pass every test, and cost you everything on the day of a dump.
 
 The rule this codebase follows, and the reason most rows below are one line: **never implement a
-primitive.** `node:crypto`, `jose` — and where a choice exists, the boring one.
+primitive.** `node:crypto` — and where a choice exists, the boring one.
 
 ## Transport
 
@@ -22,22 +22,6 @@ primitive.** `node:crypto`, `jose` — and where a choice exists, the boring one
 | Certificate validation disabled | `rejectUnauthorized: false`, ignored hostname mismatch  | Nothing in `src/` disables it. Outbound calls use Node's `fetch` with defaults — `account/oauth/providers/`.                                                                                                                                      |
 | Certificate / key exposure      | a private key in the repo, in the image, or in backups  | No key material is in the repo, bar a test-only key at `tests/support/fixtures/localhost-test-key.pem`; `.dockerignore` keeps `.env` out of the image. The boot gate refuses a still-placeholder secret — `infrastructure/config/define.ts`       |
 | Mixed content                   | an HTTPS page loading HTTP subresources                 | The frontend's row — this API serves JSON and its own static files and loads no remote resource.                                                                                                                                                  |
-
-## Hashing passwords
-
-| Attack                   | How it works                                               | This boilerplate                                                                                                                                                                                                                                     |
-| ------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Weak password hashing    | MD5/SHA-1, unsalted, fast hashes; rainbow tables           | argon2id from `node:crypto`, salted per hash, applied in a pre-save hook so a plaintext value never reaches storage — `users/model.ts`, `infrastructure/security/password-hash.ts`                                                                   |
-| Insufficient work factor | argon2 memory or passes too low, PBKDF2 iterations too few | m = 19 MiB, t = 2, p = 1 (OWASP's second argon2id profile), written once as named constants; a stored hash carries its own parameters, so raising them later never strands an account — `infrastructure/security/password-hash.ts`                   |
-| Timing side channel      | a non-constant-time compare, or an early-exit loop         | A login miss compares against a dummy argon2id hash, so an unknown email costs the same as a wrong password — `account/services/login.ts#DUMMY_PASSWORD_HASH`. The metrics credential uses `timingSafeEqual` — `metrics-scraper.ts#isMetricsScraper` |
-
-**Why argon2id, and why from `node:crypto`.** It is OWASP's first choice, and unlike bcrypt it has no
-72-byte input limit: bcrypt silently ignored everything after byte 72, so two long passwords sharing
-that prefix were the same password. Node 24.7 added `crypto.argon2`, so there is no native addon to
-rebuild on every Node major and no package to patch; the boilerplate's `engines.node` is `>=24.15`
-for it. Node supplies the primitive; the PHC string and the constant-time compare are the small
-part this repository still writes, tested for the cases that matter (a 100-byte password, a foreign
-hash, a hash made at another cost).
 
 ## Randomness and keys
 
@@ -75,20 +59,8 @@ The asymmetry that matters: a value this server must **compare** is hashed; a va
 | Unkeyed hash of a guessable identifier | a dictionary run over a bare `sha256(email)` or a stored request fingerprint (a signup body carries the password); a dump is guessed at hash speed | Every such digest goes through `pseudonymise(purpose, value)`: HMAC-SHA256 under an HKDF subkey per purpose, so a dump without `NODE_PSEUDONYM_KEY` guesses nothing and one purpose's digest is never another's — `infrastructure/security/pseudonymise.ts`. Which purposes exist: [Pseudonymised identifiers](../security.md#pseudonymised-identifiers)                                                             |
 | Unencrypted at rest                    | no disk or field encryption; backups in plaintext                                                                                                  | Disk-level encryption is the host's. Field-level, the two rows above cover every secret and the PII named above; everything else in Mongo relies on transport (wire TLS) and disk encryption only. **Backups are not plaintext**: restic encrypts every snapshot client-side, and its password (`restic_password`) is a compose secret mounted in the `backup` container only ([Backups](../../operate/backups.md)). |
 
-**Files on disk are plaintext, on purpose.** A built data export (`NODE_ACCOUNT_EXPORT_STORE_PATH`) sits
-unencrypted on the host's disk, like the Mongo data files: at-rest protection is the host's (disk encryption), not this
-code's. It is kept apart from what that would make worse: private (never under the public
-directory), regenerable (the frozen rows in Mongo are the record, so they are not backed up), and
-reaped after a retention window.
-
-**Why sha256 and not argon2id for tokens.** A refresh token is an HS256 JWT whose UUID `jti` carries 122 random bits —
-high-entropy and one-time. There is no low-entropy secret to stretch, and argon2id would add a real per-request cost
-to every token check for no gain against an offline attacker who cannot guess those bits anyway. The
-reasoning is written at `src/infrastructure/security/hash-token.ts` rather than left to be re-derived.
-
 ## Read next
 
-- [Authentication](authentication.md) — what these primitives are holding up
 - [Data layer](data-layer.md#secrets-stored-with-the-data) — the same secrets, from the storage side
 - [Infrastructure](infrastructure.md) — where the keys come from at boot
-- [Security](../security-auth.md#signing-key-rotation) — the rotation procedure
+- [Security](../security.md#database-credential-and-key-rotation) — the rotation procedure

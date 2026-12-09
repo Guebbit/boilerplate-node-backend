@@ -5,7 +5,7 @@ audience: [developer, architect]
 
 # RabbitMQ
 
-[RabbitMQ](https://www.rabbitmq.com/) is used as a message broker to offload heavy or unreliable work (emails, webhook delivery, etc.) from the request/response cycle into background queues.
+[RabbitMQ](https://www.rabbitmq.com/) is used as a message broker to offload heavy or unreliable work (emails, image digests, and whatever a module adds) from the request/response cycle into background queues.
 
 ## Why a queue?
 
@@ -46,9 +46,7 @@ The worker boots what a handler needs, as the web process does: every module (it
 subscriptions and the configuration check), the database, the cache, the queue, then the
 translations, mail templates and the admin's copy. The consumers bind last, so a job taken in the
 first second renders a sentence, not a key. It serves nothing to clients. On its own port (`NODE_WORKER_PORT`, 3010, never the API's) it
-answers `GET /livez`, its container's health check, and `GET /observability/metrics`, behind the same
-bearer token as the API's: two alert counters (`queue_jobs_dead_lettered_total`,
-`webhook_delivery_attempts_total`) move only in the worker, so Prometheus scrapes it as the `worker` job.
+answers `GET /livez`, its container's health check.
 
 To see which process holds a queue's consumers:
 `podman compose exec queue rabbitmqctl list_queues name messages_ready consumers`. With `worker`
@@ -63,7 +61,7 @@ flowchart LR
     API[Express handler] -->|publish| RMQ[(RabbitMQ)]
     RMQ -->|consume| Worker[Consumer process]
     Worker --> SMTP[Send email]
-    Worker --> Hook[Deliver webhook]
+    Worker --> Img[Digest image]
 
     classDef app fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef queue fill:#fef3c7,stroke:#d97706,color:#111827;
@@ -80,14 +78,13 @@ flowchart LR
 ### Emails (fire-and-forget)
 
 Everything that sends an email calls `enqueueEmail()` from `src/infrastructure/adapters/mailer.ts`,
-from a module's service (not a controller). A mail to a customer about an order, payment, shipment
-or return is sent from an outbox-event listener — see [outbox.md](outbox.md#mail-from-an-event):
+from a module's service (not a controller). A mail about something that happened is sent from an outbox-event listener — see [outbox.md](outbox.md#mail-from-an-event):
 
 - **Queue enabled** → the email job is published to the `worker.email.send` queue (or `worker.email.urgent`, see [Urgent mail](#urgent-mail)). The `email.worker.ts` consumer picks it up and calls `sendTemplatedEmail()` in the background.
 - **Broker configured but down** → the job is held in the durable fallback queue and a worker sends it: see [When the broker is down](#when-the-broker-is-down).
 - **No broker configured** → calls `sendTemplatedEmail()` directly, at the cost of request latency.
 
-Callers include `account/services/mail.ts` (reset, verification, restore links). `grep -rn enqueueEmail src` is the live list.
+`grep -rn enqueueEmail src` is the live list.
 
 ## Job lifecycle
 
@@ -171,11 +168,10 @@ queue tracks its own `delivery-count`, incremented on EVERY redelivery — a con
 
 ### Urgent mail
 
-A message has no priority. The few mails a person is sitting on a screen waiting for (the
-verification link, the password-reset link, a two-factor code, the export-ready link, the
-account-deletion link) go to their own queue, `worker.email.urgent`, with its own consumer, so a
+A message has no priority. The few mails a person is sitting on a screen waiting for (a
+sign-in link or a one-time code, say) go to their own queue, `worker.email.urgent`, with its own consumer, so a
 backlog of ordinary mail is never ahead of one. `enqueueEmail(request, template, data, { urgent: true })`
-picks the queue; security notices (a password changed, an email-change undo link) stay on
+picks the queue; security notices stay on
 `worker.email.send`. The contract is
 [`asyncapi.workers.yaml`](../../shared/contracts/asyncapi.workers.yaml).
 
@@ -221,18 +217,18 @@ flowchart LR
   after `NODE_QUEUE_RETRY_DELAY_SECONDS`, parked as `dead` after `NODE_QUEUE_MAX_ATTEMPTS` (counted in
   `queue_jobs_dead_lettered_total`, so the same alert fires). A held job has no TTL, because "never
   dropped" would be false the day an outage outlasted one: it stays until drained, then its row is
-  deleted at once, so a reset token or a two-factor code sits in the database only while undelivered.
+  deleted at once, so a one-time token sits in the database only while undelivered.
   A dead row expires after seven days. What says nobody is draining is `HeldJobsStuck`, an alert on
   the oldest held job per channel (`queue_held_jobs`, `queue_held_jobs_oldest_age_seconds`) older than
   15 minutes. The claim's 60 s lease is renewed while a handler runs, so a long export build is not
   taken over by a second `worker-heavy` copy. The urgent mail channel has its own drain loop.
 - **Inline.** No broker is configured at all (a development box, an integration test): there is no
   queue to wait on, so the caller does the work as it always did.
-- **Webhooks and the work that has its own row** do not write a `jobs` row. A webhook delivery
-  already is a durable row; while the broker is down the worker runs the module's `fallbackSweep`
-  (`sendDueWebhookDeliveries`) and sends what is due, and the cron sweep leaves those rows alone so
-  nothing is sent twice. An image digest and an account export are the exception to that rule: they
-  are held like any other job, because their pending marker only says "not done", not "queued".
+- **Work that has its own durable row** does not write a `jobs` row: while the broker is down the
+  worker runs the owning module's `fallbackSweep` and sends what is due, and the cron sweep leaves
+  those rows alone so nothing is sent twice. A build without that module has none. An image digest is
+  the exception to that rule: it is held like any other job, because its pending marker only says
+  "not done", not "queued".
 
 A job that finishes twice (a confirm that arrived after the timeout, a lease that lapsed mid-send)
 is the usual at-least-once case: handlers are idempotent, and a mail may repeat.
@@ -298,7 +294,7 @@ See [Health checks](../operate/health-checks.md#shutting-down-behind-a-load-bala
 
 ## Works with
 
-- **[Email & PDF Rendering](./email-and-rendering.md)** — the primary use case for this queue. Controllers publish email jobs instead of calling Nodemailer directly; the `email.worker.ts` consumer sends the email independently. → [How it's used](./rabbitmq.md#how-it-s-used)
+- **[Email & Rendering](./email-and-rendering.md)** — the primary use case for this queue. Controllers publish email jobs instead of calling Nodemailer directly; the `email.worker.ts` consumer sends the email independently. → [How it's used](./rabbitmq.md#how-it-s-used)
 
 ## External references
 
@@ -307,7 +303,7 @@ See [Health checks](../operate/health-checks.md#shutting-down-behind-a-load-bala
 
 ## Read next
 
-- [Email & PDF Rendering](./email-and-rendering.md) — primary queue use case
+- [Email & Rendering](./email-and-rendering.md) — primary queue use case
 - [Runtime](./runtime.md) — startup/shutdown lifecycle
 - [AsyncAPI Workflow](../build/asyncapi-workflow.md) — async contracts for worker queues
 - [Redis Cache](./redis-cache.md) — similar optional-infrastructure pattern

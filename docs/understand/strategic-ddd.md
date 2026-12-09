@@ -85,8 +85,7 @@ and the kinds differ enormously in what they cost when the upstream moves:
 
 Anticorruption layer is deliberately absent from the list. It is the right pattern for a model you
 do not control, and every module here is a sibling in this repo. Where a module does wrap an
-outside system it does it that way: `account` keeps the OAuth identity providers behind
-`oauth/providers/`, so the rest of the module never sees GitHub's or Google's own shapes.
+outside system it does it behind a port, so the rest of the module never sees the vendor's own shapes.
 
 A domain event is not a fifth kind — it is not an import, so it carries none of the four coupling
 costs above. A context's own event is published by that context alone: `notes` emits
@@ -103,7 +102,7 @@ its own `module.yaml#dependsOn` — a plain array of names, one per module folde
 of reach each edge is, and why it exists, stays in prose: a `# why` comment beside each edge in
 `module.yaml`, the `module.ts` docblock for what crosses and what is deliberately not in the import
 graph, and the kind label itself on the module pages
-(`account.md`, `users.md`).
+.
 
 A typed `dependsOn: { module, as, because }[]` manifest field is deliberately not used: nothing
 would read it at runtime and nothing would enforce it, and it would duplicate the relationship KIND
@@ -118,10 +117,9 @@ page answer "why, and how".
 
 The twin makes the opposite call, and correctly: `boilerplate-php-laravel-backend` keeps its
 `dependsOn` edges because `ModuleRegistry::inDependencyOrder()` sorts the seeders with them —
-an `orders` row has foreign keys to a product and a user, so the graph decides who is written
+a relational row has foreign keys to its parents, so the graph decides who is written
 first. Mongo has no foreign keys. This repo's seeding order is a small `after` graph of its own
-(`scenarios/waves.ts`, run from `scenarios/furnished.scenario.ts`; today only `products` waits, for
-`locales`), separate from `dependsOn` — which is why the same field is documentation here and
+(a seeder's own ordering), separate from `dependsOn` — which is why the same field is documentation here and
 load-bearing there.
 
 ## 3. Ubiquitous language — per context, not per app
@@ -132,9 +130,8 @@ Evans' actual requirement: the model and the language co-evolve, and the code is
 expression of both.
 
 What an identifier cannot carry is the meaning behind it, and that lives in
-**[Glossary](../reference/glossary.md)** — one section per module, because the same word legitimately means
-different things in two of them. `Soft delete` is a withdrawal from sale in `products` and a
-destroyed account in `users`. Two different things, correctly. A single flat glossary would have to
+**[Glossary](../reference/glossary.md)** — terms that cross modules, because the same word legitimately means
+different things in two of them. `Soft delete` can be an archive in one module and a destruction in another. Two different things, correctly. A single flat glossary would have to
 collapse them into one entry that is wrong in both places, and **that divergence is the
 bounded-context pattern**.
 

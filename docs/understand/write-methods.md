@@ -20,7 +20,7 @@ form this API applies them, and the few places it deliberately does something el
 |                  | POST                                                                | PUT                                     | PATCH                  |
 | ---------------- | ------------------------------------------------------------------- | --------------------------------------- | ---------------------- |
 | Means            | create in a collection, or run an action                            | replace the whole resource              | change part of it      |
-| Target           | `/products` · `/orders/{id}/cancel`                                 | `/products/{id}`                        | `/products/{id}`       |
+| Target           | `/notes` · `/notes/{id}/publish`                                    | `/notes/{id}`                           | `/notes/{id}`          |
 | Body             | the new resource, or the action's input                             | the **full** new representation         | only what changes      |
 | An omitted field | the server's default                                                | **cleared** (see [PUT](#put-—-replace)) | left alone             |
 | `null`           | 422 — nothing to clear yet                                          | clears                                  | clears                 |
@@ -313,11 +313,11 @@ Full detail: [Conditional writes: ETag and If-Match](./write-methods-conditional
 
 A date filter on a read has one of three spellings. Each means one thing.
 
-| Spelling                    | Meaning                                                       | Where                                                                                     |
-| --------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `<field>From` / `<field>To` | Inclusive, date-time, optional; filters that field            | orders `createdFrom`/`createdTo`, `paidFrom`/`paidTo`; payments `createdFrom`/`createdTo` |
-| `from` / `to`               | A report period in calendar days, required                    | `stats`                                                                                   |
-| `since` / `until`           | A log's "strictly after" and "up to and including", date-time | `audit-logs`, `observability`                                                             |
+| Spelling                    | Meaning                                                       | Where                           |
+| --------------------------- | ------------------------------------------------------------- | ------------------------------- |
+| `<field>From` / `<field>To` | Inclusive, date-time, optional; filters that field            | the modules that filter by date |
+| `from` / `to`               | A report period in calendar days, required                    | `stats`                         |
+| `since` / `until`           | A log's "strictly after" and "up to and including", date-time | `audit-logs`, `observability`   |
 
 A new date filter picks one of the three; a fourth spelling needs a card.
 

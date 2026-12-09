@@ -3,7 +3,7 @@ type: concept
 audience: [developer, architect]
 ---
 
-# Email & PDF Rendering
+# Email & Rendering
 
 The boilerplate ships one "outbound rendering" example that is easy to forget about because it sits outside the request/response loop:
 
@@ -22,30 +22,32 @@ It activates only when the relevant env vars are configured.
 
 ## Mails we send
 
-One row per template (`src/modules/<name>/templates/*.ejs`, collected by `registerTemplateDirectories` in `src/infrastructure/adapters/template-registry.ts`). The invoice and credit-note documents are PDFs, not mail, and the `partials/` are includes. The module page describes each flow; this table is the list.
+One row per template (`src/modules/<name>/templates/*.ejs`, collected by `registerTemplateDirectories` in `src/infrastructure/adapters/template-registry.ts`). The `partials/` are includes. The module page describes each flow; this table is the list.
 
-| Template                              | Module                                      | Sent when                                                                                                | Who gets it              |
-| ------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `account.verify-request`              | [account](../modules/account.md)            | signup, re-send, or a requested address change                                                           | the address being proven |
-| `account.email-change-notice`         | [account](../modules/account.md)            | an address change is requested                                                                           | the OLD address          |
-| `account.reset-request`               | [account](../modules/account.md)            | a password reset is requested                                                                            | the account's address    |
-| `account.setup-request`               | [account](../modules/account.md)            | an admin created the account with no password (links Terms + privacy)                                    | the new user             |
-| `account.reset-confirm`               | [account](../modules/account.md)            | a reset actually changed the password                                                                    | the account owner        |
-| `account.password-changed`            | [account](../modules/account.md)            | a signed-in password change                                                                              | the account owner        |
-| `account.two-factor-code`             | [account](../modules/account-two-factor.md) | a login with the email second factor, setting that factor up, or "Confirm it's you" with an emailed code | the account owner        |
-| `account.two-factor-changed`          | [account](../modules/account-two-factor.md) | a factor is added, replaced or removed, 2FA is turned off, or the codes replaced                         | the account owner        |
-| `account.two-factor-locked`           | [account](../modules/account-two-factor.md) | too many wrong codes lock the 2FA checks, or stop the app and emailed codes                              | the account owner        |
-| `account.two-factor-backup-code-used` | [account](../modules/account-two-factor.md) | a backup code signs someone in, or confirms it is them for a guarded action, with the count left         | the account owner        |
-| `account.reauth-code`                 | [account](../modules/account-sessions.md)   | step-up for an account with no password                                                                  | the account owner        |
-| `account.sign-in-method-changed`      | [account](../modules/account-oauth.md)      | a provider is connected to, or removed from, an existing account                                         | the account owner        |
-| `account.deletion-scheduled`          | [account](../modules/account.md)            | an account deletion is requested                                                                         | the account owner        |
-| `account.restored`                    | [account](../modules/account.md)            | a scheduled deletion is cancelled                                                                        | the account owner        |
-| `account.deleted`                     | [account](../modules/account.md)            | the purge job erases the account                                                                         | the account owner        |
-| `account.inactivity-warning`          | [account](../modules/account.md)            | the inactivity reaper's first stage                                                                      | the account owner        |
-| `account.export-ready`                | [account](../modules/account.md)            | a data export finished                                                                                   | the account owner        |
-| `account.export-failed`               | [account](../modules/account.md)            | a data export did not finish                                                                             | the account owner        |
-| `api-keys.minted`                     | [api-keys](../modules/api-keys.md)          | a credential is created                                                                                  | the minter               |
-| `api-keys.revoked`                    | [api-keys](../modules/api-keys.md)          | credentials are revoked wholesale                                                                        | the account owner        |
+A module that sends a mail adds one row per template here; a build with no such module has no rows. This table is a per-tier list and is allowed to differ between tiers: the prose around it stays the same.
+
+| Mail                        | Brief description                                                                                        | Template and module                                                                 | Who receives it          |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------ |
+| Verify request              | Signup, re-send, or a requested address change                                                           | `account.verify-request` ([account](../modules/account.md))                         | the address being proven |
+| Email change notice         | An address change is requested                                                                           | `account.email-change-notice` ([account](../modules/account.md))                    | the OLD address          |
+| Reset request               | A password reset is requested                                                                            | `account.reset-request` ([account](../modules/account.md))                          | the account's address    |
+| Setup request               | An admin created the account with no password (links Terms + privacy)                                    | `account.setup-request` ([account](../modules/account.md))                          | the new user             |
+| Reset confirm               | A reset actually changed the password                                                                    | `account.reset-confirm` ([account](../modules/account.md))                          | the account owner        |
+| Password changed            | A signed-in password change                                                                              | `account.password-changed` ([account](../modules/account.md))                       | the account owner        |
+| Two factor code             | A login with the email second factor, setting that factor up, or "Confirm it's you" with an emailed code | `account.two-factor-code` ([account](../modules/account-two-factor.md))             | the account owner        |
+| Two factor changed          | A factor is added, replaced or removed, 2FA is turned off, or the codes replaced                         | `account.two-factor-changed` ([account](../modules/account-two-factor.md))          | the account owner        |
+| Two factor locked           | Too many wrong codes lock the 2FA checks, or stop the app and emailed codes                              | `account.two-factor-locked` ([account](../modules/account-two-factor.md))           | the account owner        |
+| Two factor backup code used | A backup code signs someone in, or confirms it is them for a guarded action, with the count left         | `account.two-factor-backup-code-used` ([account](../modules/account-two-factor.md)) | the account owner        |
+| Reauth code                 | Step-up for an account with no password                                                                  | `account.reauth-code` ([account](../modules/account-sessions.md))                   | the account owner        |
+| Sign in method changed      | A provider is connected to, or removed from, an existing account                                         | `account.sign-in-method-changed` ([account](../modules/account-oauth.md))           | the account owner        |
+| Deletion scheduled          | An account deletion is requested                                                                         | `account.deletion-scheduled` ([account](../modules/account.md))                     | the account owner        |
+| Restored                    | A scheduled deletion is cancelled                                                                        | `account.restored` ([account](../modules/account.md))                               | the account owner        |
+| Deleted                     | The purge job erases the account                                                                         | `account.deleted` ([account](../modules/account.md))                                | the account owner        |
+| Inactivity warning          | The inactivity reaper's first stage                                                                      | `account.inactivity-warning` ([account](../modules/account.md))                     | the account owner        |
+| Export ready                | A data export finished                                                                                   | `account.export-ready` ([account](../modules/account.md))                           | the account owner        |
+| Export failed               | A data export did not finish                                                                             | `account.export-failed` ([account](../modules/account.md))                          | the account owner        |
+| Minted                      | A credential is created                                                                                  | `api-keys.minted` ([api-keys](../modules/api-keys.md))                              | the minter               |
+| Revoked                     | Credentials are revoked wholesale                                                                        | `api-keys.revoked` ([api-keys](../modules/api-keys.md))                             | the account owner        |
 
 Kept by hand: a change that adds, removes or re-times a mail updates this table in the same change.
 
@@ -53,7 +55,7 @@ Kept by hand: a change that adds, removes or re-times a mail updates this table 
 
 ```mermaid
 flowchart LR
-    Event[App event<br/>e.g. password reset] --> Render[Render EJS template]
+    Event[App event<br/>e.g. a note published] --> Render[Render EJS template]
     Render --> Send[Nodemailer transporter]
     Send -->|SMTP| Provider[SMTP provider]
     Send -.OTel span.-> Tempo
@@ -71,27 +73,24 @@ the same shape as the other provider registries.
 | `log`                 | [a double](../build/test-doubles.md): dev, jest, seeder | no          | Rendered, and the send is logged. No socket is opened — nodemailer's `jsonTransport`. |
 | `outbox`              | [a double](../build/test-doubles.md): demo, some tests  | yes         | Kept in memory, where `GET /__test/emails` reads it back.                             |
 
-**Production has `smtp` only.** `log` renders then drops every reset, verification and 2FA email,
+**Production has `smtp` only.** `log` renders then drops every mail,
 and `outbox` keeps them in memory for good: both lie about a real effect, so neither is in `src/`.
 Naming one in a deployment is refused at boot like any unknown name — there is nothing to refuse
 in particular, they are simply absent.
 
 **`delivers` is what production code asks** instead of naming a transport: "does mail sent through
-you reach a person?" The email second factor reads it through `mailDelivers`.
+you reach a person?" `mailDelivers` is the function that reads it.
 
 There is no `none`: it would differ from `log` only by skipping the render, and the render is
 where a broken template surfaces.
 
 How each caller gets its transport:
 
-- **The demo profile** forces `outbox`. `GET /__test/emails` is its control surface — the paired
-  e2e suite reads a password-reset token out of it — so a `.env` naming `smtp` must not quietly
+- **A run that reads mail back** forces `outbox`, so a `.env` naming `smtp` must not quietly
   empty it.
 - **A test run** is set to `log` by `tests/support/setup-environment.ts`, whatever the shell says:
   `dotenv/config` may have loaded real credentials, and a stray test would deliver actual mail
   with them. A suite that wants another names it.
-- **`scenarios/apply.ts`** sets `log` for the same reason a staging box would: seeding PLACES
-  orders, so every one of them wants to email a recipient the seeder invented.
 
 ### Boot rules
 
@@ -104,7 +103,7 @@ one probe:
 
 ### The e2e guard
 
-A live e2e run fires signup, reset and order mail at invented recipients. If `.env` holds real
+A live e2e run fires mail at invented recipients. If `.env` holds real
 SMTP credentials, that mail leaves the machine. So the run has its own entry point:
 
 ```sh
@@ -149,7 +148,7 @@ as its parent. Both are optional, and a value that is not a bracketed address is
 
 Every SMTP step (dialling the server, its greeting, silence on an open socket) times out after 10 seconds, so a hung mail server frees its worker slot and the job is retried like any other transient failure (`smtp-transport.ts`).
 
-Every send is wrapped in an OTel span (`withSpan`) so failures show up in [Tempo](../operate/tempo.md) alongside the request that triggered them.
+Every send is wrapped in an OTel span (`withSpan`) so failures show up in Tempo alongside the request that triggered them.
 
 ### Templates interpolate, they do not translate
 
@@ -160,7 +159,6 @@ The consequences are worth knowing:
 - Templates contain no `t(...)` calls. `<%= greeting %>`, never `<%= t('…') %>`.
 - The workers import no i18n at all, and cannot silently send an email in the boot language.
 - A template that grows a line grows a field in the one `emails.ts` that builds it — and a variable that is never supplied is an EJS `ReferenceError`, not a blank line.
-- `tests/unit/infrastructure/adapters/mailer-templates.test.ts` renders every template, in every supported locale, through those builders — which is where a missing key surfaces.
 
 ### Using a hosted provider
 
@@ -177,7 +175,7 @@ Reach for a provider's HTTP SDK instead of its SMTP relay only when you actually
 
 ## Works with
 
-- **[RabbitMQ](./rabbitmq.md)** — email jobs are normally not sent synchronously. The controller calls `enqueueEmail()`, which publishes to the RabbitMQ `emails` queue and returns immediately. The `email.worker.ts` consumer picks up the job and calls Nodemailer in the background — so the HTTP response doesn't wait for SMTP. No mail carries a file: the message stays small and JSON-serializable. The few mails a person is waiting on (the verification, reset, two-factor, export-ready and deletion links) go to their own `worker.email.urgent` queue. With the broker configured but down the job is held in the database and a worker sends it; direct Nodemailer is only the no-broker path. → [How it's used — emails](./rabbitmq.md#how-it-s-used)
+- **[RabbitMQ](./rabbitmq.md)** — email jobs are normally not sent synchronously. The controller calls `enqueueEmail()`, which publishes to the RabbitMQ `emails` queue and returns immediately. The `email.worker.ts` consumer picks up the job and calls Nodemailer in the background — so the HTTP response doesn't wait for SMTP. No mail carries a file: the message stays small and JSON-serializable. The few mails a person is waiting on (a sign-in link or a one-time code) go to their own `worker.email.urgent` queue. With the broker configured but down the job is held in the database and a worker sends it; direct Nodemailer is only the no-broker path. → [How it's used — emails](./rabbitmq.md#how-it-s-used)
 
 ## External references
 
@@ -186,5 +184,5 @@ Reach for a provider's HTTP SDK instead of its SMTP relay only when you actually
 ## Read next
 
 - [Runtime](./runtime.md)
-- [Security](./security.md) — password reset flow ties in here
+- [Security](./security.md) — what the mail pipeline's links are held to
 - [OpenTelemetry](../operate/opentelemetry.md) — SMTP calls appear as spans

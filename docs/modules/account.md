@@ -148,6 +148,8 @@ The auth resolver gives a token whose user no longer exists `undefined`, not a r
 
 One payload field has a closed set of values that is the module's own rule table, the revocation reasons. The code derives its type from that table, and a compile-time check proves it against the generated enum (`REASONS_MATCH_CONTRACT` in `account/domain/revocation.ts`), so the contract and the rules cannot drift apart. See [AsyncAPI workflow](../build/asyncapi-workflow.md).
 
+The Prism contract run for this module sends `POST /account/login` credentials that work, a bogus token for the 401, a duplicate signup for the 409, and repeated requests for the rate limiter. See [Contract fragmentation, other bundles](../build/contract-fragmentation-other-bundles.md).
+
 ## Audit and analytics events
 
 `USER_SIGNED_UP` (analytics) and `auth.signup` (audit) describe the same instant, and both should exist: one answers "how many signups this week", the other "who created this account, from which IP". Logins and account deletion are audited as well. Revoking an account's sessions is announced as the domain event `account.sessions_revoked`, which `api-keys` listens to in order to revoke the keys that account minted: as imports that would be a cycle, as an event the dependency arrow points one way only.
@@ -409,6 +411,58 @@ rest of the module's behaviour.
 `infrastructure` for the reason the table above gives: a substrate that knew what an
 OAuth handshake was would be holding a business rule.
 
+## Why the module root has a `session/` folder
+
+`account` is the module that forced the layout rule on [Modules](../understand/modules.md#what-a-module-contains) to be written down. Its token surface sits in `session/`, its behaviour in `services/`, and its collection files are plainly `model.ts` and `repository.ts`: a file at the module root is a layer, and a folder is a subject.
+
+## `GET /account` is never cached
+
+`GET /account` once cached a caller's profile for an hour behind a router-wide no-store mount, and was once exposed to the same class of bug as an anonymous answer served back to an admin when `Vary: Authorization` was missing. Both are why a credential-bearing read is uncacheable unless the route says otherwise. See [Redis cache keys](../understand/redis-cache-keys.md#response-headers).
+
+## Its mail and the broker
+
+`account/services/mail.ts` is the caller of `enqueueEmail` for the reset, verification and restore links. The few mails a person is sitting on a screen waiting for go to the urgent queue, `worker.email.urgent`: the verification link, the password-reset link, a two-factor code, the export-ready link and the account-deletion link. Security notices (a password changed, an email-change undo link) stay on the ordinary queue. While the broker is down, a reset token or a two-factor code sits in the database only while undelivered, and an account export is held like any other job, because its pending marker only says "not done", not "queued". See [RabbitMQ](../understand/rabbitmq.md).
+
+## Two endpoints that do not parse a generated schema
+
+`post-signup` is validated by its service against `SignupBody` plus the two rules the contract cannot say (the repeat matches, terms accepted), so a direct caller of the service gets the same 422. `post-login` answers one way for every wrong credential: parsing first would make a too-short password a 422 while a wrong password of the right length is a 401, and it answers before `recordLoginFailure`, so the attempt most worth recording would never reach the audit trail. Both say so in place. See [request flow strategies](../understand/request-flow-strategies.md).
+
+## Hashing passwords
+
+| Attack                   | How it works                                               | This boilerplate                                                                                                                                                                                                                                     |
+| ------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Weak password hashing    | MD5/SHA-1, unsalted, fast hashes; rainbow tables           | argon2id from `node:crypto`, salted per hash, applied in a pre-save hook so a plaintext value never reaches storage — `users/model.ts`, `infrastructure/security/password-hash.ts`                                                                   |
+| Insufficient work factor | argon2 memory or passes too low, PBKDF2 iterations too few | m = 19 MiB, t = 2, p = 1 (OWASP's second argon2id profile), written once as named constants; a stored hash carries its own parameters, so raising them later never strands an account — `infrastructure/security/password-hash.ts`                   |
+| Timing side channel      | a non-constant-time compare, or an early-exit loop         | A login miss compares against a dummy argon2id hash, so an unknown email costs the same as a wrong password — `account/services/login.ts#DUMMY_PASSWORD_HASH`. The metrics credential uses `timingSafeEqual` — `metrics-scraper.ts#isMetricsScraper` |
+
+**Why argon2id, and why from `node:crypto`.** It is OWASP's first choice, and unlike bcrypt it has no
+72-byte input limit: bcrypt silently ignored everything after byte 72, so two long passwords sharing
+that prefix were the same password. Node 24.7 added `crypto.argon2`, so there is no native addon to
+rebuild on every Node major and no package to patch; the boilerplate's `engines.node` is `>=24.15`
+for it. Node supplies the primitive; the PHC string and the constant-time compare are the small
+part this repository still writes, tested for the cases that matter (a 100-byte password, a foreign
+hash, a hash made at another cost).
+
+## Files on disk are plaintext, on purpose
+
+A built data export (`NODE_ACCOUNT_EXPORT_STORE_PATH`) sits unencrypted on the host's disk, like the Mongo data files: at-rest protection is the host's (disk encryption), not this code's. It is kept apart from what that would make worse: private (never under the public directory), regenerable (the frozen rows in Mongo are the record, so they are not backed up), and reaped after a retention window. See [Cryptography, secrets and transport](../understand/defences/crypto-and-secrets.md).
+
+## The tools it uses: jose and argon2id
+
+**What it is.** JSON Web Tokens (JWT) are signed, compact tokens that carry claims (user ID, role, expiry) without a server-side session store. argon2id (from `node:crypto`) is a password hashing algorithm designed to be slow and memory-hungry — which makes brute-force attacks expensive.
+
+## Its mails are the first to need the transport
+
+In production `smtp` is the only transport, and `log` renders then drops every reset, verification and two-factor mail. The email second factor asks the transport whether mail sent through it reaches a person, through `mailDelivers`, instead of naming a transport. A live end-to-end run fires signup and reset mail at invented recipients, which is why the e2e guard exists. See [Email and rendering](../understand/email-and-rendering.md).
+
+## Its session-revocation and email-change rules
+
+`account` (`generic`) keeps its session-revocation and email-change rules in `domain/`, the folder that exists for rules a Transaction Script can also have. See [Subdomains](../understand/strategic-ddd-subdomains.md).
+
+## Erasing its images
+
+Under the `local` driver an account erasure deletes the avatar and its thumbnail, so the container that runs it needs the images folder mounted, the same one `app` writes; without it the orphan sweep and the erasure both walk an empty directory. See [Image processing](../understand/image-processing.md#maintenance).
+
 ## Rotating its keys {#rotating-its-keys}
 
 The shared [Key rotation](../operate/key-rotation.md) page has the mechanism and the database credentials; these are this module's keys.
@@ -464,6 +518,50 @@ The config slice carries its own `check` (the session and OAuth settings) and fi
 ## Analytics consent
 
 The consent is the stored `users.analyticsConsent`, once the account has answered (`analyticsConsentAt` records when), read fresh on every request through `AuthContext` and settable through `PUT /account`. A sign-up, a login and a restore are gated on the account's own answer, the one the sign-up form just gave included; the banner header counts only for an account that never answered. An OAuth sign-up after a guest's decline is counted once with the setting off; its first `PATCH` of the no then deletes it under PostHog. See [Analytics](../understand/analytics.md#consent).
+
+## Whose rows a caller is shown {#ownership-sweeps}
+
+Showing a caller only their own rows is not a module contract file's job; the ownership sweeps (`tests/contract/ownership-contract.test.ts`) hold it. They take every id a customer can send and aim another customer's at the route. They hold the other half for lists: every customer read with no id in its path, and every `…/search`, must be in `OWNED_LIST` with a case or in `NOT_A_LIST` with a reason (`tests/support/owned-ids.ts`), and a new one in neither fails by name.
+
+Today the lists are this module's `GET /account/sessions` and `GET /account/oauth/links`, plus `audit-logs`' `GET /account/consultations`. `GET /account`, `/account/reauth`, `/account/2fa` and `/account/export` are in `NOT_A_LIST`: one document, the caller's own, whose id comes from the session. A list case seeds two rows for customer A and one for B through the spec-world seeders, reads as A, and fails if B's marker is in the answer, if A's count moved when B gained a row, or if `meta.totalItems` or the pages of size 1 disagree with it. `DELETE /account/sessions` acts on "all of mine" and has a case of its own: A acts, B's rows must be as they were.
+
+The personal-data export is a list too: `tests/cross-cutting/personal-data-export-isolation.test.ts` seeds A and B in every section with a seeder, downloads A's export and searches it for B. A module adds the seeder for its section to its `tests/spec-world.ts` (`personalData: '<section>'`) or says in that test why it has none.
+
+See [Contract Testing](../build/contract-testing.md).
+
+## Races it has to survive {#races}
+
+Its concurrency suite is `src/modules/account/tests/integration/auth-races.test.ts`: signup, login, session revocation, one-time reset tokens and the limiter proof. Losing is the correct outcome there: nine of ten signups for one address must fail.
+
+**Rate limiting.** `credentialLimiters` is mounted on login, `/password/reset/confirm` and `/restore`. It is a set of four budgets — one per account named, one per address calling, one per address block and one per device — and only failed attempts spend any of them. Signup has its own budgets, `signupLimiters`, and every request counts there, because the abuse it guards against (a Sybil account) is a successful 201. At the shipped budgets a ten-participant signup race sits close to the per-address `signupLimiters` limit and twelve starts returning 429s, so `tests/support/setup-environment.ts` raises them all — raising one alone just moves which of them the suite trips over. The shared assertion rejects a 429 explicitly, since "not two users" is trivially true when two requests never reached the handler.
+
+**Patterns it holds.**
+
+| Shape                                                   | What went wrong                          | Fix                                                                       |
+| ------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------- |
+| Check-then-insert against a non-unique index            | Two accounts on one address              | Unique index, after the error interpreter answers 409 for a duplicate key |
+| Read-modify-write of `oauthAccounts` (`push`, `save()`) | Concurrent logins silently lose sessions | Atomic `$push` / `$pull`, evaluated by the database at write time         |
+
+Mongoose records the **change**, not the resulting value. `doc.oauthAccounts.push(entry)` then `save()` sends `$push`, so two writers keep both entries. `doc.oauthAccounts = doc.oauthAccounts.filter(…)` or `= [...doc.oauthAccounts, entry]` sends `$set` of the whole array, so an unlink silently restores a provider link, or a fresh link goes missing. Sessions and one-time tokens are their own rows, one per session, so there is nothing to rebuild.
+
+A closing order matters: adding a unique index **before** the error interpreter knows a duplicate-key error converts a data bug into an availability bug, a 500 on an ordinary signup.
+
+See [Concurrency Testing](../build/concurrency-testing.md).
+
+## Naming its operations {#operation-names}
+
+A login step is `POST /account/login/<step>` with the operationId `login<Step>` and no flag: `/account/login/restore`, `loginRestore`. The two writes that make a named thing keep the domain verb on the noun: `POST /account/2fa/backup-codes` is `regenerateBackupCodes`, and `POST /account/password/reset` is `requestPasswordReset`.
+
+The same page says how the session credential is declared: `[{cookieAuth: []}]` names the `__Host-session` cookie (the refresh token in `jwt` mode, the session id in `cookie` mode), required on the two SSE streams, since `EventSource` cannot set a header.
+
+See [OpenAPI Workflow](../build/openapi-workflow.md).
+
+## What the request-contract walk needs from it
+
+The walk ([Contract request data](../build/contract-request-data.md)) cannot reach a 2xx on `signup`, `changePassword` or `confirmPasswordReset` with generated bodies alone:
+
+- `SignupBody.passwordConfirm` has its own `.min(8)` and no `.refine()` tying it to `password`; the "must match" rule lives in application code. `FIELD_OVERRIDES` relinks `passwordConfirm = payload.password` for those three operations, except in the one case where the confirmation is the field under test.
+- A legal body can still meet a wrong password; those operations are named in `NEEDS_STATE_OR_SIGNATURE`.
 
 ## Read next
 

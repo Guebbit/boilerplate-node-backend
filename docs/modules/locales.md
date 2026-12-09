@@ -228,6 +228,10 @@ anywhere central — `audit.ts` and `metrics.ts` register or augment themselves,
 domain. A module's slice of the demo records lives in `scenarios/<name>.ts` instead, deliberately
 outside this list — see [Data](../reference/data.md#the-demo-records).
 
+## How its reads are cached
+
+The active locale manifest answers the SAME thing to every caller with the same read scope, so it stays cached, keyed by that scope and never per caller. A custom role or an API key can hold `display:Locale` without another subject's staff key; such a caller reads the anonymous scope and so shares the visitors' entry, which is why `scopeKey` alone is not trusted for a draft preview. The route list is in [Redis cache keys](../understand/redis-cache-keys.md).
+
 ## What is cached, and what clears it
 
 The five public reads are kept in Redis for an hour and are [language-neutral](../understand/redis-cache-keys.md#language-neutral-routes):
@@ -411,6 +415,22 @@ the manifest, in the module's own `module.yaml` — one plain file, read by `.de
 as the enforced allow-list behind `npm run check`, not by the app at runtime — see
 [Strategic DDD](../understand/strategic-ddd.md) §2 and §4. Demo data is not on the manifest either:
 `scenarios/<module>.ts` reads a module's repository and factories directly.
+
+## Language-neutral reads
+
+`attachLocale` runs before routing, so it cannot read a flag off the route that will match. Each module lists its own reads (`AppModule.languageNeutralReads`), `onRegistered` hands the merged list to `setLanguageNeutralReads` (`middlewares/locale.ts`) at boot, and each cached route also declares `languageNeutral: true` on its `setCache`, so a response that does not depend on `Accept-Language` is cached once instead of once per language. See [Redis cache keys](../understand/redis-cache-keys.md#language-neutral-routes).
+
+## Database overrides and the collection behind them
+
+The files are **defaults**: someone who never opens a code editor can override any key from the admin screens, and those edits are backend-tenant rows in this module's collection. They are separate from the frontend-tenant rows a frontend downloads for its own UI. Which languages exist and which are `active` is the same `locales` collection that tier 2's override rows key off, read through `localeRepository`: not a second list. The files still stand alone: nothing in the overlay is awaited on the request path, so with Mongo down or no provider registered `t()` resolves from the deployed files exactly as it did before overrides existed. That is the property the whole module was arranged around. See [i18n](../understand/i18n.md#database-overrides).
+
+## Writes that are not factory-backed
+
+Entity translations (`PUT`/`PATCH /locales/translations/{entityType}/{id}`) and the locale entries bulk import (`PUT`/`PATCH /locales/{locale}/apps/{app}/entries`) are hand-written. Their bodies differ by verb where it matters: a `PATCH` locale entry merges field by field (a `null` clears one), a `PUT` states each locale whole. `PUT /locales/{locale}/apps/{app}/entries/{entryId}` has no `PATCH`. See [PUT replaces, PATCH merges](../understand/request-flow-strategies.md#put-replaces-patch-merges).
+
+## What the request-contract walk found
+
+`PUT` and `PATCH /locales/{locale}` answered an undeclared 409 until the walk, which judges every response against the contract, caught it. The fuzz suite's nullable-`locale` fold also hit `PUT`/`PATCH` of `/account` and `/users/{id}` ([Fuzz testing](../build/fuzz-testing.md)).
 
 ## Read next
 

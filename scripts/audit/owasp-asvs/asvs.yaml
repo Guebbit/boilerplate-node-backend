@@ -840,7 +840,7 @@ rules:
       rule: 'Verify that user set passwords are at least 8 characters in length although a minimum of 15 characters is strongly recommended.'
       evidence:
           [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
+              docs/modules/account.md#hashing-passwords,
               docs/understand/defences/authentication.md#guessing-the-credential
           ]
     - id: asvs-6-2-2
@@ -851,7 +851,7 @@ rules:
       rule: 'Verify that users can change their password.'
       evidence:
           [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
+              docs/modules/account.md#hashing-passwords,
               docs/understand/defences/authentication.md#guessing-the-credential
           ]
     - id: asvs-6-2-3
@@ -862,7 +862,7 @@ rules:
       rule: "Verify that password change functionality requires the user's current and new password."
       evidence:
           [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
+              docs/modules/account.md#hashing-passwords,
               docs/understand/defences/authentication.md#guessing-the-credential
           ]
     - id: asvs-6-2-4
@@ -873,7 +873,7 @@ rules:
       rule: "Verify that passwords submitted during account registration or password change are checked against an available set of, at least, the top 3000 passwords which match the application's password policy, e.g. minimum length."
       evidence:
           [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
+              docs/modules/account.md#hashing-passwords,
               docs/understand/defences/authentication.md#guessing-the-credential
           ]
     - id: asvs-6-2-5
@@ -884,7 +884,7 @@ rules:
       rule: 'Verify that passwords of any composition can be used, without rules limiting the type of characters permitted. There must be no requirement for a minimum number of upper or lower case characters, numbers, or special characters.'
       evidence:
           [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
+              docs/modules/account.md#hashing-passwords,
               docs/understand/defences/authentication.md#guessing-the-credential
           ]
     - id: asvs-6-2-6
@@ -895,7 +895,7 @@ rules:
       rule: 'Verify that password input fields use type=password to mask the entry. Applications may allow the user to temporarily view the entire masked password, or the last typed character of the password.'
       evidence:
           [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
+              docs/modules/account.md#hashing-passwords,
               docs/understand/defences/authentication.md#guessing-the-credential
           ]
     - id: asvs-6-2-7
@@ -906,7 +906,7 @@ rules:
       rule: 'Verify that "paste" functionality, browser password helpers, and external password managers are permitted.'
       evidence:
           [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
+              docs/modules/account.md#hashing-passwords,
               docs/understand/defences/authentication.md#guessing-the-credential
           ]
     - id: asvs-6-2-8
@@ -917,7 +917,7 @@ rules:
       rule: "Verify that the application verifies the user's password exactly as received from the user, without any modifications such as truncation or case transformation."
       evidence:
           [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
+              docs/modules/account.md#hashing-passwords,
               docs/understand/defences/authentication.md#guessing-the-credential
           ]
     - id: asvs-6-2-9
@@ -928,7 +928,7 @@ rules:
       rule: 'Verify that passwords of at least 64 characters are permitted.'
       evidence:
           [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
+              docs/modules/account.md#hashing-passwords,
               docs/understand/defences/authentication.md#guessing-the-credential
           ]
     - id: asvs-6-2-10
@@ -939,7 +939,7 @@ rules:
       rule: "Verify that a user's password stays valid until it is discovered to be compromised or the user rotates it. The application must not require periodic credential rotation."
       evidence:
           [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
+              docs/modules/account.md#hashing-passwords,
               docs/understand/defences/authentication.md#guessing-the-credential
           ]
     - id: asvs-6-2-11
@@ -950,7 +950,7 @@ rules:
       rule: 'Verify that the documented list of context specific words is used to prevent easy to guess passwords being created.'
       evidence:
           [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
+              docs/modules/account.md#hashing-passwords,
               docs/understand/defences/authentication.md#guessing-the-credential
           ]
     - id: asvs-6-2-12
@@ -961,7 +961,7 @@ rules:
       rule: 'Verify that passwords submitted during account registration or password changes are checked against a set of breached passwords.'
       evidence:
           [
-              docs/understand/defences/crypto-and-secrets.md#hashing-passwords,
+              docs/modules/account.md#hashing-passwords,
               docs/understand/defences/authentication.md#guessing-the-credential
           ]
     - id: asvs-6-3-1
@@ -1612,28 +1612,28 @@ rules:
       section: 'Hashing and Hash-based Functions'
       applies_when: null
       rule: 'Verify that only approved hash functions are used for general cryptographic use cases, including digital signatures, HMAC, KDF, and random bit generation. Disallowed hash functions, such as MD5, must not be used for any cryptographic purpose.'
-      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
+      evidence: [docs/modules/account.md#hashing-passwords]
     - id: asvs-11-4-2
       req: 11.4.2
       level: 2
       section: 'Hashing and Hash-based Functions'
       applies_when: null
       rule: 'Verify that passwords are stored using an approved, computationally intensive, key derivation function (also known as a "password hashing function"), with parameter settings configured based on current guidance. The settings should balance security and performance to make brute-force attacks sufficiently challenging for the required level of security.'
-      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
+      evidence: [docs/modules/account.md#hashing-passwords]
     - id: asvs-11-4-3
       req: 11.4.3
       level: 2
       section: 'Hashing and Hash-based Functions'
       applies_when: null
       rule: 'Verify that hash functions used in digital signatures, as part of data authentication or data integrity are collision resistant and have appropriate bit-lengths. If collision resistance is required, the output length must be at least 256 bits. If only resistance to second pre-image attacks is required, the output length must be at least 128 bits.'
-      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
+      evidence: [docs/modules/account.md#hashing-passwords]
     - id: asvs-11-4-4
       req: 11.4.4
       level: 2
       section: 'Hashing and Hash-based Functions'
       applies_when: null
       rule: 'Verify that the application uses approved key derivation functions with key stretching parameters when deriving secret keys from passwords. The parameters in use must balance security and performance to prevent brute-force attacks from compromising the resulting cryptographic key.'
-      evidence: [docs/understand/defences/crypto-and-secrets.md#hashing-passwords]
+      evidence: [docs/modules/account.md#hashing-passwords]
     - id: asvs-11-5-1
       req: 11.5.1
       level: 2

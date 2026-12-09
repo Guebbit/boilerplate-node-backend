@@ -30,7 +30,7 @@ In production `app` also carries ceilings (`mem_limit: 1g`, `memswap_limit: 1g`,
 | `database` | `mongo:9.0.8` (digest-pinned)                  | `27017`                                | Primary datastore. Persists in the named volume `boilerplate_mongodb_volume`; seeded by the `app` container's own startup command, never by a host `npm run dev` — see [Which database am I looking at?](run-locally.md#which-database-am-i-looking-at). | [MongoDB & Mongoose](../understand/mongodb-mongoose.md) |
 | `cache`    | `redis:8.10.3-alpine` (digest-pinned)          | `6379`                                 | Server-side response cache. Cache is intentionally ephemeral — data is lost on restart.                                                                                                                                                                  | [Redis Cache](../understand/redis-cache.md)             |
 | `limits`   | `redis:8.10.3-alpine` (digest-pinned)          | `6380` (loopback)                      | Second Redis for rate-limit counters and single-use claims. `noeviction`, so a counter is never dropped under memory pressure. The `cache` evicts freely.                                                                                                | [Redis Cache](../understand/redis-cache.md)             |
-| `queue`    | `rabbitmq:4-management-alpine` (digest-pinned) | `5672` (AMQP), `15672` (management UI) | Message broker for async jobs (email, PDF generation). Management UI available in browser.                                                                                                                                                               | [RabbitMQ](../understand/rabbitmq.md)                   |
+| `queue`    | `rabbitmq:4-management-alpine` (digest-pinned) | `5672` (AMQP), `15672` (management UI) | Message broker for async jobs (email and the other background jobs). Management UI available in browser.                                                                                                                                                 | [RabbitMQ](../understand/rabbitmq.md)                   |
 
 ### Backups (production, opt-in)
 
@@ -120,22 +120,6 @@ rather than always-on.
 | Core data     | `database`, `cache`, `limits`, `queue`                                                       | persistence, cache, rate-limit counters, and async jobs               |
 | Observability | `otel-collector`, `tempo`, `prometheus`, `alertmanager`, `gatus`, `loki`, `alloy`, `grafana` | traces, metrics, logs, and dashboards                                 |
 | Integrations  | `webhook-tester`, `webhook-tester-tls`, `mailpit`                                            | opt-in sinks for outbound webhooks and mail; `--profile integrations` |
-
-### The `integrations` profile is where a real consumer would go
-
-`webhook-tester` answers _"did we send it, and what did it look like?"_ — the everyday need, and
-the reason it is the default sink.
-
-It does not answer _"can a real consumer actually use this?"_. No sink we point at ourselves can:
-that claim needs a tool the audience already uses — n8n, Zapier, Make — verifying a Standard
-Webhooks signature in its own environment and calling back in with an API key.
-
-**Nothing is planned for that, deliberately.** It is recorded here because the profile is the
-seam it would attach to: another service on this same group, SQLite-backed, a seeded workflow
-mounted read-only, and **nothing under `src/`** — the application must not be able to tell whether
-it is running. Anyone reaching for it should know the licence question comes first: n8n is
-fair-code under the Sustainable Use License, where the line is internal use versus reselling, not
-commercial versus non-commercial.
 
 ## Read next
 

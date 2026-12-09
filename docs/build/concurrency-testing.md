@@ -45,35 +45,35 @@ Which participant wins is the database's business and varies run to run. That ex
 
 ## `Promise.allSettled`, never `Promise.all`
 
-The whole point of a race is that some participants lose, and **losing is the correct outcome**: nine of ten signups for one address must fail.
+The whole point of a race is that some participants lose, and **losing is the correct outcome**: nine of ten publishes of one draft must fail.
 
 `Promise.all` rejects on the first rejection and discards every other result — which throws away precisely the outcomes being asserted. `allSettled` keeps them all.
 
 ## Two things that quietly make these tests worthless
 
-**Rate limiting.** `credentialLimiters` is mounted on login, `/password/reset/confirm` and `/restore`. It is a set of four budgets — one per account named, one per address calling, one per address block and one per device — and only failed attempts spend any of them. Signup has its own budgets, `signupLimiters`, and every request counts there, because the abuse it guards against (a Sybil account) is a successful 201. At the shipped budgets a ten-participant signup race sits close to the per-address `signupLimiters` limit and twelve starts returning 429s, so `tests/support/setup-environment.ts` raises them all — raising one alone just moves which of them the suite trips over.
+**Rate limiting.** Every limiter counts a request that reached it, and a concurrent test sends many from one address: the per-address budget, the upload budget and the note-creation budget (`createNoteLimiter`, keyed on the caller) all trip. So `tests/support/setup-environment.ts` raises them together — raising one alone just moves which of them the suite trips over.
 
-The trap is that the test still **passes**: "not two users" is trivially true when two of the requests never reached the handler. So the limits are raised in `tests/support/setup-environment.ts`, and the shared assertion rejects a 429 explicitly rather than lumping it into "not a success". One case keeps a small, freshly-constructed limiter to prove the budget is still enforced rather than switched off.
+The trap is that the test still **passes**: "not two rows" is trivially true when two of the requests never reached the handler. So the limits are raised in `tests/support/setup-environment.ts`, and the shared assertion rejects a 429 explicitly rather than lumping it into "not a success". One case keeps a small, freshly-constructed limiter to prove the budget is still enforced rather than switched off.
 
 **`--runInBand`.** It serialises test _files_, not the requests inside a test. `Promise.allSettled` is still genuinely concurrent. Removing the flag would not make these "more concurrent" — it would make them flaky for an unrelated reason, because parallel jest workers would share one in-memory Mongo.
 
 ## The races, and their shapes
 
-Reading the code found four; a later sweep over money found a fifth. Three were ordinary bugs; the other two are worth knowing as patterns.
+Reading the code found shapes worth knowing as patterns.
 
-| Pattern                                                          | Symptom                                                                                       | Fix                                                                                            |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| **Check-then-insert** against a non-unique index                 | Two accounts on one address                                                                   | Unique index — _after_ teaching the error interpreter to answer 409, or the race becomes a 500 |
-| **Read → write → clear**, with nothing tying step 3 to step 1    | One cart becomes two orders; the customer is charged twice                                    | Conditional write on the version read, plus a compensating delete for the loser                |
-| **Read-modify-write** on a document array (`push` then `save()`) | Concurrent logins silently lose sessions; the user is logged out immediately after logging in | Atomic `$push` / `$pull`, evaluated by the database at write time                              |
-| **Contended upsert** carrying its condition in the filter        | _(none — this one was already correct)_                                                       | Nothing. It was correct, documented, and completely untested; the tests were the deliverable   |
-| **Decide on a stale copy** between two conditional writes        | A customer cancels a just-paid order; the charge lands after and is kept                      | Re-read the state the decision depends on _after_ the last write, not before it                |
+| Pattern                                                    | Symptom                                                                            | Fix                                                                                            |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Check-then-insert** against a non-unique index           | Two rows for one natural key                                                       | Unique index — _after_ teaching the error interpreter to answer 409, or the race becomes a 500 |
+| **Read → write**, with nothing tying the write to the read | Two publishes of one draft both succeed, two outbox rows                           | Conditional write on the state read (`status: 'draft'` in the filter); the loser is a 409      |
+| **Read-modify-write** on a document array                  | Concurrent edits silently lose an entry                                            | Atomic `$push` / `$pull`, evaluated by the database at write time                              |
+| **Contended upsert** carrying its condition in the filter  | _(none — this one was already correct)_                                            | Nothing. It was correct, documented, and completely untested; the tests were the deliverable   |
+| **Decide on a stale copy** between two conditional writes  | A decision taken on a record read before the last write lands after it and is kept | Re-read the state the decision depends on _after_ the last write, not before it                |
 
-The fourth row is the interesting one. Correct code with no tests is one refactor away from incorrect code, and its retry branch, attempt budget and duplicate-key check were all live mutants behind a comment explaining why they worked.
+The contended-upsert row is the interesting one. Correct code with no tests is one refactor away from incorrect code, and its retry branch, attempt budget and duplicate-key check were all live mutants behind a comment explaining why they worked.
 
 ## Order matters when fixing a race
 
-Closing a race can make things worse if done in the wrong order. Adding a unique index **before** the error interpreter knows what a duplicate-key error means converts a data bug into an availability bug — a 500 on an ordinary signup, and an alert at three in the morning.
+Closing a race can make things worse if done in the wrong order. Adding a unique index **before** the error interpreter knows what a duplicate-key error means converts a data bug into an availability bug — a 500 on an ordinary create, and an alert at three in the morning.
 
 So: teach the error layer first, declare the constraint second, sync third. `npm run db:sync` refuses to build a unique index against a database that already holds duplicates — reporting every colliding group at once, rather than failing halfway through with a driver error naming one of them.
 
@@ -85,18 +85,16 @@ churn and the false confidence of a test that never could have failed.
 
 Mongoose records the **change**, not the resulting value. So:
 
-| Written as                                                        | Mongoose sends            | Concurrent-safe                         |
-| ----------------------------------------------------------------- | ------------------------- | --------------------------------------- |
-| `doc.oauthAccounts.push(entry)` then `save()`                     | `$push`                   | **yes** — two writers keep both entries |
-| `doc.oauthAccounts = doc.oauthAccounts.filter(…)` then `save()`   | `$set` of the whole array | **no**                                  |
-| `doc.oauthAccounts = [...doc.oauthAccounts, entry]` then `save()` | `$set` of the whole array | **no**                                  |
+| Written as                                      | Mongoose sends            | Concurrent-safe                         |
+| ----------------------------------------------- | ------------------------- | --------------------------------------- |
+| `doc.tags.push(entry)` then `save()`            | `$push`                   | **yes** — two writers keep both entries |
+| `doc.tags = doc.tags.filter(…)` then `save()`   | `$set` of the whole array | **no**                                  |
+| `doc.tags = [...doc.tags, entry]` then `save()` | `$set` of the whole array | **no**                                  |
 
 The hazard is **rebuilding** the array, not mutating it. And the second row is the trap, because
 filtering to remove an element is the obvious way to write it and reads as more functional than the
 alternative — while turning a targeted removal into a wholesale overwrite that erases whatever
-another request added in between. On `oauthAccounts` that means an unlink silently restoring a provider
-link, or a fresh link going missing. (Sessions and one-time tokens used to be this kind of array on
-the user; they are their own rows now, one per session, so there is nothing to rebuild.)
+another request added in between. On a list of tags that means a removal silently restoring a tag, or a fresh one going missing.
 
 Two things follow, and the second is the reason this section exists:
 

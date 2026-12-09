@@ -5,8 +5,8 @@ audience: [developer, architect]
 
 # Automation and abuse
 
-Legitimate features at machine scale. Nothing is broken: signup works, the contact form works, the
-catalogue is public because it is meant to be. The flaw is that a feature designed for one person
+Legitimate features at machine scale. Nothing is broken: the write door works, a published note
+is public because it is meant to be. The flaw is that a feature designed for one person
 doing it once is available to one script doing it a million times.
 
 This family has no "fix" in the sense the other pages use the word. Every control is a **cost**
@@ -67,24 +67,11 @@ flowchart TB
 Rung 3 follows the same port shape as the rest of `infrastructure/adapters/`: a `none`
 no-op ships in the box and always passes — what every test and the demo run through — a real
 vendor is a name away behind `NODE_ANTIBOT_PROVIDER`, and its public parameters (site key and so
-on) are read from `antibot` on `GET /config` so the frontend knows whether to render a challenge at all.
+on) are published on `GET /config` so the frontend knows whether to render a challenge at all.
 Turnstile ships as the worked example, and so does ALTCHA, a self-hosted proof-of-work provider
-(`NODE_ANTIBOT_PROVIDER=altcha`) for a deployment that wants no third party at all — see
-[antibot](../../modules/antibot.md#choosing-a-provider).
-
-## Login's conditional challenge
-
-Login carries a **conditional** form of rung 3 rather than the unconditional one signup, reset and
-contact use: `loginChallengeGate` delegates to `humanChallengeGate` only once `credentialLimiters`'
-identity budget is at least half spent.
-
-So an honest first try never sees a challenge, and a credential-stuffing run meets one before it
-exhausts the budget rung 1 already bounds. That is the whole design goal of this family stated in
-one rule: **put the cost on the behaviour, not on the person.**
+(`NODE_ANTIBOT_PROVIDER=altcha`) for a deployment that wants no third party at all
 
 ## Read next
 
-- [Authentication](authentication.md#guessing-the-credential) — the budgets rung 1 extends
 - [Denial of service](denial-of-service.md) — the availability side of the same limits
 - [Business logic](business-logic.md#abuse-of-a-legitimate-feature) — abuse that needs no automation
-- [antibot](../../modules/antibot.md) — the module, and how to choose a provider

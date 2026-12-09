@@ -217,6 +217,38 @@ refused.
 
 A user edited only through its `role` changes the membership, not the user document, so the write calls `markModified('updatedAt')`: two admins on one tag cannot both change the role.
 
+## Why its reads are not cached in Redis
+
+The directory search and the item read of `users` answer something specific to the caller, so they never mount `setCache`: a shared Redis entry would not be an optimisation for them, only a store that must be proven private. The same holds for any read whose answer depends on who asks. See [Redis cache](../understand/redis-cache.md).
+
+## What its barrel publishes and why
+
+`users/index.ts` states the case in its header: `userRepository` and the model's runtime stay inside even so. A sibling goes through `userService`; `account`'s own steps sit behind `friends/account.ts` (`accountUserService`, everything `account` calls), which the barrel does not publish. A second lint policy refuses `account` the public `userService`, so a new `account`-only function can only be added to `accountUserService`.
+
+Where a sibling has to change a record the barrel cannot hand over as a loaded document, the module names a narrower door for it: `users` serves `account` through `updateOwnProfile`, `scheduleOwnDeletion`, `restoreOwnAccount`, `eraseScheduledDeletion`, `softDeleteInactive` and `eraseInactive`. `userService.toAccount` is `users/presenter.ts`'s `presentAccount`, reached this way by `account`.
+
+The widest barrel in the repo is `users`' because it is one end of the repo's one shared-kernel relationship: `account` authenticates the record `users` administers, and the credentials stay on that record deliberately. See [what the user document carries](account-two-factor.md#what-the-user-document-carries).
+
+## The shared kernel with `account`
+
+The `account` and `users` pair is the "shared kernel" in Evans' original two-context sense: two modules that agree on one record's shape and change it together. See [the layers rulebook](../understand/layers.md).
+
+## Its `locale` field
+
+A user's `locale` is stored on the record, and a signup saves the language of the request that made it. See [i18n](../understand/i18n.md#language-tags).
+
+## Repeating an action answers 409
+
+`POST /users/{id}/activate` on an active account answers `USER_ALREADY_ACTIVE`; `deactivate` on a deactivated one, `USER_ALREADY_INACTIVE`. `POST /users/{id}/revoke-role` on an account with no staff role answers `USER_ROLE_NOT_ASSIGNED`; `POST …/assign-role` naming the role it holds already, `USER_ROLE_ALREADY_ASSIGNED`. Both write and audit nothing. See [Write methods: POST](../understand/write-methods-post.md).
+
+## Its upload doors
+
+A user create reads the upload by hand, and both `users` and the other modules that own an image reach the shared `enqueueIfImagePending` helper through their own `enqueueIfPending`. See [Image processing](../understand/image-processing.md).
+
+## What soft delete means here
+
+`Soft delete` is a destroyed account in `users`: the glossary keeps one section per module because the same word legitimately means different things in two of them. See [Strategic DDD](../understand/strategic-ddd.md).
+
 ## Actions
 
 `User.actions` (required, on every `/users` read and write, list rows included) is one boolean per
@@ -328,11 +360,24 @@ no phone never reads the stored one. The fix is the ring: put the dropped key ba
 [the key rotation](../operate/key-rotation.md#encryption-keys). A person who sends a new phone replaces
 the unreadable one.
 
+## Its contract test
+
+The `/users` suite in `src/modules/users/tests/contract/` leans on two shapes:
+
+- **Both sides of the role branch.** A by-id read is asserted for an unrestricted caller and for a scoped one. The suite exists because those two branches once returned _different shapes_ (the scoped path aggregated computed totals in, the unscoped path did a plain `findById` and didn't), and nothing before the contract layer crossed HTTP to notice. `authenticateAs('admin' | 'user')` covers those two; `authenticateAsRole('editor')` and friends drive any other preset role through the same HTTP surface.
+- **The credential-leak guard, as an explicit assertion.** A hand-written `assertNoCredentials()` checks the serialized JSON for `password` and a password hash prefix, next to the automatic contract check. The explicit check states the intent; the contract check makes it general: `openapi.yaml`'s `User` schema declares `additionalProperties: false`, so _any_ undeclared field fails, not just the two named here.
+
+How the contract layer works for every module: [Contract Testing](../build/contract-testing.md).
+
 ## Libraries
 
 None. Passwords are hashed with argon2id from `node:crypto` (`infrastructure/security/password-hash.ts`),
 which `account` verifies against as well: no package to choose, keep patched or list on the
 [Package Dependencies](../reference/package-dependencies.md) page.
+
+## Its request model
+
+`model.ts` `.extend()`s the generated bodies. `.extend()` replaces a field outright, so the model restates each bound; the request-contract walk ([Contract request data](../build/contract-request-data.md)) is what notices a bound that was dropped. Its spec-world seeder gives `/users/{id}` a real row, so fuzzed paths reach the handler.
 
 ## Read next
 
@@ -404,3 +449,21 @@ platform role only, with no tenant membership, so it holds none of a tenant's ke
 
 Their logins, roles and starting state (`manager`, `support`, `operator`) are entries of
 `accounts` in `shared/scenarios/personas.yaml`.
+
+### Seed credentials are published, not copied
+
+`NODE_SEED_ADMIN_PASSWORD` / `NODE_SEED_USER_PASSWORD` / `NODE_SEED_EDITOR_PASSWORD` /
+`NODE_SEED_MODERATOR_PASSWORD` (and the persona and staff overrides, see
+the two sections above) are resolved here and SERVED: the demo
+profile's `GET /__test/scenario` answers with every seeded login, and the frontend's
+`boilerplate-vue-frontend/tests/support/e2e/scenario.ts` reads them rather than keeping literals
+of its own. Override a
+password here and the paired suite follows on its next run, with nothing to edit on the other side.
+
+A deployed backend mounts no `/__test/*`; only the `scenarios/` entries do. The live e2e entry
+(`npm run e2e:live`) is one of them, so the frontend's `LIVE_RESET_COMMAND` asks it the same two
+questions the demo is asked (`POST /__test/restore`, then `GET /__test/scenario`) and writes the
+answer to `{describeTo}`. The antibot run keeps the old path: `scenario:apply --describe-to=<file>`
+writes exactly what the route serves.
+
+See [Demo profile](../build/demo-profile.md#how-a-scenario-is-built) and [Pairing and ports](../build/pairing-and-ports.md).

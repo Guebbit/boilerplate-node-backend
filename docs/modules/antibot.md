@@ -123,6 +123,24 @@ imports what straight from the source tree, and a module that owns one gets a `#
 section on its own page — why this library, what was rejected — the same shape
 [`antibot`](../modules/antibot.md#choosing-a-provider) already uses to justify its provider choice.
 
+## An empty barrel
+
+A module with nothing to publish yet still gets a barrel, just an empty one: `antibot` is the case.
+
+## Login's conditional challenge
+
+Login carries a **conditional** form of rung 3 rather than the unconditional one signup, reset and
+contact use: `loginChallengeGate` delegates to `humanChallengeGate` only once `credentialLimiters`'
+identity budget is at least half spent.
+
+So an honest first try never sees a challenge, and a credential-stuffing run meets one before it
+exhausts the budget rung 1 already bounds. That is the whole design goal of this family stated in
+one rule: **put the cost on the behaviour, not on the person.**
+
+## What the frontend reads
+
+The ladder's switches (the provider, whether a challenge is on) are read from `antibot` on `GET /config`, so the frontend knows whether to render a challenge at all. `NODE_ANTIBOT_PROVIDER=altcha` is the self-hosted provider, for a deployment that wants no third party at all; see [Choosing a provider](#choosing-a-provider). See [Automation and abuse](../understand/defences/automation-and-abuse.md).
+
 ## Read next
 
 - [Modules overview](./start.md) — the whole context map

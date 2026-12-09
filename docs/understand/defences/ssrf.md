@@ -13,17 +13,11 @@ database".
 **The one thing that has to be true:** a caller's value ends up in the URL an outbound request is
 made to. Everything else is variation.
 
-This backend has two paths where that is true — outbound [webhooks](../../modules/webhooks.md),
-which POST to a URL the subscriber registered, and the one-off download of an OAuth provider's
-avatar at signup (`adapters/remote-image.ts`) — and one guard built for both,
-`infrastructure/adapters/ssrf-guard.ts`. Both reach it through one request function,
-`pinnedHttpsRequest` (`infrastructure/adapters/pinned-https.ts`): the one outbound path for a
-user-supplied URL. Every other outbound `fetch` in `src/` targets a
-hard-coded host. The table below is read against that split: the guarded webhook path on one side,
-"no surface at all" everywhere else.
-
-A deployment that never sends webhooks removes the module, and that one path goes with it — see
-[webhooks](../../modules/webhooks.md#not-wanted-remove-the-module).
+The kernel carries one guard for such a path, `infrastructure/adapters/ssrf-guard.ts`, reached through one
+request function, `pinnedHttpsRequest` (`infrastructure/adapters/pinned-https.ts`): the one outbound path
+for a user-supplied URL. Where no module fetches a URL no route uses it: outbound webhooks (a URL the subscriber
+registered) and an avatar download belong to modules a build may not carry. Every outbound
+`fetch` in `src/` targets a hard-coded host. A fork that adds such a route sends it through the guard.
 
 ## Making the server fetch
 
@@ -64,14 +58,14 @@ transition form that is unwrapped rather than refused: it is judged as the IPv4 
 
 - **No redirect handling.** A 3xx must not be followed without re-running this same check on the
   `Location` header — the simplest correct answer, refuse every redirect outright, is the caller's
-  job. `webhook-delivery.ts` does exactly that (see the "SSRF — via redirect" row above).
+  job. A delivery job does exactly that.
 - **No timeout math.** The caller wraps the whole outbound attempt — this resolution included — in
   one `AbortSignal.timeout`, rather than this module owning a second timer that would need to stay
   in sync with the first.
 
 ## What an SSRF primitive would reach
 
-Listed because a guard is only as reassuring as what it protects — and because the webhook path is
+Listed because a guard is only as reassuring as what it protects — and because a fork's webhook path would be
 constrained, not absent.
 
 | Attack                 | How it works                                                                    | This boilerplate                                                                                                                                                                                                                                                                                           |
@@ -81,7 +75,7 @@ constrained, not absent.
 
 ## If you add another outbound fetch
 
-Outbound webhooks and the OAuth avatar download fetch a URL that comes from outside, and
+A fork's outbound webhooks or avatar download fetch a URL that comes from outside, and
 `infrastructure/adapters/ssrf-guard.ts` is the reference the next one should copy rather than
 re-derive. The non-negotiables, all of which it already implements:
 
@@ -94,11 +88,10 @@ re-derive. The non-negotiables, all of which it already implements:
 
 Reuse the guard rather than writing a fresh check: the IPv6 embedding forms alone — mapped, 6to4,
 Teredo — are a class of bug a hand-rolled range test gets wrong. See
-[The delivery path](../../modules/webhooks.md#the-delivery-path).
+The delivery path.
 
 ## Read next
 
-- [webhooks](../../modules/webhooks.md) — one of the two outbound paths that take an externally supplied URL (the other is the avatar download)
 - [The API surface](api-surface.md) — consuming upstream APIs safely
 - [Data layer](data-layer.md) — what sits behind the network boundary
 - [Authorization](authorization.md#bypassing-the-check-rather-than-passing-it) — the confused-deputy row

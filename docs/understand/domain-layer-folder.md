@@ -71,20 +71,20 @@ A rule that needs a document has not been extracted — it has been moved.
 
 ```ts
 // domain/rules.ts — knows nothing of 422, 404 or i18n
-export const checkOrderLines = (lines) =>
-    lines.length === 0
-        ? { ok: false, reason: 'no-lines' }
-        : lines.some(hasNoProduct)
-          ? { ok: false, reason: 'product-missing' }
+export const checkNoteBody = (body) =>
+    body.length === 0
+        ? { ok: false, reason: 'no-body' }
+        : body.length > MAX_BODY
+          ? { ok: false, reason: 'too-long' }
           : { ok: true };
 ```
 
 ```ts
 // service.ts — owns the translation into an answer
 if (!verdict.ok)
-    return verdict.reason === 'no-lines'
+    return verdict.reason === 'no-body'
         ? generateReject(422, [t('generic.error-unprocessable-content')])
-        : generateReject(404, [t('products.not-found')]);
+        : generateReject(422, [t('notes.error-body-too-long', { maximum: MAX_BODY })]);
 ```
 
 The rule says _what is wrong_. The service says _what that means to an HTTP client_. Status codes
@@ -96,7 +96,7 @@ and copy are delivery concerns; the same verdict serves a queue consumer or a CL
 `setupTestDb`, no `beforeAll` and no mocks** — there is nothing to set up, because the file under
 test cannot reach anything. It proves things like _"a total is never `NaN`, for every possible
 input"_, which is a claim about all inputs that no table of examples can make. A `NaN` total
-reaches a customer as a blank price, so this is worth proving rather than spot-checking.
+reaches a reader as a blank amount, so this is worth proving rather than spot-checking.
 
 **Lint is how the boundary is enforced, not why it exists.** The block in `eslint.config.ts` points
 at `src/modules/*/domain/**` because ESLint matches on paths — a folder is simply the only thing a
@@ -145,7 +145,7 @@ is why the folder carries that name.
 
 | Arriving from                      | Reaction                                               |
 | ---------------------------------- | ------------------------------------------------------ |
-| Java/Spring, .NET, Go, or any DDD  | instant — `orders/domain/` is the expected layout      |
+| Java/Spring, .NET, Go, or any DDD  | instant — `webhooks/domain/` is the expected layout    |
 | Nx / modular monorepos             | familiar — the "domain library" split is the same idea |
 | typical Express or Vue application | often not — this is the page that has to explain it    |
 
@@ -167,19 +167,16 @@ every ternary in the codebase into `domain/`.
 > reader would otherwise reintroduce. A one-line expression with one caller and no trap is
 > inlined, and its comment goes with it.**
 
-The comment is the part worth keeping. `if (order.deletedAt) return …; order.deletedAt = new Date()`
+The comment is the part worth keeping. `if (note.deletedAt) return …; note.deletedAt = new Date()`
 with a line pointing at `hardDeleteSchema`, where the soft-delete semantics are written once for
 every collection, says everything a `nextDeletionState(deletedAt, now)` said — minus an import, a
 barrel line and a hop.
 
 Both halves are live:
 
-| Kept              | Why it clears the floor                                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `sumLineItems`    | Three modules — `cart`, `orders` and `returns` total through it, so a summary cannot disagree with the order it previews |
-| `orderTotal`      | Every place that owes the customer one number reads it, so the order and the payment intent cannot disagree              |
-| `steppedQuantity` | Frontend (the paired repo's cart quantity helpers): one caller, but a real trap — the clamp catches a double click       |
-| `checkOrderLines` | Ordered reasons that map to distinct status codes and analytics labels                                                   |
+| Kept              | Why it clears the floor                                                |
+| ----------------- | ---------------------------------------------------------------------- |
+| `checkOrderLines` | Ordered reasons that map to distinct status codes and analytics labels |
 
 | Removed             | Why it did not                                                                |
 | ------------------- | ----------------------------------------------------------------------------- |
@@ -194,10 +191,8 @@ transition table catches real bugs a status literal scattered across services ca
 `notes/domain/lifecycle.ts` below is the worked example. "Stored" keeps a derived status, such as
 observability's `DependencyStatus`, out of it.
 
-It is a consequence of the floor, not a rule of its own. `webhooks` has a 4-state delivery status and no
-transition table: its moves are atomic claims in `repository.ts`, a database concern. Its `domain/`
-exists for the retry ladder and auto-disable limits (`backoff.ts`, `rules.generated.ts`) and the
-event filter.
+It is a consequence of the floor, not a rule of its own. A module with a multi-state status and no
+transition table moves it by atomic claims in `repository.ts`, a database concern.
 
 No rule that clears the floor means no folder, and never an empty one: creating a folder to match a
 shape is how ceremony starts.

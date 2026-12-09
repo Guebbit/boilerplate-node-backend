@@ -22,9 +22,6 @@ malformed spellings, so a module test repeats one only when it checks more than 
 | a **body field**   | **422** `VALIDATION_ERROR`, `details.field` names the field           | 404 from the service    |
 | a **query filter** | **422** `VALIDATION_ERROR`, `details.field` names the field           | an empty list           |
 
-`tests/integration/malformed-ids.test.ts` owns the test of this table: it sends every position its
-malformed spellings, so a module test repeats one only when it checks more than the status.
-
 ```mermaid
 flowchart TD
     A["id arrives"] --> B{"where?"}
@@ -41,7 +38,7 @@ flowchart TD
   (`src/infrastructure/http/ids.ts`) is the one check, called by every shared controller factory and
   by every hand-written controller with an id in its path, before the database is asked. It takes
   the module's own not-found copy, which is what makes the two answers byte-identical.
-  A well-formed id comes back in its stored, lower-case spelling, so `/users/65DC…` and `/users/65dc…` are
+  A well-formed id comes back in its stored, lower-case spelling, so `/notes/65DC…` and `/notes/65dc…` are
   one record to every check after it.
 - **Field → 422 naming the field.** A body or query value is an argument, and a bad argument is a
   validation error that says which one. `parseBody` walks the request schema for the contract's `Id`
@@ -52,11 +49,8 @@ flowchart TD
   storage-neutral bound (OWASP API4:2023, bound every string input) that fits an ObjectId, a ULID
   and a UUID, so the paired twin and the frontend's response validation keep working. The ObjectId
   rule is this backend's alone and never reaches the contract.
-- **Why not 404 everywhere.** A 404 on `POST /cart/items` reads like a mistyped path, it cannot name the
-  field (one body can carry several ids), and `quantity: -1` is already a 422 naming its field.
-
-`tests/integration/malformed-ids.test.ts` walks every id site `openapi.yaml` declares and holds it
-to the table, so a route added later is covered on its first run.
+- **Why not 404 everywhere.** A 404 on `POST /notes/{id}/publish` for a malformed id reads like a mistyped path, it cannot name the
+  field (one body can carry several ids), and `title: ''` is already a 422 naming its field.
 
 ## The database error interpreter
 
@@ -77,8 +71,8 @@ did not think to write one.
 | anything else                                                                                       | 500    | Genuinely unrecognised.                                                                                                                                                                                  |
 
 Every branch above exists so that something describing the CALLER is not reported as a server
-fault. `POST /products/search` is public and takes an `id` filter, so `{"id": ""}` must not become
-an **unauthenticated** request producing a server error — an availability signal as much as a
+fault. `POST /notes/search` takes an `id` filter, so `{"id": ""}` must not become
+a request producing a server error — an availability signal as much as a
 correctness one.
 
 ### Three rules the branches share
@@ -109,8 +103,6 @@ This branch is the floor under that, across every model at once.
 
 In this function, carrying a comment naming which driver raises it and why its status is what it
 is — not in a controller, and not as a `try`/`catch` at the call site.
-`tests/fuzz/endpoints.fuzz.test.ts` is what surfaces these: a 500 out of it is this class of error
-until something proves otherwise.
 
 ## What an unhandled error tells the client
 
@@ -145,8 +137,8 @@ form field that broke the rule, the item also carries `details.field`.
 
 Every controller ends its chain with a `.catch()` that calls `rejectDatabaseError`, so nothing
 routinely relies on this branch. But a controller added later may forget one, and forgetting is
-silent. `tests/fuzz/endpoints.fuzz.test.ts` walks every spec operation and is what catches the next
-one. A malformed id is not that case: it is answered before the database by `requireId` and
+silent. `tests/fuzz/endpoints.fuzz.test.ts` walks every spec operation and is what catches the
+next one. A malformed id is not that case: it is answered before the database by `requireId` and
 `parseBody`, and a `CastError` reaching this branch means a route skipped them.
 
 ### The 500 branch says nothing

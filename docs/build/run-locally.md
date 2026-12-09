@@ -106,7 +106,7 @@ Ask for a collection and one lands at the repo root:
 npm run contracts:bundle -- bruno
 ```
 
-`contract.generated.bruno.yml` carries one request per operation the contract declares, pre-filled with the ids and values named in `scenarios/subjects.ts`.
+`contract.generated.bruno.yml` carries one request per operation the contract declares, pre-filled with the example values the contract declares.
 Import it into Bruno and start clicking.
 
 It is generated rather than hand-written, which is why it cannot rot, and `.gitignore`d rather
@@ -167,8 +167,8 @@ npm run host -- db:bootstrap
 
 A deployment runs `docker/deploy.sh <client>`, which starts the stack and its one-shot `setup`:
 `db:sync` and then `db:sync-media` (the same scripts as `npm run deploy:setup`, started with
-`node --import tsx` because the image has no npm). They reconcile what a deployment needs to start (indexes, the media bucket, and the one-time bootstrap a module adds) and
-never seed demo data. See [Deploy and rollback](../operate/deploy-and-rollback.md).
+`node --import tsx` because the image has no npm). They reconcile indexes and the media bucket and
+nothing else. See [Deploy and rollback](../operate/deploy-and-rollback.md).
 
 | Local                                                                      | Production                                                        |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -197,7 +197,7 @@ run `npm run host -- dev:worker:heavy` too (port 3011). `host` does not redirect
 
 Only the **hostname** moves. The database name, ports and everything else still come from your
 `.env`, so there is no second env file to keep in sync — see
-[Package Scripts](../reference/package-scripts.md) for the mechanics.
+[Package Scripts](../reference/package-scripts.md#database-seed-scripts) for the mechanics.
 
 The target is the literal `127.0.0.1`, not the name `localhost`, and that is not a style choice.
 On a dual-stack machine `localhost` resolves to both `::1` and `127.0.0.1`, in an order the

@@ -281,6 +281,28 @@ anything.
 The comparison is `timingSafeEqual`, not `===`: a byte-by-byte comparison that returns early leaks
 the token's prefix to anyone willing to measure, and the whole token to anyone patient.
 
+## Reaching its dashboards from a phone
+
+With `NODE_HOST=0.0.0.0` in `.env` the API and the Faro telemetry receiver (which a phone's frontend posts to) publish to every interface. Every dashboard (Grafana, Prometheus, Umami, the Alloy UI, the docs) still binds `127.0.0.1` in `compose.override.yaml`, hard-coded, because several have no login at all and Grafana is an anonymous Admin.
+
+See [Pairing and ports](../build/pairing-and-ports.md).
+
+## How its scrape route is declared {#scrape-security}
+
+`GET /observability/metrics` declares `[{metricsBearer: []}]`: the static scrape credential, not a session. See [OpenAPI Workflow](../build/openapi-workflow.md).
+
+## Its barrel
+
+This module owns no collection and no data a sibling could want, so its barrel is the narrowest surface in the repo: it publishes services nothing has needed to import yet. See [the barrel](../understand/strategic-ddd-barrel.md).
+
+## Server-Sent Events
+
+**In this repo.** `GET /observability/events` streams live process metrics — an initial snapshot, then updates every 5 s and a heartbeat every 15 s. It is an ordinary Express route (`src/modules/observability/services/stream.ts`), so all the usual middleware applies. Event names and payload shapes come from `asyncapi.yaml`.
+
+## Its platform rules
+
+The module's rules are platform rules, a rule with `scope: platform`: the `ObservabilityDisplay` permission set bundles `read:ObservabilitySnapshot`. See [The authorization model](../understand/authorization-model.md).
+
 ## Read next
 
 - [`audit-logs`](./audit-logs.md) — the collection behind the audit route

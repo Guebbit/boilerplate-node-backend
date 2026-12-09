@@ -60,15 +60,14 @@ The rulebook is Domain-Driven Design as Evans (_DDD_, 2003; _DDD Reference_, 201
 4. Core's kernel is `src/domain-primitives/`. There is no second kernel; money stays in it.
 5. Same-looking code in two modules stays where it is unless it is the same knowledge (DRY).
 
-| Not here                                                        | Why                                                                                  |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `checkShipLines` (delivery) and `checkRequestedLines` (returns) | Same shape, different knowledge: each module owns its "what remains". A coincidence. |
+| Not here | Why |
+| -------- | --- |
 
 Three things share the word "kernel", and they are different:
 
 - `src/domain-primitives/` is what modular-monolith guides (Ardalis, Milan Jovanović) call the Shared Kernel.
 - `src/kernel/` is the module glue: the module system and the authn/authz every guard shares.
-- The account and users "shared kernel" is Evans' original two-context sense
+- A shared kernel between two modules is Evans' original two-context sense
   ([Strategic DDD](./strategic-ddd.md)).
 
 The kernel is **Mongo-only**, on purpose: `kernel/access/query.ts` compiles a caller's rules into a
@@ -91,8 +90,7 @@ Two things hold that beyond what a per-file rule can see:
 test`, which is Jest suites only.
 
 Two modules that each need the other are not a dependency pair. Either they are one module, or the
-reverse edge becomes a domain event — see `src/kernel/events.ts`, and the catalogue/cart pair for
-the worked example.
+reverse edge becomes a domain event — see `src/kernel/events.ts`, and the two-way edge a fork can have between two of its own modules.
 
 ## Layer stack, inside one module
 
@@ -186,7 +184,7 @@ Every module gets an `index.ts`, structurally, whether a sibling imports it toda
 convenience barrel (`export *` from services, domain rules, events and emails, plus `export type *`
 from the model) (not the narrower "only what a sibling needs" rule);
 see [Strategic DDD §5](./strategic-ddd.md#_5-published-language-—-the-barrel) for the trade. A
-module with nothing to publish yet still gets one, just an empty one — `antibot` is the case — and
+module with nothing to publish yet still gets one, just an empty one, and
 an empty barrel forbids import as structurally as no barrel would.
 
 ### Removing a domain
@@ -214,11 +212,11 @@ compile is a real dependency another module declared on it, which is exactly wha
 
 Three signals, only one wired end-to-end by default:
 
-- **Traces** ([Tempo](../operate/tempo.md), via [OpenTelemetry](../operate/opentelemetry.md)) — the timeline of one request, every DB and Redis call, every error.
+- **Traces** (Tempo, via [OpenTelemetry](../operate/opentelemetry.md)) — the timeline of one request, every DB and Redis call, every error.
 - **Logs** ([Winston](../operate/winston.md) → stdout) — slim per-request access logs and error logs, each carrying the `trace_id` that links back to a trace.
-- **Metrics** (`/observability/metrics`, opt-in) — [Prometheus](../operate/prometheus.md) exposition for HTTP rates/latency and a few business counters.
+- **Metrics** (opt-in) — Prometheus counters for HTTP rates/latency and a few business counters, served only where a module mounts a scrape route.
 
-When something breaks, the log line gives you a `trace_id`, you paste it in [Grafana](../operate/grafana.md) → Tempo, and you get the full picture.
+When something breaks, the log line gives you a `trace_id`; with core's Tempo and Grafana added (the operate page "Add the app layer from core") you paste it in Grafana → Tempo, and you get the full picture.
 
 Those are the three that leave the process. The application emits four more — audit, analytics, the SSE metrics feed and queue jobs — and [Events & Logging](events-and-logging.md) is the map of all seven and when to use which.
 
@@ -227,19 +225,19 @@ Those are the three that leave the process. The application emits four more — 
 `local/no-persistence-imports` enforces it at the import, because that is where it stops being
 true. A collection has exactly one door, `repository.ts`, which owns the query shapes and the
 mapping from documents to plain data. A second door is why a field rename in `model.ts` turns into
-a hunt through callers, why a lean/hydrated mix-up survives review, and why `orderModel.updateOne`
+a hunt through callers, why a lean/hydrated mix-up survives review, and why a model's `updateOne`
 ends up running from a service with none of the repository's guards around it.
 
 The violations arrive by two routes, and neither one sees the other:
 
-1. **By name.** `import { userRepository } from '@modules/users'` comes through a barrel, so the
+1. **By name.** `import { noteRepository } from '@modules/notes'` comes through a barrel, so the
    path is innocent and only the binding gives it away. The rule reads the IMPORTED name as well
-   as the local one, so `import { userModel as Users }` is the same import wearing a hat.
-2. **By path.** `import type { UserRecord } from '../model'` names nothing suspicious, but the file
+   as the local one, so `import { noteModel as Notes }` is the same import wearing a hat.
+2. **By path.** `import type { NoteRecord } from '../model'` names nothing suspicious, but the file
    it comes from is the schema. Only the specifier catches this one.
 
 `import type` counts. A type-only import erases at runtime, which is the argument for letting it
-through and the reason it is not: the type IS the schema. A layer naming `UserDocument` has the
+through and the reason it is not: the type IS the schema. A layer naming `NoteDocument` has the
 storage layout in its signatures and changes when the collection does. The coupling the rule is
 about is the one that survives erasure.
 

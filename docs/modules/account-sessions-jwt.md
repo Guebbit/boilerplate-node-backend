@@ -220,6 +220,10 @@ of one — no comma — behaves precisely as an unrotated deployment always has.
 
 How to run a rotation: [Rotate keys and credentials](../modules/account.md#signing-keys).
 
+## Why sha256 and not argon2id for tokens
+
+A refresh token is an HS256 JWT whose UUID `jti` carries 122 random bits: high-entropy and one-time. There is no low-entropy secret to stretch, and argon2id would add a real per-request cost to every token check for no gain against an offline attacker who cannot guess those bits anyway. The reasoning is written at `src/infrastructure/security/hash-token.ts` rather than left to be re-derived.
+
 ## Read next
 
 - [account-sessions](./account-sessions.md) — the module's own page

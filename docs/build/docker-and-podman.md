@@ -98,7 +98,7 @@ The long sections moved to sub-pages; each heading below keeps its old link targ
 
 ### The `integrations` profile is where a real consumer would go {#the-integrations-profile-is-where-a-real-consumer-would-go}
 
-Moved: [The `integrations` profile is where a real consumer would go](./docker-and-podman-reference.md#the-integrations-profile-is-where-a-real-consumer-would-go).
+Moved: [The `integrations` profile is where a real consumer would go](../modules/webhooks.md#the-integrations-profile-is-where-a-real-consumer-would-go).
 
 ### The compose provider behind `podman compose` {#the-compose-provider-behind-podman-compose}
 

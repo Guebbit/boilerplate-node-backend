@@ -127,8 +127,8 @@ signal, not a probe on every request, so the very first request after a broker d
 anything has failed against it yet) still takes the queue path. When `enqueueImageDigest`'s
 `dispatchJob` call then finds the broker down, the job is held in the durable fallback queue and the
 heavy worker digests it (`worker-heavy`; see [When the broker is down](./rabbitmq.md#when-the-broker-is-down)).
-Only with no broker configured at all does it run the digest inline — same code, but reached from the shared `enqueueIfImagePending` helper that `users`'/`products`'
-`enqueueIfPending` both call, instead of the middleware. That fallback is **awaited**, not
+Only with no broker configured at all does it run the digest inline — same code, but reached from the shared `enqueueIfImagePending` helper that each module's
+`enqueueIfPending` calls, instead of the middleware. That fallback is **awaited**, not
 fire-and-forget: without it, the response can return
 before the file is on disk, and if the document changes before the inline run's writeback
 resolves, the conditional writeback described below "corrects" it by deleting the file the inline
@@ -145,14 +145,14 @@ themselves instead of needing a lock:
   the RE-ENCODED bytes' own content hash rather than the quarantine key: a second upload is
   different content, lands under a different name, and this cleanup cannot touch it.
 - **Two documents sharing byte-identical images.** The content hash alone is not enough: two
-  different products uploading the exact same picture would land on the same filename, and one
+  different notes uploading the exact same picture would land on the same filename, and one
   document's delete or replace would silently remove the other's still-live file. `contentStem`
   salts the hash with the owning document's id (`<ownerId>-<hash>`, or the quarantine key itself
   before the document exists yet), so identical bytes still get distinct files per owner.
 - **The document being deleted mid-flight.** Same mechanism — no match, no orphaned write, files
   cleaned up.
 
-It also makes `db.products.find({ pendingImageKey: { $exists: true } })` the answer to "which
+It also makes `db.notes.find({ pendingImageKey: { $exists: true } })` the answer to "which
 records are stuck on the placeholder", with the dead-letter queue explaining why.
 
 ## The pending-image placeholder
@@ -171,11 +171,11 @@ a record with no image at all, which has no `imageUrl` and is drawn with the fro
   service hands it to `imageStore.remove`).
 - **A record with no image has no `imageUrl` at all** — on create as much as after a clear. Reads
   omit the field, and the frontend draws its own placeholder.
-- **A provider avatar is re-hosted once, at OAuth signup** (`adapters/remote-image.ts`): downloaded
+- **A remote image is re-hosted once** (`adapters/remote-image.ts`, a module calls it): downloaded
   through the SSRF guard (https only, pinned DNS, no redirect, 5 s, size-capped), digested like an
   upload, and stored locally. The provider's url is never kept, so no render sends a viewer's IP to
-  that host. `rehostRemoteImage` rejects on any failure; the signup (`account/services/oauth.ts`)
-  catches it, logs a warning and creates the account without an image.
+  that host. `rehostRemoteImage` rejects on any failure; its caller
+  catches it, logs a warning and carries on without an image.
 
 ## Configuration
 
@@ -225,12 +225,11 @@ refused with the matching `LIMIT_*` code (400 for a count or a field name, 413 f
 - **`npm run job reap:orphaned-images`** — deletes a promoted image or thumbnail no current document
   references and that is over an hour old. Scheduled nightly. Two things leave orphans: a refused
   upload whose request died before the close hook ran (a refused one is deleted by that hook, see
-  below), and a repeated `npm run demo`/e2e cycle that reseeds an EPHEMERAL Mongo under files on a
+  below), and a repeated e2e cycle that reseeds an EPHEMERAL Mongo under files on a
   persistent `public/images/`. Reference-based rather than age-based — see the script's own
   docblock for why a promoted image cannot be swept the way quarantine is.
 
-Under the `local` driver, the orphan sweep and every account erasure (which deletes the avatar and its
-thumbnail) need the images folder mounted in the container that runs them, the same one `app` writes; without it both walk
+Under the `local` driver, the orphan sweep and any module's erasure of its own images need the images folder mounted in the container that runs them, the same one `app` writes; without it both walk
 an empty folder and report success. Under `s3` there is no such folder: they reach the bucket by `NODE_MEDIA_S3_*`.
 
 ## Who owns an upload
@@ -239,7 +238,7 @@ A refused write must not leave its image behind, and no controller should have t
 The upload middleware installs a close hook: when the response ends 4xx/5xx and no write has
 claimed the upload (`claimUpload`, `@infrastructure/http/uploads`), the hook deletes it. A write
 that succeeds claims it. `writeWithUploadedImage` claims for the update controllers; the three
-controllers that read the upload by hand (create product, create user, replace a note cover)
+controllers that read the upload by hand (replace a note cover)
 claim themselves. The hour of grace in the reaper covers an upload promoted but not yet saved.
 
 ## Operational notes

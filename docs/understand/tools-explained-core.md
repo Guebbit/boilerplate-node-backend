@@ -7,20 +7,20 @@ audience: [developer, architect]
 
 The core stack and the data layer, tool by tool.
 
-| Tool                                                                                  |
-| ------------------------------------------------------------------------------------- |
-| [Node.js + TypeScript](#node-js-typescript)                                           |
-| [Express](#express)                                                                   |
-| [Zod](#zod)                                                                           |
-| [Helmet](#helmet)                                                                     |
-| [JWT (jose) and password hashing (argon2id)](#jwt-jose-and-password-hashing-argon2id) |
-| [express-rate-limit](#express-rate-limit)                                             |
-| [MongoDB](#mongodb)                                                                   |
-| [Mongoose](#mongoose)                                                                 |
-| [Redis](#redis)                                                                       |
-| [RabbitMQ](#rabbitmq)                                                                 |
-| [restic (backups)](#restic-backups)                                                   |
-| [rclone (the append-only second machine)](#rclone-the-append-only-second-machine)     |
+| Tool                                                                                                    |
+| ------------------------------------------------------------------------------------------------------- |
+| [Node.js + TypeScript](#node-js-typescript)                                                             |
+| [Express](#express)                                                                                     |
+| [Zod](#zod)                                                                                             |
+| [Helmet](#helmet)                                                                                       |
+| [JWT (jose) and password hashing (argon2id)](../modules/account.md#the-tools-it-uses-jose-and-argon2id) |
+| [express-rate-limit](#express-rate-limit)                                                               |
+| [MongoDB](#mongodb)                                                                                     |
+| [Mongoose](#mongoose)                                                                                   |
+| [Redis](#redis)                                                                                         |
+| [RabbitMQ](#rabbitmq)                                                                                   |
+| [restic (backups)](#restic-backups)                                                                     |
+| [rclone (the append-only second machine)](#rclone-the-append-only-second-machine)                       |
 
 ## Core stack
 
@@ -70,18 +70,6 @@ The core stack and the data layer, tool by tool.
 
 ---
 
-### JWT (jose) and password hashing (argon2id)
-
-**What it is.** JSON Web Tokens (JWT) are signed, compact tokens that carry claims (user ID, role, expiry) without a server-side session store. argon2id (from `node:crypto`) is a password hashing algorithm designed to be slow and memory-hungry — which makes brute-force attacks expensive.
-
-**Problem it solves.** A signed token lets another service check a login without calling this one, and a short-lived one limits what a leak is worth. It does **not** save a database read here: every request still looks the account and its roles up, so the token's "no lookup" benefit is not one this repo collects. argon2id prevents a leaked password hash from being reversed quickly.
-
-**In this repo.** One of two session modes, picked by `NODE_SESSION_MODE` ([Two ways to stay signed in](sessions.md)). `jwt` (default): a short-lived access token (Bearer header) plus a long-lived refresh token (HttpOnly cookie), the refresh token also stored server-side so it can be revoked. `cookie`: one random session id kept hashed in the database, no JWT at all. argon2id hashes passwords at user creation and verifies them at login.
-
-→ [Security](./security.md)
-
----
-
 ### express-rate-limit
 
 **What it is.** A middleware that counts requests per IP address over a fixed window and returns `429 Too Many Requests` when the limit is exceeded.
@@ -100,9 +88,9 @@ The core stack and the data layer, tool by tool.
 
 **What it is.** MongoDB is a document database. Instead of rows and columns, it stores JSON-like documents (BSON) grouped into collections. Documents in the same collection do not need to share a schema.
 
-**Problem it solves.** Relational databases require you to define a rigid schema upfront and perform joins to reassemble related data. Document databases let you store a product with all its variants, prices, and images in one document — reads are fast because nothing needs joining, and the schema can evolve document by document.
+**Problem it solves.** Relational databases require you to define a rigid schema upfront and perform joins to reassemble related data. Document databases let you store a note with its body, tags, and cover in one document — reads are fast because nothing needs joining, and the schema can evolve document by document.
 
-**In this repo.** The primary datastore. All data (users, products, orders, carts) lives in MongoDB. Accessed only through Mongoose models and repositories, never directly from controllers.
+**In this repo.** The primary datastore. All data (notes, and the outbox and job rows) lives in MongoDB. Accessed only through Mongoose models and repositories, never directly from controllers.
 
 → [MongoDB & Mongoose](./mongodb-mongoose.md)
 
@@ -126,7 +114,7 @@ The core stack and the data layer, tool by tool.
 
 **Problem it solves.** Serving the same expensive GET response (complex aggregation, multiple DB joins) repeatedly is wasteful. Without a cache, every request pays the full database cost. Redis stores computed responses with a TTL so repeated reads are served instantly without touching MongoDB.
 
-**In this repo.** Optional server-side response cache for public GET endpoints (products, locales). A route whose answer depends on who is asking is never cached server-side; entries are tagged by domain and a write invalidates its tags. All worker processes share one keyspace, so no broadcast is needed. A second, non-evicting Redis holds the rate-limit counters. When Redis is unavailable the API continues without caching.
+**In this repo.** Optional server-side response cache for public GET endpoints a module caches. A route whose answer depends on who is asking is never cached server-side; entries are tagged by domain and a write invalidates its tags. All worker processes share one keyspace, so no broadcast is needed. A second, non-evicting Redis holds the rate-limit counters. When Redis is unavailable the API continues without caching.
 
 → [Redis Cache](./redis-cache.md)
 
@@ -136,9 +124,9 @@ The core stack and the data layer, tool by tool.
 
 **What it is.** RabbitMQ is a message broker. Producers publish messages to named queues; consumers receive and process them independently. Messages are persisted to disk, so they survive restarts, and failed messages can be requeued for retry.
 
-**Problem it solves.** Some operations (sending email, generating a PDF) are slow or unreliable. Running them inside the HTTP handler means the client waits for them to finish — and if they fail, the request fails too. A message queue decouples the trigger from the work: the handler publishes a job and responds immediately; a separate consumer does the heavy work at its own pace and retries on failure.
+**Problem it solves.** Some operations (sending email, digesting an image) are slow or unreliable. Running them inside the HTTP handler means the client waits for them to finish — and if they fail, the request fails too. A message queue decouples the trigger from the work: the handler publishes a job and responds immediately; a separate consumer does the heavy work at its own pace and retries on failure.
 
-**In this repo.** Used for email delivery (`worker.email.send`), image digests, webhook delivery and account exports. Services publish through `enqueueEmail()` / `publishToQueue()`; consumers are registered at boot by `src/app/workers.ts` and by each module. Invoice PDFs are rendered synchronously, not queued. When RabbitMQ is not configured the queue calls fall back inline or no-op.
+**In this repo.** Used for email delivery (`worker.email.send`), image digests. Services publish through `enqueueEmail()` / `publishToQueue()`; consumers are registered at boot by `src/app/workers.ts` and by each module. When RabbitMQ is not configured the queue calls fall back inline or no-op.
 
 → [RabbitMQ](./rabbitmq.md)
 

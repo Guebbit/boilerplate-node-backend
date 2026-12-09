@@ -65,7 +65,7 @@ _Nothing reaches `webhooks` and it reaches nothing — no imports either way, no
 
 ## Its AsyncAPI contracts
 
-The module owns two documents. `asyncapi.yaml` is the public event catalogue (`user.*`, `note.*`, and the rest), served by `GET /webhooks/events`; it is what the `webhooks` section of the shared bundle is made from. `asyncapi.internal.yaml` is its own queue: `worker.webhook.deliver`, with `WebhookDeliverJobPayload`, consumed by the module's own worker; it declares no `servers`, the shared `rabbitmqLocal` binds it. See [AsyncAPI workflow](../build/asyncapi-workflow.md).
+The module owns two documents. `asyncapi.yaml` is the public event catalogue (`user.*`, `note.*`, and the rest), served by `GET /webhooks/events`; it is what the `webhooks` section of the shared bundle is made from. `asyncapi.internal.yaml` is its own queue: `worker.webhook.deliver`, with `WebhookDeliverJobPayload`, consumed by the module's own worker; it declares no `servers`, the shared `rabbitmqLocal` binds it. See [AsyncAPI workflow](../build/asyncapi-workflow.md). The `webhooks` section is the one section of the shared bundle that is not complete on its own: its file keeps the server, the `Id` and the `WebhookHeaders`, and every module that emits an event adds its own `asyncapi.webhooks.yaml` (here `users` and `notes`). `services/catalog.ts` reads the catalogue at boot and refuses a channel with no declared permission, so removing `users` removes its events from the contract with no hand edit ([who may subscribe to what](#who-may-subscribe-to-what)).
 
 ## Who can do what
 
@@ -326,6 +326,44 @@ a name the contract does not declare, or a payload that fails its schema, fails 
 throwing consumer would, so the row is retried and then parked `dead`. An unknown field is dropped,
 not refused. No broker is involved: nothing here crosses a process boundary that was not already
 crossed by `webhooks`' own queue.
+
+## When the broker is down
+
+A webhook delivery already is a durable row, so it does not write a `jobs` row. While the broker is down the worker runs the module's `fallbackSweep` (`sendDueWebhookDeliveries`) and sends what is due, and the cron sweep leaves those rows alone so nothing is sent twice. The worker also serves `GET /observability/metrics`, because `webhook_delivery_attempts_total` and `queue_jobs_dead_lettered_total` move only in the worker. See [RabbitMQ](../understand/rabbitmq.md#when-the-broker-is-down).
+
+## The `integrations` profile is where a real consumer would go
+
+`webhook-tester` answers _"did we send it, and what did it look like?"_ — the everyday need, and
+the reason it is the default sink.
+
+It does not answer _"can a real consumer actually use this?"_. No sink we point at ourselves can:
+that claim needs a tool the audience already uses — n8n, Zapier, Make — verifying a Standard
+Webhooks signature in its own environment and calling back in with an API key.
+
+**Nothing is planned for that, deliberately.** It is recorded here because the profile is the
+seam it would attach to: another service on this same group, SQLite-backed, a seeded workflow
+mounted read-only, and **nothing under `src/`** — the application must not be able to tell whether
+it is running. Anyone reaching for it should know the licence question comes first: n8n is
+fair-code under the Sustainable Use License, where the line is internal use versus reselling, not
+commercial versus non-commercial.
+
+The containers: [Docker & Podman reference](../build/docker-and-podman-reference.md).
+
+## Its writes answer the subscription
+
+A subscription write answers the subscription itself, and `GET /webhooks/subscriptions/{id}` is the item read that backs it. A subscription's secret is a line of the subscription with no life of its own, so it is written through its parent and the parent is what the write answers. See [Write methods: POST](../understand/write-methods-post.md).
+
+## SSRF: the outbound path it owns
+
+This module is one of the two paths where a URL that comes from outside is fetched: outbound webhooks POST to a URL the subscriber registered. They reach the kernel's guard, `infrastructure/adapters/ssrf-guard.ts`, through one request function, `pinnedHttpsRequest` (`infrastructure/adapters/pinned-https.ts`), the one outbound path for a user-supplied URL. The guard does no redirect handling: a 3xx must not be followed without re-running the same check on the `Location` header, and the simplest correct answer, refusing every redirect outright, is the caller's job. `webhook-delivery.ts` does exactly that. A deployment that never sends webhooks removes the module, and that one path goes with it. See [SSRF](../understand/defences/ssrf.md).
+
+## Its `domain/` folder
+
+The delivery has a four-state status and no transition table: its moves are atomic claims in `repository.ts`, a database concern. The `domain/` folder exists for the retry ladder and the auto-disable limits (`backoff.ts`, `rules.generated.ts`) and the event filter. See [The domain folder](../understand/domain-layer-folder.md).
+
+## Its public events
+
+`webhooks` is labelled `core`: delivery, retries and signing are generic, and each module declares its own public events on its manifest (`publicEvents`, resolved by `kernel/registry.ts`'s `resolvePublicEvents`), so `webhooks` subscribes to whatever is registered instead of importing another module's event constants directly. See [Subdomains](../understand/strategic-ddd-subdomains.md#4a-core-and-shop).
 
 ## Read next
 

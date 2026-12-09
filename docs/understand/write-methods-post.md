@@ -22,7 +22,7 @@ flowchart TD
 ### Create → 201
 
 - The body answered is the created resource itself ([Success Responses](../reference/responses.md)) — a note write answers
-  the note itself, a webhook subscription write answers the subscription.
+  the note itself.
 - `Location` names the new resource's URI (RFC 9110 §9.3.3) — `Location: /notes/{id}`. The
   contract declares it `required` on every 201, and the shared response check
   (`tests/support/response-contract.ts`) fails a 201 without it.
@@ -75,8 +75,7 @@ side in [`tactical-ddd.md`](tactical-ddd.md#action-endpoints-execute-update-does
 
 ### A line is written through its parent
 
-A **line** is a part of a parent with no life of its own: an OAuth link, a webhook subscription's
-secret. It is written through the
+A **line** is a part of a parent with no life of its own. It is written through the
 parent. It has no read of its own: where a line has a URL, that URL only adds, changes or removes
 the line.
 
@@ -99,8 +98,7 @@ Why: a 201 says a resource was created at a URL, and a line has no read of its o
 line, with the reason here; §9.3.4 makes a PUT that creates a MUST-201). The parent is what the
 client re-renders, so the parent is the answer (§15.3.1: a 200 carries "the result of the
 action"). Medusa v2 (`POST`/`DELETE /store/carts/{id}/line-items[/{line_id}]`), BigCommerce
-(`POST /carts/{id}/items`), Shopify's `cartLinesAdd`/`Update`/`Remove`, commercetools' cart update
-actions and Auth0's identity unlink all answer the parent.
+(`POST /carts/{id}/items`) and Shopify's `cartLinesAdd`/`Update`/`Remove` all answer the parent.
 
 ### Repeating an action (409)
 
@@ -109,11 +107,7 @@ An action whose target state is already reached is **refused**, not answered wit
 (RFC 9110 §15.5.10: a conflict with the current state; Google's AIP-216 "state transition not
 allowed", with 409 where Google says 400).
 
-- `POST /users/{id}/activate` on an active account: `USER_ALREADY_ACTIVE`; `deactivate` on a
-  deactivated one: `USER_ALREADY_INACTIVE`.
-- `POST /users/{id}/revoke-role` on an account with no staff role: `USER_ROLE_NOT_ASSIGNED`;
-  `POST …/assign-role` naming the role it holds already: `USER_ROLE_ALREADY_ASSIGNED`. Both write and
-  audit nothing.
+- `POST /notes/{id}/publish` on a published note: `NOTE_ALREADY_PUBLISHED`.
 - A retried `DELETE` is never this refusal: what it answers with nothing left to remove is
   [DELETE — remove](./write-methods.md#delete-—-remove). The line rule's repeat 200 is for adds only: removing a line
   not held is a 404.
@@ -124,10 +118,9 @@ allowed", with 409 where Google says 400).
 
 #### An action whose target state is already reached
 
-`POST …/enable` on an enabled subscription, `POST …/disable` on a disabled one: **409**, with
-`<RESOURCE>_ALREADY_<STATE>` (`WEBHOOK_SUBSCRIPTION_ALREADY_ENABLED`) and a plain message. Not
-200, because an action may carry an effect a repeat must not re-run (enabling resets the failure
-streak). Not 400, which Google's [AIP-216](https://google.aip.dev/216) uses: the lifecycle rule is
+`POST …/publish` on a published note, `POST …/archive` on an archived one: **409**, with
+the resource's own code (`NOTE_NOT_PUBLISHABLE`, `NOTE_NOT_ARCHIVABLE`) and a plain message. Not
+200, because an action may carry an effect a repeat must not re-run (publishing stamps `publishedAt`). Not 400, which Google's [AIP-216](https://google.aip.dev/216) uses: the lifecycle rule is
 "a refusal that depends on the current state is 409 + code" (RFC 9110 §15.5.10). A `DELETE` is
 not this refusal: see [DELETE — remove](./write-methods.md#delete-—-remove).
 
@@ -136,8 +129,7 @@ not this refusal: see [DELETE — remove](./write-methods.md#delete-—-remove).
 A resource that can be changed by id can be read by id. Without `GET /x/{id}` a detail or edit page
 has to find its record in a list: past the page size it never finds it, and it cannot tell "gone"
 from "not loaded". The read is scoped like the list's rows (a row the caller may not see is a 404,
-never a 403 that confirms it exists), and answers the same shape the list rows carry. Webhook
-subscriptions are the example: `GET /webhooks/subscriptions/{id}`.
+never a 403 that confirms it exists), and answers the same shape the list rows carry. `GET /notes/{id}` is the example.
 
 The item reads, and what each is scoped by:
 
