@@ -365,15 +365,15 @@ The delivery has a four-state status and no transition table: its moves are atom
 
 `webhooks` is labelled `core`: delivery, retries and signing are generic, and each module declares its own public events on its manifest (`publicEvents`, resolved by `kernel/registry.ts`'s `resolvePublicEvents`), so `webhooks` subscribes to whatever is registered instead of importing another module's event constants directly. See [Subdomains](../understand/strategic-ddd-subdomains.md#4a-core-and-shop).
 
-## Its retry sweep
+## `sweep:webhook-retries`, its scheduled job
 
-`sweep:webhook-retries` (`src/modules/webhooks/jobs.ts`) is the worked example of a module's scheduled job ([Module lifecycle](../build/module-lifecycle.md)).
+`sweep:webhook-retries` (`src/modules/webhooks/jobs.ts`) re-sends deliveries that are due a retry, and is the worked example of a module's scheduled job ([Module lifecycle](../build/module-lifecycle.md)).
 
 ## Its idempotency
 
 `POST /webhooks/subscriptions` answers the signing secret once, so it takes no `Idempotency-Key`: the ledger would store and replay the secret. See [Idempotency: named exceptions](../understand/idempotency.md#named-exceptions).
 
-## What the dependency page names of it
+## It reacts to events instead of being imported
 
 `webhooks` is the worked example of a subscriber that reacts to the domain event bus (`kernel/events.ts`) instead of being imported ([Dependency graph](../build/dependency-graph.md)). Its AsyncAPI server `subscriberEndpoint` is a variable server, listed in [AsyncAPI workflow](../build/asyncapi-workflow.md).
 
@@ -381,7 +381,7 @@ The delivery has a four-state status and no transition table: its moves are atom
 
 `GET /webhooks/subscriptions` and `/{id}` carry a failure streak and auto-disable state that deliveries write (`timestamps: false`). Cache `private, no-cache`, FE staleTime 0: passes, because the FE re-checks, so health is never kept.
 
-## What the broker page cites of it
+## Its delivery path through the broker
 
 The webhook path through the broker is covered by the live e2e and `tests/integration/delivery.test.ts`, which is why the broker suite leaves it out ([Broker testing](../build/broker-testing.md)).
 

@@ -155,9 +155,9 @@ Nothing to write. `npm run regenerate` (step 4) lists every folder that has a `m
 // src/modules.generated.ts — generated, gitignored
 import notes from './modules/notes/module';
 
-export const enabledModules: AppModule[] = [adminKey /* … */, notes];
+export const enabledModules: AppModule[] = [access, account, auditLogs /* … */, notes];
 
-export type ModuleName = 'admin-key' /* … */ | 'notes';
+export type ModuleName = 'access' | 'account' | 'audit-logs' /* … */ | 'notes';
 ```
 
 A table keyed on `ModuleName` (`scenarios/module-fixtures.ts`) refuses a name no module carries. The list is alphabetical, and its order

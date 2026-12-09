@@ -303,13 +303,9 @@ This module owns no collection and no data a sibling could want, so its barrel i
 
 The module's rules are platform rules, a rule with `scope: platform`: the `ObservabilityDisplay` permission set bundles `read:ObservabilitySnapshot`. See [The authorization model](../understand/authorization-model.md).
 
-## What the build pages name of it
+## Its AsyncAPI server and its mutation cost
 
-It serves the `sseLocal` AsyncAPI server (the SSE stream, public bundle). It is also the cheapest module a mutation sweep measured: 49m35s for 421 mutants on 2026-10-22 ([Mutation testing sweeps](../build/mutation-testing-sweeps.md)).
-
-## What the mutation pages cite of it
-
-40% of its mutants were `NoCoverage`, which is why the ratchet's `break` threshold is `null`; its cheapest-module run is the one real number for the mutate scope ([Mutation testing ratchet](../build/mutation-testing-ratchet.md), [Running mutation tests](../build/mutation-testing-running.md)).
+It serves the `sseLocal` AsyncAPI server (the SSE stream, public bundle). It is the cheapest module a mutation sweep measured: 49m35s for 421 mutants on 2026-10-22, which is the one real number for the mutate scope. 40% of its mutants were `NoCoverage`, which is why the ratchet's `break` threshold is `null` ([Mutation testing sweeps](../build/mutation-testing-sweeps.md), [Mutation testing ratchet](../build/mutation-testing-ratchet.md), [Running mutation tests](../build/mutation-testing-running.md)).
 
 ## Its rows in the shared pages
 
