@@ -269,6 +269,24 @@ const renderLeversRegistry = (repoRoot: string): string => {
     ].join('\n');
 };
 
+/** Every file this module writes: the one list the writer and the stray-file cleanup both read. */
+export const SCENARIO_REGISTRY_FILES = [
+    FIXTURE_REGISTRY,
+    SCENARIO_REGISTRY,
+    DOUBLES_REGISTRY,
+    DEVELOPMENT_DOUBLES_REGISTRY,
+    LEVERS_REGISTRY
+] as const;
+
+/** What each registry file should hold for a tree, keyed by the file it is written to. */
+const RENDERERS: Record<(typeof SCENARIO_REGISTRY_FILES)[number], (repoRoot: string) => string> = {
+    [FIXTURE_REGISTRY]: renderFixtureRegistry,
+    [SCENARIO_REGISTRY]: renderScenarioRegistry,
+    [DOUBLES_REGISTRY]: renderDoublesRegistry,
+    [DEVELOPMENT_DOUBLES_REGISTRY]: renderDevelopmentDoublesRegistry,
+    [LEVERS_REGISTRY]: renderLeversRegistry
+};
+
 /**
  * What the registries should hold for the tree at `repoRoot`, formatted the way `prettier:check`
  * wants it.
@@ -283,16 +301,10 @@ export const renderScenarioRegistries = (
     // Inside a `then`, so a refused file rejects the promise instead of throwing past the caller.
     Promise.resolve().then(() =>
         Promise.all(
-            [
-                { file: FIXTURE_REGISTRY, content: renderFixtureRegistry(repoRoot) },
-                { file: SCENARIO_REGISTRY, content: renderScenarioRegistry(repoRoot) },
-                { file: DOUBLES_REGISTRY, content: renderDoublesRegistry(repoRoot) },
-                {
-                    file: DEVELOPMENT_DOUBLES_REGISTRY,
-                    content: renderDevelopmentDoublesRegistry(repoRoot)
-                },
-                { file: LEVERS_REGISTRY, content: renderLeversRegistry(repoRoot) }
-            ].map(({ file, content }) =>
+            SCENARIO_REGISTRY_FILES.map((file) => ({
+                file,
+                content: RENDERERS[file](repoRoot)
+            })).map(({ file, content }) =>
                 format(repoRoot, path.join(repoRoot, file), content).then((formatted) => ({
                     file,
                     content: formatted

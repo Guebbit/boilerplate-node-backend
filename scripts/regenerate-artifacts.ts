@@ -25,6 +25,7 @@ import { existsSync } from 'node:fs';
 import { resolveFrontendPath, DEFAULT_FRONTEND_PATH } from './pairing/paired-frontend-path';
 import { REPO_ROOT } from './modules-on-disk';
 import { hasFlag } from './cli';
+import { pruneStrayGenerated } from './prune-stray-generated';
 
 /** `--no-sync` regenerates without touching the paired repo. */
 const skipSync = hasFlag('no-sync');
@@ -222,6 +223,13 @@ const steps = checkOnly
 if (skipCheck) {
     console.info('[regenerate] --check skipped (pre-commit already regenerated)');
     process.exit(0);
+}
+
+// A branch switch leaves gitignored generated files this tier no longer writes; drop them first, since
+// they break the steps below.
+if (!checkOnly) {
+    for (const file of pruneStrayGenerated(REPO_ROOT))
+        console.info(`[regenerate] removed stray ${file}`);
 }
 
 // Run every step in order, announcing each with the reason it exists.
