@@ -299,6 +299,8 @@ The edit counter is a **version number**, the pattern called _optimistic locking
 
 ### What the server does with `If-Match`
 
+A stale tag is refused with 412 and nothing is written; with no `If-Match` the write runs unconditionally: [What the server does with `If-Match`](./write-methods-conditional.md#what-the-server-does-with-if-match).
+
 ### For a client
 
 1. Keep the `ETag` of the record the form loaded.

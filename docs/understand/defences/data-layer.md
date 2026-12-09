@@ -60,6 +60,8 @@ filter that matches nothing. Failing closed is a property of the shape, not of t
 
 ## Secrets stored with the data
 
+No credential or secret is stored in the database here: the one secret, the admin key, is configuration read at boot ([Admin key](../../modules/admin-key.md)). A tier with sign-in adds its own rows to this section.
+
 ## Read next
 
 - [Injection](injection.md#into-a-database-query) — what reaches the query planner

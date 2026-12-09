@@ -149,7 +149,7 @@ Measured 2026-10-07, heap after each file of Stryker's initial run (`--dryRunOnl
 | a widely shared model (205)       | 8 GB     | out of memory            | out of memory by file 27, +420 MB a file | finished, levels off near 4.4 GB |
 
 The first row hid the first cause: few of `tasks`'s test files run its model during a test, so few
-records were made. a widely shared model is exercised by nearly every test file, so nearly every file
+records were made. A widely shared model is exercised by nearly every test file, so nearly every file
 stayed. A plain `jest --runInBand` shows neither: there is no Stryker namespace, and with
 `--logHeapUsage` plus `--expose-gc` jest collects after each file itself.
 

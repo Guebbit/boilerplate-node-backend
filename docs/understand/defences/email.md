@@ -41,9 +41,11 @@ else, this row is the note that says what the replacement has to do.
 ## How much mail
 
 An unbounded send endpoint is two attacks at once: a bomb aimed at one victim's inbox, and a way
-to burn your domain's sending reputation using your own credits.
+to burn your domain's sending reputation using your own credits. This tier has no send endpoint of its own; a tier that adds one lists its cooldown and per-mailbox budget in its own pages.
 
 ## The address itself
+
+Whether the address a person typed is theirs is a question only a tier with sign-in has. This tier has no sign-in, so it has no row here; a tier that adds one lists its rows in its account page.
 
 ## Boot-time refusal
 
