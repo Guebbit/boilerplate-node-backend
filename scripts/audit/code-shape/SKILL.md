@@ -66,6 +66,9 @@ statuses. A House ruling overrides a carried verdict: the row is listed as `verd
 
 ### 1 — run the counters
 
+Precondition: `src/modules.generated.ts` exists. Without it knip reports every module as unused:
+if it is missing, stop and ask for `npm run regenerate` (an audit never runs it).
+
 The tools count; you judge. Never count call sites or importers yourself — a text search misses
 an import alias, a re-export, an `obj.fn` read and a destructured name, and a wrong count produces a wrong verdict.
 

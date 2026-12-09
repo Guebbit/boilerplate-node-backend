@@ -6,6 +6,7 @@
  * Checks:      a cited file or directory exists on this tier; a path under a YAML `frontend:` key,
  *              or spelled `<frontend directory>/…`, exists in the paired frontend (and is skipped
  *              when there is none).
+ * Expands:     a `{a,b}` set, so each spelling is checked.
  * Does not:    check a `docs/…#anchor` (`code-citations.ts` already reads `scripts/`), a bare file
  *              name (a tool output or an example names no place), or a glob.
  * Skips:       a fenced block in markdown, and a `src/modules/<m>/…` path when this tier has no
@@ -70,6 +71,21 @@ const spansOf = (line: string, markdown: boolean): string[] =>
     markdown
         ? [...line.matchAll(/`([^`]+)`/g)].map(([, span]) => span)
         : line.split(/[\s(),;:'"[\]]+/);
+
+/**
+ * A span with its first `{a,b}` set expanded, recursively: `shared/{a,b}.yaml` names two files.
+ * A span with no comma set comes back as it is.
+ */
+const expandBraces = (span: string): string[] => {
+    const set = /\{([^{},]*(?:,[^{},]*)+)\}/.exec(span);
+    if (!set) return [span];
+
+    return set[1]
+        .split(',')
+        .flatMap((option) =>
+            expandBraces(span.slice(0, set.index) + option + span.slice(set.index + set[0].length))
+        );
+};
 
 /**
  * The repo path one span claims, or `undefined` when it claims none: a URL, a route, a flag, a
@@ -145,7 +161,7 @@ const deadInFile = (file: AuditFile, context: AuditContext): AuditCitations => {
         }
         const inFrontend = frontendIndent >= 0 && indent > frontendIndent;
 
-        for (const span of spansOf(line, markdown)) {
+        for (const span of spansOf(line, markdown).flatMap((one) => expandBraces(one))) {
             const claimed = claimedPath(span, context);
             if (!claimed) continue;
 
