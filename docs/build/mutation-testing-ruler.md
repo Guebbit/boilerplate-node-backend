@@ -33,7 +33,7 @@ and `bson`'s 17 MiB buffer makes each leftover file expensive. The cause and the
 
 ### What is still excluded, and why
 
-`stryker.json` restricts the Jest config Stryker drives to exclude `tests/contract/`, `tests/fuzz/` and both of those trees' per-module homes:
+`stryker.json` restricts the Jest config Stryker drives to exclude `tests/contract/`, `tests/fuzz/`, both of those trees' per-module homes, and the journey specs:
 
 ```json
 "jest": {
@@ -43,6 +43,7 @@ and `bson`'s 17 MiB buffer makes each leftover file expensive. The cause and the
             "<rootDir>/tests/contract/",
             "<rootDir>/tests/fuzz/",
             "<rootDir>/src/modules/[^/]+/tests/contract/",
+            "<rootDir>/tests/integration/journeys/",
             "<rootDir>/tests/cross-cutting/contract-bundles.test.ts",
             "<rootDir>/tests/replicas/",
             "<rootDir>/tests/broker/",

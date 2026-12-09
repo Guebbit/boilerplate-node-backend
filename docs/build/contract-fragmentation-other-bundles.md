@@ -65,7 +65,7 @@ and the headers schema every event shares; each event is declared by the module 
 fail the bundle.
 
 Each channel also carries `x-read-rule`: `public`, or the declared tenant rule (no conditions) a subscriber
-must hold to receive that event. a module that serves the catalogue reads it at boot and refuses a channel
+must hold to receive that event. A module that serves the catalogue reads it at boot and refuses a channel
 without a usable one; the bundler passes it through untouched into `asyncapi.public.yaml`
 (who may subscribe to what).
 
@@ -152,6 +152,18 @@ added or deleted changes nothing but its own folder.
 
 The lesson worth keeping: **a shared artefact is only worth its machinery when both sides really
 write.**
+
+### The demo dataset — not a bundle
+
+Each module's seed records live in `scenarios/<name>.ts`, collected by `npm run regenerate` and imported by
+nothing under `src/` — no fragment, no text concatenation. What the API actually answers for a
+seeded row is not published to a file: a test seeds it against a real database
+(`tests/integration/scenarios/furnished.test.ts`). The one thing consumers can read is
+`scenarios/subjects.ts`: the named ids and credentials a consumer that cannot import module code
+(a generated client collection) needs to point at a specific seeded row.
+
+Fragmenting a document is right when both repos consume the same document. When what they actually
+need is the same ANSWER, publish the answer. See `docs/understand/mongodb-mongoose.md`.
 
 ### The client collections — generated, because a restatement is a copy {#the-client-collections-generated}
 

@@ -134,7 +134,7 @@ no-cache` and `Vary: Authorization`, and no Redis entry from this middleware. It
 - A response that already carries a `Set-Cookie` (the dead-session clear `getAuth` writes when a cookie is the credential) is answered `private, no-cache` and skips Redis too: RFC 9111 §7.3 lets a shared cache store
   and replay a cookie, which would log everyone out. Only a cookie set before `setCache` is seen.
 
-**The `Vary` headers:** `Authorization`, because `getAuth` derives `authContext` from it, — without this, a shared cache could serve one anonymous response
+**The `Vary` headers:** `Authorization`, because `getAuth` derives `authContext` from it — without this, a shared cache could serve one anonymous response
 back to an admin. `Accept-Language`, because
 `attachLocale` already sets it and a route reaching this by another path should still declare it
 — except on a [language-neutral route](#language-neutral-routes), whose success has no words in it.

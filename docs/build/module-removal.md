@@ -144,7 +144,7 @@ Deleting a module leaves residue in the shared files. Take it out yourself, then
   `scenarios/values/<name>.ts` (its example values for the generated client collections) and
   `scenarios/support/doubles/<name>/`. Nothing is edited to unlist them — the registries that
   collected them are generated from the files on disk, see
-  the scenario registries.
+  [the scenario registries](demo-profile.md#the-scenario-registries-are-generated).
 
 Writing a test that survives this is one rule: **a test that needs a module to say something says so
 in its imports, and a core test never borrows one as sample data.** A test about a core
@@ -153,12 +153,14 @@ through `isDeployed(<module>)` from `@tests/paths`, and a canary floor is `≥ 1
 (see below).
 
 A rule that holds for every module but is easiest to prove on another module's sample has two homes, so
-deleting the sample never takes the rule with it: the generic file proves it on a core entity (`notes`), and the other module's rows live in a sibling file or in
-that module's own `tests/`.
+deleting the sample never takes the rule with it: the generic file proves it on a core entity such as `notes`, and the other module's rows live in a sibling file or in
+that module's own `tests/`. Examples: `conditional-writes-core.test.ts` and
+`etag-on-every-answer-core.test.ts` (their shared doors and census are
+`tests/support/etag-answers.ts`).
 
 The app-wide sweeps (fuzz, negative, request-contract, method-not-allowed, malformed-ids) need rows
-for `{id}` to name, and a module owns the row it seeds: it ships a
-`specWorld`, found from disk. A removed
+for `{id}` to name, and a module owns the row it seeds: it ships `tests/spec-world.ts` exporting a
+`specWorld` (`SpecWorldContribution`, in `tests/support/spec-world.ts`), found from disk. A removed
 module takes its seeder with it, and the sweeps run on what is left.
 
 ---
@@ -247,7 +249,7 @@ ones a sweep cannot express:
   therefore reads as domain-free. There is no name to grep for. The fix is per-canary — assert the
   sweep is consistent with the disk (`found.length === onDisk.length`) with a floor of `≥ 1`.
 - **A mechanism test using a domain as sample data.** A test that renders every mail template
-  imports each module's mail builder. Every such import is through a legitimate public
+  imports each module's mail builder; `mailer-templates.test.ts` holds that one. Every such import is through a legitimate public
   surface, so no import rule can distinguish it from a correct one. What makes it fragile is
   the _reason_ for the import, and that is a judgement call.
 - **A named export from a generated file.** The client-collection generator reads

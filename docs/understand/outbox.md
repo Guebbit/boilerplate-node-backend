@@ -136,7 +136,7 @@ A handler on the bus receives `(payload, meta)`. Rules:
 - **Be idempotent on `meta.eventId` where a duplicate does harm** (a counter, a charge, a fan-out);
   a mail may repeat, see [rabbitmq.md](rabbitmq.md). A unique index plus
   "duplicate key means already done" is the pattern.
-    - **Attempt every target, then fail.** `fanOut` uses `Promise.allSettled` so one bad subscription
+    - **Attempt every target, then fail.** a fan-out handler uses `Promise.allSettled` so one bad target
       does not starve the rest, then throws so the relay retries; already-created rows are skipped.
 
 ## Mail from an event

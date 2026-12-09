@@ -160,7 +160,7 @@ export const enabledModules: AppModule[] = [adminKey /* … */, notes];
 export type ModuleName = 'admin-key' /* … */ | 'notes';
 ```
 
-A table keyed on `ModuleName` refuses a name no module carries. The list is alphabetical, and its order
+A table keyed on `ModuleName` (`scenarios/module-fixtures.ts`) refuses a name no module carries. The list is alphabetical, and its order
 decides route-mounting sequence: irrelevant for distinct base paths, but two modules mounting on one base path
 (a literal path in one, a parameter in the other) must not rely on it, which their contract tests check.
 
@@ -175,6 +175,9 @@ build. A line in `MODULE_ORDER` is optional —
 it only chooses where the paths sit; without one the module is appended alphabetically. The same
 goes for `MODULE_ASYNC_ORDER` if you wrote a top-level `asyncapi.yaml` (not `asyncapi.internal.yaml`
 — see below). An `analytics.ts` needs no entry anywhere — the name is swept off disk. A
+`scenarios/<name>.ts`, if the domain has demo data, is found by `npm run regenerate`, which
+writes `scenarios/module-fixtures.generated.ts` — the rows themselves are produced by seeding the
+demo data and writing through the repositories at boot, not assembled from a committed list.
 
 Whether the channels reach a browser is a naming choice, not a registry entry: `asyncapi.yaml` IS
 the module's public event catalogue — an SSE stream, a websocket — and lands in `asyncapi.public.yaml`,

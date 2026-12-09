@@ -83,13 +83,18 @@ Plus slowest suites, slowest tests, and every failure named by the module that o
 
 ## Where test data comes from
 
-Several things can hand you an entity, and it is reasonable to wonder whether that is too many. It is not: each answers a question the others cannot. A demo profile restores its rows from the same fixtures, so there is no second copy to drift.
+Several things can hand you an entity, and it is reasonable to wonder whether that is too many. It is not: each answers a question the others cannot. The demo data itself has ONE home — this repo's module seeds — and the paired frontend consumes it by running this very backend (the [demo profile](./demo-profile.md)), so there is no second copy left to drift.
 
-| Source                           | Repo | What it is for                                                                                                                                                                                                                                                      |
-| -------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/support/contract-data.ts` | BE   | **Payloads derived from the zod schemas**, valid and — uniquely — invalid, each violating exactly one declared constraint. The only source that can produce something the API is supposed to _reject_, which is what makes it a contract test rather than a factory |
+| Source                            | Repo | What it is for                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scenarios/<name>.ts`             | BE   | **The records themselves** — the demo records, the named accounts and whatever else a module seeds. One per module, outside `src/` entirely; tabled by `scenarios/module-fixtures.ts`'s `moduleFixtures` and walked by `scenario:apply`                                                                                                                             |
+| `src/modules/<name>/factories.ts` | BE   | **Arbitrary throwaway entities** — "give me _a_ note, I do not care which, and let me override one field". The opposite need to a fixed demo dataset. `make*` builds a payload; `src/modules/<name>/tests/factories.ts` beside it adds `create*`, which persists so the model's hooks run. The same builder the demo records use, which is why the two cannot drift |
+| `tests/support/contract-data.ts`  | BE   | **Payloads derived from the zod schemas**, valid and — uniquely — invalid, each violating exactly one declared constraint. The only source that can produce something the API is supposed to _reject_, which is what makes it a contract test rather than a factory                                                                                                 |
 
-Reading it as a shape: the two generators exist because "some data" and "deliberately illegal data" are different questions.
+Reading it as a shape: the demo records, seeded against a real database by
+`tests/integration/scenarios/furnished.test.ts` rather than published as a file — and the two
+generators that exist because "some data" and "deliberately illegal data" are different questions
+from "the demo data".
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 45, 'rankSpacing': 55}}}%%
@@ -97,6 +102,7 @@ flowchart TB
     subgraph one["The demo records, checked not published"]
         direction TB
         Seed["scenarios/*.ts<br/>the records, per module"]
+        Seed --> Furnished["furnished.test.ts<br/>real seeders, real database"]
     end
 
     subgraph two["Two generators, two questions"]
@@ -115,9 +121,10 @@ flowchart TB
 
 ### The three questions, and why none absorbs another
 
-- **"Give me _a_ note, I do not care which."** → the module's `factories.ts`. The opposite need: fresh, isolated, overridable per test, 25 test files would interfere with each other if they shared rows. One builder keeps two tests from disagreeing about what a note is.
+- **"Give me _the_ demo data."** → `scenarios/<name>.ts`, seeded by `scenario:apply` and by `furnished.test.ts`. Not in `SHARED_FILES`, so the paired frontend keeps no copy and reads this repo's API instead. Fixed, and the one a human sees on screen. Where a module signs callers in, the frontend's login helper types that module's seeded credentials into a real form served by this repo's demo profile, so they cannot be randomised or generated.
+- **"Give me _a_ note, I do not care which."** → the module's `factories.ts`. The opposite need: fresh, isolated, overridable per test, and never the demo data — 25 test files would interfere with each other if they shared rows. It is the same builder the demo records go through, so "a note" and "the demo note" cannot disagree about what a note is.
 - **"Give me one the API must _reject_."** → `contract-data.ts`. Derived from the zod schemas so each payload violates exactly one declared constraint. Nothing else here can produce something deliberately illegal, which is the difference between a contract test and a factory.
-  Merging any two would mean one of those questions stops being asked.
+  Merging any two would mean one of those questions stops being asked. The one merge worth doing — the demo dataset, once written out by hand on both sides — is the one already done: it has a single home here.
 
 ## What each layer can and cannot catch
 
@@ -134,10 +141,16 @@ flowchart TB
 | A test that asserts nothing                                           | [Mutation Testing](./mutation-testing.md)                   |
 | A test that asserts what the code does, not what the spec says        | [AI Auditing](./ai-auditing.md)                             |
 | A documented rule with no test at all                                 | [AI Auditing](./ai-auditing.md)                             |
+| A change here that breaks the real frontend                           | the frontend's e2e suites — see below                       |
 
 ## Being the target of the frontend's e2e suites
 
-The paired `boilerplate-vue-frontend` repo carries no mock of this API: its Cypress suite runs against this repo's [demo profile](./demo-profile.md), and that suite covers the screens of the modules the tier carries. The `frontend-e2e` job of `ci.yml` runs it against every change here.
+The paired `boilerplate-vue-frontend` repo carries no mock of this API. Its Cypress suite runs against this backend in two profiles, and every change here answers to both:
+
+- **The demo profile — every frontend e2e run.** The frontend's shard runner boots this repo's `npm run demo` once per shard (see [Demo profile](./demo-profile.md)); in CI the `frontend-e2e` job runs it (where a tier carries more specs it is split into slices, one per runner, each told its slice by `E2E_SLICE`): the real routes, validators and serializers against an in-memory database seeded from `scenarios/<name>.ts`, reset between specs through `POST /__test/restore`. Response validation on the frontend side parses every answer through the OpenAPI-derived schemas, so a contract violation here is a hard failure there.
+- **The live profile — the frontend's PR gate and nightly.** `npm run test:e2e:live` runs the same specs against the fully-composed stack (`compose:restart`, then `host -- e2e:live`, which builds the demo at boot), with `POST /__test/restore` on `npm run e2e:live` between specs. This is the one that also exercises what the demo profile deliberately disables: the real cache, the real broker, and, where a module signs callers in with a cookie, that cookie over a real network. The frontend's CI requires it on every PR, and its nightly answers whether `main` here still agrees with `main` there.
+
+The practical implication for changes in this repo: an edit to a module's `scenarios/<name>.ts`, a controller or `openapi.yaml` is exercised by the frontend's suites on their very next run — there is no mock in between to keep an old answer alive. Boot sequences and rationale live in the frontend repo: `boilerplate-vue-frontend/docs/build/demo-profile.md` (demo) and `boilerplate-vue-frontend/docs/build/live-e2e.md` (live).
 
 ## The suites
 

@@ -26,6 +26,7 @@ flowchart LR
 - [Start a New Project](./new-project.md)
 - [Docker & Podman](./docker-and-podman.md)
 - [Pairing & Ports](./pairing-and-ports.md)
+- [The demo profile](./demo-profile.md)
 
 ## Change it
 
@@ -35,6 +36,7 @@ flowchart LR
 - [OpenAPI Workflow](./openapi-workflow.md)
 - [AsyncAPI Workflow](./asyncapi-workflow.md)
 - [Contract Ownership & Fragmentation](./contract-fragmentation.md)
+- [The demo profile](./demo-profile.md)
 - [Regenerating After a Change](./regenerating.md)
 - [Versioning and Retiring an Endpoint](./versioning.md)
 

@@ -105,7 +105,7 @@ Ask for a collection and one lands at the repo root:
 npm run contracts:bundle -- bruno
 ```
 
-`contract.generated.bruno.yml` carries one request per operation the contract declares, pre-filled with the example values the contract declares.
+`contract.generated.bruno.yml` carries one request per operation the contract declares, pre-filled with the ids and values named in `scenarios/subjects.ts`.
 Import it into Bruno and start clicking.
 
 It is generated rather than hand-written, which is why it cannot rot, and `.gitignore`d rather
@@ -133,10 +133,11 @@ flowchart LR
     class Gone gone;
 ```
 
-| You ran                   | Mongo it talks to                                       | Who prepared it                                                   | Survives a restart            |
+| You ran                   | Mongo it talks to                                       | Who seeded it                                                     | Survives a restart            |
 | ------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------- |
+| `npm run demo`            | a throwaway mongod, private to that one process         | `scenarios/run-server.ts`, in-process, before listening           | No — gone with the process    |
 | `npm run compose:restart` | the `database` container's `boilerplate_mongodb_volume` | the **`app` container**, running `db:bootstrap` before its server | Yes — until `compose down -v` |
-| `npm run host -- dev`     | that same volume, over the published port               | **nobody** — this path prepares nothing                           | Yes                           |
+| `npm run host -- dev`     | that same volume, over the published port               | **nobody** — this path seeds nothing                              | Yes                           |
 
 ### "I destroyed the volumes, and the indexes were back"
 
@@ -165,14 +166,14 @@ npm run host -- db:bootstrap
 
 A deployment runs `docker/deploy.sh <client>`, which starts the stack and its one-shot `setup`:
 `db:sync` and then `db:sync-media` (the same scripts as `npm run deploy:setup`, started with
-`node --import tsx` because the image has no npm). They reconcile indexes and the media bucket and
-nothing else. See [Deploy and rollback](../operate/deploy-and-rollback.md).
+`node --import tsx` because the image has no npm). They reconcile what a deployment needs to start (indexes, the media bucket, and the one-time bootstrap a module adds) and
+never seed demo data. See [Deploy and rollback](../operate/deploy-and-rollback.md).
 
-| Local                                                    | Production                                     |
-| -------------------------------------------------------- | ---------------------------------------------- |
-| `db:bootstrap` — indexes (pruned), then the media bucket | `deploy:setup` — indexes plus the media bucket |
-| Sign-in: whatever the installed modules offer            | The same                                       |
-| Wiped and rebuilt freely                                 | Real rows                                      |
+| Local                                                                      | Production                                                        |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `db:bootstrap` — indexes (pruned), the media bucket, then `scenario:apply` | `deploy:setup` — indexes, the module bootstraps, the media bucket |
+| Sign-in: whatever the installed modules offer                              | The same                                                          |
+| Wiped and rebuilt freely                                                   | Real rows                                                         |
 
 ## Running on the host instead
 

@@ -11,12 +11,14 @@ Does the API accept every payload its contract allows, and reject what it forbid
 
 ## Tools
 
-| Tool                                                                                   | Role                                                                                                                            |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/support/contract-data.ts`                                                       | An in-repo zod v4 AST walker — `validPayload(schema)` / `invalidPayloads(schema)`                                               |
-| zod v4's `_zod.def`                                                                    | Zod's own typed, public introspection surface (not an implementation-detail hack) — see `node_modules/zod/v4/core/schemas.d.ts` |
-| A hand-rolled Mulberry32 PRNG                                                          | Deterministic, seeded, reproducible fixture values — see "Why not `@faker-js/faker`"                                            |
-| [Jest](https://jestjs.io/) + [orval](https://orval.dev/)'s strict response Zod schemas | Same runner and response-shape judge as [Contract Testing](./contract-testing.md)                                               |
+| Tool                                                                                   | Role                                                                                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/support/contract-data.ts`                                                       | An in-repo zod v4 AST walker — `validPayload(schema)` / `invalidPayloads(schema)`                                                                                                                                                             |
+| `tests/contract/request-contract.test.ts`                                              | Two top-level `describe`s: the invalid-query walk, and [the walk over every write operation](#every-write-operation); the endpoint-specific glue lives here as data tables (`FIELD_OVERRIDES`, `NEEDS_STATE_OR_SIGNATURE`), not in the walker |
+| `tests/support/spec-world.ts`                                                          | The seeded rows a templated path names (`{id}`, `{app}`, ...), shared with the fuzz suite; [how it picks them](#the-world)                                                                                                                    |
+| zod v4's `_zod.def`                                                                    | Zod's own typed, public introspection surface (not an implementation-detail hack) — see `node_modules/zod/v4/core/schemas.d.ts`                                                                                                               |
+| A hand-rolled Mulberry32 PRNG                                                          | Deterministic, seeded, reproducible fixture values — see "Why not `@faker-js/faker`"                                                                                                                                                          |
+| [Jest](https://jestjs.io/) + [orval](https://orval.dev/)'s strict response Zod schemas | Same runner and response-shape judge as [Contract Testing](./contract-testing.md)                                                                                                                                                             |
 
 Required headers are walked too, from the other side: the walks above send every required header, and one more case (`every operation that requires an Idempotency-Key`) sends none to each operation that requires it and expects 400 `IDEMPOTENCY_KEY_REQUIRED`, so a do-not-retry route cannot be mounted with the optional key.
 
@@ -149,7 +151,7 @@ names the operations a legal body cannot reach a 2xx on, with the reason):
 
 ## The world
 
-A templated path needs rows for `{id}` to name, or a handler never gets past its 404. `seedWorld(owner, path)` seeds them, per request, because every test starts on an empty database.
+A templated path needs rows for `{id}` to name, or a handler never gets past its 404. `seedWorld(owner, path)` in `tests/support/spec-world.ts` seeds them, per request, because every test starts on an empty database.
 
 - **A path seeds only what it names.** A contribution is named by one of its `parameters` appearing in the path, or by one of its `pathPrefixes` matching it, and brings the rows it `needs` along. `/notes/{id}` seeds a note; `GET /notes` seeds nothing.
 - **A body can name more.** A body field `FIELD_OVERRIDES` relinks to a row (a body that names a parent row) is listed per operation in `ROWS_THE_BODY_NAMES`, and passed as the third argument.

@@ -116,7 +116,7 @@ clients: it namespaces every container, network and volume, and selects that cli
 ```mermaid
 sequenceDiagram
     participant C as Caller
-    participant R as admin-key/resolver.ts
+    participant R as the sign-in module's resolver
     participant P as kernel/permissions.ts callerInScope()
 
     C->>R: bearer token

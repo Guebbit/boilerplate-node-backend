@@ -19,9 +19,9 @@ In production `app` also carries ceilings (`mem_limit: 1g`, `memswap_limit: 1g`,
 
 ### Scheduler
 
-| Container | Image                                                           | Port(s)                      | Role                                                                                                              | Read next                           |
-| --------- | --------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `app`     | `docker/Dockerfile` (node:26.13.1-trixie-slim + baked `mongod`) | `NODE_PORT` (default `3000`) | Runs the Express API. In dev: bind-mounted source, hot-reload. Depends on `database`, `cache`, `limits`, `queue`. | [Runtime](../understand/runtime.md) |
+| Container | Image               | Port(s) | Role                                                                                                                 | Read next                           |
+| --------- | ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `cron`    | `docker/Dockerfile` | none    | Runs `docker/crontab` with supercronic, the production scheduler. One replica, so two passes of one job cannot race. | [Runtime](../understand/runtime.md) |
 
 ### Core data
 
@@ -109,3 +109,7 @@ all. It is development furniture, which is why it is gated rather than always-on
 | Core data     | `database`, `cache`, `limits`, `queue`                         | persistence, cache, rate-limit counters, and async jobs      |
 | Observability | `prometheus`, `alertmanager`, `ntfy`, `gatus`, `loki`, `alloy` | host metrics, alerts and logs; `--profile observability`     |
 | Integrations  | `mailpit`                                                      | an opt-in mail sink; `--profile integrations`                |
+
+## Read next
+
+- [Docker & Podman](./docker-and-podman.md)

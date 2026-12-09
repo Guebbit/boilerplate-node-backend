@@ -126,8 +126,8 @@ Full detail: [Entry size is bounded](./redis-cache-keys.md).
 A popular key expiring is a cache **stampede**: every request being served from it misses at the
 same instant, and all of them run the same expensive query. `scopeKey` answers `true` for
 every cacheable caller (see [No caching depends on who is asking](#no-caching-depends-on-who-is-asking)),
-so the crowd behind one entry is exactly that — every visitor to `GET /notes` who reads the
-published notes shares one entry; a caller who sees more bypasses
+so the crowd behind one entry is exactly that — every visitor to a route that answers all of them alike
+shares one entry; a caller who sees more bypasses
 Redis and has no crowd to be part of.
 
 ### The two advertised windows
@@ -210,10 +210,10 @@ beforehand, which is how a database filled by hand can still render as an empty 
 
 Two mitigations, because neither is sufficient alone:
 
-|                                  | What it does                                                                                                     | Limit                                                             |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `npm run tool -- db:cache:clear` | Deletes every key under `NODE_REDIS_CACHE_PREFIX` (`SCAN` + `DEL`, never `FLUSHALL`, so a shared Redis is safe). | Opt-in — only covers writers that remember                        |
-| `NODE_REDIS_CACHE_DEV_TTL_MAX`   | Clamps every route's TTL in development/test only, default `30`s                                                 | Dev only, and it shortens the stale window rather than closing it |
+|                                  | What it does                                                                                                                                                                                                              | Limit                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `npm run tool -- db:cache:clear` | Deletes every key under `NODE_REDIS_CACHE_PREFIX` (`SCAN` + `DEL`, never `FLUSHALL`, so a shared Redis is safe). `scenario:apply` calls it automatically when it created something, and keeps seeding when Redis is down. | Opt-in — only covers writers that remember                        |
+| `NODE_REDIS_CACHE_DEV_TTL_MAX`   | Clamps every route's TTL in development/test only, default `30`s                                                                                                                                                          | Dev only, and it shortens the stale window rather than closing it |
 
 The TTL cap is the one that matters for writers nobody anticipated: it bounds _every_ out-of-band
 write to seconds instead of the route's declared hour. Set it to `0` to opt out and use the

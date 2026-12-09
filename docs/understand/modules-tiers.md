@@ -13,7 +13,7 @@ Which tier a module sits in, and what each tier may reach.
 %%{init: {'flowchart': {'nodeSpacing': 55, 'rankSpacing': 60}}}%%
 flowchart TD
     A["<b>src/app</b><br/>this application: assembly<br/><i>security · errors · routes · workers</i>"]
-    M["<b>src/modules/*</b><br/>one domain each, top to bottom<br/><i>notes · admin-key · …</i>"]
+    M["<b>src/modules/*</b><br/>one domain each, top to bottom<br/><i>notes · the sign-in module · …</i>"]
     P["<b>src/kernel</b><br/>module system + authn/authz<br/><i>registry · events · auth port · guard</i>"]
     C["<b>src/infrastructure</b><br/>substrate — never knows modules exist<br/><i>adapters · http · persistence · i18n · runtime</i>"]
 
@@ -159,7 +159,7 @@ tension, and the naive placements both fail:
 %%{init: {'flowchart': {'nodeSpacing': 35, 'rankSpacing': 40}}}%%
 flowchart LR
     subgraph BAD1["❌ in a module"]
-        u1[notes] --> a1[admin-key]
+        u1[notes] --> a1[sign-in module]
         a1 --> u1
     end
     subgraph BAD2["❌ in app"]
@@ -168,7 +168,7 @@ flowchart LR
     end
     subgraph OK["✅ in kernel, behind a port"]
         m3[modules] --> p3[kernel]
-        acct3[admin-key] -.->|registers resolver| p3
+        acct3[sign-in module] -.->|registers resolver| p3
     end
     classDef bad fill:#fee2e2,stroke:#dc2626,color:#111827;
     classDef good fill:#dcfce7,stroke:#16a34a,color:#111827;
@@ -178,7 +178,7 @@ flowchart LR
 
 A sign-in module would close a cycle with the modules whose routes need
 `requirePermission`. In `app` it makes modules import upward. So `kernel` declares what it needs —
-"turn this token into a caller" — and the sign-in module (`admin-key`) registers an implementation at boot. Same inversion as
+"turn this token into a caller" — and the sign-in module registers an implementation at boot. Same inversion as
 `AuditSink` and `ImageStore`. See `src/kernel/authentication.ts`.
 
 ### Where everything else sits
