@@ -391,6 +391,11 @@ which `account` verifies against as well: no package to choose, keep patched or 
 
 `users/model.ts` is imported by nearly every test file, so its initial run loads most of the suite into one process: on a 4 GB runner 30 shards ran out of memory in 10–20 minutes, before any mutant ran ([Mutation testing sweeps](../build/mutation-testing-sweeps.md)).
 
+## Its API-standard exceptions
+
+| `soft-delete-204` | AIP-164: a soft delete returns the resource; a repeat is NOT_FOUND | `DELETE /users/{id}` answers 204 with no body, and a repeat answers 204 again, changing nothing | one delete shape, soft or hard (RFC 9110 §9.3.5); the client drops the row, `POST …/restore` is the undo. A repeat: RFC 9110 §13.1.1 allows a 2xx when the change was already applied to a representation that still exists | verified: https://google.aip.dev/164, https://github.com/solidusio/solidus (Solidus `discard` answers 204) |
+| `deleted-filter-enum` | AIP-164: a list takes a boolean `show_deleted`, off by default, that adds the soft-deleted rows to the live ones | `GET /users` (and its `POST …/search` body) takes `deleted=exclude\|include\|only`, `exclude` by default | an admin needs three views, not two: live rows, soft-deleted rows alone (what a restore screen lists) and both. A boolean has no spelling for the middle one, and a second flag beside it could contradict the first | verified: https://google.aip.dev/164 |
+
 ## Read next
 
 - [Sibling doors and erasure](./users-siblings-and-erasure.md) — a deeper page of this module

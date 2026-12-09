@@ -377,6 +377,10 @@ The delivery has a four-state status and no transition table: its moves are atom
 
 `webhooks` is the worked example of a subscriber that reacts to the domain event bus (`kernel/events.ts`) instead of being imported ([Dependency graph](../build/dependency-graph.md)). Its AsyncAPI server `subscriberEndpoint` is a variable server, listed in [AsyncAPI workflow](../build/asyncapi-workflow.md).
 
+## Its fast fields
+
+`GET /webhooks/subscriptions` and `/{id}` carry a failure streak and auto-disable state that deliveries write (`timestamps: false`). Cache `private, no-cache`, FE staleTime 0: passes, because the FE re-checks, so health is never kept.
+
 ## Read next
 
 - [Webhook delivery, switches and updates](./webhooks-delivery.md) — a deeper page of this module

@@ -111,8 +111,8 @@ flowchart LR
 - **The module's `update()` audits itself.** The factory never records an audit entry, so no
   update is logged twice.
 
-`tests/cross-cutting/replace-patch-parity.test.ts` checks that each resource's PUT and PATCH
-schemas declare the same fields.
+`tests/cross-cutting/replace-patch-parity.test.ts` checks that every path with both a PUT and a
+PATCH declares the same fields on both bodies.
 
 **Conditional writes ride the same pipeline.** The update and delete factories run the module's
 write inside `withIfMatch(request, id, …)`, which opens a precondition for that row. The

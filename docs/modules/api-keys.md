@@ -224,6 +224,10 @@ This module's own rules are in its `alerts.yaml`, with their `promtool` cases in
 
 `POST /api-keys` answers a secret, so the response is uncacheable: a response is uncacheable unless a route says otherwise, and a secret in one (a minted key, a webhook secret, an audit page) cannot be kept by a shared cache or a browser's disk because an author forgot a header. See [Redis cache keys](../understand/redis-cache-keys.md#response-headers).
 
+## Its API-standard exception
+
+| `revoke-keeps-row` | AIP-135 and AIP-164: a soft delete returns the resource; a delete removes it | `DELETE /api-keys/{id}` answers 204 and keeps the row, with `revokedAt` set | the credential stops working at once, which is what a DELETE means to a client (RFC 9110 §9.3.5), while the row and its audit history stay readable. There is no undelete door, and the secret is never shown again, so a returned resource would add nothing | verified: https://google.aip.dev/135, https://google.aip.dev/164 |
+
 ## Read next
 
 - [Security](../understand/security.md#machine-to-machine-credentials) — how a machine credential is checked

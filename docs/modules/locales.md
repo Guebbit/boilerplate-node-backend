@@ -432,6 +432,10 @@ Entity translations (`PUT`/`PATCH /locales/translations/{entityType}/{id}`) and 
 
 `PUT` and `PATCH /locales/{locale}` answered an undeclared 409 until the walk, which judges every response against the contract, caught it. The fuzz suite's nullable-`locale` fold also hit `PUT`/`PATCH` of `/account` and `/users/{id}` ([Fuzz testing](../build/fuzz-testing.md)).
 
+## Its fast fields
+
+`GET /locales/*` (the five public reads) have no fast fields. Cache: Redis 1 h, `public, no-cache`; FE staleTime the toolkit default (1 h). Known limit: after a language publish an FE list can show the fallback text for up to 5 min.
+
 ## Read next
 
 - [Internationalisation](../understand/i18n.md) — the mechanism both tiers, and the translations collection, run on
