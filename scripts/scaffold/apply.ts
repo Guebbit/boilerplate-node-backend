@@ -6,11 +6,10 @@
  * can point it at a scratch directory.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ScaffoldOptions } from './options';
 import { collidingSchemas, planModule, type ScaffoldPlan } from './plan';
-import { centralEdits } from './central-edits';
 import type { FormatText } from './format-text';
 import { modulesWith } from '../modules-on-disk';
 import { readModuleFragment } from '../contracts/fragments';
@@ -88,21 +87,6 @@ export const applyScaffold = async (
     const problems = refusalsFor(root, plan);
     if (problems.length > 0) throw new Error(problems.join('\n'));
 
-    /**
-     * Every edit is computed before any write: a file that changed shape must leave the tree
-     * untouched, not half-scaffolded.
-     */
-    const edits = await Promise.all(
-        centralEdits(plan.names).map(async (edit) => {
-            const file = path.join(root, edit.path);
-            return {
-                file,
-                content: await formatText(root, file, edit.apply(readFileSync(file, 'utf8')))
-            };
-        })
-    );
-
     for (const file of plan.files) await writePlanned(root, file.path, file.content, formatText);
-    for (const edit of edits) writeFileSync(edit.file, edit.content);
     return plan;
 };

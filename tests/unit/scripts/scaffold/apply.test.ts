@@ -22,12 +22,8 @@ import { planModule } from '../../../../scripts/scaffold/plan';
 import type { ScaffoldOptions } from '../../../../scripts/scaffold/options';
 import { REPO_ROOT } from '@tests/paths';
 
-/** The repo files the central edits and the formatter read. */
-const COPIED = [
-    '.prettierrc',
-    '.prettierignore',
-    'tests/cross-cutting/replace-patch-parity.test.ts'
-];
+/** The repo files the formatter reads. */
+const COPIED = ['.prettierrc', '.prettierignore'];
 
 /** A plain scaffold. */
 const OPTIONS: ScaffoldOptions = {
@@ -79,16 +75,6 @@ describe('applyScaffold', () => {
         await applyScaffold(root, OPTIONS, identity);
 
         await expect(applyScaffold(root, OPTIONS, identity)).rejects.toThrow(/already exists/);
-    });
-
-    it('refuses before writing anything when a central file has changed shape', async () => {
-        writeFileSync(
-            path.join(root, 'tests/cross-cutting/replace-patch-parity.test.ts'),
-            'export {};\n'
-        );
-
-        await expect(applyScaffold(root, OPTIONS, identity)).rejects.toThrow(/`known` table/);
-        expect(existsSync(path.join(root, 'src/modules/scaffold-probe'))).toBe(false);
     });
 });
 

@@ -1,116 +1,120 @@
 /**
- * A PUT and a PATCH on the same resource declare the same writable fields — the shared
- * `createUpdateController` factory only works because `TReplace`/`TPatch` are the same shape
- * apart from which properties are `required`. A field added to one schema and forgotten on
- * the other is a field a PUT can set but a PATCH cannot, or the reverse — invisible in either
- * schema alone, since each is independently valid YAML.
+ * A PUT and a PATCH on the same path declare the same writable fields — the shared
+ * `createUpdateController` factory only works because both bodies are the same shape apart from
+ * which properties are `required`. A field added to one body and forgotten on the other is a
+ * field a PUT can set but a PATCH cannot, or the reverse — invisible in either schema alone,
+ * since each is independently valid YAML.
  *
- * Read from the fragments, not the bundle — see `contract-error-declarations.test.ts`'s own note
- * on why: a failure in the bundle names a line nobody edits.
+ * The pairs are found by path in the bundled contract: no list to keep, so the file is the same
+ * on every tier. Read from the bundle because that is the contract a client sees.
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import YAML from 'yaml';
-import { isDeployed, MODULES_ROOT } from '@tests/paths';
+import { readSpec } from '@tests/spec-walk';
 
-/** One schema component's declared property names, keyed by the module fragment it came from. */
-interface SchemaShape {
-    /** The module fragment the schema came from. */
-    module: string;
-    /** The schema component's name. */
-    name: string;
-    /** Its declared property names. */
-    properties: Set<string>;
+/** A schema node as far as this test reads it. */
+interface Schema {
+    /** A local reference to another schema. */
+    $ref?: string;
+    /** Schemas whose properties are merged into this one. */
+    allOf?: Schema[];
+    /** Alternatives; a `type: null` member is the nullable marker. */
+    oneOf?: (Schema & { type?: string })[];
+    /** The declared properties. */
+    properties?: Record<string, Schema & { readOnly?: boolean }>;
+    /** What extra keys may hold; `true` or a schema. */
+    additionalProperties?: boolean | Schema;
 }
 
-/**
- * `Replace<Entity>Request`/`Update<Entity>Request` name the same entity — `Replace` and `Update`
- * are this repo's own two prefixes for a factory-backed resource, never part of an entity's own
- * name, so stripping either leaves the same remainder for a matched pair.
- *
- * Multipart: excluded — the factory validates the JSON-shaped schema for both content types.
- */
-const REPLACE_OR_UPDATE = /^(?:Replace|Update)(.+)Request$/;
+/** One operation's request body, by content type. */
+interface Operation {
+    /** The request body, when the operation takes one. */
+    requestBody?: { content?: Record<string, { schema?: Schema }> };
+}
 
-/** Every `components.schemas` entry declared by every module's own contract fragment. */
-const schemas = (): SchemaShape[] =>
-    readdirSync(MODULES_ROOT)
-        .map((module) => ({ module, file: path.join(MODULES_ROOT, module, 'openapi.yaml') }))
-        .filter(({ file }) => existsSync(file))
-        .flatMap(({ module, file }) => {
-            const document = YAML.parse(readFileSync(file, 'utf8')) as {
-                components?: { schemas?: Record<string, { properties?: Record<string, unknown> }> };
-            };
+/** The bundled contract, as far as this test reads it. */
+interface Spec {
+    /** Every path with its operations. */
+    paths: Record<string, { put?: Operation; patch?: Operation }>;
+}
 
-            return Object.entries(document.components?.schemas ?? {}).map(([name, schema]) => ({
-                module,
-                name,
-                properties: new Set(Object.keys(schema.properties ?? {}))
-            }));
-        });
+/** The bundled contract, parsed once. */
+// `readSpec` returns the bundle's own typing; this test reads only paths and schemas from it.
+const spec = readSpec() as Spec;
 
 /**
- * `Replace<Entity>Request`/`Update<Entity>Request` schemas grouped by entity, kept only where
- * BOTH verbs declared one — a lone `Replace*` with no `Update*` counterpart (or the reverse) is
- * dropped here rather than left for the canary below to count as if it proved anything: the
- * canary must fail on an empty sweep, and a lone schema is exactly what an empty sweep looks like
- * once a rename silently breaks the pairing regex.
+ * Follow a local `$ref` to the schema it names.
+ * @param ref - e.g. `#/components/schemas/ReplaceNoteRequest`
+ * @returns the schema
+ * @throws {Error} when the pointer leads nowhere
  */
-const pairedSchemas = (): Map<string, [SchemaShape, SchemaShape]> => {
-    const byEntity = new Map<string, SchemaShape[]>();
-    for (const schema of schemas()) {
-        const match = REPLACE_OR_UPDATE.exec(schema.name);
-        if (!match) continue;
-        const entity = match[1];
-        byEntity.set(entity, [...(byEntity.get(entity) ?? []), schema]);
+const resolve = (ref: string): Schema => {
+    let node: unknown = spec;
+    for (const key of ref.replace(/^#\//, '').split('/')) {
+        node = (node as Record<string, unknown> | undefined)?.[key];
     }
-
-    return new Map(
-        [...byEntity].filter(
-            (entry): entry is [string, [SchemaShape, SchemaShape]] => entry[1].length === 2
-        )
-    );
+    if (node === undefined) throw new Error(`unresolvable $ref ${ref}`);
+    // The pointer led to a value, and the contract keeps only schemas under it.
+    return node as Schema;
 };
 
-describe('Replace/Update schema parity', () => {
-    it('finds exactly the known Replace/Update pairs — a canary against an empty sweep', () => {
-        /**
-         * The exact set, not a minimum: a pair whose naming drifts drops out of the sweep silently,
-         * and `>= N` would still pass. A resource moving onto the factory adds its entity here.
-         */
-        const known: Record<string, string> = {
-            Account: 'account',
-            Note: 'notes',
-            Locale: 'locales',
-            EntityTranslations: 'locales',
-            LocaleEntries: 'locales',
-            UserById: 'users',
-            WebhookSubscription: 'webhooks'
-        };
-        // Filtered by which owning module is deployed, so removing one shrinks the set to match.
-        const expected = Object.entries(known)
-            .filter(([, module]) => isDeployed(module))
-            .map(([entity]) => entity)
-            .toSorted();
+/**
+ * The writable shape of a body schema, `$ref` and `allOf` followed.
+ * @param schema - the body schema
+ * @returns its writable property names, and what its `additionalProperties` accepts
+ */
+const shapeOf = (schema: Schema): { names: Set<string>; extra: string } => {
+    if (schema.$ref) return shapeOf(resolve(schema.$ref));
+    const parts = (schema.allOf ?? []).map((part) => shapeOf(part));
+    const own = Object.entries(schema.properties ?? {})
+        .filter(([, property]) => !property.readOnly)
+        .map(([name]) => name);
+    const names = new Set([...parts.flatMap((part) => [...part.names]), ...own]);
 
-        expect([...pairedSchemas().keys()].toSorted()).toEqual(expected);
+    return { names, extra: [...parts.map((part) => part.extra), extraOf(schema)].join('') };
+};
+
+/**
+ * What a schema's `additionalProperties` accepts, as comparable text. A boolean as it is; a
+ * schema by shape (its `$ref` and non-null `oneOf` member followed, then its property names), so
+ * a description that differs by design between PUT and PATCH does not count.
+ * @param schema - the object schema
+ * @returns `''` when it declares none
+ */
+const extraOf = (schema: Schema): string => {
+    const extra = schema.additionalProperties;
+    if (extra === undefined) return '';
+    if (typeof extra === 'boolean') return String(extra);
+    const member = extra.oneOf?.find((option) => option.type !== 'null') ?? extra;
+
+    return `{${[...shapeOf(member).names].toSorted().join(',')}}`;
+};
+
+/** Every path with both a PUT and a PATCH. */
+const pairs = Object.entries(spec.paths).filter(([, item]) => item.put && item.patch);
+
+describe('PUT/PATCH parity', () => {
+    it('finds the notes pair — a canary against an empty sweep', () => {
+        expect(pairs.map(([route]) => route)).toContain('/notes/{id}');
     });
 
-    it('declares the same property names on both verbs of every resource that has both', () => {
-        const mismatches = [...pairedSchemas()]
-            .map(([entity, [first, second]]) => {
-                const onlyInFirst = [...first.properties].filter((p) => !second.properties.has(p));
-                const onlyInSecond = [...second.properties].filter((p) => !first.properties.has(p));
-                return { entity, first, second, onlyInFirst, onlyInSecond };
-            })
-            .filter(({ onlyInFirst, onlyInSecond }) => onlyInFirst.length + onlyInSecond.length > 0)
-            .map(
-                ({ entity, first, second, onlyInFirst, onlyInSecond }) =>
-                    `${entity} (${first.module}): ${first.name} only has [${onlyInFirst.join(', ')}], ` +
-                    `${second.name} only has [${onlyInSecond.join(', ')}]`
-            );
+    it.each(pairs)('%s declares the same writable fields on PUT and PATCH', (_route, item) => {
+        const put = item.put?.requestBody?.content ?? {};
+        const patch = item.patch?.requestBody?.content ?? {};
+        // `application/merge-patch+json` is PATCH-only: the factory validates the JSON shape for both.
+        const shared = Object.keys(put).filter((type) => type in patch);
 
-        expect(mismatches).toEqual([]);
+        expect(shared.length).toBeGreaterThan(0);
+        for (const type of shared) {
+            const left = shapeOf(put[type].schema ?? {});
+            const right = shapeOf(patch[type].schema ?? {});
+
+            // A body with nothing declared would compare equal to anything.
+            expect(left.names.size + left.extra.length).toBeGreaterThan(0);
+            expect({ type, names: [...left.names].toSorted(), extra: left.extra }).toEqual({
+                type,
+                names: [...right.names].toSorted(),
+                extra: right.extra
+            });
+        }
     });
 });

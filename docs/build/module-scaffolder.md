@@ -34,7 +34,7 @@ npm run scaffold:module -- audits-lite --no-audit
 | `--no-audit`       | audits                 | No `audit.ts`, no `rules.yaml`, no audit calls in the service              |
 | `--no-regenerate`  | regenerates            | Write the files and stop before `regenerate --no-sync`                     |
 
-2. Read what it generated, then do the central edits: [the central edits](#the-central-edits).
+2. Read what it generated; nothing outside the folder needs an edit: [nothing outside the folder](#nothing-outside-the-folder).
 3. `npm run check`.
 
 ## What it generates
@@ -58,36 +58,25 @@ flowchart LR
     R -->|yes| X["exit 1, nothing written"]
     R -->|no| M["src/modules/&lt;name&gt;/<br/><i>module.yaml · module.ts · index.ts<br/>model · repository · presenter<br/>services/ · domain/ · routes · controllers/ · factories<br/>openapi.yaml · authorization.yaml · authorization-roles.yaml · audit.ts<br/>tests/unit · tests/integration · tests/contract</i>"]
     R -->|no| D["docs/modules/&lt;name&gt;.md<br/><i>graph markers included</i>"]
-    R -->|no| E["central edits"]
-    E --> E2["tests/cross-cutting/<br/>replace-patch-parity.test.ts"]
     M --> G["regenerate --no-sync<br/><i>bundles the fragment, generates the types</i>"]
     D --> G
-    E2 --> G
     G --> O["prints the decisions left to you"]
 
     classDef own fill:#dcfce7,stroke:#16a34a,color:#111827;
-    classDef shared fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef stop fill:#fee2e2,stroke:#b91c1c,color:#111827;
     class M,D own;
-    class E2 shared;
     class X stop;
 ```
 
-Everything is formatted with the repo's own Prettier config as it is written, and every edit is
-computed before any file is touched: a central file that has changed shape refuses the scaffold
-instead of leaving a half-written module.
+Everything is formatted with the repo's own Prettier config as it is written, and a refusal
+writes nothing, so a refused scaffold never leaves a half-written module.
 
-## The central edits
+## Nothing outside the folder
 
-[The lifecycle page](module-lifecycle.md) promises a folder and nothing else. That holds for
-routing, seeding, i18n, contracts and the docs index; the registry is generated from the folders by
-`npm run regenerate`, which the scaffolder runs last. One hand-kept list also names a module, only when it applies, edited by the
-scaffolder, and a candidate for deletion rather than for more tooling. The grant of the module's set
-to `admin` is not one: it is the module's own `authorization-roles.yaml`, written with the folder.
-
-| File                                               | When                  | Why the module is named there                                                        |
-| -------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------ |
-| `tests/cross-cutting/replace-patch-parity.test.ts` | a Replace/Update pair | the exact set of PUT/PATCH pairs, so a renamed schema cannot empty the sweep quietly |
+[The lifecycle page](module-lifecycle.md) promises a folder and nothing else, and the scaffolder keeps it. The
+registry is generated from the folders by `npm run regenerate`, which the scaffolder runs last. The grant of the
+module's set to `admin` is the module's own `authorization-roles.yaml`, written with the folder. The PUT/PATCH
+parity test finds its pairs by path in the bundled contract, so a new pair needs no edit.
 
 ## What it does not decide
 
@@ -104,7 +93,7 @@ It prints these instead of guessing:
 
 | Check                                   | Where                                                       | Cost    |
 | --------------------------------------- | ----------------------------------------------------------- | ------- |
-| The plan, names and central edits       | `tests/unit/scripts/scaffold/` — pure functions             | unit    |
+| The plan and names                      | `tests/unit/scripts/scaffold/` — pure functions             | unit    |
 | A real scaffold into a scratch registry | the same folder — writes to a temp directory, refuses twice | unit    |
 | The generated module passes the gate    | `npm run measure:scaffold`                                  | minutes |
 
