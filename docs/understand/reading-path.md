@@ -74,7 +74,7 @@ its name, routes, locales and event subscriptions, and the registry calls what
 it declares.
 
 **Take away:** every field on `AppModule` is read by something — `mounts` by
-`app/routes.ts`, `locales` by i18next, `subscribe` by `registerModules`. A field nothing reads is a comment with extra syntax.
+`app/routes.ts`, `locales/` by i18next, `subscribe` by `registerModules`. A field nothing reads is a comment with extra syntax.
 
 ### 4 · `src/modules/notes/module.ts` — one module, declared
 
@@ -84,7 +84,7 @@ the complications. It is also the anchor of the core tests, so it SHOULD stay st
 Start the tour here rather than in a shop module for the same reason. [Its page](../modules/notes.md) says what it does, the header of each of its files says its role in any module, and
 [the module template](./modules.md#the-module-template) lists what each optional capability costs.
 
-**Take away:** compare it with `src/modules/users/module.ts`, which declares `subscribe` and whose
+**Take away:** compare it with a module that declares `subscribe` and whose
 docblock explains what it reaches for. That is the whole difference between a leaf domain and a
 connected one.
 
@@ -151,14 +151,13 @@ client and the paired frontend both depend on: [Success Responses](../reference/
 Not because it is unimportant — because none of it changes your mental model of the codebase, and
 all of it is easier to read once you have one.
 
-| Skip                                                                 | Until                                                                                                                        |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `src/infrastructure/adapters/*` (cache, queue, storage, mailer, pdf) | You need that specific capability. Each is self-contained.                                                                   |
-| `src/infrastructure/observability/*`                                 | You are debugging a trace or adding a metric.                                                                                |
-| `src/modules/*/openapi.yaml`                                         | The contract, one module at a time. Authored — see [Contract Ownership & Fragmentation](../build/contract-fragmentation.md). |
-| `src/modules/account/*`                                              | It is the biggest and least typical module (JWT, cookies, sessions, tokens, 2FA, OAuth). Read `notes` first.                 |
-| `src/main.ts`                                                        | You are changing process management. See [Scaling & Shutdown](./scaling.md).                                                 |
-| `eslint.config.ts`, `stryker.json`, `jest.config.js`                 | You are changing the gate itself.                                                                                            |
+| Skip                                                            | Until                                                                                                                        |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `src/infrastructure/adapters/*` (cache, queue, storage, mailer) | You need that specific capability. Each is self-contained.                                                                   |
+| `src/infrastructure/observability/*`                            | You are debugging a trace or adding a metric.                                                                                |
+| `src/modules/*/openapi.yaml`                                    | The contract, one module at a time. Authored — see [Contract Ownership & Fragmentation](../build/contract-fragmentation.md). |
+| `src/main.ts`                                                   | You are changing process management. See [Scaling & Shutdown](./scaling.md).                                                 |
+| `eslint.config.ts`, `stryker.json`, `jest.config.js`            | You are changing the gate itself.                                                                                            |
 
 ---
 

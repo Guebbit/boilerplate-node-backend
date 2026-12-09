@@ -13,7 +13,7 @@ Which tier a module sits in, and what each tier may reach.
 %%{init: {'flowchart': {'nodeSpacing': 55, 'rankSpacing': 60}}}%%
 flowchart TD
     A["<b>src/app</b><br/>this application: assembly<br/><i>security · errors · routes · workers</i>"]
-    M["<b>src/modules/*</b><br/>one domain each, top to bottom<br/><i>products · orders · account · …</i>"]
+    M["<b>src/modules/*</b><br/>one domain each, top to bottom<br/><i>notes · admin-key · …</i>"]
     P["<b>src/kernel</b><br/>module system + authn/authz<br/><i>registry · events · auth port · guard</i>"]
     C["<b>src/infrastructure</b><br/>substrate — never knows modules exist<br/><i>adapters · http · persistence · i18n · runtime</i>"]
 
@@ -73,41 +73,34 @@ not an oversight — the table below is what earns each file its place, module s
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `registry.ts`                   | it _is_ the module system — `AppModule`, `registerModules`                                                          |
 | `events.ts`                     | it exists so two modules can talk without importing each other                                                      |
-| `authentication.ts`             | the socket `account` plugs into, so guards need no module import                                                    |
+| `authentication.ts`             | the socket a sign-in module plugs into, so guards need no module import                                             |
 | `middlewares/authorizations.ts` | the guard that consumes that socket                                                                                 |
 | `permissions.ts`                | the declared keys and preset roles, read off the shared YAML the PHP twin reads                                     |
 | `ability.ts`                    | a resolved caller's rules, built once per request from what `permissions.ts` declares                               |
 | `access/query.ts`               | a caller's rules turned into the Mongo filter that enforces them, so no module writes its own                       |
-| `access/tenant.ts`              | the one site's pinned `_id`, needed by `permissions.ts` before `@modules/access` can be imported                    |
+| `access/tenant.ts`              | the one site's pinned `_id`, needed by `permissions.ts` before any module can be imported                           |
 | `module-config.ts`              | the boot-time gate collecting every module's — and no module's — configuration slices                               |
 | `config.ts`                     | the kernel's own variables: step-up windows and the outbox retry policy                                             |
 | `cookies.ts`                    | the session cookie's name and reader, which the auth port and the SSE-only path both consume                        |
 | `outbox.ts`                     | the transactional outbox: an event written with the state change it announces, published after by a relay           |
 | `staff-read.ts`                 | the audit entry for staff reading someone else's record, shared by every module's detail reads                      |
-| `translation.ts`                | the hook `modules/locales` answers, so a decorator can resolve content without importing `src/modules/*`            |
+| `translation.ts`                | the hook a translation module answers, so a decorator can resolve content without importing `src/modules/*`         |
 | `middlewares/locale-preview.ts` | the staff preview of a draft language's translated text, needing the caller the auth socket resolved                |
 | `*.generated.ts`                | `outbox.generated.ts` and `step-up.generated.ts`, written from the shared rules ([shared rules](./shared-rules.md)) |
-
-The seed accounts' ids and credentials — the two demo identities `users`, `orders`, `cart` and
-`wishlist` each point at — are NOT here: they are pure scenario data, owned by none of the modules
-that need them, so `scenarios/accounts.ts` holds them outside `src/` entirely rather than in the
-kernel. A sibling gets what it needs to name a person without taking on the shape of a user, the
-same inversion as the auth port; the file's own header carries the full argument.
 
 Delete `src/modules/` and every file in the table above loses its reason to exist. Everything else
 that is domain-free is `infrastructure`, no matter where it sits in the request lifecycle:
 
-| Feature                     | Home                                                | Why it is not kernel                                                                         |
-| --------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| response cache, `noStore`   | `infrastructure/http/middlewares/cache.ts`          | Express caching; no module needed                                                            |
-| locale negotiation          | `infrastructure/http/middlewares/locale.ts`         | wraps `infrastructure/i18n`; no module needed                                                |
-| observability context       | `infrastructure/http/request.ts`                    | built per request, not seeded by a middleware                                                |
-| access logging              | `infrastructure/http/middlewares/request-logger.ts` | reads tracer + metrics labels                                                                |
-| rate limiting               | `infrastructure/http/middlewares/rate-limit.ts`     | generic HTTP hardening                                                                       |
-| Prometheus scrape guard     | `src/modules/observability/metrics-scraper.ts`      | guards one module's own route, not shared — see [observability](../modules/observability.md) |
-| conditional handler toggle  | `infrastructure/http/middlewares/route-flag.ts`     | imports nothing but Express                                                                  |
-| email queue consumer        | `infrastructure/adapters/email.worker.ts`           | the consumer half of `adapters/mailer.ts`                                                    |
-| worker registration at boot | `app/workers.ts`                                    | names which queues _this_ build drains                                                       |
+| Feature                     | Home                                                | Why it is not kernel                          |
+| --------------------------- | --------------------------------------------------- | --------------------------------------------- |
+| response cache, `noStore`   | `infrastructure/http/middlewares/cache.ts`          | Express caching; no module needed             |
+| locale negotiation          | `infrastructure/http/middlewares/locale.ts`         | wraps `infrastructure/i18n`; no module needed |
+| observability context       | `infrastructure/http/request.ts`                    | built per request, not seeded by a middleware |
+| access logging              | `infrastructure/http/middlewares/request-logger.ts` | reads tracer + metrics labels                 |
+| rate limiting               | `infrastructure/http/middlewares/rate-limit.ts`     | generic HTTP hardening                        |
+| conditional handler toggle  | `infrastructure/http/middlewares/route-flag.ts`     | imports nothing but Express                   |
+| email queue consumer        | `infrastructure/adapters/email.worker.ts`           | the consumer half of `adapters/mailer.ts`     |
+| worker registration at boot | `app/workers.ts`                                    | names which queues _this_ build drains        |
 
 The test that keeps this honest: a `kernel` file may be imported by a module, but its **purpose**
 must dissolve if modules do. Being domain-free is not enough — most of `infrastructure` is
@@ -166,7 +159,7 @@ tension, and the naive placements both fail:
 %%{init: {'flowchart': {'nodeSpacing': 35, 'rankSpacing': 40}}}%%
 flowchart LR
     subgraph BAD1["❌ in a module"]
-        u1[users] --> a1[account]
+        u1[notes] --> a1[admin-key]
         a1 --> u1
     end
     subgraph BAD2["❌ in app"]
@@ -175,7 +168,7 @@ flowchart LR
     end
     subgraph OK["✅ in kernel, behind a port"]
         m3[modules] --> p3[kernel]
-        acct3[account] -.->|registers resolver| p3
+        acct3[admin-key] -.->|registers resolver| p3
     end
     classDef bad fill:#fee2e2,stroke:#dc2626,color:#111827;
     classDef good fill:#dcfce7,stroke:#16a34a,color:#111827;
@@ -183,9 +176,9 @@ flowchart LR
     class m3,p3,acct3 good;
 ```
 
-In `account` it closes a `users → account → users` cycle, because `users`' own admin routes need
+A sign-in module would close a cycle with the modules whose routes need
 `requirePermission`. In `app` it makes modules import upward. So `kernel` declares what it needs —
-"turn this token into a user" — and `account` registers an implementation at boot. Same inversion as
+"turn this token into a caller" — and the sign-in module (`admin-key`) registers an implementation at boot. Same inversion as
 `AuditSink` and `ImageStore`. See `src/kernel/authentication.ts`.
 
 ### Where everything else sits
@@ -226,7 +219,7 @@ Two naming details worth knowing:
   a domain, and does not stop making sense in an app with no modules — so its consumer sits beside
   the adapter it is the other half of. Only `registerWorkers()` is app-tier, because naming which
   queues this build drains is an assembly fact. A domain-owned worker belongs to its module
-  instead: `webhooks`' delivery worker does, declared on its own module's manifest rather than
+  instead, declared on its own module's manifest rather than
   `app/workers.ts`.
 
 ## Read next

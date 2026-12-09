@@ -19,7 +19,7 @@ changed is the arithmetic _between_ the boundaries.
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 30, 'rankSpacing': 40}}}%%
 flowchart LR
-    IN["product.price<br/>shippingCost<br/><i>decimal, unknown</i>"] -->|toMinorUnits| M["Money<br/><i>integer cents</i>"]
+    IN["price<br/>shippingCost<br/><i>decimal, unknown</i>"] -->|toMinorUnits| M["Money<br/><i>integer cents</i>"]
     M -->|addMoney / scaleMoney| M
     M -->|toDecimalString| OUT["totalPrice<br/><i>decimal, contract</i>"]
 
@@ -59,7 +59,7 @@ flowchart LR
   so `nonNegative` is a validator.
 - **Reading a sum.** `toMinorUnits` takes the `Decimal128` of a `$sum` as text and moves the digits;
   it never multiplies a float. A `number` is still multiplied and rounded, for the callers that hold one.
-- **On the wire.** Every amount is a decimal string padded to its currency's ISO 4217 places (`"19.90"` EUR, `"1000"` JPY, `"1.500"` KWD), so two equal amounts are equal strings. `Decimal128` drops trailing zeros and `$inc`/`$sum` lose the scale, so `applySerialization` pads every money path last, from the schema's `moneyPath` list, with the document's own currency (products use the live shop currency). `toDecimalString` moves digits, never divides. A JSON number is refused with 422; more places than the currency has is refused with 422; rates (`taxRate`) stay numbers.
+- **On the wire.** Every amount is a decimal string padded to its currency's ISO 4217 places (`"19.90"` EUR, `"1000"` JPY, `"1.500"` KWD), so two equal amounts are equal strings. `Decimal128` drops trailing zeros and `$inc`/`$sum` lose the scale, so `applySerialization` pads every money path last, from the schema's `moneyPath` list, with the document's own currency (a fork's products use the live shop currency). `toDecimalString` moves digits, never divides. A JSON number is refused with 422; more places than the currency has is refused with 422; rates (`taxRate`) stay numbers.
 - **Not every aggregation is revived.** A lean read and `toJSON` hand back decimal text. An aggregation's
   output is whatever its pipeline shaped, so a pipeline that returns stored money row by row
   revives it with `stringifyDecimals`; the serializer pads it on the way out.
@@ -86,7 +86,7 @@ price by accident or written to a document without passing the boundary that rou
 ### Totality is checked at every step, not at the end
 
 `Number.MAX_VALUE` is a finite price whose product with a quantity is not. Once one term is
-`Infinity`, a later negative term makes the running total `NaN` — which reaches the customer as a
+`Infinity`, a later negative term makes the running total `NaN` — which reaches the reader as a
 blank price. So every construction point funnels through one private `asMoney`, which answers
 "nothing owed" for anything non-finite, and normalises `-0` away as a second spelling of an amount
 with one meaning.
@@ -127,8 +127,7 @@ flowchart TD
 A currency's minor unit is not always a hundredth (JPY has none, KWD has three), so
 `toMinorUnits(value, currency)` and `toDecimalString(amount, currency)` take the code they convert
 for. The `Money` brand itself carries no
-currency, so `addMoney` cannot refuse a mismatch: a deployment is single-currency
-(`NODE_DEFAULT_CURRENCY`), and a tag on the type would have one possible value.
+currency, so `addMoney` cannot refuse a mismatch: a deployment is single-currency, and a tag on the type would have one possible value.
 
 The day two currencies mix in one sum, the currency belongs **on this type** rather than beside
 the amount — an `addMoney` that refuses a mismatch is precisely the reason to put it there.

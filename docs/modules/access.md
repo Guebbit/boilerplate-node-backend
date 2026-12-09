@@ -251,6 +251,10 @@ See [Contract Testing](../build/contract-testing.md).
 
 See [Contract fragmentation](../build/contract-fragmentation.md).
 
+## Its kernel file in Modules and tiers
+
+- `access/tenant.ts` — the one site's pinned `_id`, needed by `permissions.ts` before `@modules/access` can be imported. See [Modules and tiers](../understand/modules-tiers.md).
+
 ## Read next
 
 - [`account`](./account.md) — resolves a bearer token into an `AuthContext` via `rolesOf`

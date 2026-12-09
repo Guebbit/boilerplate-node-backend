@@ -12,8 +12,8 @@ How a hot key refreshes without a stampede.
 A popular key expiring is a cache **stampede**: every request being served from it misses at the
 same instant, and all of them run the same expensive query. `scopeKey` answers `true` for
 every cacheable caller (see [No caching depends on who is asking](./redis-cache.md#no-caching-depends-on-who-is-asking)),
-so the crowd behind one entry is exactly that — every visitor to `GET /products` who reads the
-published catalogue, guest or logged-in alike, shares one entry; a caller who sees more bypasses
+so the crowd behind one entry is exactly that — every visitor to `GET /notes` who reads the
+published notes, guest or key-holder alike, shares one entry; a caller who sees more bypasses
 Redis and has no crowd to be part of.
 
 The fix is the pattern behind Rails' `race_condition_ttl`, Caffeine's `refreshAfterWrite`,

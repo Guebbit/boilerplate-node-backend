@@ -664,6 +664,31 @@ Rows of the exceptions table in [API standards](../understand/api-standards.md),
 
 `GET /account` changes `lastActiveAt` on every read, so its ETag changes on every read: `no-store`, forced read, and nobody polls it.
 
+## What it adds to the shared extension points and pages
+
+- `accountView`: members other modules add to `GET /account` and the sign-in answers, read by `account`'s `accountViewOf`. No test yet. See [Extension points](../understand/extension-points.md).
+- Its `personalData.minimise` hooks and `PersonalDataSubject.emailVerified` (a section that matches rows by address answers an export only when it is true) are read by `users` for the inactive-account reap; tests: `src/modules/users/tests/integration/minimise.test.ts`, `src/modules/account/tests/integration/export.test.ts`.
+- External services: social login lives in `src/modules/account/oauth/providers/` (`google`, `github`; any OIDC-shaped provider fits the same port, e.g. Apple, Microsoft, GitLab, Keycloak, Authentik), and an unconfigured provider is treated as absent. See [External services](../understand/external-services.md).
+- Reading it: it is the biggest and least typical module (JWT, cookies, sessions, tokens, 2FA, OAuth), so read `notes` first. See [Reading path](../understand/reading-path.md).
+- Its export runs on the `heavy` worker, and a stream opened while Redis is down gets no cross-copy messages until a later stream on that copy subscribes again. See [Scaling](../understand/scaling.md).
+
+### Injection
+
+Rows of [Injection](../understand/defences/injection.md) that only a tier with sign-in has, or where this module words the answer itself.
+
+| Attack                             | How it works                                                                     | This boilerplate                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NoSQL injection                    | a JSON body carrying `$gt`, `$ne`, `$where`, `$regex` into a filter object       | An operator object fails `z.string()` before it can reach a filter. `POST /account/login` reads `email` raw and the SERVICE parses it against `LoginBody` before querying — `infrastructure/http/controller.ts#parseBody`, `account/services/login.ts#login`                                                                                                |
+| Aggregation / pipeline injection   | user-controlled field names or stages reach an aggregation                       | No stage, field name or `$expr` operand is ever built from request input; the `$expr` uses compare stored fields to each other or to a validated number or date — `users/repository.ts`                                                                                                                                                                     |
+| Mass assignment / autobinding      | a request body bound straight to a model; `role`, `price`, `ownerId` overwritten | Two layers. Every body schema is `.strict()` (`orval.config.ts#override.zod.strict.body`), so an unknown key answers 422 instead of being silently stripped — and even a declared-but-unwanted key has no assignment to reach, because `users/services/update.ts#update` assigns field by field.                                                            |
+| Mass assignment — privilege fields | `role=admin` in a profile update                                                 | the request schema of `PUT /account`, parsed at the edge in `update-account.ts`, is strict and scoped to named fields; `role`, `active` and `password` are not among them, so a user cannot promote themselves — refused with 422, not silently ignored — `account/controllers/update-account.ts`                                                           |
+| Host header injection              | absolute URLs, reset links or cache keys built from `Host`                       | The `Host` header is read only for telemetry — analytics (`analytics/index.ts`) and OTel (`runtime/otel-sdk.ts`) — never to build a link, a redirect or a cache key. Every generated link is built from `NODE_URL` / `NODE_FRONTEND_URL` — `account/emails.ts`, `account/oauth/config.ts`                                                                   |
+| Path / URL parameter injection     | a user value concatenated into a filesystem path or an internal URL              | The client's filename is discarded whole: the staged name is 16 random bytes of hex plus an extension from a closed set (`infrastructure/http/middlewares/upload.ts#resolveUploadFilename`) and the served name is server-derived, `<ownerId>-<digest hash>` — see [Files and uploads](files-and-uploads.md#where-it-gets-stored-and-where-it-is-read-from) |
+
+## Its kernel file in Modules and tiers
+
+- `authentication.ts` — the socket `account` plugs into, so guards need no module import. See [Modules and tiers](../understand/modules-tiers.md).
+
 ## Read next
 
 - [Proving an address, deletion and data export](./account-proof-and-export.md) — a deeper page of this module

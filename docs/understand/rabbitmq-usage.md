@@ -23,7 +23,7 @@ await publishToQueue({
 
 Never a string literal. `EMAIL_QUEUE` and `IMAGE_QUEUE` are aliases of `WORKER_CHANNELS.EMAIL_SEND`
 and `WORKER_CHANNELS.IMAGE_DIGEST`; a module-owned queue reads its own entry off `WORKER_CHANNELS`
-directly (`webhooks`' `WORKER_CHANNELS.WEBHOOK_DELIVER`) — all generated out of `asyncapi.yaml`, so
+directly — all generated out of `asyncapi.yaml`, so
 the name a producer publishes to, the name the consumer drains and the name the contract declares
 are one string. A typo in a literal is not an error anywhere; it is a message on a queue nobody
 reads.
