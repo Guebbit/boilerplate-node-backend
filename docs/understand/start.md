@@ -125,7 +125,7 @@ surely as no barrel would, since there is nothing in it to reach for.
 ## Main strategies already present in the code
 
 - **Contract first**: the [API section](../build/api-contracts.md) starts from [`openapi.yaml`](../build/openapi-workflow.md#openapi-is-the-source-of-truth).
-- **Modular domains**: every domain lives in one folder under `src/modules/`, and adding one is a folder plus `npm run regenerate`, and at most one hand-kept list ([the central edits](../build/module-scaffolder.md#the-central-edits)); removing one is `rm -rf`. See [Modules](./modules.md).
+- **Modular domains**: every domain lives in one folder under `src/modules/`, and adding one is a folder plus `npm run regenerate`; removing one is `rm -rf`. See [Modules](./modules.md).
 - **Layered backend**: routes → middlewares → controllers → services → repositories → models, _inside_ each module. See [Layers](./layers.md).
 - **Database isolation**: [Mongoose](mongodb-mongoose.md) queries stay near repositories, not scattered through controllers.
 - **Fail-open optional infrastructure**: [Redis](redis-cache.md), [Winston](../operate/winston.md), [Tempo](../operate/tempo.md), and [product analytics](analytics.md) improve behavior when configured, but the app keeps running when they are disabled.

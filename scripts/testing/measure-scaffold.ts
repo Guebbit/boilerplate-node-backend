@@ -5,7 +5,7 @@
  * Copies the checkout to a scratch directory, runs `scaffold:module` there, then runs what a
  * developer would run next and reports each result. Report-only: it takes minutes, so it is not in
  * the commit gate. Run it after changing anything under `scripts/scaffold/`, or a shared file the
- * scaffolder edits (the roles YAML, the conformance fixture, the parity canary).
+ * scaffolder touches (the roles YAML, the conformance fixture).
  *
  * The unit tests under `tests/unit/scripts/scaffold/` cover the pure half. This covers what only a
  * whole checkout can: the generated code compiles and lints, its own tests pass, no cross-cutting

@@ -10,8 +10,7 @@ shape; this page is what you actually type.
 
 Both halves are the same claim read in two directions:
 
-> A domain is one folder, plus at most one hand-kept list
-> ([the central edits](module-scaffolder.md#the-central-edits)). `npm run regenerate` writes its registration
+> A domain is one folder. `npm run regenerate` writes its registration
 > (`src/modules.generated.ts`: the import, the `enabledModules` entry and the `ModuleName` member). Adding it costs a
 > folder and those; removing it costs `rm -rf`. Anything else that breaks is **real coupling**, and seeing it is the
 > point.
@@ -33,9 +32,7 @@ The one folder-driven registry, and everything that reads from it: [The module r
 
 ::: tip Steps 1 to 5 can be generated
 `npm run scaffold:module -- <name>` writes the folder, the contract fragment, the permission rules and set,
-the smoke tests and the docs page, then regenerates (which registers the module). It also makes the one
-edit outside the folder that a keyed module still needs (the PUT/PATCH
-parity canary); the grant to `admin` is the folder's own `authorization-roles.yaml`. [Module scaffolder](module-scaffolder.md) has the
+the smoke tests and the docs page, then regenerates (which registers the module). The grant to `admin` is the folder's own `authorization-roles.yaml`. [Module scaffolder](module-scaffolder.md) has the
 flow; the steps below are what it automates, and what you do by hand for a module of another shape.
 :::
 
