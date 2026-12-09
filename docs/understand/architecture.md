@@ -81,7 +81,7 @@ The [Layers](./layers.md) page maps each block to an exact folder.
   downward; see the `infrastructure` / `kernel` line in [Modules](./modules.md).
 - **KISS**: keep flows boring and predictable.
 - **Future proof**: prefer seams where a database or framework could be swapped later — and note
-  that a seam does not have to be substrate-tier: `payments/providers/` is a port owned by the
+  that a seam does not have to be substrate-tier: an outbound `providers/` port is owned by the
   domain whose business it is.
 
 ## Read next

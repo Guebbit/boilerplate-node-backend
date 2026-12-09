@@ -365,6 +365,14 @@ The delivery has a four-state status and no transition table: its moves are atom
 
 `webhooks` is labelled `core`: delivery, retries and signing are generic, and each module declares its own public events on its manifest (`publicEvents`, resolved by `kernel/registry.ts`'s `resolvePublicEvents`), so `webhooks` subscribes to whatever is registered instead of importing another module's event constants directly. See [Subdomains](../understand/strategic-ddd-subdomains.md#4a-core-and-shop).
 
+## Its idempotency
+
+`POST /webhooks/subscriptions` answers the signing secret once, so it takes no `Idempotency-Key`: the ledger would store and replay the secret. See [Idempotency: named exceptions](../understand/idempotency.md#named-exceptions).
+
+## Its fast fields
+
+`GET /webhooks/subscriptions` and `/{id}` carry a failure streak and auto-disable state that deliveries write (`timestamps: false`). Cache `private, no-cache`, FE staleTime 0: passes, because the FE re-checks, so health is never kept.
+
 ## Read next
 
 - [Webhook delivery, switches and updates](./webhooks-delivery.md) — a deeper page of this module
