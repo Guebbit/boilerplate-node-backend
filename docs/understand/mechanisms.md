@@ -33,16 +33,23 @@ Three kinds of collector exist, and the last column of each table says which:
 
 ## Collected from the manifest
 
-| Mechanism                            | A module declares                               | Where                                                      | Collected by                                                                  | Runs                                                      |
-| ------------------------------------ | ----------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Rate limits                          | its budgets                                     | `rate-limits.ts`, manifest `rateLimits`, and `module.yaml` | `resolveRateLimits`, read by `infrastructure/http/middlewares/rate-limit.ts`  | every request to a limited route                          |
-| Jobs                                 | a scheduled or one-off job                      | manifest `jobs`, and `module.yaml`                         | `resolveJobs`, read by `src/app/process-boot.ts` and `scripts/ops/run-job.ts` | boot (stale thresholds, schedule); by hand with `run-job` |
-| Public events                        | how a domain event looks to a subscriber        | manifest `publicEvents`                                    | `resolvePublicEvents`, read by `kernel/events.ts`                             | each time the event is emitted                            |
-| Image targets                        | a collection that owns pictures                 | manifest `imageTargets`                                    | `resolveImageTargets`, read by `src/app/workers.ts` and `src/app/jobs.ts`     | boot; the image worker                                    |
-| Queue consumers                      | a consumer of a queue                           | manifest `consumers`                                       | `resolveConsumers`, read by `src/app/workers.ts`                              | boot of the worker process                                |
-| Language-neutral reads               | the GET paths whose answer ignores the language | manifest `languageNeutralReads`                            | `resolveLanguageNeutralReads`, read by the locale middleware                  | every request                                             |
-| Metrics, analytics                   | its counters and its analytics events           | `metrics.ts`, `analytics.ts`                               | found by name; each registers onto the shared registry                        | when the module loads                                     |
-| Shutdown wait, raw-body paths, fakes | see [Extension points](./extension-points.md)   |                                                            |                                                                               |                                                           |
+| Mechanism                            | A module declares                                       | Where                                                      | Collected by                                                                   | Runs                                                      |
+| ------------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| Rate limits                          | its budgets                                             | `rate-limits.ts`, manifest `rateLimits`, and `module.yaml` | `resolveRateLimits`, read by `infrastructure/http/middlewares/rate-limit.ts`   | every request to a limited route                          |
+| Jobs                                 | a scheduled or one-off job                              | manifest `jobs`, and `module.yaml`                         | `resolveJobs`, read by `src/app/process-boot.ts` and `scripts/ops/run-job.ts`  | boot (stale thresholds, schedule); by hand with `run-job` |
+| Public events                        | how a domain event looks to a subscriber                | manifest `publicEvents`                                    | `resolvePublicEvents`, read by `kernel/events.ts`                              | each time the event is emitted                            |
+| Image targets                        | a collection that owns pictures                         | manifest `imageTargets`                                    | `resolveImageTargets`, read by `src/app/workers.ts` and `src/app/jobs.ts`      | boot; the image worker                                    |
+| Queue consumers                      | a consumer of a queue                                   | manifest `consumers`                                       | `resolveConsumers`, read by `src/app/workers.ts`                               | boot of the worker process                                |
+| Language-neutral reads               | the GET paths whose answer ignores the language         | manifest `languageNeutralReads`                            | `resolveLanguageNeutralReads`, read by the locale middleware                   | every request                                             |
+| Metrics, analytics                   | its counters and its analytics events                   | `metrics.ts`, `analytics.ts`                               | found by name; each registers onto the shared registry                         | when the module loads                                     |
+| Typed settings                       | its config slice                                        | manifest `config`, and `config.ts`                         | `registerModules`, through `kernel/module-config.ts`                           | boot; a bad value refuses the boot                        |
+| Public settings                      | the part of its config the frontend may read            | manifest `publicConfig`                                    | `src/app/config-routes.ts`, for `GET /config`                                  | every request to it                                       |
+| Translations                         | its message files                                       | manifest `locales`, a folder                               | `bootI18n(enabledModuleDirectories('locales'))` in `src/app/boot-rendering.ts` | boot                                                      |
+| Templates                            | its mail and document templates                         | manifest `templates`, a folder                             | `registerTemplateDirectories`, in the same file                                | boot, before the first render                             |
+| Routes                               | its HTTP mounts, and the ones the worker process serves | manifest `mounts`, `workerMounts`                          | `src/app/security.ts` and `src/app/worker-process.ts`                          | boot of each process                                      |
+| Subscriptions                        | the domain events it listens to                         | manifest `subscribe`, and `onRegistered`                   | `registerModules` calls each one                                               | boot, once every module is registered                     |
+| Re-encryption walk                   | the fields it keeps encrypted                           | manifest `reencrypt`                                       | `scripts/ops/reencrypt.ts`                                                     | by hand, when a key rotates                               |
+| Shutdown wait, raw-body paths, fakes | see [Extension points](./extension-points.md)           |                                                            |                                                                                |                                                           |
 
 ## Declared here, read by a tier's module
 
@@ -62,9 +69,12 @@ These resolvers exist in `src/kernel/registry.ts`, and no module of this tier re
 1. Find the row. The declaration is one file in your module's folder, or one manifest entry.
 2. Write it and run `npm run regenerate`. A joined file changes only when its fragment did.
 3. `npm run check` fails when a generated file is stale, and when a reference no longer resolves.
-4. The module that owns the topic keeps its own page: the template for a module is
-   [The template and the manifest](./modules-template.md), and `notes` declares most of these
-   (`src/modules/notes/module.ts` lists them with their files).
+4. Each mechanism is explained where its topic lives, and each of these pages already says how a
+   module adds its own: [The template and the manifest](./modules-template.md) (the manifest and
+   its files; `notes` is the worked copy, and `src/modules/notes/module.ts` lists them),
+   [Shared rules](./shared-rules.md) (the joined rules files and a module's own `rules.yaml`),
+   [Extension points](./extension-points.md) (the doors no module here uses) and
+   [Contract fragmentation](../build/contract-fragmentation.md) (the contracts and probes).
 
 ## Read next
 
