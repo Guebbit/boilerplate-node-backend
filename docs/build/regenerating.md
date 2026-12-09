@@ -26,6 +26,8 @@ a PR: `openapi.yaml`, both AsyncAPI bundles, `api.generated/` and every `*.gener
 is a short list, because something reads it without our tools — see
 [The generated output and what is committed](#the-generated-output-and-what-is-committed).
 
+A full `npm run regenerate` also removes the gitignored `*.generated.ts` files this tier no longer writes (a module folder without `module.ts`, a `scenarios/` file no generator owns), such as the leftovers of another branch; it never touches a tracked file.
+
 ## Steps {#the-one-command}
 
 Whatever you edited — a path, a schema, an event name, a seed record, a probe:

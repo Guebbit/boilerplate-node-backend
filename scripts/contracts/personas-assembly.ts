@@ -17,6 +17,9 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { modulesWith } from '../modules-on-disk';
 
+/** The generated list of account names, relative to the repo root. */
+export const PERSONA_NAMES_FILE = 'scenarios/persona-names.generated.ts';
+
 /** What {@link assemblePersonas} reads: the root file and the modules folder. */
 export interface PersonaSources {
     /** The root file: the header, the shared TOTP secret and the accounts no module owns. */
