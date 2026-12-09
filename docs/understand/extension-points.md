@@ -22,4 +22,5 @@ documented here instead of being exercised by a module that has no need of it.
 ## Read next
 
 - [The template and the manifest](./modules-template.md): what a module declares.
+- [Mechanisms](./mechanisms.md): every declaration a module makes, and what collects it.
 - [Modules](./modules.md): the module registry and what removing one does.
