@@ -369,6 +369,10 @@ The delivery has a four-state status and no transition table: its moves are atom
 
 `sweep:webhook-retries` (`src/modules/webhooks/jobs.ts`) is the worked example of a module's scheduled job ([Module lifecycle](../build/module-lifecycle.md)).
 
+## Its idempotency
+
+`POST /webhooks/subscriptions` answers the signing secret once, so it takes no `Idempotency-Key`: the ledger would store and replay the secret. See [Idempotency: named exceptions](../understand/idempotency.md#named-exceptions).
+
 ## Read next
 
 - [Webhook delivery, switches and updates](./webhooks-delivery.md) — a deeper page of this module

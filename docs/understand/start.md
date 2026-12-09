@@ -47,7 +47,7 @@ flowchart TD
     classDef app fill:#fef3c7,stroke:#d97706,color:#111827;
     classDef dom fill:#dbeafe,stroke:#2563eb,color:#111827;
     class APP app;
-    class P,C,O,U dom;
+    class N,K dom;
 ```
 
 **One domain = one folder** under `src/modules/`. That is the whole rule, and it is what makes
@@ -61,7 +61,7 @@ holds only the pure rules — the part you can test without a database.
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 35, 'rankSpacing': 40}}}%%
 flowchart TD
-    D["📦 <b>orders</b> — the domain<br/><i>everything about orders</i>"]
+    D["📝 <b>notes</b> — the domain<br/><i>everything about notes</i>"]
     D --> R["<b>routes.ts · controllers/</b><br/>the way in"]
     D --> S["<b>service.ts</b><br/>what happens"]
     D --> RP["<b>repository.ts · model.ts</b><br/>how it is stored"]
@@ -75,13 +75,13 @@ flowchart TD
     class R,S,RP normal;
 ```
 
-(Most larger modules split `service.ts` into a `services/` folder, `cart` and `orders` among them — same layer, more files.)
+(Most larger modules split `service.ts` into a `services/` folder, `notes` among them — same layer, more files.)
 
 The word shows up in four senses across this documentation. They are related, but not the same:
 
 | When you read…                | It means                                                    | Example                           |
 | ----------------------------- | ----------------------------------------------------------- | --------------------------------- |
-| "a domain", "modular domains" | one business area = one folder in `src/modules/`            | `notes`, `webhooks`               |
+| "a domain", "modular domains" | one business area = one folder in `src/modules/`            | `notes`                           |
 | "the `domain/` folder"        | the pure-rules layer _inside_ one of those                  | `notes/domain/lifecycle.ts`       |
 | "a domain event"              | a message one domain publishes so others need not import it | `kernel/events.ts`                |
 | "the domain" (in DDD)         | the business itself, as a thing to be modelled              | [Domain layer](./domain-layer.md) |
@@ -96,13 +96,13 @@ one name instead of learning your folder layout — which is why lint can enforc
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 35, 'rankSpacing': 45}}}%%
 flowchart LR
-    SIB["📦 <b>orders</b><br/><i>a sibling domain</i>"]
+    SIB["📦 <b>a sibling</b><br/><i>another domain</i>"]
     B["<b>index.ts</b><br/>the barrel<br/><i>no logic — just re-exports</i>"]
     S["service.ts"]
     R["repository.ts"]
     M["model.ts"]
 
-    SIB ==>|"import { cartService }<br/>from '@modules/cart'"| B
+    SIB ==>|"import { noteService }<br/>from '@modules/notes'"| B
     B -.-> S
     B -.-> R
     B -.-> M
@@ -119,16 +119,16 @@ flowchart LR
 Every module publishes one, whether a sibling imports it or not — see
 [Strategic DDD](./strategic-ddd.md#_5-published-language-—-the-barrel) for why a convenience
 barrel replaced the narrower "only what a sibling needs today" rule. A module with nothing to
-publish yet still gets an empty one: `antibot` is that case, and an empty barrel forbids import as
+publish yet still gets an empty one, and an empty barrel forbids import as
 surely as no barrel would, since there is nothing in it to reach for.
 
 ## Main strategies already present in the code
 
 - **Contract first**: the [API section](../build/api-contracts.md) starts from [`openapi.yaml`](../build/openapi-workflow.md#openapi-is-the-source-of-truth).
-- **Modular domains**: every domain lives in one folder under `src/modules/`, and adding one is a folder plus `npm run regenerate`, and at most one hand-kept list ([the central edits](../build/module-scaffolder.md#the-central-edits)); removing one is `rm -rf`. See [Modules](./modules.md).
+- **Modular domains**: every domain lives in one folder under `src/modules/`, and adding one is a folder plus `npm run regenerate`; removing one is `rm -rf`. See [Modules](./modules.md).
 - **Layered backend**: routes → middlewares → controllers → services → repositories → models, _inside_ each module. See [Layers](./layers.md).
 - **Database isolation**: [Mongoose](mongodb-mongoose.md) queries stay near repositories, not scattered through controllers.
-- **Fail-open optional infrastructure**: [Redis](redis-cache.md), [Winston](../operate/winston.md), [Tempo](../operate/tempo.md), and [product analytics](analytics.md) improve behavior when configured, but the app keeps running when they are disabled.
+- **Fail-open optional infrastructure**: [Redis](redis-cache.md), [Winston](../operate/winston.md), Tempo, and [product analytics](analytics.md) improve behavior when configured, but the app keeps running when they are disabled.
 - **Promise-oriented style**: the codebase often prefers promise chaining over large `async` / `await` + `try/catch` blocks.
 - **Boilerplate over product detail**: examples are intentionally generic so the same shape can be reused in other variants.
 
@@ -150,7 +150,6 @@ surely as no barrel would, since there is nothing in it to reach for.
 | Know which rules are shared data and how a backend loads them      | [Shared rules](./shared-rules.md)                                           |
 | Look up what a domain term means in one module                     | [Glossary](../reference/glossary.md)                                        |
 | Know who may do what, and which rows they see                      | [Authorization](./authorization.md)                                         |
-| Know how people stay signed in, and which of two ways to pick      | [Two ways to stay signed in](./sessions.md)                                 |
 | Know every attack a site can receive, and what stops each one      | [Web Attacks & Defences](../understand/defences/index.md)                   |
 | Know what personal data is processed, and under what basis         | [Data Protection](./data-protection.md)                                     |
 | Know why each piece of personal data is kept as long as it is      | [Data Retention](./data-retention.md)                                       |

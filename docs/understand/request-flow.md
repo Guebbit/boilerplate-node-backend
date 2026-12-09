@@ -67,7 +67,7 @@ flowchart LR
 
 ## Observability signals
 
-Every request produces three independent signal streams in parallel with the flow above.
+Every request produces three independent signal streams in parallel with the flow above. Alloy, Loki and Prometheus in the diagram are the host monitoring every tier ships ([Monitoring and alerts](../operate/first-deploy-monitoring.md)); the OTel Collector, Tempo and Grafana are core's ([Add the app layer from core](../operate/add-monitoring-from-core.md)).
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 55, 'rankSpacing': 80}}}%%
@@ -92,7 +92,7 @@ flowchart LR
 
     subgraph Metrics["Metrics"]
         direction LR
-        Prom["Prometheus\nscrapes /observability/metrics"]
+        Prom["Prometheus\nscrapes the metrics route"]
     end
 
     Grafana["Grafana\ndashboard"]
@@ -127,7 +127,7 @@ flowchart LR
 | Controller                            | Reads HTTP input, **validates it against the contract's Zod schema**, calls the service, answers with the resource, a list object or 204.                                                                          |
 | Service                               | Applies business rules over data that is already the right shape, and **emits the module's audit action** — the write and the record of it are decided in one place. Publishes async jobs to RabbitMQ when needed. |
 | Repository → Mongoose model → MongoDB | Runs the actual database query. Repositories own query shape; models own schema. Controllers never touch either directly.                                                                                          |
-| RabbitMQ                              | Receives heavy async jobs (email, webhook deliveries, image digests, account exports). The HTTP handler responds immediately; a separate worker processes the job at its own pace.                                 |
+| RabbitMQ                              | Receives heavy async jobs (email, image digests). The HTTP handler responds immediately; a separate worker processes the job at its own pace.                                                                      |
 
 A module records its audit action from `service.ts` or `services/*.ts`, beside the write itself.
 The exceptions are handlers that each argue in place why they have to emit themselves. A module with no such handler lists none.
@@ -154,18 +154,18 @@ accepted, and never has to ask whether a field is a string. Which sources a cont
 
 ### Async offloading
 
-Heavy tasks (email, webhook deliveries, image digests, account exports) are pushed to [RabbitMQ](rabbitmq.md) so the HTTP response returns immediately.
+Heavy tasks (email, image digests) are pushed to [RabbitMQ](rabbitmq.md) so the HTTP response returns immediately.
 
 ### Fire-and-forget work
 
-A promise nobody awaits (the verification mail after a signup, a cache write) has no caller left to
+A promise nobody awaits (a mail after a write, a cache write) has no caller left to
 catch its rejection. `void p` does not change that: it only discards the value. The lint rule
 `@typescript-eslint/no-floating-promises` runs with `ignoreVoid: false`, so `void p` is checked
 like `p`.
 
 ### Signals everywhere
 
-[Winston](../operate/winston.md), [Prometheus](../operate/prometheus.md), [OpenTelemetry](../operate/opentelemetry.md), and [Grafana](../operate/grafana.md) make it easier to debug the same request from multiple angles. Each log line carries a `trace_id` that links back to the full trace in Grafana → Tempo.
+[Winston](../operate/winston.md), [Prometheus](../operate/prometheus.md), [OpenTelemetry](../operate/opentelemetry.md), and Grafana make it easier to debug the same request from multiple angles. Each log line carries a `trace_id` that links back to the full trace in Grafana → Tempo.
 
 Full detail: [Cross-cutting strategies](./request-flow-strategies.md).
 
@@ -225,8 +225,9 @@ A refusal that carries no text of its own (a bare 404 from the catch-all, a 409,
 
 Every controller ends its chain with a `.catch()` that calls `rejectDatabaseError`, so nothing
 routinely relies on this branch. But a controller added later may forget one, and forgetting is
-silent. `tests/fuzz/endpoints.fuzz.test.ts` walks every spec operation and is what catches the next
-one. A malformed id is not that case: it is answered before the database by `requireId` and
+silent. `tests/fuzz/endpoints.fuzz.test.ts` walks every spec operation and is what catches the
+next one. A malformed id is not that case: it is answered before the database by `requireId` and
+`parseBody`, and a `CastError` reaching this branch means a route skipped them.
 
 ### The 500 branch says nothing
 

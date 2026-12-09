@@ -383,6 +383,10 @@ which `account` verifies against as well: no package to choose, keep patched or 
 
 `UserListItem` is the schema the export stub of `account` points at (`../users/openapi.yaml#/components/schemas/UserListItem`), and `User` / `UserActions` are the shared kernel's record ([Contract fragmentation: state](../build/contract-fragmentation-state.md)).
 
+## Its idempotency exceptions
+
+`POST /users/{id}/deactivate` is a state-guarded transition (a repeat answers 409), and `POST /users` is guarded by its unique email (Zalando 231). See [Idempotency: named exceptions](../understand/idempotency.md#named-exceptions).
+
 ## Read next
 
 - [Sibling doors and erasure](./users-siblings-and-erasure.md) — a deeper page of this module

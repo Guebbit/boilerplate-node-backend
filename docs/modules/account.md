@@ -571,6 +571,10 @@ The walk ([Contract request data](../build/contract-request-data.md)) cannot rea
 - **Development double.** `account/development.ts` registers the OAuth `fake`, which says "signed in"; it is the one development double the build ships ([Test doubles](../build/test-doubles.md)).
 - **Removal drill.** `rm -rf src/modules/{access,account,users}` is the set the drill removes, because `account → users`, `account → access` and `users → access` are declared edges ([Module removal](../build/module-removal.md)).
 
+## Its idempotency
+
+`POST /account/signup` takes the `Idempotency-Key`: a retried signup must not create two accounts, and the memory is keyed by the caller's address while there is no account yet. A refresh, 2FA setup and its backup codes answer a one-time secret, so they take no key (a refresh retried past the rotation grace is read as theft, by design). A password reset, an email change and `DELETE /account` are harmless to repeat, and a mail resend answers its second call 429. See [Idempotency: named exceptions](../understand/idempotency.md#named-exceptions).
+
 ## Read next
 
 - [Proving an address, deletion and data export](./account-proof-and-export.md) — a deeper page of this module
