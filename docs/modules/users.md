@@ -379,6 +379,10 @@ which `account` verifies against as well: no package to choose, keep patched or 
 
 `model.ts` `.extend()`s the generated bodies. `.extend()` replaces a field outright, so the model restates each bound; the request-contract walk ([Contract request data](../build/contract-request-data.md)) is what notices a bound that was dropped. Its spec-world seeder gives `/users/{id}` a real row, so fuzzed paths reach the handler.
 
+## Its idempotency exceptions
+
+`POST /users/{id}/deactivate` is a state-guarded transition (a repeat answers 409), and `POST /users` is guarded by its unique email (Zalando 231). See [Idempotency: named exceptions](../understand/idempotency.md#named-exceptions).
+
 ## Read next
 
 - [Sibling doors and erasure](./users-siblings-and-erasure.md) — a deeper page of this module

@@ -15,8 +15,8 @@ each. The same happens with a load balancer's retry policy, a `fetch` wrapper wi
 backoff, or a user double-tapping a submit button. This is the default behaviour of every
 network, not an edge case.
 
-The repo already has plenty of DOMAIN idempotency — a unique email, a webhook delivery keyed on its
-own `webhook-id` — but none of it helps a client retrying a request
+The repo already has plenty of DOMAIN idempotency — a unique index, a delivery keyed on its
+own id — but none of it helps a client retrying a request
 the server has never seen before, because the client's own "this is the same attempt" fact is
 one only the client holds. `Idempotency-Key` is how it hands that fact to the server.
 
@@ -60,8 +60,7 @@ The fingerprint is the method, the **concrete** path and the canonicalised body.
 the route template: two actions on different notes share a template and an empty body, and must
 not share an answer.
 
-It is stored as a keyed digest, never a bare hash: `POST /signup` bodies carry the plaintext
-password. See [Pseudonymised identifiers](./security.md#pseudonymised-identifiers).
+It is stored as a keyed digest, never a bare hash: a body can carry a secret. See [Pseudonymised identifiers](./security.md#pseudonymised-identifiers).
 
 `src/infrastructure/http/middlewares/idempotency.ts` is the middleware; the schema lives beside
 it in `idempotency-model.ts`. Mounted per route — never globally, the same way
@@ -77,14 +76,14 @@ older than five minutes belongs to an attempt taken to be dead; a retry takes it
 conditional update, so of two racing retries exactly one wins. An ordinary key then runs the
 handler again. A do-not-retry key never does: see below. "Caller" is the
 authenticated account id, or the request's address for a public route with no account yet
-(signup, the contact form) — scoping by caller is what stops one person from reading another's
+(a form anyone can send) — scoping by caller is what stops one person from reading another's
 cached reply merely by guessing or observing their key.
 
 ### Which id to send {#which-id}
 
 Send a random id, such as a UUID, and a new one for every new write. A retry sends the same one again.
 
-The memory belongs to the account, not to the API key: everything that signs in as one person, all their sessions and API keys, is one caller.
+The memory belongs to the caller, not to the credential: everything that signs in as one person is one caller.
 Two programs of one person that both send `job-42` collide:
 
 | The second program sends                                                                                                            | It gets                                                                                          |
@@ -96,7 +95,7 @@ Two programs of one person that both send `job-42` collide:
 
 So two programs that each create the same record under one counter-made id end up with one record, not two. A random id does not collide. Stripe
 and Adyen scope by account and advise random ids too; the IETF draft leaves the scope to the server. What the account scope buys: a retry that
-switches to another API key of the same person still replays, instead of running the write twice.
+switches to another credential of the same person still replays, instead of running the write twice.
 
 ## Why Mongo, not Redis
 
@@ -105,14 +104,13 @@ pressure Redis evicts **any** key, including one written seconds ago with hours 
 An evicted idempotency record does not fail loudly — it silently becomes a duplicate write, at
 exactly the moment the system is under load and least able to notice. An idempotency ledger is a
 source of truth, so — like every other durable, TTL-bound collection in this repo
-(`auditlogs`, `webhookdeliveries`) — it lives in Mongo.
+(`jobs`, `idempotencyrecords`) — it lives in Mongo.
 
 ## Where it is mounted
 
-| Route                  | Why                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------ |
-| `POST /account/signup` | Sybil accounts aside, a retried signup must not create two.                                      |
-| `POST /notes`          | The template's idempotent create: a retried create replays the first answer, not a second draft. |
+| Route         | Why                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| `POST /notes` | The template's idempotent create: a retried create replays the first answer, not a second draft. |
 
 ## Do-not-retry operations
 
@@ -157,7 +155,7 @@ flowchart TD
 
 The done-mark is written after the answer has gone out, so a process stopped right then would strand
 the key in flight, and a client's retry would read a false "unknown". `settleIdempotencyMarks` waits
-for pending marks in `shutdownInfra` (beside the PDF renders) for that reason; the MongoDB driver
+for pending marks in `shutdownInfra` for that reason; the MongoDB driver
 cuts in-use connections on `close()`, so without it a deploy loses a mark now and then.
 
 ## Named exceptions
@@ -167,13 +165,13 @@ Every POST or PATCH whose repeat would write again accepts an optional key
 here, each with the reason a repeat is safe, because the IETF draft asks that an exception be
 published:
 
-| Class                                | Why a retry is safe                                   | Examples                                                                                                                                                                                         |
-| ------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| a state-guarded transition           | the repeat is refused with a 409 by the state machine | `POST /notes/{id}/publish`, `POST /users/{id}/deactivate`                                                                                                                                        |
-| a secondary key                      | the domain refuses a duplicate (Zalando 231)          | `POST /users` (unique email)                                                                                                                                                                     |
-| an answer carrying a one-time secret | the ledger would store the secret and replay it       | `POST /api-keys`, `POST /webhooks/subscriptions`, 2FA setup and backup codes, `POST /account/refresh` (its answer is a fresh token; a retry past the rotation grace is read as theft, by design) |
-| the receiver's own key               | the partner de-duplicates on the same `webhook-id`    | webhook replay: the same delivery row and the same `webhook-id`; a replay already in flight answers 409                                                                                          |
-| a repeat that is harmless            | running it twice leaves the same state                | password reset, email change, `DELETE /account`; a cooldown send (a mail resend) answers its second call 429                                                                                     |
+| Class                                | Why a retry is safe                                   | Examples                                                                                                         |
+| ------------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| a state-guarded transition           | the repeat is refused with a 409 by the state machine | `POST /notes/{id}/publish`                                                                                       |
+| a secondary key                      | the domain refuses a duplicate (Zalando 231)          | a create against a unique field                                                                                  |
+| an answer carrying a one-time secret | the ledger would store the secret and replay it       | a created key or secret, a token refresh                                                                         |
+| the receiver's own key               | the partner de-duplicates on the same `webhook-id`    | a fork's webhook replay: the same delivery row and the same `webhook-id`; a replay already in flight answers 409 |
+| a repeat that is harmless            | running it twice leaves the same state                | a password reset, a delete; a cooldown send answers its second call 429                                          |
 
 ## What a failure stores
 
