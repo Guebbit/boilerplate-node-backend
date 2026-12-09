@@ -58,7 +58,7 @@ flowchart LR
 - Keep controllers thin and move reusable rules into services.
 - Reuse shared schemas, parameters, and responses inside [`openapi.yaml`](./openapi-workflow.md#openapi-is-the-source-of-truth).
 - Keep response handling consistent so auth, caching, metrics, and tracing can plug into the same request path.
-- Treat the sample entities (`users`, `notes`, `observability`) as examples of API patterns, not product law.
+- Treat the sample entities (`notes`) as examples of API patterns, not product law.
 
 ## Read next
 

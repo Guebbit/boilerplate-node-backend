@@ -108,7 +108,7 @@ None of the three is a gate, by design:
   points, but a new false positive deserves a judgement, not a red build.
 - **jscpd** — two handlers can look alike because the contract makes them look alike, with no
   shared logic to extract.
-- **The shallow counter** — a threshold cannot tell `isRefundable(order)` from `add(a, b)`.
+- **The shallow counter** — a threshold cannot tell `isPublishable(note)` from `add(a, b)`.
 
 ## How to run one
 

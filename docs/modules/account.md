@@ -737,6 +737,10 @@ Rows of [Injection](../understand/defences/injection.md) that only a tier with s
 
 - `authentication.ts` — the socket `account` plugs into, so guards need no module import. See [Modules and tiers](../understand/modules-tiers.md).
 
+## Its tests in the contract suite
+
+Another customer's id, and another customer's rows in a list, answer as if they did not exist (`tests/contract/ownership-*.test.ts`), and one account's export holds nothing of another's (`tests/cross-cutting/personal-data-export-isolation.test.ts`). `test:contract:cookie` runs the whole contract suite with `NODE_SESSION_MODE=cookie`, so every operation answers the spec when a session id in a cookie signs the caller in ([Contract testing](../build/contract-testing.md)).
+
 ## Read next
 
 - [Proving an address, deletion and data export](./account-proof-and-export.md) — a deeper page of this module

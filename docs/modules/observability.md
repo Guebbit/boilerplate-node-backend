@@ -342,6 +342,10 @@ In [Modules and tiers](../understand/modules-tiers.md) this is the row it owns:
 
 - Prometheus scrape guard — `src/modules/observability/metrics-scraper.ts` — guards one module's own route, not shared — see [observability](../modules/observability.md)
 
+## Its routes without credentials
+
+In the app-health integration spec, an observability route called without auth answers `401`, not `404` or `500`, which is the guarded-route case the spec checks ([Integration testing](../build/integration-testing.md)).
+
 ## Read next
 
 - [`audit-logs`](./audit-logs.md) — the collection behind the audit route

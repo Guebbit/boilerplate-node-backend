@@ -58,13 +58,15 @@ Every file starts the same way — one import for its side effect, `setupTestDb(
 ```ts
 import '@tests/contract';
 import { setupTestDb } from '@tests/setup-test-db';
-import { api, authenticateAs } from '@tests/http';
+import { apiWithEnv } from '@tests/api';
 
 setupTestDb();
 
-it('matches the contract for an unrestricted caller', async () => {
-    const { bearer } = await authenticateAs('admin');
-    const response = await api().get('/users').set('Authorization', bearer);
+it('matches the contract for a signed-in caller', async () => {
+    const key = 'ab'.repeat(32);
+    const response = await apiWithEnv({ NODE_ADMIN_KEY: key })
+        .get('/notes')
+        .set('Authorization', `Bearer ${key}`);
 
     expect(response.status).toBe(200);
 });
