@@ -389,7 +389,7 @@ which `account` verifies against as well: no package to choose, keep patched or 
 
 ## What mutating its model costs
 
-`users/model.ts` is imported by nearly every test file, so its initial run loads most of the suite into one process: on a 4 GB runner 30 shards ran out of memory in 10–20 minutes, before any mutant ran ([Mutation testing sweeps](../build/mutation-testing-sweeps.md)). Mutating its schema reloads everything and runs all the tests, about 33 s per mutant ([Running mutation tests](../build/mutation-testing-running.md)).
+`users/model.ts` is imported by nearly every test file, so its initial run loads most of the suite into one process: on a 4 GB runner 30 shards ran out of memory in 10–20 minutes, before any mutant ran ([Mutation testing sweeps](../build/mutation-testing-sweeps.md)). Mutating its schema reloads everything and runs all the tests, about 33 s per mutant ([Running mutation tests](../build/mutation-testing-running.md)). Measured on it with `--dryRunOnly` (205 related test files, 8 GB heap): out of memory without either fix, out of memory by file 27 (+420 MB a file) with collection only, finished and levelled off near 4.4 GB with both ([Mutation testing memory](../build/mutation-testing-memory.md)). Its `routes.ts` is a route table literal that runs at import time, so its mutants are covered and come back as 36 survivors ([Mutation testing ruler](../build/mutation-testing-ruler.md)).
 
 ## Its API-standard exceptions
 
