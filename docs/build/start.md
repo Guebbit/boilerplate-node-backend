@@ -36,6 +36,7 @@ flowchart LR
 - [OpenAPI Workflow](./openapi-workflow.md)
 - [AsyncAPI Workflow](./asyncapi-workflow.md)
 - [Contract Ownership & Fragmentation](./contract-fragmentation.md)
+- [The demo profile](./demo-profile.md)
 - [Regenerating After a Change](./regenerating.md)
 - [Versioning and Retiring an Endpoint](./versioning.md)
 

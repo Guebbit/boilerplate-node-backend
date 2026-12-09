@@ -153,8 +153,7 @@ through `isDeployed(<module>)` from `@tests/paths`, and a canary floor is `≥ 1
 (see below).
 
 A rule that holds for every module but is easiest to prove on another module's sample has two homes, so
-deleting the sample never takes the rule with it: the generic file proves it on a core entity (`notes`,
-`users`, a language, the caller's own account), and the other module's rows live in a sibling file or in
+deleting the sample never takes the rule with it: the generic file proves it on a core entity such as `notes`, and the other module's rows live in a sibling file or in
 that module's own `tests/`. Examples: `conditional-writes-core.test.ts` and
 `etag-on-every-answer-core.test.ts` (their shared doors and census are
 `tests/support/etag-answers.ts`).
@@ -250,7 +249,7 @@ ones a sweep cannot express:
   therefore reads as domain-free. There is no name to grep for. The fix is per-canary — assert the
   sweep is consistent with the disk (`found.length === onDisk.length`) with a floor of `≥ 1`.
 - **A mechanism test using a domain as sample data.** A test that renders every mail template
-  imports each module's mail builder; `mailer-templates.test.ts` holds the core's. Every such import is through a legitimate public
+  imports each module's mail builder; `mailer-templates.test.ts` holds that one. Every such import is through a legitimate public
   surface, so no import rule can distinguish it from a correct one. What makes it fragile is
   the _reason_ for the import, and that is a judgement call.
 - **A named export from a generated file.** The client-collection generator reads

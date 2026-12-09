@@ -65,7 +65,7 @@ and the headers schema every event shares; each event is declared by the module 
 fail the bundle.
 
 Each channel also carries `x-read-rule`: `public`, or the declared tenant rule (no conditions) a subscriber
-must hold to receive that event. a module that serves the catalogue reads it at boot and refuses a channel
+must hold to receive that event. A module that serves the catalogue reads it at boot and refuses a channel
 without a usable one; the bundler passes it through untouched into `asyncapi.public.yaml`
 (who may subscribe to what).
 

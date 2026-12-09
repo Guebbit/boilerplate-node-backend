@@ -71,8 +71,8 @@ These are weighted rather than uniform. Uniform random strings essentially never
 
 The same generator fills **query parameters** from each operation's `in: query` declarations —
 required ones always, optional ones sometimes, an array as a repeated key. **Path parameters**
-name real rows where the path says which kind: each installed module seeds its own rows (the
-users, the notes, whatever the tier carries) before each operation, so `/notes/{id}/publish` reaches the publish rather than stopping at a 404.
+name real rows where the path says which kind: each installed module seeds its own rows (the notes,
+whatever else the tier carries) before each operation, so `/notes/{id}/publish` reaches the publish rather than stopping at a 404.
 A path whose resource is not seeded still gets a well-formed id nothing holds.
 
 ### `allOf` is folded, not flattened

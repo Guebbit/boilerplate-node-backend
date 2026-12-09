@@ -87,8 +87,7 @@ re-derive. The non-negotiables, all of which it already implements:
 - **`https:` only**, and range classification done by a library (`ipaddr.js`), not by hand.
 
 Reuse the guard rather than writing a fresh check: the IPv6 embedding forms alone — mapped, 6to4,
-Teredo — are a class of bug a hand-rolled range test gets wrong. See
-The delivery path.
+Teredo — are a class of bug a hand-rolled range test gets wrong.
 
 ## Read next
 

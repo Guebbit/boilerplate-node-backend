@@ -51,9 +51,9 @@ A job cannot test the file tree in its own `if:`. `detect-modules` in `ci.yml` d
 (`test -d src/modules/<name>`) and the job reads its output, so a repository without the module shows the job
 as skipped instead of red. The same file therefore serves every tier.
 
-| Output    | Read by                              | Why that module                                    |
-| --------- | ------------------------------------ | -------------------------------------------------- |
-| `account` | `replicas`, `broker`, `frontend-e2e` | Every case starts with the sign-up and login flow. |
+| Output    | Read by                                      | Why that module                                    |
+| --------- | -------------------------------------------- | -------------------------------------------------- |
+| `account` | `replicas`, `broker`, `test-contract-cookie` | Every case starts with the sign-up and login flow. |
 
 `backup-drill` and `deploy-drill` read no module, so they run in every repository. Add an output when another
 job starts to need a module. Chromium is not an output: both image stages (`dev` and `runtime`) copy the `browser` module's `module.yaml` when it exists and install Chromium only then, so every builder gets the same answer with no flag.

@@ -177,7 +177,7 @@ goes for `MODULE_ASYNC_ORDER` if you wrote a top-level `asyncapi.yaml` (not `asy
 — see below). An `analytics.ts` needs no entry anywhere — the name is swept off disk. A
 `scenarios/<name>.ts`, if the domain has demo data, is found by `npm run regenerate`, which
 writes `scenarios/module-fixtures.generated.ts` — the rows themselves are produced by seeding the
-catalogue and writing through the repositories at boot, not assembled from a committed list.
+demo data and writing through the repositories at boot, not assembled from a committed list.
 
 Whether the channels reach a browser is a naming choice, not a registry entry: `asyncapi.yaml` IS
 the module's public event catalogue — an SSE stream, a websocket — and lands in `asyncapi.public.yaml`,

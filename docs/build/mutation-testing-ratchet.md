@@ -20,7 +20,7 @@ So `mutation-baseline.json` records a score **per file**, and `scripts/mutation/
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 45, 'rankSpacing': 50}}}%%
 flowchart LR
-    New["this run:\ncart.ts 91%"] --> Cmp{"vs baseline\ncart.ts 85%"}
+    New["this run:\nnotes.ts 91%"] --> Cmp{"vs baseline\nnotes.ts 85%"}
     Cmp -->|"higher"| Up["baseline := 91%\ngain locked in"]
     Cmp -->|"same (±1)"| Hold["held"]
     Cmp -->|"lower"| Fail["FAIL, naming the file\nbaseline stays at 85%"]
@@ -49,7 +49,7 @@ far more product code than this — but that code is written once, by whoever fo
 fork inherits _unchanged_ is the core: the cache adapter, the queue adapter, the upload pipeline,
 the auth service, the error interpreter. A bug there ships to every project that ever started here.
 
-So the order is by **blast radius**, not by percentage. a bearer resolver at 53% mattered more
+So the order is by **blast radius**, not by percentage. A bearer resolver at 53% mattered more
 than a lower-scoring model, because every application has one and not every one has that model.
 
 ### `total` versus `covered` — two different jobs

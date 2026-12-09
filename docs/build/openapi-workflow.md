@@ -162,7 +162,7 @@ POST operation fits one of them.
   place/lift, assign/unassign (an owner), assign/revoke (a grant), archive/unarchive.
   See [A toggle is a pair of actions](../understand/write-methods.md#a-toggle-is-a-pair-of-actions).
 - **No preposition** in a new name, and no new `ById`. Kept as written house choices: the existing
-  `ById`/`ByProductId`, `ByHand` (a stored domain term), `ToCart`, `ProofOf`.
+  `ById`/`ByNoteId`, `ByHand` (a stored domain term), `ToDraft`, `ProofOf`.
 - No lint: the shapes are a convention a reviewer applies.
 
 ## Request body names
