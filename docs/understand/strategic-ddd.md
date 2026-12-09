@@ -76,12 +76,12 @@ This is the oldest rule in the repo and the one everything else hangs off. It is
 A module's imports are its dependency list. What they do not say is what KIND of reach each one is,
 and the kinds differ enormously in what they cost when the upstream moves:
 
-| Kind                 | What it means                                                       | Cost when the upstream changes                   | Example           |
-| -------------------- | ------------------------------------------------------------------- | ------------------------------------------------ | ----------------- |
-| `conformist`         | reads the upstream's records as they are, no translation, no say    | **high** — the shape is your shape too           | `cart → products` |
-| `customer-supplier`  | asks the upstream to _do_ something; its surface answers the demand | medium — the call survives, the payload may not  | `cart → orders`   |
-| `published-language` | receives vocabulary, not records: pure functions over plain data    | **low** — neither side knows the other's storage | `cart → delivery` |
-| `shared-kernel`      | both read and write the same model                                  | **highest** — every change agreed twice          | `account → users` |
+| Kind                 | What it means                                                       | Cost when the upstream changes                   | Example          |
+| -------------------- | ------------------------------------------------------------------- | ------------------------------------------------ | ---------------- |
+| `conformist`         | reads the upstream's records as they are, no translation, no say    | **high** — the shape is your shape too           | a fork's `b → a` |
+| `customer-supplier`  | asks the upstream to _do_ something; its surface answers the demand | medium — the call survives, the payload may not  | a fork's `b → a` |
+| `published-language` | receives vocabulary, not records: pure functions over plain data    | **low** — neither side knows the other's storage | a fork's `b → a` |
+| `shared-kernel`      | both read and write the same model                                  | **highest** — every change agreed twice          | a fork's `b → a` |
 
 Anticorruption layer is deliberately absent from the list. It is the right pattern for a model you
 do not control, and every module here is a sibling in this repo. Where a module does wrap an

@@ -159,6 +159,7 @@ The consequences are worth knowing:
 - Templates contain no `t(...)` calls. `<%= greeting %>`, never `<%= t('…') %>`.
 - The workers import no i18n at all, and cannot silently send an email in the boot language.
 - A template that grows a line grows a field in the one `emails.ts` that builds it — and a variable that is never supplied is an EJS `ReferenceError`, not a blank line.
+- `tests/unit/infrastructure/adapters/mailer-templates.test.ts` renders every template, in every supported locale, through those builders — which is where a missing key surfaces.
 
 ### Using a hosted provider
 

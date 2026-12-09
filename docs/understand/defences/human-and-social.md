@@ -6,7 +6,7 @@ audience: [developer, architect]
 # Human and social
 
 Attacks on people, not code. The family every other page's controls route around: no amount of
-token rotation helps when the key holder pastes the admin key into a convincing copy of your key screen,
+token rotation helps when someone pastes their sign-in secret into a convincing copy of your sign-in screen,
 and no authorization model helps when someone is talked into handing the key over.
 
 Included rather than omitted for one reason: **software decides how much a successful social

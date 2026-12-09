@@ -79,13 +79,14 @@ Each one plugs in the same way: [§ 4](#_4-·-adding-a-provider-to-a-port).
 
 Nothing to write. These already speak a protocol somebody else's server also speaks.
 
-| Concern                 | Protocol             | Default                                                                            | Where to read                     |
-| ----------------------- | -------------------- | ---------------------------------------------------------------------------------- | --------------------------------- |
-| **Transactional email** | SMTP (nodemailer)    | any SMTP host; a JSON transport under test, and the demo outbox in demo mode       | [Email](./email-and-rendering.md) |
-| **Cache**               | Redis                | caching is off when no Redis URL is set (or `NODE_REDIS_CACHE_ENABLED=0`)          | [Redis Cache](./redis-cache.md)   |
-| **Rate-limit counters** | Redis                | in-memory; its own Redis instance (`noeviction`), so a cache flood cannot evict it | [Security](./security.md)         |
-| **Message queue**       | AMQP 0-9-1 (amqplib) | RabbitMQ in the compose stack                                                      | [RabbitMQ](./rabbitmq.md)         |
-| **Database**            | MongoDB 9 wire       | the bundled container                                                              | [MongoDB](./mongodb-mongoose.md)  |
+| Concern                     | Protocol                 | Default                                                                            | Where to read                              |
+| --------------------------- | ------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------ |
+| **Transactional email**     | SMTP (nodemailer)        | any SMTP host; a JSON transport under test, and the demo outbox in demo mode       | [Email](./email-and-rendering.md)          |
+| **Cache**                   | Redis                    | caching is off when no Redis URL is set (or `NODE_REDIS_CACHE_ENABLED=0`)          | [Redis Cache](./redis-cache.md)            |
+| **Rate-limit counters**     | Redis                    | in-memory; its own Redis instance (`noeviction`), so a cache flood cannot evict it | [Security](./security.md)                  |
+| **Message queue**           | AMQP 0-9-1 (amqplib)     | RabbitMQ in the compose stack                                                      | [RabbitMQ](./rabbitmq.md)                  |
+| **Database**                | MongoDB 9 wire           | the bundled container                                                              | [MongoDB](./mongodb-mongoose.md)           |
+| **Logs · metrics · traces** | Loki · Prometheus · OTLP | the bundled Grafana stack                                                          | the operate page "Observability reference" |
 
 Every one of these is a managed offering somewhere. The point of the column is that **choosing a
 managed one is a URL change**, not a migration — and that the self-hosted default is a complete

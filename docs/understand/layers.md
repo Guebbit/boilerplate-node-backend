@@ -60,8 +60,9 @@ The rulebook is Domain-Driven Design as Evans (_DDD_, 2003; _DDD Reference_, 201
 4. Core's kernel is `src/domain-primitives/`. There is no second kernel; money stays in it.
 5. Same-looking code in two modules stays where it is unless it is the same knowledge (DRY).
 
-| Not here | Why |
-| -------- | --- |
+| Not here                                                                          | Why                                                                                  |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `checkShipLines` (a fork's delivery) and `checkRequestedLines` (a fork's returns) | Same shape, different knowledge: each module owns its "what remains". A coincidence. |
 
 Three things share the word "kernel", and they are different:
 

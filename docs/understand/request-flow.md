@@ -67,7 +67,7 @@ flowchart LR
 
 ## Observability signals
 
-Every request produces three independent signal streams in parallel with the flow above. Alloy, Loki and Prometheus in the diagram are the host monitoring every tier ships ([Monitoring and alerts](../operate/first-deploy-monitoring.md)); the OTel Collector, Tempo and Grafana are core's ([Add the app layer from core](../operate/add-monitoring-from-core.md)).
+Every request produces three independent signal streams in parallel with the flow above. Alloy, Loki and Prometheus in the diagram are the host monitoring every tier ships ([Monitoring and alerts](../operate/first-deploy-monitoring.md)); the OTel Collector, Tempo and Grafana are core's (the operate page "Add the app layer from core").
 
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 55, 'rankSpacing': 80}}}%%

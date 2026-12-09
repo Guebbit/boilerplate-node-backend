@@ -127,7 +127,6 @@ The body **is** the new resource (RFC 9110 §9.3.4).
 | a secret with its own door          | `password`                                                 | `POST /account/password`, the reset flow      |
 | a sign-in channel with its own door | `email`                                                    | `POST /account/email-change`                  |
 | an uploaded file                    | `imageUrl`                                                 | a multipart upload; an explicit `null` clears |
-| a pointer owned by the parent       | an address's `default`                                     | `PUT /account/addresses/{id}/default`         |
 
 An image is the case that shapes the rule: a client can no longer send the current path back
 (`imageUrl` accepts `null` only), so a PUT that never mentions it must keep it, or every
@@ -182,11 +181,11 @@ Sent again, it writes nothing and sends no second domain event, mail or audit ro
 §9.2.2). An analytics hit or a stream refresh may repeat. What it answers with nothing left to
 remove follows what the URI names now:
 
-| The URI names...                                                                                   | Sent again, it answers            | Example                                                         |
-| -------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------- |
-| one thing that no longer answers a GET                                                             | 404                               | a row, a line, a session, a link, a withdrawn order note        |
-| one thing that still answers a GET, marked deleted or revoked, for the caller allowed to delete it | the same success                  | a soft-deleted product, user or order; a revoked API key        |
-| a collection or a pending request                                                                  | the same success, even when empty | `DELETE /cart/items`, `/notifications`, `/account/email-change` |
+| The URI names...                                                                                   | Sent again, it answers            | Example                                             |
+| -------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------- |
+| one thing that no longer answers a GET                                                             | 404                               | a row, a line, a session, a link                    |
+| one thing that still answers a GET, marked deleted or revoked, for the caller allowed to delete it | the same success                  | a soft-deleted user; a revoked API key              |
+| a collection or a pending request                                                                  | the same success, even when empty | `DELETE /account/sessions`, `/account/email-change` |
 
 A row kept with its content withdrawn but with no GET of its own is gone: 404.
 
@@ -313,11 +312,11 @@ Full detail: [Conditional writes: ETag and If-Match](./write-methods-conditional
 
 A date filter on a read has one of three spellings. Each means one thing.
 
-| Spelling                    | Meaning                                                       | Where                           |
-| --------------------------- | ------------------------------------------------------------- | ------------------------------- |
-| `<field>From` / `<field>To` | Inclusive, date-time, optional; filters that field            | the modules that filter by date |
-| `from` / `to`               | A report period in calendar days, required                    | `stats`                         |
-| `since` / `until`           | A log's "strictly after" and "up to and including", date-time | `audit-logs`, `observability`   |
+| Spelling                    | Meaning                                                       | Where                             |
+| --------------------------- | ------------------------------------------------------------- | --------------------------------- |
+| `<field>From` / `<field>To` | Inclusive, date-time, optional; filters that field            | the modules that filter by date   |
+| `from` / `to`               | A report period in calendar days, required                    | the modules that report by period |
+| `since` / `until`           | A log's "strictly after" and "up to and including", date-time | `audit-logs`, `observability`     |
 
 A new date filter picks one of the three; a fourth spelling needs a card.
 
