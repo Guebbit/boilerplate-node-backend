@@ -29,6 +29,15 @@ const context = {
 };
 
 describe('deadAuditCitations', () => {
+    it('expands a brace set and checks each spelling', () => {
+        const text = 'The `src/kernel/{registry,gone}.ts` files.';
+
+        expect(deadAuditCitations([{ path: 'a.md', text }], context)).toEqual({
+            citations: 2,
+            dead: ['a.md: src/kernel/gone.ts']
+        });
+    });
+
     describe('markdown', () => {
         it('counts a live path and reports a dead one, with the file that cites it', () => {
             const text = 'See `src/kernel/registry.ts` and `src/modules/orders/model.ts`.';

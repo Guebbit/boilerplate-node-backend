@@ -19,8 +19,8 @@ The paired frontend keeps its own copy, the same text except the report root (`r
 
 - Examples: `npm run mutation`, `npm run regenerate`, Stryker, Cypress, a build, an e2e capture.
 - Do not start until the user says yes, or says to go on without it ("I already ran it").
-- Never run these, even when asked mid-audit: `mutation:pull`, `mutation:full`,
-  `test:mutation:pull`, `test:mutation:baseline`. They write the tracked baseline, which is a
+- Never run these, even when asked mid-audit: `mutation:full`, `mutation:pull`,
+  `mutation:check -- --update` and `--merge`. They write the tracked baseline, which is a
   separate job.
 
 ## 3. End with a plan suggestion
@@ -47,9 +47,11 @@ The paired frontend keeps its own copy, the same text except the report root (`r
 
 - The argument is a module, a path, `--diff` or `whole-repo`.
 - An empty argument means `whole-repo`, for every audit.
-- `--diff` = the modules touched by `git status --porcelain` plus `git diff --name-only main...HEAD`
-  (three dots: from the merge base). Run both in the repo under audit.
-- On `main` itself the branch half is empty, so `--diff` is the working tree alone.
+- `--diff` = the modules touched by `git status --porcelain` plus `git diff --name-only <base>...HEAD`
+  (three dots: from the merge base). `<base>` is this lane's own tier base (`main`, `core` or
+  `hand/fork-empty`): the candidate with the fewest commits in `git rev-list --count <it>..HEAD`
+  (a tie gives the same merge base). Never assumed to be `main`. Run both in the repo under audit.
+- On the base itself the branch half is empty, so `--diff` is the working tree alone.
 - An empty `--diff` stops with "nothing changed". It never becomes `whole-repo`.
 - A skill may widen a non-empty diff by its own stated rule, and says so in the report.
 - A `whole-repo` run states its size and slicing at the top of the report.

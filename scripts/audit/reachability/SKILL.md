@@ -141,7 +141,7 @@ ranked.
 
 For anything but `reachable`, give the ONE request that proves it — method, path,
 headers, body, and any pre-flight call the real path makes that the test omits.
-It is usually one line: the reuse case needed nothing but `runTokenCleanup()`
+It is usually one line: the reuse case needed nothing but the cleanup job's entry point
 before the replay.
 
 ## Output

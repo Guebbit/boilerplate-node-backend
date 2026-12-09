@@ -126,6 +126,7 @@ be gated in `src/` (`no-floating-promises` with `ignoreVoid: false`); check, do 
 ```bash
 rg -n "eslint-disable.*no-restricted-syntax" <paths>   # every production try/catch carries one
 rg -n "\.catch\(" <paths>
+rg -n "\bcatch\s*[({]" <paths> scripts/          # plain try/catch, which the eslint-disable search misses; `.catch(` has its own search above
 rg -n "finally" <paths>
 rg -n "\?\? (\[\]|null|undefined|\{\})" <paths>
 rg -n "void [a-zA-Z_]" <paths>

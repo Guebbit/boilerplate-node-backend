@@ -115,7 +115,7 @@ modelling a module earns, the complexity of its logic picks the pattern, and a p
 
 ### 1 — claims first, with the code closed
 
-Read `docs/understand/{strategic-ddd,tactical-ddd,domain-layer,modules,module-lifecycle}.md`, the
+Read `docs/understand/{strategic-ddd,tactical-ddd,domain-layer,modules}.md`, the
 in-scope `docs/modules/<module>.md`, the `module.ts` docblocks and the `module.yaml` comments.
 **A `whole-repo` run.** The module pages do not fit one reader. Before you read a page, name the
 slices at the top of `whole-repo.claims.md`: clusters of related modules (sub-pages go with their

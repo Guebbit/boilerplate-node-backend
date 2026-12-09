@@ -41,7 +41,7 @@ titles look similar. Use the evidence, in this order:
 ### 2 — find the passengers
 
 Within each group, identify tests whose removal would not lower the mutation
-score or branch coverage. A test that kills no mutant no other test kills, and
+score (coverage is not measured). A test that kills no mutant no other test kills, and
 covers no line no other test covers, is a passenger.
 
 Distinguish two kinds and say which:

@@ -25,13 +25,13 @@ Run once per repo. The paired frontend keeps its own copy of this skill.
 
 ## What this audit checks
 
-| Finding        | What it means                                                                                             | Rulebook                  |
-| -------------- | --------------------------------------------------------------------------------------------------------- | ------------------------- |
-| **Missing**    | A declaration, a member, or an option passed to a library call has no docblock                            | CC-1, third-party section |
-| **Wrong form** | A function comment, or any comment over one line, written as `//`; or a prose `See:` instead of `@see`    | CC-1, CC-4                |
-| **Wrong**      | The comment says something the code contradicts. The costly one: a lint rule only notices a `@param` name | the two questions         |
-| **Bloated**    | Over the prose budget, restates the name, narrates history, or retells what a `docs/` page already says   | prose budget              |
-| **Unlinked**   | Covers a topic a `docs/` page owns, without an `@see` to it                                               | CC-4                      |
+| Finding        | What it means                                                                                             | Rulebook                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Missing**    | A declaration, a member, or an option passed to a library call has no docblock                            | `docs/build/code-comments.md` § Commenting third-party / unowned code, § The form, at a glance |
+| **Wrong form** | A function comment, or any comment over one line, written as `//`; or a prose `See:` instead of `@see`    | `docs/build/code-comments.md` § The form, at a glance                                          |
+| **Wrong**      | The comment says something the code contradicts. The costly one: a lint rule only notices a `@param` name | the two questions                                                                              |
+| **Bloated**    | Over the prose budget, restates the name, narrates history, or retells what a `docs/` page already says   | prose budget                                                                                   |
+| **Unlinked**   | Covers a topic a `docs/` page owns, without an `@see` to it                                               | `docs/build/code-comments.md` § The form, at a glance                                          |
 
 ## What it leaves to the linter
 

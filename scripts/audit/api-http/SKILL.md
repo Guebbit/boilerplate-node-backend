@@ -59,6 +59,10 @@ Output goes to `tmp/reports/audit-<run>/api-http/<SCOPE>…`. `<run>` and `<SCOP
 
 1. Read the root `openapi.yaml` (the bundle) and state its mtime in the report. Do NOT bundle it:
    the audit reads what a client reads. If it is missing, stop and say so.
+   If it is older than the newest commit touching a contract fragment
+   (`git log -1 --format=%ct -- 'src/modules/*/*.yaml' 'shared/contracts'`), or than an uncommitted
+   edit of one (compare the file mtimes too), stop and say so: the
+   audit never bundles it (RULES rule 2).
 2. Read the "Where we differ, and why" section of `docs/understand/api-standards.md`. A rule whose
    `difference` names a row there gets the verdict `KNOWN-DIFFERENCE` when the difference is what
    you found, with the row `id`.
