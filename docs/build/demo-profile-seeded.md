@@ -21,9 +21,9 @@ A demo on another port (`NODE_PORT=3101`) needs `VITE_API_URL` changed to match.
 
 ## The control surface
 
-`npm run demo` and `npm run e2e:live` hand `createApp` an `extension` (`scenarios/support/demo.ts`) in-process — the only two callers, so no environment variable can switch this on, and nothing under `src/` imports it. It additionally mounts seven routes of its own, before the 404 catch-all, and builds the first scenario before listening:
+`npm run demo` and `npm run e2e:live` hand `createApp` an `extension` (`scenarios/support/demo.ts`) in-process — the only two callers, so no environment variable can switch this on, and nothing under `src/` imports it. It additionally mounts seven routes of its own, before the 404 catch-all, and builds the first scenario before listening. The routes are tabled in [The control surface](./demo-profile.md#the-control-surface).
 
-A value the paired e2e suite needs from the demo backend, set in `scenarios/run-server.ts` or by whoever boots it:
+A value the paired e2e suite needs from the demo backend, set in `scenarios/run-server.ts` or by whoever boots it; the values are tabled in [The control surface](./demo-profile.md#the-control-surface).
 
 Not mounted at all in an app built without the extension — every route 404s, same as a path
 that does not exist.
@@ -82,7 +82,7 @@ run scenario:apply -- blank` seeds it against a real database exactly like `furn
 ## The scenario registries are generated
 
 Nothing central lists the scenarios. Each file declares what it is, and `npm run regenerate`
-(a step of `npm run regenerate`, held by `npm run check`) collects them:
+(a step of `npm run regenerate`, held by `npm run check`) collects them; the table is in [The scenario registries are generated](./demo-profile.md#the-scenario-registries-are-generated).
 
 So a removal only deletes. `DEFAULT_SCENARIO` is derived: `furnished` while it is
 registered, then `blank`, because a default that names a scenario that no longer
@@ -101,7 +101,7 @@ names them as `subjects`, one row id per guarantee name, and `GET /__test/scenar
 ## The live entry
 
 It boots like `src/main.ts` and mounts the same control surface through the same extension as `npm run demo`
-(`scenarios/support/demo.ts`). It differs in what it keeps and what it adds:
+(`scenarios/support/demo.ts`). It differs in what it keeps and what it adds, tabled in [The live entry](./demo-profile.md#the-live-entry).
 
 The antibot run keeps `scenario:apply:reset` as its reset: its backend boots with a login budget of 6,
 which the build inside the process could not run under.

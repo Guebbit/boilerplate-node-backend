@@ -122,7 +122,7 @@ flowchart TB
 ### The three questions, and why none absorbs another
 
 - **"Give me _the_ demo data."** → `scenarios/<name>.ts`, seeded by `scenario:apply` and by `furnished.test.ts`. Not in `SHARED_FILES`, so the paired frontend keeps no copy and reads this repo's API instead. Fixed, and the one a human sees on screen. The frontend's `cy.loginAs('user')` types its credentials into a real form served by this repo's demo profile, so it cannot be randomised or generated.
-- **"Give me _a_ note, I do not care which."** → the module's `factories.ts`. The opposite need: fresh, isolated, overridable per test, and never the demo data — 25 test files would interfere with each other if they shared rows. It is the same builder the demo records go through, so "a product" and "the demo product" cannot disagree about what a product is.
+- **"Give me _a_ note, I do not care which."** → the module's `factories.ts`. The opposite need: fresh, isolated, overridable per test, and never the demo data — 25 test files would interfere with each other if they shared rows. It is the same builder the demo records go through, so "a note" and "the demo note" cannot disagree about what a note is.
 - **"Give me one the API must _reject_."** → `contract-data.ts`. Derived from the zod schemas so each payload violates exactly one declared constraint. Nothing else here can produce something deliberately illegal, which is the difference between a contract test and a factory.
   Merging any two would mean one of those questions stops being asked. The one merge worth doing — the demo dataset, once written out by hand on both sides — is the one already done: it has a single home here.
 

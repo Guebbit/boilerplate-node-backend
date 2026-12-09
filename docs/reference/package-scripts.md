@@ -156,7 +156,7 @@ them and `check` verifies them. The list is in [Reference: Scripts](scripts.md).
 service runs before starting the server. `scenario:apply` owns **data**: it fills a database on purpose, and nothing else does.
 
 `db:sync` is idempotent. The seeder is not, and cannot be: it seeds the demo rows and then builds
-the history by driving the real endpoints, so a second run over
+the history by writing through the repositories, so a second run over
 the same database would give the app a second history. It skips a database that already holds
 anything and says so; `scenario:apply:reset` is how you rebuild on purpose.
 

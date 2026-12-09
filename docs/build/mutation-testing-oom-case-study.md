@@ -157,7 +157,7 @@ emits each `require` where its `import` stood; swc follows ESM and hoists import
 `jest.mock` factory that reads a `const` declared between the two therefore works under ts-jest and
 throws `Cannot access '<name>' before initialization` under swc. The fix is to reach the variable
 from inside a function — a getter, or a wrapping arrow — so the read happens on access rather than
-at factory time. the mailer's dispatch test carries a worked
+at factory time. `tests/unit/infrastructure/adapters/mailer-dispatch.test.ts` carries a worked
 example in its comments.
 
 **A second note, and this one is a property to preserve rather than a problem to fix.** swc

@@ -5,7 +5,7 @@ audience: [developer]
 
 # Start a New Project
 
-What to do the day this boilerplate stops being a demo shop and starts being YOUR project.
+What to do the day this boilerplate stops being a demo and starts being YOUR project.
 
 ::: warning The honest promise
 **Template or clone, pick a tier, no automatic upstream updates.** You clone the tier that holds what you

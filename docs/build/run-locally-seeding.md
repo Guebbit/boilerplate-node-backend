@@ -54,7 +54,7 @@ npm run host -- db:bootstrap
 
 ## The seeding is not repeated, and not automatic in production
 
-`db:sync` is idempotent. The seeder is not: it builds its history by driving the real endpoints, so it **skips a database that already holds anything** and exits 0. That is what keeps the second `compose up` from giving the demo a second history. `npm run scenario:apply:reset` empties and rebuilds on purpose.
+`db:sync` is idempotent. The seeder is not: it builds its history by writing through the repositories, so it **skips a database that already holds anything** and exits 0. That is what keeps the second `compose up` from giving the demo a second history. `npm run scenario:apply:reset` empties and rebuilds on purpose.
 
 A deployment never runs any of it. `docker/deploy.sh <client>` starts the stack and its one-shot `setup`, which runs `db:sync`, then `access:bootstrap` (it upserts the site row and nothing else), then `db:sync-media`: the same scripts as `npm run deploy:setup`, started with `node --import tsx` because the image has no npm. `db:bootstrap` is the local counterpart: `db:sync -- --prune`, `db:sync-media`, then `scenario:apply`, which refuses outright unless `NODE_ENV` is `development` or `test`. See [Deploy and rollback](../operate/deploy-and-rollback.md).
 

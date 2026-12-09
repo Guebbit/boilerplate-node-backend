@@ -7,7 +7,7 @@ audience: [developer]
 
 **No fake, no stub, no demo code in production.** Not refused: absent.
 
-A double lies about a real effect — the OAuth `fake` says "signed in", the mail `log` says
+A double lies about a real effect — the mail `log` says
 "sent". Those live outside `src/`, in `scenarios/support/doubles/`, which the production image does
 not copy. A process booted with `NODE_ENV=development` loads them at boot.
 
@@ -64,8 +64,7 @@ static check can follow it.
 The file does four things, in order: reads `.env`, gives `NODE_MAIL_TRANSPORT`
 and `NODE_PSEUDONYM_KEY` a development default **when unset**, registers
 the doubles jest also gets (`registerDoubles()`), then the ones only a development process gets
-(`registerModuleDevelopmentDoubles()`: the `account` module's `<module>/development.ts` registers the OAuth
-`fake`). The file imports no module itself, and jest's `register.ts` never calls the second list.
+(`registerModuleDevelopmentDoubles()`: a module's `<module>/development.ts` registers its own). The file imports no module itself, and jest's `register.ts` never calls the second list.
 Loading it twice (`scenario:apply` in development does) is harmless: a registration replaces its
 own entry, and a default only fills what is unset.
 
@@ -95,9 +94,9 @@ have: the registries are empty until a development process fills them.
 ## Add a double
 
 1. Put the file in `scenarios/support/doubles/`. A double that belongs to a module goes in a folder
-   named for it (`account/`), with a `register.ts` exporting `registerDouble`. A double only a
+   named for it (`<module>/`), with a `register.ts` exporting `registerDouble`. A double only a
    development process may register (not jest) goes in that folder as `<module>/development.ts`, exporting
-   `registerDevelopmentDouble` (`account/`).
+   `registerDevelopmentDouble`.
 2. `npm run regenerate` collects them: `modules.generated.ts` for `register.ts` (called by
    `register.ts`), `development.generated.ts` for `<module>/development.ts` (called by `development-doubles.ts`).
 3. Test it under `tests/unit/scenarios/`.

@@ -252,8 +252,7 @@ story sections as the module needs them.
 | Story sections    | The decisions not obvious from the code, and the traps. One section per idea; a diagram where it helps. |
 | Read next         | Links to the neighbours and the build pages.                                                            |
 
-A module whose story outgrows one page splits it into `<name>-<topic>.md` pages (see
-`notes-*.md`), and the main page keeps the lead, the glance block and the links.
+A module whose story outgrows one page splits it into `<name>-<topic>.md` pages, and the main page keeps the lead, the glance block and the links.
 
 ## Bringing an old page up to this standard
 
