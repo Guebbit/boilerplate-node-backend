@@ -385,6 +385,22 @@ The delivery has a four-state status and no transition table: its moves are atom
 
 The webhook path through the broker is covered by the live e2e and `tests/integration/delivery.test.ts`, which is why the broker suite leaves it out ([Broker testing](../build/broker-testing.md)).
 
+## Its row in the denial-of-service table
+
+| Attack                        | How it works                         | This boilerplate                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notification / webhook floods | user-triggered fan-out with no quota | Three paths send to a user-supplied destination: webhook delivery (a subscriber's URL, behind the SSRF guard — see [SSRF](../understand/defences/ssrf.md#making-the-server-fetch)), and signup and email change (a mailbox the caller names). The mail paths are bounded per recipient by `mailRecipientLimiter` (a per-mailbox daily budget, `account/mail-budget.ts`) on top of the caller budgets. |
+
+## What it adds to the shared infrastructure pages
+
+- RabbitMQ: `WORKER_CHANNELS.WEBHOOK_DELIVER` is its generated worker channel ([RabbitMQ usage](../understand/rabbitmq-usage.md)).
+- Redis cache workers: delivering a webhook changes no cached resource, so the worker needs no cache invalidation ([Redis cache workers](../understand/redis-cache-workers.md)).
+- Workers: the `standard` role takes webhook deliveries beside mail ([Scaling](../understand/scaling.md)).
+
+## Its 409
+
+A subscription write past the cap answers 409 `WEBHOOK_SUBSCRIPTION_LIMIT_REACHED`: deleting a record would let the same request through. See [Write methods: errors](../understand/write-methods-errors.md).
+
 ## Read next
 
 - [Webhook delivery, switches and updates](./webhooks-delivery.md) — a deeper page of this module

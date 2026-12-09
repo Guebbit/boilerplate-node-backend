@@ -56,4 +56,4 @@ flowchart LR
 - [Scaling & graceful shutdown](scaling.md)
 - [Security](./security.md)
 - [API overview](../build/api-contracts.md#rest-patterns-used-here)
-- [Email & PDF rendering](./email-and-rendering.md)
+- [Email rendering](./email-and-rendering.md)

@@ -94,15 +94,15 @@ folders named after features".
 flowchart LR
     subgraph BY_LAYER["❌ package by layer"]
         direction TB
-        L1["controllers/<br/>notes · admin-key"]
-        L2["services/<br/>notes · admin-key"]
-        L3["models/<br/>notes · admin-key"]
+        L1["controllers/<br/>notes · sign-in module"]
+        L2["services/<br/>notes · sign-in module"]
+        L3["models/<br/>notes · sign-in module"]
     end
 
     subgraph BY_FEATURE["✅ package by feature"]
         direction TB
         F1["notes/<br/>controller · service · model"]
-        F3["admin-key/<br/>resolver · module"]
+        F3["sign-in module/<br/>resolver · module"]
     end
 
     classDef bad fill:#fee2e2,stroke:#dc2626,color:#111827;

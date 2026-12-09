@@ -13,7 +13,7 @@ Where an id sits decides the answer. "Malformed" means not this backend's own id
 characters. The contract's shared `Id` is deliberately looser (see below), so a value can satisfy
 the contract and still be refused here.
 
-`tests/integration/malformed-ids.test.ts` owns the test of this table: it sends every position its
+`tests/integration/malformed-ids.test.ts` owns the test of this table: it walks every id site `openapi.yaml` declares and holds it to the table, so a route added later is covered on its first run. It sends every position its
 malformed spellings, so a module test repeats one only when it checks more than the status.
 
 | The id is in…      | Malformed (`abc`)                                                     | Well-formed but unknown |

@@ -174,9 +174,10 @@ barrel line and a hop.
 
 Both halves are live:
 
-| Kept              | Why it clears the floor                                                |
-| ----------------- | ---------------------------------------------------------------------- |
-| `checkOrderLines` | Ordered reasons that map to distinct status codes and analytics labels |
+| Kept                         | Why it clears the floor                                                                                           |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `canApply`, `noteActionsFor` | The service refuses a move and the presenter offers the buttons from the same table, so they cannot disagree      |
+| `toMinorUnits` (`money.ts`)  | Every amount a module owes goes through one conversion, and a float in it is a rounding bug that no example shows |
 
 | Removed             | Why it did not                                                                |
 | ------------------- | ----------------------------------------------------------------------------- |

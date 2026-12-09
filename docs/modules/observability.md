@@ -311,6 +311,41 @@ It serves the `sseLocal` AsyncAPI server (the SSE stream, public bundle). It is 
 
 40% of its mutants were `NoCoverage`, which is why the ratchet's `break` threshold is `null`; its cheapest-module run is the one real number for the mutate scope ([Mutation testing ratchet](../build/mutation-testing-ratchet.md), [Running mutation tests](../build/mutation-testing-running.md)).
 
+## Its rows in the shared pages
+
+### Real-time
+
+Rows of [Real-time](../understand/defences/real-time.md): the one stream is `GET /observability/events` (`read:ObservabilitySnapshot` only).
+
+| Attack                         | How it works                                               | This boilerplate                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unauthenticated upgrade        | the handshake skips the middleware chain                   | `requirePermissionViaCookie(key)` (each stream's own key) verifies the session cookie (`__Host-session`, in both session modes) the way `POST /account/refresh` does, after refusing a foreign `Origin` — signature AND presence on the user document, so a revoked token is rejected — `kernel/middlewares/authorizations.ts#requirePermissionViaCookie`                                                                                                                                                                                                       |
+| Broadcast leakage              | room or topic scoping errors fan a message too widely      | The observability stream carries PROCESS metrics only: request volumes, error rates, latency, uptime, heap — no user data — `modules/observability/services/stream.ts`.                                                                                                                                                                                                                                                                                                                                                                                         |
+| Message injection              | the server trusts message payloads with no per-type schema | One-way by construction: the server writes, the client never sends — `stream.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Message flood                  | DoS through the socket, with no per-connection limit       | Same answer for inbound. Outbound volume is bounded by the metrics sampling interval, not by the client. The number of held streams is capped per account and per process (`NODE_SSE_MAX_STREAMS_PER_USER`, `NODE_SSE_MAX_STREAMS`): the extra open answers 429 or 503 with `Retry-After`.                                                                                                                                                                                                                                                                      |
+| Stale connection authorization | rights revoked, but the socket lives on                    | Re-checked every 30 seconds by `stillHoldsRuleViaCookie` in `kernel/middlewares/authorizations.ts`; the stream closes on the first failed check. The check follows the session's family, not the cookie that opened the stream, so a refresh rotation keeps the stream open and a logout closes it. The recheck timer lives once, in `infrastructure/http/sse.ts#openSseStream`. Same verdict as connecting — `kernel/middlewares/authorizations.ts#stillHoldsRuleViaCookie`, called from `modules/observability/services/stream.ts#streamObservabilityMetrics` |
+
+### Tool map
+
+The monitoring tools of [Tool map](../understand/tool-map.md) beyond what every tier ships:
+
+| Area          | Tool                                                                 | What it is                                                                                                                     |
+| ------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Observability | **[Observability Reference](../operate/observability-reference.md)** | Full picture of logs, metrics, traces, and dashboards as one system — start here.                                              |
+| Observability | **[Winston & Audit Logs](../operate/winston.md)**                    | Structured request/app logs to Loki, and the audit trail — logged for compliance, stored in Mongo for the admin endpoint.      |
+| Observability | **[Prometheus](../operate/prometheus.md)**                           | Numeric time-series: request rates, latency histograms, business counters, alert rules.                                        |
+| Observability | **[Gatus](../operate/gatus.md)**                                     | The off-host heartbeat: raises the alarm when Alertmanager's `Watchdog` pings stop, and checks `/livez` and TLS from outside.  |
+| Observability | **[Tempo](../operate/tempo.md)**                                     | Stores and queries distributed traces; correlates with Loki logs via shared `trace_id`.                                        |
+| Observability | **[Loki](../operate/loki.md)**                                       | Stores and queries log streams; links forward to Tempo traces via injected `trace_id`.                                         |
+| Observability | **[Grafana](../operate/grafana.md)**                                 | Dashboard UI reading Prometheus, Tempo, and Loki in one place — the normal entry point for all observability work.             |
+| Observability | **[Frontend Observability](../operate/frontend-observability.md)**   | How the paired frontend reuses this stack (Faro + Alloy, Umami) instead of Sentry/PostHog cloud — plus the heavy upgrade path. |
+
+### Modules and tiers
+
+In [Modules and tiers](../understand/modules-tiers.md) this is the row it owns:
+
+- Prometheus scrape guard — `src/modules/observability/metrics-scraper.ts` — guards one module's own route, not shared — see [observability](../modules/observability.md)
+
 ## Read next
 
 - [`audit-logs`](./audit-logs.md) — the collection behind the audit route

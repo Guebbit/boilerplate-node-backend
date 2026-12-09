@@ -30,9 +30,9 @@ The 415 also sends `Accept` with the declared types, and `Accept-Patch` (the sam
 
 Any write (`POST`, `PUT`, `PATCH`, `DELETE`) that declares no body is listed with no types at all
 (`types: []`), and the guard refuses ANY body on it, `{}` included, `details.accepted` empty. An
-action button (`POST /users/{id}/deactivate`) therefore never drops a `{"reason": …}` with a 200:
+action button (`POST /notes/{id}/archive`) therefore never drops a `{"reason": …}` with a 200:
 the sender is told the field was not read. The contract declares the 415 on every such operation.
-For a `DELETE` that is also why `DELETE /products/{id}` takes no `{hardDelete}`
+For a `DELETE` that is also why `DELETE /notes/{id}` takes no `{hardDelete}`
 body: a client or gateway that drops it would turn a hard delete into a soft one, so the flag lives
 in the query or the `/hard` path and a body is refused instead of ignored.
 
@@ -47,8 +47,8 @@ A path the contract declares, asked with a method it does not give it, answers *
   `OPTIONS` answer (below) take it from one function, so they never disagree. The guard never
   judges `OPTIONS` itself: that answer runs before any router.
 - **A trailing slash is the same path.** `/things/` reads as `/things`.
-- **A literal path wins over a templated one.** `DELETE /products/facets` would otherwise
-  read `facets` as the `{id}` of `/products/{id}` and answer 404, so the guard runs a second
+- **A literal path wins over a templated one.** `DELETE /notes/search` would otherwise
+  read `search` as the `{id}` of `/notes/{id}` and answer 404, so the guard runs a second
   time before the routers, for any path a more specific route shadows (not only paths with no
   `{param}`).
 - **A module this build does not serve stays a 404**: its paths are in the table, but nothing is
@@ -56,7 +56,7 @@ A path the contract declares, asked with a method it does not give it, answers *
 - **Not declared per operation.** The 405 belongs to a request that matched no operation, so no
   operation's `responses` could carry it; its code, `METHOD_NOT_ALLOWED`, is in the contract's
   `x-error-codes`.
-- **Swept over the whole spec.** `tests/integration/method-not-allowed.test.ts` asks every path of
+- **Swept over the whole spec.** A method-not-allowed test asks every path of
   `openapi.yaml` with every verb it does not declare and expects 405 plus the exact `Allow`. It
   asks as an admin. The early 405 guard runs before a module's own auth, so an undeclared method
   on a no-parameter path, or one a more specific template shadows, answers 405 whoever asks; `OPTIONS` already gives `Allow` to anyone.
@@ -77,7 +77,7 @@ runs with `preflightContinue: true`, so ONE handler (`answerOptions`, mounted ri
 - **Same `Allow` for an allowed, a refused and an absent Origin.** A refused Origin gets no
   `Access-Control-*` headers, so the browser still fails the call.
 - **`Allow` lists `OPTIONS`**, the same as the 405.
-- **A literal path wins**: `/products/facets` answers `GET, HEAD, OPTIONS`, not the `/products/{id}` set.
+- **A literal path wins**: `/notes/search` answers `OPTIONS, POST`, not the `/notes/{id}` set.
 - **`Accept-Patch`** is the media types the contract declares for that path's `PATCH` body.
 - **A module this build does not serve** is a 404 for a plain `OPTIONS`, like any other method.
 
@@ -87,16 +87,16 @@ derives from the contract's paths and mounted twice in `src/app/routes.ts`: befo
 
 ## Status codes a write answers
 
-| Code | When                                                                                                                                                                                                                                       |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 200  | an update, an action, a search, an idempotent refresh                                                                                                                                                                                      |
-| 201  | a create — something new exists, and `Location` says where                                                                                                                                                                                 |
-| 204  | a delete, a logout, a confirm step: done, nothing to say, no body — see [No content](../reference/responses.md#no-content)                                                                                                                 |
-| 404  | the target does not exist (or the caller may not know it does)                                                                                                                                                                             |
-| 409  | the write conflicts with the current state — a duplicate, a lifecycle refusal, an action whose target state is already reached, a cap reached (`WEBHOOK_SUBSCRIPTION_LIMIT_REACHED`: deleting a record would let the same request through) |
-| 412  | an `If-Match` that no longer matches — see [Conditional writes](./write-methods.md#conditional-writes-etag-and-if-match)                                                                                                                   |
-| 415  | a body in a type the operation does not declare                                                                                                                                                                                            |
-| 422  | the body breaks the contract or a domain rule                                                                                                                                                                                              |
+| Code | When                                                                                                                                          |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 200  | an update, an action, a search, an idempotent refresh                                                                                         |
+| 201  | a create — something new exists, and `Location` says where                                                                                    |
+| 204  | a delete, a confirm step: done, nothing to say, no body — see [No content](../reference/responses.md#no-content)                              |
+| 404  | the target does not exist (or the caller may not know it does)                                                                                |
+| 409  | the write conflicts with the current state — a duplicate, a lifecycle refusal, an action whose target state is already reached, a cap reached |
+| 412  | an `If-Match` that no longer matches — see [Conditional writes](./write-methods.md#conditional-writes-etag-and-if-match)                      |
+| 415  | a body in a type the operation does not declare                                                                                               |
+| 422  | the body breaks the contract or a domain rule                                                                                                 |
 
 An action endpoint (`POST …/activate`) whose target state is already reached is refused, not
 answered with a silent 200: **409** with `<RESOURCE>_ALREADY_<STATE>` and a plain message, as

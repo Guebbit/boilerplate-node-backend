@@ -436,6 +436,10 @@ Entity translations (`PUT`/`PATCH /locales/translations/{entityType}/{id}`) and 
 
 `GET /locales/*` (the five public reads) have no fast fields. Cache: Redis 1 h, `public, no-cache`; FE staleTime the toolkit default (1 h). Known limit: after a language publish an FE list can show the fallback text for up to 5 min.
 
+## Its kernel file in Modules and tiers
+
+- `translation.ts` — the hook `modules/locales` answers, so a decorator can resolve content without importing `src/modules/*`. See [Modules and tiers](../understand/modules-tiers.md).
+
 ## Read next
 
 - [Internationalisation](../understand/i18n.md) — the mechanism both tiers, and the translations collection, run on

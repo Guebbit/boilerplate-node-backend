@@ -255,6 +255,10 @@ See [Contract fragmentation](../build/contract-fragmentation.md).
 
 It declares no `mounts`, so it publishes no routes of its own: the one shape of a headless module ([Module lifecycle](../build/module-lifecycle.md)). Its contract fragment holds the abilities schemas, and it is one of the three modules whose removal the removal drill uses, with `account → access` and `users → access` as declared edges ([Module removal](../build/module-removal.md)).
 
+## Its kernel file in Modules and tiers
+
+- `access/tenant.ts` — the one site's pinned `_id`, needed by `permissions.ts` before `@modules/access` can be imported. See [Modules and tiers](../understand/modules-tiers.md).
+
 ## Read next
 
 - [`account`](./account.md) — resolves a bearer token into an `AuthContext` via `rolesOf`

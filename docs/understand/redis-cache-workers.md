@@ -50,12 +50,12 @@ sequenceDiagram
     participant W2 as Worker 2
     participant C2 as Client B
     participant M as MongoDB
-    C1->>W1: PUT /products/42
+    C1->>W1: PUT /things/42
     W1->>M: update
-    W1->>R: ZRANGE prefix:tag:products 0 -1
+    W1->>R: ZRANGE prefix:tag:things 0 -1
     W1->>R: DEL those keys + the tag index
     Note over R: the cached answers no longer exist<br/>for anyone
-    C2->>W2: GET /products
+    C2->>W2: GET /things
     W2->>R: GET prefix:key:...
     R-->>W2: (miss)
     W2->>M: re-read
@@ -84,7 +84,7 @@ Two consequences worth keeping in mind:
 
 ### Queue workers
 
-`src/infrastructure/adapters/` (email, image digest) plus the module-owned consumers (webhook delivery, account export) are a different meaning of the word:
+`src/infrastructure/adapters/` (email, image digest) plus any module-owned consumers are a different meaning of the word:
 those are RabbitMQ consumers, and `registerWorkers()` runs them in the **worker process**
 (`src/worker.ts`), never in the web one: the API publishes, the worker takes. N workers consume
 from the same queues; see [RabbitMQ](./rabbitmq.md#two-processes-one-image).
@@ -103,8 +103,7 @@ flowchart LR
     Q -. no cache access .-x Cache
 ```
 
-That is fine for every shipped worker but one — sending mail, delivering a webhook and building
-an export change no cached resource. The image digest worker is the exception, and it is one of the
+That is fine for every shipped worker but one — sending mail changes no cached resource. The image digest worker is the exception, and it is one of the
 [writes that bypass the API](./redis-cache.md#writes-that-bypass-the-api) described above: the write that enqueues
 its job already cleared the target's cache tag, before the digest ran, so the response that write
 re-warmed still carries the pre-digest placeholder. The worker clears the same tag a second time
@@ -120,7 +119,7 @@ an error response the client would retry. `invalidateCacheTags` reports instead,
 `{ deleted, reachable }` `clearCache` returns.
 
 `reachable: false` means the pre-write response is still cached and will be served until its TTL
-expires: a customer edits a product, gets a 200, and the catalogue shows the old one for up to an
+expires: a staff member edits a row, gets a 200, and the public list shows the old one for up to an
 hour. The response has already been sent by then, so observability is the only move left —
 `invalidateCacheTagsLogged` logs at `error` and increments `cache_invalidation_failures_total{tag}`.
 A non-zero rate on that counter means some endpoint is serving a stale answer to somebody.

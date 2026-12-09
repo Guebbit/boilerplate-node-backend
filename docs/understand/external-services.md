@@ -53,7 +53,6 @@ with (or a test override), and the registry holds no copy of its own to go stale
 
 | Concern               | Registry                                         | Ships with                    | What a vendor adds                                                          |
 | --------------------- | ------------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------- |
-| **Social login**      | `src/modules/account/oauth/providers/`           | `google`, `github`            | More identity providers; any OIDC-shaped one fits the same port             |
 | **Human challenge**   | `src/infrastructure/adapters/antibot-providers/` | `none`, `altcha`, `turnstile` | Managed bot scoring. **`altcha` is self-hosted** — no vendor needed         |
 | **Product analytics** | `src/infrastructure/observability/analytics/`    | `none`, `umami`, `posthog`    | Hosted retention, funnels, session replay — see [Analytics](./analytics.md) |
 
@@ -68,7 +67,6 @@ and GDPR terms yourself before picking one.
 
 | Port                  | Kind of service                                    | Examples                                                        |
 | --------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
-| **Social login**      | OAuth 2 / OIDC identity provider                   | Apple, Microsoft, GitLab, any OIDC issuer (Keycloak, Authentik) |
 | **Human challenge**   | self-hosted proof-of-work                          | ALTCHA (shipped), mCaptcha, Cap                                 |
 |                       | managed, invisible or proof-of-work                | Cloudflare Turnstile (shipped), Friendly Captcha (EU), hCaptcha |
 | **Product analytics** | self-hostable, cookieless                          | Umami (shipped), Plausible, Matomo                              |
@@ -81,14 +79,14 @@ Each one plugs in the same way: [§ 4](#_4-·-adding-a-provider-to-a-port).
 
 Nothing to write. These already speak a protocol somebody else's server also speaks.
 
-| Concern                     | Protocol                 | Default                                                                            | Where to read                                          |
-| --------------------------- | ------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| **Transactional email**     | SMTP (nodemailer)        | any SMTP host; a JSON transport under test, and the demo outbox in demo mode       | [Email & PDF](./email-and-rendering.md)                |
-| **Cache**                   | Redis                    | caching is off when no Redis URL is set (or `NODE_REDIS_CACHE_ENABLED=0`)          | [Redis Cache](./redis-cache.md)                        |
-| **Rate-limit counters**     | Redis                    | in-memory; its own Redis instance (`noeviction`), so a cache flood cannot evict it | [Security](./security.md)                              |
-| **Message queue**           | AMQP 0-9-1 (amqplib)     | RabbitMQ in the compose stack                                                      | [RabbitMQ](./rabbitmq.md)                              |
-| **Database**                | MongoDB 9 wire           | the bundled container                                                              | [MongoDB](./mongodb-mongoose.md)                       |
-| **Logs · metrics · traces** | Loki · Prometheus · OTLP | the bundled Grafana stack                                                          | [Observability](../operate/observability-reference.md) |
+| Concern                     | Protocol                 | Default                                                                            | Where to read                              |
+| --------------------------- | ------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------ |
+| **Transactional email**     | SMTP (nodemailer)        | any SMTP host; a JSON transport under test, and the demo outbox in demo mode       | [Email](./email-and-rendering.md)          |
+| **Cache**                   | Redis                    | caching is off when no Redis URL is set (or `NODE_REDIS_CACHE_ENABLED=0`)          | [Redis Cache](./redis-cache.md)            |
+| **Rate-limit counters**     | Redis                    | in-memory; its own Redis instance (`noeviction`), so a cache flood cannot evict it | [Security](./security.md)                  |
+| **Message queue**           | AMQP 0-9-1 (amqplib)     | RabbitMQ in the compose stack                                                      | [RabbitMQ](./rabbitmq.md)                  |
+| **Database**                | MongoDB 9 wire           | the bundled container                                                              | [MongoDB](./mongodb-mongoose.md)           |
+| **Logs · metrics · traces** | Loki · Prometheus · OTLP | the bundled Grafana stack                                                          | the operate page "Observability reference" |
 
 Every one of these is a managed offering somewhere. The point of the column is that **choosing a
 managed one is a URL change**, not a migration — and that the self-hosted default is a complete
@@ -120,7 +118,7 @@ The ports share a shape, so the work is the same each time:
 1. **Write the adapter** next to its siblings, implementing that port's interface.
 2. **Add it to the port's list** — one entry in the registry in that folder's `index.ts`. A new provider is a change to this repo, not a plug-in.
    An env var naming a provider the build does not have is handled per port: human
-   challenge and analytics throw; social login treats an unconfigured one as absent.
+   challenge and analytics throw.
 3. **Set the env var.** The switches live in `.env-example`; that file is the list an operator
    reads, so this page does not copy the names.
 4. **Leave the default alone.** A provider-free default is a feature: it is what makes the repo
