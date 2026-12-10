@@ -4,8 +4,8 @@
  * an admin edited. The web app and every scheduled job boot it, so a mail reads the same wherever
  * it is built.
  *
- * Runs after `registerModules` (the overlay reader is installed by `locales`' `onRegistered`) and
- * after the database connects (the overlay is read from it).
+ * Runs after `registerModules` (on a tier that has the `locales` module, its `onRegistered`
+ * installs the overlay reader) and after the database connects (the overlay is read from it).
  *
  * @see docs/reference/ops.md#scheduled-jobs
  */

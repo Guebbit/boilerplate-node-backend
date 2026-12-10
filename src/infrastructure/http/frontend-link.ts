@@ -4,8 +4,9 @@
  * origin and the caller's locale. Infrastructure builds URLs; it does not know which LINKS exist —
  * Every module that sends a link owns its own kinds, `NODE_FRONTEND_LINK_*` env vars and default
  * templates, and calls this with the template already
- * resolved. See `docs/understand/layers.md` for why a module may depend downward but not sideways, and
- * why infrastructure may not know a module by name.
+ * resolved.
+ *
+ * @see docs/understand/layers.md#tier-stack
  */
 
 import { getFallbackLocale, isServedLocale, localeCandidatesFor } from '@infrastructure/i18n';

@@ -1146,8 +1146,7 @@ components:
 
         # What `GET /config` answers: the part the kernel owns (the support address). Every module
         # that has something a client needs before it has a session adds its own members from
-        # `src/modules/<m>/openapi.root.yaml` (`x-properties-from`): `account` the session config,
-        # the OAuth providers, the operator and the Terms version; `antibot` the challenge config.
+        # `src/modules/<m>/openapi.root.yaml` (`x-properties-from`); `site` adds the operator.
         Config:
             type: object
             additionalProperties: false
@@ -1314,13 +1313,11 @@ paths:
             tags: [System]
             summary: What a client needs to boot, before it has a session
             description: |
-                One public answer for what a client reads before anyone has signed in: how the
-                deployment keeps people signed in (`session`), which "Continue with..." buttons to
-                render (`oauthProviders`), which human challenge a protected form asks for
-                (`antibot`), the support address, who runs the site (`operator`, the legal identity
-                its footer, Terms, Legal notice and Privacy page print) and the version of the Terms
-                in force (`termsVersion`). Each piece is owned by its own module and composed here,
-                so a client makes one call at start instead of several.
+                One public answer for what a client reads before anyone has signed in: the support
+                address, plus a member from each enabled module that has something a client needs
+                before it signs in, for example who runs the site (`operator`). Each module
+                documents its own member in `Config`. A client makes one call at start instead of
+                several.
 
                 None of it is secret and none of it changes while the process runs, so it is
                 cached for a short while.

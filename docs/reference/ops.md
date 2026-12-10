@@ -122,7 +122,7 @@ exposes the same value to Prometheus, next to `job_last_run_timestamp_seconds{ta
 success or not).
 
 **How long a job may go without a success** is its own `staleAfter`, in seconds, declared with its
-schedule. Every process exports it as `job_stale_after_seconds{task="…"}`, and two alerts compare each
+schedule. Every process exports it as `job_stale_after_seconds{task="…"}`, and, on a tier that has the `observability` module, two alerts compare each
 job's last success to it: `ScheduledJobStale`
 for a job that may go a day or more, `FrequentSweepStale` for one that may not. Neither names a job.
 

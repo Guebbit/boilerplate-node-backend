@@ -2,11 +2,12 @@ import { emitDomainEvent, onDomainEvent, resetDomainEvents } from '@kernel/event
 import { logger } from '@infrastructure/adapters/logger';
 
 /**
- * The event bus exists to break one specific cycle: products has to empty a deleted item out of
- * every cart, and the cart has to read the catalogue to price a line. Two properties make that
- * substitution safe rather than merely decoupled, and both are asserted here — handlers are
- * awaited before the emitter continues, and one failing handler does not take down the operation
- * that emitted the event.
+ * The event bus is how two modules talk when neither can own the other and the import graph must
+ * stay acyclic. Two properties make that substitution safe rather than merely decoupled, and both
+ * are asserted here — handlers are awaited before the emitter continues, and one failing handler
+ * does not take down the operation that emitted the event.
+ *
+ * @see docs/understand/events-and-logging.md#the-domain-event-bus-and-what-it-is-not
  */
 
 jest.mock('@infrastructure/adapters/logger', () => ({ logger: { error: jest.fn() } }));

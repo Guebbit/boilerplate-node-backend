@@ -1,11 +1,10 @@
 /**
  * `registerModules` — the whole of what the registry does at boot.
  *
- * Two properties, and there is nothing else left to assert: every module's `subscribe` is called,
- * and a module that declares none is not a special case. There is no duplicate-name,
- * unknown-dependency or cycle check to assert: `AppModule` itself carries no `dependsOn` field —
- * that question is answered by each module's own `module.yaml`, enforced by
- * `.dependency-cruiser.cjs`, not by anything `registerModules` does at boot.
+ * Two properties: every module's `subscribe` is called, and a module that declares none is not a
+ * special case. There is no duplicate-name, unknown-dependency or cycle check to assert:
+ * `AppModule` itself carries no `dependsOn` field — module dependencies are checked by
+ * `.dependency-cruiser.cjs` from each `module.yaml`, not at boot.
  */
 import { z } from 'zod';
 import {

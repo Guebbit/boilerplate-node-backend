@@ -7,8 +7,10 @@
 #
 # So the rules turned off below are exactly the ones that ask a module to be the whole API. They
 # stay ON for the bundle — `npm run lint:openapi` runs `spectral.yaml` against `openapi.yaml`, where
-# a missing tag or an undeclared scheme is a real defect. Everything else, including the repo's own
-# operationId and success-body rules, applies here unchanged.
+# a missing tag is a real defect. Everything else, including the repo's own operationId and
+# success-body rules, applies here unchanged. An undeclared scheme name is checked by
+# `tests/cross-cutting/identity-guards-follow-the-spec.test.ts`, which is why
+# `oas3-operation-security-defined` is off in `spectral.yaml` for both.
 
 extends:
     - './spectral.yaml'
@@ -18,9 +20,6 @@ rules:
     # (with its `x-family`); an operation tagged `Notes` is correct without the fragment
     # carrying the root's list.
     operation-tag-defined: off
-
-    # `bearerAuth` is declared once, in the root's `components.securitySchemes`.
-    oas3-operation-security-defined: off
 
     # Servers and the API description belong to the deployment, not to a domain. A module's `info`
     # block exists only to make the file a valid document.

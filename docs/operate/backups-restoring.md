@@ -39,8 +39,27 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
 
     Skip this step when the monitoring profile is off: there is no Alertmanager. The silence ends by itself. Expire it earlier with `amtool silence expire <id>` once step 5 is healthy.
 
-1. **Stop every process that touches the database, by name.** `docker compose stop app worker worker-heavy cron backup`.
+1. **Stop every process that touches the database, by name.** `docker compose stop app worker worker-heavy cron backup`,
+   after an optional "back soon" page on your proxy (below).
    Leave the rest of the stack running (the database, the broker, Redis). They stay stopped until step 5.
+
+    The page answers every request with a 503 and `Retry-After` while the app is down. Put it in the
+    site's block, reload, and put the normal block back **before step 5's check**: that check goes through the proxy.
+
+    ```caddy
+    header Retry-After 3600
+    respond "Back soon: restoring." 503
+    ```
+
+    ```nginx
+    default_type text/plain;
+    add_header Retry-After 3600 always;
+    return 503 "Back soon: restoring.";
+    ```
+
+    - nginx: at `server` level. A `location`-level `add_header` drops the server's own, HSTS included.
+    - Reload with `caddy reload` or `nginx -s reload`, both after putting the page up and after putting the normal block back.
+
 2. **Restore the database**, then the files: the images back into the bucket (see
    [step 2 below](#uploaded-images)). The keys come first: the ring must still hold every key the
    backup's rows were written under (the old entries of a rotation included), or step 4e finds them unreadable.

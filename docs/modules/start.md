@@ -95,7 +95,7 @@ appears here by declaring them.
 
 ### Empty
 
-The skeleton: the kernel, one example domain and one shared admin key to sign in with. Nothing else ships here.
+Only on the empty tier: stand-ins a higher tier replaces.
 
 - [`admin-key`](./admin-key.md) — One shared admin key in the environment, accepted as a bearer token. The empty tier's only way to sign in; optional, and refused as soon as a second sign-in module is installed.
 
@@ -113,8 +113,7 @@ inside a module folder is, is [Modules (files)](../reference/src-modules.md).
 
 ## The two repositories
 
-Every module exists on both sides under the same name: `admin-key` and `notes` here, and the
-frontend modules of the same names in `boilerplate-vue-frontend`.
+Every module here has a frontend module of the same name in `boilerplate-vue-frontend`.
 
 ## Read next
 

@@ -52,9 +52,11 @@ export const installRoutes = (app: Express): void => {
     /**
      * Registered modules, each at the base path its own manifest declares.
      *
-     * A module without a router is skipped rather than treated as an error: `access` owns the
-     * membership/role assignment data and no URL of its own — every route that touches it goes
-     * through `account`, `api-keys` or `users` instead. `basePath` and `routes` are meaningless
+     * A module without a router is skipped rather than treated as an error: `site` has none. On a
+     * tier that has the `access` module, it owns the membership/role assignment data and no URL of
+     * its own — every route that touches it goes through `account` on a tier that has the `account`
+     * module, `api-keys` on a tier that has the `api-keys` module, or `users` on a tier that has the
+     * `users` module. `basePath` and `routes` are meaningless
      * apart, so a mount carries both — a router with no mount point serves nothing.
      */
     for (const { mounts = [] } of enabledModules)

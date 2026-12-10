@@ -54,7 +54,7 @@ const TIER_HEADINGS: readonly {
     {
         tier: 'empty',
         heading: 'Empty',
-        blurb: 'The skeleton: the kernel, one example domain and one shared admin key to sign in with. Nothing else ships here.'
+        blurb: 'Only on the empty tier: stand-ins a higher tier replaces.'
     },
     {
         tier: 'core',
