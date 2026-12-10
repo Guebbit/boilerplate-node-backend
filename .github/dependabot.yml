@@ -31,13 +31,13 @@ updates:
                   - minor
                   - patch
       # Held on purpose, each until its reason is gone:
-      #   mongodb                       mongoose pins `mongodb ~7.8`, so a 7.9 bump installs a second
-      #                                 copy and the app keeps running 7.8. Drop it once mongoose takes 7.9.
+      #   mongodb                       held to mongoose's minor: mongoose pins `~7.9`, so a 7.10 bump installs a
+      #                                 second copy and the app keeps running 7.9. Move the hold when mongoose moves.
       #   @stoplight/spectral-rulesets  1.23 fails to load our ruleset (docs/build/pending-major-upgrades.md).
       # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#ignore-
       ignore:
           - dependency-name: mongodb
-            versions: ['>=7.9.0']
+            versions: ['>=7.10.0']
           - dependency-name: '@stoplight/spectral-rulesets'
             versions: ['1.23.x']
 

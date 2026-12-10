@@ -41,13 +41,12 @@ const camelCaseOf = (namespace: string): string =>
     namespace.replaceAll(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
 
 /** A `rateLimits:` block: budgets keyed by their namespace in camelCase. */
-export const rateLimitsBlockSchema = z
-    .record(z.string(), rateLimitBudgetDataSchema)
-    .refine(
-        (block) =>
-            Object.entries(block).every(([key, budget]) => key === camelCaseOf(budget.namespace)),
-        { message: 'a budget is keyed by its namespace in camelCase' }
-    );
+export const rateLimitsBlockSchema = z.record(z.string(), rateLimitBudgetDataSchema).refine(
+    (block) =>
+        Object.entries(block).every(([key, budget]) => key === camelCaseOf(budget.namespace)),
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- zod 4 still takes `message`; moving every refine to `error` is its own sweep
+    { message: 'a budget is keyed by its namespace in camelCase' }
+);
 
 /** Shape of `shared/rules/rate-limits.yaml`. */
 export const rateLimitsSchema = z.strictObject({ rateLimits: rateLimitsBlockSchema });
