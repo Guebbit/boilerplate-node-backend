@@ -96,14 +96,25 @@ describe('MODULE_SECTIONS', () => {
     });
 });
 
+/**
+ * The slice of one path-item member this file reads: an operation's body declarations. A path item
+ * also holds non-operation members (`x-versioned`, `parameters`), which read as having neither.
+ */
+interface Operation {
+    /** The request body, when the operation takes one. */
+    requestBody?: unknown;
+    /** Status to response; `content` is present only on a response that carries a body. */
+    responses?: Record<string, { content?: unknown }>;
+}
+
 describe('the OpenAPI bundle', () => {
     const openapi = bundleByName('openapi');
 
-    it('gives every module a standalone document with a `paths` map and schemas', () => {
+    it('gives every module a standalone document with a `paths` map, and schemas wherever an operation has a body', () => {
         for (const section of MODULE_SECTIONS) {
             const document_ = parseYaml(readFileSync(moduleSpec(section), 'utf8')) as {
                 openapi?: string;
-                paths?: Record<string, unknown>;
+                paths?: Record<string, Record<string, Operation>>;
                 components?: { schemas?: Record<string, unknown> };
             };
 
@@ -117,7 +128,25 @@ describe('the OpenAPI bundle', () => {
              * routes need not.
              */
             expect(document_.paths).toBeDefined();
-            expect(Object.keys(document_.components?.schemas ?? {}).length).toBeGreaterThan(0);
+            /**
+             * Schemas are required as soon as any operation declares a request body or a response
+             * with content. Only a document whose operations are ALL bodiless (`admin-key`: a 204 and
+             * a shared `$ref` 401) may have none; a components-only module has no operations, so it
+             * still needs its schemas.
+             */
+            const operations = Object.values(document_.paths ?? {}).flatMap((item) =>
+                Object.values(item)
+            );
+            const hasBody = operations.some(
+                (operation) =>
+                    operation.requestBody !== undefined ||
+                    Object.values(operation.responses ?? {}).some(
+                        (response) => response.content !== undefined
+                    )
+            );
+            const schemaCount = Object.keys(document_.components?.schemas ?? {}).length;
+            const needsSchemas = operations.length === 0 || hasBody;
+            expect(needsSchemas ? schemaCount : 1).toBeGreaterThan(0);
         }
     });
 
@@ -130,7 +159,7 @@ describe('the OpenAPI bundle', () => {
             Object.keys(
                 (
                     parseYaml(readFileSync(moduleSpec(section), 'utf8')) as {
-                        paths?: Record<string, unknown>;
+                        paths?: Record<string, Record<string, Operation>>;
                     }
                 ).paths ?? {}
             )

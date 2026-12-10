@@ -11,10 +11,12 @@ import type { AppModule } from '@kernel/registry';
 import { registerAuthResolver } from '@kernel/authentication';
 import { adminKeyConfig } from './config';
 import { adminKeyResolver } from './resolver';
+import { router } from './routes';
 
 /** This module's manifest entry. */
 export default {
     name: 'admin-key',
+    mounts: [{ basePath: '/admin-key', routes: router }],
     config: [adminKeyConfig.slice],
     // The key is one shared secret, not a person: nothing here belongs to anyone's export.
     personalData: 'none',

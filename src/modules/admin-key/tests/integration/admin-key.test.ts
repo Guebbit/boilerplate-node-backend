@@ -56,6 +56,31 @@ describe('POST /notes with the admin key', () => {
     });
 });
 
+describe('GET /admin-key', () => {
+    it('answers 204 for the right key', async () => {
+        const response = await apiWithEnv({ NODE_ADMIN_KEY: KEY })
+            .get('/admin-key')
+            .set('Authorization', `Bearer ${KEY}`);
+
+        expect(response.status).toBe(204);
+        expect(response.text).toBe('');
+    });
+
+    it('answers 401 for a wrong key', async () => {
+        const response = await apiWithEnv({ NODE_ADMIN_KEY: KEY })
+            .get('/admin-key')
+            .set('Authorization', `Bearer ${'cd'.repeat(32)}`);
+
+        expect(response.status).toBe(401);
+    });
+
+    it('answers 401 without any credential', async () => {
+        const response = await apiWithEnv({ NODE_ADMIN_KEY: KEY }).get('/admin-key');
+
+        expect(response.status).toBe(401);
+    });
+});
+
 /** The boot gate over this module's own slice, as a deployment (`production`) runs it. */
 const bootWith = (key: string | undefined) => () =>
     assertConfigIn([adminKeyConfig.slice], { NODE_ENV: 'production', NODE_ADMIN_KEY: key });

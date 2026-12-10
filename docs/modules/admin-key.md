@@ -40,7 +40,9 @@ _Nothing reaches `admin-key` and it reaches nothing — no imports either way, n
 
 ## Routes
 
-None. It mounts no route; it answers the question "who is this bearer?" for every other module's guard.
+One route, `GET /admin-key`: 204 when the bearer is the key, 401 for any other token or none. It
+reads and changes nothing, and it exists so the frontend can check a typed key before it keeps it.
+Besides that, the module answers the question "who is this bearer?" for every other module's guard.
 
 ## Personal data
 
@@ -53,7 +55,7 @@ This module sends none.
 ## The frontend half
 
 The frontend module of the same name shows one field, keeps the key in `sessionStorage` for the tab
-and sends it as the bearer. It calls no sign-in route.
+and sends it as the bearer. It checks a typed key with `GET /admin-key` before keeping it.
 
 ## Read next
 

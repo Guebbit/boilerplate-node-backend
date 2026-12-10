@@ -1,0 +1,26 @@
+openapi: 3.1.0
+info:
+    title: admin-key — module contract
+    version: '0.1.0'
+
+# The tags this module's operations file themselves under, with what each is for.
+tags:
+    - name: AdminKey
+      x-family: Core
+      description: The empty tier's only sign-in, one shared key sent as a bearer token. The route answers whether the server accepts the key it is given.
+
+paths:
+    /admin-key:
+        get:
+            x-cache: no-store
+            tags: [AdminKey]
+            summary: Check the admin key
+            description: Answers 204 when the bearer token is the deployment's admin key, and 401 for any other token, or none. It reads and changes nothing.
+            operationId: checkAdminKey
+            security:
+                - bearerAuth: []
+            responses:
+                '204':
+                    description: The key is accepted.
+                '401':
+                    $ref: '../../../shared/contracts/openapi.root.yaml#/components/responses/Unauthorized'
