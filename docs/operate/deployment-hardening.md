@@ -136,14 +136,14 @@ registry, not yet against a real one.
 
 ### What the scan covers
 
-| Image                     | Source                                                                                                                                                                               | Scan                                        |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
-| `runtime`                 | `docker/Dockerfile`, target `runtime` (with Chromium where the `browser` module is present)                                                                                          | gate                                        |
-| `backup`                  | `docker/Dockerfile.backup`                                                                                                                                                           | gate                                        |
-| `docs`                    | `docker/Dockerfile`, target `docs`                                                                                                                                                   | gate                                        |
-| Pinned third-party images | every `image: name:tag@sha256:…` in `compose.yaml`, `compose.production.yaml`, `compose.backup-server.yaml` and `k8s/base` (not `compose.override.yaml`: the dev stack, not shipped) | gate per image; the listed ones report only |
-| Published image           | the digest the repository's `latest` tag points at in `IMAGE_REGISTRY`; no build, the registry digest is pulled and scanned (see below)                                              | gate (Monday only)                          |
-| `dev`                     | `docker/Dockerfile`, target `dev`                                                                                                                                                    | not scanned: no production file uses it     |
+| Image                     | Source                                                                                                                                                                               | Scan                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| `runtime`                 | `docker/Dockerfile`, target `runtime` (with Chromium where the `browser` module is present)                                                                                          | gate                                    |
+| `backup`                  | `docker/Dockerfile.backup`                                                                                                                                                           | gate                                    |
+| `docs`                    | `docker/Dockerfile`, target `docs`                                                                                                                                                   | gate                                    |
+| Pinned third-party images | every `image: name:tag@sha256:…` in `compose.yaml`, `compose.production.yaml`, `compose.backup-server.yaml` and `k8s/base` (not `compose.override.yaml`: the dev stack, not shipped) | report only, never fails the run        |
+| Published image           | the digest the repository's `latest` tag points at in `IMAGE_REGISTRY`; no build, the registry digest is pulled and scanned (see below)                                              | gate (Monday only)                      |
+| `dev`                     | `docker/Dockerfile`, target `dev`                                                                                                                                                    | not scanned: no production file uses it |
 
 A red weekly run opens an issue and comments on it every Monday, listing the failed cells (the
 image); the next green run closes it ([the alarm](../reference/ops.md#the-red-run-alarm)). A cell that
@@ -165,13 +165,22 @@ missing tag or a login failure turns the job red, never a silent skip. A reposit
 no such job. The tag it reads is pushed by `publish-image` on a push to `main`, so the job is red until
 the repository's first push.
 
-The third-party job gates per image. A finding there is closed by bumping an upstream digest, not by
-a change to a Dockerfile of ours, so an image whose fixed version upstream has not shipped yet is
-named, with its reason, in `.github/grype/third-party-report-only.txt`. Its cell still scans and
-reports to the Security tab and the step summary; every other image fails its cell on a fixable
-`high` finding, and the weekly issue lists the cell. The list carries a `report-only-until` date: a
-list that has run past it fails the job instead of staying quiet. A bump that scans clean is a
-line to delete from the list.
+### Reviewing the weekly scan
+
+Each Monday the scan reports. A finding in a third-party image shows in the Security tab, the job summary and the
+`image-scan-third-party-<slug>` artifact, and never fails the run: we do not build those images, so the fix is a
+newer pin. When Dependabot opens an image PR and CI is green, merge it. Our own images (`runtime`, `backup`,
+`docs`, the published one) still gate: a fixable `high` finding turns the run red and opens the issue. The
+Auto-merging the image PRs comes later, once `main` is protected.
+
+```mermaid
+flowchart LR
+    Mon["Monday scan"] --> Own{"own image red?"}
+    Own -->|"yes"| Fix["fix it, the issue lists the cell"]
+    Own -->|"no"| Rep["third-party findings: Security tab only"]
+    Dep["Dependabot image PR"] --> CI{"CI green?"}
+    CI -->|"yes"| Merge["merge it"]
+```
 
 The bump PRs come from Dependabot, in three entries per tier: `docker-compose` for the compose files,
 `docker` for the Dockerfiles, and `docker` for `/k8s/base` and `/k8s/overlays/*`. The last one reads
