@@ -364,7 +364,7 @@ describe('the umami provider', () => {
         expect(sentRequest().body.payload.hostname).toBe('localhost');
     });
 
-    it('leaves a bracketed IPv6 host intact, port or no port', () => {
+    it('strips the port from a bracketed IPv6 host, and leaves a bare one as it is', () => {
         configureUmami();
         emitAnalyticsEvent({
             analyticsConsent: true,
@@ -812,7 +812,8 @@ describe('emitAnalyticsEvent — consent gate', () => {
         setEnvironment({ NODE_ANALYTICS_REQUIRE_CONSENT: undefined });
         configureUmami();
 
-        emitAnalyticsEvent({ ...baseEvent, analyticsConsent: false });
+        // Never asked: only the setting decides, so an explicit `false` would prove nothing here.
+        emitAnalyticsEvent({ ...baseEvent, analyticsConsent: undefined });
 
         expect(fetch).not.toHaveBeenCalled();
     });

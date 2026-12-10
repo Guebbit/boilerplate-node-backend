@@ -245,7 +245,7 @@ describe('resolveMailTransport', () => {
     /** Every variable these cases drive, so each starts from "this deployment said nothing". */
     withoutEnvironmentInThisFile(['NODE_MAIL_TRANSPORT', 'NODE_SMTP_HOST']);
 
-    it('sends over SMTP when the deployment names nothing', () => {
+    it('mailDelivers is true only once a host is named, since smtp is the default transport', () => {
         expect(mailDelivers(mailConfig.readIn({ NODE_SMTP_HOST: 'smtp.example.com' }))).toBe(true);
         expect(mailDelivers(mailConfig.readIn({}))).toBe(false);
     });

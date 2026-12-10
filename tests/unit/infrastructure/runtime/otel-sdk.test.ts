@@ -26,6 +26,7 @@ import {
 } from '@opentelemetry/api';
 import { TracerProvider, type ReadableSpan } from '@opentelemetry/sdk-trace';
 import { ExportResultCode } from '@opentelemetry/core';
+import type { DbStatementSerializer } from '@opentelemetry/instrumentation-redis';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { asStub } from '@tests/stub';
 import { withEnvironmentOverrides } from '@tests/environment';
@@ -503,6 +504,9 @@ describe('otel-sdk — an address in a query value', () => {
 
 describe('otel-sdk — redisCommandOnly', () => {
     it('keeps the command and drops the key a rate limiter built from an address', () => {
-        expect(redisCommandOnly('INCR')).toBe('INCR');
+        // Typed as the library's own serializer, so the test calls it the way the instrumentation does.
+        const serializer: DbStatementSerializer = redisCommandOnly;
+
+        expect(serializer('INCR', ['rl:203.0.113.7'])).toBe('INCR');
     });
 });

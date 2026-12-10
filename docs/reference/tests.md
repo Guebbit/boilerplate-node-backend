@@ -21,6 +21,8 @@ When several modules qualify, the one highest in the dependency chain owns the t
 A test asserts only its own module's rules. The modules below it are setup; their rules are proven
 in their own folders. So removing a module removes its tests and nothing a dependency needs.
 
+A tier tests every extension point it builds, with a stand-in, even when nothing on that tier plugs into it.
+
 `eslint-plugin-boundaries` enforces the door at the import: a module's tests reach a sibling
 through its barrel, or through its `tests/factories.ts` for storage the barrel will not publish —
 see `eslint.config.ts`.
