@@ -73,8 +73,8 @@ The rest:
 - Never reference an untracked `.md` file, by link OR by name — a plan, audit or report doc under
   `.work/` is gitignored and deleted when its change lands, so a comment naming one is dangling
   for everyone but its author. Stable targets: `docs/*` and the tracked root `CLAUDE.md`, `README.md`,
-  `SECURITY.md` and `INSTALL.md`. Nothing enforces this beyond `.gitignore`: `local/comment-links` checks `.ts`
-  references only.
+  `SECURITY.md`, `INSTALL.md`, `ARCHITECTURE.md` and `CONTRIBUTING.md`. Nothing enforces this:
+  `local/comment-links` checks `.ts` references only.
 
 MUST: every top-level declaration (a function, class, variable, interface, type, enum, and a class's
 members) carries a docblock — `jsdoc/require-jsdoc`, in every linted file, tests and scripts

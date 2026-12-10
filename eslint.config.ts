@@ -381,9 +381,9 @@ export default defineConfig(
              */
             '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],
             /**
-             * A comment may point at `docs/` and nothing else that ends in `.md`. Root-level plan
-             * and audit docs are deleted when their change lands, and every comment that named one
-             * becomes a dangling pointer nothing catches.
+             * A comment may point at `docs/` and the tracked root guides, and nothing else that
+             * ends in `.md`. A plan or audit doc is deleted when its change lands, and every comment
+             * that named one becomes a dangling pointer nothing catches.
              */
             'local/comment-links': 'error',
             /**

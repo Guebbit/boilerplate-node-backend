@@ -20,13 +20,15 @@ backups) included.
 
 ## The way in
 
-| File           | What it is                                                                                                                                                                                                                                               | Read next                                                                              |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `README.md`    | The repository's front door: what this boilerplate is, the four commands that get it running, and where the docs live.                                                                                                                                   | [Getting Started](../build/run-locally.md)                                             |
-| `.env-example` | The template for `.env`, one commented line per variable, grouped by concern. `.env` itself is git-ignored, so this file is the only record of which variables exist. Copy it before the first run or the app boots against defaults you did not choose. | [Runtime](../understand/runtime.md) · [Pairing & Ports](../build/pairing-and-ports.md) |
-| `LICENSE`      | The AGPL-3.0 text, verbatim from the FSF. `package.json` and the README both declare this licence; this is the copy they refer to. Byte-identical to the paired frontend's.                                                                              | —                                                                                      |
-| `SECURITY.md`  | The vulnerability-reporting policy GitHub shows on the Security tab: report through private Security Advisories, not a public issue.                                                                                                                     | [Security](../understand/security.md#reporting-a-vulnerability)                        |
-| `CLAUDE.md`    | The house rules an AI editor (and a human) follows: contract order, TypeScript, comments, tests, commits.                                                                                                                                                | [Documentation style](../build/documentation-style.md)                                 |
+| File              | What it is                                                                                                                                                                                                                                               | Read next                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `README.md`       | The repository's front door: what this boilerplate is, the four commands that get it running, and where the docs live.                                                                                                                                   | [Getting Started](../build/run-locally.md)                                             |
+| `.env-example`    | The template for `.env`, one commented line per variable, grouped by concern. `.env` itself is git-ignored, so this file is the only record of which variables exist. Copy it before the first run or the app boots against defaults you did not choose. | [Runtime](../understand/runtime.md) · [Pairing & Ports](../build/pairing-and-ports.md) |
+| `LICENSE`         | The AGPL-3.0 text, verbatim from the FSF. `package.json` and the README both declare this licence; this is the copy they refer to. Byte-identical to the paired frontend's.                                                                              | —                                                                                      |
+| `SECURITY.md`     | The vulnerability-reporting policy GitHub shows on the Security tab: report through private Security Advisories, not a public issue.                                                                                                                     | [Security](../understand/security.md#reporting-a-vulnerability)                        |
+| `CLAUDE.md`       | The house rules an AI editor (and a human) follows: contract order, TypeScript, comments, tests, commits.                                                                                                                                                | [Documentation style](../build/documentation-style.md)                                 |
+| `ARCHITECTURE.md` | A one-page map: the codemap, how a module plugs in, the invariants and boundaries, each linking the `docs/` page that owns it. Lists no module.                                                                                                          | [Architecture](../understand/architecture.md)                                          |
+| `CONTRIBUTING.md` | The short path from idea to commit: the commit format, explicit-path staging, the gate ladder, and writing a new dependency down.                                                                                                                        | [Testing and docs gates](../build/testing-and-docs.md#when-each-gate-runs)             |
 
 ## Package and TypeScript
 
@@ -52,11 +54,10 @@ backups) included.
 ### Comment links
 
 `local/comment-links` checks the `.ts`/`.tsx` paths a comment names against the tracked files. It does
-not check Markdown at all. `.gitignore` is the guard for that: a root-level plan or audit doc is
-written for one change and deleted when it lands, so a comment naming one becomes a dangling
-pointer. The stable Markdown targets are `docs/*` and the tracked root `CLAUDE.md`, `README.md` and
-`SECURITY.md`. External URLs are exempt — a link to a library's own documentation is the thing the
-third-party-comment convention asks for.
+not check Markdown at all. Nothing enforces the rule: a plan or audit doc is written for one change
+and deleted when it lands, so a comment naming one becomes a dangling pointer. The stable Markdown targets are `docs/*` and the tracked root `CLAUDE.md`, `README.md`,
+`SECURITY.md`, `INSTALL.md`, `ARCHITECTURE.md` and `CONTRIBUTING.md`. External URLs are exempt — a link to a library's own
+documentation is the thing the third-party-comment convention asks for.
 
 ## Test runners
 
