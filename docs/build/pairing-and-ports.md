@@ -48,14 +48,15 @@ frontend's browser code posts to.
 
 ## What has to line up
 
-| This repo (`.env`)                                                                                | Frontend (`.env`)                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NODE_PORT=3000`                                                                                  | `VITE_API_URL=http://localhost:3000`                                                                                                                         |
-| `NODE_CORS_ORIGIN` contains `:8080`, `:8085`                                                      | dev server `8080`, e2e server `8085`                                                                                                                         |
-| `ALLOY_FARO_PORT=12347`                                                                           | `VITE_FARO_URL=…:12347/collect`                                                                                                                              |
-| `UMAMI_PORT=3080`                                                                                 | `VITE_UMAMI_SRC=…:3080/script.js`                                                                                                                            |
-| `UMAMI_WEBSITE_ID`                                                                                | `VITE_UMAMI_WEBSITE_ID` (same UUID)                                                                                                                          |
-| compose image repositories: `redis`, `rabbitmq`, `postgres`, `mailpit`, `umami`, `mongo`, `caddy` | `boilerplate-vue-frontend/.github/workflows/e2e-live.yml` reads each by repository, first match; one removed or swapped fails its run with a named `::error` |
+| This repo (`.env`)                                                                                | Frontend (`.env`)                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_PORT=3000`                                                                                  | `VITE_API_URL=http://localhost:3000`, and `E2E_LIVE_BACKEND_PORT=3000` for the live e2e                                                                         |
+| `NODE_CORS_ORIGIN` contains `:8080`, `:8085`                                                      | dev server `8080`, e2e server `8085` (`E2E_APP_PORT`; the e2e launchers hand the demo backend its origin, so only the media rig and a hand-run backend read it) |
+| `ALLOY_FARO_PORT=12347`                                                                           | `VITE_FARO_URL=…:12347/collect`                                                                                                                                 |
+| `UMAMI_PORT=3080`                                                                                 | `VITE_UMAMI_SRC=…:3080/script.js`                                                                                                                               |
+| `MAILPIT_UI_PORT=8025`                                                                            | `MAILPIT_URL=http://localhost:8025`                                                                                                                             |
+| `UMAMI_WEBSITE_ID`                                                                                | `VITE_UMAMI_WEBSITE_ID` (same UUID)                                                                                                                             |
+| compose image repositories: `redis`, `rabbitmq`, `postgres`, `mailpit`, `umami`, `mongo`, `caddy` | `boilerplate-vue-frontend/.github/workflows/e2e-live.yml` reads each by repository, first match; one removed or swapped fails its run with a named `::error`    |
 
 The shipped defaults on both sides already match; the table is for when you move a port.
 

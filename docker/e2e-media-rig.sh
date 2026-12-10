@@ -7,7 +7,7 @@
 #   E2E_SPEC=<cypress spec glob> bash docker/e2e-media-rig.sh
 #
 # Run it alone: it takes the live stack's ports (27017, 6379, 5672, 15672, 1025, 8025, 3000, 3001, 3900,
-# 3902, 3010, 3011, 8085) and refuses to start when one is busy. Needs the paired frontend: `FRONTEND_PATH`,
+# 3902, 3010, 3011, and the frontend's e2e app port, `E2E_APP_PORT`, 8085) and refuses to start when one is busy. Needs the paired frontend: `FRONTEND_PATH`,
 # else the one in `.env`, else `../boilerplate-vue-frontend`.
 # Every container is named `boilerplate-e2e-*`, carries `crew=boilerplate` and is removed by exact name on
 # exit, failure included (CLAUDE.md § Containers). Nothing is pruned.
@@ -20,6 +20,10 @@ ENGINE="${CONTAINER_ENGINE:-podman}"
 # The paired frontend: `FRONTEND_PATH` from the environment, else from `.env` (as `sync:frontend` reads it).
 FRONTEND="${FRONTEND_PATH:-$(sed -n 's/^FRONTEND_PATH=//p' .env 2>/dev/null | head -1)}"
 FRONTEND="$(cd "${FRONTEND:-../boilerplate-vue-frontend}" && pwd)"
+# The port the frontend's e2e preview serves the app on, as its `.env-example` names it: from the environment, else
+# `.env`, else 8085. Exported so the frontend's own launcher (`test:e2e:live`) serves on the same one.
+APP_PORT="${E2E_APP_PORT:-$(sed -n 's/^E2E_APP_PORT=//p' .env 2>/dev/null | head -1)}"
+export E2E_APP_PORT="${APP_PORT:-8085}"
 LOGS="${E2E_MEDIA_RIG_LOGS:-$(mktemp -d)}"
 # The names, exact: the trap removes these and nothing else (a storage suite's Garage may be running).
 GARAGE=boilerplate-e2e-media
@@ -54,7 +58,7 @@ wait_for() {
     return 1
 }
 
-for port in 27017 6379 5672 15672 1025 8025 3000 3001 3900 3902 3010 3011 8085; do
+for port in 27017 6379 5672 15672 1025 8025 3000 3001 3900 3902 3010 3011 "$E2E_APP_PORT"; do
     if ss -ltn "sport = :$port" | grep -q LISTEN; then die "port $port is busy"; fi
 done
 
@@ -89,7 +93,7 @@ wait_for 60 $ENGINE exec "$GARAGE" /garage status || die "garage did not answer"
 export NODE_ENV=development NODE_HOST=127.0.0.1 NODE_PORT=3001 NODE_CLUSTER_WORKERS=1
 export NODE_MEDIA_DRIVER=s3 NODE_MEDIA_S3_ENDPOINT=http://127.0.0.1:3900 NODE_MEDIA_S3_BUCKET=media NODE_MEDIA_S3_REGION=garage
 export NODE_MEDIA_S3_ACCESS_KEY_ID="$KEY_ID" NODE_MEDIA_S3_SECRET_ACCESS_KEY="$KEY_SECRET"
-export NODE_FRONTEND_URL=http://localhost:8085 NODE_CORS_ORIGIN=http://localhost:8085
+export NODE_FRONTEND_URL="http://localhost:$E2E_APP_PORT" NODE_CORS_ORIGIN="http://localhost:$E2E_APP_PORT"
 export NODE_RABBITMQ_URL=amqp://guest:guest@127.0.0.1:5672 E2E_RABBITMQ_MANAGEMENT_URL=http://guest:guest@127.0.0.1:15672
 export NODE_RATE_LIMIT_REDIS_URL=redis://127.0.0.1:6379 NODE_RATE_LIMIT_MAX=100000
 export NODE_MAIL_TRANSPORT=smtp NODE_SMTP_HOST=127.0.0.1 NODE_SMTP_PORT=1025 NODE_SMTP_REQUIRE_TLS=false NODE_SMTP_USER=x NODE_SMTP_PASS=x NODE_SMTP_SENDER='Shop <noreply@example.test>'
