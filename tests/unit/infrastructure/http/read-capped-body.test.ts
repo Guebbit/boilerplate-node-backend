@@ -48,7 +48,7 @@ describe('readCappedText', () => {
 
     it('counts multi-byte characters by bytes, not by characters', async () => {
         // Three characters, nine bytes.
-        await expect(readCappedText(chunked('日本語'), 8)).rejects.toThrow();
+        await expect(readCappedText(chunked('日本語'), 8)).rejects.toThrow(/longer than 8 bytes/);
         expect(await readCappedText(chunked('日本語'), 9)).toBe('日本語');
     });
 
@@ -67,6 +67,6 @@ describe('readCappedJson', () => {
     });
 
     it('rejects a body that is not JSON', async () => {
-        await expect(readCappedJson(chunked('<html>'), 100)).rejects.toThrow();
+        await expect(readCappedJson(chunked('<html>'), 100)).rejects.toThrow(SyntaxError);
     });
 });

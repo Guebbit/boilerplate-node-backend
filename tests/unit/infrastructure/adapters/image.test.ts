@@ -92,7 +92,9 @@ describe('digestImage', () => {
     });
 
     it('rejects bytes that will never decode as an image', async () => {
-        await expect(digestImage(Buffer.from('not an image'), 'image/png')).rejects.toThrow();
+        await expect(digestImage(Buffer.from('not an image'), 'image/png')).rejects.toThrow(
+            /unsupported image format/
+        );
     });
 
     /* The decompression-bomb guard: without it, the decode step itself is unbounded work. */
@@ -100,7 +102,7 @@ describe('digestImage', () => {
         setEnvironment({ NODE_IMAGE_MAX_INPUT_PIXELS: '100' });
         const input = await makeImage('png', 50, 50);
 
-        await expect(digestImage(input, 'image/png')).rejects.toThrow();
+        await expect(digestImage(input, 'image/png')).rejects.toThrow(/exceeds pixel limit/);
     });
 });
 
@@ -138,6 +140,8 @@ describe('thumbnailImage', () => {
     });
 
     it('rejects bytes that will never decode as an image', async () => {
-        await expect(thumbnailImage(Buffer.from('not an image'))).rejects.toThrow();
+        await expect(thumbnailImage(Buffer.from('not an image'))).rejects.toThrow(
+            /unsupported image format/
+        );
     });
 });

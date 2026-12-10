@@ -35,10 +35,12 @@ describe('the demo clock', () => {
     });
 
     it('moves `new Date()` too, not only Date.now()', () => {
-        const before = Date.now();
+        // eslint-disable-next-line unicorn/prefer-date-now -- the case is that the `Date` constructor moved, which `Date.now()` does not measure
+        const before = new Date().getTime();
         clock.advance(HOUR_MS);
 
-        expect(Date.now() - before).toBeGreaterThanOrEqual(HOUR_MS);
+        // eslint-disable-next-line unicorn/prefer-date-now -- as above
+        expect(new Date().getTime() - before).toBeGreaterThanOrEqual(HOUR_MS);
     });
 
     it('accumulates: two jumps are one long one', () => {

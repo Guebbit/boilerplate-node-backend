@@ -14,7 +14,7 @@ import { PassThrough } from 'node:stream';
 import { digestQuarantinedImage } from '@infrastructure/adapters/image.worker';
 import { imageStore } from '@infrastructure/adapters/image-store';
 import { rehostRemoteImage } from '@infrastructure/adapters/remote-image';
-import { resolveSafeOutboundTarget } from '@infrastructure/adapters/ssrf-guard';
+import { resolveSafeOutboundTarget, SsrfRefusedError } from '@infrastructure/adapters/ssrf-guard';
 import { asStub } from '../../../support/stub';
 import { setEnvironment } from '@tests/environment';
 
@@ -101,7 +101,7 @@ describe('rehostRemoteImage', () => {
                 '@infrastructure/adapters/ssrf-guard'
             ).resolveSafeOutboundTarget
         );
-        await expect(rehostRemoteImage(url)).rejects.toThrow();
+        await expect(rehostRemoteImage(url)).rejects.toThrow(SsrfRefusedError);
     });
 
     it('downloads the picture, digests it and returns the two local urls', async () => {
@@ -139,7 +139,9 @@ describe('rehostRemoteImage', () => {
     it('rejects when the body crosses the size cap', async () => {
         serveResponse(200, [Buffer.alloc(5 * 1024 * 1024 + 1)]);
 
-        await expect(rehostRemoteImage('https://avatars.example.test/u/1')).rejects.toThrow();
+        await expect(rehostRemoteImage('https://avatars.example.test/u/1')).rejects.toThrow(
+            /longer than/
+        );
         expect(imageStore.quarantine).not.toHaveBeenCalled();
     });
 

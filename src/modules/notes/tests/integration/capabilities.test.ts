@@ -43,6 +43,8 @@ setupTestDb();
 afterEach(() => {
     registerTranslationPort(undefined);
     resetServedLanguages();
+    // Spies are put back here, so a failing assertion cannot leave one behind for the next case.
+    jest.restoreAllMocks();
     jest.clearAllMocks();
 });
 
@@ -112,7 +114,6 @@ describe('setCover', () => {
         expect(logged).toHaveBeenCalledWith(
             expect.objectContaining({ message: 'Post-commit step failed: image enqueue.' })
         );
-        logged.mockRestore();
     });
 
     it('answers 404 for someone else’s note, and changes nothing', async () => {
