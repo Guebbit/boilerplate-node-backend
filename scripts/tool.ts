@@ -9,8 +9,8 @@
  * `process.argv` (`scripts/cli.ts`). This file only names it, drops its own name from `argv` so
  * the tool sees exactly what it saw when it had an `npm run` entry of its own, and imports it.
  *
- * A file the image or checkout does not hold (`scripts/security/*` and `scenarios/` are not
- * shipped) is left off the list, so the list is always what this build can run.
+ * A file the image or checkout does not hold (`scenarios/` is not shipped) is left off the list,
+ * so the list is always what this build can run.
  *
  * @see docs/reference/package-scripts.md#tools
  */

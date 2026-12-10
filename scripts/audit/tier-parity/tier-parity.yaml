@@ -138,6 +138,9 @@ allowed:
     - between: [core, shop]
       path: knip.config.ts
       reason: a shared list with one row per module the tier has
+    - between: [empty, core]
+      path: stryker.json
+      reason: a shared list with one row per module the tier has
     - between: [core, shop]
       path: stryker.json
       reason: a shared list with one row per module the tier has
