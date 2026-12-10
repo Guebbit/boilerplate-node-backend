@@ -46,12 +46,14 @@ export const cookiesSchema = z.strictObject({
     /** Rows by id. */
     cookies: z
         .record(rowId, cookieRowSchema)
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- zod 4 still takes `message`; moving every refine to `error` is its own sweep
         .refine((rows) => Object.keys(rows).length > 0, { message: 'the inventory is empty' })
         .refine(
             (rows) =>
                 Object.values(rows).every(
                     (row) => row.maxAgeMs === undefined || row.lifetime === undefined
                 ),
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- zod 4 still takes `message`; moving every refine to `error` is its own sweep
             { message: 'a row has both maxAgeMs and lifetime' }
         )
         .refine(
@@ -59,6 +61,7 @@ export const cookiesSchema = z.strictObject({
                 const names = Object.values(rows).map((row) => row.name);
                 return new Set(names).size === names.length;
             },
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- zod 4 still takes `message`; moving every refine to `error` is its own sweep
             { message: 'a name is listed twice' }
         )
 });

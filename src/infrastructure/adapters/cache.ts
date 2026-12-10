@@ -169,6 +169,7 @@ export const setCacheValue = (
                          * `EX` = expire after N seconds. Redis deletes the key itself, so the cache
                          * is self-trimming and needs no cleanup job.
                          */
+                        // eslint-disable-next-line @typescript-eslint/no-deprecated -- node-redis still takes the flat SET options; the `expiration`/`condition` shape is its own change
                         EX: ttlSeconds
                     })
                     .then(() =>
@@ -258,9 +259,12 @@ export const claimCacheRefresh = (key: string, seconds: number): Promise<boolean
         .then((redisClient) => {
             if (!redisClient) return false;
 
-            return redisClient
-                .set(prefix(`refresh:${key}`), '1', { NX: true, EX: seconds })
-                .then((result) => result === 'OK');
+            return (
+                redisClient
+                    // eslint-disable-next-line @typescript-eslint/no-deprecated -- node-redis still takes the flat SET options; the `expiration`/`condition` shape is its own change
+                    .set(prefix(`refresh:${key}`), '1', { NX: true, EX: seconds })
+                    .then((result) => result === 'OK')
+            );
         })
         .catch((error: unknown) => {
             // Stryker disable all

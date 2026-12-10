@@ -212,6 +212,18 @@ export default defineConfig(
     ...tseslint.configs.stylisticTypeChecked,
 
     /**
+     * Off: new in typescript-eslint 8.74's strict preset, and it flags every Mongoose schema-options
+     * literal and every structural stand-in for a class (`Logger`, `ServerResponse`) as "not created
+     * by its constructor". Those are the shapes the code and tests use on purpose.
+     * https://typescript-eslint.io/rules/no-unsafe-class-instance-assignment
+     */
+    {
+        rules: {
+            '@typescript-eslint/no-unsafe-class-instance-assignment': 'off'
+        }
+    },
+
+    /**
      * Unicorn plugin
      */
     pluginUnicorn.configs.recommended,

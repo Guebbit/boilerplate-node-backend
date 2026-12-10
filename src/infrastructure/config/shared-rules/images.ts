@@ -52,6 +52,7 @@ export const imagesSchema = z.strictObject({
                 const mimes = formats.flatMap((format) => [format.mime, ...(format.aliases ?? [])]);
                 return new Set(mimes).size === mimes.length;
             },
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- zod 4 still takes `message`; moving every refine to `error` is its own sweep
             { message: 'a MIME type or alias is listed twice' }
         )
 });
