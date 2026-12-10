@@ -255,12 +255,14 @@ module.exports = {
             from: {
                 path: `^src/modules/(${CORE_MODULES.join('|')})/`,
                 /**
-                 * A co-located spec legitimately boots the whole app over supertest (every
-                 * contract/integration test does — see `src-cannot-reach-scenarios`'s own
-                 * reasoning), which reaches every module including the shop's. That is the test
-                 * suite exercising the app, not a core module coupling itself to the shop.
+                 * Two folders legitimately boot the whole app, which reaches every module
+                 * including the shop's, so neither is a core module coupling itself to the shop:
+                 *   - `tests/`: a co-located spec boots it over supertest (every contract/integration
+                 *     test does — see `src-cannot-reach-scenarios`'s own reasoning).
+                 *   - `scripts/`: an entry script runs through `scripts/run-script.ts`, which loads
+                 *     the app's config and with it the module list.
                  */
-                pathNot: `^src/modules/(${CORE_MODULES.join('|')})/tests/`
+                pathNot: `^src/modules/(${CORE_MODULES.join('|')})/(tests|scripts)/`
             },
             to: { path: `^src/modules/(${SHOP_MODULES.join('|')})/`, reachable: true }
         },
