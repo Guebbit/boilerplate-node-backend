@@ -155,7 +155,7 @@ export const toSearchPattern = (value: unknown): string | undefined => {
  */
 export const addTextFilter = (
     where: Record<string, unknown>,
-    text: string | undefined | null,
+    text: unknown,
     fields: string[]
 ): void => {
     const pattern = toSearchPattern(text);
@@ -171,7 +171,7 @@ export const addTextFilter = (
 export const addRegexFilter = (
     where: Record<string, unknown>,
     field: string,
-    value: string | undefined | null
+    value: unknown
 ): void => {
     const pattern = toSearchPattern(value);
     if (pattern === undefined) return;

@@ -29,12 +29,20 @@ import { setEnvironment } from '@tests/environment';
 /** Enough of an Express app for `app.use(handler)`. */
 const appStub = () => asStub<Parameters<typeof installErrorHandling>[0]>({ use: jest.fn() });
 
+/** Removers of the listeners a case installed; `afterEach` runs them even when the case failed. */
+const removers: (() => void)[] = [];
+
+afterEach(() => {
+    for (const remove of removers.splice(0)) remove();
+    jest.restoreAllMocks();
+});
+
 /**
  * Install the handlers under a given `NODE_ENV` and hand back the ones this call added, for both
  * process-level events.
  *
- * Listeners are process-global and this file installs real ones, so every case removes exactly
- * what it registered — a leaked handler would silence the runner for the rest of the suite.
+ * Listeners are process-global and this file installs real ones, so `afterEach` removes exactly
+ * what each case registered — a leaked handler would silence the runner for the rest of the suite.
  */
 const installUnder = (nodeEnv: string) => {
     const beforeExceptions = process.listeners('uncaughtException');
@@ -56,30 +64,26 @@ const installUnder = (nodeEnv: string) => {
         reason: unknown
     ) => void)[];
 
-    return {
-        addedExceptions,
-        addedRejections,
-        remove: () => {
-            for (const listener of addedExceptions) process.off('uncaughtException', listener);
-            for (const listener of addedRejections) process.off('unhandledRejection', listener);
-        }
-    };
+    removers.push(() => {
+        for (const listener of addedExceptions) process.off('uncaughtException', listener);
+        for (const listener of addedRejections) process.off('unhandledRejection', listener);
+    });
+
+    return { addedExceptions, addedRejections };
 };
 
 describe('installErrorHandling — uncaughtException', () => {
     it('installs no handler under a test runner, leaving the reporting to it', () => {
-        const { addedExceptions, remove } = installUnder('test');
+        const { addedExceptions } = installUnder('test');
 
         expect(addedExceptions).toHaveLength(0);
-
-        remove();
     });
 
     it.each(['development', 'production'])('logs and exits under %s', (nodeEnv) => {
         const errorSpy = jest.spyOn(auditLogger, 'error').mockImplementation(() => auditLogger);
         // `process.exit` really does end the worker, so the one call under test is stubbed out.
         const exitSpy = jest.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
-        const { addedExceptions, remove } = installUnder(nodeEnv);
+        const { addedExceptions } = installUnder(nodeEnv);
 
         expect(addedExceptions).toHaveLength(1);
         addedExceptions[0](new Error('boom'), 'uncaughtException');
@@ -97,25 +101,19 @@ describe('installErrorHandling — uncaughtException', () => {
             })
         );
         expect(exitSpy).toHaveBeenCalledWith(1);
-
-        remove();
-        errorSpy.mockRestore();
-        exitSpy.mockRestore();
     });
 });
 
 describe('installErrorHandling — unhandledRejection', () => {
     it('installs no handler under a test runner, leaving the reporting to it', () => {
-        const { addedRejections, remove } = installUnder('test');
+        const { addedRejections } = installUnder('test');
 
         expect(addedRejections).toHaveLength(0);
-
-        remove();
     });
 
     it.each(['development', 'production'])('audits a rejection under %s', (nodeEnv) => {
         const errorSpy = jest.spyOn(auditLogger, 'error').mockImplementation(() => auditLogger);
-        const { addedRejections, remove } = installUnder(nodeEnv);
+        const { addedRejections } = installUnder(nodeEnv);
 
         expect(addedRejections).toHaveLength(1);
         /**
@@ -131,8 +129,5 @@ describe('installErrorHandling — unhandledRejection', () => {
                 error: expect.objectContaining({ message: 'nobody caught me' })
             })
         );
-
-        remove();
-        errorSpy.mockRestore();
     });
 });

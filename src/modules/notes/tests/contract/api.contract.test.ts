@@ -183,14 +183,19 @@ describe('GET /notes and POST /notes/search', () => {
     it('filters by status in the query, and sorts', async () => {
         const { user, bearer } = await authenticateAsRole('editor');
         await createNote({ userId: user.id, title: 'B draft' });
+        // "A" is created before "Z", so the default newest-first order would put "Z" first.
         await createNote({ userId: user.id, title: 'A out', status: NoteStatus.published });
+        await createNote({ userId: user.id, title: 'Z out', status: NoteStatus.published });
 
         const response = await api()
             .get('/notes')
             .query({ status: 'published', sort: 'title' })
             .set('Authorization', bearer);
 
-        expect(response.body.items.map((item: { title: string }) => item.title)).toEqual(['A out']);
+        expect(response.body.items.map((item: { title: string }) => item.title)).toEqual([
+            'A out',
+            'Z out'
+        ]);
     });
 
     it('answers 422 for a status outside the closed set', async () => {
@@ -384,6 +389,8 @@ describe('PUT and PATCH /notes/{id}', () => {
             .send({ title: 'Mine' });
 
         expect(response.status).toBe(412);
+        const reread = await api().get(`/notes/${id}`).set('Authorization', bearer);
+        expect(reread.body.title).toBe('Someone else was here');
     });
 
     it('answers 412 to a DELETE whose If-Match has moved on, and keeps the row', async () => {

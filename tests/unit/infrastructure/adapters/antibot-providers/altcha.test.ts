@@ -49,6 +49,25 @@ describe('the altcha provider', () => {
         await expect(altchaProvider.verify(payload)).resolves.toBe('refused');
     });
 
+    it('accepts a solution once, whenever the replay comes: before the record is swept and after the challenge expired', async () => {
+        // Starts at the real clock: records made by the cases above must not look "from the future".
+        const start = Date.now();
+        jest.useFakeTimers({ now: start });
+        try {
+            const payload = await solvedPayload();
+
+            await expect(altchaProvider.verify(payload)).resolves.toBe('ok');
+            // The challenge is still valid here, so only the spent record refuses the replay.
+            jest.setSystemTime(start + 4 * 60 * 1000);
+            await expect(altchaProvider.verify(payload)).resolves.toBe('refused');
+            // The record is swept here, so only the challenge's own expiry refuses the replay.
+            jest.setSystemTime(start + 11 * 60 * 1000);
+            await expect(altchaProvider.verify(payload)).resolves.toBe('refused');
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it('accepts the same solution only once, even when both requests arrive together', async () => {
         const payload = await solvedPayload();
 

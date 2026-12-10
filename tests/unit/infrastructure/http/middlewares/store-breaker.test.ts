@@ -63,4 +63,29 @@ describe('createBreaker', () => {
         advance(1);
         expect(breaker.admit()).toBe(true);
     });
+
+    it('reports the opening once: the first failure, not the ones after it', () => {
+        const { breaker } = breakerWithClock();
+
+        expect([breaker.failed(), breaker.failed()]).toEqual([true, false]);
+    });
+
+    it('does not report a failed probe as an opening', () => {
+        const { breaker, advance } = breakerWithClock();
+        breaker.failed();
+        advance(30_000);
+        breaker.admit();
+
+        expect(breaker.failed()).toBe(false);
+    });
+
+    it('reports an opening again after the breaker closed', () => {
+        const { breaker, advance } = breakerWithClock();
+        breaker.failed();
+        advance(30_000);
+        breaker.admit();
+        breaker.succeeded();
+
+        expect(breaker.failed()).toBe(true);
+    });
 });

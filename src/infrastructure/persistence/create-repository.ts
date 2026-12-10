@@ -214,7 +214,7 @@ const buildWhere = (filters: object, spec: SearchSpec): Record<string, unknown> 
 
     // Both regex helpers escape the input — an unescaped `$regex` is a public ReDoS.
     for (const [key, path] of Object.entries(spec.regex ?? {}))
-        addRegexFilter(where, path, bag[key] as string | undefined);
+        addRegexFilter(where, path, bag[key]);
 
     /**
      * `toSearchPattern` rather than `escapeRegex`: this is caller text on its way into a pattern,
@@ -226,9 +226,7 @@ const buildWhere = (filters: object, spec: SearchSpec): Record<string, unknown> 
         if (pattern !== undefined) where[path] = { $elemMatch: { $regex: pattern, $options: 'i' } };
     }
 
-    if (spec.text && spec.text.length > 0)
-        // The route's query schema declares `text` as a string; `bag` is the untyped parsed query.
-        addTextFilter(where, bag.text as string | undefined, spec.text);
+    if (spec.text && spec.text.length > 0) addTextFilter(where, bag.text, spec.text);
 
     // Each bound is optional and independent: one-sided ranges are normal.
     for (const [path, bounds] of Object.entries(spec.ranges ?? {})) {
@@ -541,6 +539,10 @@ export function createRepository<TDocument extends Document, TWire>(
          * `scope` is the caller's authorization boundary (own rows, publicly visible rows), which
          * no client-supplied filter may widen — so both must hold, under `$and`. A spread would
          * let one side's key replace the other's: two `$or`s, and one is silently dropped.
+         *
+         * Cast: `withScope` answers a plain record, and Mongoose's `QueryFilter` types it per
+         * document. A key the schema does not know is refused at run time by `strictQuery: 'throw'`
+         * (`mongoose-defaults.ts`), so the cast hides no typo.
          */
         const where = withScope(buildWhere(filters, searchable), scope) as QueryFilter<TDocument>;
 

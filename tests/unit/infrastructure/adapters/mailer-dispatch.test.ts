@@ -245,8 +245,8 @@ describe('enqueueEmail — a dispatch that rejects instead of answering', () => 
 
 describe('enqueueEmail — the paths are mutually exclusive', () => {
     /**
-     * Stated as a table over both outcomes: exactly one delivery attempt happens, whichever way
-     * the broker behaves. This is what fails when the `published` branch is inverted.
+     * Stated as a table over the outcomes: a job that reached the broker or the held queue is not
+     * also sent inline, and one that did neither is. Inverting the `published` branch fails it.
      */
     it.each([
         ['published', 'published', 1],
@@ -257,9 +257,6 @@ describe('enqueueEmail — the paths are mutually exclusive', () => {
 
         await enqueueEmail(REQUEST, TEMPLATE, DATA);
 
-        const enqueued = enqueuedCount;
-        const sentInline = sendMailMock.mock.calls.length;
-
-        expect(enqueued + sentInline).toBe(1);
+        expect(sendMailMock).toHaveBeenCalledTimes(1 - enqueuedCount);
     });
 });

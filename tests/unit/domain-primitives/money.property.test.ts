@@ -142,19 +142,6 @@ describe("toMinorUnits/toDecimalString — each currency's own minor-unit expone
         expect(toDecimalString(raw, 'KWD')).toBe('1.990');
     });
 
-    it('caches the resolved exponent — a second call for the same currency agrees with the first', () => {
-        /**
-         * Not observable from the return value alone; this only pins that repeated use of an
-         * unusual currency (KWD) keeps answering the SAME exponent, run after run.
-         */
-        fc.assert(
-            fc.property(realisticPrice(), (price) => {
-                expect(toMinorUnits(price, 'KWD')).toBe(toMinorUnits(price, 'KWD'));
-            }),
-            RUN
-        );
-    });
-
     it('falls back to 2 decimal places for a currency code the pinned table does not list', () => {
         expect(toMinorUnits(19.9, 'NOT-A-CURRENCY')).toBe(1990);
     });

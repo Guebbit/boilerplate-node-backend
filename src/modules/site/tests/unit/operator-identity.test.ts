@@ -46,7 +46,7 @@ describe('the operator at boot', () => {
         setEnvironment({ NODE_ENV: 'development' });
         setEnvironment(REQUIRED);
 
-        expect(() => assertModuleConfig([siteModule], [])).not.toThrow(/NODE_LEGAL/);
+        expect(() => assertModuleConfig([siteModule], [])).not.toThrow();
     });
 });
 
