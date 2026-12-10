@@ -88,6 +88,7 @@ describe('note routes: what runs before the write', () => {
     it('reads the upload before the cover controller', () => {
         const chain = chainOf(router, 'PUT /:id/cover');
 
+        expect(chain).toContain('upload.image');
         expect(chain.indexOf('upload.image')).toBeLessThan(chain.length - 1);
     });
 });

@@ -245,6 +245,24 @@ describe('search', () => {
         expect(items.map((item) => item.title)).toEqual(['Kittens', 'Puppies']);
     });
 
+    it('never lets a translated match open a note the caller may not read', async () => {
+        const { user, context } = aCustomer();
+        const { user: other } = aCustomer();
+        const theirDraft = await createNote({ userId: other.id, title: 'Sketch' });
+        const mine = await createNote({ userId: user.id, title: 'Mine' });
+        // A stand-in port: both ids match "by translation", neither matches by title or body.
+        registerTranslationPort(
+            asStub<TranslationPort>({
+                search: jest.fn().mockResolvedValue([String(theirDraft._id), String(mine._id)]),
+                resolve: jest.fn().mockResolvedValue(new Map())
+            })
+        );
+
+        const { items } = await noteService.search({ text: 'zzz' }, context);
+
+        expect(items.map((item) => item.title)).toEqual(['Mine']);
+    });
+
     it('lists nothing for a caller who holds no notes key at all', async () => {
         const { user } = aCustomer();
         await createNote({ userId: user.id });
@@ -588,12 +606,28 @@ describe('actions on rows', () => {
 
     it('puts the actions on every row of a search', async () => {
         const { user, context } = aCustomer();
-        await createNote({ userId: user.id });
+        await createNote({ userId: user.id, title: 'Draft row' });
+        await createNote({
+            userId: user.id,
+            title: 'Published row',
+            status: NoteStatus.published,
+            publishedAt: new Date('2026-01-01T00:00:00Z')
+        });
 
         const page = await noteService.search({}, context);
 
-        expect(page.items[0]?.actions).toEqual({
+        const actionsOf = (title: string) =>
+            page.items.find((item) => item.title === title)?.actions;
+        expect(page.items).toHaveLength(2);
+        expect(actionsOf('Draft row')).toEqual({
             publish: true,
+            archive: true,
+            unarchive: false,
+            update: true,
+            delete: true
+        });
+        expect(actionsOf('Published row')).toEqual({
+            publish: false,
             archive: true,
             unarchive: false,
             update: true,

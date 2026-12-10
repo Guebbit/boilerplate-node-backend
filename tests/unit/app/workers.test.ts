@@ -6,24 +6,31 @@
  */
 import { setEnvironment } from '@tests/environment';
 
-/** The queues a consumer was bound to, in order. */
+/** The queues a consumer was bound to, in the order each binding resolved. */
 const bound: string[] = [];
+
+/** What `bound` held at the moment the held-job drain was started. */
+let boundAtDrain: string[] = [];
 
 /** The queue adapter, with a recording consumer binding. */
 jest.mock('@infrastructure/adapters/queue', () => ({
     EMAIL_URGENT_QUEUE: 'worker.email.urgent',
     isQueueEnabled: () => true,
-    consumeFromQueue: ({ queue }: { queue: string }) => {
-        bound.push(queue);
-        return Promise.resolve();
-    }
+    // Recorded on resolution, so a drain started before the bindings settled sees a short list.
+    consumeFromQueue: ({ queue }: { queue: string }) =>
+        Promise.resolve().then(() => {
+            bound.push(queue);
+        })
 }));
 
 /** Stands in for the held-job drain; the cases assert which role it was started for. */
 const startJobDrain = jest.fn();
 
 jest.mock('@infrastructure/adapters/job-drain', () => ({
-    startJobDrain: (...arguments_: unknown[]) => startJobDrain(...arguments_)
+    startJobDrain: (...arguments_: unknown[]) => {
+        boundAtDrain = [...bound];
+        return startJobDrain(...arguments_);
+    }
 }));
 jest.mock('@infrastructure/adapters/email.worker', () => ({
     EMAIL_QUEUE: 'worker.email.send',
@@ -66,6 +73,7 @@ import { registerWorkers } from '@app/workers';
 
 beforeEach(() => {
     bound.length = 0;
+    boundAtDrain = [];
     startJobDrain.mockClear();
 });
 
@@ -90,15 +98,19 @@ describe('registerWorkers', () => {
         expect(bound.toSorted()).toEqual(['worker.account.export', 'worker.image.digest']);
     });
 
-    it.each(['standard', 'heavy'] as const)(
+    it.each([
+        ['standard', ['worker.email.send', 'worker.email.urgent', 'worker.webhook.deliver']],
+        ['heavy', ['worker.account.export', 'worker.image.digest']]
+    ] as const)(
         'drains the held jobs for the %s role, after the consumers are bound',
-        async (role) => {
+        async (role, queues) => {
             setEnvironment({ NODE_WORKER_ROLE: role });
 
             await registerWorkers();
 
             expect(startJobDrain).toHaveBeenCalledTimes(1);
             expect(startJobDrain.mock.calls[0]?.[1]).toBe(role);
+            expect(boundAtDrain.toSorted()).toEqual([...queues]);
         }
     );
 });

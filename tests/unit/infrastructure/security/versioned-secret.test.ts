@@ -63,7 +63,7 @@ describe('encryptVersionedSecret / decryptVersionedSecret', () => {
         const flippedData = data.slice(0, -2) + (data.at(-2) === '0' ? '1' : '0') + data.at(-1);
         expect(() =>
             decryptVersionedSecret(`${version}:${iv}:${tag}:${flippedData}`, RING, BIND, 'test')
-        ).toThrow();
+        ).toThrow(/unable to authenticate data/);
     });
 
     it('refuses a truncated auth tag, which would be far easier to forge', () => {
@@ -77,7 +77,7 @@ describe('encryptVersionedSecret / decryptVersionedSecret', () => {
                 BIND,
                 'TOTP'
             )
-        ).toThrow();
+        ).toThrow(/authentication tag length/);
     });
 
     it('rotation: encrypts under the newest (first) ring entry, decrypts old rows against the entry they were written under', () => {
@@ -145,14 +145,18 @@ describe('parseVersionedKeyRing', () => {
         const ciphertext = encryptVersionedSecret('bound', RING, BIND);
         const elsewhere: SecretBinding = { purpose: 'pii', aad: 'tests:field:2' };
 
-        expect(() => decryptVersionedSecret(ciphertext, RING, elsewhere, 'test')).toThrow();
+        expect(() => decryptVersionedSecret(ciphertext, RING, elsewhere, 'test')).toThrow(
+            /unable to authenticate data/
+        );
     });
 
     it('refuses a ciphertext read under another ring purpose (different HKDF label)', () => {
         const ciphertext = encryptVersionedSecret('bound', RING, BIND);
         const otherRing: SecretBinding = { purpose: 'totp', aad: BIND.aad };
 
-        expect(() => decryptVersionedSecret(ciphertext, RING, otherRing, 'test')).toThrow();
+        expect(() => decryptVersionedSecret(ciphertext, RING, otherRing, 'test')).toThrow(
+            /unable to authenticate data/
+        );
     });
 });
 
@@ -182,6 +186,8 @@ describe('keyVersionOf / rewrapVersionedSecret', () => {
         const old = encryptVersionedSecret('keep-me', RING, BIND);
         const elsewhere: SecretBinding = { purpose: 'pii', aad: 'tests:field:2' };
 
-        expect(() => rewrapVersionedSecret(old, rotated, elsewhere, 'test')).toThrow();
+        expect(() => rewrapVersionedSecret(old, rotated, elsewhere, 'test')).toThrow(
+            /unable to authenticate data/
+        );
     });
 });

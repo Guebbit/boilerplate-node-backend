@@ -201,10 +201,10 @@ describe('registerAuditSink', () => {
         expect(entry.level).toBe('warn');
     });
 
-    it('still writes the log line when no sink is registered', () => {
+    it('still writes the log line with a sink that does nothing', () => {
         /**
-         * The unregistered state is what unit tests and the queue workers run in — the compliance
-         * record must not depend on persistence being wired up.
+         * A sink that persists nothing is what unit tests and the queue workers effectively run
+         * with — the compliance record must not depend on persistence being wired up.
          */
         registerAuditSink(() => {});
         emitAuditEvent(event);
