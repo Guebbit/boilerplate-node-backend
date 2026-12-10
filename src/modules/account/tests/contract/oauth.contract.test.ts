@@ -82,6 +82,16 @@ describe('GET /account/oauth/:provider', () => {
         );
     });
 
+    it('keeps the query and hash of a same-origin `continue`', async () => {
+        const response = await api().get(
+            `/account/oauth/fake?continue=${encodeURIComponent('/en/notes?page=2#top')}`
+        );
+
+        expect(setCookie(response, '__Host-oauth_continue')).toContain(
+            encodeURIComponent('/en/notes?page=2#top')
+        );
+    });
+
     it('saves a `locale` tag as a cookie of its own', async () => {
         const response = await api().get('/account/oauth/fake?locale=it');
 
@@ -100,7 +110,8 @@ describe('GET /account/oauth/:provider', () => {
     it.each([
         ['a protocol-relative address', '%2F%2Fevil.example'],
         ['an absolute URL', encodeURIComponent('https://evil.example/phish')],
-        ['a path with no leading slash', 'checkout']
+        ['a path with no leading slash', 'checkout'],
+        ['dot segments that resolve to a protocol-relative address', '%2F..%2F%2Fevil.example']
     ])('drops an invalid `continue` (%s) rather than saving it', async (_label, continueTo) => {
         const response = await api().get(`/account/oauth/fake?continue=${continueTo}`);
 

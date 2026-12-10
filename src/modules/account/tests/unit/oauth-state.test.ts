@@ -87,6 +87,26 @@ describe('isSameOriginPath', () => {
         expect(isSameOriginPath('/checkout')).toBe(true);
     });
 
+    it.each([
+        '/en/notes?page=2#top',
+        '/products?category=x#top',
+        "/products?q=o'neil",
+        '/products#top'
+    ])('keeps the query and hash of %s', (value) => {
+        expect(isSameOriginPath(value)).toBe(true);
+    });
+
+    it.each([
+        '/..//evil.example',
+        '/%2e%2e//evil.example',
+        '/a/../..//evil.example',
+        String.raw`/.\/evil.example`,
+        '/\n/evil.example',
+        '/a/../b'
+    ])('rejects the path %j, which resolves to another one', (value) => {
+        expect(isSameOriginPath(value)).toBe(false);
+    });
+
     it('rejects a protocol-relative address — a browser follows it off-site', () => {
         expect(isSameOriginPath('//evil.example/phish')).toBe(false);
     });

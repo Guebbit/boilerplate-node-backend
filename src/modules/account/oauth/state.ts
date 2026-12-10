@@ -136,24 +136,31 @@ const PLACEHOLDER_ORIGIN = 'http://same-origin.invalid';
 
 /**
  * Whether `value` is a same-origin, relative path — the one shape a `continue` target is ever
- * allowed to take, matching the password-login flow's own guard
- * (`usePostLoginRedirect#isSameOriginPath` on the frontend) exactly rather than inventing a
- * second rule: the value must resolve to the same origin, which rules out an absolute URL,
- * `//evil.example` and `/\evil.example`, addresses a browser follows off-site. Applied twice — once at the start
- * controller, against the query param, and again at the callback, against the cookie it was
- * saved into, since a cookie is client-writable and never trusted on its value alone.
+ * allowed to take, the same rule as the frontend's own `isSameOriginPath`
+ * check rather than a second one.
+ *
+ * Two checks, both on the WHATWG-resolved URL:
+ *   - the origin is ours: rules out an absolute URL, `//evil.example` and `/\evil.example`;
+ *   - the pathname equals the path as written: rules out dot segments, tabs and newlines that
+ *     resolve to a different path (`/..//evil.example`). The query and hash are kept as given.
+ *
+ * Applied twice — once at the start controller, against the query param, and again at the
+ * callback, against the cookie it was saved into, since a cookie is client-writable and never
+ * trusted on its value alone.
  */
 export const isSameOriginPath = (value: unknown): value is string => {
     if (typeof value !== 'string' || !value.startsWith('/')) return false;
+    if (!URL.canParse(value, PLACEHOLDER_ORIGIN)) return false;
     /**
-     * WHATWG URL parsing is what a browser does: it reads `/\evil.example` (backslash as slash)
-     * and strips tabs/newlines, so the resolved origin is the truth a prefix check cannot see.
+     * WHATWG URL parsing is what a browser does: it reads `/\evil.example` (backslash as slash),
+     * strips tabs and newlines and removes dot segments, so the resolved origin and pathname are
+     * the truth a prefix check cannot see.
      * https://url.spec.whatwg.org/#concept-basic-url-parser
      */
-    return (
-        URL.canParse(value, PLACEHOLDER_ORIGIN) &&
-        new URL(value, PLACEHOLDER_ORIGIN).origin === PLACEHOLDER_ORIGIN
-    );
+    const resolved = new URL(value, PLACEHOLDER_ORIGIN);
+    // Everything before the first `?` or `#`: the part of the input that is the path.
+    const [inputPath] = value.split(/[?#]/, 1);
+    return resolved.origin === PLACEHOLDER_ORIGIN && resolved.pathname === inputPath;
 };
 
 /**
