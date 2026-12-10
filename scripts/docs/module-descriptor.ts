@@ -61,6 +61,7 @@ export const moduleDescriptorSchema = z
          * @see docs/understand/modules.md#the-manifest
          */
         tags: z.array(z.string()).refine((tags) => tierOfTags(tags) !== undefined, {
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- zod 4 still takes `message`; moving every refine to `error` is its own sweep
             message: 'tags must carry exactly one tier tag: tier:empty, tier:core or tier:shop'
         }),
         /**

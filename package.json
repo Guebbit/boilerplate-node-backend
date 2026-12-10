@@ -188,7 +188,7 @@
         "ipaddr.js": "^2.5.0",
         "mongodb": "^7.1.1",
         "mongodb-connection-string-url": "^7.0.2",
-        "mongoose": "^9.12.1",
+        "mongoose": "^9.13.2",
         "multer": "^2.5.0",
         "nodemailer": "^10.6.0",
         "posthog-node": "^5.74.0",

@@ -9,10 +9,10 @@ import { observeDatabaseCommands } from '@infrastructure/persistence/command-met
  * Driver >= 7.6 loads `os` with a dynamic import() that jest's vm sandbox rejects, so the
  * handshake would go out without its `driver` field; handing it the module skips the import.
  *
- * `runtimeAdapters` is `@experimental` in driver 7.8 (`node_modules/mongodb/mongodb.d.ts`, `MongoClientOptions`), so a
+ * `runtimeAdapters` is `@experimental` in driver 7.9 (`node_modules/mongodb/mongodb.d.ts`, `MongoClientOptions`), so a
  * driver bump is where this can change. The driver's own fallback, which jest breaks, is
  * `options.runtimeAdapters?.os ?? (await import('os'))` (`node_modules/mongodb/lib/runtime_adapters.js`).
- * https://mongodb.github.io/node-mongodb-native/7.8/interfaces/MongoClientOptions.html#runtimeAdapters
+ * https://mongodb.github.io/node-mongodb-native/7.9/interfaces/MongoClientOptions.html#runtimeAdapters
  */
 export const JEST_DRIVER_OPTIONS = { runtimeAdapters: { os } } as const;
 

@@ -57,5 +57,6 @@ export const keyedListSchema = (pattern: RegExp): z.ZodType<KeyedEntry[]> =>
         .array(z.strictObject({ value: z.string().regex(pattern), description: z.string().min(1) }))
         .min(1)
         .refine((entries) => new Set(entries.map((entry) => entry.value)).size === entries.length, {
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- zod 4 still takes `message`; moving every refine to `error` is its own sweep
             message: 'a value is listed twice'
         });

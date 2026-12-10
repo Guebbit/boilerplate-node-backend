@@ -27,10 +27,12 @@ const metricDataSchema = z
         buckets: z.array(z.number().positive()).min(1).optional()
     })
     .refine((metric) => (metric.kind === 'histogram') === (metric.buckets !== undefined), {
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- zod 4 still takes `message`; moving every refine to `error` is its own sweep
         message: 'only a histogram has buckets, and every histogram does'
     })
     // One way only: a counter ends in `_total`, but a gauge may carry the suffix in the wild.
     .refine((metric) => metric.kind !== 'counter' || metric.name.endsWith('_total'), {
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- zod 4 still takes `message`; moving every refine to `error` is its own sweep
         message: 'a counter name ends in _total'
     })
     // Prometheus base unit: a duration is in seconds, so a dashboard never has to guess the unit.
@@ -40,6 +42,7 @@ const metricDataSchema = z
             !metric.name.includes('duration') ||
             metric.name.endsWith('_seconds'),
         {
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- zod 4 still takes `message`; moving every refine to `error` is its own sweep
             message: 'a duration histogram name ends in _seconds'
         }
     );
@@ -53,5 +56,6 @@ export const metricsSchema = z.strictObject({ metrics: metricsBlockSchema }).ref
         const names = Object.values(metrics).map((metric) => metric.name);
         return new Set(names).size === names.length;
     },
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- zod 4 still takes `message`; moving every refine to `error` is its own sweep
     { message: 'two metrics share a name' }
 );

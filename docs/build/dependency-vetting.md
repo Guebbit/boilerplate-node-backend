@@ -181,6 +181,8 @@ Why that is acceptable here, and the two conditions that would change it:
 The alternative — dropping `@stoplight/prism-cli` — closes all six at the cost of `test:prism`. Weighed and declined: the smoke test catches
 a spec whose examples do not satisfy its own schema, which no other check here does.
 
+Review by: 2027-06-10. Permanent while every `postman-collection` release pins faker 5.5.3.
+
 ## CI linters
 
 Three static linters, none an npm dependency, so none is in `scripts/docs/dependency-groups.ts`. Each is one
@@ -215,6 +217,14 @@ fix is **installable**, not when the advisory is published: a fix younger than `
 - General updates, with no advisory, ride the weekly `pending-updates` issue ([below](#pending-updates)).
   There is no quarterly review and no KEV feed.
 - A component past its window is a finding: it is fixed or it gets the written exception.
+
+### Exceptions with no fix yet
+
+| Package                                                      | Advisory                                                                                                                                                                                                                                       | Why it is acceptable                                                                                                                                                                          | Review by  |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `vite` 5.4.21, `esbuild` 0.21.5 (both via `vitepress` 1.6.4) | GHSA-4w7w-66w2-5vf9, GHSA-9jrq-w75r-8gcw, GHSA-rq7h-c2jc-7f22, GHSA-fx2h-pf6j-xcff, and the `launch-editor` ones it pulls in: GHSA-v6wh-96g9-6wx3, GHSA-698v-4r3x-3vcv, GHSA-r825-w8mm-5pxw, GHSA-587h-7wmj-h5pm; esbuild: GHSA-67mh-4wv8-2f99 | The docs site's local dev server only; a devDependency, outside the production audit. `vitepress` 1.6.4 is the latest stable and asks for `vite ^5.4.14`. Drop it when vitepress 2 is stable. | 2027-03-10 |
+
+The prism chain's exception, with its own review date, is [above](#the-one-exception-that-stays-open).
 
 ## Pending updates
 
