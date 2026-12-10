@@ -652,7 +652,7 @@ services:
             [
                 'sh',
                 '-c',
-                'node --import tsx scripts/db/sync-indexes.ts && node --import tsx scripts/db/bootstrap-access.ts && node --import tsx scripts/db/sync-media.ts'
+                'node --import tsx scripts/db/sync-indexes.ts && node --import tsx src/modules/access/scripts/bootstrap-access.ts && node --import tsx scripts/db/sync-media.ts'
             ]
         # A one-shot job: its exit code is the signal, which `depends_on: service_completed_successfully`
         # already reads. It declares no healthcheck, and the image carries none.

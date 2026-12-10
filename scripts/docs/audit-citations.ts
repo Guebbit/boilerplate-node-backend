@@ -11,6 +11,8 @@
  *              name (a tool output or an example names no place), or a glob.
  * Skips:       a fenced block in markdown, and a `src/modules/<m>/…` path when this tier has no
  *              `<m>` module AND the line says "on a tier that has the `<m>` module".
+ *              The tier-parity registry too: it names files of the other tiers on purpose, and its own
+ *              tool reports an entry that matches nothing.
  *
  * @see docs/build/documentation-style.md#what-check-docs-references-sweeps
  */
@@ -46,6 +48,9 @@ export interface AuditContext {
     /** The directory the paired frontend sits in, which a path may start with to name it. */
     peerDirectory: string;
 }
+
+/** The allow-list of `tier-parity.ts`: it lists paths a later tier has, so a lower tier cannot resolve them. */
+const TIER_PARITY_REGISTRY = 'scripts/audit/tier-parity/tier-parity.yaml';
 
 /** Floor on the audit skills and registries read, set just under the smallest tier's count. */
 const MIN_AUDIT_FILES = 18;
@@ -182,7 +187,9 @@ const deadInFile = (file: AuditFile, context: AuditContext): AuditCitations => {
  * @returns the number of claims read and the dead ones, in file order
  */
 export const deadAuditCitations = (files: AuditFile[], context: AuditContext): AuditCitations => {
-    const parts = files.map((file) => deadInFile(file, context));
+    const parts = files
+        .filter((file) => file.path !== TIER_PARITY_REGISTRY)
+        .map((file) => deadInFile(file, context));
 
     return {
         citations: parts.reduce((sum, part) => sum + part.citations, 0),

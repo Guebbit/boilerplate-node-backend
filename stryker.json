@@ -41,7 +41,9 @@
         "src/modules/*/**/*.ts",
         "!src/**/*.generated.ts",
         "!src/modules/*/index.ts",
-        "!src/modules/*/tests/**"
+        "!src/modules/*/tests/**",
+        "!src/modules/access/scripts/bootstrap-access.ts",
+        "!src/modules/account/scripts/refresh-breached-passwords.ts"
     ],
     "ignorePatterns": ["tmp/**", "dist/**", "docs/**", ".claude/**"],
     "thresholds": {

@@ -233,8 +233,7 @@ table and what each one deletes live in [Ops](ops.md).
 
 `npm run tool -- <name> [args]` runs one of the one-file operator scripts. With no name it lists
 the tools this build holds, each with the first line of its file's header; an unknown name exits
-non-zero with the same list. A tool the checkout or image does not ship (`scripts/security/`,
-`scenarios/`) is left off the list. The production image has no npm: there, `node --import tsx scripts/tool.ts <name>` from `/app`. Through the `host` prefix: `npm run host -- tool -- db:cache:clear`.
+non-zero with the same list. A tool the checkout or image does not ship (`scenarios/`) is left off the list. The production image has no npm: there, `node --import tsx scripts/tool.ts <name>` from `/app`. Through the `host` prefix: `npm run host -- tool -- db:cache:clear`.
 
 | Tool                         | Job                                                                                        | Read more                                                      |
 | ---------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |

@@ -18,9 +18,9 @@ import '@infrastructure/config/dotenv';
 // Before any model loads: Mongoose defaults are read at schema build.
 import '@infrastructure/runtime/mongoose-boot';
 import { startJob, stopDatabase } from '@infrastructure/runtime/database';
-import { accessService } from '@modules/access';
+import { accessService } from '../services';
 import { logger } from '@infrastructure/adapters/logger';
-import { runScript } from '../run-script';
+import { runScript } from '../../../../scripts/run-script';
 
 /** Connect, upsert the site, and log its id for the operator's records. */
 const main = (): Promise<void> =>

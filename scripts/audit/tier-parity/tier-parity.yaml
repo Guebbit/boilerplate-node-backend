@@ -1,6 +1,9 @@
 # The tiers and the differences allowed between them. Read by tier-parity.ts.
 # Rule: files outside src/modules/ are identical on every tier (CLAUDE.md), apart from what is listed here.
 # A path ending in `/` is a folder, anything else one file. Each entry names its two tiers and a reason.
+# Only a difference that is right by design is listed. Drift (a shared file a later tier changed, or
+# one that holds a later tier's words) is fixed, never listed: it stays in the report until it is.
+# The tool compares empty, core and shop (`main`); the `demo-shop` branch is never compared.
 
 # The tiers in merge-forward order; `ref` is the branch that holds each one in this repo.
 tiers:
@@ -19,42 +22,251 @@ counted:
     - .2brain/
 
 allowed:
+    # Package manifests and docs that describe the tier's own modules.
     - between: [empty, core]
       path: package.json
-      reason: each tier lists its own scripts and dependencies
+      reason: each tier lists its own scripts, dependencies and modules
     - between: [core, shop]
       path: package.json
-      reason: each tier lists its own scripts and dependencies
+      reason: each tier lists its own scripts, dependencies and modules
     - between: [empty, core]
       path: package-lock.json
-      reason: follows package.json
+      reason: each tier lists its own scripts, dependencies and modules
     - between: [core, shop]
       path: package-lock.json
-      reason: follows package.json
+      reason: each tier lists its own scripts, dependencies and modules
     - between: [empty, core]
       path: README.md
-      reason: describes the tier's own modules
+      reason: each tier lists its own scripts, dependencies and modules
     - between: [core, shop]
       path: README.md
-      reason: describes the tier's own modules
+      reason: each tier lists its own scripts, dependencies and modules
+    - between: [empty, core]
+      path: INSTALL.md
+      reason: each tier lists its own scripts, dependencies and modules
     - between: [core, shop]
       path: INSTALL.md
-      reason: describes the tier's own modules
+      reason: each tier lists its own scripts, dependencies and modules
+
+    # Deploy and service files follow the tier's modules (compose, docker, k8s, .env-example, setup).
+    - between: [empty, core]
+      path: .env-example
+      reason: deploy and service files follow the tier's modules
+    - between: [core, shop]
+      path: .env-example
+      reason: deploy and service files follow the tier's modules
+    - between: [empty, core]
+      path: compose.override.yaml
+      reason: deploy and service files follow the tier's modules
+    - between: [empty, core]
+      path: compose.production.yaml
+      reason: deploy and service files follow the tier's modules
+    - between: [core, shop]
+      path: compose.production.yaml
+      reason: deploy and service files follow the tier's modules
+    - between: [core, shop]
+      path: compose.backup-server.yaml
+      reason: deploy and service files follow the tier's modules
+    - between: [empty, core]
+      path: docker/
+      reason: deploy and service files follow the tier's modules
+    - between: [core, shop]
+      path: docker/
+      reason: deploy and service files follow the tier's modules
+    - between: [empty, core]
+      path: k8s/
+      reason: deploy and service files follow the tier's modules
+    - between: [core, shop]
+      path: k8s/
+      reason: deploy and service files follow the tier's modules
+    - between: [empty, core]
+      path: scripts/setup/environment-file.ts
+      reason: deploy and service files follow the tier's modules
+    - between: [empty, core]
+      path: scripts/setup/index.ts
+      reason: deploy and service files follow the tier's modules
+
+    # GitHub reads workflows only from .github/, so a module cannot own them.
+    - between: [core, shop]
+      path: .github/workflows/zammad-advisories.yml
+      reason: GitHub reads this only from .github/, and only the shop has the zammad module it checks
+
+    # Demo scenarios and the mutation baseline cover the modules the tier has.
+    - between: [empty, core]
+      path: scenarios/
+      reason: the demo scenarios, their doubles and the mutation baseline belong to the tier's modules
+    - between: [core, shop]
+      path: scenarios/
+      reason: the demo scenarios, their doubles and the mutation baseline belong to the tier's modules
     - between: [core, shop]
       path: mutation-baseline.json
-      reason: the baseline covers the modules the tier has
+      reason: the demo scenarios, their doubles and the mutation baseline belong to the tier's modules
+
+    # Generated or assembled from module fragments: they follow their inputs, which parity already checks.
+    - between: [empty, core]
+      path: shared/authorization-keys.generated.yaml
+      reason: assembled or generated from the tier's module fragments
     - between: [core, shop]
-      path: scenarios/
-      reason: the demo scenarios and their doubles belong to the shop modules
+      path: shared/authorization-keys.generated.yaml
+      reason: assembled or generated from the tier's module fragments
     - between: [empty, core]
-      path: scenarios/
-      reason: the demo scenarios and their doubles belong to the tier's modules
+      path: shared/rules/cookies.yaml
+      reason: assembled or generated from the tier's module fragments
     - between: [empty, core]
-      path: docker/observability/
-      reason: the observability module first exists on core, and its stack config goes with it
+      path: shared/rules/frontend-links.yaml
+      reason: assembled or generated from the tier's module fragments
+    - between: [core, shop]
+      path: shared/rules/frontend-links.yaml
+      reason: assembled or generated from the tier's module fragments
+    - between: [core, shop]
+      path: shared/scenarios/personas.yaml
+      reason: assembled or generated from the tier's module fragments
+    - between: [core, shop]
+      path: shared/scenarios/schemas/personas.generated.schema.json
+      reason: assembled or generated from the tier's module fragments
+
+    # Shared lists that hold one row per module;.
+    - between: [empty, core]
+      path: jest.config.js
+      reason: a shared list with one row per module the tier has
+    - between: [core, shop]
+      path: jest.config.js
+      reason: a shared list with one row per module the tier has
+    - between: [core, shop]
+      path: eslint.config.ts
+      reason: a shared list with one row per module the tier has
+    - between: [core, shop]
+      path: knip.config.ts
+      reason: a shared list with one row per module the tier has
+    - between: [empty, core]
+      path: stryker.json
+      reason: a shared list with one row per module the tier has
+    - between: [core, shop]
+      path: stryker.json
+      reason: a shared list with one row per module the tier has
+    - between: [empty, core]
+      path: scripts/audit/compliance-rules.yaml
+      reason: a shared list with one row per module the tier has
+    - between: [core, shop]
+      path: scripts/audit/compliance-rules.yaml
+      reason: a shared list with one row per module the tier has
+    - between: [empty, core]
+      path: scripts/audit/owasp-asvs/asvs.yaml
+      reason: a shared list with one row per module the tier has
+    - between: [core, shop]
+      path: scripts/audit/api-standards.yaml
+      reason: a shared list with one row per module the tier has
+    - between: [empty, core]
+      path: scripts/docs/dependency-groups.ts
+      reason: a shared list with one row per module the tier has
+    - between: [core, shop]
+      path: scripts/docs/dependency-groups.ts
+      reason: a shared list with one row per module the tier has
+    - between: [core, shop]
+      path: scripts/eslint/barrel-allowed-sources.ts
+      reason: a shared list with one row per module the tier has
+    - between: [empty, core]
+      path: scripts/tool.ts
+      reason: a shared list with one row per module the tier has
+    - between: [core, shop]
+      path: scripts/tool.ts
+      reason: a shared list with one row per module the tier has
+    - between: [empty, core]
+      path: shared/cases/authorization.cases.yaml
+      reason: a shared list with one row per module the tier has
+    - between: [core, shop]
+      path: shared/cases/authorization.cases.yaml
+      reason: a shared list with one row per module the tier has
+    - between: [empty, core]
+      path: shared/rules/authorization-roles.yaml
+      reason: a shared list with one row per module the tier has
+    - between: [core, shop]
+      path: shared/rules/authorization-roles.yaml
+      reason: a shared list with one row per module the tier has
+
+    # Files only a later tier has (docs/understand/branches-and-forks.md): the earlier tiers have no module that uses them.
+    - between: [empty, core]
+      path: scripts/contracts/alert-rules-assembly.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [empty, core]
+      path: scripts/contracts/alert-rules-bundle.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [empty, core]
+      path: scripts/ops/reapply-erasures.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [empty, core]
+      path: src/infrastructure/security/password-hash.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [empty, core]
+      path: src/infrastructure/security/hash-token.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [empty, core]
+      path: src/infrastructure/config/shared-rules/password-hash.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [empty, core]
+      path: shared/rules/password-hash.yaml
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [empty, core]
+      path: shared/rules/schemas/password-hash.generated.schema.json
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: jest.config.zammad.js
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: jest.sequencer.zammad.js
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: scripts/ops/zammad-replay-erasures.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: scripts/ops/zammad-setup.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: scripts/security/zammad-advisories.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: scripts/security/zammad-exposure.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: scripts/testing/helpdesk-legacy-ui.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: shared/cases/availability.cases.yaml
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: scripts/audit/staff-control/SKILL.md
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: src/domain-primitives/postal-address.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: src/infrastructure/adapters/pubsub.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: src/infrastructure/persistence/postal-address-paths.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: src/infrastructure/persistence/report.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+    - between: [core, shop]
+      path: src/infrastructure/persistence/yearly-counter.ts
+      reason: only a later tier has this file; the earlier tiers have no module that reads it
+
+    # Decided per tier: the agent-instruction file and the audit tables each tier designates.
+    - between: [core, shop]
+      path: CLAUDE.md
+      reason: decided per tier, each keeps its own CLAUDE.md line and audit table
+    - between: [core, shop]
+      path: scripts/audit/code-shape/SKILL.md
+      reason: decided per tier, each keeps its own CLAUDE.md line and audit table
+    - between: [core, shop]
+      path: scripts/audit/silent-failures/SKILL.md
+      reason: decided per tier, each keeps its own CLAUDE.md line and audit table
+
+    # Shop-only Redis pub/sub hooks in two shared files.
     - between: [core, shop]
       path: src/infrastructure/runtime/server-lifecycle.ts
-      reason: shop-only Redis pub/sub; stop after the queue (a queued consumer may publish) and in run-job (exitCode exits wait on open sockets)
+      reason: shop-only Redis pub/sub, stopped after the queue (a queued consumer may publish) and in run-job (exitCode exits wait on open sockets)
     - between: [core, shop]
       path: scripts/ops/run-job.ts
-      reason: shop-only Redis pub/sub; stop after the queue (a queued consumer may publish) and in run-job (exitCode exits wait on open sockets)
+      reason: shop-only Redis pub/sub, stopped after the queue (a queued consumer may publish) and in run-job (exitCode exits wait on open sockets)

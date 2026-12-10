@@ -157,7 +157,7 @@ A route that asks only for a signed-in session needs no rule: it serves every si
 
 The shared [After the first deploy](../operate/first-deploy-after-launch.md#the-first-admin) page says this module owns the steps.
 
-`setup` gives the database its tenant and its preset roles, but nobody starts with a role above
+`setup` runs this module's `scripts/bootstrap-access.ts` (`npm run tool -- access:bootstrap`), which gives the database its tenant and its preset roles, but nobody starts with a role above
 `customer` — the first signup racing to become admin is a known vulnerability pattern, so nothing
 does that automatically. Sign up through the app once, then the technician gives that account its
 role by writing the membership into the database by hand. There is no command for it, the first

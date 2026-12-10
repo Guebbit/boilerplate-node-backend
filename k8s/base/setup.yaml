@@ -31,7 +31,7 @@ spec:
                   args:
                       - sh
                       - -c
-                      - node --import tsx scripts/db/sync-indexes.ts && node --import tsx scripts/db/bootstrap-access.ts && node --import tsx scripts/db/sync-media.ts
+                      - node --import tsx scripts/db/sync-indexes.ts && node --import tsx src/modules/access/scripts/bootstrap-access.ts && node --import tsx scripts/db/sync-media.ts
                   envFrom:
                       - configMapRef:
                             name: app-env

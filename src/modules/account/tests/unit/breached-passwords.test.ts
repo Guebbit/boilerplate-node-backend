@@ -20,7 +20,7 @@ import {
     REPLACEMENT_PASSWORD
 } from '@modules/users/tests/factories';
 
-/** In the committed list — see `scripts/security/refresh-breached-passwords.ts`. */
+/** In the committed list — see `src/modules/account/scripts/refresh-breached-passwords.ts`. */
 const IN_LIST_PASSWORD = 'Password1!';
 
 /** Within the length bounds but not in the (top ~20k-entry) bundled list. */

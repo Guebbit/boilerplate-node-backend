@@ -9,8 +9,8 @@
  * `process.argv` (`scripts/cli.ts`). This file only names it, drops its own name from `argv` so
  * the tool sees exactly what it saw when it had an `npm run` entry of its own, and imports it.
  *
- * A file the image or checkout does not hold (`scripts/security/*` and `scenarios/` are not
- * shipped) is left off the list, so the list is always what this build can run.
+ * A file the image or checkout does not hold (`scenarios/` is not shipped) is left off the list,
+ * so the list is always what this build can run.
  *
  * @see docs/reference/package-scripts.md#tools
  */
@@ -21,9 +21,9 @@ import path from 'node:path';
 const TOOLS: ReadonlyMap<string, string> = new Map([
     ['reencrypt', 'scripts/ops/reencrypt.ts'],
     ['config:check', 'scripts/ops/check-config.ts'],
-    ['access:bootstrap', 'scripts/db/bootstrap-access.ts'],
+    ['access:bootstrap', 'src/modules/access/scripts/bootstrap-access.ts'],
     ['ops:reapply-erasures', 'scripts/ops/reapply-erasures.ts'],
-    ['refresh:breached-passwords', 'scripts/security/refresh-breached-passwords.ts'],
+    ['refresh:breached-passwords', 'src/modules/account/scripts/refresh-breached-passwords.ts'],
     ['db:cache:clear', 'scripts/db/cache-clear.ts'],
     ['scenario:tls', 'scenarios/tools/generate-webhook-sink-tls.ts']
 ]);

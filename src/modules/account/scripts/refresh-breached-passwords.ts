@@ -22,7 +22,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { logger } from '@infrastructure/adapters/logger';
-import { runScript } from '../run-script';
+import { runScript } from '../../../../scripts/run-script';
 import { assertCorpusDigest } from './corpus-digest';
 
 /**
@@ -41,10 +41,10 @@ const SOURCE_URL = `https://raw.githubusercontent.com/danielmiessler/SecLists/${
 const SOURCE_SHA256 = '18dc49ca32b62455a61e3398f4ab9f93eb700ff142fa0d4b9fd11a727f3b80e4';
 
 /** Where the filtered, committable list lives — loaded once at boot into a `Set`. */
-const OUTPUT_PATH = path.resolve(__dirname, '../../shared/rules/breached-passwords.txt');
+const OUTPUT_PATH = path.resolve(__dirname, '../../../../shared/rules/breached-passwords.txt');
 
 /** The bundled root contract (generated, gitignored), read for its resolved `PasswordNew` schema rather than a fragment. */
-const ROOT_CONTRACT_PATH = path.resolve(__dirname, '../../openapi.yaml');
+const ROOT_CONTRACT_PATH = path.resolve(__dirname, '../../../../openapi.yaml');
 
 /** How many distinct passwords the list keeps — the corpus is frequency-ordered, so this is the top N. */
 const LIST_LIMIT = 20_000;

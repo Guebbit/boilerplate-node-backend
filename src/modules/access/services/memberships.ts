@@ -234,7 +234,7 @@ export const DEPLOYMENT_TENANT_SLUG = 'default';
  *
  * Idempotent and safe to run against a live database with no `NODE_ENV` guard: the write is an
  * upsert, unlike `scenarios/apply.ts`'s scenario data. `scenarios/access-model.ts`'s `seedAccessModel`
- * is this plus the seed accounts' memberships; `scripts/db/bootstrap-access.ts` is this alone, for a
+ * is this plus the seed accounts' memberships; `src/modules/access/scripts/bootstrap-access.ts` is this alone, for a
  * production deploy.
  */
 export const bootstrapAccess = (name: string): Promise<TenantDocument> =>

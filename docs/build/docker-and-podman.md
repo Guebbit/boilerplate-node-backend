@@ -143,7 +143,7 @@ safe. The test doubles (a mail log, the OAuth `fake`) are not deleted: they were
 without `--chown`; only `public/images`, `tmp/storage` and `tmp/quarantine` belong to `node`. A write
 primitive gained through a dependency therefore cannot rewrite the code it runs, with or without
 the compose file's `read_only`. `scripts/ops/` is copied whole: it holds only what runs against a
-deployment, and developer tools (the `refresh:breached-passwords` tool) live in other folders.
+deployment. A module's own operator scripts (`src/modules/<module>/scripts/`) ship with `src/`.
 A cross-cutting test checks that every crontab job's file is under `scripts/ops/`.
 
 **Boot check**: `docker/boot-check.sh <image>` starts the `runtime` image against a throwaway Mongo

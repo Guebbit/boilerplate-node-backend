@@ -219,7 +219,8 @@ so a long one costs a pass rather than a count and a skip per page.
 Every path that SETS a password (signup, reset or setup link, change) refuses a breached one; login never
 does, since refusing there would only confirm a guess. The check is this module's own
 (`services/breached-passwords/`): a committed list, then optionally the Have I Been Pwned range API, both
-failing open. The list, the switches and the rungs are described in
+failing open. The list is rebuilt by hand with this module's `scripts/refresh-breached-passwords.ts`
+(`npm run tool -- refresh:breached-passwords`); the list, the switches and the rungs are described in
 [Authentication defences](../understand/defences/authentication.md#guessing-the-credential).
 
 No row for HIBP: only the first 5 hex characters of the password's SHA-1 leave the server, which
