@@ -138,6 +138,10 @@ flowchart LR
     D -->|"?locale=it"| E["/oauth/callback<br/><i>redirects to /it/...</i>"]
 ```
 
+`isSameOriginPath` accepts a `continue` only when it resolves to our origin and its path survives
+resolution unchanged, so `//evil.example`, `/\evil.example` and dot-segment forms like
+`/..//evil.example` are refused. The query and hash are kept as given (`/en/notes?page=2#top`).
+
 Both are **validated twice**: at the start against the query, and again at the callback against
 the cookie, because a cookie is client-writable. An invalid value is dropped silently, since a
 browser navigation has nowhere to show a JSON error. `locale` exists because `NODE_FRONTEND_URL`
