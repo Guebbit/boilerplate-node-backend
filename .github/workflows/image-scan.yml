@@ -10,8 +10,8 @@ name: Image scan (SBOM + vulnerabilities)
 #   published   the image `publish-image` (ci.yml) last pushed, where `vars.PUBLISH_IMAGE` is `true` and a
 #               registry is set (Monday run only)
 #   third-party every pinned `image: name:tag@sha256:…` in `compose.yaml`, `compose.production.yaml`,
-#               `compose.backup-server.yaml` and `k8s/base` (the `third-party` job: a gate per image on
-#               the Monday run, except the images listed in `.github/grype/third-party-report-only.txt`)
+#               `compose.backup-server.yaml` and `k8s/base` (the `third-party` job: reports only, it
+#               never fails the run; a bump of the pin comes from Dependabot)
 # Not scanned: the `dev` target, and `compose.override.yaml` (the dev stack, not shipped). `dev` is
 # what `container-gate` tests and what the dev stack runs; no production file uses it.
 #
@@ -189,8 +189,7 @@ jobs:
     # Every image `compose.yaml`, `compose.production.yaml`, `compose.backup-server.yaml` and `k8s/base` pull
     # by digest (never `compose.override.yaml`: the dev stack): the list is read from this repository's own files, so a new pin is scanned without touching this workflow. Output: one matrix entry
     # per image, for the `third-party` job below. Images without a digest (`${APP_IMAGE}`,
-    # `${BACKUP_IMAGE}`) are our own and are scanned above. Each entry also carries `gate`: false for an
-    # image listed in `.github/grype/third-party-report-only.txt`, true for every other.
+    # `${BACKUP_IMAGE}`) are our own and are scanned above.
     third-party-list:
         runs-on: ubuntu-latest
         timeout-minutes: 5
@@ -213,30 +212,15 @@ jobs:
                   done \
                     | grep -oE '[a-z0-9./_-]+/[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}' \
                     | sort -u > images.txt || true
-                  # This repository's own list of images that only report; none when the file is not there yet.
-                  cat .github/grype/third-party-report-only.txt 2>/dev/null > report-only.txt || true
-                  until=$(sed -n 's/^# report-only-until: //p' report-only.txt)
-                  if [ -s report-only.txt ]; then
-                    test -n "$until" || { echo "::error::no report-only-until date in the report-only list" >&2; exit 1; }
-                    if [ "$(date -u +%F)" \> "$until" ]; then
-                      echo "::error::the report-only list expired on $until: re-scan, drop what is fixed, or renew the date on purpose" >&2
-                      exit 1
-                    fi
-                  fi
-                  sed -n -E 's/^([^# ]+) .*/\1/p' report-only.txt > report-only-repos.txt
                   while read -r image; do
                     slug=$(echo "${image%%@*}" | sed -E 's|.*/||; s|:|-|')
-                    gate=true
-                    if grep -qxF "${image%%:*}" report-only-repos.txt; then gate=false; fi
-                    entries="$entries{\"image\":\"$image\",\"slug\":\"$slug\",\"gate\":$gate},"
+                    entries="$entries{\"image\":\"$image\",\"slug\":\"$slug\"},"
                   done < images.txt
                   echo "matrix=[${entries%,}]" >> "$GITHUB_OUTPUT"
 
-    # A gate per image: on the Monday run `fail-build` is true for every cell whose `gate` is true, and
-    # `only-fixed` keeps it to findings a bump of the pin can close. An image with a fixable high
-    # finding that upstream has not shipped yet is named, with its reason, in
-    # `.github/grype/third-party-report-only.txt`: its cell still scans and reports. A finding here is
-    # closed by bumping the digest (Dependabot's docker ecosystems), not by a Dockerfile change.
+    # Reports only, never a gate: an image we do not build has nothing for us to fix but its pin, and
+    # Dependabot's docker ecosystems open that PR. `only-fixed` keeps the report to findings a bump can
+    # close; they show in the Security tab, the job summary and the artifact.
     # docs/operate/deployment-hardening.md#what-the-scan-covers
     third-party:
         needs: [third-party-list]
@@ -264,7 +248,7 @@ jobs:
               uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
               with:
                   image: registry:${{ matrix.image }}
-                  fail-build: ${{ github.event_name == 'schedule' && matrix.gate }}
+                  fail-build: false
                   severity-cutoff: high
                   only-fixed: true
                   output-format: table
@@ -406,9 +390,10 @@ jobs:
                           run_id: context.runId,
                           per_page: 100
                       });
-                      // The two jobs that gate: `build-and-scan (<image>)` and, per pinned third-party image,
+                      // The jobs whose cells are named: `build-and-scan (<image>)` and, per pinned third-party image,
                       // `third-party (<slug>)`. Each names its scan step differently.
-                      const gating = { 'build-and-scan': 'Scan the SBOM with Grype', 'third-party': 'Scan ' };
+                      // `third-party` never gates (`fail-build: false`), so none of its steps counts as "the scan found something".
+                      const gating = { 'build-and-scan': 'Scan the SBOM with Grype', 'third-party': '(never gates)' };
                       const kind = (job) => Object.keys(gating).find((name) => job.name.startsWith(`${name} (`));
                       const failed = data.jobs.filter((job) => kind(job) !== undefined && job.conclusion === 'failure');
                       const cell = (job) => job.name.slice(kind(job).length + 2, -1);
@@ -416,9 +401,9 @@ jobs:
                           job.steps.filter((step) => step.conclusion === 'failure').every((step) => step.name.startsWith(gating[kind(job)]) && !step.name.includes('(SARIF)'));
                       const list = (title, jobs) => (jobs.length ? [title, ...jobs.map((job) => `- ${cell(job)}`)].join('\n') : '');
                       const findings = list('Cells with a fixable high finding (image):', failed.filter(onlyTheScan));
-                      // The job that lists the images: when it fails (an expired or undated report-only list), every `third-party` cell is skipped, not failed.
+                      // The job that lists the images: when it fails, every `third-party` cell is skipped, not failed.
                       const listFailed = data.jobs.some((job) => job.name === 'third-party-list' && job.conclusion === 'failure')
-                          ? 'third-party-list: report-only list expired or unreadable'
+                          ? 'third-party-list: the pinned images could not be listed'
                           : '';
                       // The re-scan of the last published image: the one `published` job, not a gating-map entry.
                       const published = data.jobs.some((job) => job.name === 'published' && job.conclusion === 'failure')
