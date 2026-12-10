@@ -66,8 +66,36 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
 3. **Re-apply erasures, if your modules keep an erasure ledger.** A stack with no ledger has nothing to re-apply; one whose modules erase personal data does this step here, before anything starts (see [Erasures after a restore](#erasures-after-a-restore)).
 4. **Before anything starts**, steps 4b to 4e run with the stack still stopped.
 
-    **4b · Empty the work queues.** The broker still holds messages from before the restore: mails
-    for people the restored database may not know, and for people just erased. With
+    ```sh
+    docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
+        run --rm --no-deps cron \
+        node --import tsx scripts/ops/reapply-erasures.ts --since <the snapshot time, ISO> --snapshot <restic id> --by <your name>
+    ```
+
+    `--env-file` is not optional: without it the client's settings never reach `cron` and the script stops
+    with "DB connection refused by configuration". A manual run also needs `APP_IMAGE` exported: the image
+    currently deployed, the image on the last line of `clients/<name>/deploys.log` (`docker/deploy.sh` sets
+    it for you). `docker compose` stands for your engine's compose: `podman compose` where the engine is
+    podman (the repo's `npm run compose` picks it).
+
+    Run it in `cron`: it reaches the media bucket, so an erased account's avatar is deleted again too, and the
+    production image has no npm. `--no-deps` because step 1 stopped `app`, `worker`, `worker-heavy` and `cron`, and
+    `run` would otherwise start their dependencies. Step 1 is the guard: nothing checks that they are stopped, and
+    the purge job (which has no HTTP port to probe) must not run beside it. It erases again each account the
+    ledger names since `--since`, keeping the original erasure date, and writes one restoration-log audit row
+    (`auth.erasures.reapplied`: who, which snapshot, the counts and ids). Safe to repeat; it exits non-zero
+    while any account could not be erased.
+
+    It also deletes the **held jobs** that still name an erased account's address (a mail waits in `jobs`
+    while the broker is down, and a dead one keeps its payload for 7 days). It
+    does this twice: inside each erasure, and once more at the end, because re-sending the restored outbox
+    rows can hold a new job for an address that was just erased. The log row lists the ids of the jobs removed
+    (`heldJobsRemoved`), never the addresses. If it fails in the final sweep (the account is then listed under
+    `failed` and the exit code is 1), restart from step 2 (restore again) and rerun: the restored accounts bring
+    their addresses back.
+
+    **4b · Empty the work queues.** The broker still holds messages from before the restore: mails and
+    exports for accounts the restored database may not know, and for people just erased. With
     `app`, `worker`, `worker-heavy` and `cron` still stopped:
 
     ```sh
@@ -87,8 +115,36 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
     - A broker with its own vhost: add `-p <vhost>` to `list_queues` and `purge_queue`. An external broker has no
       `queue` service: purge the same queues through its management API (`DELETE /api/queues/<vhost>/<name>/contents`).
 
+    **4c · Log everyone out.** The restored `sessions` table holds sessions that were revoked after the
+    snapshot (a logout, a password change, a stolen device) and brings them back to life. Delete every session and
+    every one-time token except the two kinds a person needs after a restore (the link that cancels a deletion, and
+    the link that undoes an email change):
+
+    ```sh
+    docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
+        exec database mongosh --tls --tlsCAFile /keyfile-dir/mongo-ca.crt \
+        -u "$MONGO_ROOT_USER" -p --authenticationDatabase admin "<MONGO_DB>" --eval '
+          db.sessions.deleteMany({});
+          db.verificationtokens.deleteMany({ type: { $nin: ["account-restore", "email-change-undo"] } });
+        '
+    ```
+
+    Everyone signs in again. In `jwt` mode an access token already issued still works until it expires (10
+    minutes). Then give staff the **post-snapshot security list**: what the restore undid that no script can redo.
+    Read it from `auditlogs` (`timestamp` after the snapshot) or, if the database is gone, from Loki
+    (`{service="api"} |= "<action>"`):
+
+    | Look for                                                                                                             | What staff do                                                                                    |
+    | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+    | `admin.api_key.revoked`, `system.api_keys.revoked_on_compromise`                                                     | Revoke those API keys again (`DELETE /api-keys/{id}`): the restore made them valid               |
+    | `admin.webhook_subscription.secret_removed`, `admin.webhook_subscription.secret_rotated`                             | Remove or rotate the signing secret again: a dropped secret came back                            |
+    | `auth.password.changed`, `auth.password_reset.completed`, `auth.two_factor.*`, `auth.oauth.*`, `auth.email_change.*` | Tell those users (the audit rows name the account) to redo the change. Nothing is reset for them |
+
+    With no surviving source, write it in the incident log, as for the erasures below. If a secret may have
+    leaked, also rotate it: [Key and credential rotation](../operate/key-rotation.md).
+
     **4d · Clear the response cache.** The restored database moved under Redis, which keeps answering with what it
-    cached. With the same `--env-file` and `APP_IMAGE` as any `run --rm` of the production stack; `limits` (the rate-limit Redis) is left alone:
+    cached. Same `--env-file` and `APP_IMAGE` as step 4; `limits` (the rate-limit Redis) is left alone:
 
     ```sh
     docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
@@ -96,8 +152,8 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
     ```
 
     **4e · Prove every secret opens.** Still with the stack stopped, and the
-    same `--env-file` and `APP_IMAGE`. The dry run writes nothing, but decrypts every stored
-    secret:
+    same `--env-file` and `APP_IMAGE` as step 4. The dry run writes nothing, but decrypts every stored
+    secret (TOTP and the replace waiting to arm, phones, notes, webhook secrets):
 
     ```sh
     docker compose --env-file "clients/$COMPOSE_PROJECT_NAME/.env" -f compose.yaml -f compose.production.yaml \
@@ -106,7 +162,9 @@ The Database Tools spell TLS `--ssl --sslCAFile`, and the bundled `database` req
 
     Exit 0: every value opens. Exit 1: the log lists each one that does not, by field and document id.
     Put the missing key back in the ring and run it again. If the key is gone for good, take a backup
-    first, then clear only those values and tell the people to enter them again.
+    first, then clear only those values and tell the people to enter them again; for a phone:
+    `db.users.updateOne({ _id: ObjectId("<id>") }, { $unset: { phone: "" } })`. A lost TOTP secret is
+    a person locked out of their second factor: [the procedure](./locked-out-account.md).
 
 5. **Start the stack** and look: send an authenticated request, fetch an image.
 
