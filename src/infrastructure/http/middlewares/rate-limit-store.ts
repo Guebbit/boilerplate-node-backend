@@ -146,8 +146,17 @@ const failoverStore = (namespace: string, primary: SyncInitStore): SyncInitStore
                 breaker.succeeded();
                 return result;
             })
-            .catch(() => {
-                breaker.failed();
+            .catch((error: unknown) => {
+                const opened = breaker.failed();
+                // One line per outage: only the call that opens the breaker logs, not every fallback.
+                if (opened) {
+                    // Stryker disable all
+                    logger.warn(
+                        'Rate-limit Redis store failed — budgets fall back until it recovers.',
+                        { namespace, error }
+                    );
+                    // Stryker restore all
+                }
                 return withoutRedis(use);
             });
     };

@@ -12,6 +12,7 @@ import { verify } from 'altcha-lib/frameworks/shared';
 import type { HumanChallengeProvider, IssuedChallenge } from './index';
 import type { RungVerdict } from '../antibot-verdict';
 import { claim, isSpent } from './altcha-store';
+import { logger } from '@infrastructure/adapters/logger';
 import { isPlainObject } from '@infrastructure/object-guards';
 import { ALTCHA_SECRET_MIN_LENGTH, antibotConfig } from '@infrastructure/adapters/config';
 
@@ -137,5 +138,12 @@ export const altchaProvider: HumanChallengeProvider = {
      */
     publicParameters: (challengeUrl) => ({ challengeUrl }),
     issueChallenge: issue,
-    verify: (token) => check(token).catch(() => 'refused')
+    verify: (token) =>
+        check(token).catch((error: unknown) => {
+            // A broken deployment (no secret) or a failed store read: refused, and logged.
+            // Stryker disable all
+            logger.warn('Altcha verification failed', { provider: 'altcha', error });
+            // Stryker restore all
+            return 'refused';
+        })
 };

@@ -1166,14 +1166,10 @@ describe('requirePermission', () => {
 /**
  * `requirePermissionViaCookie(ADMIN_ONLY_ACTION, ADMIN_ONLY_SUBJECT)` — admin elevation proved by the refresh COOKIE rather than a bearer header.
  *
- * It exists for the requests a browser makes without JavaScript setting a header: a PDF invoice
+ * It exists for the requests a browser makes without JavaScript setting a header: a file
  * opened in a new tab, an `EventSource` stream. Those cannot carry `Authorization`, so the
  * `HttpOnly` refresh cookie is the credential — verified for signature *and* presence on the user
  * document, so a logged-out or revoked token is rejected rather than merely an expired one.
- *
- * It had NO tests at all: 35 of its mutants had no coverage, which is why the file scored 49.40%
- * overall while scoring 85.42% on the part that was covered. That split is the diagnosis — the
- * assertions that existed were good, this middleware simply wasn't reached by any of them.
  *
  * It is worth more than its size suggests: it gates a key, it is agnostic boilerplate every
  * derived project inherits, and its failure mode is silent. A mutant that turns the ability's

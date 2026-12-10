@@ -186,6 +186,9 @@ flowchart TD
   Redis; an alert on it belongs to the monitoring stack. The connection logs one `error` line per
   outage (`limits-redis.ts`); each probe that finds Redis still down can add one more from the
   store's own initialisation (`rate-limit-store.ts`), so about one every 30 s while it stays down.
+  The breaker is one instance for the whole process, so an outage also logs one `warn` when it
+  opens (`rate-limit-store.ts`), naming the namespace whose call failed first and the cause. A
+  probe that finds Redis still down does not log it again.
 
 ## Why search text is escaped before it reaches `$regex`
 

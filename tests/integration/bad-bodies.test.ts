@@ -90,8 +90,7 @@ describe('a body the parser refused', () => {
             `/notes/${MISSING_ID}`,
             'application/merge-patch+json'
         ],
-        ['POST /notes/search', 'post', '/notes/search', 'application/json'],
-        ['POST /notes/{id}/publish', 'post', `/notes/${MISSING_ID}/publish`, 'application/json']
+        ['POST /notes/search', 'post', '/notes/search', 'application/json']
     ])('answers 422 on a body that is not an object: %s', async (_label, method, url, type) => {
         for (const body of ['5', '"x"', 'true', 'null', '[]']) {
             const response = await api()
@@ -102,6 +101,22 @@ describe('a body the parser refused', () => {
 
             expect(response.status).toBe(422);
             expect(response.body.errors[0].code).toBe('VALIDATION_ERROR');
+        }
+    });
+
+    /**
+     * An action POST declares no body, so any body is refused by the 415 guard, which runs before
+     * the parser: the same five bodies the 422 table sends answer 415, never a parse or shape error.
+     */
+    it('answers 415 on a body sent to a write that declares none: POST /notes/{id}/publish', async () => {
+        for (const body of ['5', '"x"', 'true', 'null', '[]']) {
+            const response = await api()
+                .post(`/notes/${MISSING_ID}/publish`)
+                .set('Authorization', BEARER)
+                .set('Content-Type', 'application/json')
+                .send(body);
+
+            expect(response.status).toBe(415);
         }
     });
 
@@ -290,7 +305,7 @@ describe('hostile content in a well-formed body', () => {
         }
     });
 
-    it('still accepts a body nested within the limit', async () => {
+    it('lets a body within the depth limit past the depth guard', async () => {
         let nested = '{"title":"t","body":"b"}';
         for (let depth = 0; depth < 20; depth += 1) nested = `{"a":${nested}}`;
 

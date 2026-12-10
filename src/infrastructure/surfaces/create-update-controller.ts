@@ -170,7 +170,8 @@ const pipelineOf =
 
         /**
          * The PATCH schema's output type is the contract of `update()`; a filled PUT body is
-         * the same shape, since every field it adds is one the PUT schema itself accepts null for.
+         * the same shape, since every field it adds is one the PUT schema itself accepts null for
+         * (`clearableFields(schema)` lists exactly those).
          */
         const changes = fillOmittedWithNull(body, fills) as TPatch['_output'];
 
