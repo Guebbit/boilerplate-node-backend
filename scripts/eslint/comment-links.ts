@@ -10,10 +10,9 @@
  * Exempt:    external URLs. A link to a `.ts` file elsewhere is what the third-party-code rule
  *            asks for, and this repo cannot control whether it rots.
  * Markdown:  NOT checked. A comment naming a root-level plan doc is wrong (CLAUDE.md: such a doc is
- *            written for one change and deleted when it lands), but `.gitignore` keeps those out
- *            of the repo, which is the guard that holds: a pattern matching every way a doc can
- *            be named would refuse prose, and one matching a filename missed a bare
- *            `OFFLINE_PAYMENTS_3`.
+ *            written for one change and deleted when it lands), but no check holds it: a
+ *            pattern matching every way a doc can be named would refuse prose, and one matching
+ *            a filename missed a bare `OFFLINE_PAYMENTS_3`.
  * Untyped:   comments are not in the AST, so this walks the token stream.
  */
 

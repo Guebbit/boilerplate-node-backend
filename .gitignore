@@ -85,16 +85,8 @@ contract.generated.bruno.yml
 /asyncapi.public.yaml
 *.generated.ts
 
-# Root-level Markdown is WORKING NOTES: a plan, an audit, a handover, written for one change and
-# deleted when it lands.
-/*.md
-!/README.md
-!/CLAUDE.md
-!/SECURITY.md
-!/INSTALL.md
-
 # The agent crew's working folder: the queue, decision files, analyses and parked ideas.
-# Same lifetime as the root notes above; each feature's files go when the feature is merged.
+# Each feature's files go when the feature is merged.
 /.work/
 
 # 2brain:start — regenerate with: 2brain <repo-path>

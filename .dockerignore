@@ -21,7 +21,7 @@ backup-server
 .claude/worktrees
 
 # Local working files nothing in the image reads: plans and handoffs, a code-map tool's output, and the
-# untracked notes at the repo root. The same lines as `.gitignore`.
+# Markdown at the repo root.
 .work
 .codeboarding
 2BRAIN.html
