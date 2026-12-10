@@ -90,6 +90,12 @@ updates:
           include: scope
       cooldown:
           default-days: 7
+          # On a tier that has the `zammad` module: Zammad fixes security bugs on its current stable line only,
+          # and its advisories never reach Dependabot's security updates (no ecosystem), so its pin must not
+          # wait out the cooldown. Harmless where the image is absent.
+          # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#cooldown-
+          exclude:
+              - '*zammad/zammad'
       # dependabot-core#15718: it reads this image's `-386` tag suffix as a version segment and
       # proposes the i386-only build. Bump it by hand: when the dev-images group PR lands, move this
       # image to the latest otel tag and run the config validators (the `validate-configs.sh` scripts under `docker/`). Drop
