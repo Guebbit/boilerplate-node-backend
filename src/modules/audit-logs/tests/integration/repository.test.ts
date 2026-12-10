@@ -20,6 +20,18 @@ import { UNSCOPED } from '@infrastructure/persistence/create-repository';
 
 setupTestDb();
 
+/**
+ * The fixture dates, moved by whole days to end a week ago.
+ *
+ * Mongo's TTL monitor runs on mongod's own clock, which no fake timer reaches. Fixed dates would be
+ * deleted once they pass the retention window; a shift keeps them inside it, spacing intact.
+ */
+const SHIFT_MS =
+    Math.floor((Date.now() - Date.parse('2026-08-08T00:00:00.000Z')) / 86_400_000 - 7) * 86_400_000;
+
+/** Moves one fixture date by {@link SHIFT_MS}. */
+const at = (iso: string): Date => new Date(Date.parse(iso) + SHIFT_MS);
+
 /** A complete entry, shaped exactly as `emitAuditEvent` hands one to the sink. */
 const makeEntry = (overrides: Partial<AuditEntry> = {}): Partial<AuditLogDocument> => ({
     actorUserId: 'user-1',
@@ -27,7 +39,7 @@ const makeEntry = (overrides: Partial<AuditEntry> = {}): Partial<AuditLogDocumen
     actorScope: 'tenant',
     action: coreAuditActions.SECURITY_REAUTH_REQUIRED,
     outcome: 'success',
-    timestamp: new Date('2026-08-01T10:00:00.000Z'),
+    timestamp: at('2026-08-01T10:00:00.000Z'),
     level: 'info',
     ...overrides
 });
@@ -91,7 +103,7 @@ describe('auditLogRepository', () => {
     describe('search', () => {
         beforeEach(async () => {
             await auditLogRepository.create(
-                makeEntry({ timestamp: new Date('2026-08-01T10:00:00.000Z') })
+                makeEntry({ timestamp: at('2026-08-01T10:00:00.000Z') })
             );
             await auditLogRepository.create(
                 makeEntry({
@@ -99,7 +111,7 @@ describe('auditLogRepository', () => {
                     action: coreAuditActions.SECURITY_RATE_LIMIT_HIT,
                     outcome: 'failure',
                     level: 'warn',
-                    timestamp: new Date('2026-08-02T10:00:00.000Z')
+                    timestamp: at('2026-08-02T10:00:00.000Z')
                 })
             );
             await auditLogRepository.create(
@@ -108,7 +120,7 @@ describe('auditLogRepository', () => {
                     action: coreAuditActions.SECURITY_FORBIDDEN,
                     targetType: 'user',
                     targetId: 'target-9',
-                    timestamp: new Date('2026-08-03T10:00:00.000Z')
+                    timestamp: at('2026-08-03T10:00:00.000Z')
                 })
             );
         });
@@ -161,7 +173,7 @@ describe('auditLogRepository', () => {
                         targetType: 'user',
                         targetId: ID,
                         subjectId: ID,
-                        timestamp: new Date('2026-08-07T10:00:00.000Z')
+                        timestamp: at('2026-08-07T10:00:00.000Z')
                     })
                 );
             });
@@ -198,21 +210,21 @@ describe('auditLogRepository', () => {
                     makeEntry({
                         actorCredentialId: 'sk_a1b2c3d4',
                         action: coreAuditActions.SECURITY_FORBIDDEN,
-                        timestamp: new Date('2026-08-04T10:00:00.000Z')
+                        timestamp: at('2026-08-04T10:00:00.000Z')
                     })
                 );
                 await auditLogRepository.create(
                     makeEntry({
                         actorCredentialId: 'sk_a1b2c3d4',
                         action: coreAuditActions.SECURITY_RATE_LIMIT_HIT,
-                        timestamp: new Date('2026-08-05T10:00:00.000Z')
+                        timestamp: at('2026-08-05T10:00:00.000Z')
                     })
                 );
                 // One character longer: a prefix match on `sk_a1b2c3d4` would wrongly take it.
                 await auditLogRepository.create(
                     makeEntry({
                         actorCredentialId: 'sk_a1b2c3d45',
-                        timestamp: new Date('2026-08-06T10:00:00.000Z')
+                        timestamp: at('2026-08-06T10:00:00.000Z')
                     })
                 );
             });
@@ -241,7 +253,7 @@ describe('auditLogRepository', () => {
              * the ring buffer uses, so paging by "the newest timestamp I already have" cannot
              * return that entry a second time.
              */
-            const { items, meta } = await search({}, new Date('2026-08-02T10:00:00.000Z'));
+            const { items, meta } = await search({}, at('2026-08-02T10:00:00.000Z'));
 
             expect(meta.totalItems).toBe(1);
             expect(items[0].action).toBe(coreAuditActions.SECURITY_FORBIDDEN);
@@ -252,18 +264,14 @@ describe('auditLogRepository', () => {
              * The reason `since` rides in `scope`: the search spec's ranges coerce their bounds
              * with `Number()`, which turns a Date into a timestamp Mongo will not compare.
              */
-            const { meta } = await search({}, new Date('2026-07-01T00:00:00.000Z'));
+            const { meta } = await search({}, at('2026-07-01T00:00:00.000Z'));
 
             expect(meta.totalItems).toBe(3);
         });
 
         it('applies `until` as an inclusive upper bound on timestamp', async () => {
             // Exactly the second entry's own timestamp: `$lte` keeps it, `$lt` would lose it.
-            const { items, meta } = await search(
-                {},
-                undefined,
-                new Date('2026-08-02T10:00:00.000Z')
-            );
+            const { items, meta } = await search({}, undefined, at('2026-08-02T10:00:00.000Z'));
 
             expect(meta.totalItems).toBe(2);
             expect(items.map((item) => item.action)).toContain(
@@ -272,7 +280,7 @@ describe('auditLogRepository', () => {
         });
 
         it('leaves out the row one millisecond after `until`', async () => {
-            const { meta } = await search({}, undefined, new Date('2026-08-02T09:59:59.999Z'));
+            const { meta } = await search({}, undefined, at('2026-08-02T09:59:59.999Z'));
 
             expect(meta.totalItems).toBe(1);
         });
@@ -280,8 +288,8 @@ describe('auditLogRepository', () => {
         it('keeps only the middle row when `since` and `until` meet on both of its sides', async () => {
             const { items, meta } = await search(
                 {},
-                new Date('2026-08-01T10:00:00.000Z'),
-                new Date('2026-08-02T10:00:00.000Z')
+                at('2026-08-01T10:00:00.000Z'),
+                at('2026-08-02T10:00:00.000Z')
             );
 
             expect(meta.totalItems).toBe(1);
@@ -289,7 +297,7 @@ describe('auditLogRepository', () => {
         });
 
         it('reads every row once across two windows that meet at T', async () => {
-            const meeting = new Date('2026-08-02T10:00:00.000Z');
+            const meeting = at('2026-08-02T10:00:00.000Z');
 
             const older = await search({}, undefined, meeting);
             const newer = await search({}, meeting);
@@ -326,7 +334,7 @@ describe('auditLogRepository', () => {
              * `format: date-time` in openapi.yaml — a raw Date would serialize the same over JSON,
              * but the admin table reads this field directly.
              */
-            expect(item.timestamp).toBe('2026-08-03T10:00:00.000Z');
+            expect(item.timestamp).toBe(at('2026-08-03T10:00:00.000Z').toISOString());
         });
 
         it('returns an empty page and a zero total when nothing matches', async () => {
@@ -346,7 +354,7 @@ describe('auditLogRepository', () => {
      */
     describe('deep paging', () => {
         const TOTAL = 205;
-        const EPOCH = Date.parse('2026-08-01T00:00:00.000Z');
+        const EPOCH = at('2026-08-01T00:00:00.000Z').getTime();
 
         beforeEach(async () => {
             /**
@@ -446,7 +454,7 @@ describe('auditLogService.search — the flag filter', () => {
 });
 
 describe('reading an actor’s own trail by cursor', () => {
-    const AT = new Date('2026-08-01T10:00:00.000Z');
+    const AT = at('2026-08-01T10:00:00.000Z');
 
     /** `count` entries for one actor, all at the same instant: the worst case for a cursor. */
     const tied = (actor: string, count: number, prefix: string) =>
