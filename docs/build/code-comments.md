@@ -85,6 +85,7 @@ An interface says its purpose and what each field means; a function adds `@param
 rules refuse an empty one.
 MUST: docs describing flow, architecture or process include Mermaid diagrams — that detail belongs
 there, not in a comment. How a docs page is shaped: `docs/build/documentation-style.md`.
+A comment in a file every tier shares follows [Writing for every tier](./documentation-style.md#writing-for-every-tier).
 
 Comments are **not** a replacement for `docs/`. They orient a reader already in the file; the
 reasoning, the alternatives, the diagrams live in `docs/` — a comment points there, it does not

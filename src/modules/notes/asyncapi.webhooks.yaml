@@ -11,7 +11,7 @@ channels:
     note.published:
         address: note.published
         x-read-rule: public
-        description: A note was published. The `note` module's one webhook, there to be copied.
+        description: A note was published. The `notes` module's one webhook.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
         messages:
@@ -24,8 +24,8 @@ operations:
             $ref: '#/channels/note.published'
         summary: A note was published.
         description: >-
-            One-to-one with the `note.published` domain event — see `note/services/crud.ts`. Fired
-            each time a note moves to `published`, including after being archived and brought back.
+            One-to-one with the `note.published` domain event. Fired each time a note moves to
+            `published`, including after being archived and brought back.
         messages:
             - $ref: '#/channels/note.published/messages/NotePublishedEvent'
 components:

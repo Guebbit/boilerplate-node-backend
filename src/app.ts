@@ -60,9 +60,8 @@ export interface AppInstance {
     /**
      * The database, the cache, the queue and its workers, then i18n and the validation messages
      * that read through it — everything a request needs answering except a socket to arrive on.
-     * Separate from {@link AppInstance.start} for one caller — `scenarios/apply.ts` seeds through
-     * the repositories, needs the connections and no listener, and must not bind `NODE_PORT` on a
-     * container boot.
+     * Separate from {@link AppInstance.start} for one caller — `scenarios/apply.ts`, which must not
+     * bind `NODE_PORT`.
      */
     boot: () => Promise<void>;
     /**

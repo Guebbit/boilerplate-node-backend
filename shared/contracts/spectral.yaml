@@ -6,6 +6,16 @@ rules:
     operation-operationId: error
     operation-tags: error
 
+    # --- A role name in a bearer requirement ---
+    #
+    # OpenAPI 3.1 allows a non-OAuth security requirement to list role names (`bearerAuth: [admin]`),
+    # and `scripts/contracts/permission-security.ts` relies on it. Spectral's rule is 3.0-shaped
+    # and warns on every such operation (https://github.com/stoplightio/spectral/issues/2643,
+    # still open). The scheme-name typo it would also catch is checked by
+    # `tests/cross-cutting/identity-guards-follow-the-spec.test.ts`. Turn it back on when
+    # Spectral ships the 3.1 fix.
+    oas3-operation-security-defined: off
+
     # --- Every operation states who may call it ---
     #
     # An operation with no `security` is ambiguous: public on purpose, or forgotten? The answer

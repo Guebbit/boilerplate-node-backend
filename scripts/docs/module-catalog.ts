@@ -52,6 +52,11 @@ const TIER_HEADINGS: readonly {
     blurb: string;
 }[] = [
     {
+        tier: 'empty',
+        heading: 'Empty',
+        blurb: 'Only on the empty tier: stand-ins a higher tier replaces.'
+    },
+    {
         tier: 'core',
         heading: 'Core',
         blurb: 'Ships with every deployment, whatever the project becomes.'

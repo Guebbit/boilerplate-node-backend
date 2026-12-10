@@ -153,7 +153,7 @@ owns the fact writes the event in the act's transaction, and the same module lis
 ## Poison events
 
 A row is `dead` after `NODE_OUTBOX_MAX_ATTEMPTS` failed dispatches. `OutboxEventsDead` fires on
-`outbox_events_dead_total`. To inspect:
+`outbox_events_dead_total`, on a tier that has the `observability` module. To inspect:
 
 ```js
 db.outboxevents.find({ status: 'dead' });
@@ -178,7 +178,7 @@ Reviving a dead row re-runs every listener of its event, so a consumer must be i
 | `outbox_events_dead_total`      | Parked. Above zero is the alert                                                                         |
 | `/admin` → "Events to deliver"  | Waiting and given-up rows now (`health.outbox`); the dead count survives a restart, the metric does not |
 
-`sweep:outbox` is covered by `FrequentSweepStale`. It calls `registerModules` first, and
+`sweep:outbox` is covered by `FrequentSweepStale`, on a tier that has the `observability` module. It calls `registerModules` first, and
 `relayOutbox` refuses to run in any process where no module has subscribed — otherwise it would
 mark rows published with nobody listening.
 
@@ -189,7 +189,7 @@ mark rows published with nobody listening.
   commit out of order are ordered by when they wrote, not when they committed.
 - **Same-process consumers.** The relay dispatches on the in-process bus. A consumer in another
   service needs a queue in front — see [RabbitMQ](./rabbitmq.md).
-- **A row that fails every attempt is parked `dead`** and `outbox_events_dead_total` pages: after
+- **A row that fails every attempt is parked `dead`** and `outbox_events_dead_total` pages, on a tier that has the `observability` module: after
   about 40 minutes of backoff with the defaults the database or the code is broken, which is worth a page.
 - **Delivery is after the response.** Every event above is published by the relay, not inside the
   request, so a listener sees it milliseconds later and a test that asserts the effect awaits

@@ -78,7 +78,7 @@ contract.generated.bruno.yml
 #
 # What STAYS committed, because something reads it without our tools: `shared/rules/schemas/*.json`
 # and `shared/authorization-keys.generated.yaml`, `shared/rules/authorization-roles.yaml`, `shared/rules/frontend-links.yaml`, `shared/rules/cookies.yaml` and
-# `shared/scenarios/personas.yaml` (the PHP twin), `docker/observability/prometheus.alert-rules.yaml` and its `.test.yaml` (CI's `promtool` and the compose mounts), `docker/crontab` (the production host) and `k8s/base/crontab` (its Kubernetes copy), the generated
+# `shared/scenarios/personas.yaml` (the PHP twin), `docker/crontab` (the production host), on a tier that has the `observability` module, the alert-rule files (CI's `promtool` and the compose mounts), and `k8s/base/crontab` (its Kubernetes copy), the generated
 # tables inside `docs/`, and `scenarios/*-images.generated.json` (cannot be rebuilt). The pre-commit hook
 # refuses a commit where one of those is stale — see docs/build/regenerating.md.
 /asyncapi.yaml

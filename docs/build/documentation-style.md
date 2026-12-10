@@ -237,6 +237,20 @@ nothing else.
 The sweep has floors: one that silently reads zero pages would report a clean tree forever, which
 is worse than no sweep.
 
+## Writing for every tier {#writing-for-every-tier}
+
+A file outside `src/modules/` reads the same on every tier (empty, core, shop), in prose and in
+comments alike. Four forms keep it true:
+
+1. **Mechanism text.** Say how the thing works, and take the example from a module every tier has
+   (`notes`, `site`).
+2. **A fact that holds only where a module is.** Write "on a tier that has the `m` module", once
+   per module named on the line. `npm run check` accepts the phrase for a path under `scripts/audit/`.
+3. **A list of this tier's modules.** Link [Every module](../modules/start.md#every-module), which
+   `npm run regenerate` fills from each `module.yaml`. Never write the names or a count by hand.
+4. **A table a tier fills on its own** (a designated per-module table) may differ per tier. A passage
+   true on one tier only stays that tier's own text, in its own table.
+
 ## Module pages
 
 A page under `docs/modules/` has its own shape, the one `npm run scaffold:module` emits for a new module

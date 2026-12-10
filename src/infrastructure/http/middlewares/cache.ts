@@ -778,7 +778,8 @@ export const isDraftPreview = (response: Response): boolean =>
  *
  * Mounted BEFORE `setCache`, whose key is built from `request.locale`: run after it, a draft
  * answer would be stored under a live language's key.
- * See docs/understand/redis-cache.md#draft-previews
+ *
+ * @see docs/understand/redis-cache.md#draft-previews
  */
 export const markDraftPreview = (response: Response): void => {
     response.locals.draftPreview = true;
