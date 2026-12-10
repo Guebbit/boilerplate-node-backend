@@ -18,6 +18,7 @@
  */
 
 import { asStub } from '@tests/stub';
+import { freezeDate } from '@tests/clock';
 import type { Request, Response, NextFunction } from 'express';
 import {
     getTokenBearer,
@@ -1616,6 +1617,11 @@ describe('stillSignedInViaCookie', () => {
  * `authTime`.
  */
 describe('requireFreshAuth', () => {
+    /** Undoes `freezeDate` from the boundary test, pass or fail. */
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
     it('passes a session authenticated well within the window', () => {
         const next = jest.fn();
         const response = makeStepUpResponseStub();
@@ -1645,6 +1651,7 @@ describe('requireFreshAuth', () => {
     });
 
     it('passes a session authenticated exactly at the boundary — inclusive, not exclusive', () => {
+        freezeDate(new Date('2026-09-29T00:00:00Z'));
         const next = jest.fn();
         const response = makeStepUpResponseStub();
 

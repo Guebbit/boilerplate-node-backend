@@ -8,25 +8,33 @@ const NOW = new Date('2026-09-29T00:00:00Z');
 
 describe('buildSecurityTxt', () => {
     it('is undefined until a contact is set', () => {
-        expect(buildSecurityTxt({ NODE_SECURITY_EXPIRES: '2027-01-01T00:00:00Z' })).toBeUndefined();
+        expect(
+            buildSecurityTxt({ NODE_SECURITY_EXPIRES: '2027-01-01T00:00:00Z' }, NOW)
+        ).toBeUndefined();
     });
 
     it('is undefined without a usable Expires, which RFC 9116 requires', () => {
-        expect(buildSecurityTxt({ NODE_SECURITY_CONTACT: 'mailto:a@b.c' })).toBeUndefined();
+        expect(buildSecurityTxt({ NODE_SECURITY_CONTACT: 'mailto:a@b.c' }, NOW)).toBeUndefined();
         expect(
-            buildSecurityTxt({
-                NODE_SECURITY_CONTACT: 'mailto:a@b.c',
-                NODE_SECURITY_EXPIRES: 'soon'
-            })
+            buildSecurityTxt(
+                {
+                    NODE_SECURITY_CONTACT: 'mailto:a@b.c',
+                    NODE_SECURITY_EXPIRES: 'soon'
+                },
+                NOW
+            )
         ).toBeUndefined();
     });
 
     it('emits the two required fields plus language, omitting unset optionals', () => {
         expect(
-            buildSecurityTxt({
-                NODE_SECURITY_CONTACT: 'mailto:a@b.c',
-                NODE_SECURITY_EXPIRES: '2027-01-01'
-            })
+            buildSecurityTxt(
+                {
+                    NODE_SECURITY_CONTACT: 'mailto:a@b.c',
+                    NODE_SECURITY_EXPIRES: '2027-01-01'
+                },
+                NOW
+            )
         ).toBe(
             'Contact: mailto:a@b.c\nExpires: 2027-01-01T00:00:00.000Z\nPreferred-Languages: en\n'
         );
@@ -56,12 +64,15 @@ describe('buildSecurityTxt', () => {
     });
 
     it('adds Policy and Canonical when their sources are set', () => {
-        const body = buildSecurityTxt({
-            NODE_SECURITY_CONTACT: 'https://x.test/advisories/new',
-            NODE_SECURITY_EXPIRES: '2027-01-01T00:00:00Z',
-            NODE_SECURITY_POLICY_URL: 'https://x.test/SECURITY.md',
-            NODE_URL: 'https://api.x.test/'
-        });
+        const body = buildSecurityTxt(
+            {
+                NODE_SECURITY_CONTACT: 'https://x.test/advisories/new',
+                NODE_SECURITY_EXPIRES: '2027-01-01T00:00:00Z',
+                NODE_SECURITY_POLICY_URL: 'https://x.test/SECURITY.md',
+                NODE_URL: 'https://api.x.test/'
+            },
+            NOW
+        );
 
         expect(body).toContain('Policy: https://x.test/SECURITY.md\n');
         expect(body).toContain('Canonical: https://api.x.test/.well-known/security.txt\n');
