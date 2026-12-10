@@ -1,6 +1,6 @@
 // requires-module: observability
 import cookieParser from 'cookie-parser';
-import express from 'express';
+import express, { type Request } from 'express';
 import supertest from 'supertest';
 import { handleUncaughtError } from '@app/error-handling';
 import { registerAuthResolver } from '@kernel/authentication';
@@ -8,8 +8,12 @@ import {
     getAuth,
     isAuth,
     requirePermissionViaCookie,
-    requireSessionViaCookie
+    requireSessionViaCookie,
+    stillHoldsRuleViaCookie,
+    stillSignedInViaCookie
 } from '@kernel/middlewares/authorizations';
+import { logger } from '@infrastructure/adapters/logger';
+import { asCustomer } from '../../support/callers';
 
 /**
  * A failure resolving a session is a fault, not a guest — over real HTTP, through `getAuth`,
@@ -49,7 +53,12 @@ app.post('/account/login', getAuth, (_request, response) => {
 });
 // The two live-stream routes: signed in is enough, or one rule is asked.
 app.use(cookieParser());
-app.get('/stream/session', requireSessionViaCookie(), (_request, response) => {
+
+/** The request the session stream guard admitted, kept so the recheck can be run on it. */
+let admitted: Request | undefined;
+
+app.get('/stream/session', requireSessionViaCookie(), (request, response) => {
+    admitted = request;
     response.status(200).json({ ok: true });
 });
 app.get(
@@ -179,4 +188,50 @@ describe('a stream cookie that cannot be resolved', () => {
             expect(response.status).toBe(401);
         }
     );
+
+    it('answers 500 on /stream/permission when the judge itself breaks, not 401', async () => {
+        // A resolved context with no roles makes the rule check throw something that is no refusal.
+        watchCookie.mockResolvedValue({ ok: { context: {}, recheck: jest.fn() } });
+
+        const response = await supertest(app)
+            .get('/stream/permission')
+            .set('Cookie', '__Host-session=stream.token');
+
+        expect(response.status).toBe(500);
+    });
+});
+
+/** Opens a stream through the real guard, then hands back the request it admitted. */
+const openStream = async (): Promise<Request> => {
+    watchCookie.mockResolvedValue({ ok: { context: asCustomer('user-1'), recheck: jest.fn() } });
+    await supertest(app).get('/stream/session').set('Cookie', '__Host-session=stream.token');
+    if (!admitted) throw new Error('the session stream was not admitted');
+    return admitted;
+};
+
+describe('an open stream whose recheck cannot be answered', () => {
+    it('ends the stream quietly when the session was refused', async () => {
+        const request = await openStream();
+        request.sessionRecheck = () => Promise.resolve({ miss: 'revoked' });
+        const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+
+        await expect(stillSignedInViaCookie(request)).resolves.toBe(false);
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['stillSignedInViaCookie', (request: Request) => stillSignedInViaCookie(request)],
+        [
+            'stillHoldsRuleViaCookie',
+            (request: Request) => stillHoldsRuleViaCookie(request, 'read', 'Note')
+        ]
+    ])('ends the stream and warns when %s fails for another reason', async (_name, recheck) => {
+        const request = await openStream();
+        const outage = new Error('mongo is down');
+        request.sessionRecheck = () => Promise.reject(outage);
+        const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+
+        await expect(recheck(request)).resolves.toBe(false);
+        expect(warn).toHaveBeenCalledWith('Session recheck failed', { error: outage });
+    });
 });

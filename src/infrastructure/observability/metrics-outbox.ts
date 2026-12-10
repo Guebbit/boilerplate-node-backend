@@ -10,6 +10,7 @@
 import mongoose from 'mongoose';
 import { Counter, Gauge } from 'prom-client';
 import { metricsRegistry } from './metrics-registry';
+import { logger } from '@infrastructure/adapters/logger';
 import { counterConfig, gaugeConfig } from '@infrastructure/observability/metric-config';
 import { infrastructureMetricData } from '@infrastructure/observability/metrics.generated';
 
@@ -67,6 +68,12 @@ const _outboxPendingGauge = new Gauge({
             .then((count) => {
                 this.set(count);
             })
-            .catch(() => undefined);
+            .catch((error: unknown) => {
+                // A scrape must still answer, so the gauge stays empty; the log says why it is.
+                logger.warn('Metrics gauge read failed', {
+                    gauge: infrastructureMetricData.outboxPendingEvents.name,
+                    error
+                });
+            });
     }
 });

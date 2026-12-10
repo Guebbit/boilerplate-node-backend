@@ -13,6 +13,7 @@ import mongoose from 'mongoose';
 import { register, Gauge, collectDefaultMetrics } from 'prom-client';
 import { listLeaseSummaries } from '@infrastructure/persistence/lease';
 import type { LeaseSummary } from '@infrastructure/persistence/lease';
+import { logger } from '@infrastructure/adapters/logger';
 import { gaugeConfig } from '@infrastructure/observability/metric-config';
 import { infrastructureMetricData } from '@infrastructure/observability/metrics.generated';
 
@@ -79,10 +80,12 @@ const _heapSizeLimitGauge = new Gauge({
  * rejecting, and a scrape must answer fast regardless of one dependency's state --
  * `dependencyHealth`'s own database read is a memory check for the same reason.
  *
+ * @param name - the gauge's metric name, for the log line when the read fails
  * @param gauge - the gauge to refill, labelled by job name
  * @param pick - which date of a lease summary this gauge reports
  */
 const collectJobGauge = (
+    name: string,
     gauge: Gauge<'task'>,
     pick: (summary: LeaseSummary) => Date | undefined
 ): Promise<void> | undefined => {
@@ -95,7 +98,10 @@ const collectJobGauge = (
                 if (date) gauge.set({ task: summary.name }, date.getTime() / 1000);
             }
         })
-        .catch(() => undefined);
+        .catch((error: unknown) => {
+            // A scrape must still answer, so the gauge stays empty; the log says why it is.
+            logger.warn('Metrics gauge read failed', { gauge: name, error });
+        });
 };
 
 /**
@@ -110,7 +116,11 @@ const _jobLastSuccessGauge = new Gauge({
     ...gaugeConfig(infrastructureMetricData.jobLastSuccessTimestampSeconds),
     registers: [metricsRegistry],
     collect() {
-        return collectJobGauge(this, (summary) => summary.lastSuccessAt);
+        return collectJobGauge(
+            infrastructureMetricData.jobLastSuccessTimestampSeconds.name,
+            this,
+            (summary) => summary.lastSuccessAt
+        );
     }
 });
 
@@ -124,7 +134,11 @@ const _jobLastRunGauge = new Gauge({
     ...gaugeConfig(infrastructureMetricData.jobLastRunTimestampSeconds),
     registers: [metricsRegistry],
     collect() {
-        return collectJobGauge(this, (summary) => summary.lastRunAt);
+        return collectJobGauge(
+            infrastructureMetricData.jobLastRunTimestampSeconds.name,
+            this,
+            (summary) => summary.lastRunAt
+        );
     }
 });
 

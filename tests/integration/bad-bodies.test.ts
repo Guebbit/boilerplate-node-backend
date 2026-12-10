@@ -136,13 +136,6 @@ describe('a body the parser refused', () => {
             adminBearer
         ],
         ['POST /notes/search', 'post', '/notes/search', 'application/json', adminBearer],
-        [
-            'POST /notes/{id}/publish',
-            'post',
-            `/notes/${MISSING_ID}/publish`,
-            'application/json',
-            adminBearer
-        ],
         ['POST /account/login', 'post', '/account/login', 'application/json', undefined],
         [
             'PATCH merge-patch /users/{id}',
@@ -166,6 +159,22 @@ describe('a body the parser refused', () => {
             }
         }
     );
+
+    /**
+     * An action POST declares no body, so any body is refused by the 415 guard, which runs before
+     * the parser: the same five bodies the 422 table sends answer 415, never a parse or shape error.
+     */
+    it('answers 415 on a body sent to a write that declares none: POST /notes/{id}/publish', async () => {
+        for (const body of ['5', '"x"', 'true', 'null', '[]']) {
+            const response = await api()
+                .post(`/notes/${MISSING_ID}/publish`)
+                .set(await credentialOf(adminBearer))
+                .set('Content-Type', 'application/json')
+                .send(body);
+
+            expect(response.status).toBe(415);
+        }
+    });
 
     /**
      * 415, and BOTH ways body-parser reaches it — `charset.unsupported` and
@@ -423,19 +432,22 @@ describe('hostile content in a well-formed body', () => {
         }
     });
 
-    it.each(DOORS)('still accepts a body nested within the limit: $label', async (door) => {
-        let nested = '{"title":"t","body":"b","email":"a@b.test","password":"whatever12"}';
-        for (let depth = 0; depth < 20; depth += 1) nested = `{"a":${nested}}`;
+    it.each(DOORS)(
+        'lets a body within the depth limit past the depth guard: $label',
+        async (door) => {
+            let nested = '{"title":"t","body":"b","email":"a@b.test","password":"whatever12"}';
+            for (let depth = 0; depth < 20; depth += 1) nested = `{"a":${nested}}`;
 
-        const response = await api()
-            .post(door.path)
-            .set(await credentialOf(door.authorize))
-            .set('Content-Type', 'application/json')
-            .send(nested);
+            const response = await api()
+                .post(door.path)
+                .set(await credentialOf(door.authorize))
+                .set('Content-Type', 'application/json')
+                .send(nested);
 
-        expect(response.status).not.toBe(400);
-        expect(response.status).toBeLessThan(500);
-    });
+            expect(response.status).not.toBe(400);
+            expect(response.status).toBeLessThan(500);
+        }
+    );
 
     it.each([
         { label: 'POST /notes', path: '/notes', authorize: adminBearer },

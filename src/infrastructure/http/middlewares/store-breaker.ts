@@ -24,8 +24,13 @@ export interface Breaker {
     /** The Redis call worked: close the breaker. */
     succeeded: () => void;
 
-    /** The Redis call failed (or the probe did): open the breaker for a full window. */
-    failed: () => void;
+    /**
+     * The Redis call failed (or the probe did): open the breaker for a full window.
+     *
+     * @returns `true` only when this call moved the breaker from closed to open; a failed probe
+     *   (already open) and a second failure inside the window return `false`
+     */
+    failed: () => boolean;
 }
 
 /**
@@ -50,8 +55,10 @@ export const createBreaker = (windowMs: number, now: () => number = Date.now): B
             probing = false;
         },
         failed: () => {
+            const opened = openUntil === 0;
             openUntil = now() + windowMs;
             probing = false;
+            return opened;
         }
     };
 };

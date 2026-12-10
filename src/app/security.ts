@@ -258,6 +258,12 @@ export const installRequestParsing = (app: Express): void => {
     app.use(rateLimiter);
 
     /**
+     * Before every parser: a body on a write that declares none is refused with this 415, never
+     * the parser's 400 or 413, and the body is not read first.
+     */
+    app.use(requireDeclaredContentType(REQUEST_CONTENT_TYPES));
+
+    /**
      * The JSON parser, plus the one exception every webhook-receiving application needs.
      *
      * A signed callback is authenticated by an HMAC over the EXACT bytes the sender transmitted,
@@ -323,7 +329,4 @@ export const installRequestParsing = (app: Express): void => {
      * https://github.com/expressjs/cookie-parser#readme
      */
     app.use(cookieParser());
-
-    // After the parsers, before any route: a body no parser understood is refused, not read as `{}`.
-    app.use(requireDeclaredContentType(REQUEST_CONTENT_TYPES));
 };

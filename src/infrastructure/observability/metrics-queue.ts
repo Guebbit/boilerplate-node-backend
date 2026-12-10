@@ -12,6 +12,7 @@
 import mongoose from 'mongoose';
 import { Counter, Gauge } from 'prom-client';
 import { metricsRegistry } from './metrics-registry';
+import { logger } from '@infrastructure/adapters/logger';
 import { counterConfig, gaugeConfig } from '@infrastructure/observability/metric-config';
 import { infrastructureMetricData } from '@infrastructure/observability/metrics.generated';
 
@@ -55,9 +56,13 @@ export const setHeldJobsReader = (reader: () => Promise<readonly HeldJobsSummary
  * answer fast, and the gauge is skipped rather than reported as zero (the same rule as the outbox
  * gauge).
  *
+ * @param name - the gauge's metric name, for the log line when the read fails
  * @param apply - sets the gauge from the summary
  */
-const withHeldJobs = (apply: (held: readonly HeldJobsSummary[]) => void): Promise<void> | void => {
+const withHeldJobs = (
+    name: string,
+    apply: (held: readonly HeldJobsSummary[]) => void
+): Promise<void> | void => {
     if (
         readHeldJobs === undefined ||
         mongoose.connection.readyState !== mongoose.ConnectionStates.connected
@@ -65,7 +70,10 @@ const withHeldJobs = (apply: (held: readonly HeldJobsSummary[]) => void): Promis
         return;
     return readHeldJobs()
         .then(apply)
-        .catch(() => undefined);
+        .catch((error: unknown) => {
+            // A scrape must still answer, so the gauge stays empty; the log says why it is.
+            logger.warn('Metrics gauge read failed', { gauge: name, error });
+        });
 };
 
 /** How many jobs wait in the fallback queue, per channel. A channel with none is absent. */
@@ -73,7 +81,7 @@ export const queueHeldJobsGauge = new Gauge({
     ...gaugeConfig(infrastructureMetricData.queueHeldJobs),
     registers: [metricsRegistry],
     collect() {
-        return withHeldJobs((held) => {
+        return withHeldJobs(infrastructureMetricData.queueHeldJobs.name, (held) => {
             this.reset();
             for (const { channel, count } of held) this.set({ channel }, count);
         });
@@ -88,7 +96,7 @@ export const queueHeldJobsOldestAgeGauge = new Gauge({
     ...gaugeConfig(infrastructureMetricData.queueHeldJobsOldestAgeSeconds),
     registers: [metricsRegistry],
     collect() {
-        return withHeldJobs((held) => {
+        return withHeldJobs(infrastructureMetricData.queueHeldJobsOldestAgeSeconds.name, (held) => {
             this.reset();
             for (const { channel, oldestCreatedAt } of held)
                 this.set({ channel }, Math.max(0, (Date.now() - oldestCreatedAt.getTime()) / 1000));
