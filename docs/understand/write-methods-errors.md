@@ -22,7 +22,9 @@ flowchart LR
 
 The guard is `requireDeclaredContentType`, built from `api.generated/request-content-types.ts`, which
 `npm run gen:api` derives from the contract's own `requestBody` media types. A request with no
-bytes is not judged: a missing required body is the schema's own 422.
+bytes is not judged: a missing required body is the schema's own 422. It runs right after the rate
+limiter, before the JSON parser, so any body on a write that declares none answers this 415, never
+the parser's 400 or 413 or the object check's 422.
 
 The 415 also sends `Accept` with the declared types, and `Accept-Patch` (the same list) on a
 `PATCH` (RFC 9110 §12.5.1, RFC 5789 §2.2). An operation with no declared body sends neither. The

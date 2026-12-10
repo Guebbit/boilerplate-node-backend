@@ -42,6 +42,7 @@ import {
     type StepUpTier
 } from '@kernel/permissions';
 import { t } from '@infrastructure/i18n';
+import { logger } from '@infrastructure/adapters/logger';
 import { rejectResponse, type ResponseErrorItem } from '@infrastructure/http/response';
 import { ERROR_CODES, type ErrorCode } from '@api/error-codes';
 import { OPERATION_ROUTES } from '@api/operation-routes';
@@ -775,6 +776,13 @@ export const requirePermission = <TSubject extends PermissionSubject>(
 };
 
 /**
+ * The judge's own refusal: the credential was refused, or resolved to nobody. The cookie guard
+ * answers 401 for this class alone, so any other throw from the judge is a fault (500), never a
+ * quiet 401. Not exported: only this file throws and catches it.
+ */
+class SessionCookieRefusedError extends Error {}
+
+/**
  * Turns what a session cookie resolved to into the signed-in user. A refused credential is
  * recorded as a miss (`noteMiss`) before it throws.
  *
@@ -786,12 +794,12 @@ export const requirePermission = <TSubject extends PermissionSubject>(
  * @param request - only for the audit trail of a miss; never re-authenticated from it
  * @param resolution - what the session cookie resolved to
  * @returns the resolved user, or `undefined` when the cookie resolved to nobody
- * @throws {Error} when the credential itself was refused
+ * @throws {SessionCookieRefusedError} when the credential itself was refused
  */
 const sessionUserOf = (request: Request, resolution: Resolution<AuthContext | undefined>) => {
     if ('miss' in resolution) {
         noteMiss(request, 'session', resolution);
-        throw new Error(`Session cookie refused: ${resolution.miss}`);
+        throw new SessionCookieRefusedError(`Session cookie refused: ${resolution.miss}`);
     }
     return resolution.ok;
 };
@@ -806,7 +814,7 @@ const sessionUserOf = (request: Request, resolution: Resolution<AuthContext | un
  * @param action - the action to check
  * @param subject - the subject it is asked about
  * @returns the resolved user when they hold the rule, otherwise `undefined`
- * @throws {Error} when the credential itself was refused, or resolved to nobody
+ * @throws {SessionCookieRefusedError} when the credential itself was refused, or resolved to nobody
  */
 const judgeRuleHolder = <TSubject extends PermissionSubject>(
     request: Request,
@@ -816,7 +824,8 @@ const judgeRuleHolder = <TSubject extends PermissionSubject>(
 ) => {
     const user = sessionUserOf(request, resolution);
     // A cookie that resolves to nobody has no rule to lack: 401 like every other guard, never 403.
-    if (user === undefined) throw new Error('Session cookie resolved to nobody');
+    if (user === undefined)
+        throw new SessionCookieRefusedError('Session cookie resolved to nobody');
     const allowed = holds(callerForSubject(user, subject), action, subject);
 
     if (!allowed) {
@@ -836,8 +845,9 @@ const judgeRuleHolder = <TSubject extends PermissionSubject>(
  * caller and the stream's recheck on the request.
  *
  * @param name - the middleware's function name; the route-table tests read it back to tell the two guards apart
- * @param judge - returns the admitted user, or `undefined` to answer 403; throws to answer 401. A
- * resolver failure (an outage) never reaches it: it goes to the error handler (503).
+ * @param judge - returns the admitted user, or `undefined` to answer 403; throws
+ * `SessionCookieRefusedError` to answer 401. Any other throw is a fault and goes to the error
+ * handler (500), as does a resolver failure (an outage, 503), which never reaches it.
  * @returns an Express middleware
  */
 const cookieGuard = (
@@ -864,7 +874,8 @@ const cookieGuard = (
             /**
              * `.then(onWatch, next)`: a resolver that REJECTS is an outage (the database), which the
              * central handler answers 503; a bad cookie never rejects, it resolves to a miss.
-             * The trailing `.catch` is the judge's deliberate throw: no user, so 401.
+             * The trailing `.catch` is the judge's deliberate refusal (no user, so 401); any other throw
+             * goes to the error handler (500).
              */
             watchCookie(sessionToken)
                 .then((watch) => {
@@ -881,8 +892,13 @@ const cookieGuard = (
                     request.sessionRecheck = watch.ok.recheck;
                     next();
                 }, next)
-                .catch(() => {
-                    refuseUnauthenticated(request, response, cookieUnauthorizedErrors());
+                .catch((error: unknown) => {
+                    // Only the judge's own refusal is a 401; any other throw is a fault.
+                    if (error instanceof SessionCookieRefusedError) {
+                        refuseUnauthenticated(request, response, cookieUnauthorizedErrors());
+                        return;
+                    }
+                    next(error);
                 });
         },
         'name',
@@ -927,10 +943,25 @@ export const requireSessionViaCookie = () =>
     cookieGuard('requireSessionViaCookieGuard', (request, resolution) => {
         const user = sessionUserOf(request, resolution);
         if (!user) {
-            throw new Error('Session cookie resolved to nobody');
+            throw new SessionCookieRefusedError('Session cookie resolved to nobody');
         }
         return user;
     });
+
+/**
+ * What a stream's recheck answers when its check throws: `false`, so the stream ends. The judge's
+ * own refusal is the expected way a session ends and says nothing; anything else (a resolver
+ * outage, a bug) ends the stream too but is logged, so it is not mistaken for a revocation.
+ *
+ * @param error - what the recheck threw
+ * @returns `false`, always
+ */
+const endsStreamOnFailure = (error: unknown): false => {
+    if (!(error instanceof SessionCookieRefusedError)) {
+        logger.warn('Session recheck failed', { error });
+    }
+    return false;
+};
 
 /**
  * {@link requirePermissionViaCookie}'s check, re-run outside the request lifecycle — for the
@@ -955,7 +986,7 @@ export const stillHoldsRuleViaCookie = <TSubject extends PermissionSubject>(
     Promise.resolve()
         .then(() => request.sessionRecheck?.() ?? { miss: 'revoked' as const })
         .then((resolution) => judgeRuleHolder(request, resolution, action, subject) !== undefined)
-        .catch(() => false);
+        .catch(endsStreamOnFailure);
 
 /**
  * {@link stillHoldsRuleViaCookie} for a stream behind {@link requireSessionViaCookie}: still true
@@ -968,7 +999,7 @@ export const stillSignedInViaCookie = (request: Request): Promise<boolean> =>
     Promise.resolve()
         .then(() => request.sessionRecheck?.() ?? { miss: 'revoked' as const })
         .then((resolution) => sessionUserOf(request, resolution) !== undefined)
-        .catch(() => false);
+        .catch(endsStreamOnFailure);
 
 /** What {@link requireFreshAuth} may additionally demand, beyond how recently. */
 export interface FreshAuthOptions {
@@ -1001,6 +1032,7 @@ export const requireFreshAuth =
     (tier: StepUpTier, options: FreshAuthOptions = {}) =>
     (request: Request, response: Response, next: NextFunction) => {
         const maxAgeSeconds = reauthWindowSeconds(tier);
+        const { authContext } = request;
 
         /**
          * No session to age. An API key can never step up (nobody types a password into a key), so
@@ -1008,7 +1040,7 @@ export const requireFreshAuth =
          * again, which it cannot do. With no caller at all a route mounted this guard without
          * `isAuth` first, so it answers like any other unauthenticated request.
          */
-        if (!request.authContext) {
+        if (!authContext) {
             if (isCredentialCaller(request)) {
                 auditRefusal(request, {
                     action: coreAuditActions.SECURITY_FORBIDDEN,
@@ -1026,9 +1058,9 @@ export const requireFreshAuth =
             return;
         }
 
-        const ageSeconds = Math.floor(Date.now() / 1000) - request.authContext.authTime;
+        const ageSeconds = Math.floor(Date.now() / 1000) - authContext.authTime;
         const hasRequiredMethods = (options.methods ?? []).every((method) =>
-            request.authContext!.amr.includes(method)
+            authContext.amr.includes(method)
         );
         if (ageSeconds <= maxAgeSeconds && hasRequiredMethods) {
             next();

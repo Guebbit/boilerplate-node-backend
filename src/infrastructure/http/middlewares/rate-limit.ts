@@ -298,7 +298,9 @@ const chargedStoreOf = (budget: RateLimitBudget): Store => {
     const store = rateLimitStore(budget.namespace);
     /**
      * The one option a store reads, replayed here because no `rateLimit()` instance calls `init`.
-     * Cast: `windowMs` is the only option a store reads; the rest of `Options` is the limiter's.
+     * Cast: `windowMs` is the only option `MemoryStore.init` and `RedisStore.init` read; the rest
+     * of `Options` is the limiter's. The test "answers whole seconds until reset, rounded up"
+     * (`rate-limit-build.test.ts`) breaks if a store starts reading another one.
      */
     const storeOptions = { windowMs: budgetWindowMs(budget) };
     store.init(storeOptions as Options);
