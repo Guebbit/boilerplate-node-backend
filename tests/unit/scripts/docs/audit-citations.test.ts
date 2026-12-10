@@ -6,6 +6,7 @@
  * YAML:      every token; `evidence.frontend` resolves in the paired frontend.
  * Skipped:   a bare name, a glob, a URL, and a path under a module this tier lacks on a line
  *            that says "on a tier that has the `<module>` module".
+ *            The tier-parity registry, which names the other tiers' files on purpose.
  */
 import { belowAuditFloor, deadAuditCitations } from '../../../../scripts/docs/audit-citations';
 
@@ -36,6 +37,17 @@ describe('deadAuditCitations', () => {
             citations: 2,
             dead: ['a.md: src/kernel/gone.ts']
         });
+    });
+
+    it('does not read the tier-parity registry, which names files of the other tiers', () => {
+        const text = '- path: src/modules/orders/model.ts';
+
+        expect(
+            deadAuditCitations(
+                [{ path: 'scripts/audit/tier-parity/tier-parity.yaml', text }],
+                context
+            )
+        ).toEqual({ citations: 0, dead: [] });
     });
 
     describe('markdown', () => {

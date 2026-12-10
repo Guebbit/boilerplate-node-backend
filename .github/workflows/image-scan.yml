@@ -45,6 +45,8 @@ on:
             - main
         paths:
             - 'docker/**'
+            # On a tier that has the `browser` module: its Chromium rides in the `runtime` image.
+            - 'src/modules/browser/**'
             - 'compose*.yaml'
             - 'k8s/**'
             - '.github/grype/**'
