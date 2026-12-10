@@ -3,8 +3,9 @@
  * The one place a minute, an hour and a day are spelled, in milliseconds and in seconds.
  * Retention windows, cooldowns and lifetimes are written in terms of them, so a window reads as
  * `7 * DAY_MS` and a Mongo TTL as `days * DAY_SECONDS`. They live here, below every tier, so
- * `domain/` files can use them too. The zone-calendar helpers (the day of an instant in a zone, a
- * zone day's start) sit beside them for the same reason: a rule that groups by day needs them
+ * `domain/` files can use them too. The zone-calendar helpers (the day and year of an instant in a
+ * zone, a zone day's start, the end of a UTC day) sit beside them for the same reason: a rule that
+ * groups by day, numbers by year, or ends a deadline at the end of a printed day, needs them
  * without importing a module.
  */
 
@@ -22,6 +23,19 @@ export const HOUR_SECONDS = 60 * 60;
 
 /** One day, in seconds. */
 export const DAY_SECONDS = 24 * HOUR_SECONDS;
+
+/**
+ * The last millisecond of the UTC day an instant falls in.
+ *
+ * A deadline that is printed as a date must not fall before the end of that date, or a reader of
+ * "until the 5th" is cut off at the 5th's first hour.
+ * @param instant - any moment of the day
+ * @returns `23:59:59.999` UTC of that day
+ */
+export const endOfUtcDay = (instant: Date): Date =>
+    new Date(
+        Date.UTC(instant.getUTCFullYear(), instant.getUTCMonth(), instant.getUTCDate() + 1) - 1
+    );
 
 /**
  * The same date one calendar month later, at 00:00 UTC, clamped to that month's last day.
@@ -67,6 +81,18 @@ export const dayInZone = (instant: Date, timeZone: string): string => {
         parts.find((part) => part.type === type)?.value ?? '';
     return `${field('year')}-${field('month')}-${field('day')}`;
 };
+
+/**
+ * The calendar year an instant falls in, on the wall clock of `timeZone`.
+ *
+ * Why not `getUTCFullYear()`: 00:30 on 1 January in Rome is still 31 December in UTC, and a
+ * yearly series must follow the zone's calendar, not the server's.
+ * @param instant - the moment
+ * @param timeZone - canonical IANA zone name, e.g. `Europe/Rome`
+ * @returns the four-digit year
+ */
+export const yearInZone = (instant: Date, timeZone: string): number =>
+    Number(dayInZone(instant, timeZone).slice(0, 4));
 
 /**
  * The wall-clock digits of an instant in a zone, read as if they were UTC. The difference between

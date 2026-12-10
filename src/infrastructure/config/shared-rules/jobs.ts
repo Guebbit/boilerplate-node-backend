@@ -31,6 +31,9 @@ const jobDataSchema = z.strictObject({
     staleAfter: z.union([z.number().int().positive(), z.literal('none')]).optional()
 });
 
+/** One job's data, once parsed. */
+export type JobData = z.infer<typeof jobDataSchema>;
+
 /** A `jobs:` block: jobs keyed by the handle the generated TypeScript exports them under. */
 export const jobsBlockSchema = z.record(z.string(), jobDataSchema);
 

@@ -52,3 +52,9 @@ allowed:
     - between: [empty, core]
       path: docker/observability/
       reason: the observability module first exists on core, and its stack config goes with it
+    - between: [core, shop]
+      path: src/infrastructure/runtime/server-lifecycle.ts
+      reason: shop-only Redis pub/sub; stop after the queue (a queued consumer may publish) and in run-job (exitCode exits wait on open sockets)
+    - between: [core, shop]
+      path: scripts/ops/run-job.ts
+      reason: shop-only Redis pub/sub; stop after the queue (a queued consumer may publish) and in run-job (exitCode exits wait on open sockets)

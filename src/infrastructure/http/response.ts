@@ -119,6 +119,25 @@ export const createdResponse = <T>(response: Response, data: T, location: string
 };
 
 /**
+ * The answer of a write that may or may not create: {@link createdResponse} when `status` is 201,
+ * otherwise {@link successResponse} with that status.
+ *
+ * @param response - Express response
+ * @param data - payload
+ * @param status - what the service answered; 201 only when this call created the resource, unset is 200
+ * @param location - the new resource's path, sent only on a 201
+ */
+export const createdOrOk = <T>(
+    response: Response,
+    data: T,
+    status: number | undefined,
+    location: string
+) =>
+    status === 201
+        ? createdResponse(response, data, location)
+        : successResponse(response, data, status);
+
+/**
  * Answer 202 with no body: the request is stored and handled later, and there is nothing to hand
  * back (RFC 9110 §15.3.3).
  *
