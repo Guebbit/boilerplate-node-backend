@@ -10,7 +10,7 @@
 #   6. the second-machine kit (rclone append-only server): backup accepted, `forget` refused,
 #      the maintenance job prunes on the server's own disk
 # Everything runs on one private `--internal` network; nothing publishes a port. Leaves nothing behind.
-# Containers are named `boilerplate-bdrill<pid>-*` and labelled `crew=boilerplate` (CLAUDE.md § Containers);
+# Containers are named `boilerplate-bdrill<pid>-*` and labelled `crew=boilerplate`, so a leftover is traced to its owner;
 # the image built here is removed at the end.
 # Run it: `npm run backup:drill` (CI: the `backup-drill` job). Docs: docs/operate/backups.md#the-restore-drill
 set -euo pipefail

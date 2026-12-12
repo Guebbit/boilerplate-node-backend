@@ -86,7 +86,7 @@ export const startGarage = (): Promise<TestGarage> => {
         image: composeImage('compose.yaml', 'media'),
         namePrefix: 'boilerplate-garage-storage',
         ports: [S3_PORT, WEB_PORT],
-        // Whoever started a container is findable: CLAUDE.md § Containers.
+        // Whoever started a container is findable, so a leftover is traced to its owner.
         labels: { crew: 'boilerplate' },
         env: {
             GARAGE_RPC_SECRET: randomBytes(32).toString('hex'),

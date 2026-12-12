@@ -14,7 +14,7 @@
 # owner, never an auto-fix, and it makes the drill exit 1.
 # The client has generated secrets and lives under `clients/` (gitignored); the stack, its volumes, the
 # drill image and the client directory are all removed at the end, whatever happened.
-# Every container carries `crew=boilerplate` (CLAUDE.md § Containers).
+# Every container carries `crew=boilerplate`, so a leftover is traced to its owner.
 # Run it: `npm run dependency:drill`. Docs: docs/operate/dependency-drill.md
 set -euo pipefail
 

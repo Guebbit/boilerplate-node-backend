@@ -7,7 +7,7 @@
 # In 1 and 3 the `worker` is also healthy, is the broker's one consumer of the mail queue, and the `worker-heavy` is the one consumer of the image queue.
 # The client has generated secrets and lives under `clients/` (gitignored); the stack, its volumes,
 # the drill images and the client directory are all removed at the end, whatever happened.
-# Every container carries `crew=boilerplate` (CLAUDE.md § Containers), from the overlay deploy.sh layers on.
+# Every container carries `crew=boilerplate` (so a leftover is traced to its owner), from the overlay deploy.sh layers on.
 # Run it: `npm run deploy:drill`. Docs: docs/operate/deploy-and-rollback.md#the-drill
 set -euo pipefail
 
