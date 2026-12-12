@@ -230,7 +230,7 @@ everything:
 The caller snapshots "before" ahead of any in-place assignment. Where the write is atomic and
 returns no previous value, it reads first.
 
-Which fields of which action go in which column is the `valued` / `named` argument at each call site; the list of audited actions is generated in [Every action](#every-action). The policy is the table above: a non-personal field by value, free text, personal data and bearer secrets by name, everything else not at all.
+Which fields of which action go in which column is the `valued` / `named` argument at each call site; the list of audited actions is generated in [Every action](../understand/events-and-logging.md#every-action). The policy is the table above: a non-personal field by value, free text, personal data and bearer secrets by name, everything else not at all.
 
 `admin.translation.updated` already lists the locales it upserted and deleted; the text itself is
 free text and stays out.
@@ -301,103 +301,7 @@ you delete a module, and `infrastructure` never names one. `tests/cross-cutting/
 what keeps two modules from claiming the same string. ESLint (the `audit.ts` block of `eslint.config.ts`) refuses a name that breaks the
 dotted convention log backends filter on.
 
-### Every action
-
-`npm run regenerate`, checked by `npm run check`. Every action this
-build can emit, its owning module, and — where a call site names one — the `targetType` it
-audits. `—` means no call site attaches a target; `(varies)` means the action is fired against more
-than one, from a generic helper that takes the target as a runtime parameter.
-
-<!-- audit-actions:start -->
-
-| Module           | Action                                      | Value                                       | Target type            |
-| ---------------- | ------------------------------------------- | ------------------------------------------- | ---------------------- |
-| `access`         | `ROLE_ASSIGNED`                             | `access.role.assigned`                      | —                      |
-| `access`         | `ROLE_REVOKED`                              | `access.role.revoked`                       | —                      |
-| `account`        | `AUTH_2FA_BACKUP_CODES_REGENERATED`         | `auth.two_factor.backup_codes_regenerated`  | —                      |
-| `account`        | `AUTH_2FA_CHALLENGE_FAILED`                 | `auth.two_factor.challenge_failed`          | —                      |
-| `account`        | `AUTH_2FA_CODE_SENT`                        | `auth.two_factor.code_sent`                 | —                      |
-| `account`        | `AUTH_2FA_DISABLED`                         | `auth.two_factor.disabled`                  | —                      |
-| `account`        | `AUTH_2FA_ENROLLED`                         | `auth.two_factor.enrolled`                  | —                      |
-| `account`        | `AUTH_2FA_SETUP`                            | `auth.two_factor.setup`                     | —                      |
-| `account`        | `AUTH_ACCOUNT_DELETE_CANCELED`              | `auth.account_delete.canceled`              | —                      |
-| `account`        | `AUTH_ACCOUNT_DELETE_COMPLETED`             | `auth.account_delete.completed`             | —                      |
-| `account`        | `AUTH_ACCOUNT_DELETE_SCHEDULED`             | `auth.account_delete.scheduled`             | —                      |
-| `account`        | `AUTH_DATA_EXPORT_DOWNLOADED`               | `auth.data_export.downloaded`               | `account_export`       |
-| `account`        | `AUTH_DATA_EXPORT_REQUESTED`                | `auth.data_export.requested`                | `account_export`       |
-| `account`        | `AUTH_EMAIL_CHANGE_CANCELED`                | `auth.email_change.canceled`                | —                      |
-| `account`        | `AUTH_EMAIL_CHANGE_COMPLETED`               | `auth.email_change.completed`               | —                      |
-| `account`        | `AUTH_EMAIL_CHANGE_REQUESTED`               | `auth.email_change.requested`               | —                      |
-| `account`        | `AUTH_EMAIL_CHANGE_RESENT`                  | `auth.email_change.resent`                  | —                      |
-| `account`        | `AUTH_EMAIL_CHANGE_UNDONE`                  | `auth.email_change.undone`                  | —                      |
-| `account`        | `AUTH_EMAIL_VERIFY_COMPLETED`               | `auth.email_verify.completed`               | —                      |
-| `account`        | `AUTH_EMAIL_VERIFY_REQUESTED`               | `auth.email_verify.requested`               | —                      |
-| `account`        | `AUTH_ERASURES_REAPPLIED`                   | `auth.erasures.reapplied`                   | —                      |
-| `account`        | `AUTH_LOGGED_OUT`                           | `auth.logout`                               | —                      |
-| `account`        | `AUTH_LOGGED_OUT_EVERYWHERE`                | `auth.logout_all`                           | —                      |
-| `account`        | `AUTH_LOGIN`                                | `auth.login`                                | `login_identifier`     |
-| `account`        | `AUTH_OAUTH_FAILED`                         | `auth.oauth.failed`                         | —                      |
-| `account`        | `AUTH_OAUTH_LINKED`                         | `auth.oauth.linked`                         | —                      |
-| `account`        | `AUTH_OAUTH_UNLINKED`                       | `auth.oauth.unlinked`                       | —                      |
-| `account`        | `AUTH_ONE_TIME_TOKEN_REJECTED`              | `auth.one_time_token.rejected`              | —                      |
-| `account`        | `AUTH_PASSWORD_CHANGED`                     | `auth.password.changed`                     | —                      |
-| `account`        | `AUTH_PASSWORD_RESET_COMPLETED`             | `auth.password_reset.completed`             | —                      |
-| `account`        | `AUTH_PASSWORD_RESET_REQUESTED`             | `auth.password_reset.requested`             | —                      |
-| `account`        | `AUTH_PROFILE_UPDATED`                      | `auth.profile.updated`                      | —                      |
-| `account`        | `AUTH_REAUTH_CODE_SENT`                     | `auth.reauth.code_sent`                     | —                      |
-| `account`        | `AUTH_REAUTHENTICATED`                      | `auth.reauth`                               | —                      |
-| `account`        | `AUTH_REFRESH_TOKEN_REUSE_DETECTED`         | `auth.refresh_token.reuse_detected`         | —                      |
-| `account`        | `AUTH_SESSION_REVOKED`                      | `auth.session.revoked`                      | —                      |
-| `account`        | `AUTH_SIGNED_UP`                            | `auth.signup`                               | —                      |
-| `account`        | `AUTH_TOKEN_REFRESHED`                      | `auth.token.refreshed`                      | —                      |
-| `api-keys`       | `ADMIN_API_KEY_MINTED`                      | `admin.api_key.minted`                      | `api_key`              |
-| `api-keys`       | `ADMIN_API_KEY_REVOKED`                     | `admin.api_key.revoked`                     | `api_key`              |
-| `api-keys`       | `SYSTEM_API_KEYS_REVOKED_ON_COMPROMISE`     | `system.api_keys.revoked_on_compromise`     | `user`                 |
-| `infrastructure` | `SECURITY_API_KEY_REVOKED`                  | `security.api_key.revoked`                  | —                      |
-| `infrastructure` | `SECURITY_FORBIDDEN`                        | `security.forbidden`                        | —                      |
-| `infrastructure` | `SECURITY_RATE_LIMIT_HIT`                   | `security.rate_limit_hit`                   | —                      |
-| `infrastructure` | `SECURITY_REAUTH_REQUIRED`                  | `security.reauth_required`                  | —                      |
-| `infrastructure` | `SECURITY_TOKEN_INVALID_SIGNATURE`          | `security.token.invalid_signature`          | —                      |
-| `infrastructure` | `SECURITY_TOKEN_MALFORMED`                  | `security.token.malformed`                  | —                      |
-| `infrastructure` | `SECURITY_UNAUTHORIZED`                     | `security.unauthorized`                     | —                      |
-| `locales`        | `ADMIN_LOCALE_ACTIVATED`                    | `admin.locale.activated`                    | `locale`               |
-| `locales`        | `ADMIN_LOCALE_CREATED`                      | `admin.locale.created`                      | `locale`               |
-| `locales`        | `ADMIN_LOCALE_DEACTIVATED`                  | `admin.locale.deactivated`                  | `locale`               |
-| `locales`        | `ADMIN_LOCALE_DELETED`                      | `admin.locale.deleted`                      | `locale`               |
-| `locales`        | `ADMIN_LOCALE_ENTRY_CREATED`                | `admin.locale_entry.created`                | `locale_entry`         |
-| `locales`        | `ADMIN_LOCALE_ENTRY_DELETED`                | `admin.locale_entry.deleted`                | `locale_entry`         |
-| `locales`        | `ADMIN_LOCALE_ENTRY_IMPORTED`               | `admin.locale_entry.imported`               | `locale`               |
-| `locales`        | `ADMIN_LOCALE_ENTRY_UPDATED`                | `admin.locale_entry.updated`                | `locale_entry`         |
-| `locales`        | `ADMIN_LOCALE_UPDATED`                      | `admin.locale.updated`                      | `locale`               |
-| `locales`        | `ADMIN_TRANSLATION_UPDATED`                 | `admin.translation.updated`                 | —                      |
-| `notes`          | `NOTE_COVER_CHANGED`                        | `note.cover_changed`                        | `note`                 |
-| `notes`          | `NOTE_CREATED`                              | `note.created`                              | `note`                 |
-| `notes`          | `NOTE_DELETED`                              | `note.deleted`                              | `note`                 |
-| `notes`          | `NOTE_STATUS_CHANGED`                       | `note.status_changed`                       | `note`                 |
-| `notes`          | `NOTE_UPDATED`                              | `note.updated`                              | `note`                 |
-| `observability`  | `SECURITY_METRICS_TOKEN_INVALID`            | `security.metrics_token.invalid`            | —                      |
-| `users`          | `ADMIN_USER_BANNED`                         | `admin.user.banned`                         | `user`                 |
-| `users`          | `ADMIN_USER_CREATED`                        | `admin.user.created`                        | `user`                 |
-| `users`          | `ADMIN_USER_ERASED`                         | `admin.user.erased`                         | `user`                 |
-| `users`          | `ADMIN_USER_RESTORED`                       | `admin.user.restored`                       | `user`                 |
-| `users`          | `ADMIN_USER_SOFT_DELETED`                   | `admin.user.soft_deleted`                   | `user`                 |
-| `users`          | `ADMIN_USER_UNBANNED`                       | `admin.user.unbanned`                       | `user`                 |
-| `users`          | `ADMIN_USER_UPDATED`                        | `admin.user.updated`                        | `user`                 |
-| `users`          | `ADMIN_USER_VIEWED`                         | `admin.user.viewed`                         | `user`                 |
-| `users`          | `SYSTEM_USER_DELETION_LOCK_RESTORED`        | `system.user.deletion_lock_restored`        | `user`                 |
-| `users`          | `SYSTEM_USER_ERASED`                        | `system.user.erased`                        | `user`                 |
-| `users`          | `SYSTEM_USER_SOFT_DELETED`                  | `system.user.soft_deleted`                  | `user`                 |
-| `webhooks`       | `ADMIN_WEBHOOK_DELIVERY_REPLAYED`           | `admin.webhook_delivery.replayed`           | `webhook_delivery`     |
-| `webhooks`       | `ADMIN_WEBHOOK_SUBSCRIPTION_CREATED`        | `admin.webhook_subscription.created`        | `webhook_subscription` |
-| `webhooks`       | `ADMIN_WEBHOOK_SUBSCRIPTION_DELETED`        | `admin.webhook_subscription.deleted`        | `webhook_subscription` |
-| `webhooks`       | `ADMIN_WEBHOOK_SUBSCRIPTION_DISABLED`       | `admin.webhook_subscription.disabled`       | `webhook_subscription` |
-| `webhooks`       | `ADMIN_WEBHOOK_SUBSCRIPTION_ENABLED`        | `admin.webhook_subscription.enabled`        | `webhook_subscription` |
-| `webhooks`       | `ADMIN_WEBHOOK_SUBSCRIPTION_SECRET_REMOVED` | `admin.webhook_subscription.secret_removed` | `webhook_subscription` |
-| `webhooks`       | `ADMIN_WEBHOOK_SUBSCRIPTION_SECRET_ROTATED` | `admin.webhook_subscription.secret_rotated` | `webhook_subscription` |
-| `webhooks`       | `ADMIN_WEBHOOK_SUBSCRIPTION_UPDATED`        | `admin.webhook_subscription.updated`        | `webhook_subscription` |
-| `webhooks`       | `SYSTEM_WEBHOOK_SUBSCRIPTION_AUTO_DISABLED` | `system.webhook_subscription.auto_disabled` | `webhook_subscription` |
-
-<!-- audit-actions:end -->
+Every action this build can emit, with its module and target type: [Every action](../understand/events-and-logging.md#every-action).
 
 ### Where an audit entry ends up
 

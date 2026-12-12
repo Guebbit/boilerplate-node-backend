@@ -6,8 +6,6 @@
  * Names: `PERSONA_NAMES` is a type as well as a list, so it cannot be read at run time. It is
  *        written as code from the same assembly, and `scenarios/personas-schema.ts` imports it.
  * `--check`: asserts both files are not stale.
- *
- * @see docs/modules/users.md#demo-accounts
  */
 
 import path from 'node:path';

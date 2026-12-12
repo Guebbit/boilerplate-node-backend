@@ -136,6 +136,7 @@ Nothing central lists the scenarios. Each file declares what it is, and `npm run
 | File                                             | Export             | Collected into                                         |
 | ------------------------------------------------ | ------------------ | ------------------------------------------------------ |
 | `scenarios/<module>.ts`                          | `moduleFixture`    | `moduleFixtureTable` in `module-fixtures.generated.ts` |
+| `scenarios/<module>.ts`                          | `personaIds`       | `modulePersonaIds` in `persona-ids.generated.ts`       |
 | `scenarios/<name>.scenario.ts`                   | `scenario`         | `scenarioFixtures` in `scenarios.generated.ts`         |
 | `scenarios/support/doubles/<module>/register.ts` | `registerDouble`   | `registerModuleDoubles` in `modules.generated.ts`      |
 | `scenarios/support/doubles/<module>/levers.ts`   | `installLever`     | `installModuleLevers` in `levers.generated.ts`         |

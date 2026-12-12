@@ -188,7 +188,7 @@ const renderPersonaIdRegistry = (repoRoot: string): string => {
         HEADER,
         ...modules.map((name) => `import { personaIds as ${identifier(name)} } from './${name}';`),
         '',
-        '/** The account ids the modules declare, by persona name — `scenarios/accounts.ts` adds them to `SEED_IDS`. */',
+        '/** The account ids the modules declare, by persona name. */',
         `export const modulePersonaIds = { ${modules.map((name) => `...${identifier(name)}`).join(', ')} };`,
         ''
     ].join('\n');

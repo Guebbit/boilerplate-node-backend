@@ -208,7 +208,7 @@ const STEPS: readonly Step[] = [
         checks: true,
         install: false,
         because:
-            "docs/modules/audit-logs.md's audit action table, read off every module's audit.ts and its call sites' target types"
+            "the audit action table, read off every module's audit.ts and its call sites' target types"
     }
 ];
 
