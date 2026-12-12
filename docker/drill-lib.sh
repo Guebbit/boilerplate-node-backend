@@ -60,7 +60,7 @@ E
 }
 
 # Writes the compose overlay `$2` for client `$1`: `crew: boilerplate` on every service of the active
-# profiles (CLAUDE.md § Containers), plus the YAML in `$3` (extra services), when given.
+# profiles (so a leftover is traced to its owner), plus the YAML in `$3` (extra services), when given.
 drill_overlay() {
     local client="$1" file="$2" extra="${3:-}" service
     {
