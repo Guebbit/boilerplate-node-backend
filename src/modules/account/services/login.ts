@@ -5,7 +5,6 @@
  */
 
 import { t } from '@infrastructure/i18n';
-import { hashPasswordSync, verifyPassword } from '@infrastructure/security/password-hash';
 import { randomBytes } from 'node:crypto';
 import { LoginBody } from '@api/schemas.zod';
 import {
@@ -26,7 +25,7 @@ import { withOwnAccount } from './caller';
  * costs the same as "wrong password" — without it, the hash's own cost is exactly what makes the
  * fast path a timing oracle for enumerating registered addresses.
  */
-const DUMMY_PASSWORD_HASH = hashPasswordSync(randomBytes(32).toString('hex'));
+const DUMMY_PASSWORD_HASH = accountUserService.hashPasswordSync(randomBytes(32).toString('hex'));
 
 /**
  * Login user by email/password. The account returned may be in the grace of its own deletion
@@ -52,19 +51,21 @@ export const login = (body: unknown): Promise<ResponseSuccess<UserDocument> | Re
                  * here would answer 401 before the hash's own cost, the timing gap that lets an
                  * attacker tell "no such account" from "wrong password" by response time alone.
                  */
-                return verifyPassword(
-                    parseResult.data.password,
-                    user?.password ?? DUMMY_PASSWORD_HASH
-                ).then((doMatch) => {
-                    /**
-                     * The lookup also returns an account in its deletion grace; one whose
-                     * grace ran out since the query is neither, and is refused like a wrong
-                     * password.
-                     */
-                    if (!user || !doMatch || !(isAuthenticatable(user) || isRestorable(user)))
-                        return generateReject(401, [t('account.login.wrong-data')]);
-                    return generateSuccess<UserDocument>(user);
-                });
+                return accountUserService
+                    .verifyPassword(
+                        parseResult.data.password,
+                        user?.password ?? DUMMY_PASSWORD_HASH
+                    )
+                    .then((doMatch) => {
+                        /**
+                         * The lookup also returns an account in its deletion grace; one whose
+                         * grace ran out since the query is neither, and is refused like a wrong
+                         * password.
+                         */
+                        if (!user || !doMatch || !(isAuthenticatable(user) || isRestorable(user)))
+                            return generateReject(401, [t('account.login.wrong-data')]);
+                        return generateSuccess<UserDocument>(user);
+                    });
             })
             .catch((error: unknown) => rejectDatabaseEnvelope('auth', error))
     );
@@ -90,7 +91,9 @@ export const verifyOwnPassword = (
     withOwnAccount(userId, (user) => {
         if (!user.password) return generateReject(422, [t(wrongKey)]);
 
-        return verifyPassword(password, user.password).then((doMatch) =>
-            doMatch ? generateSuccess<UserDocument>(user) : generateReject(422, [t(wrongKey)])
-        );
+        return accountUserService
+            .verifyPassword(password, user.password)
+            .then((doMatch) =>
+                doMatch ? generateSuccess<UserDocument>(user) : generateReject(422, [t(wrongKey)])
+            );
     });

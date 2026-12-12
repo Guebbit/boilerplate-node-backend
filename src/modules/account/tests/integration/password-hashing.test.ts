@@ -9,25 +9,13 @@ import { setupTestDb } from '@tests/setup-test-db';
 import { testCallerContext } from '@tests/callers';
 import { createUser, PASSPHRASE_PASSWORD, PLAIN_PASSWORD } from '@modules/users/tests/factories';
 import { accountService } from '@modules/account/services';
-import * as passwordHash from '@infrastructure/security/password-hash';
-import { observePort } from '@tests/ports';
-
-/**
- * `verifyPassword` is REPLACED by a pass-through, not spied on: `jest.spyOn` cannot redefine a
- * namespace import's getter under the mutation run's swc transform — see `tests/support/ports.ts`.
- */
-jest.mock('@infrastructure/security/password-hash', () => {
-    const actual = jest.requireActual<typeof import('@infrastructure/security/password-hash')>(
-        '@infrastructure/security/password-hash'
-    );
-    return { ...actual, verifyPassword: jest.fn(actual.verifyPassword) };
-});
+import { accountUserService } from '@modules/users/friends/account';
 
 setupTestDb();
 
 describe('login with an unknown address', () => {
     it('still verifies against an argon2id hash, so a miss costs what a wrong password costs', async () => {
-        const verify = observePort(passwordHash.verifyPassword);
+        const verify = jest.spyOn(accountUserService, 'verifyPassword');
 
         const response = await accountService.login({
             email: 'nobody@example.com',

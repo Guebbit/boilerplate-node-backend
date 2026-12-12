@@ -10,7 +10,7 @@ import {
     decryptVersionedSecret,
     parseVersionedKeyRing
 } from '@infrastructure/security/versioned-secret';
-import { verifyPassword } from '@infrastructure/security/password-hash';
+import { verifyPassword } from '@modules/users/password-hash';
 import { setEnvironment } from '@tests/environment';
 import { caseBase, describeCases } from '@tests/cases';
 

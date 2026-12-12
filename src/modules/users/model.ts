@@ -8,7 +8,7 @@
 
 import { model, Schema, Types } from 'mongoose';
 import type { Document, Model } from 'mongoose';
-import { hashPassword } from '@infrastructure/security/password-hash';
+import { hashPassword } from './password-hash';
 import { localeConfig } from '@infrastructure/i18n/config';
 import { canonicalLocaleSetter } from '@infrastructure/i18n';
 import type { User } from '@types';
@@ -724,7 +724,7 @@ userSchema.index(
 
 /**
  * Pre-save hook: hashes the password with argon2id whenever it changes, so a plaintext value never
- * reaches storage. The cost factors and why are in `src/infrastructure/security/password-hash.ts`.
+ * reaches storage. The cost factors and why are in `src/modules/users/password-hash.ts`.
  */
 userSchema.pre('save', function (this: UserDocument) {
     /**

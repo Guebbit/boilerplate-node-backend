@@ -195,19 +195,7 @@ allowed:
       path: scripts/ops/reapply-erasures.ts
       reason: only a later tier has this file; the earlier tiers have no module that reads it
     - between: [empty, core]
-      path: src/infrastructure/security/password-hash.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [empty, core]
       path: src/infrastructure/security/hash-token.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [empty, core]
-      path: src/infrastructure/config/shared-rules/password-hash.ts
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [empty, core]
-      path: shared/rules/password-hash.yaml
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [empty, core]
-      path: shared/rules/schemas/password-hash.generated.schema.json
       reason: only a later tier has this file; the earlier tiers have no module that reads it
     - between: [core, shop]
       path: jest.config.zammad.js

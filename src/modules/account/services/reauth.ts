@@ -13,7 +13,6 @@
  * @see docs/modules/account-sessions.md#freshness-auth-time-and-amr
  */
 
-import { verifyPassword } from '@infrastructure/security/password-hash';
 import { t } from '@infrastructure/i18n';
 import {
     generateSuccess,
@@ -157,7 +156,9 @@ export const sendReauthCode = (
 /** Whether the typed password matches; an account with none never does. */
 const passwordMatches = (user: UserDocument, password: string): Promise<boolean> =>
     // argon2id: compares a plaintext against the stored hash, salt and cost read from the hash itself.
-    user.password ? verifyPassword(password, user.password) : Promise.resolve(false);
+    user.password
+        ? accountUserService.verifyPassword(password, user.password)
+        : Promise.resolve(false);
 
 /**
  * Check a typed code against the one in flight. A wrong guess is counted and a right one spent by

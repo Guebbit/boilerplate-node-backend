@@ -371,7 +371,7 @@ How the contract layer works for every module: [Contract Testing](../build/contr
 
 ## Libraries
 
-None. Passwords are hashed with argon2id from `node:crypto` (`infrastructure/security/password-hash.ts`),
+None. Passwords are hashed with argon2id from `node:crypto` (`users/password-hash.ts`, its cost in `users/rules.yaml`),
 which `account` verifies against as well: no package to choose, keep patched or list on the
 [Package Dependencies](../reference/package-dependencies.md) page.
 

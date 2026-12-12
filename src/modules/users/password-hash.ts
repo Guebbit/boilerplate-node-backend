@@ -5,7 +5,7 @@
  * file is the small part that is still ours: a salt, the PHC string a hash is stored as, and a
  * constant-time comparison.
  *
- * Cost: `shared/rules/password-hash.yaml`, one of OWASP's argon2id profiles, picked so a login
+ * Cost: `rules.yaml`, one of OWASP's argon2id profiles, picked so a login
  * stays fast on ordinary hardware. A stored hash carries its own
  * parameters, so verifying never depends on what these constants are now.
  * https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#argon2id
@@ -13,18 +13,13 @@
 
 import { argon2, argon2Sync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { loadSharedRules } from '../config/shared-rules/load';
-import { passwordHashSchema } from '../config/shared-rules/password-hash';
+import { passwordHashCost } from './rules.generated';
 
 /**
- * The argon2id cost (m, t, p) from `shared/rules/password-hash.yaml`, which the PHP twin reads
+ * The argon2id cost (m, t, p) from `rules.yaml`, which the PHP twin reads
  * too. Parallelism stays at one lane: it buys a defender nothing on a busy server.
  */
-const {
-    memoryKib: MEMORY_KIB,
-    passes: PASSES,
-    parallelism: PARALLELISM
-} = loadSharedRules('password-hash', passwordHashSchema);
+const { memoryKib: MEMORY_KIB, passes: PASSES, parallelism: PARALLELISM } = passwordHashCost;
 
 /** Bytes of salt: 128 bits, per RFC 9106 §3.1's recommendation. */
 const SALT_BYTES = 16;

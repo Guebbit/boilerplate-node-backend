@@ -15,6 +15,7 @@
  */
 
 import { presentAccount } from '../presenter';
+import { hashPasswordSync, verifyPassword } from '../password-hash';
 import { userAuditChanges } from '../services/audit-changes';
 import { getById, findByEmail } from '../services/read';
 import { enqueueIfPending } from '../services/image';
@@ -145,6 +146,8 @@ export const accountUserService = {
     minimiseInactiveBefore,
     findWarnedStillInactive,
     findReaperSoftDeletedPastGrace,
+    hashPasswordSync,
+    verifyPassword,
     /** Not published on the barrel; the friend reaches the presenter through here. */
     toAccount: presentAccount
 };

@@ -5,7 +5,7 @@
  * serialization, and the `pre('save')`
  * hook hashes only when `password` is modified so a profile update can't re-hash an existing hash.
  */
-import { hashPassword, verifyPassword } from '@infrastructure/security/password-hash';
+import { hashPassword, verifyPassword } from '../../password-hash';
 import { userSchema, applyUserTransform } from '@modules/users/model';
 import { asStub } from '@tests/stub';
 import { PLAIN_PASSWORD } from '@modules/users/factories';

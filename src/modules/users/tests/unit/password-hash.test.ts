@@ -4,11 +4,7 @@
  * limit (the bcrypt behaviour this replaced), a salt per hash, and a stored value that is not an
  * argon2id string refused rather than thrown on.
  */
-import {
-    hashPassword,
-    hashPasswordSync,
-    verifyPassword
-} from '@infrastructure/security/password-hash';
+import { hashPassword, hashPasswordSync, verifyPassword } from '../../password-hash';
 
 describe('hashPassword', () => {
     it('stores a PHC string naming argon2id and its own cost', async () => {
