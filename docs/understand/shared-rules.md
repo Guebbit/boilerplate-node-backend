@@ -53,15 +53,16 @@ Two things deliberately do **not** go to YAML:
 
 ## 3 · Layout
 
-| What            | Where                                                                               |
-| --------------- | ----------------------------------------------------------------------------------- |
-| Rule data       | `shared/rules/<name>.yaml`                                                          |
-| Its schema      | Zod, in `src/infrastructure/config/shared-rules/<name>.ts`, listed in `registry.ts` |
-| Its JSON Schema | `shared/rules/schemas/<name>.generated.schema.json`, generated, committed           |
-| Its TS (opt-in) | `<out>.generated.ts`, an `as const` file built from the YAML, gitignored            |
-| Cases           | `shared/cases/<name>.cases.yaml`                                                    |
-| Cases test      | `tests/cross-cutting/<name>-conformance.test.ts`, through `tests/support/cases.ts`  |
-| Moved verbatim  | `shared/rules/breached-passwords.txt`, `shared/locales/*.json`                      |
+| What              | Where                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| Rule data         | `shared/rules/<name>.yaml`                                                                                |
+| Its schema        | Zod, in `src/infrastructure/config/shared-rules/<name>.ts`, listed in `registry.ts`                       |
+| Its JSON Schema   | `shared/rules/schemas/<name>.generated.schema.json`, generated, committed                                 |
+| Its TS (opt-in)   | `<out>.generated.ts`, an `as const` file built from the YAML, gitignored                                  |
+| Cases             | `shared/cases/<name>.cases.yaml`                                                                          |
+| Cases test        | `tests/cross-cutting/<name>-conformance.test.ts`, through `tests/support/cases.ts`                        |
+| Module-owned rule | `src/modules/<module>/rules.yaml` + `rules.schema.ts`, or a data file under `src/modules/<module>/rules/` |
+| Moved verbatim    | `shared/locales/*.json`                                                                                   |
 
 `shared/**` is byte-identical in both repos. The twin picks the files up from there; nothing here
 writes to the twin.

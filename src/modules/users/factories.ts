@@ -19,7 +19,7 @@ import type { TwoFactorMethodRecord, UserDocument } from './model';
  * The password every unpinned fixture gets. Exported so a test that logs in types the same
  * string the builder wrote, rather than a hard-coded copy that drifts. Satisfies the real signup
  * policy (`CreateUserBody.shape.password`) so fixtures can exercise real signup flows — and, since
- * the breached-password check, is deliberately NOT a string in `shared/rules/breached-passwords.txt`
+ * the breached-password check, is deliberately NOT a string in `src/modules/account/rules/breached-passwords.txt`
  * (`Password1!` is a listed entry, and so unfit for this purpose).
  */
 export const PLAIN_PASSWORD = 'Fx7$qLwZ9m!';

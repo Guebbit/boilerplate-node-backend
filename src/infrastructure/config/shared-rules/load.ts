@@ -20,9 +20,6 @@ import { z } from 'zod';
  */
 const SHARED_DIRECTORY = path.join(__dirname, '..', '..', '..', '..', 'shared');
 
-/** The repo-root `shared/rules/` directory: the rules both backends read. */
-export const SHARED_RULES_DIRECTORY = path.join(SHARED_DIRECTORY, 'rules');
-
 /** The folders under `shared/` that hold schema-checked YAML. */
 export type SharedRulesFolder = 'rules' | 'scenarios';
 
