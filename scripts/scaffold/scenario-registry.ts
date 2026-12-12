@@ -3,6 +3,7 @@
  * The scenario registries, generated from the file tree instead of listed by hand.
  *
  * Owns:    `scenarios/module-fixtures.generated.ts`, `scenarios/scenarios.generated.ts`,
+ *          `scenarios/persona-ids.generated.ts`,
  *          `scenarios/support/doubles/modules.generated.ts`, `scenarios/support/doubles/development.generated.ts`
  *          and `scenarios/support/doubles/levers.generated.ts`.
  * Reads:   the file names and one `export const` line per file — never its body.
@@ -15,6 +16,7 @@
  * | -------------------------------------------- | ------------------------- | ----------------------- |
  * | `scenarios/<module>.ts`                      | `moduleFixture`              | `moduleFixtureTable`    |
  * | `scenarios/<name>.scenario.ts`               | `scenario`                | `scenarioFixtures`      |
+ * | `scenarios/<module>.ts`                      | `personaIds`              | `modulePersonaIds`      |
  * | `scenarios/support/doubles/<module>/register.ts` | `registerDouble`      | `registerModuleDoubles` |
  * | `scenarios/support/doubles/<module>/development.ts` | `registerDevelopmentDouble` | `registerModuleDevelopmentDoubles` |
  * | `scenarios/support/doubles/<module>/levers.ts`   | `installLever`        | `installModuleLevers`   |
@@ -39,6 +41,9 @@ export const FIXTURE_REGISTRY = 'scenarios/module-fixtures.generated.ts';
 
 /** The registry of named scenarios, relative to the repo root. Apart from the fixtures: a scenario reads them. */
 export const SCENARIO_REGISTRY = 'scenarios/scenarios.generated.ts';
+
+/** The registry of the account ids each module declares, relative to the repo root. */
+export const PERSONA_IDS_REGISTRY = 'scenarios/persona-ids.generated.ts';
 
 /** The registry of per-module test doubles, relative to the repo root. */
 export const DOUBLES_REGISTRY = 'scenarios/support/doubles/modules.generated.ts';
@@ -171,6 +176,25 @@ const renderScenarioRegistry = (repoRoot: string): string => {
 };
 
 /**
+ * The persona id registry: every module's `personaIds`, spread into one object.
+ * @param repoRoot - the checkout to read
+ */
+const renderPersonaIdRegistry = (repoRoot: string): string => {
+    const scenarios = path.join(repoRoot, 'scenarios');
+    const modules = namesIn(scenarios, /^(?!.*\.scenario)([\w-]+)\.ts$/).filter((name) =>
+        declares(path.join(scenarios, `${name}.ts`), 'personaIds')
+    );
+    return [
+        HEADER,
+        ...modules.map((name) => `import { personaIds as ${identifier(name)} } from './${name}';`),
+        '',
+        '/** The account ids the modules declare, by persona name. */',
+        `export const modulePersonaIds = { ${modules.map((name) => `...${identifier(name)}`).join(', ')} };`,
+        ''
+    ].join('\n');
+};
+
+/**
  * The doubles registry: one call per module folder that carries a `register.ts`.
  * @param repoRoot - the checkout to read
  */
@@ -273,6 +297,7 @@ const renderLeversRegistry = (repoRoot: string): string => {
 export const SCENARIO_REGISTRY_FILES = [
     FIXTURE_REGISTRY,
     SCENARIO_REGISTRY,
+    PERSONA_IDS_REGISTRY,
     DOUBLES_REGISTRY,
     DEVELOPMENT_DOUBLES_REGISTRY,
     LEVERS_REGISTRY
@@ -282,6 +307,7 @@ export const SCENARIO_REGISTRY_FILES = [
 const RENDERERS: Record<(typeof SCENARIO_REGISTRY_FILES)[number], (repoRoot: string) => string> = {
     [FIXTURE_REGISTRY]: renderFixtureRegistry,
     [SCENARIO_REGISTRY]: renderScenarioRegistry,
+    [PERSONA_IDS_REGISTRY]: renderPersonaIdRegistry,
     [DOUBLES_REGISTRY]: renderDoublesRegistry,
     [DEVELOPMENT_DOUBLES_REGISTRY]: renderDevelopmentDoublesRegistry,
     [LEVERS_REGISTRY]: renderLeversRegistry
