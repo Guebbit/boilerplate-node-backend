@@ -53,9 +53,6 @@ const notDeletedCode = (operation: Operation): string => {
     return codes[0];
 };
 
-/** The plain caller's live-read status of every restore's record, so the read check cannot drop out silently. */
-const plainStatuses: number[] = [];
-
 describe('a soft delete is hidden, repeatable, restorable and ends at the hard delete', () => {
     it('finds at least one restore operation in the spec', () => {
         expect(RESTORES.length).toBeGreaterThan(0);
@@ -97,7 +94,8 @@ describe('a soft delete is hidden, repeatable, restorable and ends at the hard d
 
             // 1. A plain caller reads the live row; a record they cannot read at all is skipped.
             const plainStatus = await plainReadStatus();
-            plainStatuses.push(plainStatus);
+            // A restorable record may be staff-only (403); a public one must read 200.
+            expect(read.requiresAuth ? [200, 403] : [200]).toContain(plainStatus);
             const readable = plainStatus === 200;
 
             // 2. The soft delete: hidden by default, shown under `include` and `only`.
@@ -129,14 +127,4 @@ describe('a soft delete is hidden, repeatable, restorable and ends at the hard d
             expect(await restoreIt().then((response) => response.status)).toBe(404);
         }
     );
-
-    it('ran the plain-read check on every record, and a customer read one where the spec says so', () => {
-        // A restorable record may be staff-only (403): core has no customer-readable one.
-        expect(plainStatuses.length).toBe(RESTORES.length);
-        expect(plainStatuses.every((status) => status === 200 || status === 403)).toBe(true);
-        const somePublic = RESTORES.some(
-            (restore) => !operationOn('get', restore.path.replace(/\/restore$/, '')).requiresAuth
-        );
-        expect(!somePublic || plainStatuses.includes(200)).toBe(true);
-    });
 });
