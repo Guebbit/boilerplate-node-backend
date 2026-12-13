@@ -36,17 +36,16 @@ flowchart LR
 | `probes.ts`                       | the client collections, loaded by directory scan                              |
 | `module.ts#routes`                | the router-guard tests, through `enabledModules`                              |
 
-Three order lists remain, and they are a PREFERENCE, not a registry:
+Two order lists remain, and they are a PREFERENCE, not a registry:
 
 | List                 | File                                        | What it decides                                                       |
 | -------------------- | ------------------------------------------- | --------------------------------------------------------------------- |
-| `MODULE_ORDER`       | `scripts/contracts/openapi-bundle.ts`       | order only — where its paths sit in the OpenAPI bundle                |
 | `MODULE_ASYNC_ORDER` | `scripts/contracts/asyncapi-bundles.ts`     | order only — where its channels sit in the AsyncAPI bundle            |
 | `PREFERRED_ORDER`    | `scripts/contracts/authorization-bundle.ts` | order only — where its rules and sets sit in the authorization bundle |
 
 MEMBERSHIP is discovered from disk: a module folder either ships an `openapi.yaml` /
-`asyncapi.yaml` / `authorization.yaml` / `authorization-roles.yaml` / `personas.yaml` / `frontend-links.yaml` / `cookies.yaml` or it doesn't. The last four merge in
-alphabetical order, with no list to keep. `scripts/contracts/section-order.ts` orders the other three: it puts
+`asyncapi.yaml` / `authorization.yaml` / `authorization-roles.yaml` / `personas.yaml` / `frontend-links.yaml` / `cookies.yaml` or it doesn't. `openapi.yaml` and the last four merge in
+alphabetical order, with no list to keep. `scripts/contracts/section-order.ts` orders the other two: it puts
 the discovered ones in the listed order, drops a listed module whose folder is gone, and appends
 one the list has never heard of in alphabetical order. The root OpenAPI document is treated the
 same way: `shared/contracts/openapi.root.yaml` keeps only the paths no module owns, and

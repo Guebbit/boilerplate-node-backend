@@ -90,7 +90,7 @@ $ENGINE run -d --name "$GARAGE" --label crew=boilerplate -p 127.0.0.1:3900:3900 
 wait_for 60 $ENGINE exec "$GARAGE" /garage status || die "garage did not answer"
 
 # What the backend, the workers and the frontend's reset all read: the same bucket from every process.
-export NODE_ENV=development NODE_HOST=127.0.0.1 NODE_PORT=3001 NODE_CLUSTER_WORKERS=1
+export NODE_ENV=development NODE_HOST=127.0.0.1 NODE_PORT=3001
 export NODE_MEDIA_DRIVER=s3 NODE_MEDIA_S3_ENDPOINT=http://127.0.0.1:3900 NODE_MEDIA_S3_BUCKET=media NODE_MEDIA_S3_REGION=garage
 export NODE_MEDIA_S3_ACCESS_KEY_ID="$KEY_ID" NODE_MEDIA_S3_SECRET_ACCESS_KEY="$KEY_SECRET"
 export NODE_FRONTEND_URL="http://localhost:$E2E_APP_PORT" NODE_CORS_ORIGIN="http://localhost:$E2E_APP_PORT"

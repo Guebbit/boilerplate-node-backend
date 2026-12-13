@@ -21,7 +21,7 @@ const WEBHOOKS_SECTION = 'webhooks';
 /**
  * Every module's webhook-event fragment, discovered from disk.
  *
- * @returns absolute paths, the shop modules first then alphabetically
+ * @returns absolute paths, alphabetically
  */
 export const webhookEventFragments = (): string[] => sectionFragments(WEBHOOKS_SECTION);
 

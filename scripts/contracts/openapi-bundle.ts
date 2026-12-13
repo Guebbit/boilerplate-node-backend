@@ -23,7 +23,6 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { stringify as stringifyYaml } from 'yaml';
 import path from 'node:path';
 import { type CompiledBundle } from './bundle-kinds';
-import { orderSections } from './section-order';
 import { assembleRoot, readModuleFragments } from './root-assembly';
 import { withCookieAuth } from './cookie-auth';
 import { withPermissionErrorCodes } from './permission-security';
@@ -56,35 +55,14 @@ import {
     type Step
 } from './openapi-document';
 
-/**
- * The narrative order the contract has always had — what a caller meets first, then the modules
- * built on the account — and the order the client collections group their requests in.
- *
- * A PREFERENCE, not a registry: {@link MODULE_SECTIONS} discovers membership from disk, so a
- * module that is deleted drops out and a new one is appended alphabetically (`scripts/contracts/section-order.ts`).
- */
-const MODULE_ORDER: readonly string[] = [
-    'locales',
-    'observability',
-    'audit-logs',
-    'antibot',
-    'account',
-    'users',
-    'webhooks',
-    'api-keys'
-];
-
 /** A module folder's name. */
 type ModuleSection = string;
 
 /**
  * The modules contributing a standalone document, in the order the contract is assembled in: every
- * module folder that ships its own `openapi.yaml`, discovered from disk.
+ * module folder that ships its own `openapi.yaml`, discovered from disk, alphabetically.
  */
-export const MODULE_SECTIONS: readonly ModuleSection[] = orderSections(
-    MODULE_ORDER,
-    modulesWith(MODULES_ROOT, 'openapi.yaml')
-);
+export const MODULE_SECTIONS: readonly ModuleSection[] = modulesWith(MODULES_ROOT, 'openapi.yaml');
 
 /**
  * Every section a path can be filed under: the modules, plus the shell.
@@ -528,7 +506,7 @@ const stageAssembledTree = (): string => {
         withExtensionSchemas(
             assembleRoot(
                 readFileSync(ROOT_SPEC, 'utf8'),
-                readModuleFragments(path.join(REPO_ROOT, 'src', 'modules'), MODULE_ORDER)
+                readModuleFragments(path.join(REPO_ROOT, 'src', 'modules'))
             ),
             extensions
         )

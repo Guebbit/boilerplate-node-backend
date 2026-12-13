@@ -138,8 +138,9 @@ Deleting a module leaves residue in the shared files. Take it out yourself, then
   `alerts.yaml` and `alerts.test.yaml` go with its folder; <!-- doc-paths:ignore --> clear what the root files
   still read (`docker/observability/prometheus.alert-rules*.root.yaml`), and `npm run regenerate`
   rebuilds the two alert files from them. A metric is the module's when only its folder registers it.
-- **The shared validation labels only its fields used go** (`validation.attributes` in
-  `shared/locales/*.json`): a field its contract names that no surviving request carries.
+- **Its own validation labels go with its folder** (`validation.attributes` in its `locales/`). A shared
+  label stays even when only one module still takes it: an unused label is harmless, and the shared file is
+  the same on every tier.
 - **The scenario files go with it**: `scenarios/<name>.ts` (its fixtures),
   `scenarios/values/<name>.ts` (its example values for the generated client collections) and
   `scenarios/support/doubles/<name>/`. Nothing is edited to unlist them — the registries that
