@@ -170,12 +170,12 @@ resolution, and `npm run sync:frontend` applies it without asking. Editing the c
 this list is worst at describing and best at catching: the next regeneration reverts it, and the
 diff looks like the backend broke something.
 
-| Produced here                              | Lands over there as                                                                                                                                                                                                |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `openapi.yaml`                             | `openapi.yaml`                                                                                                                                                                                                     |
-| `shared/authorization-keys.generated.yaml` | `<frontend>/contracts/authorization-keys.generated.yaml` — read there only for `actions:`, see [Permission Vocabulary](../reference/permission-vocabulary.md)                                                      |
-| `shared/rules/frontend-links.yaml`         | `<frontend>/contracts/frontend-links.yaml` — the paths mail and sitemap links point at; the frontend's router spec walks every one, so a renamed route fails there instead of as a 404 in an inbox                 |
-| `shared/rules/cookies.yaml`                | `<frontend>/contracts/cookies.yaml` — every cookie the backend sets; the frontend's browser-storage inventory is built from it and its own file, and each module's own rows; a row names its group, not a position |
+| Produced here                                | Lands over there as                                                                                                                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `openapi.yaml`                               | `openapi.yaml`                                                                                                                                                                                                     |
+| `shared/authorization-keys.generated.yaml`   | `<frontend>/contracts/authorization-keys.generated.yaml` — read there only for `actions:`, see [Permission Vocabulary](../reference/permission-vocabulary.md)                                                      |
+| `shared/rules/frontend-links.generated.yaml` | `<frontend>/contracts/frontend-links.yaml` — the paths mail and sitemap links point at; the frontend's router spec walks every one, so a renamed route fails there instead of as a 404 in an inbox                 |
+| `shared/rules/cookies.generated.yaml`        | `<frontend>/contracts/cookies.yaml` — every cookie the backend sets; the frontend's browser-storage inventory is built from it and its own file, and each module's own rows; a row names its group, not a position |
 
 There is no analytics event catalogue on the list: pageviews are automatic and everything with a
 request behind it is reported from the handler here that decided it. See

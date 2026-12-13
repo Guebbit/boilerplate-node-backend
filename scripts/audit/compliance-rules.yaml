@@ -30,7 +30,7 @@ rules:
       evidence:
           backend:
               - src/app/config-routes.ts (`operator`, `termsVersion` on `GET /config`)
-              - each module's `frontend-links.yaml` `staticPages` (assembled into `shared/rules/frontend-links.yaml`), and the sitemap where the `sitemap` module is
+              - each module's `frontend-links.yaml` `staticPages` (assembled into `shared/rules/frontend-links.generated.yaml`), and the sitemap where the `sitemap` module is
               - .env-example `NODE_LEGAL_*`
           frontend:
               - routes `terms` (src/modules/account/routes.ts), `privacy` (cookie section `#cookies`, `BrowserStorageTable`) and `legal` (src/modules/site/routes.ts) # on a tier that has the account module
@@ -109,7 +109,7 @@ rules:
           profiles); re-check when one is added.
       evidence:
           backend:
-              - src/modules/notes/** (public published page; authoring is staff-only today, re-check if a customer audience gains `create:Note` in `shared/rules/authorization-roles.yaml`)
+              - src/modules/notes/** (public published page; authoring is staff-only today, re-check if a customer audience gains `create:Note` in `shared/rules/authorization-roles.generated.yaml`)
               - any content-moderation or takedown route
           frontend:
               - a /dmca or /copyright page

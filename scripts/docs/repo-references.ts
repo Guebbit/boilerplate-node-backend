@@ -65,6 +65,14 @@ export const ALLOWED: { prefix: string; reason: string }[] = [
         reason: 'the private queue file a module may add; the pages describe the convention, and a tier whose modules have none does not carry one'
     },
     {
+        prefix: 'cookies.yaml',
+        reason: 'the cookie rows a module may ship; a tier where no module sets a cookie does not carry one, and the assembled file is cookies.generated.yaml'
+    },
+    {
+        prefix: 'personas.yaml',
+        reason: 'the demo accounts a module may bring; a tier whose modules bring none does not carry one, and the assembled file is personas.generated.yaml'
+    },
+    {
         prefix: 'stryker-incremental.json',
         reason: "Stryker's own incremental cache under tmp/reports/, cited by its bare name"
     },

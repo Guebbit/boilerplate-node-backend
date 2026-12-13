@@ -11,7 +11,7 @@ import { defineConfig } from '@infrastructure/config/define';
 import { text } from '@infrastructure/config/fields';
 import { personas } from './personas-schema';
 
-/** The committed password of every account, from `shared/scenarios/personas.yaml`. */
+/** The committed password of every account, from `shared/scenarios/personas.generated.yaml`. */
 const { accounts } = personas;
 
 /**

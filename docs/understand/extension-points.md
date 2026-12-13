@@ -14,7 +14,7 @@ finds the door instead of copying logic around it.
 | `rawBodyPaths`     | `AppModule` (`src/kernel/registry.ts`)           | The paths under its mount whose body arrives as raw bytes | `src/app/security.ts`, which composes the raw-body allowlist               | `tests/cross-cutting/raw-body-paths.test.ts`            |
 | `settle`           | `AppModule`                                      | A wait for work it started, run at shutdown               | `src/app/process-boot.ts`                                                  | `tests/unit/app/process-boot.test.ts`                   |
 | The fakes registry | `scenarios/support/doubles/<module>/register.ts` | `registerDouble`: the fake of an outside service          | `scenarios/support/development-doubles.ts`, through `modules.generated.ts` | `tests/unit/scripts/scaffold/scenario-registry.test.ts` |
-| `staffPages`       | `shared/rules/frontend-links.yaml`               | The screens a staff notice mail points at                 | The paired frontend, which opens the screen                                | none yet                                                |
+| `staffPages`       | `shared/rules/frontend-links.generated.yaml`     | The screens a staff notice mail points at                 | The paired frontend, which opens the screen                                | none yet                                                |
 
 No core module uses a row's point today, on purpose: the template stays small, and the point is
 documented here instead of being exercised by a module that has no need of it.

@@ -1,6 +1,6 @@
 /**
  * @module
- * The schema of `shared/rules/cookies.yaml`: every cookie (or, in the frontend's own file, browser
+ * The schema of `shared/rules/cookies.generated.yaml`: every cookie (or, in the frontend's own file, browser
  * storage item) an app sets, one format for both files.
  *
  * Relative imports only: see `src/infrastructure/config/shared-rules/load.ts`.
@@ -32,7 +32,7 @@ const cookieRowSchema = z.strictObject({
 const rowId = z.string().regex(/^[a-z][A-Za-z0-9]*$/);
 
 /**
- * Shape of a module's own `cookies.yaml`: its rows, joined into `shared/rules/cookies.yaml` by
+ * Shape of a module's own `cookies.yaml`: its rows, joined into `shared/rules/cookies.generated.yaml` by
  * `npm run regenerate`. The whole-inventory rules (not empty, no repeated name) are checked on the
  * joined file by {@link cookiesSchema}, since a name can clash across two fragments.
  */
@@ -41,7 +41,7 @@ export const cookiesFragmentSchema = z.strictObject({
     cookies: z.record(rowId, cookieRowSchema)
 });
 
-/** Shape of `shared/rules/cookies.yaml`. */
+/** Shape of `shared/rules/cookies.generated.yaml`. */
 export const cookiesSchema = z.strictObject({
     /** Rows by id. */
     cookies: z

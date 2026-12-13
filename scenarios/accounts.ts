@@ -1,7 +1,7 @@
 /**
  * @module
  * The two seed accounts a generated API client collection signs in with: their ids and logins.
- * Login names and states are `shared/scenarios/personas.yaml`; the passwords stay PLAINTEXT, as
+ * Login names and states are `shared/scenarios/personas.generated.yaml`; the passwords stay PLAINTEXT, as
  * the collection must send them.
  */
 

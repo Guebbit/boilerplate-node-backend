@@ -49,7 +49,7 @@ Read ONLY, for everything in scope:
 - Docs: `docs/modules/<module>*.md`, `docs/understand/**/*.md` (including `defences/`),
   `docs/{build,understand,operate,reference}/*.md`.
 - Shared: `shared/rules/*.yaml`, `shared/cases/*.cases.yaml`,
-  `shared/rules/authorization-roles.yaml`, `shared/cases/authorization.cases.yaml`, `shared/contracts/authorization-keys.kernel.yaml`.
+  `shared/rules/authorization-roles.generated.yaml`, `shared/cases/authorization.cases.yaml`, `shared/contracts/authorization-keys.kernel.yaml`.
   Layout: `docs/understand/shared-rules.md` §3.
 
 Do NOT open the implementation (except the YAML files listed above) and do NOT open the test

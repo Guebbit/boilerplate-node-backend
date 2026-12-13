@@ -1,5 +1,5 @@
 /**
- * The text of `shared/rules/authorization-roles.yaml`, assembled from the root file plus one
+ * The text of `shared/rules/authorization-roles.generated.yaml`, assembled from the root file plus one
  * `authorization-roles.yaml` per module. Pure, so a test can run it over a scratch tree; the
  * script that writes the file is `./authorization-roles-bundle`.
  *

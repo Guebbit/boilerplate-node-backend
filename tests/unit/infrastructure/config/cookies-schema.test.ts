@@ -1,5 +1,5 @@
 /**
- * The schema of `shared/rules/cookies.yaml`: what it refuses, and that the committed file
+ * The schema of `shared/rules/cookies.generated.yaml`: what it refuses, and that the committed file
  * satisfies it. The names and lifetimes are pinned where the cookies are set.
  */
 
@@ -29,10 +29,10 @@ const row = {
  */
 const documentOf = (cookies: Record<string, unknown>): unknown => ({ cookies });
 
-describe('shared/rules/cookies.yaml', () => {
+describe('shared/rules/cookies.generated.yaml', () => {
     it('satisfies its schema', () => {
         const committed = parse(
-            readFileSync(path.join(REPO_ROOT, 'shared/rules/cookies.yaml'), 'utf8')
+            readFileSync(path.join(REPO_ROOT, 'shared/rules/cookies.generated.yaml'), 'utf8')
         ) as unknown;
 
         expect(cookiesSchema.safeParse(committed).success).toBe(true);

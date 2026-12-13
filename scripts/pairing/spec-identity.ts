@@ -81,13 +81,16 @@ export const SHARED_FILES: readonly SharedFile[] = [
      * The frontend paths the backend links to in mail and sitemaps. The frontend's tests walk its
      * router against this file, so a renamed route fails there instead of in a reader's inbox.
      */
-    { backend: 'shared/rules/frontend-links.yaml', frontend: 'contracts/frontend-links.yaml' },
+    {
+        backend: 'shared/rules/frontend-links.generated.yaml',
+        frontend: 'contracts/frontend-links.yaml'
+    },
     /**
      * Every cookie the backend sets. The frontend builds its browser-storage inventory (the privacy
      * page's table, the names its code reads) from this file plus its own, and fails its build when
      * a row here has no place in its display order.
      */
-    { backend: 'shared/rules/cookies.yaml', frontend: 'contracts/cookies.yaml' },
+    { backend: 'shared/rules/cookies.generated.yaml', frontend: 'contracts/cookies.yaml' },
     /**
      * The demo webhook sink's TLS pair. The backend trusts the CA (the development doubles), the
      * frontend's Cypress sink serves the leaf and its key: a fork between them fails every demo

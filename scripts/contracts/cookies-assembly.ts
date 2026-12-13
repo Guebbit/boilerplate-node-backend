@@ -1,5 +1,5 @@
 /**
- * The text of `shared/rules/cookies.yaml`, assembled from the root file plus one `cookies.yaml` per
+ * The text of `shared/rules/cookies.generated.yaml`, assembled from the root file plus one `cookies.yaml` per
  * module. Pure, so a test can run it over a scratch tree; the script that writes the file is
  * `./cookies-bundle`.
  *

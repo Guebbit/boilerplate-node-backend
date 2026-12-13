@@ -3,7 +3,7 @@
 # every spelling: `new_password` / `newPassword` / `new-password`.
 
 # Credentials. Replaced with a marker, never hashed-and-kept.
-# The cookie names are not listed here: the `secret: true` rows of cookies.yaml are added to this
+# The cookie names are not listed here: the `secret: true` rows of cookies.generated.yaml are added to this
 # list (redaction = this file UNION those rows; the twin does the same).
 sensitiveFields:
     - password

@@ -88,7 +88,7 @@ it (`implies:` in `shared/authorization-keys.generated.yaml`): one query serves 
 staff member's every row. A subject with no own-rows rule keeps plain `read` as its staff door.
 
 **There is no wildcard of any kind.** No `manage`, no `all`. `admin` lists every declared tenant
-set **by name**, spelled out in `shared/rules/authorization-roles.yaml` like
+set **by name**, spelled out in `shared/rules/authorization-roles.generated.yaml` like
 every other role, so a set a new module needs is one line in the module's own `authorization-roles.yaml`. The conformance suite
 refuses a declared rule the list omits. See the file's own header note for why.
 
@@ -110,7 +110,7 @@ unrepresentable rather than discouraged.
 Three supporting rules: ids are stored in credentials, so an action and a subject are **stable**
 (renaming one is a migration); a **module declares its own rules and sets**, so deleting a module
 deletes them; and **roles are data, permissions are code** — a role's sets live in
-`shared/rules/authorization-roles.yaml` alone (assembled from the root file and each module's own, see [below](#a-module-adds-to-the-roles)), the one definition every deployment and the PHP twin share,
+`shared/rules/authorization-roles.generated.yaml` alone (assembled from the root file and each module's own, see [below](#a-module-adds-to-the-roles)), the one definition every deployment and the PHP twin share,
 and a deployment may never invent a rule, because a rule nothing checks grants nothing while looking
 like it grants something. A role's ASSIGNMENT — who holds it, where — is the one thing the database
 stores; see [Where it lives](./authorization.md#where-it-lives).
@@ -119,7 +119,7 @@ stores; see [Where it lives](./authorization.md#where-it-lives).
 
 The roles file is generated. `shared/rules/authorization-roles.root.yaml` holds the roles that every
 installation has and the sets no module owns; a module's own `authorization-roles.yaml` adds to it,
-and `npm run regenerate` writes the result to `shared/rules/authorization-roles.yaml`: flat lists,
+and `npm run regenerate` writes the result to `shared/rules/authorization-roles.generated.yaml`: flat lists,
 no inheritance, the same bytes in the PHP twin. A module's file may hold:
 
 | Key         | What it says                                                                                           |

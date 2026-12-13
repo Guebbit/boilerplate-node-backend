@@ -110,16 +110,16 @@ allowed:
       path: shared/authorization-keys.generated.yaml
       reason: assembled or generated from the tier's module fragments
     - between: [empty, core]
-      path: shared/rules/cookies.yaml
+      path: shared/rules/cookies.generated.yaml
       reason: assembled or generated from the tier's module fragments
     - between: [empty, core]
-      path: shared/rules/frontend-links.yaml
+      path: shared/rules/frontend-links.generated.yaml
       reason: assembled or generated from the tier's module fragments
     - between: [core, shop]
-      path: shared/rules/frontend-links.yaml
+      path: shared/rules/frontend-links.generated.yaml
       reason: assembled or generated from the tier's module fragments
     - between: [core, shop]
-      path: shared/scenarios/personas.yaml
+      path: shared/scenarios/personas.generated.yaml
       reason: assembled or generated from the tier's module fragments
     - between: [core, shop]
       path: shared/scenarios/schemas/personas.generated.schema.json
@@ -178,10 +178,10 @@ allowed:
       path: shared/cases/authorization.cases.yaml
       reason: a shared list with one row per module the tier has
     - between: [empty, core]
-      path: shared/rules/authorization-roles.yaml
+      path: shared/rules/authorization-roles.generated.yaml
       reason: a shared list with one row per module the tier has
     - between: [core, shop]
-      path: shared/rules/authorization-roles.yaml
+      path: shared/rules/authorization-roles.generated.yaml
       reason: a shared list with one row per module the tier has
 
     # Files only a later tier has (docs/understand/branches-and-forks.md): the earlier tiers have no module that uses them.

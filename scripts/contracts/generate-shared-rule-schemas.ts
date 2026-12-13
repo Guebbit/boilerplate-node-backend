@@ -188,7 +188,7 @@ const collectSources = (): Promise<GeneratedSource[]> =>
             entry.generate
                 ? [
                       {
-                          source: `shared/rules/${name}.yaml`,
+                          source: `shared/rules/${entry.file ?? `${name}.yaml`}`,
                           schema: entry.schema,
                           spec: entry.generate
                       }

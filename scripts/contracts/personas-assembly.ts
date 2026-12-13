@@ -1,5 +1,5 @@
 /**
- * The text of `shared/scenarios/personas.yaml`, assembled from the root file plus one
+ * The text of `shared/scenarios/personas.generated.yaml`, assembled from the root file plus one
  * `personas.yaml` per module. Pure, so a test can run it over a scratch tree; the script that
  * writes the files is `./personas-bundle`.
  *
@@ -28,7 +28,7 @@ export interface PersonaSources {
 
 /** The merged file, and which of its accounts a module brought. */
 export interface AssembledPersonas {
-    /** The text of `shared/scenarios/personas.yaml`. */
+    /** The text of `shared/scenarios/personas.generated.yaml`. */
     text: string;
     /** Every account, in file order: the order the demo seeds them in. */
     names: string[];

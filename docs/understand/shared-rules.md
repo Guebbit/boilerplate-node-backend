@@ -9,7 +9,7 @@ A rule that is really **data** (a list, a table, a few numbers) is written once,
 backends read. Logic that must stay code gets a **cases file** instead: input to expected output,
 run by both backends' tests. This page is what goes where, and how to add one.
 
-The first instance is older than this page: `shared/authorization-keys.generated.yaml`, `shared/rules/authorization-roles.yaml` (generated from a root file and each module's own) and `shared/cases/authorization.cases.yaml`.
+The first instance is older than this page: `shared/authorization-keys.generated.yaml`, `shared/rules/authorization-roles.generated.yaml` (generated from a root file and each module's own) and `shared/cases/authorization.cases.yaml`.
 CASL reads them here, Laravel reads them in the twin. Shared rules extend that pattern.
 
 ## 1 · What goes where
@@ -68,11 +68,11 @@ writes to the twin.
 
 `*.generated.*` is written by `npm run regenerate`; edit its sources, never the file.
 
-A table several modules contribute to is assembled, not hand-merged: `shared/rules/cookies.yaml` is
+A table several modules contribute to is assembled, not hand-merged: `shared/rules/cookies.generated.yaml` is
 written from `shared/rules/cookies.root.yaml` (the session cookie, which the kernel reads, and the `isAuth` hint the frontend shell reads) and the
 `cookies.yaml` each module ships for the cookies it sets. Each fragment is checked by
 `cookiesFragmentSchema`, the joined file by `cookiesSchema`, and a module taken out of the tree takes
-its rows with it. The frontend and the twin read the joined file only; the file's shape and path do
+its rows with it. The frontend and the twin read the joined file only; the file's shape does
 not change. See `docs/build/contract-fragmentation.md`.
 
 ## 4 · How it loads

@@ -27,9 +27,11 @@ export interface SharedRuleEntry {
     schema: z.ZodType;
     /** Present when the data types a union, so code imports a generated file, not the YAML. */
     generate?: GenerateSpec;
+    /** The data file under `shared/rules/` when it is not `<key>.yaml`; an assembled file is `<key>.generated.yaml`. */
+    file?: string;
 }
 
-/** File name (without `.yaml`) to its entry. */
+/** Rule name to its entry; the schema file is named by the key. */
 export const SHARED_RULES: Readonly<Record<string, SharedRuleEntry>> = {
     'audit-actions': {
         schema: auditActionsSchema,
@@ -48,6 +50,7 @@ export const SHARED_RULES: Readonly<Record<string, SharedRuleEntry>> = {
     },
     cookies: {
         schema: cookiesSchema,
+        file: 'cookies.generated.yaml',
         generate: {
             out: 'src/infrastructure/http/cookies.generated.ts',
             exports: [

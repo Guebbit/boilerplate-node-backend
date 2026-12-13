@@ -126,13 +126,13 @@ Deleting a module leaves residue in the shared files. Take it out yourself, then
   and the comment above each, from `shared/rules/authorization-roles.root.yaml` and from the other
   modules' files (a role of one module may list sets of another), and drop every case in
   `shared/cases/authorization.cases.yaml` about a subject only that module declared.
-  `npm run regenerate` then rebuilds `shared/rules/authorization-roles.yaml`.
+  `npm run regenerate` then rebuilds `shared/rules/authorization-roles.generated.yaml`.
 - **The shared link rows go with the module's folder.** Its `frontend-links.yaml` holds the mail
   links, staff pages and static pages it owns, and `npm run regenerate` rebuilds
-  `shared/rules/frontend-links.yaml` without them. A surviving module that reads one of those rows
+  `shared/rules/frontend-links.generated.yaml` without them. A surviving module that reads one of those rows
   (`ownLinkRows` in its config) fails at boot naming the row, so it is found by starting the app.
 - **The module's cookie rows go with its folder.** Its `cookies.yaml` holds the cookies it sets, and
-  `npm run regenerate` rebuilds `shared/rules/cookies.yaml` (and so the frontend's privacy table, after
+  `npm run regenerate` rebuilds `shared/rules/cookies.generated.yaml` (and so the frontend's privacy table, after
   `sync:frontend`) without them. Code that still reads one of those names stops compiling.
 - **The alert rules on the module's own metrics go**, with their `promtool` cases (a module that ships its own rules; the host rules are not a module's). A module's own
   `alerts.yaml` and `alerts.test.yaml` go with its folder; <!-- doc-paths:ignore --> clear what the root files

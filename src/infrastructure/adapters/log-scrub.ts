@@ -32,7 +32,7 @@ export const redactionRules = loadSharedRules('log-redaction', logRedactionSchem
  * A `Set`, not an array, so the recursive walk is O(1) per key. Compared after
  * {@link normalizeKey}, so one entry catches every spelling of it: `Authorization`,
  * `new_password`/`newPassword`/`new-password`, `x-api-key`/`xApiKey`. It is `log-redaction.yaml`'s
- * list plus every secret cookie name from `cookies.yaml`.
+ * list plus every secret cookie name from `cookies.generated.yaml`.
  *
  * Exported so `tests/unit/infrastructure/adapters/logger.test.ts` can assert every entry
  * individually rather than sampling — a redaction list is a security policy, and the entries
@@ -40,7 +40,7 @@ export const redactionRules = loadSharedRules('log-redaction', logRedactionSchem
  */
 export const SENSITIVE_FIELDS = new Set([
     ...redactionRules.sensitiveFields,
-    // The cookie names marked `secret` in `shared/rules/cookies.yaml`: the twin adds them the same way.
+    // The cookie names marked `secret` in `shared/rules/cookies.generated.yaml`: the twin adds them the same way.
     ...Object.values(cookieData)
         .filter((cookie) => cookie.secret)
         .map((cookie) => cookie.name)

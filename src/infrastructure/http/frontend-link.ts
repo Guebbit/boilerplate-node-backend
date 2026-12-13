@@ -17,10 +17,10 @@ import { frontendLinksSchema } from '../config/shared-rules/frontend-links';
 
 /**
  * Every default link template and the public pages that take no id, from
- * `shared/rules/frontend-links.yaml`. The paired frontend reads the same file, so a path its
+ * `shared/rules/frontend-links.generated.yaml`. The paired frontend reads the same file, so a path its
  * router lacks fails there, not in a reader's inbox.
  */
-export const FRONTEND_LINK_RULES = loadSharedRules('frontend-links', frontendLinksSchema);
+export const FRONTEND_LINK_RULES = loadSharedRules('frontend-links.generated', frontendLinksSchema);
 
 /** One path template, the type of a row in `ownLinkRows`'s `shape`. */
 export { linkTemplate } from '../config/shared-rules/frontend-links';

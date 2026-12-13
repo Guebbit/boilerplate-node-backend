@@ -57,13 +57,13 @@ the table below, swept across both repositories. What the browser adds after con
 No third-party font, script or image is loaded by the app shell; Cloudflare Turnstile loads on a
 form, and only when it is the configured human check. The sweep is a table, not a test: a new
 `localStorage` key or header belongs in it in the same change; a new backend cookie is a row in
-`shared/rules/cookies.yaml` (or the setting module's own `cookies.yaml`). The frontend shows the same
+`shared/rules/cookies.generated.yaml` (or the setting module's own `cookies.yaml`). The frontend shows the same
 inventory to the visitor on its privacy page (`#cookies`), rendered from one list in code, with its
 purpose and lifetime cells translated.
 
 ### Cookies the backend sets
 
-The list is `shared/rules/cookies.yaml`, the file the code reads its cookie names and
+The list is `shared/rules/cookies.generated.yaml`, the file the code reads its cookie names and
 lifetimes from and the log scrubber reads its secret names from: each cookie carries its purpose
 and lifetime there. The file is assembled by `npm run regenerate`: the session cookie, which the kernel
 reads, and `isAuth`, the sign-in hint the frontend shell reads, are in `shared/rules/cookies.root.yaml`;
