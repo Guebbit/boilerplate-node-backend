@@ -359,6 +359,10 @@ components:
                 because a browser `EventSource` cannot set an `Authorization` header. In `cookie`
                 mode it authenticates every route a bearer does, and a state-changing request it
                 authenticates is refused with 403 unless its `Origin` is an allowed frontend origin.
+        metricsBearer:
+            type: http
+            scheme: bearer
+            description: The static scrape credential Prometheus sends to `GET /observability/metrics`. Not a session token and not an `sk_...` key.
 
     parameters:
         # `Accept-Language` is honoured by every operation and is documented in
@@ -511,6 +515,14 @@ components:
             schema:
                 $ref: '#/components/schemas/Id'
             description: Resource identifier
+
+        ProductIdPathParam:
+            name: productId
+            in: path
+            required: true
+            schema:
+                $ref: '#/components/schemas/Id'
+            description: Product identifier
 
     # Response headers a module's operations reuse.
     headers:
@@ -917,6 +929,31 @@ components:
                 `Locale` makes for which language tags a deployment supports.
             pattern: '^[A-Z]{2}$'
             example: IT
+        # One address, field by field: every address schema and its write bodies `$ref` these, so a
+        # limit moves in one place. `minLength: 1`
+        # because `''` is never a synonym for "absent".
+        AddressFullName:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: The name the parcel is addressed to.
+        AddressStreet:
+            type: string
+            minLength: 1
+            maxLength: 200
+        AddressCity:
+            type: string
+            minLength: 1
+            maxLength: 100
+        AddressZip:
+            type: string
+            minLength: 1
+            maxLength: 20
+            description: Postal code, free-form (formats differ per country).
+        AddressPhone:
+            type: string
+            minLength: 1
+            maxLength: 32
         ImageUrl:
             type: string
             format: uri-reference
@@ -1097,6 +1134,17 @@ components:
                 verifiedAt:
                     type: string
                     format: date-time
+                # Set only by `PUT`/`PATCH /account` requesting a new address, cleared once
+                # `POST /account/email-change/confirm` proves it or `DELETE /account/email-change`
+                # cancels it explicitly — resending the CURRENT address is a no-op, not a cancel.
+                # Inlined rather than `$ref`ing `Email`: that schema is shared with WRITABLE
+                # request bodies, and `readOnly` belongs to this field's use here, not to every one
+                # of them. A client shows it as a banner, never writes it — the request body's own
+                # `email` is what starts a change.
+                pendingEmail:
+                    type: string
+                    format: email
+                    readOnly: true
                 imageUrl:
                     $ref: '#/components/schemas/ImageUrl'
                 thumbnailUrl:
