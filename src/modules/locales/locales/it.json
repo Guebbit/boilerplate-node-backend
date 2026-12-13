@@ -15,5 +15,16 @@
         "error-translation-locale-unknown": "La lingua {{locale}} non esiste.",
         "error-translation-field-unknown": "{{field}} non è un campo traducibile di {{entityType}}.",
         "error-translation-fields-empty": "I campi di una traduzione non possono essere vuoti — ometti la lingua per lasciarla invariata, oppure invia null per eliminarla."
+    },
+    "validation": {
+        "attributes": {
+            "direction": "direzione",
+            "entries": "voci",
+            "fields": "campi",
+            "key": "chiave",
+            "nativeName": "nome nativo",
+            "origin": "origine",
+            "value": "valore"
+        }
     }
 }

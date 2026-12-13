@@ -20,5 +20,11 @@
             "body-authenticator-removed": "Your authenticator app was removed, so the API keys you created were revoked:",
             "advice": "Create new keys once you are sure the account is yours."
         }
+    },
+    "validation": {
+        "attributes": {
+            "expiresAt": "Expiry date",
+            "permissions": "Permissions"
+        }
     }
 }

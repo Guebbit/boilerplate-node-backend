@@ -8,5 +8,10 @@
         "role-already-assigned": "Questo utente ha già questo ruolo.",
         "role-not-assigned": "Questo utente non ha alcun ruolo di staff da togliere.",
         "role-not-assignable": "Questo ruolo non esiste o non può essere assegnato a un account."
+    },
+    "validation": {
+        "attributes": {
+            "role": "ruolo"
+        }
     }
 }

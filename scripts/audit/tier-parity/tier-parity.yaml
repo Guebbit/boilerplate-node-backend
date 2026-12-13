@@ -248,6 +248,20 @@ allowed:
       path: scripts/audit/silent-failures/SKILL.md
       reason: decided per tier, each keeps its own CLAUDE.md line and audit table
 
+    # Decided per tier by a card: what one generator or step does differs with the tier's modules.
+    - between: [empty, core]
+      path: scripts/docs/generate-role-matrix.ts
+      reason: the app-wide rules are documented with notes on empty, which has no locales module, and with locales from core up (audit-1209/C44 D)
+    - between: [core, shop]
+      path: scripts/docs/generate-role-matrix.ts
+      reason: the role matrix is written where the tier's staff read it, the developer page on core and the shop guide on the shop (audit-1209/C44 D)
+    - between: [core, shop]
+      path: scripts/regenerate-artifacts.ts
+      reason: the role-matrix step names the page the tier's matrix is written to (audit-1209/C44 D)
+    - between: [empty, core]
+      path: scripts/regenerate-artifacts.ts
+      reason: 'empty has no app alert rules: the alert-rules step starts at core, which adds its app files on top of the host monitoring every tier runs (tiers-final/C117 A, audit-1209/C45 B)'
+
     # Shop-only Redis pub/sub hooks in two shared files.
     - between: [core, shop]
       path: src/infrastructure/runtime/server-lifecycle.ts

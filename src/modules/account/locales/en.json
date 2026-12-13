@@ -213,5 +213,20 @@
             "invalid-verifier": "This sign-in attempt has expired. Please try again.",
             "link-not-found": "That sign-in method is not connected to your account."
         }
+    },
+    "validation": {
+        "attributes": {
+            "analyticsConsent": "Analytics consent",
+            "challenge": "Challenge",
+            "code": "Code",
+            "currentPassword": "Current password",
+            "otp": "Code",
+            "password": "Password",
+            "passwordConfirm": "Password confirmation",
+            "remember": "Remember me",
+            "termsAccepted": "Terms acceptance",
+            "token": "Token",
+            "transport": "Transport"
+        }
     }
 }

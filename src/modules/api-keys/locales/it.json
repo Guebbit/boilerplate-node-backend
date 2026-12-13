@@ -20,5 +20,11 @@
             "body-authenticator-removed": "La tua app di autenticazione è stata rimossa, quindi le chiavi API che hai creato sono state revocate:",
             "advice": "Crea nuove chiavi quando sei sicuro che l'account sia tuo."
         }
+    },
+    "validation": {
+        "attributes": {
+            "expiresAt": "data di scadenza",
+            "permissions": "permessi"
+        }
     }
 }

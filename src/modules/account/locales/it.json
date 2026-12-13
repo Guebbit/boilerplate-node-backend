@@ -213,5 +213,20 @@
             "invalid-verifier": "Questo tentativo di accesso è scaduto. Riprova.",
             "link-not-found": "Quel metodo di accesso non è collegato al tuo account."
         }
+    },
+    "validation": {
+        "attributes": {
+            "analyticsConsent": "consenso analitico",
+            "challenge": "verifica",
+            "code": "codice",
+            "currentPassword": "password attuale",
+            "otp": "codice",
+            "password": "password",
+            "passwordConfirm": "conferma password",
+            "remember": "ricordami",
+            "termsAccepted": "accettazione dei termini",
+            "token": "token",
+            "transport": "trasporto"
+        }
     }
 }

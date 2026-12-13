@@ -10,5 +10,11 @@
         "already-disabled": "This subscription is already disabled.",
         "subscription-disabled": "This subscription is disabled, so the delivery cannot be replayed. Enable it first.",
         "event-read-required": "You may not receive these events, so you cannot do this: {{names}}."
+    },
+    "validation": {
+        "attributes": {
+            "eventTypes": "Event types",
+            "url": "URL"
+        }
     }
 }

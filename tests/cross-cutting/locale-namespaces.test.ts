@@ -52,8 +52,8 @@ const moduleKeys = (): Map<string, string[]> => {
  *
  * - `tasks.task-kind.` and `tasks.task-category.`: the names belong to the staff mail that words
  *   them (`notifications`), the values to whoever adds a kind or a category (`shop-tasks`).
- * - `validation.attributes.`: a field's label is shared when several modules take the field, or a core
- *   module does; otherwise it belongs to the module whose request takes it.
+ * - `validation.attributes.`: a field's label is shared when two or more modules take the field; otherwise
+ *   it belongs to the one module whose request takes it.
  *
  * So the PREFIX is co-owned while each KEY is still claimed by exactly one module (the test above
  * this one).

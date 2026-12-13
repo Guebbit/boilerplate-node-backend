@@ -102,7 +102,7 @@ const checkGrant = (
                 kind: 'unknown_role',
                 message:
                     `[access] "${roleName}" is not a role in this ${scope} scope. ` +
-                    `Declare it in shared/rules/authorization-roles.generated.yaml first, or assign one that exists.`
+                    `Declare it in a module's authorization-roles.yaml or in shared/rules/authorization-roles.root.yaml, then run npm run regenerate first; or assign one that exists.`
             }
         };
     }

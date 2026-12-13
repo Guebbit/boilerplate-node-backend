@@ -171,10 +171,10 @@ already — nothing below applies.
 
 Write `openapi.yaml`; its paths and tags reach the root contract by themselves
 (`scripts/contracts/root-assembly.ts`); a path another module or the root already owns fails the
-build. A line in `MODULE_ORDER` is optional —
-it only chooses where the paths sit; without one the module is appended alphabetically. The same
-goes for `MODULE_ASYNC_ORDER` if you wrote a top-level `asyncapi.yaml` (not `asyncapi.internal.yaml`
-— see below). An `analytics.ts` needs no entry anywhere — the name is swept off disk. A
+build. Its paths sit in the bundle in alphabetical module order. A line in `MODULE_ASYNC_ORDER`
+is optional if you wrote a top-level `asyncapi.yaml` (not `asyncapi.internal.yaml` — see below): it
+only chooses where the channels sit; without one the module is appended alphabetically. An
+`analytics.ts` needs no entry anywhere — the name is swept off disk. A
 `scenarios/<name>.ts`, if the domain has demo data, is found by `npm run regenerate`, which
 writes `scenarios/module-fixtures.generated.ts` — the rows themselves are produced by seeding the
 demo data and writing through the repositories at boot, not assembled from a committed list.

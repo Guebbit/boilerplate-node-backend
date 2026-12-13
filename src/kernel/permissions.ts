@@ -470,7 +470,7 @@ export const permissionsOfRole = (name: string): readonly string[] => {
     if (!role) {
         throw new Error(
             `[permissions] "${name}" is not a declared role. ` +
-                `Add it to shared/rules/authorization-roles.generated.yaml, or correct the caller's role.`
+                `Declare it in a module's authorization-roles.yaml or in shared/rules/authorization-roles.root.yaml, then run npm run regenerate; or correct the caller's role.`
         );
     }
 

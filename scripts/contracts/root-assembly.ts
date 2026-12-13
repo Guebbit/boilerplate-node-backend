@@ -4,7 +4,7 @@
  * edits nothing outside its folder" that the contract needed.
  *
  * `shared/contracts/openapi.root.yaml` keeps only the paths no module owns. Every module path is
- * collected here, in section order (`section-order.ts`): membership is what the module fragments
+ * collected here, alphabetically: membership is what the module fragments
  * declare on disk, so the root never lists them.
  *
  * Pure: takes the root's text and what each fragment declares, returns the text to bundle. The
@@ -22,7 +22,6 @@ import {
     type YAMLMap,
     type YAMLSeq
 } from 'yaml';
-import { orderSections } from './section-order';
 import { modulesWith } from '../modules-on-disk';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
@@ -209,21 +208,15 @@ const tierOfModule = (modulesRoot: string, section: string): string | undefined 
 };
 
 /**
- * What every module under `modulesRoot` that ships an `openapi.yaml` declares, in section order.
+ * What every module under `modulesRoot` that ships an `openapi.yaml` declares, alphabetically.
  *
  * Discovery is the folder listing — the same rule the bundlers use everywhere else — so a module
  * folder is enough to be in the contract.
  *
  * @param modulesRoot - the `src/modules` directory (the real one, or a scratch tree)
- * @param preferredOrder - the narrative order; modules it does not name are appended alphabetically
  */
-export const readModuleFragments = (
-    modulesRoot: string,
-    preferredOrder: readonly string[]
-): ModuleFragment[] => {
-    const present = modulesWith(modulesRoot, 'openapi.yaml');
-
-    return orderSections(preferredOrder, present).map((section) => {
+export const readModuleFragments = (modulesRoot: string): ModuleFragment[] =>
+    modulesWith(modulesRoot, 'openapi.yaml').map((section) => {
         const parsed = readModuleFragment(modulesRoot, section);
         const operations = Object.values(parsed.paths ?? {}).flatMap((item) => Object.values(item));
 
@@ -235,4 +228,3 @@ export const readModuleFragments = (
             tier: tierOfModule(modulesRoot, section)
         };
     });
-};

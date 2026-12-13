@@ -15,5 +15,16 @@
         "error-translation-locale-unknown": "The locale {{locale}} does not exist.",
         "error-translation-field-unknown": "{{field}} is not a translatable field of {{entityType}}.",
         "error-translation-fields-empty": "A translation's fields cannot be empty — omit the locale to leave it alone, or send null to delete it."
+    },
+    "validation": {
+        "attributes": {
+            "direction": "Direction",
+            "entries": "Entries",
+            "fields": "Fields",
+            "key": "Key",
+            "nativeName": "Native name",
+            "origin": "Origin",
+            "value": "Value"
+        }
     }
 }

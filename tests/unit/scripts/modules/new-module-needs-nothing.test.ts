@@ -82,7 +82,7 @@ describe('a module folder alone is enough', () => {
             path.join(REPO_ROOT, 'shared', 'contracts', 'openapi.root.yaml'),
             'utf8'
         );
-        const completed = parseYaml(assembleRoot(root, readModuleFragments(modulesRoot(), []))) as {
+        const completed = parseYaml(assembleRoot(root, readModuleFragments(modulesRoot()))) as {
             tags: { name: string }[];
             paths: Record<string, unknown>;
             'x-tagGroups': unknown;
