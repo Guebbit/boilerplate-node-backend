@@ -30,8 +30,8 @@ name: Image scan (SBOM + vulnerabilities)
 # no-registry path of `docker/deploy.sh` builds `app` and `backup` there): pins and digests make the
 # two match, but only a registry-pushed digest is the very image that runs.
 #
-# Each tier is its own repository, so a push and the Monday schedule both scan the default branch of the
-# repository they run in. docs/build/fork-tiers.md
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
+# branch, so the Monday schedule scans `main`; core gets no scan from it. docs/build/fork-tiers.md
 #
 # Deliberately its own workflow rather than a `ci.yml` job: it does not need to run on every PR —
 # the image's dependency surface does not move between a docs typo and the next `npm ci`.
@@ -300,7 +300,7 @@ jobs:
     # The Monday re-scan of what `publish-image` (ci.yml) last pushed. That job scans each push once,
     # report only; a base-image CVE disclosed later is only found here. It scans the registry digest the
     # moving `latest` tag points at, with no build, so what a deploy pulls is what is scanned. A repository
-    # that does not publish (`vars.PUBLISH_IMAGE` not `true`: the empty tier) skips it, and so does no
+    # that does not publish (`vars.PUBLISH_IMAGE` not `true`: `boilerplate-*`) skips it, and so does no
     # registry set. A registry set and the tag missing, or a login or network error, turns the job RED: a
     # re-scan that silently found nothing would look like a clean image. Not on a push.
     # docs/operate/deployment-hardening.md#supply-chain-provenance-sbom-and-signing

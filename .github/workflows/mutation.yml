@@ -3,7 +3,8 @@ name: Mutation
 # Deliberately breaks the source in small ways and checks the suite notices. Measures how good the
 # TESTS are, not how good the code is. Monthly, not a merge gate — except the diff job, which is.
 #
-# Each tier is its own repository, so the sweep measures the default branch of the repository it runs in.
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default branch, so the sweep measures `main`;
+# core gets no sweep, and `mutation-diff` runs on every PR, those into `core` included.
 # docs/build/fork-tiers.md
 #
 # Mutation testing lives in its own workflow, deliberately.

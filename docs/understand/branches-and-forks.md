@@ -5,41 +5,36 @@ audience: [developer, architect]
 
 # Branches and forks
 
-The project ships as three linked repositories, one per fork tier. This page is the design: which tier
-holds what, where a fix lands, and the one rule that keeps the merges quiet.
-
-::: warning Design, not yet built
-Today there is one repository and one tree. The three repositories arrive with the split: the empty and core
-repositories are created from the cut trees, and this repository, renamed, becomes the shop.
-:::
+The project ships three fork tiers in two repositories: empty and core are the `main` and `core` branches of
+`boilerplate-node-backend`, and the shop is `poc-shop-backend`, a fork of core. This page is the design: which
+tier holds what, where a fix lands, and the one rule that keeps the merges quiet.
 
 "Fork tiers" are not the module tiers. The four module tiers (`app`, `modules`, `kernel`, `infrastructure`) sort code
-inside one tree: [The four tiers](./modules-tiers.md). Fork tiers sort whole repositories.
+inside one tree: [The four tiers](./modules-tiers.md). Fork tiers sort whole trees.
 
 ## The three fork tiers
 
 ```mermaid
 flowchart LR
-    empty["boilerplate-node-backend<br/>empty"] -- "merge forward" --> core["boilerplate-node-backend-core<br/>the platform"] -- "merge forward" --> shop["&lt;name&gt;-backend<br/>core + the shop"]
+    empty["boilerplate-node-backend<br/>main: empty"] -- "merge forward" --> core["boilerplate-node-backend<br/>core: the platform"] -- "merge forward" --> shop["poc-shop-backend<br/>core + the shop"]
 
     classDef tier fill:#dbeafe,stroke:#2563eb,color:#111827;
     class empty,core,shop tier;
 ```
 
-| Repository                      | Holds                                                                                                                                  |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `boilerplate-node-backend`      | The framework, the `notes` module to copy, who runs the site, and one shared admin key as the only sign-in.                            |
-| `boilerplate-node-backend-core` | Real sign-in in place of the admin key, plus users and roles, API keys, bot checks, translations, webhooks, audit logs and monitoring. |
-| `<name>-backend`                | Core plus everything else: the shop, tasks, notifications, the Zammad help desk. It keeps today's history.                             |
+| Where                              | Holds                                                                                                                                  |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `boilerplate-node-backend`, `main` | The framework, the `notes` module to copy, who runs the site, and one shared admin key as the only sign-in.                            |
+| `boilerplate-node-backend`, `core` | Real sign-in in place of the admin key, plus users and roles, API keys, bot checks, translations, webhooks, audit logs and monitoring. |
+| `poc-shop-backend`                 | Core plus everything else: the shop, tasks, notifications, the Zammad help desk. It keeps the whole history.                           |
 
 This repository's exact list: [Every module](../modules/start.md#every-module).
 
-The shop's name, `<name>`, is not chosen yet. The frontend follows the same pattern: `boilerplate-vue-frontend`,
-`boilerplate-vue-frontend-core` and `<name>-frontend`.
+The frontend follows the same pattern: `boilerplate-vue-frontend` (`main` and `core`) and `poc-shop-frontend`.
 
-Each repository's `main` is its tier, so CI names no tier ([CI across the tier repositories](../build/fork-tiers.md)).
-The empty tier is one fresh commit, core is one commit on top of it, and the shop's history stays in the shop.
-The repositories are linked by that history, so a merge forward is an ordinary merge.
+In `boilerplate-*`, `main` is empty and `core` is core; in `poc-shop-*`, `main` is the shop. The three share one
+history, so a merge forward is an ordinary merge; core reaches the shop through a second remote. What CI does
+where: [CI across the tier repositories](../build/fork-tiers.md).
 
 `notes` stays in every tier: it is the mold a module is copied from.
 
@@ -54,8 +49,8 @@ A fix lands in **the lowest tier that has the code**, then flows forward.
 | a shop module                       | the shop        | nowhere: it is the last tier    |
 | a shared file only a later tier has | that later tier | nowhere: no earlier tier has it |
 
-Core is one commit on top of the empty tier, and the shop is joined to core by one `-s ours` merge, so the
-merge base of each pair is the earlier tier's 1.0. A later merge forward therefore never replays the cut.
+Each tier is joined to the one below by one `-s ours` merge (the seal), so a later merge forward never replays
+the cut.
 
 A deletion in an earlier tier that a later tier still uses is settled once, in the later tier:
 
@@ -86,15 +81,14 @@ conclusion the other way round and merged its two editions into one codebase:
 
 ## Image names
 
-| Repository                      | Publishes                                                          |
-| ------------------------------- | ------------------------------------------------------------------ |
-| `boilerplate-node-backend`      | Nothing.                                                           |
-| `boilerplate-node-backend-core` | `boilerplate-node-backend-core:<sha>` and the moving tag `latest`. |
-| `<name>-backend`                | `<name>-backend:<sha>` and the moving tag `latest`.                |
+| Where                                       | Publishes                                             |
+| ------------------------------------------- | ----------------------------------------------------- |
+| `boilerplate-node-backend` (`main`, `core`) | Nothing.                                              |
+| `poc-shop-backend`                          | `poc-shop-backend:<sha>` and the moving tag `latest`. |
 
-`publish-image` (`.github/workflows/ci.yml`) takes the image name from the repository, so the three never
-share a name. It fires on a push to `main` where `vars.PUBLISH_IMAGE` is `true`, which the user sets on core
-and the shop only. It also needs `vars.IMAGE_REGISTRY`; with it unset the job is skipped.
+`publish-image` (`.github/workflows/ci.yml`) takes the image name from the repository, so the shop's never
+shares a name with another. It fires on a push to `main` where `vars.PUBLISH_IMAGE` is `true`, which the user sets
+on the shop's repositories only. It also needs `vars.IMAGE_REGISTRY`; with it unset the job is skipped.
 
 ## Shared code kept with no reader on this tier
 

@@ -7,16 +7,17 @@ name: Fuzz (spec-driven)
 #
 #   Gate:    `npm test` includes `test:fuzz`, so `ci.yml`'s `container-gate` (which runs
 #            `npm run complete`) fuzzes every PR — a small pass, `TEST_FUZZ_RUNS`' default.
-#   Hunter:  this workflow. Nightly, many more requests per operation, a fresh seed each night.
+#   Hunter:  this workflow. Nightly on `main`, twice a week on `core`, many more requests per operation, a fresh seed each night.
 #            A red run here is a FINDING for a person to read, not a merge blocker — its first
 #            run produced five genuine bugs, one an unauthenticated 500.
 #
 # The endpoint list is derived from the spec rather than written down, so a route added tomorrow
 # is covered tomorrow, with nobody remembering to add it.
 #
-# Nightly, and on demand from the Actions tab before touching the HTTP layer or the spec.
+# Nightly on `main`, twice a week on `core`, and on demand from the Actions tab before touching the HTTP layer or the spec.
 
-# Each tier is its own repository, so the schedule fuzzes the default branch of the repository it runs in.
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default
+# branch, so the nightly fuzzes `main`; the Tuesday and Friday cron fuzzes `core`.
 # docs/build/fork-tiers.md
 
 on:
@@ -24,17 +25,21 @@ on:
         # 03:45 UTC — after the backend's mutation run (03:00) and the frontend's nightlies
         # (03:00 / 03:15 / 03:30), so the five do not compete for runners.
         - cron: '45 3 * * *'
+        # Core's runs, twice a week; a schedule only runs on the default branch, so these check out `core`.
+        # Only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): the shop has no `core` branch.
+        - cron: '45 9 * * 2,5'
     workflow_dispatch:
 
 permissions:
     contents: read
 
 concurrency:
-    group: fuzz-${{ github.workflow }}-${{ github.ref }}
+    group: fuzz-${{ github.workflow }}-${{ github.ref }}${{ github.event.schedule == '45 9 * * 2,5' && '-core' || '' }}
     cancel-in-progress: true
 
 jobs:
     fuzz:
+        if: github.event.schedule != '45 9 * * 2,5' || vars.SCHEDULE_CORE == 'true'
         runs-on: ubuntu-latest
         # Generous on purpose: the point of a nightly is that it is allowed to be slow, and the
         # run scales with the number of operations in the spec. It should never be trimmed by
@@ -46,6 +51,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.schedule == '45 9 * * 2,5' && 'core' || '' }}
                   persist-credentials: false # no step after the checkout needs the token on disk
 
             - name: Setup
@@ -89,3 +95,4 @@ jobs:
               with:
                   results: ${{ join(needs.*.result, ',') }}
                   workflow-name: 'fuzz'
+                  branch: ${{ github.event.schedule == '45 9 * * 2,5' && 'core' || '' }}

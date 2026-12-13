@@ -3,8 +3,8 @@ name: Dependency audit (scheduled)
 # Asks the registry, weekly, about the dependencies we ship — new advisories land between pushes,
 # and `audit` in ci.yml only runs when somebody pushes.
 #
-# One run on the default branch: each tier is its own repository, so a schedule here covers exactly
-# what this repository ships. docs/build/fork-tiers.md
+# One run on the default branch: empty (`main`) and core (`core`) share this repository and the shop has its own,
+# so a schedule here covers `main`. `core` gets no weekly audit of its own. docs/build/fork-tiers.md
 #
 # Two checks, one job:
 #   - `npm audit`             known advisories in production dependencies

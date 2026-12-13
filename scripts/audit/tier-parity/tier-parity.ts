@@ -1,8 +1,7 @@
 /**
  * @module
  * Tier parity: the files outside `src/modules/` are the same on every fork tier, apart from the
- * differences `tier-parity.yaml` names with a reason (`CLAUDE.md`: "keep shared files identical to
- * core; differences only in shop modules").
+ * differences `tier-parity.yaml` names with a reason.
  *
  * Report only: it lists what differs, it never edits a branch. Run by `npm run audit:tier-parity`
  * and cited by the ddd-drift audit. The paired frontend carries a byte-identical copy of this file.

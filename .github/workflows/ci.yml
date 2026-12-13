@@ -1,6 +1,6 @@
 name: CI
 
-# The merge gate. Everything here runs on every PR and on every push to main, and the aggregate
+# The merge gate. Everything here runs on every PR and on every push to `main` and `core`, and the aggregate
 # `ci` job at the bottom is the single check to require in branch protection. That rule is a GitHub
 # setting, not a file: nothing here enforces it until the repository owner creates it.
 #
@@ -29,7 +29,7 @@ name: CI
 #                     `deploy-drill` — a bad deploy is refused and the previous image comes back
 #                     `zammad` — a real Zammad boots from the `helpdesk` services of the production compose file,
 #                     a token creates and reads a ticket, and the helpdesk drill passes on Docker
-#                     `publish-image` — where `vars.PUBLISH_IMAGE` is `true` (not the empty tier), pushes the
+#                     `publish-image` — where `vars.PUBLISH_IMAGE` is `true` (the shop's repositories only), pushes the
 #                     proven image to a registry as `<sha>` and the moving `latest`; skipped until
 #                     `vars.IMAGE_REGISTRY` is set
 #   - pair            frontend-e2e — the paired frontend's Cypress suite against this backend
@@ -41,13 +41,14 @@ name: CI
 # the shallow one is in `complete`) and order-random.yml.
 
 on:
-    # Run on every PR and on direct pushes to `main`. Each tier is its own repository, so `main` is the
-    # tier. This gives fast feedback for feature branches and protects it.
+    # Run on every PR and on direct pushes to `main` and `core`; empty (`main`) and core share this
+    # repository, the shop has its own. This gives fast feedback for feature branches and protects them.
     # See docs/build/fork-tiers.md
     pull_request:
     push:
         branches:
             - main
+            - core
 
 permissions:
     contents: read
@@ -177,8 +178,8 @@ jobs:
         # `asyncapi.public.yaml` is the frontend's `asyncapi.yaml`), which is why the list is path
         # *pairs* rather than names — a same-path check could not express that one.
         #
-        # The sibling is checked out read-only, at its default branch (`resolve-frontend` pins the
-        # commit): the question is whether this change agrees
+        # The sibling is checked out read-only, at the branch `resolve-frontend` pairs by tier (`core` with
+        # `core`, any other with the default branch), pinned to one commit: the question is whether this change agrees
         # with what the frontend has actually shipped, not with some pinned older copy.
         #
         # A fork in the pair is a genuine failure, but an unreachable sibling is an infrastructure
@@ -766,8 +767,9 @@ jobs:
         # frontend that moved in between would make slices compute different splits, and a spec would
         # run twice or never — nothing in the runner can tell.
         #
-        # Which commit: the head of the sibling repository's default branch. Each tier is its own repository
-        # and `vars.SPEC_SIBLING_REPO` names its pair, so the tiers pair by repository, not by branch.
+        # Which commit: a run on `core` (a PR into `core`, a push to `core`) pairs with the sibling's `core`
+        # and fails when it has none; every other run pairs with the sibling's default branch. The repository
+        # is `vars.SPEC_SIBLING_REPO`: `boilerplate-*` pair with each other, the shop's with the shop's.
         # docs/build/fork-tiers.md
         runs-on: ubuntu-latest
         timeout-minutes: 2
@@ -776,29 +778,33 @@ jobs:
         outputs:
             sha: ${{ steps.resolve.outputs.sha }}
         steps:
-            - name: Resolve the paired frontend's default branch
+            - name: Resolve the paired frontend's branch by tier
               id: resolve
               env:
                   REPOSITORY: ${{ vars.SPEC_SIBLING_REPO || 'Guebbit/boilerplate-vue-frontend' }}
                   TOKEN: ${{ secrets.SPEC_SIBLING_TOKEN || github.token }}
+                  # An env var, never `${{ }}` inside `run:`: a branch name is input.
+                  TIER_BRANCH: ${{ github.base_ref || github.ref_name }}
               run: |
                   url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
+                  # core pairs with the sibling's core and fails when it has none; any other branch with its default branch.
                   # `ls-remote <url> HEAD` prints `<sha> HEAD`: the remote's default branch.
-                  sha=$(git ls-remote "$url" HEAD | cut -f1 || true)
+                  if [ "$TIER_BRANCH" = core ]; then want=refs/heads/core; else want=HEAD; fi
+                  sha=$(git ls-remote "$url" "$want" | cut -f1 || true)
                   # An unreachable repo leaves the sha empty, which would silently unpin every
                   # slice, so it fails here instead.
-                  test -n "$sha" || { echo "::error::could not resolve the sibling's branch"; exit 1; }
+                  test -n "$sha" || { echo "::error::the paired frontend (${REPOSITORY}) has no ${want#refs/heads/} branch"; exit 1; }
                   echo "sha=${sha}" >> "$GITHUB_OUTPUT"
 
     frontend-e2e:
         # The paired frontend's own Cypress suite, against THIS change's backend. The frontend runs
-        # the same suite against this backend's default branch; only this job can say whether a backend PR
+        # the same suite against this backend's paired branch; only this job can say whether a backend PR
         # breaks the app people actually use before it merges, rather than the morning after.
         #
         # Demo profile: the frontend's shard runner boots one `npm run demo` of this checkout per
         # slice (in-memory Mongo, cache and queue off) — see the frontend's
         # `scripts/e2e/run-shards.ts`. The frontend is checked out at the commit `resolve-frontend`
-        # pinned, its default branch: the version a merge here would meet.
+        # pinned, on the branch it pairs by tier: the version a merge here would meet.
         #
         # A matrix, ONE SLICE PER RUNNER where the suite is large: the whole suite on one 4-vCPU runner
         # measured ~178 min of Cypress time against a 75-minute limit, so every run was cancelled.
@@ -1004,9 +1010,9 @@ jobs:
               run: bash docker/deploy-drill.sh
 
     detect-modules:
-        # Which modules this repository carries. A tier is its own repository, so one workflow file serves
-        # all of them: a job that tests a module must be SKIPPED where it is absent, not fail on a missing
-        # directory.
+        # Which modules this checkout carries. Empty (`main`) and core (`core`) share this repository and the
+        # shop has its own, so one workflow file serves all three: a job that tests a module must be SKIPPED
+        # where it is absent, not fail on a missing directory.
         # A job cannot test the file tree in its own `if:`, so one cheap job does it and the others
         # read its outputs. Add an output here when another job starts to need a module.
         # docs/build/fork-tiers.md
@@ -1213,7 +1219,7 @@ jobs:
 
     publish-image:
         # Builds the production image ONCE per push to `main` of a repository that publishes
-        # (`vars.PUBLISH_IMAGE` is `true`: core and shop; the empty tier publishes nothing) and pushes it, so `docker/deploy.sh` can pull the
+        # (`vars.PUBLISH_IMAGE` is `true`: the shop's repositories only; `boilerplate-*`, empty and core, publishes nothing) and pushes it, so `docker/deploy.sh` can pull the
         # exact bytes CI proved by digest instead of rebuilding on the host. Switched OFF until a
         # registry exists: with `vars.IMAGE_REGISTRY` unset the job is skipped, not failed, and a run
         # shows it as skipped. Any OCI registry works; none is named here on purpose.
@@ -1221,7 +1227,7 @@ jobs:
         #   vars.IMAGE_REGISTRY         host and namespace, e.g. `registry.example/team`
         #   vars.IMAGE_REGISTRY_USER    the login name
         #   secrets.IMAGE_REGISTRY_TOKEN the login token or password
-        #   vars.PUBLISH_IMAGE          `true` on a repository that publishes; unset on the empty tier
+        #   vars.PUBLISH_IMAGE          `true` on a repository that publishes; unset on `boilerplate-*`
         # Needs `ci` (the whole merge gate) and `boot` (the production image starts). Runbook:
         # docs/operate/deploy-and-rollback.md#with-a-registry
         # Image: `<registry>/<repository name>`; tags `<sha>` (immutable in practice) and the moving `latest`,

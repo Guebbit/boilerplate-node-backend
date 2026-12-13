@@ -5,45 +5,53 @@ audience: [developer, operator]
 
 # CI across the tier repositories
 
-The project ships as three repositories, one per fork tier. Each one is a tier of its own, and CI treats
-its default branch, `main`, as that tier. One set of workflow files serves all three, so nothing in `.github`
-names a tier.
+The project ships as three tiers in two repositories. Empty and core are the `main` and `core` branches of
+`boilerplate-node-backend`; the shop is `poc-shop-backend`, a fork of core. One set of workflow files serves
+all of them, so nothing in `.github` names a tier but `core`.
 
 The tiers, what each holds and where a fix lands are in [Branches and forks](../understand/branches-and-forks.md).
 This page is only what CI does in each repository.
 
 ## What runs where
 
-| Trigger                                                           | Where it runs                                                                                                              |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Push (`ci`, `codeql`, `image-scan`)                               | `main` of the repository pushed.                                                                                           |
-| Pull request                                                      | Its own head. `resolve-frontend` pairs it with the default branch of `vars.SPEC_SIBLING_REPO`.                             |
-| `audit`, `codeql`, `image-scan` cron                              | `main` of the repository the schedule runs in.                                                                             |
-| `publish-image` (`ci`)                                            | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the image is named after the repository, tagged `<sha>` and `latest`. |
-| `dependency-drill`, `fuzz`, `order-random`, `k8s-rig`, `mutation` | `main` of the repository the schedule runs in.                                                                             |
-| `pending-updates` cron                                            | `main` of the repository it runs in: it reads that repository's own pins.                                                  |
-| Dependabot version updates                                        | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`.                                 |
+| Trigger                                                   | Where it runs                                                                                                                                            |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Push (`ci`, `codeql`)                                     | `main` and `core` of the repository pushed.                                                                                                              |
+| Push (`image-scan`)                                       | `main` of the repository pushed.                                                                                                                         |
+| Pull request                                              | Its own head. `resolve-frontend` pairs it by tier, below.                                                                                                |
+| `audit`, `codeql`, `image-scan` cron                      | `main` of the repository the schedule runs in.                                                                                                           |
+| `publish-image` (`ci`)                                    | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the shop's repositories only. The image is named after the repository, tagged `<sha>` and `latest`. |
+| `dependency-drill`, `order-random`, `k8s-rig`, `mutation` | `main` of the repository the schedule runs in. Core gets no sweep; `mutation-diff` runs on every PR, those into `core` included.                         |
+| `fuzz` nightly                                            | `main` of the repository the schedule runs in.                                                                                                           |
+| `fuzz` Tuesday and Friday cron                            | `core`, only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): a second cron in the same file, which checks out `core`.                            |
+| `pending-updates` cron                                    | `main` of the repository it runs in: it reads that repository's own pins.                                                                                |
+| Dependabot version updates                                | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`, none for `core`.                                              |
 
-A cron schedule runs the workflow file of the default branch, which is the only branch each repository's
-workflows ever see.
+A cron schedule runs the workflow file of the default branch, so core's runs are a second cron in the same file
+on `main`, and the job checks out `core` when that cron fired (`github.event.schedule`). The shop's repositories
+have no `core` branch, so the core cron runs only where `vars.SCHEDULE_CORE` is `true`. Its failures open a
+`ci-red:<workflow>:core` issue, apart from `main`'s.
 
 ## Repository settings
 
-| Setting                  | Where it is set               | What it does                                                                                                            |
-| ------------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `vars.SPEC_SIBLING_REPO` | every repository              | The paired repository, as `owner/repo` (this repository's frontend, or its backend). Each tier pairs with its own.      |
-| `vars.PUBLISH_IMAGE`     | core and shop; unset on empty | `true` lets `publish-image` push and the Monday re-scan read what it pushed. The empty tier publishes nothing.          |
-| `vars.IMAGE_REGISTRY`    | where an image is published   | The registry `publish-image` pushes to, as in [deploy and rollback](../operate/deploy-and-rollback.md#with-a-registry). |
+| Setting                  | Where it is set              | What it does                                                                                                                     |
+| ------------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `vars.SPEC_SIBLING_REPO` | every repository             | The paired repository, as `owner/repo` (this repository's frontend, or its backend). Each repository pairs with its own.         |
+| `vars.PUBLISH_IMAGE`     | the shop's repositories only | `true` lets `publish-image` push and the Monday re-scan read what it pushed. `boilerplate-*` (empty and core) publishes nothing. |
+| `vars.SCHEDULE_CORE`     | `boilerplate-*` only         | `true` lets core's Tuesday and Friday crons run; elsewhere they skip.                                                            |
+| `vars.IMAGE_REGISTRY`    | where an image is published  | The registry `publish-image` pushes to, as in [deploy and rollback](../operate/deploy-and-rollback.md#with-a-registry).          |
 
-The workflows still fall back to the empty tier's frontend, `Guebbit/boilerplate-vue-frontend`, when
-`SPEC_SIBLING_REPO` is unset. That fallback is right for one tier only, so each repository sets the variable
-and the fallback is dropped in the first change after 1.0.
+The workflows still fall back to `boilerplate-*`'s frontend, `Guebbit/boilerplate-vue-frontend`, when
+`SPEC_SIBLING_REPO` is unset. That fallback is right for one repository only, so each repository sets the
+variable and the fallback is dropped in the first change after 1.0.
 
 ## The paired frontend
 
-`resolve-frontend` runs `git ls-remote <repository> HEAD` on `vars.SPEC_SIBLING_REPO`: the frontend's default
-branch. `spec-identity` and every `frontend-e2e` slice check out that one sha. The frontend's `paired-backend`
-action applies the same rule to the backend.
+`resolve-frontend` pairs by tier on `vars.SPEC_SIBLING_REPO`. A run on `core` (a PR into `core`, a push to `core`,
+core's own cron) runs `git ls-remote <repository> refs/heads/core` and fails loudly when the frontend has no
+`core`. Every other run reads `HEAD`, the frontend's default branch: `main` with `main` in `boilerplate-*`, the
+shop's `main` with the shop's `main`. `spec-identity` and every `frontend-e2e` slice check out that one sha. The
+frontend's `paired-backend` action applies the same rule to the backend.
 
 ## A job that needs a module
 
@@ -61,5 +69,6 @@ job starts to need a module. Chromium is not an output: both image stages (`dev`
 ## Security alerts
 
 Each repository's default branch is the only branch its Dependabot alerts and updates read, so they cover
-exactly what that repository ships. The weekly `audit.yml` runs `npm audit --omit=dev --audit-level=moderate`
-there and opens its tracking issue when one fails (and closes it when the next run is green).
+`main`; `core` gets no Dependabot and no weekly audit of its own, and takes its updates through the merge up from
+`main`. The weekly `audit.yml` runs `npm audit --omit=dev --audit-level=moderate` there and opens its tracking
+issue when one fails (and closes it when the next run is green).

@@ -34,6 +34,12 @@ inputs:
             cells failed). Optional.
         required: false
         default: ''
+    branch:
+        description: >
+            The branch this run is judged as, when it is not the one the workflow ran on (a core cron
+            runs on the default branch). Empty: `GITHUB_REF_NAME`.
+        required: false
+        default: ''
 
 runs:
     using: composite
@@ -41,6 +47,7 @@ runs:
         - name: Open, update or close the tracking issue
           uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
           env:
+              NOTIFY_BRANCH: ${{ inputs.branch }}
               NOTIFY_DETAILS: ${{ inputs.details }}
               NOTIFY_RESULTS: ${{ inputs.results }}
               NOTIFY_WORKFLOW_NAME: ${{ inputs.workflow-name }}
@@ -56,7 +63,7 @@ runs:
 
                   const { owner, repo } = context.repo;
                   const workflowName = process.env.NOTIFY_WORKFLOW_NAME;
-                  const branch = process.env.GITHUB_REF_NAME;
+                  const branch = process.env.NOTIFY_BRANCH || process.env.GITHUB_REF_NAME;
                   // The workflow FILE's name (`order-random` for `.github/workflows/order-random.yml`), not its `name:`,
                   // which carries cadence words that change. `GITHUB_WORKFLOW_REF` is `owner/repo/<path>@<ref>`.
                   // GitHub caps a label at 50 characters: the slug gives way, the branch never does.

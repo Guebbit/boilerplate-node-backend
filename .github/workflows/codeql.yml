@@ -8,16 +8,19 @@ name: CodeQL
 # DEPENDENCIES against a CVE database, this checks the code WE wrote. Neither sees the other's
 # half.
 #
-# Each tier is its own repository, so the default branch is the only one analysed here.
+# Empty (`main`) and core (`core`) share this repository and the shop has its own: pushes and PRs on `main` and `core`
+# are analysed, and the weekly schedule runs on the default branch, so it covers `main`.
 # docs/build/fork-tiers.md
 
 on:
     push:
         branches:
             - main
+            - core
     pull_request:
         branches:
             - main
+            - core
     schedule:
         # Catch newly-disclosed vulnerability patterns in code that hasn't changed.
         - cron: '0 5 * * 1'
