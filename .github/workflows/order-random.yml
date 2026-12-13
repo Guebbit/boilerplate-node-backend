@@ -8,7 +8,7 @@ name: Order-random (nightly)
 # the step prints (plus RANDOM_DATA_SEED for the fuzz suite) is what reproduces it.
 # See docs/reference/tests.md, "Order-dependence".
 
-# Each tier is its own repository, so the schedule shuffles the default branch of the repository it runs in.
+# Empty (`main`) and core (`core`) share this repository and the shop has its own. A schedule runs on the default branch, so it shuffles `main`; core gets no scheduled run.
 # docs/build/fork-tiers.md
 
 on:

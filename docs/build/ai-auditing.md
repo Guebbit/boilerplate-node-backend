@@ -141,7 +141,7 @@ seen.
 ### Tier parity
 
 `npm run audit:tier-parity` is a script, not a prompt: it lists the files outside `src/modules/` that differ
-between the tier branches (`hand/fork-empty`, `core`, `main`), minus the differences
+between the tier branches (`main`, `core`, `demo-shop`), minus the differences
 `scripts/audit/tier-parity/tier-parity.yaml` allows with a reason. It reports and exits 0. The `ddd-drift`
 audit runs it and cites the output. The rule it checks is in [Branches and forks](../understand/branches-and-forks.md).
 

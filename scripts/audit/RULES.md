@@ -51,7 +51,7 @@ The paired repo keeps its own copy; a check compares them, ignoring the lines ma
     - any other path → the area it touches, as a path (`src/kernel`, `src/infrastructure`,
       `src/app`, `shared`, `scripts`, `tests`, `docs`)
     - the report names every entry, and under an area entry the modules that import it, as a hint
-- `<base>` is this lane's own tier base (`main`, `core` or `hand/fork-empty`): the candidate with the
+- `<base>` is this lane's own tier base (`main`, `core` or `demo-shop`): the candidate with the
   fewest commits in `git rev-list --count <it>..HEAD` (a tie gives the same merge base). Never
   assumed to be `main`.
 - On the base itself the branch half is empty, so `--diff` is the working tree alone.

@@ -23,9 +23,9 @@ This is `boilerplate-node-backend`, the empty tier: the kernel, one example doma
 and no webhooks. **It is a skeleton, not a legal or working site**: the privacy and legal pages and the
 operator slot ship, but their text and the operator are yours to write for your own project.
 
-Two other repositories hold more:
+Two more tiers build on this one:
 
-- `boilerplate-node-backend-core`: this tier plus accounts, access, users, api keys, audit logs, locales,
+- the `core` branch of this repository: this tier plus accounts, access, users, api keys, audit logs, locales,
   webhooks and observability.
 - `poc-shop-backend`: core plus the shop.
 

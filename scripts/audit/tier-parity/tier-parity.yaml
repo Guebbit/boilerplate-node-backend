@@ -1,15 +1,15 @@
 # The tiers and the differences allowed between them. Read by tier-parity.ts.
-# Rule: files outside src/modules/ are identical on every tier (CLAUDE.md), apart from what is listed here.
+# Rule: files outside src/modules/ are identical on every tier, apart from what is listed here.
 # A path ending in `/` is a folder, anything else one file. Each entry names its two tiers and a reason.
 # Only a difference that is right by design is listed. Drift (a shared file a later tier changed, or
 # one that holds a later tier's words) is fixed, never listed: it stays in the report until it is.
-# The tool compares empty, core and shop (`main`); the `demo-shop` branch is never compared.
+# The tool compares empty (`main`), core (`core`) and the shop (`demo-shop`, `poc-shop-backend` checked out here).
 
-# The tiers in merge-forward order; `ref` is the branch that holds each one in this repo.
+# The tiers in merge-forward order; `ref` is the branch that holds each one in this checkout.
 tiers:
-    - { name: empty, ref: hand/fork-empty }
+    - { name: empty, ref: main }
     - { name: core, ref: core }
-    - { name: shop, ref: main }
+    - { name: shop, ref: demo-shop }
 
 # Differ with the modules by design (the per-module tables, the modules' tests, their images):
 # counted in the report, never listed.

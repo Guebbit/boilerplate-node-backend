@@ -90,7 +90,7 @@ tier lacks, and a name worded "on a tier that has …" there is the house form.
 
 Words are one half of "a shared file reads the same on each tier". The other half is a script:
 `npm run audit:tier-parity` compares `src/` outside the modules, `scripts/`, `shared/` and the root
-files across the tier branches (`hand/fork-empty`, `core`, `main`), minus what
+files across the tier branches (`main`, `core`, `demo-shop`), minus what
 `scripts/audit/tier-parity/tier-parity.yaml` allows with a reason. It needs those three branches in
 this checkout; a missing one stops it, and the report says `not run` and why.
 

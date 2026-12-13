@@ -60,8 +60,8 @@ unless the repository variable `SPEC_SIBLING_REPO` names another; a private fron
 
 ### 2 · Choose the tier you start from {#choose-the-tier}
 
-The project is planned as three linked repositories, one per fork tier ([Branches and forks](../understand/branches-and-forks.md)).
-Today the tiers are branches of one repository, and the three repositories arrive with the split.
+The project is three tiers in two repositories ([Branches and forks](../understand/branches-and-forks.md)):
+empty and core are the `main` and `core` branches of `boilerplate-node-backend`, and the shop is `poc-shop-backend`.
 Start from the tier that already holds what you want, so there is nothing to remove:
 
 | Tier  | You get                                                                      |

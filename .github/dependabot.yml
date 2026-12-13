@@ -1,7 +1,8 @@
 version: 2
 updates:
-    # Each fork tier is its own repository, so this file covers exactly one: the default branch of the
-    # repository it lives in. Dependabot's version updates and its SECURITY alerts both read that branch.
+    # Empty (`main`) and core (`core`) share this repository and the shop has its own. Dependabot reads the
+    # default branch only, so this file covers `main`: core takes its updates through the merge up from `main`.
+    # Dependabot's version updates and its SECURITY alerts both read that branch.
     # docs/build/fork-tiers.md
     - package-ecosystem: npm
       directory: /
