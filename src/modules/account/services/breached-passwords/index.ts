@@ -24,12 +24,12 @@ import { fieldError, type ResponseErrorItem } from '@infrastructure/http/respons
 import { readCappedText, DEFAULT_BODY_CAP_BYTES } from '@infrastructure/http/read-capped-body';
 
 /**
- * The bundled list, loaded once at import time. It lives in this module's `rules/breached-passwords.txt`;
+ * The bundled list, loaded once at import time. It lives in this module's `rules.breached-passwords.txt`;
  * the PHP twin keeps its own copy. Exact match, case-sensitive — breach corpora are, and `password1!` is a different candidate from `Password1!` to an attacker's tooling too. A few
  * MB of heap for ~20k short strings is not a concern.
  */
 const bundledList = new Set(
-    readFileSync(path.join(__dirname, '..', '..', 'rules', 'breached-passwords.txt'), 'utf8')
+    readFileSync(path.join(__dirname, '..', '..', 'rules.breached-passwords.txt'), 'utf8')
         .split('\n')
         .filter((line) => line.length > 0)
 );

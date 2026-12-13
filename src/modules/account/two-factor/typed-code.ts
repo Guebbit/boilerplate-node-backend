@@ -7,7 +7,7 @@
  * Strip a typed code to what a code is made of: lower-case letters and digits. Spaces, dashes and
  * capitals are how people copy and read a code, never part of it; a character outside `0-9a-z`
  * (a non-ASCII digit included) is removed, not folded into a digit. The same rule is the shared
- * case file `shared/cases/code-normalization.cases.yaml`.
+ * case file `src/modules/account/cases/code-normalization.cases.yaml`.
  *
  * @param code - the code as typed
  * @returns the code without separators, in lower case; empty when nothing usable was typed

@@ -219,9 +219,6 @@ allowed:
       path: scripts/testing/helpdesk-legacy-ui.ts
       reason: only a later tier has this file; the earlier tiers have no module that reads it
     - between: [core, shop]
-      path: shared/cases/availability.cases.yaml
-      reason: only a later tier has this file; the earlier tiers have no module that reads it
-    - between: [core, shop]
       path: scripts/audit/staff-control/SKILL.md
       reason: only a later tier has this file; the earlier tiers have no module that reads it
     - between: [core, shop]

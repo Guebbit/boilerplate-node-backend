@@ -27,7 +27,7 @@ import { REPO_ROOT } from '@tests/paths';
 setupTestDb();
 
 /**
- * A listed entry in `src/modules/account/rules/breached-passwords.txt` — same fixture every existing breach
+ * A listed entry in `src/modules/account/rules.breached-passwords.txt` — same fixture every existing breach
  * case in this repo uses, within the length bounds, so only the list can refuse it.
  */
 const BREACHED_PASSWORD = 'Password1!';

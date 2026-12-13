@@ -56,7 +56,7 @@ writeOrCheck(
         // The root residual: everything no module owns.
         rootFile: path.join(REPO_ROOT, 'shared', 'contracts', 'authorization-keys.root.yaml'),
         // The app-level rules and sets that belong to `core`, not to one module — see `kernel/translation.ts`'s translation port.
-        coreFile: path.join(REPO_ROOT, 'shared', 'contracts', 'authorization-keys.core.yaml'),
+        kernelFile: path.join(REPO_ROOT, 'shared', 'contracts', 'authorization-keys.kernel.yaml'),
         modulesRoot: MODULES_ROOT,
         preferred: PREFERRED_ORDER
     }),

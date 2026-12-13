@@ -256,7 +256,7 @@ the way back, and an owner with none left needs a technician ([the procedure](..
 **A code typed with spaces, dashes or capitals is accepted.** Every door cleans it the same way
 (`cleanTypedCode`: letters and digits only, lower case) before comparing: the login challenge, the
 code of setup, remove, disable and backup-codes, the confirm, and the step-up mailed code. The rule
-is data for the PHP twin: `shared/cases/code-normalization.cases.yaml`.
+is data for the PHP twin: `src/modules/account/cases/code-normalization.cases.yaml`.
 
 **An unreadable app secret** (a key lost or swapped) compares nothing for an armed entry: the
 other factors are tried, the failure is logged with the account id, counted

@@ -115,10 +115,12 @@ COPY . .
 # on a type error. Not lint (needs `.git`) and not the tests (they need Mongo, Redis, RabbitMQ).
 RUN npm run postinstall && npm run ts-check
 
-# Test code and test builders are not part of what runs. Deleted after the gate type-checked them and
-# before `runtime` copies `src/`. `-prune`: do not descend into a `tests/` it is about to remove.
+# Test code, test builders and a module's test cases (`cases/`) are not part of what runs. Deleted after
+# the gate type-checked them and before `runtime` copies `src/`. `-prune`: do not descend into a `tests/`
+# it is about to remove.
 RUN find src -type d -name tests -prune -exec rm -rf {} + \
-    && find src -type f -name factories.ts -delete
+    && find src -type f -name factories.ts -delete \
+    && find src/modules -mindepth 2 -maxdepth 2 -type d -name cases -prune -exec rm -rf {} +
 
 # ────────────────────────────────────────────────────────────────────────────────────────────────
 # docs-build: the VitePress site, built on top of `build`. Not a target on its own.

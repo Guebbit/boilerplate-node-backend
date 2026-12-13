@@ -19,7 +19,7 @@ implies: {}
 # the end
 `;
 
-/** The `core` fragment: one rule, no verbs of its own. */
+/** The kernel fragment: one rule, no verbs of its own. */
 const CORE = `rules:
     - action: read
       subject: Translation
@@ -52,7 +52,7 @@ sets:
 describe('assembleAuthorizationKeys', () => {
     let scratch: string;
 
-    /** Build the scratch tree: the root, `core`, and each named module's fragment. */
+    /** Build the scratch tree: the root, the kernel fragment, and each named module's fragment. */
     const assemble = (modules: Record<string, string>, root = ROOT, preferred: string[] = []) => {
         const modulesRoot = path.join(scratch, 'modules');
         for (const [name, text] of Object.entries(modules)) {
@@ -60,10 +60,10 @@ describe('assembleAuthorizationKeys', () => {
             writeFileSync(path.join(modulesRoot, name, 'authorization.yaml'), text);
         }
         writeFileSync(path.join(scratch, 'root.yaml'), root);
-        writeFileSync(path.join(scratch, 'core.yaml'), CORE);
+        writeFileSync(path.join(scratch, 'kernel.yaml'), CORE);
         return assembleAuthorizationKeys({
             rootFile: path.join(scratch, 'root.yaml'),
-            coreFile: path.join(scratch, 'core.yaml'),
+            kernelFile: path.join(scratch, 'kernel.yaml'),
             modulesRoot,
             preferred
         });
