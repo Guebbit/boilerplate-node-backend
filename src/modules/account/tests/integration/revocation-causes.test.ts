@@ -1,9 +1,9 @@
 /**
  * @module
- * The `REVOCATION` table against the real doors: one trigger per cause, and everything the cause's
- * row claims is checked on what happened. A row that says `pending` purges links, `announce`
- * writes the outbox row, `callerKeeps` leaves the caller one live session. A cause added to the
- * table without a trigger here does not compile.
+ * Every revocation cause against the real doors: one trigger per cause, and what the cause must do
+ * is written out here, not read from `REVOCATION`, so a wrong row in the table fails.
+ * `pending` purges links, `announce` writes the outbox row, `callerKeeps` leaves the caller one
+ * live session. A cause added to the table without a row here does not compile.
  */
 
 import { api, authenticateAs } from '@tests/http';
@@ -18,7 +18,7 @@ import {
     PLAIN_PASSWORD,
     REPLACEMENT_PASSWORD
 } from '@modules/users/tests/factories';
-import { REVOCATION, type RevocationCause } from '../../domain/revocation';
+import type { RevocationCause } from '../../domain/revocation';
 import { rotateRefreshToken, startSession, TokenReuseError } from '../../session/jwt';
 import { plantToken, sessionRowsOf, tokenTypesOf } from '../factories';
 
@@ -262,6 +262,25 @@ const TRIGGERS: Record<RevocationCause, Trigger> = {
     'refresh-reuse': viaRefreshReuse
 };
 
+/**
+ * What each cause must do, as the session docs describe it.
+ * @see docs/modules/account-sessions.md#revocation
+ */
+const EXPECTED: Record<
+    RevocationCause,
+    { pending: boolean; announce: boolean; callerKeeps: boolean }
+> = {
+    'password-change': { pending: true, announce: false, callerKeeps: true },
+    'password-reset': { pending: true, announce: true, callerKeeps: false },
+    'logout-all': { pending: false, announce: true, callerKeeps: false },
+    'email-change-confirm': { pending: false, announce: false, callerKeeps: false },
+    'email-change-undo': { pending: true, announce: true, callerKeeps: false },
+    'two-factor-change': { pending: false, announce: false, callerKeeps: true },
+    deactivation: { pending: true, announce: false, callerKeeps: false },
+    'deletion-scheduled': { pending: true, announce: false, callerKeeps: false },
+    'refresh-reuse': { pending: false, announce: false, callerKeeps: false }
+};
+
 /** Whether a bearer still opens `GET /account`. */
 const works = (bearer: string): Promise<boolean> =>
     api()
@@ -279,11 +298,12 @@ describe.each(MODES)('revocation causes in %s mode', (mode) => {
     });
 
     describe.each(
-        (Object.keys(REVOCATION) as RevocationCause[]).filter(
+        // Narrows: the keys of a Record<RevocationCause, …> literal.
+        (Object.keys(EXPECTED) as RevocationCause[]).filter(
             (cause) => mode === 'jwt' || !JWT_ONLY.has(cause)
         )
     )('cause %s', (cause) => {
-        const row = REVOCATION[cause];
+        const row = EXPECTED[cause];
 
         it('ends the other device, as its row says', async () => {
             const { userId, victim, fire } = await TRIGGERS[cause]();

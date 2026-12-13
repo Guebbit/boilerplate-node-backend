@@ -7,6 +7,9 @@
  * A flow over the api-keys, audit-logs and rate-limit pieces, so it is the system's. The limiter
  * runs behind a stand-in that resolves a real key with the real `resolveCredential`, as
  * `src/modules/api-keys/tests/integration/global-limit-refund.test.ts` does.
+ * That the real `getAuth` hands a resolved key to this limiter is shown over the real app in
+ * `tests/cross-cutting/api-key-authentication.test.ts`
+ * ("counts against the key's own request budget").
  * @see docs/understand/security.md#the-rate-limit-budgets
  */
 

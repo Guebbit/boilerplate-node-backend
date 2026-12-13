@@ -1,8 +1,8 @@
 /**
  * @module
- * What the locale updates say about an edit: a language's display fields by value, an entry's text
- * never (the key and the fact that the `value` moved are enough; the trail is not a second copy of
- * the dictionary).
+ * What the locale writes say in the audit trail: a language's display fields by value, an entry's
+ * text never (the key and the fact that the `value` moved are enough; the trail is not a second
+ * copy of the dictionary).
  */
 
 import { FRONTEND } from '../unit/apps.fixture';
@@ -85,6 +85,110 @@ describe('localeService.updateEntry — the audit row', () => {
             app: FRONTEND,
             entryKey: 'cart.title',
             changedFields: ['value']
+        });
+    });
+});
+
+describe('the language lifecycle — its audit rows', () => {
+    it('records a created language with its active flag', async () => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+
+        await localeService.createLanguage(
+            { tag: 'es', name: 'Spanish', nativeName: 'Español' },
+            testCallerContext
+        );
+
+        expect(metadataOf(auditSpy, localeAuditActions.ADMIN_LOCALE_CREATED)).toEqual({
+            active: true
+        });
+    });
+
+    it('records an activation with the active flag, old and new', async () => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+        await localeRepository.create(
+            makeLocale({ tag: 'es', name: 'es', nativeName: 'es', active: false })
+        );
+
+        await localeService.activateLanguage('es', testCallerContext);
+
+        expect(metadataOf(auditSpy, localeAuditActions.ADMIN_LOCALE_ACTIVATED)).toEqual({
+            changes: { active: { from: false, to: true } }
+        });
+    });
+
+    it('records a deletion with what the cascade took', async () => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+        await localeRepository.create(makeLocale({ tag: 'es', name: 'es', nativeName: 'es' }));
+        await localeEntryRepository.create(
+            makeLocaleEntry({ locale: 'es', app: FRONTEND, key: 'cart.title', value: 'Carrito' })
+        );
+
+        await localeService.removeLanguage('es', testCallerContext);
+
+        expect(metadataOf(auditSpy, localeAuditActions.ADMIN_LOCALE_DELETED)).toEqual({
+            removedEntries: 1,
+            removedTranslations: 0
+        });
+    });
+});
+
+describe('the entry lifecycle — its audit rows', () => {
+    it('names a created entry by its key, never its text', async () => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+        await localeRepository.create(makeLocale({ tag: 'es', name: 'es', nativeName: 'es' }));
+
+        await localeService.createEntry(
+            'es',
+            FRONTEND,
+            { key: 'cart.title', value: 'Carrito' },
+            testCallerContext
+        );
+
+        expect(metadataOf(auditSpy, localeAuditActions.ADMIN_LOCALE_ENTRY_CREATED)).toEqual({
+            locale: 'es',
+            app: FRONTEND,
+            entryKey: 'cart.title'
+        });
+    });
+
+    it('names a deleted entry by its key', async () => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+        await localeRepository.create(makeLocale({ tag: 'es', name: 'es', nativeName: 'es' }));
+        const entry = await localeEntryRepository.create(
+            makeLocaleEntry({ locale: 'es', app: FRONTEND, key: 'cart.title', value: 'Carrito' })
+        );
+
+        await localeService.removeEntry('es', FRONTEND, String(entry._id), testCallerContext);
+
+        expect(metadataOf(auditSpy, localeAuditActions.ADMIN_LOCALE_ENTRY_DELETED)).toEqual({
+            locale: 'es',
+            app: FRONTEND,
+            entryKey: 'cart.title'
+        });
+    });
+
+    it('records an import with its mode and what it did', async () => {
+        const auditSpy = observePort(auditPort.emitAuditEvent);
+        await localeRepository.create(makeLocale({ tag: 'es', name: 'es', nativeName: 'es' }));
+        await localeEntryRepository.create(
+            makeLocaleEntry({ locale: 'es', app: FRONTEND, key: 'cart.title', value: 'Carrito' })
+        );
+
+        await localeService.importEntries(
+            'es',
+            FRONTEND,
+            { 'cart.title': 'Cesta', 'cart.empty': 'Vacío' },
+            'merge',
+            testCallerContext
+        );
+
+        expect(metadataOf(auditSpy, localeAuditActions.ADMIN_LOCALE_ENTRY_IMPORTED)).toEqual({
+            mode: 'merge',
+            app: FRONTEND,
+            created: 1,
+            updated: 1,
+            removed: 0,
+            revision: expect.any(Number)
         });
     });
 });

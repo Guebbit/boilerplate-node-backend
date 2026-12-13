@@ -57,6 +57,8 @@ describe.each([
         const api = jobOf(file, 'api');
 
         expect(worker?.static_configs?.[0]?.targets).toEqual([`worker:${workerPort}`]);
+        expect(api?.metrics_path).toBeDefined();
+        expect(api?.authorization).toBeDefined();
         expect(worker?.metrics_path).toBe(api?.metrics_path);
         expect(worker?.authorization).toEqual(api?.authorization);
     });

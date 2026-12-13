@@ -29,7 +29,6 @@ const EMPTY_STRING_CASES: readonly WriteCase[] = [
     ['post', '/notes', { title: '', body: 'Hello' }],
     ['patch', `/notes/${MISSING_ID}`, { title: '' }],
     ['post', `/users/${MISSING_ID}/assign-role`, { role: '' }],
-    ['patch', `/users/${MISSING_ID}`, { username: 'ab' }],
     ['post', '/account/login/2fa', { challenge: '', code: '123456' }],
     ['post', '/account/password/reset/confirm', { token: '', password: 'Sup3r-secret-Passw0rd!' }],
     ['patch', `/webhooks/subscriptions/${MISSING_ID}`, { eventTypes: [''] }]

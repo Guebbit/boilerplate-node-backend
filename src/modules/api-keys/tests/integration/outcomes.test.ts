@@ -522,7 +522,7 @@ describe('revoking everything a person minted', () => {
     it('still revokes when the owner cannot be looked up', async () => {
         const user = await createRealUser('revoke-lookup-fails');
         const context = contextFor(String(user._id));
-        await mintKey(context);
+        const minted = await mintKey(context);
         jest.spyOn(userService, 'getById').mockRejectedValue(new Error('db down'));
         const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
 
@@ -535,5 +535,6 @@ describe('revoking everything a person minted', () => {
         expect(mockOutbox.filter(({ template }) => template === 'api-keys.revoked')).toHaveLength(
             0
         );
+        expect(await revokedAtOf(minted.id)).toBeInstanceOf(Date);
     });
 });

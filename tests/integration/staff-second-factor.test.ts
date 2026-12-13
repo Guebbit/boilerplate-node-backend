@@ -44,6 +44,8 @@ describe('a staff role without an authenticator app', () => {
         const account = await api().get('/account').set('Authorization', bearer);
 
         expect(account.body.abilities.secondFactorRequired).toBe(true);
+        // The manager's own rules: `GET /webhooks/subscriptions` above is one of them.
+        expect(JSON.stringify(account.body.abilities.tenant)).not.toContain('WebhookSubscription');
     });
 
     it('is not told apart from a plain refusal when the rule is not the role’s anyway', async () => {

@@ -18,18 +18,6 @@ describe('keyId', () => {
          */
         expect(keyId('a-secret')).not.toBe(keyId('another-secret'));
     });
-
-    it('is derived from the secret, not a position — reordering must not change it', () => {
-        /**
-         * The doc's own requirement: dropping the oldest ring entry must not silently repoint an
-         * existing token's `kid` at a different key, which a positional scheme would do.
-         */
-        const ring = ['first-secret', 'second-secret'];
-        const idBefore = keyId(ring[1]);
-        const rotated = [ring[1]];
-
-        expect(keyId(rotated[0])).toBe(idBefore);
-    });
 });
 
 describe('keyForId', () => {
@@ -37,6 +25,18 @@ describe('keyForId', () => {
 
     it('finds the ring member a kid names', () => {
         expect(keyForId(ring, keyId('oldest-secret'))).toBe('oldest-secret');
+    });
+
+    it('names the same member after the ring is reordered or its oldest entry dropped', () => {
+        /**
+         * The doc's own requirement: dropping the oldest ring entry must not silently repoint an
+         * existing token's `kid` at a different key, which a positional scheme would do.
+         */
+        const kid = keyId('newest-secret');
+
+        expect(keyForId(['newest-secret', 'oldest-secret'], kid)).toBe('newest-secret');
+        expect(keyForId(['oldest-secret', 'newest-secret'], kid)).toBe('newest-secret');
+        expect(keyForId(['newest-secret'], kid)).toBe('newest-secret');
     });
 
     it('returns undefined for a kid naming no current member', () => {

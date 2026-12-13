@@ -398,20 +398,24 @@ describe('passwordChangeWithCurrent', () => {
         expect(login.success).toBe(true);
     });
 
-    it('validates the new pair before spending a bcrypt comparison', async () => {
+    it('validates the new pair before spending an argon2id comparison', async () => {
         const user = await createUser({ password: PASSPHRASE_PASSWORD });
 
         const response = asReject(
             await accountService.passwordChangeWithCurrent(
                 user.id,
-                PASSPHRASE_PASSWORD,
+                'wrong-guess',
                 REPLACEMENT_PASSWORD,
                 'different',
                 testCallerContext
             )
         );
 
+        // The pair's refusal, not the wrong current password's: the comparison never ran.
         expect(response.status).toBe(422);
+        expect(response.errors.map(({ message }) => message)).toEqual([
+            'Confirmation password must be the same of password.'
+        ]);
         const login = await accountService.login({
             email: user.email,
             password: PASSPHRASE_PASSWORD

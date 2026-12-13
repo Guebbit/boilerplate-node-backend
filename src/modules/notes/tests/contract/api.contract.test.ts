@@ -20,7 +20,7 @@ import { emptyFileSandbox } from '@tests/file-sandbox';
 import { MISSING_ID } from '@tests/ids';
 import { sendTwice } from '@tests/replay';
 import { NoteStatus } from '@types';
-import { createNote } from '../factories';
+import { createNote, readNote } from '../factories';
 import { decodablePng } from '@tests/images';
 
 setupTestDb();
@@ -475,6 +475,7 @@ describe('DELETE /notes/{id}', () => {
             .set('Authorization', bearer);
 
         expect(response.status).toBe(404);
+        expect(await readNote(String(theirs._id))).not.toBeNull();
     });
 });
 

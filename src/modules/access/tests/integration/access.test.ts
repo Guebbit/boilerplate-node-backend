@@ -368,7 +368,13 @@ describe('auditing a role change', () => {
         const site = await accessService.ensureTenant('default', 'Default');
         const auditSpy = observePort(auditPort.emitAuditEvent);
 
-        await seedMembership('target-user', String(site._id), 'tenant', 'manager');
+        await accessService.assignRole(
+            'target-user',
+            String(site._id),
+            'tenant',
+            'manager',
+            permissionsOfRole('admin')
+        );
 
         expect(auditSpy).not.toHaveBeenCalled();
     });

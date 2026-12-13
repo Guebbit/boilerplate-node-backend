@@ -1870,6 +1870,7 @@ describe('the running total of wrong codes', () => {
             .send({ challenge: login.body.challenge, code: mailedCode() });
 
         expect(response.status).toBe(422);
+        expect(response.body.errors[0].code).toBe('TWO_FACTOR_FACTORS_OFF');
     });
 
     it('is ended for the wait but not the count by a completed password reset', async () => {

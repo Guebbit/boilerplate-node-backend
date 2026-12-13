@@ -677,17 +677,22 @@ describe('logoutEverywhere', () => {
          *   2. "log out everywhere" removes the sessions
          *   3. that first request finishes its own work and saves the account
          *
-         * Sessions live in their own collection now, so saving the user cannot bring them back;
-         * this case is what notices if they ever move back onto the document.
+         * Sessions live in their own collection, so saving the user cannot bring them back.
+         * The epoch lives on the document, and a stale save must not roll it back.
          */
         const user = await createUserWithSessionsAndAReset();
         const staleCopy = (await userRepository.findByIdWithCredentials(String(user._id)))!;
 
         await accountService.logoutEverywhere(String(user._id), testCallerContext);
+        const before = await userRepository.findByIdWithCredentials(String(user._id));
+        const epoch = before?.tokensValidAfter;
         staleCopy.username = 'saved-late';
         await userRepository.save(staleCopy);
 
         expect(await sessionRowsOf(user.id)).toEqual([]);
+        expect(epoch).toBeInstanceOf(Date);
+        const stored = await userRepository.findByIdWithCredentials(String(user._id));
+        expect(stored?.tokensValidAfter).toEqual(epoch);
     });
 
     it('answers 422 for an id that is not an identifier at all', async () => {

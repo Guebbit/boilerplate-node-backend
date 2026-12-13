@@ -328,6 +328,7 @@ describe('POST /account/2fa/methods/{method}/setup with a code', () => {
             .send();
 
         expect(response.status).toBe(422);
+        expect(response.body.errors[0].message).toContain('armed methods');
     });
 
     it('matches the error contract for an armed email, refused before its code is checked', async () => {
@@ -340,5 +341,6 @@ describe('POST /account/2fa/methods/{method}/setup with a code', () => {
             .send({ code: '000000' });
 
         expect(response.status).toBe(422);
+        expect(response.body.errors[0].message).toContain('already on');
     });
 });

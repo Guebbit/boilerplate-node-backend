@@ -471,6 +471,23 @@ describe('PATCH /users/{id}', () => {
         expect(response.status).toBe(422);
     });
 
+    it('refuses a username under three characters, keeping the stored one', async () => {
+        const { bearer } = await authenticateAs('admin');
+        const target = await createUser({
+            username: 'patchshortname',
+            email: 'patchshortname@example.com'
+        });
+
+        const response = await api()
+            .patch(`/users/${String(target._id)}`)
+            .set('Authorization', bearer)
+            .send({ username: 'ab' });
+
+        expect(response.status).toBe(422);
+        const stored = await userRepository.findById(target.id);
+        expect(stored?.username).toBe('patchshortname');
+    });
+
     it.each([
         ['email', { email: 'taken-over@example.com' }],
         ['password', { password: PLAIN_PASSWORD }]

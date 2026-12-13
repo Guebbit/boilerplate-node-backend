@@ -41,6 +41,19 @@ describe('an api key over the real chain', () => {
     });
 
     /**
+     * `getAuth` hands a resolved key to its own budget, and a budget the request passed names
+     * itself in `RateLimit-Policy`. Without that hand-off only the global budget shows.
+     */
+    it("counts against the key's own request budget", async () => {
+        const secret = await credentialHolding(['read:User']);
+
+        const response = await api().get('/users').set('Authorization', `Bearer ${secret}`);
+
+        expect(response.status).toBe(200);
+        expect(response.headers['ratelimit-policy']).toContain('"api-key";');
+    });
+
+    /**
      * 403, not 401, and the difference is the whole point of splitting the two guards: the
      * credential authenticated fine, it just does not hold this key. A 401 here would mean the
      * identity guard rejected a valid credential, the same failure at a different status.

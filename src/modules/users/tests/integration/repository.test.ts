@@ -271,6 +271,9 @@ describe('userRepository', () => {
             await expect(
                 userRepository.writebackImage(String(created._id), 'key-1', urls)
             ).resolves.toBe(true);
+            const stored = await Users.findById(created._id).lean();
+            expect(stored).toMatchObject(urls);
+            expect(stored?.pendingImageKey).toBeUndefined();
         });
 
         it('answers true to a duplicate run of the same job, so its twin files are not deleted', async () => {

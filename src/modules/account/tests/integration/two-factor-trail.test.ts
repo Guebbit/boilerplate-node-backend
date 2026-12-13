@@ -2,8 +2,9 @@
  * @module
  * The trail a second factor leaves: a sign-in or a re-check proven with a BACKUP code is marked on
  * the audit row it already writes and mails the owner how many codes are left, while an app code
- * does neither; setting a method up is audited whatever the outcome. The rows are read where the
- * persistence sink would store them, after the credential scrubber ran.
+ * does neither; setting a method up is audited whatever the outcome; turning it off and mailing a
+ * login code are audited too. The rows are read where the persistence sink would store them,
+ * after the credential scrubber ran.
  */
 
 import { api } from '@tests/http';
@@ -13,6 +14,7 @@ import { codeFor } from '@tests/totp';
 import { forgetSessionEpoch } from '@tests/session-epoch';
 import { registerAuditSink, type AuditEntry } from '@infrastructure/observability/audit';
 import { createUser, userRepository, PLAIN_PASSWORD } from '@modules/users/tests/factories';
+import { accountUserService } from '@modules/users/friends/account';
 import { accountAuditActions } from '../../audit';
 
 /** Every mail the app queued, newest last. Named `mock*` because `jest.mock` is hoisted. */
@@ -205,5 +207,45 @@ describe('starting a setup', () => {
 
         expect(response.status).toBe(429);
         expect(rowsOf(accountAuditActions.AUTH_2FA_SETUP)).toMatchObject([{ outcome: 'failure' }]);
+    });
+});
+
+describe('turning two-factor off', () => {
+    it('is audited, naming every method and the backup code that proved it', async () => {
+        const { bearer, backupCodes } = await signedIn();
+
+        const response = await api()
+            .post('/account/2fa/disable')
+            .set('Authorization', bearer)
+            .send({ code: backupCodes[0] });
+
+        expect(response.status).toBe(200);
+        expect(rowsOf(accountAuditActions.AUTH_2FA_DISABLED)).toMatchObject([
+            { outcome: 'success', metadata: { method: 'all', factor: 'backup-code' } }
+        ]);
+    });
+});
+
+describe('a login code mailed on an unauthenticated request', () => {
+    it('is audited, naming the method', async () => {
+        const user = await createUser({ verifiedAt: new Date(), email: 'mailed@example.com' });
+        const withMail = await accountUserService.findByIdWithCredentials(user.id);
+        if (!withMail) throw new Error('the account was not stored');
+        withMail.twoFactorMethods.push({ method: 'email', enrolledAt: new Date() });
+        await accountUserService.persistTwoFactorWrite(withMail);
+        const login = await api()
+            .post('/account/login')
+            .send({ email: user.email, password: PLAIN_PASSWORD });
+        rows.length = 0;
+        registerAuditSink((entry) => rows.push(entry));
+
+        const response = await api()
+            .post('/account/login/2fa/send')
+            .send({ challenge: login.body.challenge, method: 'email' });
+
+        expect(response.status).toBe(200);
+        expect(rowsOf(accountAuditActions.AUTH_2FA_CODE_SENT)).toMatchObject([
+            { outcome: 'success', metadata: { method: 'email' } }
+        ]);
     });
 });

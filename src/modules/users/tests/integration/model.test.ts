@@ -18,7 +18,7 @@ setupTestDb();
 const expectNoCredentials = (payload: unknown) => {
     const serialised = JSON.stringify(payload);
     expect(serialised).not.toContain('password');
-    expect(serialised).not.toContain('$2b$');
+    expect(serialised).not.toContain('$argon2');
 };
 
 // A user, as a credential-exposure test seeds one.
