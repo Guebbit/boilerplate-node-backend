@@ -505,6 +505,25 @@ describe('the web boot and the worker boot, as two processes on a real broker', 
                 expect(await consumers(queue)).toBe(0);
 
                 jest.resetModules();
+                // The worker's registries are fresh: `smtp` is its only mail transport, and `log` is a development double.
+                // Its boot collects only the modules' own templates, so the fixture one is added below.
+                const { registerMailTransport } =
+                    await import('@infrastructure/adapters/mail-transports');
+                const { logMailTransport } =
+                    await import('../../scenarios/support/doubles/mail-log');
+                registerMailTransport('log', logMailTransport);
+                const { FIXTURE_MAIL_DIRECTORY } = await import('@tests/fixture-mail');
+                jest.doMock('../../src/modules', () => {
+                    const actual =
+                        jest.requireActual<typeof import('../../src/modules')>('../../src/modules');
+                    return {
+                        ...actual,
+                        enabledModuleDirectories: (kind: 'locales' | 'templates') => [
+                            ...actual.enabledModuleDirectories(kind),
+                            ...(kind === 'templates' ? [FIXTURE_MAIL_DIRECTORY] : [])
+                        ]
+                    };
+                });
                 const { createWorker } = await import('@app/worker-process');
                 const workerQueue = await import('@infrastructure/adapters/queue');
                 adapters.push(workerQueue);
@@ -518,8 +537,15 @@ describe('the web boot and the worker boot, as two processes on a real broker', 
                 );
 
                 expect(await consumers(queue)).toBe(1);
+                // A failed job leaves the work queue too: wait out a whole retry chain, then it must be in neither companion.
+                await quiet((RETRY_DELAY_SECONDS * MAX_ATTEMPTS + 1) * 1000);
+                expect([
+                    await depth(workerQueue.retryQueueOf(queue)),
+                    await depth(workerQueue.deadLetterQueueOf(queue))
+                ]).toEqual([0, 0]);
             } finally {
                 jest.dontMock('@infrastructure/runtime/database');
+                jest.dontMock('../../src/modules');
                 await Promise.all(stops.map((stop) => stop().catch(() => undefined)));
             }
         }));
