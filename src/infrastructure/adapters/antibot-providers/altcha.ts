@@ -101,9 +101,11 @@ const payloadId = (payload: string): string | undefined => {
 
 /**
  * altcha-lib: verify the payload the widget returns — signature, expiry and the work itself.
- * Single-use is ours, around it: a read-only "already spent?" first, no store handed to `verify`
- * (the library would record the id BEFORE checking the signature), and the claim only for a
- * payload that verified. A payload with no id cannot be made single-use, so it is refused.
+ * Single-use is ours, around it: a read-only "already spent?" first, so a replayed payload is
+ * refused before the work is checked again, and the claim only for a payload that verified.
+ * Our store is not handed to the library's `verify`: the library would record the id itself
+ * after verifying, and `claim()` would then find it taken and refuse every valid payload.
+ * A payload with no id cannot be made single-use, so it is refused.
  * https://github.com/altcha-org/altcha-lib#verifysolution
  */
 const check = (payload: string): Promise<RungVerdict> => {
