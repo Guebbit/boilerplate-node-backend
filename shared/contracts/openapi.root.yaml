@@ -516,6 +516,14 @@ components:
                 $ref: '#/components/schemas/Id'
             description: Resource identifier
 
+        ProductIdPathParam:
+            name: productId
+            in: path
+            required: true
+            schema:
+                $ref: '#/components/schemas/Id'
+            description: Product identifier
+
     # Response headers a module's operations reuse.
     headers:
         Location:
@@ -921,6 +929,31 @@ components:
                 `Locale` makes for which language tags a deployment supports.
             pattern: '^[A-Z]{2}$'
             example: IT
+        # One address, field by field: every address schema and its write bodies `$ref` these, so a
+        # limit moves in one place. `minLength: 1`
+        # because `''` is never a synonym for "absent".
+        AddressFullName:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: The name the parcel is addressed to.
+        AddressStreet:
+            type: string
+            minLength: 1
+            maxLength: 200
+        AddressCity:
+            type: string
+            minLength: 1
+            maxLength: 100
+        AddressZip:
+            type: string
+            minLength: 1
+            maxLength: 20
+            description: Postal code, free-form (formats differ per country).
+        AddressPhone:
+            type: string
+            minLength: 1
+            maxLength: 32
         ImageUrl:
             type: string
             format: uri-reference
@@ -1107,7 +1140,7 @@ components:
                 # Inlined rather than `$ref`ing `Email`: that schema is shared with WRITABLE
                 # request bodies, and `readOnly` belongs to this field's use here, not to every one
                 # of them. A client shows it as a banner, never writes it — the request body's own
-                # `email` is what starts a change (see docs/modules/account.md#proving-an-address).
+                # `email` is what starts a change.
                 pendingEmail:
                     type: string
                     format: email

@@ -137,7 +137,10 @@ file (`../notes/openapi.yaml#/components/schemas/Note`). Only what has no single
 | Cross-domain requests | `RequiredIdempotencyKeyHeader`                                     | belongs to a middleware in `infrastructure`                                          |
 | The shell's own       | `HealthPing`, the `System` tag                                     | `GET /` belongs to no module, so neither does its answer                             |
 
-The root file is the authority for the exact set. Everything else is owned: `Note` by `notes`.
+The root file is the authority for the exact set. It is the same file on every tier, and the bundle
+prunes what a tier never references. A later addition used by two or more modules, or a security
+scheme, is written here once and bubbles up from empty; a later addition only one module uses goes in
+that module. Everything else is owned: `Note` by `notes`.
 
 **A `$ref` between two modules follows `module.yaml` `dependsOn`.** Nothing checks it: deleting
 the sibling fails the bundle on a dangling reference, which is how an undeclared one shows.
