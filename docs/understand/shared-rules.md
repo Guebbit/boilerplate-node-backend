@@ -53,15 +53,15 @@ Two things deliberately do **not** go to YAML:
 
 ## 3 · Layout
 
-| What              | Where                                                                                                     |
-| ----------------- | --------------------------------------------------------------------------------------------------------- |
-| Rule data         | `shared/rules/<name>.yaml`                                                                                |
-| Its schema        | Zod, in `src/infrastructure/config/shared-rules/<name>.ts`, listed in `registry.ts`                       |
-| Its JSON Schema   | `shared/rules/schemas/<name>.generated.schema.json`, generated, committed                                 |
-| Its TS (opt-in)   | `<out>.generated.ts`, an `as const` file built from the YAML, gitignored                                  |
-| Cases             | `shared/cases/<name>.cases.yaml`                                                                          |
-| Cases test        | `tests/cross-cutting/<name>-conformance.test.ts`, through `tests/support/cases.ts`                        |
-| Module-owned rule | `src/modules/<module>/rules.yaml` + `rules.schema.ts`, or a data file under `src/modules/<module>/rules/` |
+| What              | Where                                                                                                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rule data         | `shared/rules/<name>.yaml`                                                                                                                                           |
+| Its schema        | Zod, in `src/infrastructure/config/shared-rules/<name>.ts`, listed in `registry.ts`                                                                                  |
+| Its JSON Schema   | `shared/rules/schemas/<name>.generated.schema.json`, generated, committed                                                                                            |
+| Its TS (opt-in)   | `<out>.generated.ts`, an `as const` file built from the YAML, gitignored                                                                                             |
+| Cases             | `shared/cases/<name>.cases.yaml`; one module's: `src/modules/<module>/cases/<topic>.cases.yaml`                                                                      |
+| Cases test        | `tests/cross-cutting/<name>-conformance.test.ts`; one module's: `src/modules/<module>/tests/unit/<topic>-conformance.test.ts`; both through `tests/support/cases.ts` |
+| Module-owned rule | `src/modules/<module>/rules.yaml` + `rules.schema.ts`, or a plain data file `src/modules/<module>/<kind>.<qualifier>.<ext>` (`rules.<name>.txt`)                     |
 
 `shared/**` is byte-identical in both repos. The twin picks the files up from there; nothing here
 writes to the twin.
@@ -129,8 +129,10 @@ flowchart LR
 ## 6 · Adding a case
 
 1. Write `shared/cases/<name>.cases.yaml`. Each case has a `name` (one sentence) and an `expect`.
-   Put every `allow` next to the `deny` that bounds it.
-2. Write the test with `describeCases(file, caseSchema, run)`. A file with no cases fails on its
+   Put every `allow` next to the `deny` that bounds it. A case only one module's code answers goes
+   in `src/modules/<module>/cases/`.
+2. Write the test with `describeCases(file, caseSchema, run)`; `file` is `'<topic>'` for a shared
+   file or `'<module>/<topic>'` for a module's. A file with no cases fails on its
    own (`it.each` throws on an empty table), and a malformed case fails the strict parse.
 3. A case that fails on this backend is a bug here. Fix it in the same change.
 
@@ -142,7 +144,8 @@ already say about themselves.
 - **A rule file** (`shared/rules/*.yaml`, a module's `module.yaml` blocks) names its generated reader in
   its own header; the reader's `*.generated.ts` header names the source.
 - **A cases file** (`shared/cases/*.cases.yaml`) is run by the `tests/cross-cutting/<name>-conformance.test.ts`
-  of the same name.
+  of the same name; a module's (`src/modules/<module>/cases/*.cases.yaml`) by the
+  `<topic>-conformance.test.ts` in its own `tests/unit/`.
 - **`shared/authorization-keys.generated.yaml`** is not on the rules generator: the frontend cannot run
   it, so `api.generated/permission-vocabulary.ts` and the frontend's copy are built from it instead.
 

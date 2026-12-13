@@ -37,12 +37,12 @@ const ACTIONS_BLOCK = /^actions:\r?\n([\s\S]*?)(?=^rules:)/m;
 /** One `    - verb` list item, and nothing else on the line. */
 const ACTION_ITEM = /^\s*-\s+(\S+)\s*$/;
 
-/** What {@link assembleAuthorizationKeys} reads: the root file, the `core` fragment and the modules folder. */
+/** What {@link assembleAuthorizationKeys} reads: the root file, the kernel fragment and the modules folder. */
 export interface AuthorizationSources {
     /** The root residual file: everything no module owns — preamble, `version`, `actions`, `implies`, `scopes`, the closing note. */
     rootFile: string;
-    /** The app-level rules and sets — `read:Translation`, `update:Translation` — that belong to `core`, not to one module. */
-    coreFile: string;
+    /** The app-level rules and sets — `read:Translation`, `update:Translation` — that belong to the kernel, not to one module. */
+    kernelFile: string;
     /** A `src/modules` directory (the real one, or a test's scratch tree). */
     modulesRoot: string;
     /** The historical section order; a preference, not a registry — see `./section-order`. */
@@ -144,12 +144,12 @@ const joinActions = (blocks: readonly { file: string; actions: Map<string, strin
 /**
  * Assemble the bundle from the root file plus every fragment that exists, in `preferred` order, extras appended.
  * A module deleted from the tree drops out with its own fragment — nothing lists it by hand.
- * @param sources - the root file, the `core` fragment, the modules folder and the section order
+ * @param sources - the root file, the kernel fragment, the modules folder and the section order
  * @throws {Error} when the root file lacks a marker the assembly splices at, or a fragment is malformed
  */
 export const assembleAuthorizationKeys = ({
     rootFile,
-    coreFile,
+    kernelFile,
     modulesRoot,
     preferred
 }: AuthorizationSources): string => {
@@ -167,7 +167,7 @@ export const assembleAuthorizationKeys = ({
     ]);
     const blocks = sections.map((section) => {
         const file =
-            section === 'core' ? coreFile : path.join(modulesRoot, section, 'authorization.yaml');
+            section === 'core' ? kernelFile : path.join(modulesRoot, section, 'authorization.yaml');
         return { file, ...fragmentBlocks(file, section) };
     });
     const actions = joinActions(blocks);

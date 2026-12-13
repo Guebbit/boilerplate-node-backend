@@ -28,7 +28,7 @@ Report path and file names: RULES.md rules 4 and 5. A `whole-repo` run: see the 
   module in its nearest family. Matching rows across runs is by rule text and source, never by
   slice.
 - **SYS** owns every source in the read list that belongs to no module: `shared/**`,
-  `shared/contracts/*.root.yaml`, `asyncapi.workers.yaml`, `authorization-keys.core.yaml`,
+  `shared/contracts/*.root.yaml`, `asyncapi.workers.yaml`, `authorization-keys.kernel.yaml`,
   `docs/understand/**/*.md`, `docs/{build,understand,operate,reference}/*.md`. SYS reads them in full. A family slice
   searches them for its modules' names, subjects, route segments and error codes, the same way a
   module run does.
@@ -48,7 +48,7 @@ From the contract and the docs, NOT from the implementation:
 
 - Contracts:
     - the module's own `openapi*.yaml` and `asyncapi*.yaml` fragments;
-    - `shared/contracts/*.root.yaml`, `asyncapi.workers.yaml` and `authorization-keys.core.yaml`;
+    - `shared/contracts/*.root.yaml`, `asyncapi.workers.yaml` and `authorization-keys.kernel.yaml`;
     - every other YAML in `src/modules/<module>/`: `rules.yaml`, `authorization.yaml`, `module.yaml`.
 
     Cite these. Never cite the generated root bundles (`openapi.yaml`, `asyncapi*.yaml` at the repo
