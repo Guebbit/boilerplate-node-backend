@@ -11,13 +11,14 @@
  *   - **Teardown.** A disconnect that does not clear both intervals leaves timers writing to a dead
  *     socket for the life of the process, and a `Set` entry that is never deleted pins the whole
  *     `Response` in memory. Neither shows up as an error anywhere.
- *   - **Error absorption.** A rejected metrics read, or a `write()` to a socket the client already
- *     dropped, must not escape an interval callback — an unhandled rejection there takes the
- *     process down.
+ *   - **Error absorption.** A rejected metrics read is logged and its frame skipped; a `write()` to
+ *     a socket the client already dropped is swallowed. Neither may escape an interval callback:
+ *     an unhandled rejection there takes the process down.
  *
  * `getHttpRequestCounters` is mocked and the clock is faked, so the frames are deterministic.
  */
 import { ObservabilityMetricsPayloadSchema } from '@types';
+import { logger } from '@infrastructure/adapters/logger';
 import { asStub } from '@tests/stub';
 import type { Response } from 'express';
 
@@ -405,7 +406,36 @@ describe('the SSE metrics stream', () => {
             ]);
         });
 
+        it('warns once with the reason while the metrics read keeps failing', async () => {
+            const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+            const reason = new Error('registry down');
+            getHttpRequestCounters.mockRejectedValue(reason);
+            open();
+
+            await jest.advanceTimersByTimeAsync(0);
+            await jest.advanceTimersByTimeAsync(UPDATE_INTERVAL_MS);
+
+            expect(warn).toHaveBeenCalledTimes(1);
+            expect(warn).toHaveBeenCalledWith(expect.objectContaining({ error: reason }));
+        });
+
+        it('warns again after a read recovered', async () => {
+            const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+            getHttpRequestCounters
+                .mockRejectedValueOnce(new Error('registry down'))
+                .mockResolvedValueOnce({ totalRequests: 10, totalErrors: 2 })
+                .mockRejectedValueOnce(new Error('registry down again'));
+            open();
+
+            await jest.advanceTimersByTimeAsync(0);
+            await jest.advanceTimersByTimeAsync(UPDATE_INTERVAL_MS);
+            await jest.advanceTimersByTimeAsync(UPDATE_INTERVAL_MS);
+
+            expect(warn).toHaveBeenCalledTimes(2);
+        });
+
         it('survives a write to a socket the client already dropped', async () => {
+            const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
             const fake = open();
             fake.write.mockImplementationOnce(() => {
                 throw new Error('EPIPE');
@@ -413,6 +443,7 @@ describe('the SSE metrics stream', () => {
 
             await expect(jest.advanceTimersByTimeAsync(0)).resolves.toBeUndefined();
             expect(fake.frames).toHaveLength(0);
+            expect(warn).not.toHaveBeenCalled();
         });
     });
 });

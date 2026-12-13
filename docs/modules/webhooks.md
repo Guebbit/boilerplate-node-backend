@@ -96,8 +96,7 @@ that something happened; this module cannot ask them anything back, and it does 
 their event name constants to listen for it. Each of them declares its own `publicEvents` on its `module.ts` manifest — a domain event name
 mapped to a projection of that event's payload — and `webhooks/module.ts`'s `onRegistered` hook
 collects every registered module's declarations (`kernel/registry.ts`'s `resolvePublicEvents`) and
-subscribes to each one generically on the kernel's domain-event bus, the same shape
-`delivery` uses for `order.status_changed`. This module imports no sibling, and
+subscribes to each one generically on the kernel's domain-event bus. This module imports no sibling, and
 nothing calls back into any publishing module's business logic.
 
 **The public event catalogue is a contract, not an accident.** Each module that fires a webhook
@@ -181,7 +180,7 @@ To add a webhook: write the fragment, add the `publicEvents` entry, run `npm run
 
 Full detail: [Webhook delivery, switches and updates](./webhooks-delivery.md#the-delivery-path).
 
-The outbox gives the fan-out its idempotence. Delivery is at-least-once, so the relay may offer the same event twice; a unique `(subscriptionId, eventId)` index turns a redelivered fan-out into a no-op, and `webhooks/services/publish.ts` is the reference for the pattern: a unique index plus "duplicate key means already done". The fan-out attempts every target and then fails (`Promise.allSettled`, then a throw), so one bad subscription does not starve the rest and the relay retries, skipping rows already created. The module's own queue is the one process boundary the in-process event bus does not cross: see [the outbox](../understand/outbox.md).
+The outbox gives the fan-out its idempotence. Delivery is at-least-once, so the relay may offer the same event twice; a unique `(subscriptionId, eventId)` index turns a redelivered fan-out into a no-op, and `webhooks/services/publish.ts` is the reference for the pattern: a unique index plus "duplicate key means already done". The fan-out attempts every target and then fails (`Promise.allSettled`, each failure logged with its subscription and reason, then a throw), so one bad subscription does not starve the rest and the relay retries, skipping rows already created. The module's own queue is the one process boundary the in-process event bus does not cross: see [the outbox](../understand/outbox.md).
 
 `POST …/enable` on an enabled subscription and `POST …/disable` on a disabled one answer **409** with `WEBHOOK_SUBSCRIPTION_ALREADY_ENABLED` (and its disabled twin), not 200, because enabling resets the failure streak and a repeat must not re-run it. A secret's removal is a 204: the subscription is one read away. See [Write methods](../understand/write-methods.md).
 

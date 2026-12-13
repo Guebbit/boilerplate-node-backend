@@ -544,7 +544,8 @@ export const remove = (
 
 /**
  * `personalData.erase` hook: forget the owner of every subscription an erased staff member
- * configured. Same rule as the order timeline's actor: the row stays, the person goes.
+ * configured. Same rule as a translation's translator (`locales`, `forgetTranslator`): the row
+ * stays, the person goes.
  *
  * @param userId - the erased account's id
  * @param session - the erasure's transaction

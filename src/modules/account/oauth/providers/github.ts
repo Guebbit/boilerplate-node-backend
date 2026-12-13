@@ -6,6 +6,7 @@
  */
 
 import type * as client from 'openid-client';
+import { z } from 'zod';
 import { readCappedJson, DEFAULT_BODY_CAP_BYTES } from '@infrastructure/http/read-capped-body';
 import { OAUTH_FETCH_TIMEOUT_MS } from '../config';
 import type { OAuthIdentity, OAuthProvider } from './port';
@@ -26,26 +27,28 @@ const SERVER: client.ServerMetadata = {
     token_endpoint: 'https://github.com/login/oauth/access_token'
 };
 
-/** The one profile field this app reads off `GET /user`. */
-interface GithubUser {
-    id: number;
-    login: string;
-    name?: string | null;
-    avatar_url?: string;
-}
+/**
+ * The profile fields this app reads off `GET /user`. `name` and `avatar_url` are only cosmetic:
+ * nullable in GitHub's documented answer, and a missing one must not refuse the login.
+ * https://docs.github.com/en/rest/users/users#get-the-authenticated-user
+ */
+const githubUserSchema = z.object({
+    id: z.number(),
+    login: z.string(),
+    name: z.string().nullish(),
+    avatar_url: z.string().nullish()
+});
 
-/** One entry of `GET /user/emails`. */
-interface GithubEmail {
-    email: string;
-    primary: boolean;
-    verified: boolean;
-}
+/** `GET /user/emails`: every address on the account, checked before the primary is picked. */
+const githubEmailsSchema = z.array(
+    z.object({ email: z.string(), primary: z.boolean(), verified: z.boolean() })
+);
 
 /**
  * GitHub's REST API: a bearer call, versioned by the `Accept` header rather than a URL segment.
  * https://docs.github.com/en/rest/using-the-rest-api/getting-started-with-the-rest-api
  */
-const githubApiGet = <T>(path: string, accessToken: string): Promise<T> =>
+const githubApiGet = (path: string, accessToken: string): Promise<unknown> =>
     fetch(`https://api.github.com${path}`, {
         headers: {
             Authorization: `Bearer ${accessToken}`,
@@ -57,24 +60,22 @@ const githubApiGet = <T>(path: string, accessToken: string): Promise<T> =>
         redirect: 'error'
     }).then((response) => {
         if (!response.ok) throw new Error(`GitHub API ${path} failed: ${response.status}`);
-        // The type argument is an annotation, not a check: callers narrow what they read.
-        return readCappedJson(response, DEFAULT_BODY_CAP_BYTES) as Promise<T>;
+        return readCappedJson(response, DEFAULT_BODY_CAP_BYTES);
     });
 
 /**
- * What this app reads off the two profile calls, once the shapes are known. Written as a check
- * rather than a cast: a malformed or future-shaped `/user` answer would otherwise pass
- * `String(undefined)` through as the literal providerId `"undefined"`, colliding every affected
- * account onto one identity row.
+ * What this app reads off the two checked profile calls. Checked, not cast: a malformed or
+ * future-shaped `/user` answer would otherwise pass `String(undefined)` through as the literal
+ * providerId `"undefined"`, colliding every affected account onto one identity row.
  *
  * @param user - the `/user` answer
  * @param emails - the `/user/emails` answer
- * @throws {Error} when the profile carries no numeric id, or no email is marked primary
+ * @throws {Error} when no email is marked primary
  */
-const identityOf = (user: GithubUser, emails: GithubEmail[]): OAuthIdentity => {
-    if (typeof user.id !== 'number')
-        throw new TypeError('GitHub token exchange: profile response carries no id');
-
+const identityOf = (
+    user: z.infer<typeof githubUserSchema>,
+    emails: z.infer<typeof githubEmailsSchema>
+): OAuthIdentity => {
     /**
      * The primary is the one address that identifies the account; a non-primary verified
      * address is not the same claim — see the port's `emailVerified` doc.
@@ -87,7 +88,7 @@ const identityOf = (user: GithubUser, emails: GithubEmail[]): OAuthIdentity => {
         email: primary.email,
         emailVerified: primary.verified,
         name: user.name ?? user.login,
-        imageUrl: user.avatar_url
+        imageUrl: user.avatar_url ?? undefined
     };
 };
 
@@ -116,9 +117,13 @@ export const githubOAuthProvider: OAuthProvider = {
     exchangeCode: (callbackUrl, expected) =>
         redeemCode(configurationFor(PROVIDER_NAME, SERVER), callbackUrl, expected)
             .then(({ access_token: accessToken }) =>
+                // Zod `parse`: throws a ZodError naming the failing path on any other shape.
+                // https://zod.dev/api
                 Promise.all([
-                    githubApiGet<GithubUser>('/user', accessToken),
-                    githubApiGet<GithubEmail[]>('/user/emails', accessToken)
+                    githubApiGet('/user', accessToken).then((body) => githubUserSchema.parse(body)),
+                    githubApiGet('/user/emails', accessToken).then((body) =>
+                        githubEmailsSchema.parse(body)
+                    )
                 ])
             )
             .then(([user, emails]) => identityOf(user, emails))

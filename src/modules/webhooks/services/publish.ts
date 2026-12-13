@@ -82,9 +82,10 @@ const deliverToOne = (
  * keeps its id and `createDeliveryRow` recognises it; a plain in-process emit has none and gets a
  * fresh one. `aggregateId` is stored on every row as its `subjectId`, so the log can open the record.
  *
- * Every matching subscription is attempted even when one fails (`allSettled`), and the failures
- * are then thrown together: the event bus reports `false` and the outbox retries, while the
- * subscriptions that already have their row are skipped on that retry.
+ * Every matching subscription is attempted even when one fails (`allSettled`), each failure is
+ * logged with its subscription and reason, and the failures are then thrown together: the event
+ * bus reports `false` and the outbox retries, while the subscriptions that already have their row
+ * are skipped on that retry.
  */
 const fanOut = (
     event: PublicEventProjection,
@@ -95,25 +96,32 @@ const fanOut = (
             matchesEventFilter(event.eventType, subscription.eventTypes)
         );
         return Promise.allSettled(
-            matches.map((subscription) => deliverToOne(subscription, event, eventId, aggregateId))
+            matches.map((subscription) =>
+                deliverToOne(subscription, event, eventId, aggregateId).catch((error: unknown) => {
+                    // Stryker disable next-line all
+                    logger.error({
+                        message: 'webhooks: failed to fan out to a subscription',
+                        subscriptionId: String(subscription._id),
+                        eventId,
+                        error
+                    });
+                    throw error;
+                })
+            )
         ).then((outcomes) => {
             const failures = outcomes.filter((outcome) => outcome.status === 'rejected');
             if (failures.length === 0) return;
-            // Stryker disable next-line all
-            logger.error({
-                message: 'webhooks: failed to fan out to a subscription',
-                failed: failures.length,
-                of: matches.length
-            });
-            throw new Error(`webhooks: ${String(failures.length)} fan-out(s) failed`);
+            throw new Error(
+                `webhooks: ${String(failures.length)} of ${String(matches.length)} fan-out(s) failed`
+            );
         });
     });
 
 /**
  * One domain-event listener for one {@link PublicEventTarget}: project the payload, and fan out
  * only when the projection actually names a public event — `target.toPublicEvent` answers
- * `undefined` for a payload that isn't one, `order.status_changed` outside `to: 'paid'`
- * being the only case that happens today.
+ * `undefined` for a payload that isn't one, such as a status change outside the transitions its
+ * module publishes.
  *
  * Two casts, both narrowing something the compiler genuinely cannot see, not laundering `any`:
  * `domainEventName` is a real `DomainEventName` because it came off a module's own manifest at

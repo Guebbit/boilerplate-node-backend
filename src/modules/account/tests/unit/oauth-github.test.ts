@@ -207,9 +207,8 @@ describe('githubOAuthProvider.exchangeCode', () => {
     });
 
     /**
-     * `githubApiGet<GithubUser>`'s `T` is a compile-time annotation only — nothing checked
-     * that `/user` actually carried an `id`. `String(undefined)` reads as the literal providerId
-     * `"undefined"`, which every account missing `id` the same way would collide onto.
+     * `/user` is parsed, not cast: a missing `id` must refuse, not mint the providerId
+     * `"undefined"`, which every account missing it would collide onto.
      */
     it('rejects a profile response with no id, rather than minting providerId "undefined"', async () => {
         jest.spyOn(globalThis, 'fetch')
@@ -217,7 +216,19 @@ describe('githubOAuthProvider.exchangeCode', () => {
             .mockResolvedValueOnce(jsonResponse({ ...user, id: undefined }))
             .mockResolvedValueOnce(jsonResponse(emails));
 
-        await expect(exchange()).rejects.toThrow(/id/);
+        // The path, not a bare /id/: "Invalid input" also contains those letters.
+        await expect(exchange()).rejects.toThrow(/"path":\s*\[\s*"id"\s*\]/);
+    });
+
+    it('refuses an emails entry whose `primary` is not a boolean, rather than trusting a truthy value', async () => {
+        jest.spyOn(globalThis, 'fetch')
+            .mockResolvedValueOnce(jsonResponse(TOKEN))
+            .mockResolvedValueOnce(jsonResponse(user))
+            .mockResolvedValueOnce(
+                jsonResponse([{ email: 'ada@example.com', primary: 'yes', verified: true }])
+            );
+
+        await expect(exchange()).rejects.toThrow();
     });
 
     /**

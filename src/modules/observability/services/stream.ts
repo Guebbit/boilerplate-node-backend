@@ -8,6 +8,7 @@
  */
 
 import type { Response } from 'express';
+import { logger } from '@infrastructure/adapters/logger';
 import { openSseStream } from '@infrastructure/http/sse';
 import {
     /**
@@ -90,18 +91,39 @@ export const buildObservabilityPayload = (): Promise<ObservabilityMetricsPayload
 };
 
 /**
- * Fires-and-forgets a metrics event — errors are silently swallowed to avoid crashing the stream.
- * Two failure modes are absorbed: a rejected metrics read, and a `write()` on a socket the client
- * already dropped. Neither is worth tearing the stream down for, and an unhandled rejection
- * inside an interval callback would take the process with it.
+ * One stream's metrics pusher. Fires-and-forgets a metrics event: a failed metrics read skips the
+ * frame and is logged at `warn`; a `write()` on a socket the client already dropped is swallowed.
+ * Neither may escape: an unhandled rejection inside an interval callback would take the process
+ * with it.
+ *
+ * The warning is given once per stream until a read succeeds again, so a read outage does not log
+ * every tick of every open stream.
  */
-const writeMetricsEvent = (response: Response, eventName: ObservabilityChannel) => {
-    // `void` marks the floating promise as deliberate — the interval must not wait on it.
-    void buildObservabilityPayload()
-        .then((payload) => {
-            writeEvent(response, eventName, payload);
-        })
-        .catch(() => undefined);
+const metricsPusher = (response: Response) => {
+    let readFailing = false;
+
+    return (eventName: ObservabilityChannel) => {
+        // `void` marks the floating promise as deliberate — the interval must not wait on it.
+        void buildObservabilityPayload()
+            .then(
+                (payload) => {
+                    readFailing = false;
+                    writeEvent(response, eventName, payload);
+                },
+                (error: unknown) => {
+                    if (readFailing) return;
+                    readFailing = true;
+                    // Stryker disable next-line all
+                    logger.warn({
+                        message: 'observability: metrics frame skipped, its read failed',
+                        error
+                    });
+                }
+            )
+            // Only the write can land here: a socket the client already dropped, whose `close`
+            // teardown is on its way.
+            .catch(() => undefined);
+    };
 };
 
 /**
@@ -125,16 +147,17 @@ export const streamObservabilityMetrics = (
     if (!stream) return;
 
     sseClients.add(response);
+    const pushMetrics = metricsPusher(response);
     /**
      * Send the first payload immediately so the client has data before the first interval fires.
      * Without it the dashboard would render empty for the first 5 seconds. A distinct
      * SNAPSHOT channel (vs UPDATED) lets the client treat it as an initial state.
      */
-    writeMetricsEvent(response, OBSERVABILITY_CHANNELS.METRICS_SNAPSHOT);
+    pushMetrics(OBSERVABILITY_CHANNELS.METRICS_SNAPSHOT);
 
     // Periodic data push — the actual purpose of the stream.
     const updatesInterval = setInterval(() => {
-        writeMetricsEvent(response, OBSERVABILITY_CHANNELS.METRICS_UPDATED);
+        pushMetrics(OBSERVABILITY_CHANNELS.METRICS_UPDATED);
     }, UPDATE_INTERVAL_MS);
 
     /**
@@ -142,7 +165,7 @@ export const streamObservabilityMetrics = (
      * comment, so the client can also use it as a liveness signal.
      */
     const heartbeatInterval = setInterval(() => {
-        writeMetricsEvent(response, OBSERVABILITY_CHANNELS.HEARTBEAT);
+        pushMetrics(OBSERVABILITY_CHANNELS.HEARTBEAT);
     }, HEARTBEAT_INTERVAL_MS);
 
     /**

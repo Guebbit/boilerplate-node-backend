@@ -15,6 +15,7 @@ import {
 } from '@modules/webhooks/repository';
 import { mintRingSecret } from '@modules/webhooks/secrets';
 import { TEST_TENANT_ID } from '@tests/callers';
+import { logger } from '@infrastructure/adapters/logger';
 
 jest.mock('@infrastructure/adapters/queue', () => ({
     publishToQueue: () => Promise.resolve(true)
@@ -92,5 +93,26 @@ describe('webhook fan-out', () => {
 
         const [row] = await webhookDeliveryRepository.findDue(10);
         expect(row.toObject()).not.toHaveProperty('subjectId');
+    });
+
+    it('logs each failed subscription with its reason, and still writes the others', async () => {
+        const failing = await subscribe(['user.setup_requested'], true);
+        const healthy = await subscribe(['user.setup_requested'], true);
+        const thatError = new Error('disk full');
+        const create = webhookDeliveryRepository.create.bind(webhookDeliveryRepository);
+        jest.spyOn(webhookDeliveryRepository, 'create').mockImplementation((data) =>
+            String(data.subscriptionId) === String(failing._id)
+                ? Promise.reject(thatError)
+                : create(data)
+        );
+        const logged = jest.spyOn(logger, 'error').mockImplementation(() => logger);
+
+        await expect(announceSetup()).resolves.toBe(false);
+
+        expect(logged).toHaveBeenCalledWith(
+            expect.objectContaining({ subscriptionId: String(failing._id), error: thatError })
+        );
+        const rows = await webhookDeliveryRepository.findDue(10);
+        expect(rows.map((row) => String(row.subscriptionId))).toEqual([String(healthy._id)]);
     });
 });
