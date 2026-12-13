@@ -300,16 +300,18 @@ run -d --name "$ID-scheduled" --network "$NET" --user 1000:1000 --read-only --ca
     -e BACKUP_HOST=drill -e BACKUP_REPOSITORY=/repo -e 'BACKUP_SCHEDULE=* * * * *' "$IMAGE" >/dev/null
 run -d --name "$ID-dormant" --network "$NET" --user 1000:1000 --read-only --cap-drop ALL --tmpfs /tmp:mode=1777,size=16m \
     "$IMAGE" >/dev/null
+# No `grep -q` in these pipelines: it exits on the first match, `docker logs` dies of SIGPIPE, and `pipefail`
+# turns that into a failure although the text was found.
 for _ in $(seq 1 80); do
-    docker logs "$ID-scheduled" 2>&1 | grep -q 'backup: done' && break
+    docker logs "$ID-scheduled" 2>&1 | grep 'backup: done' >/dev/null && break
     sleep 2
 done
-docker logs "$ID-scheduled" 2>&1 | grep -q 'backup: done' || die "the scheduled container never completed a run"
+docker logs "$ID-scheduled" 2>&1 | grep 'backup: done' >/dev/null || die "the scheduled container never completed a run"
 echo "scheduled run: $(docker logs "$ID-scheduled" 2>&1 | grep 'backup: done' | head -1)"
 for name in scheduled dormant; do
     docker exec "$ID-$name" curl -fsS http://127.0.0.1:9746/health >/dev/null || die "$name container is not healthy"
 done
-docker logs "$ID-dormant" 2>&1 | grep -qi 'fail\|error' && die "the dormant container logged an error"
+docker logs "$ID-dormant" 2>&1 | grep -i 'fail\|error' >/dev/null && die "the dormant container logged an error"
 echo "both containers answer /health; the dormant one ran nothing"
 docker rm -f "$ID-scheduled" "$ID-dormant" "$ID-gatus" >/dev/null
 
