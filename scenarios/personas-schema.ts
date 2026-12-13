@@ -1,6 +1,6 @@
 /**
  * @module
- * The schema of `shared/scenarios/personas.yaml`, and the one place that reads the file: the
+ * The schema of `shared/scenarios/personas.generated.yaml`, and the one place that reads the file: the
  * demo login accounts, by the name the paired frontend's journeys use.
  *
  * Lives here, not under `src/infrastructure/`: infrastructure must not import `scenarios/`.
@@ -42,7 +42,7 @@ const accountSchema = z.strictObject({
     state: stateSchema
 });
 
-/** Shape of `shared/scenarios/personas.yaml`: every named account, exactly once. */
+/** Shape of `shared/scenarios/personas.generated.yaml`: every named account, exactly once. */
 export const personasSchema = z.strictObject({
     /** The base32 secret every authenticator-armed account is seeded with. */
     staffTotpSecret: z.string().min(1),
@@ -55,4 +55,4 @@ export const personasSchema = z.strictObject({
 });
 
 /** The parsed file. */
-export const personas = loadSharedRules('personas', personasSchema, 'scenarios');
+export const personas = loadSharedRules('personas.generated', personasSchema, 'scenarios');

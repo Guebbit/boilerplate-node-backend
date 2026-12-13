@@ -1,5 +1,5 @@
 /**
- * The text of `shared/rules/frontend-links.yaml`, assembled from the root file plus one
+ * The text of `shared/rules/frontend-links.generated.yaml`, assembled from the root file plus one
  * `frontend-links.yaml` per module. Pure, so a test can run it over a scratch tree; the script
  * that writes the file is `./frontend-links-bundle`.
  *

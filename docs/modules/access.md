@@ -59,7 +59,7 @@ Every rule this module declares and who holds it, role by role. The rule is what
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
 Credential: ✅ when an API key can be minted with the rule (a tier without an api-keys module mints none). Generated from the rules and sets in
-`src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.yaml`, asked of the
+`src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.generated.yaml`, asked of the
 evaluator — [Authorization](../understand/authorization.md) explains the model.
 
 <!-- permissions:end -->
@@ -69,7 +69,7 @@ evaluator — [Authorization](../understand/authorization.md) explains the model
 **Routeless on purpose.** Nothing in the boilerplate creates a tenant or grants a role over the
 wire — a deployment ships with one tenant, fixed at build time (`DEPLOYMENT_TENANT_ID`, which
 stays in `kernel/access/tenant.ts`, imported directly rather than looked up), and every role a
-person can hold comes from `shared/rules/authorization-roles.yaml`, never from a request. So there is no
+person can hold comes from `shared/rules/authorization-roles.generated.yaml`, never from a request. So there is no
 URL for this module to answer, and none of the route-guarding code — `kernel/permissions.ts`,
 `kernel/ability.ts`, `kernel/access/query.ts` — moved here with the data; those stay in the kernel
 because the guard itself is kernel code, and this module is the domain they ask about, not the
@@ -84,7 +84,7 @@ case here: `mounts` is optional on the manifest (see
 omits both.
 
 ::: tip Roles are data, permissions are code
-A role's PERMISSIONS live in `shared/rules/authorization-roles.yaml` — assembled from the root file and each
+A role's PERMISSIONS live in `shared/rules/authorization-roles.generated.yaml` — assembled from the root file and each
 module's own `authorization-roles.yaml`, the same result the PHP twin reads byte-for-byte — never in this module's own collection. What this module stores is the other
 half: WHO holds a role, in which tenant, at which scope. `assignRole` validates a name against the
 presets before writing a membership, so a role that exists nowhere can never be silently assigned;
@@ -141,7 +141,7 @@ flowchart LR
 ```
 
 So a staff role lists only the staff sets it adds, and the audience roles in
-`shared/rules/authorization-roles.yaml` hold every own-rows rule of the deployment. A rule an account holds
+`shared/rules/authorization-roles.generated.yaml` hold every own-rows rule of the deployment. A rule an account holds
 twice would say one thing in two places, so `tests/unit/kernel/permissions.test.ts` refuses a staff
 role that lists an audience rule. Verifying an address is one write (`verifiedAt`), with nothing to
 promote; an operator who types an address in sets it the same way.

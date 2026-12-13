@@ -67,7 +67,7 @@ components:
                     items: { type: string }
                     description: |
                         The tenant-scope roles this caller may assign through `POST`/`PUT`/`PATCH
-                        /users`, in the order `shared/rules/authorization-roles.yaml` declares them.
+                        /users`, in the order `shared/rules/authorization-roles.generated.yaml` declares them.
                         Computed by the same rule as the `403`/`422` those writes answer, so a role
                         picker built from it offers exactly what the write accepts. Empty for a
                         caller who may grant nothing. It has NO

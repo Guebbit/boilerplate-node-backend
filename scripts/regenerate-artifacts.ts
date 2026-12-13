@@ -90,7 +90,7 @@ const STEPS: readonly Step[] = [
         checks: true,
         install: true,
         because:
-            "shared/rules/authorization-roles.yaml, from the root file and every module's authorization-roles.yaml — read by kernel/permissions.ts at boot, and the shared-rules step below imports the kernel"
+            "shared/rules/authorization-roles.generated.yaml, from the root file and every module's authorization-roles.yaml — read by kernel/permissions.ts at boot, and the shared-rules step below imports the kernel"
     },
     {
         name: 'frontend links',
@@ -98,7 +98,7 @@ const STEPS: readonly Step[] = [
         checks: true,
         install: true,
         because:
-            "shared/rules/frontend-links.yaml, from the root file and every module's frontend-links.yaml — the shared-rules step below reads it, and the frontend gets it by sync"
+            "shared/rules/frontend-links.generated.yaml, from the root file and every module's frontend-links.yaml — the shared-rules step below reads it, and the frontend gets it by sync"
     },
     {
         name: 'cookies',
@@ -106,7 +106,7 @@ const STEPS: readonly Step[] = [
         checks: true,
         install: true,
         because:
-            "shared/rules/cookies.yaml, from the root file and every module's cookies.yaml — the shared-rules step below reads it, and the frontend gets it by sync"
+            "shared/rules/cookies.generated.yaml, from the root file and every module's cookies.yaml — the shared-rules step below reads it, and the frontend gets it by sync"
     },
     {
         name: 'personas',
@@ -114,7 +114,7 @@ const STEPS: readonly Step[] = [
         checks: true,
         install: true,
         because:
-            "shared/scenarios/personas.yaml and scenarios/persona-names.generated.ts, from the root file and every module's personas.yaml — the shared-rules step below imports scenarios/personas-schema.ts, which imports the names"
+            "shared/scenarios/personas.generated.yaml and scenarios/persona-names.generated.ts, from the root file and every module's personas.yaml — the shared-rules step below imports scenarios/personas-schema.ts, which imports the names"
     },
     {
         name: 'gen:permission-vocabulary',

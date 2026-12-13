@@ -1,6 +1,6 @@
 /**
  * @module
- * The schema of `shared/rules/frontend-links.yaml`: the frontend paths a mail links to (and a
+ * The schema of `shared/rules/frontend-links.generated.yaml`: the frontend paths a mail links to (and a
  * sitemap, where the `sitemap` module is), the staff screens a work-notice mail points at, and the
  * public pages that take no id (`staticPages`).
  *
@@ -16,7 +16,7 @@ import { z } from 'zod';
 /** A non-empty path template. */
 export const linkTemplate = z.string().min(1);
 
-/** Shape of `shared/rules/frontend-links.yaml`. */
+/** Shape of `shared/rules/frontend-links.generated.yaml`. */
 export const frontendLinksSchema = z.strictObject({
     /** One path template per kind of link, under the frontend's `/<locale>/`. */
     links: z.record(z.string(), linkTemplate),

@@ -5,8 +5,8 @@
  * `.husky/pre-commit`. It only checks; it never stages and never writes into the working tree.
  *
  * Which files: whatever `regenerate` writes that is not gitignored (the shared-rules schemas,
- * `shared/authorization-keys.generated.yaml`, `shared/rules/authorization-roles.yaml`, `shared/rules/frontend-links.yaml`, `shared/rules/cookies.yaml`,
- * `shared/scenarios/personas.yaml`, `docker/crontab`, the tables inside `docs/` and, on a tier that has the
+ * `shared/authorization-keys.generated.yaml`, `shared/rules/authorization-roles.generated.yaml`, `shared/rules/frontend-links.generated.yaml`, `shared/rules/cookies.generated.yaml`,
+ * `shared/scenarios/personas.generated.yaml`, `docker/crontab`, the tables inside `docs/` and, on a tier that has the
  * `observability` module, the alert-rule files). The core is `stale-generated-files.ts`.
  *
  * @see docs/build/regenerating.md#the-pre-commit-hook

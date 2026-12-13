@@ -16,7 +16,7 @@ finds the door instead of copying logic around it.
 | The fakes registry             | `scenarios/support/doubles/<module>/register.ts` | `registerDouble`: the fake of an outside service          | `scenarios/support/development-doubles.ts`, through `modules.generated.ts` | `tests/unit/scripts/scaffold/scenario-registry.test.ts` |
 | `moduleFixture.after`          | `scenarios/<module>.ts`                          | The fixtures of another module it must be seeded after    | `scenarios/waves.ts`                                                       | `tests/unit/scenarios/waves.test.ts`                    |
 | `scenarios/values/<module>.ts` | `scenarios/collection-values.ts`                 | `collectionValues`: example values only it can know       | `scripts/contracts/client-collections-bundle.ts`                           | none yet                                                |
-| `staffPages`                   | `shared/rules/frontend-links.yaml`               | The screens a staff notice mail points at                 | The paired frontend, which opens the screen                                | none yet                                                |
+| `staffPages`                   | `shared/rules/frontend-links.generated.yaml`     | The screens a staff notice mail points at                 | The paired frontend, which opens the screen                                | none yet                                                |
 
 No core module uses a row's point today, on purpose: the template stays small, and the point is
 documented here instead of being exercised by a module that has no need of it.

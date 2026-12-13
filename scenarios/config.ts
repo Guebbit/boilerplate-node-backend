@@ -15,7 +15,7 @@ import { personas } from './personas-schema';
 import { MODULE_PERSONA_NAMES, PERSONA_NAMES } from './persona-names.generated';
 import type { PersonaName } from './personas-schema';
 
-/** The committed password of every account, from `shared/scenarios/personas.yaml`. */
+/** The committed password of every account, from `shared/scenarios/personas.generated.yaml`. */
 const { accounts } = personas;
 
 /**
@@ -67,7 +67,7 @@ export const seedPasswordsConfig = defineConfig({
             ])
             // Every key was made by `passwordVariable`, which is what the template type says.
         ) as Record<ModulePasswordVariable, ReturnType<typeof seedPassword>>),
-        // The one authenticator secret every armed account shares (`personas.yaml`).
+        // The one authenticator secret every armed account shares (`personas.generated.yaml`).
         NODE_SEED_STAFF_TOTP_SECRET: seedPassword(personas.staffTotpSecret)
     }
 });

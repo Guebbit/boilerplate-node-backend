@@ -99,7 +99,7 @@ The model is stored, evaluated, compiled into every scoped read, published to th
 enforced per rule.
 
 - **`shared/authorization-keys.generated.yaml`** — every action, rule and permission set, with each rule's subject, scope, conditions and step-up
-  tier, and the `implies:` map of the staff actions. The general verbs sit in the root file; a module may declare its own verbs in its `authorization.yaml`. **`shared/rules/authorization-roles.yaml`** — the presets both seeders read, assembled from the root file and each module's `authorization-roles.yaml` ([how](./authorization-model.md#a-module-adds-to-the-roles)).
+  tier, and the `implies:` map of the staff actions. The general verbs sit in the root file; a module may declare its own verbs in its `authorization.yaml`. **`shared/rules/authorization-roles.generated.yaml`** — the presets both seeders read, assembled from the root file and each module's `authorization-roles.yaml` ([how](./authorization-model.md#a-module-adds-to-the-roles)).
   **`shared/cases/authorization.cases.yaml`** — dozens of cases, most of them denials, run by both backends. All three byte-identical in the PHP twin.
 - **`kernel/permissions.ts`** turns an account's audience and its two role names into the rules for
   ONE scope, expanding sets; **`kernel/ability.ts`** builds the CASL ability and answers `holds`.

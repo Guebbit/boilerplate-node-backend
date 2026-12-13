@@ -2,7 +2,7 @@
  * @module
  * Contract-derived authorization sweep. Every route that mounts an identity guard answers 401 to
  * a callerless request, and every route behind `requirePermission` agrees with
- * `shared/rules/authorization-roles.yaml` for EACH tenant persona: the two audiences with no
+ * `shared/rules/authorization-roles.generated.yaml` for EACH tenant persona: the two audiences with no
  * stored role (`unverified`, `customer`; no membership IS the customer) and every preset tenant
  * role, the administrator included. One table-driven case per route, instead of a 401/403 case in
  * each module's contract file.

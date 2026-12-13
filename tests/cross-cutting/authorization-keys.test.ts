@@ -127,7 +127,7 @@ describe('the preset roles', () => {
         );
 
         /**
-         * `system` lists `admin`'s own sets via a YAML alias in `authorization-roles.yaml`, so it
+         * `system` lists `admin`'s own sets via a YAML alias in `authorization-roles.generated.yaml`, so it
          * is unrestricted for the identical reason and can never drift from it — see
          * `kernel/permissions.ts`'s `SYSTEM_ACTOR`.
          */
@@ -141,7 +141,7 @@ describe('the preset roles', () => {
      * (`read:ObservabilitySnapshot`), so holding it alone already satisfies "every platform
      * rule". That is NOT the same claim as "operator is a super-admin" — `operator` still holds no
      * tenant rule, so it cannot touch a single site's content, which is the invariant that
-     * actually matters and is asserted elsewhere (`shared/rules/authorization-roles.yaml`'s own
+     * actually matters and is asserted elsewhere (`shared/rules/authorization-roles.generated.yaml`'s own
      * description, and the contract suite). This pins today's fact so a second platform rule being
      * declared — which would make it false — is a deliberate change to notice, not a surprise.
      */

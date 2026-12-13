@@ -3,10 +3,10 @@
 
 # The preset roles every installation has, and the sets that no module owns.
 #
-# What follows is the root of `shared/rules/authorization-roles.yaml`. A module adds to it from its
+# What follows is the root of `shared/rules/authorization-roles.generated.yaml`. A module adds to it from its
 # own folder: its `authorization-roles.yaml` may declare a role (`roles:`), grant its own sets to a
 # role or an audience (`grants:`) and word a role or an audience (`describe:`). `npm run
-# regenerate` merges them into `shared/rules/authorization-roles.yaml`, flat and with no
+# regenerate` merges them into `shared/rules/authorization-roles.generated.yaml`, flat and with no
 # inheritance, because both backends read that file and neither may need a rule only one of them
 # implements. A module that is deleted takes its grants and its roles with it.
 # See docs/understand/authorization-model.md.

@@ -3,12 +3,12 @@ import path from 'node:path';
 import { parse } from 'yaml';
 import { PERSONA_NAMES, personas } from '@scenarios/personas-schema';
 
-/** The roles `shared/rules/authorization-roles.yaml` defines, as `scope:name`. */
+/** The roles `shared/rules/authorization-roles.generated.yaml` defines, as `scope:name`. */
 const definedRoles = new Set(
     (
         parse(
             readFileSync(
-                path.join(process.cwd(), 'shared', 'rules', 'authorization-roles.yaml'),
+                path.join(process.cwd(), 'shared', 'rules', 'authorization-roles.generated.yaml'),
                 'utf8'
             )
         ) as { roles: { name: string; scope: string }[] }
@@ -20,7 +20,7 @@ const memberships = PERSONA_NAMES.flatMap((name) =>
     personas.accounts[name].memberships.map(({ scope, role }) => `${scope}:${role}`)
 );
 
-describe('shared/scenarios/personas.yaml', () => {
+describe('shared/scenarios/personas.generated.yaml', () => {
     it('only grants roles the roles file defines', () => {
         for (const membership of memberships) expect(definedRoles.has(membership)).toBe(true);
     });

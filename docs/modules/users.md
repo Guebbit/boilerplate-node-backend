@@ -61,7 +61,7 @@ Every rule this module declares and who holds it, role by role. The rule is what
 
 ✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·
 Credential: ✅ when an API key can be minted with the rule (a tier without an api-keys module mints none). Generated from the rules and sets in
-`src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.yaml`, asked of the
+`src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.generated.yaml`, asked of the
 evaluator — [Authorization](../understand/authorization.md) explains the model.
 
 <!-- permissions:end -->
@@ -413,14 +413,14 @@ The demo profile's accounts, kept here because `users` owns the record. The shar
 
 ### The named accounts
 
-Who they are, what they hold and the state they start in is `shared/scenarios/personas.yaml`, merged
+Who they are, what they hold and the state they start in is `shared/scenarios/personas.generated.yaml`, merged
 by `npm run regenerate` from `shared/scenarios/personas.root.yaml` and each module's `personas.yaml`; their
 ids live in `scenarios/accounts.ts` — outside `src/` entirely, like every other scenario file, even
 though `users` owns the record. Four of them are the owner and the ordinary customer, plus one per
 tenant role worth trying on its own.
 
 Their logins, roles and starting state (`admin`, `user`, `editor`, `moderator`) are entries of
-`accounts` in `shared/scenarios/personas.yaml`.
+`accounts` in `shared/scenarios/personas.generated.yaml`.
 
 Several scenario files need a piece of them: `users` seeds the accounts, and `notes` seeds rows that
 belong to a person. Reaching into `@modules/users` for that would buy a `src/`-crossing import
@@ -456,7 +456,7 @@ collection (`scenarios/users.ts`), because reaching the state through the API ne
 code the seeder never reads. Each password is `NODE_SEED_<NAME>_PASSWORD`.
 
 Their logins, roles and starting state (`unverified`, `twoFactor`, `pendingEmail`, `banned`,
-`secondUser`) are entries of `accounts` in `shared/scenarios/personas.yaml`.
+`secondUser`) are entries of `accounts` in `shared/scenarios/personas.generated.yaml`.
 
 The banned persona exists so `blank` carries one too.
 
@@ -467,7 +467,7 @@ platform role only, with no tenant membership, so it holds none of a tenant's ke
 `NODE_SEED_<NAME>_PASSWORD`.
 
 Their logins, roles and starting state (`manager`, `support`, `operator`) are entries of
-`accounts` in `shared/scenarios/personas.yaml`.
+`accounts` in `shared/scenarios/personas.generated.yaml`.
 
 ### Seed credentials are published, not copied
 

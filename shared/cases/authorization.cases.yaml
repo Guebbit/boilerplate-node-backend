@@ -16,7 +16,7 @@
 # READING A CASE:
 #   caller    the resolved caller. `scope` is `tenant` or `platform`, never both. It holds rules
 #             in one of two ways: a raw `permissions` list, for a case about the model itself, or
-#             a preset `role` that each side expands from `rules/authorization-roles.yaml` (plus
+#             a preset `role` that each side expands from `rules/authorization-roles.generated.yaml` (plus
 #             that `audience`'s rules, when one is named). A role case follows the product when
 #             a role changes; a raw list pins one rule.
 #   action    one of the actions in `authorization-keys.generated.yaml`.
@@ -176,7 +176,7 @@ cases:
     # =============================================================================================
     # The editor. The dictionary and the words on a translatable entity, in every registered
     # language: nothing about a person. The cases name the `editor` role, so they follow
-    # `shared/rules/authorization-roles.yaml`.
+    # `shared/rules/authorization-roles.generated.yaml`.
     # =============================================================================================
 
     - name: an editor may not read an account
@@ -224,7 +224,7 @@ cases:
 
     # =============================================================================================
     # The moderator. Accounts. The cases name the `moderator` role, so they
-    # follow `shared/rules/authorization-roles.yaml`. The action history is the admin's alone.
+    # follow `shared/rules/authorization-roles.generated.yaml`. The action history is the admin's alone.
     # =============================================================================================
 
     - name: a moderator may ban an account

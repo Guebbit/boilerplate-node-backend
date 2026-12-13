@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * `shared/rules/authorization-roles.yaml`, assembled from the root file plus one fragment per
+ * `shared/rules/authorization-roles.generated.yaml`, assembled from the root file plus one fragment per
  * module: `npm run regenerate`.
  *
  * Fragments: a module's roles, grants and wording live in its own `authorization-roles.yaml`, so
@@ -18,7 +18,7 @@ import { REPO_ROOT, MODULES_ROOT } from '../modules-on-disk';
 import { writeOrCheck } from './generated-file';
 
 /** The committed file every backend reads at boot. */
-const OUTPUT_FILE = path.join(REPO_ROOT, 'shared', 'rules', 'authorization-roles.yaml');
+const OUTPUT_FILE = path.join(REPO_ROOT, 'shared', 'rules', 'authorization-roles.generated.yaml');
 
 /** The roles file as the root and the fragments say it should read: written, or under `--check` compared. */
 writeOrCheck(

@@ -6,7 +6,7 @@
  * untouched, `--check` in `complete`.
  *
  * Tables:  ONE per page, and only generated ones. What a role DECLARES is hand-written prose from
- *          `shared/rules/authorization-roles.yaml`'s own `title` and `description`; that file
+ *          `shared/rules/authorization-roles.generated.yaml`'s own `title` and `description`; that file
  *          documents itself, and a generated copy of its set lists said less than the descriptions
  *          it ignored.
  * Why:     what it answers cannot be written by hand. `admin` alone holds most declared tenant
@@ -65,7 +65,7 @@ interface Persona {
  * `guest` and `unverified` are included though nobody holds them as a role: they are the baseline
  * every other row is measured against, and a reader comparing a role to "logged out" needs the
  * comparison in the same table. `system` is excluded: it is `admin`'s own permission list under an
- * alias (see `authorization-roles.yaml`), so its row would repeat `admin`'s exactly, and this page
+ * alias (see `authorization-roles.generated.yaml`), so its row would repeat `admin`'s exactly, and this page
  * documents roles an OPERATOR assigns — `system` is never one of them.
  */
 const personas: Persona[] = [
@@ -300,7 +300,7 @@ const moduleBody = (pageModules: readonly string[]): string => {
         '',
         '✅ held · `own` only the caller’s own rows · ⚡c / ⚡s needs a freshly proved session (critical / sensitive) ·',
         'Credential: ✅ when an API key can be minted with the rule (a tier without an api-keys module mints none). Generated from the rules and sets in',
-        '`src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.yaml`, asked of the',
+        '`src/modules/*/authorization.yaml` and the roles in `shared/rules/authorization-roles.generated.yaml`, asked of the',
         'evaluator — [Authorization](../understand/authorization.md) explains the model.'
     ].join('\n');
 };

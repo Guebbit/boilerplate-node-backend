@@ -66,7 +66,7 @@ describe('auditLogSchema — what an entry must carry', () => {
 
     it('carries the real role name beside the closed bucket, open and optional', () => {
         /**
-         * Open where `actorRole` is closed: a preset role renamed in `authorization-roles.yaml`
+         * Open where `actorRole` is closed: a preset role renamed in `authorization-roles.generated.yaml`
          * must not fail a write, so no enum and no `required` — see `AuditEvent.actorRoleName`.
          */
         expect(pathNames(auditLogSchema)).toContain('actorRoleName');

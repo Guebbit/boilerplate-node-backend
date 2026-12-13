@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * `shared/rules/frontend-links.yaml`, assembled from the root file plus one fragment per module:
+ * `shared/rules/frontend-links.generated.yaml`, assembled from the root file plus one fragment per module:
  * `npm run regenerate`.
  *
  * Fragments: the module that reads a link or a staff page declares it in its own
@@ -18,7 +18,7 @@ import { REPO_ROOT, MODULES_ROOT } from '../modules-on-disk';
 import { writeOrCheck } from './generated-file';
 
 /** The committed file every backend reads at boot, and the frontend's router test walks. */
-const OUTPUT_FILE = path.join(REPO_ROOT, 'shared', 'rules', 'frontend-links.yaml');
+const OUTPUT_FILE = path.join(REPO_ROOT, 'shared', 'rules', 'frontend-links.generated.yaml');
 
 /** The links file as the root and the fragments say it should read: written, or under `--check` compared. */
 writeOrCheck(

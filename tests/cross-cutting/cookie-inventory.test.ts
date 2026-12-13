@@ -1,5 +1,5 @@
 /**
- * `shared/rules/cookies.yaml` against the places that must agree with it: the contract's
+ * `shared/rules/cookies.generated.yaml` against the places that must agree with it: the contract's
  * `cookieAuth` name.
  */
 

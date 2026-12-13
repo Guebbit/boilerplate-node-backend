@@ -4,7 +4,7 @@
  * needs a caller for, and the `customer` account is the plain signed-in account every scoping rule needs someone
  * to be scoped against. Alongside them, one account per newer tenant role, the personas and the
  * staff, so each can be logged into and tried on its own rather than only read about. All are in
- * `shared/scenarios/personas.yaml`; ids and credentials come from `@scenarios/accounts`, since
+ * `shared/scenarios/personas.generated.yaml`; ids and credentials come from `@scenarios/accounts`, since
  * other files in this folder seed rows belonging to these people.
  *
  * Further customers (`SEED_CUSTOMER_IDS`) sit alongside them, purely so a list has more than one
@@ -86,7 +86,7 @@ const armedAuthenticator = (
 };
 
 /**
- * One demo account as a user row, built from its entry in `shared/scenarios/personas.yaml`. The
+ * One demo account as a user row, built from its entry in `shared/scenarios/personas.generated.yaml`. The
  * state flags map onto the row: an unverified account has no `verifiedAt`, an armed authenticator
  * gets the shared staff secret, email 2FA gets the fixed backup codes. Written straight to the
  * collection, because reaching a state through the API needs a mail or a code the seeder does not
@@ -138,7 +138,7 @@ const emailTwoFactor = (): Pick<
 });
 
 /**
- * The test-critical accounts — every account of `personas.yaml`, in its order. Used by the `blank`
+ * The test-critical accounts — every account of `personas.generated.yaml`, in its order. Used by the `blank`
  * scenario ({@link seedNamedUsersCollection}) to seed exactly these and none of the filler
  * customer base below.
  */

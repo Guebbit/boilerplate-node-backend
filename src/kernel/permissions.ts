@@ -2,7 +2,7 @@
  * @module
  * The declared permission rules and sets, and the preset roles, read from the two shared artefacts
  * that the PHP twin reads byte-for-byte identically — `shared/authorization-keys.generated.yaml` and
- * `shared/rules/authorization-roles.yaml`.
+ * `shared/rules/authorization-roles.generated.yaml`.
  *
  * Three layers, the CanCan model as Solidus uses it: a RULE is one action on one subject, a SET
  * is a named bundle of rules, a ROLE is a list of sets. A rule's id is `<action>:<subject>`.
@@ -174,7 +174,7 @@ export interface PresetRole {
     scope: AuthorizationScope;
     title: string;
     description: string;
-    /** The names of the permission sets the role lists, as `shared/rules/authorization-roles.yaml` writes them. */
+    /** The names of the permission sets the role lists, as `shared/rules/authorization-roles.generated.yaml` writes them. */
     sets: readonly string[];
     /** The ids of every rule the role's sets bundle, expanded once when the file is read. */
     permissions: readonly string[];
@@ -185,7 +185,7 @@ export interface PresetRole {
     assignable?: boolean;
 }
 
-/** Runtime shape for one entry of `shared/rules/authorization-roles.yaml`'s `roles` list, before its sets are expanded. */
+/** Runtime shape for one entry of `shared/rules/authorization-roles.generated.yaml`'s `roles` list, before its sets are expanded. */
 const presetRoleSchema = z.object({
     name: z.string(),
     scope: z.enum(AUTHORIZATION_SCOPES),
@@ -206,7 +206,7 @@ export const AUDIENCE_NAMES = ['guest', 'unverified', 'customer'] as const;
 /** One of {@link AUDIENCE_NAMES}. */
 export type AudienceName = (typeof AUDIENCE_NAMES)[number];
 
-/** An audience role as `shared/rules/authorization-roles.yaml` declares it: a name for a list of sets. */
+/** An audience role as `shared/rules/authorization-roles.generated.yaml` declares it: a name for a list of sets. */
 export interface AudienceRole {
     title: string;
     description: string;
@@ -215,7 +215,7 @@ export interface AudienceRole {
     permissions: readonly string[];
 }
 
-/** Runtime shape for one entry of `shared/rules/authorization-roles.yaml`'s `audience` block, before its sets are expanded. */
+/** Runtime shape for one entry of `shared/rules/authorization-roles.generated.yaml`'s `audience` block, before its sets are expanded. */
 const audienceRoleSchema = z.object({
     title: z.string(),
     description: z.string(),
@@ -253,7 +253,7 @@ export const keysDocumentSchema = z
         }
     });
 
-/** The full shape of `shared/rules/authorization-roles.yaml`, before its sets are expanded. See {@link keysDocumentSchema}. */
+/** The full shape of `shared/rules/authorization-roles.generated.yaml`, before its sets are expanded. See {@link keysDocumentSchema}. */
 export const rolesDocumentSchema = z.object({
     version: z.number(),
     roles: z.array(presetRoleSchema),
@@ -294,8 +294,8 @@ const readShared = <T>(file: string, schema: z.ZodType<T>): T => {
 /** The parsed, validated `authorization-keys.generated.yaml`. */
 const keysDocument = readShared('authorization-keys.generated.yaml', keysDocumentSchema);
 
-/** The parsed, validated `authorization-roles.yaml`, its sets not yet expanded. */
-const rolesDocument = readShared('rules/authorization-roles.yaml', rolesDocumentSchema);
+/** The parsed, validated `authorization-roles.generated.yaml`, its sets not yet expanded. */
+const rolesDocument = readShared('rules/authorization-roles.generated.yaml', rolesDocumentSchema);
 
 /** A declared rule together with its id — what every lookup below hands back. */
 export interface DeclaredRule extends PermissionRule {
@@ -470,7 +470,7 @@ export const permissionsOfRole = (name: string): readonly string[] => {
     if (!role) {
         throw new Error(
             `[permissions] "${name}" is not a declared role. ` +
-                `Add it to shared/rules/authorization-roles.yaml, or correct the caller's role.`
+                `Add it to shared/rules/authorization-roles.generated.yaml, or correct the caller's role.`
         );
     }
 
@@ -481,7 +481,7 @@ export const permissionsOfRole = (name: string): readonly string[] => {
  * The caller a request with no session is evaluated as.
  *
  * A value in the model rather than a null branch: `guest` is an audience role like any other,
- * declared in `shared/rules/authorization-roles.yaml`, so "what may a stranger do" is answered in the
+ * declared in `shared/rules/authorization-roles.generated.yaml`, so "what may a stranger do" is answered in the
  * same file and by the same evaluator as every other role. Tenant scope, because an
  * unauthenticated request never acts over the installation — a stranger still browses the one
  * site, `DEPLOYMENT_TENANT_ID`.
@@ -715,7 +715,7 @@ const holdsEveryDeclaredRule = (
  * is the same word the audit trail already uses for the actor on these paths.
  *
  * Its role is its own, `system`, not `admin`, so a background job's audit row never reads as an
- * admin's. `system` in `authorization-roles.yaml` aliases `admin`'s permission list through a YAML
+ * admin's. `system` in `authorization-roles.generated.yaml` aliases `admin`'s permission list through a YAML
  * anchor, unrestricted for the same reason and kept from drifting by construction, while staying an
  * identity `isSystemActor` can name apart from a real one.
  *

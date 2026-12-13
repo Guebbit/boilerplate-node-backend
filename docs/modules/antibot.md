@@ -114,7 +114,7 @@ Redis `SET NX` widens the claim across workers when it is reachable.
 No third-party font, script or image is loaded by the app shell; Cloudflare Turnstile loads on a
 form, and only when it is the configured human check. The sweep is a table, not a test: a new
 `localStorage` key or header belongs in it in the same change; a new backend cookie is a row in
-`shared/rules/cookies.yaml`. The frontend shows the same
+`shared/rules/cookies.generated.yaml`. The frontend shows the same
 inventory to the visitor on its privacy page (`#cookies`), rendered from one list in code, with its
 purpose and lifetime cells translated.
 

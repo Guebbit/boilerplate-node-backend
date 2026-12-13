@@ -16,7 +16,7 @@ import { SEED_IDS } from './accounts';
  * The whole access model, seeded: one site, the presets, and the seed accounts placed in it.
  * Called by both the furnished seed and `seedBlank` — the two scenarios agree on who these accounts are.
  *
- * Each account's memberships are `personas.yaml`'s. `admin` is the site's owner AND the
+ * Each account's memberships are `personas.generated.yaml`'s. `admin` is the site's owner AND the
  * installation's operator — two memberships, because they are two jobs; every other account
  * holds at most one, so each can be logged into and tried on its own. A customer holds none: it
  * is computed from `verifiedAt`, never granted.

@@ -1,7 +1,7 @@
 /**
  * @module
  * Who the seed accounts are: their ids, how to log in as them, and how they get their roles.
- * Logins, states and roles are `shared/scenarios/personas.yaml`; the ids stay here, because other
+ * Logins, states and roles are `shared/scenarios/personas.generated.yaml`; the ids stay here, because other
  * scenario files seed rows that belong to these people and import the id from here. The
  * password stays PLAINTEXT — the schema's pre-save hook hashes it. The paired frontend's e2e reads
  * each login from the scenario description (`seedCredentials`), so it keeps no copy.
@@ -110,7 +110,7 @@ export interface SeedLogin {
 
 /**
  * One account's login. The password is the env override or the committed default; the extras
- * follow from the account's state in `personas.yaml`.
+ * follow from the account's state in `personas.generated.yaml`.
  *
  * @param name - the account
  * @param passwords - every account's password, read once by the caller
