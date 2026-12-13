@@ -61,15 +61,15 @@ On the real deployment, the first drill is the production readiness check for ba
 The `backup-drill` job (`npm run backup:drill`, which anyone with Docker can run, `docker/backup/drill.sh`)
 builds the backup image and then, on one private network with no published port:
 
-| Step                                                               | What it proves                                                                                                         |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| a replica-set Mongo, started as the compose file starts `database` | `docker/mongo-init.js` really creates the `backup` account, and the role can run `mongodump --oplog`                   |
-| back up, change 2.5%, back up, back up again                       | the second run after a small change stores a chunk or two; the third, with nothing changed, stores nothing             |
-| the restore drill                                                  | dump, counts, files and `restic check` all pass                                                                        |
-| a Gatus container as the heartbeat                                 | a good run pings green, a failed run (wrong database user) pings red                                                   |
-| an every-minute schedule, and an empty repository                  | the scheduler really runs the job, and a dormant container idles healthy                                               |
-| a repository with a data file deleted                              | the drill **fails**: it can say no                                                                                     |
-| the second machine's append-only server                            | a backup is accepted, `forget` is **refused** (403), the upkeep prunes on its own disk, and the drill restores from it |
+| Step                                                               | What it proves                                                                                                                                        |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a replica-set Mongo, started as the compose file starts `database` | `docker/mongo-init.js` really creates the `backup` account, and the role can run `mongodump --oplog`                                                  |
+| back up, change a little, back up, back up again                   | the second run after a small change stores a chunk or two; the third, with nothing changed, stores at most two new data blobs (the dump's tail chunk) |
+| the restore drill                                                  | dump, counts, files and `restic check` all pass                                                                                                       |
+| a Gatus container as the heartbeat                                 | a good run pings green, a failed run (wrong database user) pings red                                                                                  |
+| an every-minute schedule, and an empty repository                  | the scheduler really runs the job, and a dormant container idles healthy                                                                              |
+| a repository with a data file deleted                              | the drill **fails**: it can say no                                                                                                                    |
+| the second machine's append-only server                            | a backup is accepted, `forget` is **refused** (403), the upkeep prunes on its own disk, and the drill restores from it                                |
 
 Backup **and** restore are tested end to end, not just the config.
 

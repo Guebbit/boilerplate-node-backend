@@ -100,8 +100,8 @@ It refuses to run scoped to one database ("`--oplog mode only supported on full 
 dump covers the whole deployment: `admin`, the client's database and the few `config` collections it
 keeps. `local` is skipped by design.
 
-Measured against a real replica set: an unchanged database stores **zero** new
-bytes on the second run. A small change costs about the ~1 MiB restic chunks it touches: 100 added
+Measured against a real replica set: an unchanged database stores next to nothing on the second run
+(at most the dump's tail chunk, which the oplog entry rewrites). A small change costs about the ~1 MiB restic chunks it touches: 100 added
 documents (2.5%) stored 1.5 MiB on a 6 MiB database. That is chunk granularity, not a failure of
 deduplication, and it shrinks in proportion as the database grows.
 
