@@ -6,8 +6,8 @@ audience: [developer]
 # Code comments
 
 The rules for every comment in this repository, and for the docblocks the linter checks. Short
-lines, one idea per line, the "why" before the "how". `CLAUDE.md` imports this page, so an AI
-editor reads the same rules a developer does.
+lines, one idea per line, the "why" before the "how". `CLAUDE.md` keeps a short summary of the
+rules no tool checks, and links here.
 
 ## The form, at a glance
 

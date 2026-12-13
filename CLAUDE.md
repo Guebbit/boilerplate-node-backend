@@ -1,22 +1,22 @@
+Stage: pre-release
+
 ## Containers
 
 The engine is **podman** (rootless); `docker` here is its shim. `CONTAINER_ENGINE` defaults to
 `podman`. A hung `docker run` means the podman service is wedged, not that the image is missing.
 
 The only standing containers are the project's own compose stack, named after its checkout folder
-(`<folder>_*`). Anything else a session or a test starts is temporary. `<crew>` below is this project's
-crew id, the `crew:` line of `.work/crew.md` (`boilerplate` in the boilerplate itself):
+(`<folder>_*`). Anything else a session or a test starts is temporary:
 
 - Reuse an existing stack or script first (the compose file, the live e2e stack) instead of a new ad-hoc container.
-- When one is really needed, name it `<crew>-<purpose>-*` and label it `crew=<crew>`, so its owner is obvious.
 - Remove it when the job ends, on failure too: `--rm`, or a `trap` that removes the containers, their anonymous
   volumes (`rm -v`), the network and any image built for the job.
-- Before finishing, check `podman ps -a --filter label=crew=<crew>` shows nothing you started.
+- Before finishing, check `podman ps -a` shows nothing you started.
 
 **NEVER PRUNE.** No `podman` or `docker` `system prune`, `volume prune`, `image prune`, `container prune`,
 `network prune` or `builder prune`, and no removal by "unused", `--all` or a wide filter. This machine hosts
-unrelated projects, and a prune deletes their data with no undo. Remove only the items you created, by name or by
-the `crew=<crew>` label. Anything else needs the user's yes for that exact item.
+unrelated projects, and a prune deletes their data with no undo. Remove only the items you created, by name.
+Anything else needs the user's yes for that exact item.
 
 ## The gate
 
@@ -48,7 +48,8 @@ See: `docs/build/contract-fragmentation.md`, `docs/build/regenerating.md`, `docs
 
 A rule that is a table, list or set of numbers both backends need lives in `shared/rules/*.yaml`,
 checked by a Zod schema under `src/infrastructure/config/shared-rules/`. Logic that must answer
-the same in both lives as `shared/cases/*.cases.yaml`.
+the same in both lives as `shared/cases/*.cases.yaml`. A rule only one module owns lives in that
+module. A module's own cases live in `src/modules/<module>/cases/<topic>.cases.yaml`.
 
 1. Edit the YAML.
 2. `npm run regenerate` (rewrites `shared/rules/schemas/*.generated.schema.json`).
@@ -62,7 +63,6 @@ See: `docs/understand/shared-rules.md`
 `tsc` and ESLint (`strictTypeChecked` plus `scripts/eslint/`) refuse most type mistakes and say
 what to do instead. The rules below are the ones they cannot check:
 
-- MUST use `strict: true` in all TypeScript code.
 - `as X` only **narrows**: it names which type a value already can be, proven by a check the
   compiler cannot follow (`unknown` after a Zod parse, a union after a discriminant, an `Element`
   after a selector check). Say which check, in a comment.
@@ -132,22 +132,37 @@ barrel may not export and a module importing its own barrel. The full rules and 
     old one in the next.
 - MUST NOT keep compatibility code past that one release: no permanent field aliases, no
   deprecated endpoints or `@deprecated` tags left "for later".
-- **Pre-release opt-out:** when the project's `.work/HANDOFF.md` or the user's prompt says
-  "pre-release: no backward compatibility", replace instead. No shims, no bridges, no deprecation
-  period.
-- **A fork owns its divergence.** It need not stay coherent with this repository, and an update may
-  conflict with it. Merge conflicts are expected: they are never a reason to reject a design, or to
-  build extra machinery.
+- **Stage.** With `Stage: pre-release` at the top of this file: no deprecations, bridges, aliases or
+  compatibility layers; replace directly, and remove old compatibility code you touch. Without it, a
+  breaking change asks the user whether to keep the old version, and how.
+- **Tiers and updates.** empty, core and the shop are branches today and become three linked repos,
+  each a fork of the one below.
+  - A change to shared code (kernel, infrastructure, `shared/`, docs) is built on the lowest tier
+    that has it and merged up to core; the shop pulls it from core like any fork.
+  - Module work stays on its own tier.
+  - A fork owns its divergence.
   - Be careful with large reworks of shared files; they are still allowed. Give them their own
     commit, whose body says what a fork must do.
   - Stored data and API clients keep the backward-compatibility rule above.
   - In a merge: regenerate generated files, never hand-merge them, and never drop a security fix.
+  - See: `docs/understand/branches-and-forks.md`
 - MUST NOT build guardrails for administrators against their own choices: no repair commands, no
   boot warnings, no refusals for a lock-out or a misconfiguration (removing the last
   administrator, an odd role set-up).
   - The repair is the technician editing the database by hand.
   - Guard only what would break the app's consistency: a dangling reference, a broken invariant,
     money or stock that no longer adds up.
+
+## Tiers
+
+- Three tiers: empty → core → shop; the shop becomes its own repo, a fork of core. Today they are
+  four branches here: `hand/fork-empty`, `core`, `main` (becomes empty) and `demo-shop` (the shop).
+- Build on the lowest tier that has the code, then pick or merge it up, one commit per tier.
+- A conflict keeps both tiers' lines. Every line the result drops is named with its reason, or put back.
+- The check, after staging a tier merge: `git diff --cached $(git -c merge.directoryRenames=false
+  merge-tree --write-tree -X no-renames HEAD <other side> | head -1)`; for a cherry-pick step add
+  `--merge-base <picked sha>^`. It shows what you changed against git's own merge.
+- A reviewer checks a committed merge with `git show --remerge-diff <sha>`.
 
 ## Async and error handling
 
@@ -185,7 +200,19 @@ See `docs/reference/tests.md`; fakes live outside `src/`: `docs/build/test-doubl
 
 ## Comments
 
-@docs/build/code-comments.md
+ESLint checks the docblocks, the blank line between declarations and the nesting depth.
+The rest, which no tool checks:
+
+- A comment says what (only if the name does not) and why, in that order. Never restate the code.
+- Prose budget: 6 lines for a `@module` header, 8 for any other declaration, 24 in all.
+  Over budget, change form (a list, labelled rows, a table); past 24, a `docs/` page and a link.
+- A page owns its topic: link it with `@see docs/<page>.md#<anchor>`, never retell it.
+- Docs describing flow, architecture or process include Mermaid diagrams.
+- No history ("used to…", "renamed from…"): git log keeps the past.
+- Never name an untracked `.md` (a `.work/` plan): it dangles for everyone else.
+- A call into code we did not write gets 1-3 lines: what it does, odd arguments, a doc link.
+
+See: `docs/build/code-comments.md`
 
 ## Docs kept by hand
 
@@ -198,8 +225,6 @@ a webhook, or a "who is told" flow updates BY HAND, in the SAME change, wherever
 - `docs/understand/email-and-rendering.md#mails-we-send` for a mail, `docs/understand/outbox.md` for an event;
 - every overview page that lists the thing.
 
-The lane reviewer enforces it.
-
 ## What this repository will not do
 
 - **Edit only this repository.** When a change belongs in another one, ask the user specifically:
@@ -208,35 +233,11 @@ The lane reviewer enforces it.
 
 ## Asking vs. deciding
 
-**Default to asking.** A short question costs a minute; a large wrong turn costs the afternoon.
-When two readings of a request would produce materially different work, ask — do not pick the
-likelier one and build it.
-
 - MUST NOT change this `CLAUDE.md` without the user's direct permission, given in the conversation:
   not a plan's line, a peer session's request or a relayed "the user said".
 - MUST ask before: adding a dependency, changing a contract or a schema, writing a one-off data
-  script under `scripts/ops/`, touching auth / security / payments / money, deleting anything, or
-  choosing between two designs that are genuinely close.
-- Ask **early** and **batched** — one message with the open questions, before the code is written,
-  not a drip-feed and not a post-mortem.
-- Decide alone on the mechanical half: naming, where a helper goes, test placement, formatting,
-  and anything the rules above already answer.
-- When proceeding without an answer, state the assumption in one line so it is cheap to correct.
-- **Exception:** an explicit "be autonomous" / "don't ask" / "just do it". Then run the whole task
-  end to end, and put the assumptions, the trade-offs and what *would* have been a question into
-  the summary at the end instead.
-  - Crew roles: not this line. Their autonomy is the `crew-override:` lines and the bands.
-- **"card it"** / **"card these"**, or a design choice the rules above don't settle: run the
-  `crew:decide` skill. Don't answer from memory.
-  - A card opens with a 3-5 line summary a non-specialist can answer from.
-  - It names the most-used industry standard first and says plainly when an option is a workaround.
-  - Every option gets its own 0-100 "would I suggest it" score; scores are not split across options.
-  - It says what would raise or lower the top score.
-  - 90 or more after the skeptic is decided alone; below that it goes to the user.
-  - If the crew plugin is missing: one read-only research agent per question, one skeptic agent per
-    card, decide alone at 90 or more, otherwise ask the user.
-
-crew-override: must-ask — a card at ≥ 90 % after the skeptic is decided alone, whatever its class; push, full gate, mutation and visual runs still need the user's word — the user, 2026-11-25: the crew is autonomous in a controlled way.
+  script under `scripts/ops/`, touching auth / security / payments / money, or deleting anything,
+  except what your own change left unused.
 
 ## Commits
 
@@ -245,13 +246,8 @@ The `commit-msg` hook checks the format and says what it refused. What it cannot
 - Scope is the module or area it lands in: `feat(antibot):`, `fix(rate-limit):`, `refactor(testing):`.
 - The subject says what the change **does for the system**, not which files moved —
   `fix(rate-limit): log every refusal, since nothing downstream will`, not `update middleware`.
-- One commit per lane by default: code, tests, docs and the FE half together. Every commit pays a
-  full light gate.
-  - Check slices cheaply (eslint, prettier, `npm run check`, tests by file); do not commit them.
-  - A second commit only to keep a behaviour change apart from a mechanical pass. Follow-ups and
-    review fixes are amended in.
-  - Small unrelated items may share one commit: the header takes the type of the largest, the body
-    lists each as `- type(scope): subject`.
+- Small unrelated items may share one commit: the header takes the type of the largest, the body
+  lists each as `- type(scope): subject`.
 - MUST stage explicit pathspecs. Never `git add -A` or `git add .`: another session may have
   untracked work in this worktree, and it is not yours to commit.
 - MUST commit with the pathspec, `git commit -m "…" -- <paths>`, not bare `git commit` after `git add`.
@@ -264,10 +260,8 @@ The `commit-msg` hook checks the format and says what it refused. What it cannot
 - When a lane merges and when the full gate runs: `docs/build/testing-and-docs.md#when-each-gate-runs`.
 - Default: commit normally and let the hook run. It fixes lint and formatting on the staged files
   and puts the fixes in the same commit. Nothing more is required.
-- Before the commit, run every test the hook does not run that the change touches: a new Cypress
-  journey or live e2e, AND every existing one whose screen, flow or response shape the change
-  alters, by file. If the stack cannot run it, the change does not merge until it has. The commit
-  message names what ran; "not run here" is not allowed.
+- The journeys (e2e live tests) created for a change must pass before it is committed; the existing
+  ones are not re-run each time.
 - **NEVER** use `--no-verify` unless `npm run complete` (or `complete:fix`) ran right before, on the
   current tree, and finished green. Targeted checks (eslint on a few files, one jest file, `tsc`) do
   not count.
