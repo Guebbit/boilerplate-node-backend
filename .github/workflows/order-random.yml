@@ -1,4 +1,4 @@
-name: Order-random (nightly)
+name: Order-random (twice a week)
 
 # Runs the integration, contract and fuzz suites with jest's `--randomize`, which shuffles the
 # order of tests inside each file. A test that only passes because an earlier one left state
@@ -13,8 +13,8 @@ name: Order-random (nightly)
 
 on:
     schedule:
-        # 04:30 UTC — after fuzz.yml's nightly, so the two do not compete for runners.
-        - cron: '30 4 * * *'
+        # 04:30 UTC, Tuesday and Friday — after fuzz.yml's run, so the two do not compete for runners.
+        - cron: '30 4 * * 2,5'
     workflow_dispatch:
 
 permissions:

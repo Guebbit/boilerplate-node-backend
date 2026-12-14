@@ -22,8 +22,8 @@ This page is only what CI does in each repository.
 | `audit`, `codeql`, `image-scan` cron                      | `main` of the repository the schedule runs in.                                                                                                           |
 | `publish-image` (`ci`)                                    | Push to `main` where `vars.PUBLISH_IMAGE` is `true`: the shop's repositories only. The image is named after the repository, tagged `<sha>` and `latest`. |
 | `dependency-drill`, `order-random`, `k8s-rig`, `mutation` | `main` of the repository the schedule runs in. Core gets no sweep; `mutation-diff` runs on every PR, those into `core` included.                         |
-| `fuzz` nightly                                            | `main` of the repository the schedule runs in.                                                                                                           |
-| `fuzz` Tuesday and Friday cron                            | `core`, only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): a second cron in the same file, which checks out `core`.                            |
+| `fuzz` first cron (Tuesday and Friday)                    | `main` of the repository the schedule runs in.                                                                                                           |
+| `fuzz` second cron (the same days)                        | `core`, only where `vars.SCHEDULE_CORE` is `true` (`boilerplate-*`): a second cron in the same file, which checks out `core`.                            |
 | `pending-updates` cron                                    | `main` of the repository it runs in: it reads that repository's own pins.                                                                                |
 | Dependabot version updates                                | The default branch, from `.github/dependabot.yml`: one set of entries, no `target-branch`, none for `core`.                                              |
 

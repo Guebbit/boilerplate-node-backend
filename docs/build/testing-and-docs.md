@@ -223,7 +223,7 @@ flowchart LR
     class Review finish;
 ```
 
-`npm run test` runs `test:unit`, `test:cross-cutting`, `test:integration`, `test:contract` and `test:fuzz` (a small pass; the deep one is nightly). Mutation testing runs separately — diff-scoped on every PR, whole-repo monthly; see its own page for why.
+`npm run test` runs `test:unit`, `test:cross-cutting`, `test:integration`, `test:contract` and `test:fuzz` (a small pass; the deep one runs on Tuesday and Friday). Mutation testing runs separately — diff-scoped on every PR, whole-repo monthly; see its own page for why.
 
 ## Documentation rule of thumb
 
