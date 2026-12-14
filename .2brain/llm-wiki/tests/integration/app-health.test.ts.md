@@ -1,38 +1,38 @@
 ---
 source: tests/integration/app-health.test.ts
-sha256: d083b6442431639a8d78bf9c672297846e8fbb41dedff6fbc1ceeecdacb78269
-generated_at: 2026-11-08T09:35:05.156602+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 22012877441ca8f0c1f0f7d99fbdeded974c0b8137e398353a59532aaf8cf78c
+context_sha256: 2ceafed824e6c0b67629366d8d3affcb44ee5df442027acd56abd00c8cc3e5ab
+generated_at: 2026-12-14T08:35:40.760496+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/app-health.test.ts
 
 ## Purpose
-
-Integration tests that exercise the real application (built from `src/app.ts`) through the shared supertest harness. Covers the welcome endpoint (`GET /`), 404 handling, `x-request-id` semantics (own ID vs. client-supplied, trusted-ingress adoption, malformed-value rejection), and the `/livez` + `/readyz` readiness-lifecycle states. Redis is intentionally **not** started; a database is, because session-cookie auth on `/observability/events` requires a user row.
+Integration tests for the system routes: `/`, `/livez`, `/readyz`, and request-id handling. They drive the real application from `src/app.ts` through the shared supertest harness rather than a privately assembled express app, so the tests exercise the actual middleware stack. Redis is not started. A database is, because `/observability/events` authenticates with an admin session cookie that needs a user.
 
 ## Key elements
-
-- **`setupTestDb()`** – called at module top level (not in `beforeAll`) so the session/DB is available before any test in the file runs.
-- **`describe('System routes')`** – five cases:
-  - `GET /` returns 200, an `x-request-id` header, and `{ status: 'ok' }`.
-  - Unknown path returns 404.
-  - Client-supplied `x-request-id` is **not** adopted; the service's own ID is returned and the client value is logged as `clientRequestId` (verified by spying on `logger.log`).
-  - With `NODE_TRUSTED_INGRESS=true` the client ID **is** adopted.
-  - A malformed (non-UUID) client ID is replaced with a fresh UUID, never reflected back.
-- **`describe('GET /livez and GET /readyz across the process lifecycle')`** – single `it` block that walks the phase forward (`booting → listening → draining`) using `markServerListening()` / `markServerDraining()`, asserting `/readyz` returns 503/200/503 while `/livez` stays 200 with an empty body throughout.
+- `setupTestDb()` — called at module level to provision the test database.
+- `describe('System routes')` — covers:
+  - `GET /` returns 200, an `x-request-id` header and `body.status === 'ok'`.
+  - Unknown routes return 404.
+  - The service answers with its own request id. A client-supplied `x-request-id` is logged beside it as `clientRequestId` and not adopted.
+  - With `NODE_TRUSTED_INGRESS=true`, the client's request id is adopted.
+  - A malformed `x-request-id` (e.g. `not-a-uuid`) is replaced by a generated UUID-shaped id.
+- `describe('GET /livez and GET /readyz across the process lifecycle')` — a single test that walks the lifecycle:
+  - `/readyz` returns 503 while booting, then 200 after `markServerListening()`, then 503 after `markServerDraining()`.
+  - `/livez` returns 200 with an empty body throughout, including while booting and draining.
+  - `/readyz` bodies are empty (`text === ''`, `body` equals `{}` in the booting case).
 
 ## Relationships
-
-- **`tests/support/http.ts`** – provides the `api()` supertest helper. Its docblock notes that `src/app.ts` auto-start is skipped when `NODE_ENV=test`, so the process begins in the `'booting'` phase.
-- **`tests/support/setup-test-db.ts`** – provides `setupTestDb`; required because admin-session authentication for `/observability/events` needs a user record.
-- **`tests/support/environment.ts`** – provides `setEnvironment`, used to set `NODE_TRUSTED_INGRESS` for the trusted-ingress test.
-- **`src/infrastructure/runtime/readiness.ts`** – exports `markServerListening` / `markServerDraining`, the only way to advance the readiness phase forward during the lifecycle test.
-- **`src/infrastructure/adapters/logger.ts`** – its `logger.log` is spied on in the request-id test to inspect the structured access-log payload (`requestId`, `clientRequestId`).
+- `@tests/api` (`tests/support/api.ts`) — `api()` supplies the supertest client for the real app.
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`) — `setupTestDb()` sets up the database.
+- `@tests/environment` (`tests/support/environment.ts`) — `setEnvironment()` sets `NODE_TRUSTED_INGRESS` for the trusted-ingress test.
+- `@infrastructure/runtime/readiness` (`src/infrastructure/runtime/readiness.ts`) — `markServerListening` and `markServerDraining` move the process phase that `/readyz` reports.
+- `@infrastructure/adapters/logger` (`src/infrastructure/adapters/logger.ts`) — the `logger` export is spied on (with a mock implementation) to inspect the access-log entry for `GET /`.
 
 ## Notes
-
-- The readiness lifecycle is a **single test** (not three) because the phase only moves forward and Jest may run tests shuffled; splitting into separate `it` blocks would make the suite order-dependent.
-- The malformed-ID test sends a plain non-UUID string (`'not-a-uuid'`) rather than CRLF characters because Node's `http` client already rejects raw CR/LF in header values before the app sees them.
-- The test file deliberately drives the **real** `src/app.ts` middleware stack; assembling a private Express app would risk validating a stack the production app doesn't have.
-- `setupTestDb()` is a top-level call, not wrapped in `beforeAll`—a convention that ensures the DB is ready before *any* test (including suite-level hooks) executes.
+- The readiness phase only moves forward, and the `src/app.ts` auto-start is skipped under `NODE_ENV=test`, so the process starts in "booting". The lifecycle is one test on purpose: separate cases would pass only in file order, and the suite also runs shuffled.
+- The access-log assertion finds the log call whose message starts with `GET /`, reads the metadata from argument index 2, and restores the spy with `mockRestore()` before asserting.
+- The malformed-id test uses a non-UUID string because Node's http client already refuses a literal CR/LF in a header value. The shape check is what closes the log-injection gap for values a client can actually send.
+- The file does not reset the environment itself after the `setEnvironment({ NODE_TRUSTED_INGRESS: 'true' })` call. Any cleanup would have to come from the support helpers, which are not visible here.

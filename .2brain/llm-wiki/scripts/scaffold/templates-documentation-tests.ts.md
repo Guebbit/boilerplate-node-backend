@@ -1,38 +1,43 @@
 ---
 source: scripts/scaffold/templates-documentation-tests.ts
-source_sha256: d1d7225ab6606b99410c29c75e92234a1049d41d4d6f39ff99ceeaa7c4383eba
+source_sha256: 0ceabc995faa38e3c765b793f5ef3f8d6409d940796330768976234dd973ad46
 context_sha256: 51ceba97045732b8eaea0b0ccc72d9443f080e732369f411456ccb07d64f1f23
-generated_at: 2026-11-22T02:17:30.051539+00:00
+generated_at: 2026-12-14T07:25:23.953362+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/scaffold/templates-documentation-tests.ts
 
 ## Purpose
-Holds the template-literal generators for the documentation page and the smoke/unit/integration/contract tests of a newly scaffolded module. Each export takes the module's name spellings (and, for the docs page, the scaffold options) and returns the file text that the scaffolder writes. It exists to keep these generated files out of the runtime templates while following the same conventions: plain template literals and no backticks in generated comments.
+Holds the text templates for the documentation page and the smoke tests of a newly scaffolded module. Each export is a pure function that takes the module's names (and sometimes the scaffold options) and returns a string. A scaffolder elsewhere writes that string to disk. The templates are plain template literals, and generated comments avoid backticks.
 
 ## Key elements
-- `documentationPage(names, options)` — returns the module's Markdown page for `docs/modules`. It includes front matter, an "At a glance" tip with TODOs, empty `module-graph:<kebab>` and `permissions` marker blocks (which `regenerate` fills), a "story" section, a Mermaid pipeline diagram, and "Read next" links. The diagram adds an "records an audit row" note on the service node only when `options.audit` is set.
-- `routesTest(names)` — generates a route-table test. It asserts the exact list of mounted routes (`GET /`, `GET /:id`, `POST /`, `PUT /:id`, `PATCH /:id`, `DELETE /:id`). Every route must sit below the identity guard and carry `requirePermissionGuard`. The list route must use `privateNoCache` and no `setCache*` middleware. It mocks the cache and rate-limit middlewares via `@tests/routes`.
-- `factoriesTest(names)` — tests `make<Entity>`: a default name, `notes` absent by default, and overrides winning.
-- `domainTest(names)` — tests `<entityCamel>ActionsFor`, which should echo the `update`/`delete` permission keys across all four combinations.
-- `serviceTest(names)` — an integration test of the service against a real DB (`setupTestDb`). It covers:
-  - name trimming on create;
-  - the `actions` field on results, checked for admin and guest callers;
-  - list/search;
-  - getById;
-  - merge-versus-null-clear on update;
-  - 404 (or null for a read) for a missing id;
-  - removal.
-- `contractTest(names)` — generates an HTTP contract test for `names.basePath`, judged against `openapi.yaml`. It starts with a `createViaApi` helper and a `POST` case expecting 201, a `Location` header and `actions`. The remainder of the file is not visible here.
+- `documentationPage(names, options)` returns the Markdown page for `docs/modules`. It includes:
+  - front matter and the module's summary;
+  - an "At a glance" tip block with TODO placeholders;
+  - `module-graph:<kebab>:start/end` markers and `permissions:start/end` markers, which `regenerate` fills;
+  - a "story" placeholder section;
+  - a Mermaid pipeline diagram (admin → gate → `requirePermission` → controller → service → repository → entity). The service node mentions an audit row only when `options.audit` is set;
+  - "Read next" links.
+- `routesTest(names)` returns a route-table unit test. It checks the exact list and order of the six endpoints (`GET /`, `GET /:id`, `POST /`, `PUT /:id`, `PATCH /:id`, `DELETE /:id`). It also checks that each route sits below an identity guard and carries `requirePermissionGuard`, and that the list uses `privateNoCache` and no `setCache*`.
+- `factoriesTest(names)` returns a test for `make<Entity>`. It checks that defaults apply, that overrides win, and that the optional `notes` field stays absent.
+- `domainTest(names)` returns a test for `<entityCamel>ActionsFor`, which should echo the permission keys it is given.
+- `serviceTest(names)` returns an integration test of the service against a real database (`setupTestDb`). It covers:
+  - create trims the name and returns `actions`;
+  - search;
+  - getById as a guest, who gets all actions false;
+  - merge versus null-clear on update;
+  - 404 on a missing id for update and remove, and null for a read;
+  - remove.
+- `contractTest(names)` returns an HTTP contract test for `names.basePath`, checked against `openapi.yaml`. It uses a `createViaApi` helper and starts with a `POST` case that expects 201, a `Location` header and `actions`. The rest of the template is not shown in the source I was given.
 
 ## Relationships
-- `names.ts` — supplies the `ModuleNames` type (`kebab`, `entity`, `entityCamel`, `basePath`) interpolated throughout the templates.
-- `options.ts` — supplies the `ScaffoldOptions` type. Only `documentationPage` reads it (`summary`, `audit`).
-- `plan.ts` — a graph neighbor. The visible content shows no direct reference to it, so it presumably consumes these generators when assembling the scaffold plan.
+- `names.ts`: supplies the `ModuleNames` type. The templates use `kebab`, `entity`, `entityCamel` and `basePath`.
+- `options.ts`: supplies the `ScaffoldOptions` type. Only `documentationPage` uses it, reading `summary` and `audit`.
+- `plan.ts`: is a graph neighbor. This file's content shows no direct interaction with it. It is probably where these template functions are consumed.
 
 ## Notes
-- The generated code is inside template literals, so backticks and `${` in the output are escaped (`` \` ``, `\${`). Keep that escaping when editing.
-- The generated tests import helpers from the `@tests/*` aliases (`routes`, `setup-test-db`, `callers`, `ids`, `response`, `http`, `contract`) and from `@modules/<kebab>/...`. They assume those aliases and the module's `routes`, `factories`, `domain` and `services` files exist.
-- The generated contract-test header says that 401/403 cases are deliberately left to the shared authorization sweep in `tests/contract/authorization-contract.test.ts`.
-- The generated route test uses positional assertions on purpose, so it fails if routes are reordered.
+- Backticks and `${}` inside the generated output are escaped (`\``, `\${`) because the templates are themselves template literals.
+- The generated tests import helpers from the `@tests/*` aliases and from `@modules/<kebab>/...`. They are only meaningful inside a project that provides those.
+- The route test uses positional assertions on purpose, because per-route middleware alone would pass whatever order the routes were typed in.
+- The contract test deliberately has no bare 401/403 cases. A shared authorization sweep (`tests/contract/authorization-contract.test.ts`) covers those.

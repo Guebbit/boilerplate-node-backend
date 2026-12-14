@@ -1,0 +1,693 @@
+---
+tags:
+  - 2brain
+  - 2brain/arch
+  - project/target-repo
+type: architecture
+component: Contract_Bundle_Assembly
+---
+
+```mermaid
+graph LR
+    Root_Document_Client_Artifact_Assembly["Root Document & Client Artifact Assembly"]
+    Authorization_Permission_Fragment_Splicing["Authorization & Permission Fragment Splicing"]
+    Runtime_Contract_Enforcement_Pipeline["Runtime Contract Enforcement Pipeline"]
+    Root_Document_Client_Artifact_Assembly -- "Build-time contract feed: the bundled openapi.yaml is the single source of truth for the authorization, error-code, content-type, and operation-route tables" --> Authorization_Permission_Fragment_Splicing
+    Root_Document_Client_Artifact_Assembly -- "Generated-artifact import: the runtime validates bodies/queries/IDs against the Zod schemas and rate-limit/job manifests Group 1 emits from the bundled contract" --> Runtime_Contract_Enforcement_Pipeline
+    Authorization_Permission_Fragment_Splicing -- "Generated-artifact import: the runtime consumes the authorization/error/route tables Group 2 emits to enforce 405/403/401 and the error-code envelope on every request" --> Runtime_Contract_Enforcement_Pipeline
+    click Root_Document_Client_Artifact_Assembly href "./Root_Document_Client_Artifact_Assembly.md" "Details"
+    click Authorization_Permission_Fragment_Splicing href "./Authorization_Permission_Fragment_Splicing.md" "Details"
+```
+
+## Details
+
+The build-time generators that splice per-module authorization fragments, client-collection bundles, AsyncAPI channel maps, error-code tables, and permission vocabularies into their root artifacts; also carries the wave-ordering type (WaveEntry, waveOrder) and tier-parity checks that sequence and validate the assembly.
+
+### Root Document & Client Artifact Assembly [[Expand]](./Root_Document_Client_Artifact_Assembly.md)
+The top-level splicing engine that collects per-module OpenAPI fragments and merges them into the root openapi.yaml document (paths, tags, tag families), resolves cross-module contract extensions (x-extends for enums, unions, and property parts), assembles the persona YAML from root + module fragments, and generates the Bruno API client collection with realistic seed values. Enforces the one-owner-per-path invariant at bundle time and provides the extension mechanism for appending values to another module's published enums or oneOf variants.
+
+**Related Classes/Methods**:
+
+- `scripts.contracts.client-collections-bundle.baseValues`:86-152
+- `scripts.contracts.generate-shared-rule-schemas.SCHEMA_EXPORTS`:52-56
+
+**Source Files:**
+
+- `k8s/drill.ts`
+  - `k8s.drill.Check` (L57-L64) - Interface
+  - `k8s.drill.PodRecord` (L67-L76) - Interface
+  - `k8s.drill.loop.then() callback` (L175-L175) - Function
+  - `k8s.drill.sample.then() callback` (L237-L244) - Function
+  - `k8s.drill.checkOldPods.detail.gaps.map() callback` (L291-L291) - Function
+  - `k8s.drill.checkNetworkPolicy.image` (L303-L308) - Class
+  - `k8s.drill.checkNetworkPolicy.image.then() callback` (L308-L308) - Function
+  - `k8s.drill.cases.map() callback.then() callback` (L324-L328) - Function
+  - `k8s.drill.catch() callback` (L404-L409) - Function
+- `scripts/contracts/client-collections-bundle.ts`
+  - `scripts.contracts.client-collections-bundle.baseValues` (L86-L152) - Class
+  - `scripts.contracts.client-collections-bundle.baseValues.pathParam` (L131-L137) - Method
+- `scripts/contracts/generate-asyncapi-types.ts`
+  - `scripts.contracts.generate-asyncapi-types.renderPayloadMap.rows` (L274-L278) - Class
+  - `scripts.contracts.generate-asyncapi-types.renderPayloadMap.rows.entries.map() callback` (L276-L276) - Function
+- `scripts/contracts/generate-shared-rule-schemas.ts`
+  - `scripts.contracts.generate-shared-rule-schemas.SCHEMA_EXPORTS` (L52-L56) - Class
+  - `scripts.contracts.generate-shared-rule-schemas.SCHEMA_EXPORTS.map() callback` (L53-L53) - Function
+- `scripts/contracts/openapi-extensions.ts`
+  - `scripts.contracts.openapi-extensions.ExtensionFragment` (L65-L76) - Interface
+  - `scripts.contracts.openapi-extensions.PropertyPart` (L346-L351) - Interface
+- `scripts/contracts/permission-vocabulary-render.ts`
+  - `scripts.contracts.permission-vocabulary-render.renderPermissionVocabulary.pairRows` (L192-L197) - Class
+  - `scripts.contracts.permission-vocabulary-render.renderPermissionVocabulary.pairRows.map() callback` (L193-L196) - Function
+- `scripts/contracts/personas-assembly.ts`
+  - `scripts.contracts.personas-assembly.accountBlocks.lastLine` (L62-L62) - Class
+  - `scripts.contracts.personas-assembly.accountBlocks.lastLine.lines.findLastIndex() callback` (L62-L62) - Function
+- `scripts/contracts/root-assembly.ts`
+  - `scripts.contracts.root-assembly.appendMissingTags.wanted` (L101-L103) - Class
+  - `scripts.contracts.root-assembly.appendMissingTags.wanted.filter() callback` (L102-L102) - Function
+- `scripts/contracts/run-with-timeout.ts`
+  - `scripts.contracts.run-with-timeout.CommandTimeoutError` (L10-L10) - Class
+- `scripts/docs/generate-module-graph.ts`
+  - `scripts.docs.generate-module-graph.renderNeighbourhood.reaches` (L207-L207) - Class
+  - `scripts.docs.generate-module-graph.renderNeighbourhood.reaches.edges.filter() callback` (L207-L207) - Function
+  - `scripts.docs.generate-module-graph.renderNeighbourhood.reaches.map() callback` (L241-L241) - Function
+- `scripts/docs/generate-role-matrix.ts`
+  - `scripts.docs.generate-role-matrix.Persona` (L50-L59) - Interface
+  - `scripts.docs.generate-role-matrix.heldActions.held` (L134-L136) - Class
+  - `scripts.docs.generate-role-matrix.heldActions.held.PERMISSION_RULES.filter() callback` (L135-L135) - Function
+  - `scripts.docs.generate-role-matrix.legend` (L174-L194) - Class
+  - `scripts.docs.generate-role-matrix.moduleBody.rows.map() callback.sets.PERMISSION_SETS.filter() callback` (L282-L282) - Function
+  - `scripts.docs.generate-role-matrix.moduleBody.rows.map() callback.sets` (L282-L284) - Class
+  - `scripts.docs.generate-role-matrix.moduleBody.rows.map() callback.sets.map() callback` (L283-L283) - Function
+  - `scripts.docs.generate-role-matrix.then() callback` (L340-L342) - Function
+- `scripts/docs/module-catalog.ts`
+  - `scripts.docs.module-catalog.bullet.deeper` (L126-L129) - Class
+  - `scripts.docs.module-catalog.bullet.deeper.entry.pages.map() callback` (L128-L128) - Function
+- `scripts/mutation/ci/merge.ts`
+  - `scripts.mutation.ci.merge.renderHtml.at` (L283-L283) - Class
+  - `scripts.mutation.ci.merge.renderHtml.at.lines.findIndex() callback` (L283-L283) - Function
+- `src/app/config-routes.ts`
+  - `src.app.config-routes.router.get('/config') callback` (L33-L53) - Function
+  - `src.app.config-routes.router.get('/config') callback.enabledModules.map() callback` (L35-L35) - Function
+- `src/app/system-routes.ts`
+  - `src.app.system-routes.router.get('/') callback` (L21-L23) - Function
+  - `src.app.system-routes.router.get('/livez') callback` (L32-L34) - Function
+  - `src.app.system-routes.router.get('/readyz') callback` (L41-L43) - Function
+- `src/domain-primitives/money.ts`
+  - `src.domain-primitives.money.ISO_4217_EXPONENTS` (L45-L63) - Class
+  - `src.domain-primitives.money.ISO_4217_EXPONENTS.flatMap() callback` (L62-L62) - Function
+  - `src.domain-primitives.money.ISO_4217_EXPONENTS.flatMap() callback.map() callback` (L62-L62) - Function
+  - `src.domain-primitives.money.apportion` (L268-L283) - Class
+  - `src.domain-primitives.money.apportion.weights.map() callback` (L270-L270) - Function
+- `src/domain-primitives/time.ts`
+  - `src.domain-primitives.time.wallClockAsUtc.field` (L117-L118) - Class
+  - `src.domain-primitives.time.wallClockAsUtc.field.parts.find() callback` (L118-L118) - Function
+- `src/infrastructure/adapters/image-store.ts`
+  - `src.infrastructure.adapters.image-store.EXTENSION_OF` (L178-L180) - Class
+  - `src.infrastructure.adapters.image-store.EXTENSION_OF.imageRuleData.formats.map() callback` (L179-L179) - Function
+- `src/infrastructure/adapters/image.worker.ts`
+  - `src.infrastructure.adapters.image.worker.REENCODABLE_MIMES` (L29-L34) - Class
+  - `src.infrastructure.adapters.image.worker.REENCODABLE_MIMES.filter() callback` (L32-L32) - Function
+  - `src.infrastructure.adapters.image.worker.REENCODABLE_MIMES.map() callback` (L33-L33) - Function
+  - `src.infrastructure.adapters.image.worker.DigestedImageUrls` (L89-L94) - Interface
+  - `src.infrastructure.adapters.image.worker.then() callback.then() callback` (L172-L173) - Function
+  - `src.infrastructure.adapters.image.worker.then() callback.clearQuarantine.then() callback` (L243-L243) - Function
+- `src/infrastructure/adapters/log-scrub.ts`
+  - `src.infrastructure.adapters.log-scrub.ADDRESS` (L155-L164) - Class
+  - `src.infrastructure.adapters.log-scrub.ADDRESS.<function>` (L155-L164) - Function
+- `src/infrastructure/adapters/redis.ts`
+  - `src.infrastructure.adapters.redis.isRedisConnectionError` (L153-L154) - Class
+  - `src.infrastructure.adapters.redis.isRedisConnectionError.REDIS_CONNECTION_ERRORS.some() callback` (L154-L154) - Function
+- `src/infrastructure/adapters/ssrf-guard.ts`
+  - `src.infrastructure.adapters.ssrf-guard.resolveSafeOutboundTarget.then() callback.then() callback.unsafe` (L298-L300) - Class
+  - `src.infrastructure.adapters.ssrf-guard.resolveSafeOutboundTarget.then() callback.then() callback.unsafe.addresses.find() callback` (L300-L300) - Function
+- `src/infrastructure/http/errors.ts`
+  - `src.infrastructure.http.errors.ConflictError` (L42-L45) - Class
+  - `src.infrastructure.http.errors.databaseErrorInterpreter` (L71-L134) - Function
+- `src/infrastructure/i18n/context.ts`
+  - `src.infrastructure.i18n.context.LocaleContext` (L22-L32) - Interface
+- `src/infrastructure/persistence/changes.ts`
+  - `src.infrastructure.persistence.changes.setAndUnset.$set` (L36-L36) - Class
+  - `src.infrastructure.persistence.changes.setAndUnset.$set.entries.filter() callback` (L36-L36) - Function
+- `src/infrastructure/persistence/conditional-status.ts`
+  - `src.infrastructure.persistence.conditional-status.ConditionalStatusOptions` (L14-L19) - Interface
+- `src/infrastructure/persistence/create-repository.ts`
+  - `src.infrastructure.persistence.create-repository.buildWhere.ids` (L189-L191) - Class
+  - `src.infrastructure.persistence.create-repository.buildWhere.ids.value.filter() callback` (L190-L190) - Function
+  - `src.infrastructure.persistence.create-repository.buildWhere.ids.map() callback` (L191-L191) - Function
+  - `src.infrastructure.persistence.create-repository.Repository` (L280-L352) - Interface
+  - `src.infrastructure.persistence.create-repository.createRepository` (L405-L587) - Function
+  - `src.infrastructure.persistence.create-repository.createRepository.buildWhere` (L585-L585) - Method
+- `src/infrastructure/persistence/factories.ts`
+  - `src.infrastructure.persistence.factories.FactoryIdentity` (L16-L23) - Interface
+- `src/infrastructure/persistence/image-writeback.ts`
+  - `src.infrastructure.persistence.image-writeback.imageWritebackFor` (L26-L49) - Class
+  - `src.infrastructure.persistence.image-writeback.imageWritebackFor.<function>` (L28-L49) - Function
+  - `src.infrastructure.persistence.image-writeback.imageWritebackFor.<function>.then() callback` (L39-L48) - Function
+  - `src.infrastructure.persistence.image-writeback.imageWritebackFor.<function>.then() callback.then() callback` (L48-L48) - Function
+- `src/infrastructure/persistence/job-store.ts`
+  - `src.infrastructure.persistence.job-store.heldJobsSummary` (L300-L318) - Class
+  - `src.infrastructure.persistence.job-store.heldJobsSummary.then() callback` (L312-L317) - Function
+  - `src.infrastructure.persistence.job-store.heldJobsSummary.then() callback.groups.map() callback` (L313-L317) - Function
+- `src/infrastructure/persistence/money-field.ts`
+  - `src.infrastructure.persistence.money-field.isWritableAmount` (L95-L101) - Class
+  - `src.infrastructure.persistence.money-field.isWritableAmount.<function>` (L97-L101) - Function
+  - `src.infrastructure.persistence.money-field.moneyPlugin` (L139-L151) - Class
+  - `src.infrastructure.persistence.money-field.moneyPlugin.reviveLean` (L147-L149) - Function
+- `src/infrastructure/persistence/search.ts`
+  - `src.infrastructure.persistence.search.readAll.collectFrom` (L104-L108) - Class
+  - `src.infrastructure.persistence.search.readAll.collectFrom.then() callback` (L105-L108) - Function
+  - `src.infrastructure.persistence.search.addTextFilter` (L156-L166) - Class
+  - `src.infrastructure.persistence.search.addTextFilter.fields.map() callback` (L163-L165) - Function
+  - `src.infrastructure.persistence.search.sortCollation` (L236-L248) - Class
+  - `src.infrastructure.persistence.search.sortCollation.some() callback` (L247-L247) - Function
+- `src/infrastructure/persistence/translatable-columns.ts`
+  - `src.infrastructure.persistence.translatable-columns.TranslatableColumns` (L16-L39) - Interface
+  - `src.infrastructure.persistence.translatable-columns.translatableColumnsOf` (L46-L100) - Class
+  - `src.infrastructure.persistence.translatable-columns.translatableColumnsOf.revisionOf` (L50-L61) - Method
+  - `src.infrastructure.persistence.translatable-columns.translatableColumnsOf.sourceOf` (L63-L82) - Method
+  - `src.infrastructure.persistence.translatable-columns.translatableColumnsOf.sourceOf.fields.flatMap() callback` (L77-L80) - Function
+  - `src.infrastructure.persistence.translatable-columns.translatableColumnsOf.markEdited` (L84-L99) - Method
+  - `src.infrastructure.persistence.translatable-columns.translatableColumnsOf.markEdited.then() callback` (L94-L98) - Function
+- `src/infrastructure/persistence/versioning.ts`
+  - `src.infrastructure.persistence.versioning.Precondition` (L33-L38) - Interface
+  - `src.infrastructure.persistence.versioning.PreconditionFailedError` (L44-L47) - Class
+  - `src.infrastructure.persistence.versioning.accepts` (L165-L168) - Class
+  - `src.infrastructure.persistence.versioning.accepts.precondition.etags.some() callback` (L168-L168) - Function
+  - `src.infrastructure.persistence.versioning.armed` (L182-L187) - Class
+  - `src.infrastructure.persistence.versioning.armed.finally() callback` (L184-L186) - Function
+  - `src.infrastructure.persistence.versioning.fencedSave` (L205-L218) - Class
+  - `src.infrastructure.persistence.versioning.fencedSave.catch() callback` (L215-L217) - Function
+  - `src.infrastructure.persistence.versioning.preconditionFilter.versions` (L235-L237) - Class
+  - `src.infrastructure.persistence.versioning.preconditionFilter.versions.precondition.etags.map() callback` (L236-L236) - Function
+  - `src.infrastructure.persistence.versioning.preconditionFilter.versions.filter() callback` (L237-L237) - Function
+  - `src.infrastructure.persistence.versioning.DeleteOutcome` (L244-L247) - Interface
+  - `src.infrastructure.persistence.versioning.checkedDelete` (L258-L270) - Class
+  - `src.infrastructure.persistence.versioning.then() callback` (L263-L263) - Function
+  - `src.infrastructure.persistence.versioning.checkedDelete.then() callback` (L267-L269) - Function
+- `src/infrastructure/runtime/busy.ts`
+  - `src.infrastructure.runtime.busy.ServiceBusyError` (L13-L19) - Class
+  - `src.infrastructure.runtime.busy.ServiceBusyError.constructor` (L15-L18) - Constructor
+- `src/infrastructure/runtime/span-scrub.ts`
+  - `src.infrastructure.runtime.span-scrub.scrubSpan.events` (L30-L36) - Class
+  - `src.infrastructure.runtime.span-scrub.scrubSpan.events.span.events.map() callback` (L30-L36) - Function
+- `src/infrastructure/security/reencrypt.ts`
+  - `src.infrastructure.security.reencrypt.tally.version` (L108-L108) - Class
+  - `src.infrastructure.security.reencrypt.tally.version.ring.some() callback` (L108-L108) - Function
+- `src/kernel/ability.ts`
+  - `src.kernel.ability.permitsOnRows` (L224-L246) - Class
+  - `src.kernel.ability.permitsOnRows.<function>` (L235-L245) - Function
+  - `src.kernel.ability.permitsOnRows.<function>.actions.map() callback` (L237-L240) - Function
+- `src/kernel/registry.ts`
+  - `src.kernel.registry.PublicEventTarget` (L206-L212) - Interface
+  - `src.kernel.registry.SitemapSource` (L232-L242) - Interface
+- `src/kernel/staff-read.ts`
+  - `src.kernel.staff-read.StaffReadTarget` (L20-L35) - Interface
+- `src/kernel/translation.ts`
+  - `src.kernel.translation.Translatable` (L342-L344) - Interface
+  - `src.kernel.translation.applyTranslations` (L361-L381) - Class
+  - `src.kernel.translation.applyTranslations.items.map() callback` (L377-L380) - Function
+- `src/modules/admin-key/routes.ts`
+  - `src.modules.admin-key.routes.router.get('/') callback` (L20-L20) - Function
+- `src/modules/notes/module.ts`
+  - `src.modules.notes.module.publicEvents.[NOTE_PUBLISHED].toPublicEvent` (L52-L55) - Method
+- `src/modules/notes/repository.ts`
+  - `src.modules.notes.repository.noteRepository` (L31-L140) - Class
+  - `src.modules.notes.repository.noteRepository.findScoped` (L69-L69) - Method
+  - `src.modules.notes.repository.noteRepository.deleteAllOf` (L80-L94) - Method
+  - `src.modules.notes.repository.noteRepository.deleteAllOf.then() callback` (L86-L93) - Function
+  - `src.modules.notes.repository.noteRepository.deleteAllOf.then() callback.then() callback` (L90-L93) - Function
+  - `src.modules.notes.repository.noteRepository.deleteAllOf.then() callback.then() callback.ids.rows.map() callback` (L91-L91) - Function
+  - `src.modules.notes.repository.noteRepository.deleteAllOf.then() callback.then() callback.imageUrls.rows.flatMap() callback` (L92-L92) - Function
+  - `src.modules.notes.repository.noteRepository.moveFrom` (L107-L111) - Method
+  - `src.modules.notes.repository.noteRepository.countPublished` (L122-L122) - Method
+  - `src.modules.notes.repository.noteRepository.publishedPage` (L130-L139) - Method
+  - `src.modules.notes.repository.noteRepository.publishedPage.then() callback` (L139-L139) - Function
+  - `src.modules.notes.repository.noteRepository.publishedPage.then() callback.rows.map() callback` (L139-L139) - Function
+- `src/modules/notes/services/actions.ts`
+  - `src.modules.notes.services.actions.ActionRow` (L18-L23) - Interface
+  - `src.modules.notes.services.actions.actionsForRows` (L30-L34) - Class
+  - `src.modules.notes.services.actions.actionsForRows.<function>` (L33-L33) - Function
+- `src/modules/notes/services/cover.ts`
+  - `src.modules.notes.services.cover.then() callback` (L58-L70) - Function
+  - `src.modules.notes.services.cover.setCover` (L93-L104) - Class
+  - `src.modules.notes.services.cover.setCover.then() callback` (L100-L104) - Function
+- `src/modules/notes/services/crud.ts`
+  - `src.modules.notes.services.crud.create` (L83-L107) - Class
+  - `src.modules.notes.services.crud.create.then() callback` (L97-L106) - Function
+  - `src.modules.notes.services.crud.publishedById` (L116-L119) - Class
+  - `src.modules.notes.services.crud.publishedById.then() callback` (L119-L119) - Function
+  - `src.modules.notes.services.crud.translatedOne` (L128-L131) - Class
+  - `src.modules.notes.services.crud.translatedOne.then() callback` (L130-L130) - Function
+  - `src.modules.notes.services.crud.getById` (L142-L146) - Class
+  - `src.modules.notes.services.crud.getById.then() callback` (L145-L145) - Function
+  - `src.modules.notes.services.crud.search` (L155-L202) - Class
+  - `src.modules.notes.services.crud.search.found` (L170-L193) - Class
+  - `src.modules.notes.services.crud.search.found.then() callback.$or._id.$in.ids.map() callback` (L187-L187) - Function
+  - `src.modules.notes.services.crud.search.found.then() callback` (L195-L201) - Function
+  - `src.modules.notes.services.crud.search.found.then() callback.items.map() callback` (L199-L199) - Function
+  - `src.modules.notes.services.crud.search.found.then() callback.then() callback` (L200-L200) - Function
+  - `src.modules.notes.services.crud.updateById` (L251-L264) - Class
+  - `src.modules.notes.services.crud.updateById.then() callback` (L259-L263) - Function
+  - `src.modules.notes.services.crud.removeById` (L302-L310) - Class
+  - `src.modules.notes.services.crud.removeById.then() callback` (L306-L310) - Function
+- `src/modules/notes/services/personal-data.ts`
+  - `src.modules.notes.services.personal-data.titlesInOtherLanguages` (L33-L56) - Class
+  - `src.modules.notes.services.personal-data.titlesInOtherLanguages.then() callback` (L40-L54) - Function
+  - `src.modules.notes.services.personal-data.collectPersonalData` (L64-L85) - Class
+  - `src.modules.notes.services.personal-data.collectPersonalData.readAll() callback` (L68-L83) - Function
+  - `src.modules.notes.services.personal-data.collectPersonalData.readAll() callback.then() callback` (L78-L83) - Function
+  - `src.modules.notes.services.personal-data.collectPersonalData.readAll() callback.then() callback.notes.map() callback` (L80-L80) - Function
+  - `src.modules.notes.services.personal-data.collectPersonalData.readAll() callback.then() callback.then() callback` (L80-L81) - Function
+  - `src.modules.notes.services.personal-data.collectPersonalData.readAll() callback.then() callback.then() callback.notes.map() callback` (L81-L81) - Function
+- `src/modules/notes/services/transition.ts`
+  - `src.modules.notes.services.transition.announceInTransaction() callback` (L105-L105) - Function
+  - `src.modules.notes.services.transition.applyEvent` (L134-L158) - Class
+  - `src.modules.notes.services.transition.applyEvent.then() callback` (L141-L158) - Function
+  - `src.modules.notes.services.transition.applyEvent.then() callback.then() callback` (L147-L157) - Function
+- `src/modules/notes/sitemap.ts`
+  - `src.modules.notes.sitemap.notesSitemapSource` (L17-L26) - Class
+  - `src.modules.notes.sitemap.notesSitemapSource.page` (L19-L25) - Method
+  - `src.modules.notes.sitemap.notesSitemapSource.page.then() callback` (L20-L24) - Function
+  - `src.modules.notes.sitemap.notesSitemapSource.page.then() callback.rows.map() callback` (L21-L24) - Function
+
+### Authorization & Permission Fragment Splicing [[Expand]](./Authorization_Permission_Fragment_Splicing.md)
+The authorization and permission assembly pipeline that text-splices per-module authorization fragments (actions, rules, sets) into shared/authorization-keys.generated.yaml with fail-closed misattribution checks, renders the permission vocabulary, derives the error-code catalogue, generates the request content-type table and operation-routes table, and resolves 403/401 codes each guarded operation must emit. Uses WaveEntry/waveOrder for generic dependency-wave sequencing and tier-parity checks to validate cross-tier file consistency.
+
+**Related Classes/Methods**:
+
+- `scripts.contracts.authorization-assembly.joinActions`:130-142
+- `scripts.contracts.generate-error-codes.rows`
+
+**Source Files:**
+
+- `k8s/drill.ts`
+  - `k8s.drill.checkOldPods.late` (L273-L273) - Class
+  - `k8s.drill.checkOldPods.late.gaps.filter() callback` (L273-L273) - Function
+- `scenarios/waves.ts`
+  - `scenarios.waves.WaveEntry` (L11-L16) - Interface
+  - `scenarios.waves.waveOrder.ready.filter() callback` (L36-L37) - Function
+  - `scenarios.waves.waveOrder.ready` (L36-L38) - Class
+  - `scenarios.waves.waveOrder.ready.filter() callback.every() callback` (L37-L37) - Function
+- `scripts/audit/tier-parity/tier-parity.ts`
+  - `scripts.audit.tier-parity.tier-parity.tierParity.map() callback.explained` (L113-L113) - Class
+  - `scripts.audit.tier-parity.tier-parity.tierParity.map() callback.explained.allowed.map() callback` (L113-L113) - Function
+- `scripts/contracts/authorization-assembly.ts`
+  - `scripts.contracts.authorization-assembly.AuthorizationSources` (L41-L50) - Interface
+  - `scripts.contracts.authorization-assembly.FragmentBlocks` (L53-L60) - Interface
+  - `scripts.contracts.authorization-assembly.fragmentBlocks.misattributed` (L107-L109) - Class
+  - `scripts.contracts.authorization-assembly.fragmentBlocks.misattributed.filter() callback` (L108-L108) - Function
+  - `scripts.contracts.authorization-assembly.fragmentBlocks.misattributed.map() callback` (L113-L113) - Function
+  - `scripts.contracts.authorization-assembly.joinActions` (L130-L142) - Class
+  - `scripts.contracts.authorization-assembly.joinActions.map() callback` (L141-L141) - Function
+  - `scripts.contracts.authorization-assembly.assembleAuthorizationKeys.rules` (L174-L174) - Class
+  - `scripts.contracts.authorization-assembly.assembleAuthorizationKeys.rules.blocks.map() callback` (L174-L174) - Function
+- `scripts/contracts/authorization-roles-assembly.ts`
+  - `scripts.contracts.authorization-roles-assembly.declareRoles.follows` (L79-L81) - Class
+  - `scripts.contracts.authorization-roles-assembly.declareRoles.follows.roles.items.findIndex() callback` (L80-L80) - Function
+- `scripts/contracts/generate-asyncapi-types.ts`
+  - `scripts.contracts.generate-asyncapi-types.renderDomainEventSchemas.rows` (L294-L299) - Class
+  - `scripts.contracts.generate-asyncapi-types.renderDomainEventSchemas.rows.entries.map() callback` (L296-L297) - Function
+- `scripts/contracts/generate-error-codes.ts`
+  - `scripts.contracts.generate-error-codes.ErrorCodeEntry` (L28-L33) - Interface
+  - `scripts.contracts.generate-error-codes.OpenApiDocument` (L36-L39) - Interface
+  - `scripts.contracts.generate-error-codes.rows` (L81-L81) - Class
+  - `scripts.contracts.generate-error-codes.rows.codes.map() callback` (L81-L81) - Function
+- `scripts/contracts/generate-request-content-types.ts`
+  - `scripts.contracts.generate-request-content-types.renderRouteRows.map() callback.owner.HTTP_METHODS.map() callback` (L108-L108) - Function
+  - `scripts.contracts.generate-request-content-types.renderRouteRows.map() callback.owner` (L108-L110) - Class
+  - `scripts.contracts.generate-request-content-types.renderRouteRows.map() callback.owner.find() callback` (L109-L109) - Function
+- `scripts/contracts/permission-security.ts`
+  - `scripts.contracts.permission-security.sendsEnrollment` (L72-L108) - Class
+  - `scripts.contracts.permission-security.sendsEnrollment.PRESET_ROLES.some() callback` (L77-L106) - Function
+  - `scripts.contracts.permission-security.sendsEnrollment.PRESET_ROLES.some() callback.some() callback` (L78-L106) - Function
+- `scripts/contracts/permission-vocabulary-render.ts`
+  - `scripts.contracts.permission-vocabulary-render.stringList` (L43-L50) - Class
+  - `scripts.contracts.permission-vocabulary-render.stringList.value.every() callback` (L47-L47) - Function
+  - `scripts.contracts.permission-vocabulary-render.readPermissionVocabulary.carried` (L158-L158) - Class
+  - `scripts.contracts.permission-vocabulary-render.readPermissionVocabulary.carried.actions.filter() callback` (L158-L158) - Function
+- `scripts/contracts/personas-bundle.ts`
+  - `scripts.contracts.personas-bundle.asList.oneLine` (L23-L23) - Class
+  - `scripts.contracts.personas-bundle.asList.oneLine.entries.map() callback` (L23-L23) - Function
+- `scripts/contracts/section-order.ts`
+  - `scripts.contracts.section-order.orderSections.known` (L22-L22) - Class
+  - `scripts.contracts.section-order.orderSections.known.preferred.filter() callback` (L22-L22) - Function
+- `scripts/contracts/validate-asyncapi.ts`
+  - `scripts.contracts.validate-asyncapi.isInvalid` (L38-L43) - Class
+  - `scripts.contracts.validate-asyncapi.isInvalid.diagnostics.some() callback` (L40-L42) - Function
+  - `scripts.contracts.validate-asyncapi.files.map() callback` (L50-L66) - Function
+  - `scripts.contracts.validate-asyncapi.files.map() callback.then() callback` (L53-L66) - Function
+  - `scripts.contracts.validate-asyncapi.then() callback` (L69-L73) - Function
+  - `scripts.contracts.validate-asyncapi.catch() callback` (L74-L77) - Function
+- `scripts/docs/generate-role-matrix.ts`
+  - `scripts.docs.generate-role-matrix.cell` (L156-L168) - Class
+  - `scripts.docs.generate-role-matrix.cell.map() callback` (L162-L166) - Function
+  - `scripts.docs.generate-role-matrix.legend.shown` (L175-L179) - Class
+  - `scripts.docs.generate-role-matrix.legend.shown.personas.flatMap() callback` (L176-L177) - Function
+  - `scripts.docs.generate-role-matrix.legend.shown.personas.flatMap() callback.modules.flatMap() callback` (L177-L177) - Function
+  - `scripts.docs.generate-role-matrix.effectiveTable` (L197-L208) - Class
+  - `scripts.docs.generate-role-matrix.effectiveTable.personas.map() callback` (L201-L207) - Function
+  - `scripts.docs.generate-role-matrix.effectiveTable.personas.map() callback.modules.map() callback` (L205-L205) - Function
+  - `scripts.docs.generate-role-matrix.moduleBody` (L278-L306) - Class
+  - `scripts.docs.generate-role-matrix.moduleBody.callers` (L279-L279) - Class
+  - `scripts.docs.generate-role-matrix.moduleBody.callers.personas.map() callback` (L279-L279) - Function
+  - `scripts.docs.generate-role-matrix.moduleBody.rows.PERMISSION_RULES.filter() callback` (L280-L280) - Function
+  - `scripts.docs.generate-role-matrix.moduleBody.rows` (L280-L294) - Class
+  - `scripts.docs.generate-role-matrix.moduleBody.rows.map() callback` (L281-L293) - Function
+  - `scripts.docs.generate-role-matrix.moduleBody.rows.map() callback.callers.map() callback` (L291-L291) - Function
+  - `scripts.docs.generate-role-matrix.moduleBody.personas.map() callback` (L297-L297) - Function
+  - `scripts.docs.generate-role-matrix.pages` (L309-L316) - Class
+  - `scripts.docs.generate-role-matrix.pages.map() callback` (L311-L315) - Function
+- `scripts/mutation/ci/merge.ts`
+  - `scripts.mutation.ci.merge.mergeReports.top` (L228-L230) - Class
+  - `scripts.mutation.ci.merge.mergeReports.top.filter() callback` (L229-L229) - Function
+- `scripts/mutation/ci/waves.ts`
+  - `scripts.mutation.ci.waves.scheduleWave.named` (L148-L151) - Class
+  - `scripts.mutation.ci.waves.scheduleWave.named.queue.map() callback` (L148-L151) - Function
+- `scripts/tool.ts`
+  - `scripts.tool.summary.lines` (L39-L39) - Class
+  - `scripts.tool.summary.lines.map() callback` (L39-L39) - Function
+  - `scripts.tool.summary.lines.find() callback` (L40-L40) - Function
+- `src/app/security.ts`
+  - `src.app.security.RAW_BODY_PATHS.enabledModules.flatMap() callback` (L38-L41) - Function
+  - `src.app.security.RAW_BODY_PATHS` (L38-L42) - Class
+  - `src.app.security.RAW_BODY_PATHS.enabledModules.flatMap() callback.map() callback` (L39-L40) - Function
+- `src/app/static-assets.ts`
+  - `src.app.static-assets.installStatic` (L19-L52) - Class
+  - `src.app.static-assets.installStatic.setHeaders` (L44-L49) - Method
+- `src/app/telemetry.ts`
+  - `src.app.telemetry.installTelemetry` (L22-L46) - Class
+  - `src.app.telemetry.installTelemetry.app.use() callback` (L26-L45) - Function
+  - `src.app.telemetry.installTelemetry.app.use() callback.response.once('finish') callback` (L34-L43) - Function
+- `src/app/worker-process.ts`
+  - `src.app.worker-process.createWorkerApp` (L48-L74) - Class
+  - `src.app.worker-process.createWorkerApp.app.get('/livez') callback` (L61-L63) - Function
+  - `src.app.worker-process.createWorkerApp.app.use() callback` (L69-L71) - Function
+- `src/domain-primitives/lifecycle.ts`
+  - `src.domain-primitives.lifecycle.LifecycleEvent` (L14-L21) - Interface
+  - `src.domain-primitives.lifecycle.LifecycleTable` (L24-L33) - Interface
+  - `src.domain-primitives.lifecycle.Lifecycle` (L36-L55) - Interface
+  - `src.domain-primitives.lifecycle.defineLifecycle` (L65-L114) - Class
+  - `src.domain-primitives.lifecycle.eventsFrom` (L99-L100) - Class
+  - `src.domain-primitives.lifecycle.defineLifecycle.eventsFrom.names.filter() callback` (L100-L100) - Function
+  - `src.domain-primitives.lifecycle.defineLifecycle.fromOf` (L105-L105) - Method
+  - `src.domain-primitives.lifecycle.defineLifecycle.toOf` (L106-L106) - Method
+  - `src.domain-primitives.lifecycle.defineLifecycle.reachableFrom` (L108-L110) - Method
+  - `src.domain-primitives.lifecycle.defineLifecycle.reachableFrom.map() callback` (L109-L109) - Function
+  - `src.domain-primitives.lifecycle.defineLifecycle.canTransition` (L111-L112) - Method
+  - `src.domain-primitives.lifecycle.defineLifecycle.canTransition.some() callback` (L112-L112) - Function
+- `src/domain-primitives/money.ts`
+  - `src.domain-primitives.money.apportion.shares` (L272-L272) - Class
+  - `src.domain-primitives.money.apportion.shares.weights.map() callback` (L272-L272) - Function
+- `src/kernel/ability.ts`
+  - `src.kernel.ability.holds` (L170-L183) - Class
+  - `src.kernel.ability.holds.some() callback` (L182-L182) - Function
+  - `src.kernel.ability.holdsSet` (L192-L203) - Class
+  - `src.kernel.ability.heldRules` (L209-L210) - Class
+  - `src.kernel.ability.heldRules.map() callback` (L210-L210) - Function
+- `src/kernel/access/query.ts`
+  - `src.kernel.access.query.coerce` (L65-L72) - Class
+  - `src.kernel.access.query.coerce.userId` (L71-L71) - Method
+  - `src.kernel.access.query.toStorage` (L80-L105) - Class
+  - `src.kernel.access.query.toStorage.query.map() callback` (L82-L82) - Function
+  - `src.kernel.access.query.collapse` (L125-L138) - Class
+  - `src.kernel.access.query.collapse.branches.some() callback` (L132-L132) - Function
+- `src/kernel/authentication.ts`
+  - `src.kernel.authentication.StreamWatch` (L23-L31) - Interface
+  - `src.kernel.authentication.AuthResolver` (L38-L61) - Interface
+  - `src.kernel.authentication.ResolvedCredential` (L83-L86) - Interface
+  - `src.kernel.authentication.CredentialResolver` (L89-L91) - Interface
+  - `src.kernel.authentication.resolveBearer` (L132-L136) - Class
+  - `src.kernel.authentication.resolveBearer.then() callback` (L136-L136) - Function
+  - `src.kernel.authentication.watchCookie` (L142-L143) - Class
+  - `src.kernel.authentication.watchCookie.then() callback` (L143-L143) - Function
+  - `src.kernel.authentication.resolveCookie` (L146-L150) - Class
+  - `src.kernel.authentication.resolveCookie.then() callback` (L150-L150) - Function
+  - `src.kernel.authentication.resolveCredential` (L171-L174) - Class
+  - `src.kernel.authentication.resolveCredential.then() callback` (L173-L173) - Function
+- `src/kernel/middlewares/authorizations.ts`
+  - `src.kernel.middlewares.authorizations.continueWithSession` (L237-L259) - Class
+  - `src.kernel.middlewares.authorizations.continueWithSession.resolution.then() callback` (L246-L257) - Function
+  - `src.kernel.middlewares.authorizations.continueWithCookie.resolveFromCookie` (L330-L344) - Class
+  - `src.kernel.middlewares.authorizations.continueWithCookie.resolveFromCookie.continueWithSession('cookie') callback` (L340-L342) - Function
+  - `src.kernel.middlewares.authorizations.getAuth` (L393-L449) - Class
+  - `src.kernel.middlewares.authorizations.getAuth.then() callback` (L427-L436) - Function
+  - `src.kernel.middlewares.authorizations.getAuth.continueWithSession('bearer') callback` (L447-L447) - Function
+  - `src.kernel.middlewares.authorizations.requirePermission` (L633-L776) - Class
+  - `src.kernel.middlewares.authorizations.requirePermission.requirePermissionGuard` (L660-L768) - Function
+  - `src.kernel.middlewares.authorizations.SessionCookieRefusedError` (L783-L783) - Class
+  - `src.kernel.middlewares.authorizations.cookieGuard` (L853-L906) - Class
+  - `src.kernel.middlewares.authorizations.cookieGuard.cookieSessionGuard` (L865-L903) - Function
+  - `src.kernel.middlewares.authorizations.cookieGuard.cookieSessionGuard.then() callback` (L881-L894) - Function
+  - `src.kernel.middlewares.authorizations.cookieGuard.cookieSessionGuard.catch() callback` (L895-L902) - Function
+  - `src.kernel.middlewares.authorizations.requirePermissionViaCookie` (L922-L931) - Class
+  - `src.kernel.middlewares.authorizations.requirePermissionViaCookie.cookieGuard('requirePermissionViaCookieGuard') callback` (L928-L929) - Function
+  - `src.kernel.middlewares.authorizations.requireSessionViaCookie` (L942-L949) - Class
+  - `src.kernel.middlewares.authorizations.requireSessionViaCookie.cookieGuard('requireSessionViaCookieGuard') callback` (L943-L949) - Function
+  - `src.kernel.middlewares.authorizations.stillHoldsRuleViaCookie` (L981-L989) - Class
+  - `src.kernel.middlewares.authorizations.stillHoldsRuleViaCookie.then() callback` (L988-L988) - Function
+  - `src.kernel.middlewares.authorizations.stillSignedInViaCookie` (L998-L1002) - Class
+  - `src.kernel.middlewares.authorizations.stillSignedInViaCookie.then() callback` (L1001-L1001) - Function
+  - `src.kernel.middlewares.authorizations.requireFreshAuth` (L1031-L1080) - Class
+  - `src.kernel.middlewares.authorizations.requireFreshAuth.<function>` (L1033-L1080) - Function
+  - `src.kernel.middlewares.authorizations.requireFreshAuth.<function>.hasRequiredMethods.every() callback` (L1062-L1063) - Function
+  - `src.kernel.middlewares.authorizations.requireFreshAuth.<function>.hasRequiredMethods` (L1062-L1064) - Class
+  - `src.kernel.middlewares.authorizations.requireFreshAuthWhen` (L1099-L1115) - Class
+  - `src.kernel.middlewares.authorizations.requireFreshAuthWhen.<function>` (L1105-L1115) - Function
+- `src/kernel/permissions.ts`
+  - `src.kernel.permissions.keysDocumentSchema` (L231-L254) - Class
+  - `src.kernel.permissions.keysDocumentSchema.superRefine() callback` (L243-L254) - Function
+  - `src.kernel.permissions.PERMISSION_RULES` (L307-L314) - Class
+  - `src.kernel.permissions.PERMISSION_RULES.keysDocument.rules.map() callback` (L307-L314) - Function
+  - `src.kernel.permissions.callerInScope` (L619-L636) - Function
+  - `src.kernel.permissions.scopeOfSubject` (L663-L665) - Class
+  - `src.kernel.permissions.scopeOfSubject.PERMISSION_RULES.find() callback` (L665-L665) - Function
+- `src/kernel/translation.ts`
+  - `src.kernel.translation.applyTranslations.resolved` (L368-L373) - Class
+  - `src.kernel.translation.applyTranslations.resolved.items.map() callback` (L370-L370) - Function
+- `src/modules.ts`
+  - `src.modules.servedModuleNames` (L24-L26) - Class
+  - `src.modules.servedModuleNames.enabledModules.map() callback` (L25-L25) - Function
+- `src/modules/admin-key/resolver.ts`
+  - `src.modules.admin-key.resolver.adminKeyResolver` (L43-L58) - Class
+  - `src.modules.admin-key.resolver.adminKeyResolver.fromBearer` (L44-L52) - Method
+  - `src.modules.admin-key.resolver.adminKeyResolver.fromCookie` (L54-L54) - Method
+  - `src.modules.admin-key.resolver.adminKeyResolver.watchCookie` (L55-L55) - Method
+  - `src.modules.admin-key.resolver.adminKeyResolver.cookieAuthenticates` (L56-L56) - Method
+  - `src.modules.admin-key.resolver.adminKeyResolver.clearDeadCookie` (L57-L57) - Method
+- `src/types/auth-context.ts`
+  - `src.types.auth-context.AuthContext` (L22-L96) - Interface
+  - `src.types.auth-context.SessionClock` (L101-L109) - Interface
+  - `src.types.auth-context.TenantCaller` (L140-L163) - Interface
+  - `src.types.auth-context.PlatformCaller` (L166-L178) - Interface
+  - `src.types.auth-context.CallerContext` (L189-L244) - Interface
+  - `src.types.auth-context.TenantCallerContext` (L255-L257) - Interface
+  - `src.types.auth-context.ResolveOptions` (L270-L276) - Interface
+
+### Runtime Contract Enforcement Pipeline
+The runtime HTTP layer that consumes the generated contract artifacts to enforce the API contract on every request. It installs routes from the bundled OpenAPI document, wires the security middleware chain (authentication, authorization, rate-limiting), parses and validates request bodies against the contract's content-type table, extracts and validates path/query IDs against the contract's schema nodes, and enforces idempotency keys. The namedHandler wrapper binds a route to its contract-declared operation, and the collectIdPaths/SchemaNode machinery walks the contract's parameter schemas to produce typed ID extraction logic.
+
+**Related Classes/Methods**:
+
+- `src.app.routes.installRoutes`:27-83
+- `src.app.security.installSecurity`:103-248
+- `src.infrastructure.http.controller.namedHandler`:46-56
+- `src.infrastructure.http.ids.collectIdPaths`:167-184
+- `src.types.rate-limit-budget.RateLimitBudget`:22-89
+
+**Source Files:**
+
+- `src/app/routes.ts`
+  - `src.app.routes.installRoutes` (L27-L83) - Class
+  - `src.app.routes.app.use() callback` (L39-L42) - Function
+  - `src.app.routes.installRoutes.app.use() callback` (L80-L82) - Function
+- `src/app/security.ts`
+  - `src.app.security.isRawBodyPath` (L51-L57) - Class
+  - `src.app.security.isRawBodyPath.RAW_BODY_PATHS.some() callback` (L54-L55) - Function
+  - `src.app.security.installSecurity` (L103-L248) - Class
+  - `src.app.security.installSecurity.app.use() callback` (L149-L152) - Function
+  - `src.app.security.installRequestParsing` (L256-L332) - Class
+  - `src.app.security.installRequestParsing.jsonParser` (L275-L297) - Class
+  - `src.app.security.installRequestParsing.jsonParser.verify` (L288-L296) - Method
+  - `src.app.security.installRequestParsing.app.use() callback` (L323-L324) - Function
+- `src/infrastructure/adapters/logger.ts`
+  - `src.infrastructure.adapters.logger.Logger.log` (L59-L59) - Method
+- `src/infrastructure/http/controller.ts`
+  - `src.infrastructure.http.controller.namedHandler` (L46-L56) - Class
+  - `src.infrastructure.http.controller.namedHandler.[operation]` (L54-L54) - Method
+  - `src.infrastructure.http.controller.parseBody.flagged` (L129-L129) - Class
+  - `src.infrastructure.http.controller.parseBody.flagged.refusals.map() callback` (L129-L129) - Function
+- `src/infrastructure/http/ids.ts`
+  - `src.infrastructure.http.ids.RequiredId` (L53-L65) - Interface
+  - `src.infrastructure.http.ids.SchemaNode` (L110-L125) - Interface
+  - `src.infrastructure.http.ids.isIdString` (L154-L159) - Class
+  - `src.infrastructure.http.ids.isIdString.some() callback` (L156-L158) - Function
+  - `src.infrastructure.http.ids.collectIdPaths` (L167-L184) - Class
+  - `src.infrastructure.http.ids.flatMap() callback` (L172-L173) - Function
+  - `src.infrastructure.http.ids.collectIdPaths.flatMap() callback` (L182-L182) - Function
+  - `src.infrastructure.http.ids.CarriedId` (L204-L207) - Interface
+  - `src.infrastructure.http.ids.storedAt` (L239-L248) - Class
+  - `src.infrastructure.http.ids.storedAt.value.map() callback` (L244-L244) - Function
+  - `src.infrastructure.http.ids.malformedIdIssues` (L276-L287) - Class
+  - `src.infrastructure.http.ids.malformedIdIssues.flatMap() callback` (L282-L282) - Function
+  - `src.infrastructure.http.ids.malformedIdIssues.filter() callback` (L284-L285) - Function
+  - `src.infrastructure.http.ids.malformedIdIssues.map() callback` (L287-L287) - Function
+- `src/infrastructure/http/middlewares/content-type.ts`
+  - `src.infrastructure.http.middlewares.content-type.declaredOperation` (L49-L54) - Class
+  - `src.infrastructure.http.middlewares.content-type.declaredOperation.operations.find() callback` (L54-L54) - Function
+  - `src.infrastructure.http.middlewares.content-type.requireDeclaredContentType` (L68-L101) - Class
+  - `src.infrastructure.http.middlewares.content-type.requireDeclaredContentType.<function>` (L71-L100) - Function
+- `src/infrastructure/http/middlewares/idempotency.ts`
+  - `src.infrastructure.http.middlewares.idempotency.hasPrototypeKey` (L71-L76) - Class
+  - `src.infrastructure.http.middlewares.idempotency.hasPrototypeKey.value.some() callback` (L72-L72) - Function
+  - `src.infrastructure.http.middlewares.idempotency.hasPrototypeKey.some() callback` (L75-L75) - Function
+  - `src.infrastructure.http.middlewares.idempotency.DoNotRetrySubject` (L138-L143) - Interface
+  - `src.infrastructure.http.middlewares.idempotency.OutcomeUnknownFacts` (L149-L158) - Interface
+  - `src.infrastructure.http.middlewares.idempotency.tellStaffOutcomeUnknown` (L289-L324) - Class
+  - `src.infrastructure.http.middlewares.idempotency.tellStaffOutcomeUnknown.then() callback` (L309-L315) - Function
+  - `src.infrastructure.http.middlewares.idempotency.tellStaffOutcomeUnknown.catch() callback` (L317-L323) - Function
+  - `src.infrastructure.http.middlewares.idempotency.reclaimAbandoned` (L336-L370) - Class
+  - `src.infrastructure.http.middlewares.idempotency.reclaimAbandoned.then() callback` (L354-L370) - Function
+  - `src.infrastructure.http.middlewares.idempotency.onDuplicateKey` (L542-L588) - Class
+  - `src.infrastructure.http.middlewares.idempotency.onDuplicateKey.then() callback` (L552-L579) - Function
+  - `src.infrastructure.http.middlewares.idempotency.onDuplicateKey.catch() callback` (L580-L588) - Function
+  - `src.infrastructure.http.middlewares.idempotency.claimIdempotencyKey` (L595-L620) - Class
+  - `src.infrastructure.http.middlewares.idempotency.claimIdempotencyKey.then() callback` (L608-L611) - Function
+  - `src.infrastructure.http.middlewares.idempotency.claimIdempotencyKey.catch() callback` (L612-L619) - Function
+  - `src.infrastructure.http.middlewares.idempotency.requireIdempotencyKey` (L724-L739) - Class
+  - `src.infrastructure.http.middlewares.idempotency.requireIdempotencyKey.requireIdempotencyKey` (L725-L739) - Function
+- `src/infrastructure/http/middlewares/locale.ts`
+  - `src.infrastructure.http.middlewares.locale.isLanguageNeutral` (L83-L87) - Class
+  - `src.infrastructure.http.middlewares.locale.isLanguageNeutral.languageNeutralPatterns.some() callback` (L86-L86) - Function
+- `src/infrastructure/http/middlewares/method-not-allowed.ts`
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.fewest` (L46-L46) - Class
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.fewest.matching.map() callback` (L46-L46) - Function
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.mostParameters` (L47-L47) - Class
+  - `src.infrastructure.http.middlewares.method-not-allowed.allowedMethods.mostParameters.matching.map() callback` (L47-L47) - Function
+  - `src.infrastructure.http.middlewares.method-not-allowed.methodNotAllowed` (L69-L90) - Class
+  - `src.infrastructure.http.middlewares.method-not-allowed.methodNotAllowed.<function>` (L74-L89) - Function
+  - `src.infrastructure.http.middlewares.method-not-allowed.answerOptions` (L130-L160) - Class
+  - `src.infrastructure.http.middlewares.method-not-allowed.answerOptions.<function>` (L135-L159) - Function
+- `src/infrastructure/http/middlewares/rate-limit.ts`
+  - `src.infrastructure.http.middlewares.rate-limit.refuseRateLimited` (L173-L207) - Class
+  - `src.infrastructure.http.middlewares.rate-limit.refuseRateLimited.<function>` (L178-L207) - Function
+  - `src.infrastructure.http.middlewares.rate-limit.buildRateLimiter` (L247-L280) - Class
+  - `src.infrastructure.http.middlewares.rate-limit.buildRateLimiter.<function>` (L275-L279) - Function
+  - `src.infrastructure.http.middlewares.rate-limit.buildRateLimiter.<function>.limiter() callback` (L276-L279) - Function
+  - `src.infrastructure.http.middlewares.rate-limit.GLOBAL_RATE_LIMIT_BUDGET` (L470-L486) - Class
+  - `src.infrastructure.http.middlewares.rate-limit.GLOBAL_RATE_LIMIT_BUDGET.requestWasSuccessful` (L479-L479) - Method
+  - `src.infrastructure.http.middlewares.rate-limit.GLOBAL_RATE_LIMIT_BUDGET.skip` (L484-L485) - Method
+  - `src.infrastructure.http.middlewares.rate-limit.API_KEY_RATE_LIMIT_BUDGET` (L497-L505) - Class
+  - `src.infrastructure.http.middlewares.rate-limit.API_KEY_RATE_LIMIT_BUDGET.keyGenerator` (L504-L504) - Method
+- `src/infrastructure/http/middlewares/request-logger.ts`
+  - `src.infrastructure.http.middlewares.request-logger.requestLogger` (L16-L43) - Class
+  - `src.infrastructure.http.middlewares.request-logger.requestLogger.response.once('finish') callback` (L20-L40) - Function
+- `src/infrastructure/http/middlewares/upload.ts`
+  - `src.infrastructure.http.middlewares.upload.withLocaleRestored` (L222-L229) - Class
+  - `src.infrastructure.http.middlewares.upload.withLocaleRestored.<function>` (L224-L229) - Function
+  - `src.infrastructure.http.middlewares.upload.withLocaleRestored.<function>.middleware() callback` (L225-L229) - Function
+  - `src.infrastructure.http.middlewares.upload.quarantineUploadedImages.then() callback.failed` (L457-L457) - Class
+  - `src.infrastructure.http.middlewares.upload.quarantineUploadedImages.then() callback.failed.results.find() callback` (L457-L457) - Function
+  - `src.infrastructure.http.middlewares.upload.upload` (L540-L542) - Class
+  - `src.infrastructure.http.middlewares.upload.upload.image` (L541-L541) - Method
+- `src/infrastructure/http/preconditions.ts`
+  - `src.infrastructure.http.preconditions.tagsOf` (L29-L29) - Class
+  - `src.infrastructure.http.preconditions.tagsOf.map() callback` (L29-L29) - Function
+- `src/infrastructure/http/request.ts`
+  - `src.infrastructure.http.request.readInput.sources.map() callback` (L261-L262) - Function
+  - `src.infrastructure.http.request.readInput.sources` (L261-L263) - Class
+  - `src.infrastructure.http.request.readInput.stated` (L301-L303) - Class
+  - `src.infrastructure.http.request.readInput.stated.sources.map() callback` (L302-L302) - Function
+  - `src.infrastructure.http.request.readInput.stated.filter() callback` (L303-L303) - Function
+- `src/infrastructure/http/response.ts`
+  - `src.infrastructure.http.response.normalizeErrors` (L237-L269) - Class
+  - `src.infrastructure.http.response.normalizeErrors.inputErrors.map() callback` (L248-L268) - Function
+  - `src.infrastructure.http.response.validationErrors` (L520-L526) - Class
+  - `src.infrastructure.http.response.validationErrors.error.issues.map() callback` (L521-L526) - Function
+- `src/infrastructure/http/sse.ts`
+  - `src.infrastructure.http.sse.SseStream` (L81-L94) - Interface
+  - `src.infrastructure.http.sse.openSseStream` (L107-L173) - Class
+  - `src.infrastructure.http.sse.openSseStream.reverifyTimer` (L156-L162) - Class
+  - `src.infrastructure.http.sse.openSseStream.reverifyTimer.setInterval() callback` (L156-L162) - Function
+  - `src.infrastructure.http.sse.openSseStream.reverifyTimer.setInterval() callback.then() callback` (L158-L160) - Function
+  - `src.infrastructure.http.sse.openSseStream.onClose` (L168-L170) - Method
+- `src/infrastructure/http/uploads.ts`
+  - `src.infrastructure.http.uploads.readUploadedImage` (L68-L117) - Class
+  - `src.infrastructure.http.uploads.writeWithUploadedImage` (L146-L161) - Class
+  - `src.infrastructure.http.uploads.writeWithUploadedImage.then() callback` (L157-L160) - Function
+- `src/infrastructure/persistence/money-field.ts`
+  - `src.infrastructure.persistence.money-field.moneyPathsOf` (L181-L189) - Class
+  - `src.infrastructure.persistence.money-field.moneyPathsOf.schema.eachPath() callback` (L183-L187) - Function
+- `src/infrastructure/persistence/serialize.ts`
+  - `src.infrastructure.persistence.serialize.SerializeOptions` (L25-L45) - Interface
+  - `src.infrastructure.persistence.serialize.applySerialization` (L101-L153) - Class
+  - `src.infrastructure.persistence.serialize.transform` (L107-L135) - Class
+  - `src.infrastructure.persistence.serialize.applySerialization.transform.toString` (L111-L111) - Method
+  - `src.infrastructure.persistence.serialize.applySerialization.transform` (L140-L149) - Method
+- `src/infrastructure/surfaces/create-delete-controller.ts`
+  - `src.infrastructure.surfaces.create-delete-controller.DeleteControllerSpec` (L27-L44) - Interface
+  - `src.infrastructure.surfaces.create-delete-controller.createDeleteController` (L52-L88) - Class
+  - `src.infrastructure.surfaces.create-delete-controller.createDeleteController.namedHandler() callback` (L56-L87) - Function
+  - `src.infrastructure.surfaces.create-delete-controller.createDeleteController.namedHandler() callback.withIfMatch() callback` (L79-L79) - Function
+  - `src.infrastructure.surfaces.create-delete-controller.createDeleteController.namedHandler() callback.then() callback` (L80-L85) - Function
+- `src/infrastructure/surfaces/create-item-controller.ts`
+  - `src.infrastructure.surfaces.create-item-controller.ItemControllerSpec` (L18-L34) - Interface
+  - `src.infrastructure.surfaces.create-item-controller.createItemController` (L42-L63) - Class
+  - `src.infrastructure.surfaces.create-item-controller.createItemController.namedHandler() callback` (L46-L62) - Function
+  - `src.infrastructure.surfaces.create-item-controller.createItemController.namedHandler() callback.then() callback` (L52-L60) - Function
+- `src/infrastructure/surfaces/create-list-controller.ts`
+  - `src.infrastructure.surfaces.create-list-controller.ListControllerSpec` (L17-L41) - Interface
+  - `src.infrastructure.surfaces.create-list-controller.createListController` (L49-L78) - Class
+  - `src.infrastructure.surfaces.create-list-controller.createListController.namedHandler() callback` (L58-L77) - Function
+  - `src.infrastructure.surfaces.create-list-controller.createListController.namedHandler() callback.then() callback` (L73-L75) - Function
+- `src/infrastructure/surfaces/create-restore-controller.ts`
+  - `src.infrastructure.surfaces.create-restore-controller.RestoreControllerSpec` (L23-L44) - Interface
+  - `src.infrastructure.surfaces.create-restore-controller.createRestoreController` (L52-L79) - Class
+  - `src.infrastructure.surfaces.create-restore-controller.createRestoreController.namedHandler() callback` (L61-L78) - Function
+  - `src.infrastructure.surfaces.create-restore-controller.createRestoreController.namedHandler() callback.then() callback` (L67-L76) - Function
+  - `src.infrastructure.surfaces.create-restore-controller.createRestoreController.namedHandler() callback.then() callback.then() callback` (L71-L75) - Function
+- `src/infrastructure/surfaces/create-search-controller.ts`
+  - `src.infrastructure.surfaces.create-search-controller.SearchControllerSpec` (L17-L34) - Interface
+  - `src.infrastructure.surfaces.create-search-controller.createSearchController` (L78-L104) - Class
+  - `src.infrastructure.surfaces.create-search-controller.createSearchController.namedHandler() callback` (L87-L103) - Function
+  - `src.infrastructure.surfaces.create-search-controller.createSearchController.namedHandler() callback.then() callback` (L99-L101) - Function
+- `src/infrastructure/surfaces/create-update-controller.ts`
+  - `src.infrastructure.surfaces.create-update-controller.clearableFields` (L115-L119) - Class
+  - `src.infrastructure.surfaces.create-update-controller.clearableFields.filter() callback` (L118-L118) - Function
+  - `src.infrastructure.surfaces.create-update-controller.clearableFields.map() callback` (L119-L119) - Function
+  - `src.infrastructure.surfaces.create-update-controller.pipelineOf` (L141-L204) - Class
+  - `src.infrastructure.surfaces.create-update-controller.pipelineOf.<function>` (L143-L204) - Function
+  - `src.infrastructure.surfaces.create-update-controller.pipelineOf.<function>.<function>` (L149-L204) - Function
+  - `src.infrastructure.surfaces.create-update-controller.<function>.<function>.then() callback` (L184-L187) - Function
+  - `src.infrastructure.surfaces.create-update-controller.pipelineOf.<function>.<function>.then() callback.withIfMatch() callback` (L186-L186) - Function
+  - `src.infrastructure.surfaces.create-update-controller.pipelineOf.<function>.<function>.then() callback` (L189-L201) - Function
+  - `src.infrastructure.surfaces.create-update-controller.pipelineOf.<function>.<function>.then() callback.then() callback` (L198-L200) - Function
+  - `src.infrastructure.surfaces.create-update-controller.createUpdateController.replaceFills` (L236-L238) - Class
+  - `src.infrastructure.surfaces.create-update-controller.createUpdateController.replaceFills.filter() callback` (L237-L237) - Function
+- `src/modules/notes/controllers/delete-note.ts`
+  - `src.modules.notes.controllers.delete-note.deleteNote` (L23-L33) - Class
+  - `src.modules.notes.controllers.delete-note.deleteNote.withIfMatch() callback` (L27-L27) - Function
+  - `src.modules.notes.controllers.delete-note.deleteNote.then() callback` (L28-L31) - Function
+- `src/modules/notes/controllers/get-note.ts`
+  - `src.modules.notes.controllers.get-note.getNote` (L15-L19) - Class
+  - `src.modules.notes.controllers.get-note.getNote.fetch` (L18-L18) - Method
+- `src/modules/notes/controllers/get-notes.ts`
+  - `src.modules.notes.controllers.get-notes.getNotes` (L27-L31) - Class
+  - `src.modules.notes.controllers.get-notes.getNotes.runSearch` (L30-L30) - Method
+- `src/modules/notes/controllers/post-note-event.ts`
+  - `src.modules.notes.controllers.post-note-event.eventHandler` (L30-L43) - Class
+  - `src.modules.notes.controllers.post-note-event.eventHandler.namedHandler() callback` (L31-L43) - Function
+  - `src.modules.notes.controllers.post-note-event.eventHandler.namedHandler() callback.then() callback` (L36-L41) - Function
+- `src/modules/notes/controllers/post-note.ts`
+  - `src.modules.notes.controllers.post-note.postNote` (L25-L39) - Class
+  - `src.modules.notes.controllers.post-note.postNote.namedHandler('postNote') callback` (L25-L39) - Function
+  - `src.modules.notes.controllers.post-note.postNote.namedHandler('postNote') callback.then() callback` (L31-L37) - Function
+- `src/modules/notes/controllers/put-note-cover.ts`
+  - `src.modules.notes.controllers.put-note-cover.putNoteCover` (L23-L47) - Class
+  - `src.modules.notes.controllers.put-note-cover.putNoteCover.namedHandler('putNoteCover') callback` (L23-L47) - Function
+  - `src.modules.notes.controllers.put-note-cover.putNoteCover.namedHandler('putNoteCover') callback.then() callback` (L41-L45) - Function
+- `src/modules/notes/model.ts`
+  - `src.modules.notes.model.NoteDocument` (L21-L32) - Interface
+  - `src.modules.notes.model.applyNoteTransform` (L73-L78) - Class
+  - `src.modules.notes.model.applyNoteTransform.after` (L75-L77) - Method
+- `src/types/rate-limit-budget.ts`
+  - `src.types.rate-limit-budget.RateLimitBudget` (L22-L89) - Interface

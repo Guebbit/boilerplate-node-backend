@@ -1,34 +1,42 @@
 ---
 source: tests/unit/infrastructure/config/ops-rules-schemas.test.ts
-sha256: 8c54400c5f078887f713f07a6e537aaf43ebb908c4b30d566dbb8702417dc326
-generated_at: 2026-11-08T10:11:48.209930+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2ba5ec9aee7a1d8b7a3dab07abd407c31ad942cfe7681bc5874769cff4fdff13
+context_sha256: af98d32c4a1b095b2c2f0c9dd1b552c5347ef3386d3417b8457826a4a939b8ae
+generated_at: 2026-12-14T09:02:58.688218+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/config/ops-rules-schemas.test.ts
 
 ## Purpose
-
-Validates that the six committed ops-rules YAML files (`jobs`, `metrics`, `images`, `outbox`, `defaults`, `step-up`) pass their respective Zod schemas, and probes each schema's rejection rules with deliberately malformed inputs. It does not pin values — value correctness is asserted at the call sites.
+Unit tests for the Zod schemas that validate the ops rules YAML files (`jobs`, `metrics`, `images`, `outbox`, `defaults`, `step-up`). They check two things: that the committed YAML files satisfy their schemas, and that each schema rejects specific malformed input. The concrete values in the YAML are not tested here; the file's header comment says they are pinned where they are used.
 
 ## Key elements
-
-- **`yamlOf(relative)`** — helper that reads a repo-relative YAML file from disk and returns the parsed object; used to feed committed files into schema validation.
-- **`job` / `counter`** — minimal valid fixtures (one job entry, one metric entry) mutated per test to break a single field.
-- **`images(formats)`** — wraps a formats array in the expected `{ images: { thumbnailVersion, formats } }` document shape.
-- **`describe('the committed ops rules files')`** — table-driven test that asserts each YAML file on disk `safeParse`s successfully against its schema.
-- **`describe('jobsBlockSchema')`** — tests name pattern, cron schedule format (5-field, step/list), and rejection of unknown keys.
-- **`describe('metricsSchema')`** — tests `_total` suffix requirement for counters, bucket requirement for histograms, minimum help-text length, and duplicate-name rejection.
-- **`describe('imagesSchema')`** — tests duplicate MIME/alias rejection and byte-range (0–255) validation.
-- **`describe('outbox, defaults and step-up')`** — tests positive-integer enforcement and closed-tier-set validation.
+- `yamlOf(relative)`: reads a repo-relative file via `REPO_ROOT` and parses it with `yaml`.
+- `job` and `counter`: valid fixtures that tests spread and then break one field at a time.
+- `images(formats)`: helper that wraps formats in an `images` document with `thumbnailVersion: 'v1'`.
+- **Committed files** (`it.each`): `shared/rules/{jobs,metrics,images,outbox,defaults}.yaml` and `shared/authorization-keys.generated.yaml` must pass `jobsSchema`, `metricsSchema`, `imagesSchema`, `outboxSchema`, `defaultsSchema` and `stepUpDocumentSchema` respectively.
+- **`jobsBlockSchema`**
+  - Accepts a job keyed by its handle.
+  - Names must match the lowercase `reap:` pattern. `clean:things`, `reap:Things` and `reap:` are refused.
+  - Schedules must be 5-field cron. `'5 2 * * '`, `'5 2 * *'` and `'daily'` are refused, while step and list fields such as `*/5 1,2 * * 1-5` are accepted.
+  - Unknown fields are refused, e.g. `lease`.
+  - `staleAfter` accepts a positive integer or `'none'`. It refuses `0`, `-1`, `1.5`, `'off'`, `'1800'` and `null`.
+- **`metricsSchema`**
+  - Counters must end in `_total`, and a gauge may carry that suffix.
+  - Buckets are required on a histogram and refused elsewhere.
+  - A duration histogram is expected in seconds: `request_duration_milliseconds` is refused and `request_duration_seconds` is accepted.
+  - A help text that is too short is refused.
+  - Duplicate metric names are refused.
+- **`imagesSchema`**: refuses a MIME type listed twice, whether as a type or as an alias. Refuses a byte outside 0–255.
+- **`outboxSchema` / `stepUpDocumentSchema`**: refuse zero or fractional numbers, and refuse an unknown step-up tier (`trivial`).
 
 ## Relationships
-
-- **`src/infrastructure/config/shared-rules/{defaults,images,jobs,metrics,outbox,step-up}.ts`** — the modules under test; this file imports their exported Zod schemas and exercises both the "accept" and "refuse" branches.
-- **`tests/support/paths.ts`** — provides `REPO_ROOT` so the `yamlOf` helper can resolve committed YAML files relative to the repository root regardless of the working directory.
+- Imports the schemas from `src/infrastructure/config/shared-rules/{defaults,images,jobs,metrics,outbox,step-up}.ts`. Those are the units under test.
+- Imports `REPO_ROOT` from `@tests/paths` (`tests/support/paths.ts`) to locate the committed YAML.
+- `metrics-http.ts` and `security-events.ts` in `src/infrastructure/observability` are graph neighbors, but this file does not import them directly.
 
 ## Notes
-
-- These tests hit the filesystem (`readFileSync`), so they depend on the YAML files existing at their committed paths; they will fail if the repo layout changes.
-- `jobsSchema` (full document) is only exercised via the committed-file table; `jobsBlockSchema` (single block) gets the granular rejection tests. Don't confuse the two.
-- All schema calls use `safeParse` (non-throwing), so a schema rejection is observed as `.success === false` rather than an exception.
+- The "unknown field" test says the refusal exists "since behaviour belongs in code", so job YAML is limited to declarative fields.
+- The `defaultsSchema` test is limited to the committed-file check; no negative cases are written for it here.
+- In the duration-histogram test, a local `parse` helper shadows the imported `parse` from `yaml`. It only wraps `safeParse`.

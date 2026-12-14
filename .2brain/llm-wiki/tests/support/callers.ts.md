@@ -1,36 +1,35 @@
 ---
 source: tests/support/callers.ts
-sha256: f6cf30726c89a7297055253d08497a1d5870c7ad3f7b42d47446be60e47561cd
-generated_at: 2026-11-08T09:51:54.209792+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d7dfb8c28b078bfe28c708a38db7ff1ea94765fc80731ae11a6e6f5f11ddef7c
+context_sha256: b522e8367e7acaf4e8893aa21a5779c02640ad23bcdadc83e8dcc0a936760a03
+generated_at: 2026-12-14T08:45:39.651982+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/callers.ts
 
 ## Purpose
-
-Provides role-named factories that produce fully-formed `AuthContext`, `Caller`, and `CallerContext` objects for tests. Tests name the *persona* they act as (e.g. `asWarehouse()`) instead of assembling individual permission flags, making authorization tests readable and keeping the role vocabulary aligned with the single source of truth in `shared/authorization-roles.yaml`.
+Test fixtures that produce the actors a test runs as, named by authorization **role** (manager, support, customer, etc.) rather than by flags. A role is what the authorization model decides from, so tests that name the role exercise the rules that separate personas. Role names are drawn from `shared/rules/authorization-roles.generated.yaml`, so a renamed preset breaks here instead of in a distant integration test.
 
 ## Key elements
-
-- **`TEST_TENANT_ID`** – The one tenant (`'shop'`) every fixture belongs to. Multi-tenant scenarios live in the conformance suite.
-- **`identity(id)`** (internal) – Builds the filler identity fields (email, username, amr, consent flags, etc.) that no authorization rule reads.
-- **`asRole(role, id?)`** – Core factory. Returns an `AuthContext` with the given role, `authenticatorArmed` set for staff (non-audience) roles, and `verified` false only for `'unverified'`.
-- **`asCustomer` / `asAdmin` / `asManager` / `asWarehouse` / `asSupport` / `asEditor` / `asModerator`** – One-liner presets over `asRole` with a descriptive doc comment for each persona's scope.
-- **`asOperator`** – Platform-scope (`platform: 'operator'`) actor that is *not* a super-admin; the deliberate counter-part to `asAdmin` in scope-boundary tests.
-- **`testCallerContext`** – A ready-made anonymous `CallerContext` for unit tests that call a service directly and don't care who the caller is.
-- **`callerAs(role, id?)`** – Returns a `TenantCaller` (what an auth decision, audit row, or analytics event actually sees) by wrapping `asRole` in `callerInScope(…, 'tenant')`.
-- **`callerContextAs(role, id?)`** – Same idea but returns a `TenantCallerContext`, for service tests that need a specific role (e.g. the granter in an `assignRole` call).
-- **`strangerCaller()`** – Shorthand for `anonymousCaller()`, the `guest` as the evaluator sees it.
+- `TEST_TENANT_ID` (`'default'`): the single tenant every fixture belongs to. Multi-tenant behaviour is left to the conformance suite.
+- `asRole(role, id?)`: builds a full `AuthContext` for a persona. A staff role is stored as `roles.tenant`. An audience name (checked with `isAudienceName`, e.g. `customer`, `unverified`) stores no role (`null`). Staff get `authenticatorArmed: true`. `verified` is true for every persona except `unverified`.
+- `asCustomer`, `asAdmin`, `asManager`: shorthands over `asRole` with default ids.
+- `asOperator`: a platform-scoped operator (`roles.platform: 'operator'`, no tenant role). It is not a super-admin and holds no bare key. It is the counterpart to `asAdmin` in scope tests.
+- `testCallerContext`: a `CallerContext` with an anonymous caller and `analyticsConsent: false`, for unit tests that call a service directly.
+- `callerAs(role, id?)`: a tenant-scope `TenantCaller`, built with `callerInScope(asRole(...), 'tenant')`. This is the shape that authorization decisions, audit rows and analytics events see.
+- `callerContextAs(role, id?)`: a `TenantCallerContext` with a specific role's caller and consent off.
+- `strangerCaller()`: an anonymous `Caller` (the `guest` role).
+- Private `identity(id)`: filler identity fields (email, username, `authTime`, `amr: ['pwd']`, 2FA and consent flags all off).
 
 ## Relationships
-
-- **`src/kernel/permissions.ts`** – Imports `anonymousCaller`, `callerInScope`, and `isAudienceName`; these are the only kernel functions this file depends on.
-- **Test consumers** – Imported by every integration/contract/unit test under `src/modules/access/tests/` and `src/modules/account/tests/` to construct the caller identity each test scenario requires.
+- Imports `anonymousCaller`, `callerInScope` and `isAudienceName` from `src/kernel/permissions.ts`. The role and scope logic lives there, not here.
+- Imports the `AuthContext`, `Caller`, `CallerContext`, `TenantCaller` and `TenantCallerContext` types from `@types` (`src/types/auth-context.ts` and `src/types/index.ts`).
+- Used by the notes module integration tests (`capabilities`, `service`), the authorization contract test and the session-failure-fails-closed kernel integration test. Unit tests use it too: HTTP request, analytics, audit, forbidden, ability-rows, access-query-core and authorizations.
+- Sits alongside `tests/support/http.ts` in the shared test-support folder.
 
 ## Notes
-
-- Roles are validated at compile time against `shared/authorization-roles.yaml`: renaming a preset there breaks the import here, not a deep integration test.
-- `asOperator` sets `tenant: null` and `platform: 'operator'`—it is deliberately *not* reachable via `asRole` and will not appear as a tenant-scope actor.
-- `callerAs` always produces a **tenant**-scoped caller. For the rare platform-scope caller, the file's own doc says to call `callerInScope(asOperator(), 'platform')` inline at the call site.
-- `testCallerContext` is anonymous; if a test needs a *named* role in a `CallerContext`, use `callerContextAs` instead.
+- Only `roles` and `tenantId` are read by authorization decisions. The other identity fields are filler.
+- `callerInScope` gives a staff role no grants unless an authenticator is armed. `asRole` arms one for every non-audience role.
+- A platform-scope `Caller` is not provided. Build it with `callerInScope(asOperator(), 'platform')`.
+- `testCallerContext` is anonymous, so tests that need a granter holding keys (for example an `assignRole` call) should use `callerContextAs`.

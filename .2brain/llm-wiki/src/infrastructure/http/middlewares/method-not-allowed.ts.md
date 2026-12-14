@@ -1,37 +1,43 @@
 ---
 source: src/infrastructure/http/middlewares/method-not-allowed.ts
-source_sha256: 7d3bd546bcc5e2c8fc3f9b2222deb7a73520f9d6757c2c0097729b29d2dea117
+source_sha256: 58de3137181f9d48f50cce8fffa81b6e2c1a1f91d070d80174ed5af24ddd452a
 context_sha256: 5bcbbddb55786f97c00670f8c6a6365324711a7eebe096dc4e19c9e1c4600ef0
-generated_at: 2026-11-22T02:50:58.111084+00:00
+generated_at: 2026-12-14T07:52:08.827432+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/middlewares/method-not-allowed.ts
 
 ## Purpose
-Implements the HTTP 405 guard and the `OPTIONS` answer. A path the contract knows, requested with a method it doesn't declare, gets `405` + `Allow` (RFC 9110 §15.5.6) instead of the catch-all's 404. Paths of modules this build doesn't serve stay 404.
+Express middlewares that handle the "known path, wrong method" case. `methodNotAllowed` answers 405 with an `Allow` header (RFC 9110 §15.5.6) instead of the catch-all 404. `answerOptions` answers every `OPTIONS` request with the methods a path accepts. Both compute `Allow` from the generated path table.
 
 ## Key elements
-- `allowedMethods(routes, served, path, shadowedOnly)` (internal): the single place `Allow` is computed. It collects the methods of every served route whose pattern matches the path, adds `HEAD` when `GET` is present, and adds `OPTIONS` when any method exists. It returns a sorted array, empty when nothing matches. With `shadowedOnly`, it counts only the templates with the fewest `{param}`, and only when a more specific template shadows another.
-- `methodNotAllowed(routes, served, shadowedOnly = false)`: middleware factory. It strips a trailing slash and computes the allowed methods. It calls `next()` if the set is empty, the request is `OPTIONS`, or the method is allowed. Otherwise it sets `Allow` and calls `rejectResponse(response, 405)`.
-- `answerOptions(routes, served, contentTypes)`: middleware factory that answers every `OPTIONS` request and passes other methods on.
-  - Served path: 204 + `Allow`, plus `Accept-Patch` when `Allow` includes `PATCH`.
-  - `OPTIONS *` or a CORS preflight (`Access-Control-Request-Method`): 204.
-  - Plain `OPTIONS` on a path no served module owns: 404 via `rejectResponse`.
-  - It tries the literal (most specific) templates first and falls back to all matches.
-- `withoutTrailingSlash(path)` (internal): strips one trailing slash; the root `/` is kept.
-- `patchTypes(contentTypes, path)` (internal): the declared PATCH media types for a path, read via `declaredOperation`. It returns an empty array when no PATCH row matches.
+- `allowedMethods(routes, served, path, shadowedOnly)` (internal): the single place `Allow` is computed. It collects the methods of every route whose module is `null` or served and whose pattern matches the path.
+  - It adds `HEAD` wherever `GET` is present, and `OPTIONS` whenever any method exists.
+  - Returns a sorted array, empty if no served path matches.
+  - With `shadowedOnly`, it keeps only the most specific templates (fewest `{param}`), and only when one template shadows another or a match has no `{param}`.
+- `methodNotAllowed(routes, served, shadowedOnly = false)`: builds the 405 guard.
+  - Strips a trailing slash from `request.path`, then computes the allowed methods.
+  - Calls `next()` if nothing matches, the request is `OPTIONS`, or the method is allowed.
+  - Otherwise sets `Allow` and sends 405 through `rejectResponse`.
+- `answerOptions(routes, served, contentTypes)`: builds the `OPTIONS` handler. It passes non-`OPTIONS` requests on.
+  - It uses the literal (most specific) templates first, and falls back to all matches if there are none.
+  - When the path has allowed methods it sets `Allow`, plus `Accept-Patch` if `PATCH` is allowed and the path has declared PATCH types.
+  - With no allowed methods, it returns a 404 problem via `rejectResponse`, unless the request is `OPTIONS *` or a CORS preflight (`Access-Control-Request-Method` present).
+  - It always ends with `204` and no body.
+- `withoutTrailingSlash`, `patchTypes` (internal): trailing-slash normalisation, and PATCH media-type lookup via `declaredOperation`.
 
 ## Relationships
-- `src/infrastructure/http/response.ts`: provides `rejectResponse`, which produces the 405 and 404 problem responses.
-- `src/infrastructure/http/middlewares/content-type.ts`: provides `declaredOperation`, the same lookup the 415 guard uses, reused here for `Accept-Patch`.
-- `src/app/routes.ts` / `src/app/security.ts`: the app wiring that mounts these middlewares. The file doc describes two mounts for `methodNotAllowed`: before the routers with `shadowedOnly = true`, and right before the 404 catch-all. `answerOptions` is mounted right after `cors`. The exact split between the two app files isn't visible here.
-- `tests/unit/infrastructure/http/middlewares/method-not-allowed.test.ts`: unit tests for this file.
-- Types `OperationRoute` (`@api/operation-routes`) and `RequestContentType` (`@api/request-content-types`) describe the generated path and request-body tables passed in.
+- `src/infrastructure/http/response.ts`: supplies `rejectResponse`, which builds the 405 and 404 responses.
+- `src/infrastructure/http/middlewares/content-type.ts`: supplies `declaredOperation`. `Accept-Patch` reads the same PATCH row the 415 guard uses.
+- `src/app/routes.ts` and `src/app/security.ts`: the neighbors that wire these middlewares. The file's docs describe `methodNotAllowed` mounted twice, with `shadowedOnly` before the routers and without it just before the 404 catch-all. `answerOptions` is mounted right after `cors`. I can't confirm which of those two files does which mounting from this file alone.
+- `tests/unit/infrastructure/http/middlewares/method-not-allowed.test.ts`: the unit tests for this file.
+- Consumes the `OperationRoute` (`@api/operation-routes`) and `RequestContentType` (`@api/request-content-types`) generated tables.
 
 ## Notes
-- `OPTIONS` is never judged by `methodNotAllowed`, because `answerOptions` handles it earlier.
-- Shadowing rule: the template with fewer `{param}` wins, so `/a/{id}/sync` shadows `/a/{id}/{other}`. A match with zero params always counts. This is why the early mount exists: `DELETE /products/facets` must not reach `/products/{id}`.
-- `answerOptions` relies on `cors` running with `preflightContinue: true`, so every `OPTIONS` reaches it.
-- The 204 is sent with `end()`, so it carries no body and no `Content-Length` (RFC 9110 §8.6).
-- The trailing-slash stripping is written twice, inline in `methodNotAllowed` and as `withoutTrailingSlash`.
+- Paths of modules the build does not serve stay 404, because only `served` modules (or routes with `module === null`) count.
+- The shadow rule is the file's own, borrowed from OAS ("a concrete path beats a templated one"). For example, `DELETE /locales/apps` must not reach `/locales/{locale}`.
+- `methodNotAllowed` never judges `OPTIONS`, because `answerOptions` answers it earlier. This relies on `cors` running with `preflightContinue: true`, so every `OPTIONS` reaches `answerOptions`.
+- `allowedMethods` calls `Math.min` and `Math.max` over the matches. With no matches they evaluate to `Infinity` and `-Infinity`, and the result is an empty list anyway.
+- The 204 is sent with `end()` so it carries no `Content-Length` (RFC 9110 §8.6).
+- See `docs/understand/write-methods.md` for the design background.

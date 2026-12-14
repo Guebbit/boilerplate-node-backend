@@ -1,35 +1,41 @@
 ---
 source: tests/unit/scripts/pairing/spec-identity.test.ts
-sha256: 363886f1e9ab2e3225009fbebd1df3131fcd0ce06436a23fbfd98bc4c304bac8
-generated_at: 2026-11-08T10:39:58.378162+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:30:50.770011+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/pairing/spec-identity.test.ts
 
 ## Purpose
-
-Unit tests for `scripts/pairing/spec-identity.ts`, the cross-repo contract check that verifies shared specification files (OpenAPI, AsyncAPI, seed identities, TLS certs) remain byte-identical between the backend and frontend checkouts. Tests run against synthetic temp directories so they work on any CI runner or standalone clone, plus one conditional live assertion against the real sibling repo when it is present.
+Unit tests for `scripts/pairing/spec-identity.ts`, the cross-repo contract check that verifies shared files (OpenAPI/AsyncAPI specs, generated rules, TLS fixtures) are byte-identical between this backend repo and its paired frontend checkout. The file tests two things: the comparison logic, driven against synthetic temp-directory roots so it runs even when no sibling checkout exists, and, per the header comment, a conditional "real pair" check against the actual neighbouring repo that reports as skipped when the sibling is absent. The visible portion of the file covers only the logic tests; the real-pair case is not shown here.
 
 ## Key elements
-
-- **`makeRoot(files)`** — creates a throwaway `mkdtempSync` root and writes the given `{path: contents}` map into it.
-- **`sharedFiles(role, suffix?)`** — produces a fixture record for one repo side, keyed by `SHARED_FILES` pair entries. Contents are indexed by pair position (not filename) so the two sides can carry different paths for the same file.
-- **`sharedFilesWith` / `withoutFile`** — convenience wrappers that replace or delete a single entry from `sharedFiles`, used to construct drift and missing-file scenarios.
-- **`CROSS_PATH`** — the `SHARED_FILES` entry whose `backend` and `frontend` paths differ (e.g. `asyncapi.public.yaml` vs `asyncapi.yaml`); guards that the pair structure can express cross-path cases.
-- **`describe('SHARED_FILES')`** — meta-assertions on the contract list: exact membership (8 files), exclusion of generated outputs, presence of at least one cross-path pair, and no duplicate paths on either side.
-- **`describe('compareSharedFiles')`** — exercises match, cross-path match, drift (one-byte and cross-path), missing-sibling (`missing-there`), missing-local (`missing-here`), and empty-both cases.
-- **`describe('hashFile')`** — verifies the digest helper: same contents → same hash, different contents → different hash.
+- `makeRoot(files)` / `root(files)`: create a temp repo root (`mkdtempSync`) populated with the given file contents. `root` also records it for cleanup in `afterAll`.
+- `sharedFiles(role, suffix?)`: builds fixture contents for every `SHARED_FILES` entry, spelled with the given role's paths. Contents are keyed by the pair's index, not its path, so both sides hold the same bytes under different names.
+- `sharedFilesWith(role, file, contents)` and `withoutFile(role, file)`: replace or remove one entry in a fixture.
+- Constants: `OPENAPI`, `ASYNCAPI` and `CONVENIENCE` (`shared/contracts/spectral.yaml`, a file deliberately not shared) are declared as named constants because literal filename keys trip the naming-convention lint rule. `HERE = 'backend'` and `THERE = 'frontend'` are the roles. `CROSS_PATH` is the first `SHARED_FILES` pair whose backend and frontend paths differ.
+- `describe('SHARED_FILES')`:
+  - It contains the eight expected backend paths and nothing else.
+  - It excludes the generated async types output (`asyncapi.generated.ts` under `src/types/`), which is regenerated from a listed file.
+  - It holds at least one cross-path pair.
+  - It has no duplicate paths on either side.
+- `describe('compareSharedFiles')`, as far as it is visible:
+  - Identical copies report `match` for every file.
+  - A cross-path pair matches across its two names, with `siblingFile` set.
+  - A change on one side only is reported as `drift`.
+  - A one-byte difference is reported as `drift`, with `ours` and `theirs` differing.
+  - The non-shared convenience file produces no problems.
+  - An empty sibling root yields `missing-there` for every file, with `theirs` undefined.
+  - A file deleted on this side is reported.
 
 ## Relationships
-
-- **`scripts/pairing/spec-identity.ts`** — the module under test; this file imports `SHARED_FILES`, `compareSharedFiles`, `formatSharedFileProblems`, `hashFile`, `sharedFileProblems`, and the `RepoRole` type.
-- **`scripts/pairing/paired-frontend-path.ts`** — imported for `resolveFrontendPath`, used in the conditional "real pair" test that asserts against the live sibling checkout.
+- `scripts/pairing/spec-identity.ts`: the module under test. The file imports `SHARED_FILES`, `compareSharedFiles`, `formatSharedFileProblems`, `hashFile`, `sharedFileProblems` and the `RepoRole` type.
+- `scripts/pairing/paired-frontend-path.ts`: `resolveFrontendPath` is imported. Its use is not in the visible portion, but it is presumably used by the real-pair case.
+- `tests/support/expect-warning.ts`: `expectWarning` is imported via the `@tests/expect-warning` alias. Its use is not in the visible portion.
 
 ## Notes
-
-- Fixtures are derived from `SHARED_FILES` rather than hardcoded, so adding a file to the contract automatically exercises it in every test case — no test edits needed.
-- File contents are keyed by **index** in `SHARED_FILES`, not by path, because the two repos may name the same file differently (the cross-path case). Keying by path would make every pair look forked.
-- The conditional live-pair test **skips** (does not silently pass) when the sibling repo is absent, so a missing checkout is visibly reported rather than masquerading as green.
-- `CONVENIENCE` (`shared/contracts/spectral.yaml`) is deliberately **excluded** from `SHARED_FILES`; it appears in fixtures only as a negative-case assertion that the comparator ignores files outside the list.
-- Temp roots are tracked in a `roots` array and cleaned up in a single `afterAll` via `rmSync(…, { recursive: true, force: true })`.
+- Fixtures are derived from `SHARED_FILES`, so a file added to the list is automatically covered by every case, and cannot be added without being covered.
+- Fixture contents are keyed by pair index because the two repos spell some paths differently. Keying by path would make every pair read as forked.
+- Membership rule recorded in the tests: a file belongs in the list only if it is produced in this repo and copied to the other. Files that are merely kept identical by convention, and outputs regenerated from listed files, are excluded.
+- The `SHARED_FILES` test asserts exactly 8 entries, so adding or removing a shared file requires updating that count.
+- Temp roots are removed once, in `afterAll`, even though the `roots` comment says "after each case".

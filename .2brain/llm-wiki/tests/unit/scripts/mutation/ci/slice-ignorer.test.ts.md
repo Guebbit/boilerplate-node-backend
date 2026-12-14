@@ -1,31 +1,38 @@
 ---
 source: tests/unit/scripts/mutation/ci/slice-ignorer.test.ts
-sha256: d765c37fa7f44db1a8ab8343123cb7c45609ae87665660718aac395f4d8b6de3
-generated_at: 2026-11-08T10:38:36.773265+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d765c37fa7f44db1a8ab8343123cb7c45609ae87665660718aac395f4d8b6de3
+context_sha256: 7a772f559402de3198a8ddd3d600df675009deb091b9950a2374faa84e985b3e
+generated_at: 2026-12-14T09:29:01.167087+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/mutation/ci/slice-ignorer.test.ts
 
 ## Purpose
-
-Unit tests for the Stryker slice-ignorer plugin (`scripts/mutation/ci/slice-ignorer.ts`). They pin the two invariants that the "whole-file result equals merged slices" proof (2026-09-30) rests on: a node that *touches* a slice boundary is kept (not ignored), and an unset `MUTATION_SLICE` causes the plugin to ignore nothing.
+Unit tests for `scripts/mutation/ci/slice-ignorer.ts`, the Stryker ignorer that narrows a mutation run to a line slice. The tests pin the two decisions that the file's header says a real Stryker run (2026-09-30) relied on to show that the whole-file result equals the merged slices: a node that "touches" the slice stays in, and no slice means the ignorer does nothing.
 
 ## Key elements
-
-- **`node(start, end)`** – tiny helper that builds a fake AST node with 1-based `start.line` / `end.line` for use in `outsideSlice` and `shouldIgnore` assertions.
-- **`pluginWith(slice)`** – sets `MUTATION_SLICE` via `setProcessEnvironment`, then loads a fresh copy of the module inside `jest.isolateModulesAsync` so the env var is read at module-init time. Returns the plugin's `shouldIgnore` callback.
-- **`describe('parseSlice')`** – covers unset/empty input (→ `undefined`), valid inclusive ranges, and a table of malformed inputs (`'abc'`, `'12'`, `'0-5'`, `'9-3'`, `'1-2-3'`) that must throw with a `MUTATION_SLICE` message.
-- **`describe('outsideSlice')`** – verifies boundary semantics: a node ending before or starting after the slice is outside; a node sharing a single boundary line or spanning the whole slice is *not* outside; `null`/`undefined` nodes are never ignored.
-- **`describe('the ci-slice plugin')`** – integration-level checks that `strykerPlugins[0].value.shouldIgnore` returns `SLICE_IGNORE_REASON` for out-of-slice nodes and `undefined` for in-slice nodes (or when the slice is unset).
+- **`node(start, end)`**: helper that builds a minimal location object (`{ start: { line }, end: { line } }`, 1-based).
+- **`pluginWith(slice)`**: async helper that sets `MUTATION_SLICE` via `setProcessEnvironment`, loads a fresh copy of the module with `jest.isolateModulesAsync` (the module reads the variable once, at load), and returns `strykerPlugins[0].value.shouldIgnore`.
+- **`describe('parseSlice')`**:
+  - Unset or empty input gives `undefined`.
+  - `'120-240'` gives `{ from: 120, to: 240 }`, and whitespace is tolerated (`' 7-7 '`).
+  - `'abc'`, `'12'`, `'0-5'`, `'9-3'` and `'1-2-3'` throw an error matching `/MUTATION_SLICE/`, rather than silently mutating the whole file.
+- **`describe('outsideSlice')`** with slice 10–20:
+  - A node ending before the slice or starting after it is outside.
+  - A node touching the slice by a single line stays in.
+  - A node spanning the whole slice stays in.
+  - A node with a `undefined` or `null` location is never ignored.
+- **`describe('the ci-slice plugin')`**:
+  - With `'10-20'`, a node at lines 30–40 yields `SLICE_IGNORE_REASON` and a node at 15–16 yields `undefined`.
+  - With `MUTATION_SLICE` unset, nothing is ignored.
 
 ## Relationships
-
-- **`scripts/mutation/ci/slice-ignorer.ts`** – the module under test. The test imports `parseSlice`, `outsideSlice`, `SLICE_IGNORE_REASON`, the `IgnorerPath` type, and dynamically imports `strykerPlugins`.
-- **`tests/support/environment.ts`** – provides `setProcessEnvironment`, used by `pluginWith` to inject `MUTATION_SLICE` before each isolated module load.
+- **`scripts/mutation/ci/slice-ignorer.ts`**: the module under test. The tests import `parseSlice`, `outsideSlice`, `SLICE_IGNORE_REASON`, the `IgnorerPath` type, and `strykerPlugins` (the last via a dynamic import).
+- **`tests/support/environment.ts`**: imported through the `@tests/environment` alias. It supplies `setProcessEnvironment`, which sets `MUTATION_SLICE` before each module load.
+- **`tests/support/spec-walk.ts`**: no interaction is visible in this file.
 
 ## Notes
-
-- `slice-ignorer.ts` reads `MUTATION_SLICE` **once at module load**, which is why `pluginWith` must use `jest.isolateModulesAsync` rather than simply mutating the env between tests.
-- `parseSlice` deliberately **throws** on invalid input (including zero-based or inverted ranges) instead of falling back to the whole file — the test asserts the error message mentions `MUTATION_SLICE` to keep the failure diagnosable.
-- The "touching" rule (a node whose `end.line === slice.from` or `start.line === slice.to` is kept) is the subtle edge the proof depends on; the two `node(1,10)` / `node(20,30)` cases are the regression guard.
+- The plugin tests need a fresh module load per case, because the slice is read only at import time. Setting the env var alone would have no effect on an already-loaded module.
+- A comment says `SLICE_IGNORE_REASON` is the reason that `merge.ts` looks for. `merge.ts` is not shown here.
+- `shouldIgnore` is assigned inside the `isolateModulesAsync` callback and returned with a non-null assertion.

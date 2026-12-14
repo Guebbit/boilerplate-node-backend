@@ -1,28 +1,29 @@
 ---
 source: tests/unit/kernel/outbox.test.ts
-sha256: 515f6ee9d4adeb21e1718f4406fa08f5d30dd8835f52d6bc15985b7e14294bfb
-generated_at: 2026-11-08T10:27:33.587206+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 515f6ee9d4adeb21e1718f4406fa08f5d30dd8835f52d6bc15985b7e14294bfb
+context_sha256: 5f6a239f779828ce0a40cfc524fa4c891a2d82b7db91c8473ed80a18492f2dc6
+generated_at: 2026-12-14T09:16:36.115364+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/outbox.test.ts
 
 ## Purpose
-
-Unit tests for the `outboxBackoffMs` retry-scheduling function, verifying its exponential-doubling sequence (5 s base) and its hard cap at one hour. Exists to lock in the exact millisecond values so that any unintended change to the backoff curve is caught immediately.
+Unit tests for `outboxBackoffMs`, which defines the outbox's retry schedule. The tests pin the schedule: doubling from 5 seconds, capped at one hour.
 
 ## Key elements
-
-- **`describe('outboxBackoffMs')`** — the sole test suite; contains two test cases.
-- **`it.each([...])('waits %i failure(s) -> %i ms', …)`** — parameterized table checking specific failure counts (1, 2, 3, 8, 10) against their expected delays (5 000 → 2 560 000 ms).
-- **`it('never waits longer than an hour')`** — asserts the cap: both `outboxBackoffMs(11)` and `outboxBackoffMs(500)` return `3 600 000`.
+- `describe('outboxBackoffMs')`: the only suite in the file.
+- Parameterized `it.each` test: checks the wait for a given failure count.
+  - 1 failure → 5,000 ms
+  - 2 → 10,000 ms
+  - 3 → 20,000 ms
+  - 8 → 640,000 ms
+  - 10 → 2,560,000 ms
+- "never waits longer than an hour" test: 11 failures and 500 failures both return 3,600,000 ms, the cap.
 
 ## Relationships
-
-- **`src/kernel/outbox.ts`** — sole import source. The test imports `outboxBackoffMs` via the `@kernel/outbox` alias and exercises it as a pure function (input: failure count → output: delay in ms). No other modules are referenced.
+- Imports `outboxBackoffMs` from `@kernel/outbox`, which resolves to `src/kernel/outbox.ts`. That is the only code under test. The test file has no other dependencies.
 
 ## Notes
-
-- The formula under test is `min(5000 × 2^(failures − 1), 3_600_000)`. The parameterized cases were chosen to cover early values, a mid-range doubling step (failure 8), and a value just before the cap (failure 10 = 2 560 000 < 3 600 000).
-- The cap boundary is at failure 11 (5 000 × 2¹⁰ = 5 120 000 → clamped to 3 600 000). Testing failure 500 confirms the clamp is stable for arbitrarily large inputs.
-- No mocks, fixtures, or async logic are involved; the tests are fully synchronous.
+- The expected values follow `5000 * 2^(failures - 1)` until the cap applies. 10 failures gives 2,560,000 ms, and 11 would give 5,120,000 ms, so the cap is first hit at 11 failures.
+- The tests only exercise failure counts of 1 and above. The behavior for 0 or negative counts is not covered.

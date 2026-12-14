@@ -1,43 +1,51 @@
 ---
 source: docker/observability/alertmanager.config.template.yaml
-source_sha256: 0ea180c8947931f752823576d8ea60bd3c7642f31f5d1a3fc63397641b61e491
-context_sha256: 87237a43de47797e17c483ff5fd83a17719b731d09eaf4a9ea04673ddfb7b8f7
-generated_at: 2026-11-22T01:31:45.242876+00:00
+source_sha256: 4d374f6f20ae6e64fc089b8f74be282a541885e31c201270e8c99f17de15c0d1
+context_sha256: 28515631f82a6df66ef3dec8a1af4f494eddb07ea9209490c76ade2a17fc90bd
+generated_at: 2026-12-14T06:53:15.227537+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/observability/alertmanager.config.template.yaml
 
 ## Purpose
-Template for the Alertmanager configuration, rendered at container start by `alertmanager-render.sh`. A template is needed because Alertmanager reads no env vars and its email `to`/`from`/`smarthost` have no `_file` form, so values are substituted before the daemon starts. Routing is the same for every client; only the knobs differ. Further docs are referenced at `docs/operate/deployment-hardening.md#alert-routing`.
+A template for the Alertmanager configuration. `alertmanager-render.sh` renders it when the container starts. Alertmanager reads no environment variables, and the email to/from/smarthost settings have no `_file` form, so the values are filled in before the daemon starts. Every client gets the same routing.
 
 ## Key elements
-- **Template markers**
+- **Markers**
   - `@NAME@` is replaced by the knob's value.
-  - `# BEGIN x` .. `# END x` blocks are deleted when knob group `x` is empty. Groups used: `email`, `smtp-auth`, `webhook`, `heartbeat`, `heartbeat-auth`.
-- **`global`**: `resolve_timeout: 5m`.
-- **`route`**: groups by `alertname` (wait 30s, interval 5m, repeat 12h). The default receiver is `@RECEIVER_DEFAULT@`. Sub-routes, in order:
-  - `Watchdog` goes to `@RECEIVER_WATCHDOG@` (the heartbeat), with a 0s wait, 30s group interval and 1m repeat.
-  - `AlertmanagerNotificationsFailing` with `integration="email"` goes to `@RECEIVER_NOTIFY_FAILING@`.
-  - `AlertmanagerNotificationsFailing` for any other integration goes to `@RECEIVER_DEFAULT@` (email).
-  - `severity="critical"` goes to `@RECEIVER_CRITICAL@`.
-- **`receivers`**: all are always defined, and an emptied receiver notifies no one.
-  - `null`: notifies no one.
-  - `email`: SMTP settings from `@ALERT_EMAIL_TO@`, `@ALERT_EMAIL_FROM@`, `@ALERT_SMTP_HOST@`, `@ALERT_SMTP_PORT@` and `ALERT_SMTP_REQUIRE_TLS`. The optional `smtp-auth` group adds username and `auth_password_file`.
-  - `webhook`: `url_file` from `@SECRETS_DIR@/webhook-url`.
-  - `email-and-webhook`: both of the above.
-  - `heartbeat`: webhook to `@SECRETS_DIR@/heartbeat-url`, with optional Bearer auth from `heartbeat-token`.
-- **`inhibit_rules`**:
-  - `DependencyUnavailable` for the database mutes `HighErrorRate`, `HighP95Latency` and `UnhandledRejections`.
-  - `DependencyUnavailable` for the queue mutes `QueueJobsParked` and `WebhookRetriesStalled`.
+  - `# BEGIN x` … `# END x` lines are deleted when knob group `x` is empty.
+  - Groups can nest, for example `ntfy` inside `webhook-configs`. Each range is deleted on its own.
+  - A few values appear as bare `ALERT_SMTP_REQUIRE_TLS` and `ALERT_TELEGRAM_CHAT_ID` tokens, with no `@` delimiters. The file doesn't show how these are substituted.
+- **`route`**
+  - Groups by `alertname`, with `group_wait` 30s, `group_interval` 5m and `repeat_interval` 12h.
+  - The default receiver is `@RECEIVER_DEFAULT@`.
+  - Sub-routes:
+    - `Watchdog` goes to `@RECEIVER_WATCHDOG@` with 0s wait and a 1m repeat. It is the heartbeat, and silence on the far end means the stack is dead.
+    - `AlertmanagerNotificationsFailing` with `integration="email"` goes to `@RECEIVER_NOTIFY_FAILING@`, which is the webhook.
+    - `AlertmanagerNotificationsFailing` for any other integration goes to `@RECEIVER_DEFAULT@`, which is email.
+    - `severity="critical"` goes to `@RECEIVER_CRITICAL@`.
+- **Receivers.** All of them are always defined, and an emptied receiver notifies no one.
+  - `null` is the sink for routes whose knob is empty.
+  - `email` sends through the SMTP settings. The `smtp-auth` group adds a username and an `auth_password_file`.
+  - `critical` fans out to every channel that is enabled: email, webhook, ntfy, Telegram and Pushover.
+    - ntfy sets `send_resolved: false`, with optional Bearer auth.
+    - Pushover sends priority 2 when the alert is firing and 0 on resolution. It retries every 5m and expires after 1h.
+  - `webhook` posts to `webhook-url`.
+  - `heartbeat` posts to `heartbeat-url`, with optional Bearer auth.
+- **`inhibit_rules`**
+  - A database `DependencyUnavailable` mutes `HighErrorRate`, `HighP95Latency` and `UnhandledRejections`.
+  - A queue `DependencyUnavailable` mutes `QueueJobsParked` and `WebhookRetriesStalled`.
   - `ApiDown` mutes `ApiRestarting`.
 
 ## Relationships
-The alert names matched here (`Watchdog`, `AlertmanagerNotificationsFailing`, `DependencyUnavailable`, and so on) are the alerts that Prometheus fires. They are presumably defined in `prometheus.alert-rules.yaml` and `prometheus.infra-rules.yaml`, and Prometheus is pointed at Alertmanager through `prometheus.config.yaml` and `prometheus.production.config.yaml`. The file content itself does not show these links. No interaction with `loki.config.yaml` or `gatus.dev.config.yaml` is visible here.
+- The `Watchdog`, `AlertmanagerNotificationsFailing`, `DependencyUnavailable` and other alert names matched here come from alert rules. This file doesn't define them, and the graph neighbors don't show where they live. `prometheus.config.yaml` is the likely place to look.
+- The remaining neighbors (`compose.production.yaml`, `gatus.dev.config.yaml`, `loki.config.yaml`, `ci.yml`) have no interaction visible in this file.
 
 ## Notes
-- The routes work around broken notification channels. An alert about a failing channel must not be sent through that channel. Email failures are reported via the webhook, and any other channel failure (including the heartbeat) is reported by email.
-- `ALERT_SMTP_REQUIRE_TLS` in `require_tls` has no `@` delimiters, unlike the other knobs. Whether the renderer handles it differently is not visible here.
+- A broken channel reports through a different channel, never through itself. An alert sent to a broken receiver would be lost.
+- The `AlertmanagerNotificationsFailing` rules are ordered. The email-specific one comes first so that it takes precedence.
 - `AuditSinkFailing` is deliberately never an inhibit target, because a gap in the audit trail is real whatever the cause.
-- Inhibit rules have no `equal` labels, because there is only one app.
-- The `Watchdog` heartbeat is always firing and pushed every minute. Silence at the receiving end means the stack is down.
+- The `critical` receiver is a single receiver with one group per channel, not one receiver per combination of channels.
+- The ntfy URL gets `?template=alertmanager&priority=urgent` added by the render step. Because the priority is in the URL, a resolution would also buzz, which is why `send_resolved` is false.
+- Further docs are at `docs/operate/prometheus.md#alert-routing`.

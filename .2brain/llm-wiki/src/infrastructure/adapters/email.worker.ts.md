@@ -1,36 +1,34 @@
 ---
 source: src/infrastructure/adapters/email.worker.ts
-source_sha256: 80a9a3d3a117676c3634e7926a7a37283283af1f9e298da23cc4bd43804a2998
-context_sha256: 2707ab629fe95dd30643da3f536d5ecb148fb9b76b870f94194cf0dd9f93faa6
-generated_at: 2026-11-22T02:36:05.830667+00:00
+source_sha256: 6b2a5ac4c4447795ed91867581eb3e6a656fe04cc5b0082077ec89329a4b5c93
+context_sha256: 0b245117ba6faf2f2bf4ad2957dab66204c19bdf4c92b25e8257a0b58af422d1
+generated_at: 2026-12-14T07:40:36.901717+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/adapters/email.worker.ts
 
 ## Purpose
-Queue consumer for email jobs: takes one queued job, renders its EJS template and sends it over SMTP via `sendTemplatedEmail`. It is the consumer counterpart to `enqueueEmail` in `src/infrastructure/adapters/mailer.ts` and is wired up by `consumeFromQueue` when a broker is configured. It does no locale handling, since the producer already resolved every string before publishing.
+Consumer side of the email pipeline. It handles one queued email job by rendering the EJS template and sending it over SMTP. It is the counterpart to `enqueueEmail` in `src/infrastructure/adapters/mailer.ts` and is wired up by `consumeFromQueue` when a broker is configured. It does no locale handling: the producer has already resolved every string before publishing.
 
 ## Key elements
-- `handleEmailJob(job: Partial<EmailJobPayload>): Promise<boolean>`: the job handler.
-  - Treats the payload as untrusted, because it crossed a queue. If `request.to` or `templateName` is missing (or the job is null), it logs a warning, discards the job's spooled attachments and resolves `false`. `false` is a permanent refusal, so the job is dead-lettered.
-  - Otherwise it calls `sendTemplatedEmail(job.request, job.templateName, job.data ?? {})`. On success it discards the attachments and resolves `true`.
-  - If sending fails, it logs the error and rethrows without touching the attachments.
-- `discardJobAttachments(attachments = [])`: private helper that calls `discardSpooled(key)` for every attachment and resolves `void`.
-- `EMAIL_QUEUE`: re-exported from `src/infrastructure/adapters/queue.ts` so the worker registry can use it.
+- `handleEmailJob(job: Partial<EmailJobPayload>): Promise<boolean>`: processes a single job.
+  - Resolves `false` if `job.request.to` or `job.templateName` is missing. It logs a warning (with `templateName`) and discards the job. This is a permanent refusal, so the job is dead-lettered.
+  - Otherwise calls `sendTemplatedEmail(job.request, job.templateName, job.data ?? {})` and resolves `true` on success.
+  - On send failure it logs an error and rethrows.
+- `EMAIL_QUEUE`: re-exported from `@infrastructure/adapters/queue` so the worker registry can get the queue name from here.
 
 ## Relationships
-- `src/infrastructure/adapters/mailer.ts`: provides `sendTemplatedEmail`, which this file calls. The producer side, `enqueueEmail`, lives there too.
-- `src/infrastructure/adapters/mail-spool.ts`: provides `discardSpooled`, used to delete spooled attachment files by `key`.
-- `src/infrastructure/adapters/queue.ts`: the source of `EMAIL_QUEUE`. Its `consumeFromQueue` invokes this handler and retries rejections through a TTL retry queue.
-- `src/infrastructure/adapters/logger.ts`: provides `logger`, used to warn on invalid payloads and to log send failures as errors.
-- `src/types/index.ts`: supplies the `EmailJobPayload` type.
-- `src/app/workers.ts`: the worker registry that uses this handler and `EMAIL_QUEUE`.
-- `tests/unit/infrastructure/adapters/email.worker.test.ts`: the unit tests for this file.
+- `src/infrastructure/adapters/mailer.ts`: provides `sendTemplatedEmail`, which does the rendering and sending. The producer-side `enqueueEmail` lives in the same module.
+- `src/infrastructure/adapters/queue.ts`: owns `EMAIL_QUEUE`, which this file re-exports. `consumeFromQueue` calls the handler and applies the retry and dead-letter behavior described below.
+- `src/infrastructure/adapters/logger.ts`: provides `logger`, used for the invalid-payload warning and the send-failure error.
+- `src/types/index.ts`: provides the `EmailJobPayload` type.
+- `src/app/workers.ts`: the worker registry, which uses `EMAIL_QUEUE` and the handler.
+- `tests/unit/infrastructure/adapters/email.worker.test.ts`: unit tests for this file.
 
 ## Notes
-- Attachments are discarded only on final outcomes: a successful send or a permanent refusal. A rejected send keeps them so the retry attempts can still resolve the files.
-- Any non-`false` failure, such as an SMTP fault, is left to reject. The error is logged and rethrown so that repeated failures stay visible while the TTL retry handles redelivery.
-- The `eslint-disable` comments on the `job?.` checks are deliberate. A broker can deliver a null job, so the type is only a claim.
-- The non-null assertion `job.request!` inside the `.then` closure is safe because the guard above has already checked it.
-- Logging calls are marked `Stryker disable`, so they are excluded from mutation testing.
+- The payload type is `Partial<EmailJobPayload>`, not `unknown` or the full type. The data crossed a broker, so every field is unverified until checked. The `job?.` chain is deliberate, and a null job is possible. The matching ESLint `no-unnecessary-condition` disables are intentional.
+- Return value contract: `false` means permanent failure and dead-letter. A rejection means retry through `consumeFromQueue`'s TTL retry queue, not an immediate requeue. SMTP faults say nothing about the job itself, so they are not treated as permanent.
+- Errors are both logged and rethrown. The retry is what saves the email, and the log keeps a repeatedly failing job visible.
+- `job.data` defaults to `{}` when absent.
+- The `Stryker disable` comments exclude the logger calls from mutation testing.

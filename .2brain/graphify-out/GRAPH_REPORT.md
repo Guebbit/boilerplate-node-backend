@@ -1,401 +1,357 @@
-# Graph Report - .  (2026-11-22)
+# Graph Report - .  (2026-12-14)
 
 ## Corpus Check
 - cluster-only mode — file stats not available
 
 ## Summary
-- 14348 nodes · 53138 edges · 509 communities (364 shown, 145 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 1160 edges (avg confidence: 0.72)
-- Token cost: 265,997 input · 7,010 output
+- 7033 nodes · 15752 edges · 457 communities (313 shown, 144 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 453 edges (avg confidence: 0.74)
+- Token cost: 203,789 input · 5,931 output
 
 ## Community Hubs (Navigation)
-- Domain Events & Account Tests
-- Shop Test Fixtures
-- Fake Payment Provider
-- Controller Response Helpers
-- Route Flags & Preconditions
-- Access Control & Protection
-- Audit & Validation Helpers
-- Idempotency & Do-Not-Retry
-- Logging & Analytics Events
-- Module Registry & Events
-- Returns Transactions & Audit
-- Request Contract Tests
-- Job & Mail Preparation
-- Errors & Localization Helpers
-- Config Assertions
-- Browser Events & Cookie Auth
-- Worker Queue Dispatch
-- Module Scaffolding Scripts
-- Inventory Holds & Ledger
-- Database Error Responses
-- Router Route Tests
-- Order Outbox & Analytics
-- Login & Session Tests
-- Audit Changes & Image Writeback
-- Ops Job Scripts
-- AsyncAPI Bundling
-- Test Stubs & Request Mocks
-- Erasure Ledger & Export Models
-- NPM Scripts
-- Graceful Shutdown
-- Shard Planning CLI
-- Reauth & Session Cookies
-- Two-Factor Auth
-- Money Arithmetic
-- Account View Contract Tests
-- Cart Availability Config
-- Locale Audit & Cache
-- Antibot Refusal Logging
-- Invoicing & Credit Notes
-- Refund & Dispute Status
-- JWT & Session Config
-- Docs Generation Scripts
-- Task Notifications & Erasure
-- Test Levers & Health
-- Delivery Shipments Audit
-- Account Reaper Jobs
-- Cache Operations
-- Request Context & Tracing
-- Locale Override Tests
-- Locale Negotiation
-- OAuth Fakes & Registry
-- Repo Snapshot Check
-- Error Code Generation
-- Scenario Seeding
-- Order Fulfillment Grouping
-- Returns Retention Jobs
-- NPM Dependencies
-- Prometheus Metric Config
-- Alert Rule Scripts
-- Analytics Provider Registry
-- Rate Limit Budgets
-- Rate Limit & Reencrypt Tests
-- Express App Bootstrap
-- Mail Transport & Jobs
-- Transactional Outbox
-- Product Seed Fixtures
-- Image Signature Detection
-- Email Normalization & Limits
+- Repo Scripts and Audits
+- Controller Helpers and Preconditions
+- Test DB and Idempotency Models
+- Outbox Metrics and Events
+- Response Generation and Audit
+- Contract and Analytics Tests
+- Shared Rule Schema Generation
+- Idempotency Key Handling
+- CLI and Error Code Generation
+- Repository Persistence Layer
+- Router and Auth Guard Tests
+- Endpoint Fuzz Testing
+- Negative Fuzz Testing
+- Rate Limiting
 - Response Caching
-- End-to-End Journey Tests
+- Module Graph Docs Generation
+- Stubs and Request Header Tests
+- Contract Bundle Assembly
+- Configuration and Validation
+- Permissions and Audiences
+- Architecture and House Rules
+- Credential Resolution and Reauth
+- Secrets and Dev Defaults
+- Security Defences Design
+- Shallow Candidate Analysis
+- AsyncAPI Bundling
+- Permission Security and Abilities
 - Stryker Mutation Runner
-- Permission Vocabulary Rendering
-- Account Export Module
-- Module Graph Generation
-- Address Book Factories
-- Contract Bundle Builder
-- Docs Reference Checker
-- Tenant Access Models
-- ETag Contract Tests
-- Locale Entry Reads
-- Schema Contract Tests
-- Session Repository
-- Infra Config Tests
-- Event Contract Tests
-- Spec Identity Check
-- Shared Rules Schemas
-- Locale Models
-- Calendar Date Utilities
-- Role Matrix Generation
-- JSON Schema Properties
-- Logger PII Masking
-- Backorder & Order Export
-- Project Instructions & Compose
-- Shallow Candidate Audit
-- Money Field Plugin
-- Rate Limit Rules Schema
-- Permission Role Declarations
-- Notification Model
-- Task Lifecycle Actions
-- Shop Action Helpers
-- Audit Logging
-- Credential Token Handling
-- Fulfillment Delay Judgement
-- Date and Retention Utilities
-- Repository Search Builder
-- Account Emails
-- Contract Fragments and Personal Data
-- Stats Reporting Buckets
-- Image Store and Reencoding
-- Seed Fixtures & Revision Plugin
-- PII Reencryption Jobs
+- Seed Accounts and Scenarios
+- Job Drain Worker
+- Held SMTP and Worker Shutdown
+- Rate Limit Schema
 - Metrics Schema
-- Order Emails
-- Email Content and Links
-- Webhook Models and Config
-- Error Handling and Scrubbing
-- Dispute and Payment Openings
-- Cluster Drill Checks
-- Altcha Antibot Provider
-- Locale and App Fixtures
-- PDF Rendering
-- Session Epoch and Step-Up
-- Mongo Index Sync
-- Delivery Jobs and Digests
-- Auth Credential Resolver
-- Outbox Settings Schema
-- Image Format Rules Schema
-- Auth and Mail Tests
-- Account Security Tests
-- AsyncAPI Type Generator
-- HTTP Telemetry Metrics
-- Rate Limit Tests
-- Production Deployment Manifests
-- SSRF Pinned HTTPS
-- Seed Accounts and Passwords
-- Invoice Document Store
-- Locale Context and Preview
-- Product Translation and Actions
-- Invoice Staff Reads
-- Demo Sinks and Doubles
-- Mutation Baseline Comparison
-- Return Holds and Presentation
-- Seed Address Books
-- Shared Rules Rendering
-- Users Domain Events
-- OAuth Flow and Cookies
-- Invoice Document View
-- Order Deletion and Actions
-- Product Availability Rules
-- Held SMTP Worker Tests
-- Secret File Resolution
-- Address Book PII
-- Delivery Emails
-- Staff Notifications
-- RabbitMQ Test Harness
-- Jobs Schema
-- Log Redaction Schema
-- Email Template Schema
-- OAuth Provider Client
-- PII Encryption Bindings
-- Orders Config
-- Seed Shop Collections
-- Order Lifecycle States
-- Metric Names Test
-- Filesystem Image Store
-- Order Delivery Clocks
-- Contract Test Data
-- Filler Product Catalog
-- Alert Counts Schema
-- Order Projections
-- Payment Rate Limits
-- Order Timeline
-- Test Environment Setup
-- Audit Actions Schema
-- Fulfillment Presenters
-- Bank Transfer Payments
-- Seed Photo Descriptions
-- Permission Security Tests
+- Notes Module Tests
+- Authorization Roles Assembly
+- Audit Actions Generation
+- Filesystem and Image Store
+- Upload Handling
+- Authentication Resolvers
+- Versioning and Preconditions
+- Reencrypt and DB Metrics
+- Spec Identity Checks
+- Altcha Antibot
+- Queue Consumer Tests
+- PII Encryption
 - Environment File Setup
-- Transfer References and Filters
-- Webhook Delivery Repository
-- Kind Rig Script
-- Seed Users
-- Ephemeral Mongo Test
-- AsyncAPI Breaking Changes
-- Cache Tests
-- Shipping Rates and Tracking
-- Webhook Retry Backoff
-- Webhook Delivery Metrics
-- Security Spec Tests
+- Image Processing
+- App Bootstrap
+- Outbox Config Schema
+- Image Format Schema
+- Config Definitions
+- Script Runner and Metrics Registry
+- Index Sync
+- Log Scrubbing
+- Server Runner and Demo Clock
+- AsyncAPI Type Generation
+- Analytics and Antibot Tests
+- Job Scheduling and Rendering
+- Logging and Tracing
+- OpenAPI Extensions Map
+- Audit Citations
+- RabbitMQ Management
+- Seed Scenarios and Fixtures
+- OpenAPI Bundle
+- Money Handling
+- E2E Media Rig
+- Package Dependencies
+- Bundle Build Script
+- Security Headers and JSON Limits
+- Security.txt and SSE
+- Translation and Erasure
+- Mutation Baseline
+- Queue Consumers
+- Limits Redis Store
+- Locale Negotiation
+- Analytics Provider
+- Access Query Filters
+- Jobs Schema
+- Personas and Live Rate Limits
+- Shared Rules and Writeback
+- Seed Accounts Schema
+- Audit Logging
+- Cluster Drill
+- Reference Checks
+- Dependency Map Generation
+- Module Code Templates
+- Contract Test Data
+- Log Redaction Schema
+- Server Lifecycle Shutdown
+- ID Validation
+- Attack Defences Docs
+- Request Flow Docs
+- Mutation Report Merging
+- Security Events
+- SSRF Guard
+- Reference Docs
+- Cookie Auth and Content Types
+- Etag and Null Response Tests
+- Request Contract Tests
+- Frontend Links Schema
+- Cache Operations
+- Locale Catalog Boot
+- User State Schema
+- Test Environment Observer
+- Audit Actions Schema
+- Remote Image Rehosting
+- HTTP Method Handling
+- Response Contract Checks
+- Request Telemetry Metrics
+- Domain Layer Architecture
+- Collection Test Values
+- Message Broker Gate
+- Image Upload and Response Headers
+- Conformance Case Tests
+- Analytics, Events, Idempotency
+- Kind Cluster Rig
+- Stale Generated Files
+- Mutation Wave Scheduling
+- Locale Overrides
 - Rate Limit Store Tests
-- Fake Payment Provider
-- Ability and Permissions
-- Membership and Role Tests
-- Persona Roles
-- Authorization Model Contracts
-- Webhook Delivery Queue
-- Sitemap Endpoints
-- Deploy Script
-- Package Manifest
-- Persona Schema
-- ESLint Max-Depth Rule
-- Export File Storage
-- SSE Stream Fanout
-- Webhook Signature Verification
-- Scoped Query Filters
-- Rate Limit Budgets
-- Return Notice Emails
+- Test User Fixtures
+- Mutation Scope
+- Worker Job Kinds
+- Note Schema Indexes
 - Queue Broker Tests
-- Cache Client Tests
-- Antibot Email Policy
-- TypeScript Path Aliases
-- Staff Task Categories
-- TypeScript Compiler Options
-- Test Report Results
-- Error Type Mapping
-- Request Input Sources
-- Webhook Signing Helpers
-- Shipment Event Payloads
-- Webhook Event Catalog
-- Shop Ownership Contracts
-- Warning Expectation Helper
+- AsyncAPI Breaking Changes
+- Route Spec Parity
+- Process Error Handling
+- Money Field Plugin
+- Logger Redaction Formats
+- Infrastructure Error Mapping
+- Domain Error Types
+- Deployment and Secrets Docs
 - Backup Drill Script
-- Deploy Drill Script
+- Security and Rate Limits
 - Jest Configuration
-- Stryker Mutation Config
+- User Role Fixtures
+- Live Run Guards
+- Repo Cleanliness Check
+- Role Matrix Generator
+- Max Depth ESLint Rule
+- Request Source Checks
+- Request Schemas
+- Revision Plugin
+- Cache Unit Tests
+- Backup and Restore Docs
+- TypeScript Path Aliases
+- TypeScript Compiler Options
+- Root Contract Assembly
+- Test Report Results
+- Mailer Templates
+- Metric Configuration
 - Production Topology Tests
-- Semantic Log Names Schema
-- API Standards Audits
-- CI Report Pulling
-- Shipment Lifecycle
-- Postal Address Encryption
-- Idempotency Tests
-- Task Presenter and Reads
-- Worker Lifecycle Tests
+- Deploy Script
+- Deploy Drill Script
+- Locale Tag Handling
+- Mail Transports
+- Enum Filling
+- Mutation CLI
+- Managed Connections
+- Frontend Link Rules
+- Serialization Plugin
+- Stryker Configuration
+- Warning Expectation Helper
+- Dependency Drill Script
+- Semantic Log Names
+- Tier Parity Check
+- Module Scaffold Test Templates
+- Media Sync
+- GitHub Report Artifacts
 - Dev Dependencies
-- Password Hashing
-- Payments and Returns Contracts
-- Personas Schema
-- Controller Catch Lint Rule
-- Guarded Steps Barrel Test
-- OAuth Site Config
-- JSON Body Depth Limit
-- Validation Messages
-- Product Tax Config
-- Backup Common Script
-- Install Script Allowlist
-- Frontend Page Types
-- Barrel Allowed Sources Rule
-- Image Upload Limits
-- Idempotency Record Model
-- Conditional Write Tests
-- Compliance Audit Rules
+- Backup Job Helpers
+- Code Audit Skills
+- Personal Data Assembly
+- Permission Vocabulary Rendering
+- Controller Catch ESLint Rule
+- Scenario Registry Rendering
+- Barrel Guarded Steps
+- Operator Identity Config
+- RabbitMQ Job Queue
+- Barrel Allowed Sources
+- Artifact Regeneration
+- Scaffold Apply
+- Module Scaffold Planning
+- Scaffold Measurement
+- Image Limits Schema
+- Time Zone Helpers
+- SMTP Mail Transport
+- Image Signature Detection
+- Job Dispatch
+- Provider Registry
+- Image Uploads
+- Locale Context
+- Email Locale Tests
+- Restore Drill Script
+- Monitoring and Alerting Docs
+- Contracts and Errors Docs
+- Reference Docs and Jobs
+- Redis Cache Docs
 - TypeScript Include Globs
 - Upload Size Limits
-- Guest Sets Schema
-- Test Persona Accounts
-- ID Path Validation
-- Docs Mermaid Component
-- Audience Customer Guest
-- Jest Ignore Patterns
-- No Persistence Imports Rule
-- Pending Email Schema
-- Frontend Links Schema
-- Provider Registry
-- Breached Password Check
-- Product Availability Reads
-- API Key Endpoints
-- Preorder Late Tests
-- Restore Drill Script
-- Defaults Config Schema
-- Pagination Page Size
-- Role Scope Schema
+- Jest Test Ignores
+- Guest Permission Sets
+- Cookie and Bearer Tokens
+- Constant-Time Auth Resolvers
+- Email Policy Checks
+- Domain Event Outbox
+- Mermaid Diagram Docs Component
+- Persona Accounts Schema
 - Idempotency Retention Config
-- Scenario Client
-- Browser Event Relay
-- Scope Sets Schema
-- Roles Version Schema
-- Cookie Name Schema
+- No-Persistence-Imports Lint Rule
+- Entity Name Derivation
+- Module Scaffolding CLI
+- OpenAPI Spectral Rules
+- Lifecycle State Tables
+- Runtime Dependencies
+- Alerting Heartbeat Rules
+- OpenTelemetry and Logging
+- Shared Defaults Schema
+- Pagination Page Size
+- Role Scope Assignment
+- Unused Component Pruning
+- Docs Front-Matter Checks
+- AsyncAPI Event Contracts
+- Human Challenge Antibot
+- Total Sort Order Test
+- Rate Limit Test Harness
+- Permission Set Metadata
+- Banned Items Schema
+- Stryker Slice Ignorer
+- Audit Twin Comparison
+- Tool Listing Runner
+- Role Version Schema
+- Cookie Name Patterns
 - Secret Purpose Schema
-- Google OAuth Provider
-- Order Line Rules
-- Password Set Paths
-- Total Pagination Sort
+- Support Config Schema
+- Email Worker Handling
+- Email Dispatch Tests
+- Tracing Span Helpers
+- Brand Logo Icons
+- Email and Internationalisation
 - Authorization Roles Schema
-- Frontend Links Generated
-- Image Limits Schema
-- Mutation Test Targets
-- Order Backdating Helpers
+- Image Processing Limits
+- Mutation Testing Scope
 - No Hardcoded Text Rule
-- Response Cache Schema
-- Credential Field Tests
-- Email Locale Tests
-- Limits Redis Tests
-- PubSub Client Tests
-- Webhook Sink TLS Tests
-- Users Access Contract
-- Favicon Logo Variants
-- Defaults Generated Schema
-- Secret Setter Config
-- TSConfig Jest Extension
-- Re-encryption Script
-- GitHub OAuth Provider Tests
-- Orders and Payments Events
-- US English Spectral Rule
+- Pending Updates Script
+- Response Cache TTL
+- Pseudonymisation Key Derivation
+- Replace-Patch Parity Test
+- Worker Process Tests
+- Webhook Sink TLS Test
+- Dependency Drill Library
+- Customer Audience Schema
+- Secret Necessity Schema
+- TypeScript Config
+- Demo Mail Outbox
+- Authorization Keys Rules
+- Roles and Personas Generation
+- Moderator Accounts Schema
+- Validation Messages
+- Audit Change Tracking
+- Test Factories
+- Email Normalization
+- Span Scrubbing
+- Contract Search Parity
+- Credential Fields Test
+- Mongo Version Pin
+- Serialize Property Test
+- Worker Lifecycle Test
+- US English Names Rule
 - Backup Script
+- Alertmanager Route Test
+- Docs Module Pages
+- Money Domain Primitives
 - ESLint Banned Patterns
-- Cookie Storage Kinds
-- Browser Storage Types
+- Setter Target Types
+- Browser Storage Kinds
 - Cookies Schema
-- Outbox and AsyncAPI Rules
-- Shared Cookie and Log Rules
-- Scenario Image Tests
-- Error Body Spectral Rule
-- No-Nullable Spectral Rule
-- Alertmanager Secret Rendering
-- Session Challenge Tier
-- Lint Ignore Patterns
+- Defaults Schema
+- Audit Skills Registry
+- Validation Attributes Test
+- Response Body Helper
+- Scenario Images Test
+- Date Format Rule Test
+- Error Body Rule Test
+- No-Nullable Rule Test
+- Alertmanager Render Script
+- Session Tier Challenge
+- Ignore Patterns
 - Test Reporters
-- Consent Necessity Preference
-- ESLint Candidate Rules
-- Error Code Resolution
-- Health Probes
-- Shop Domain Events
-- Jest Configuration
+- Cookie Necessity Preference
+- ESLint Candidates Config
+- OpenAPI Root Preamble
+- Operator Schema
+- Unverified Accounts Schema
+- Jest Config
+- Health Checks Docs
 - Server Maintenance Script
-- Supercronic Installer
-- Alertmanager Route Tests
+- Deploy Prune Script
 - Config Validation Script
 - Mail Header Injection Tests
 - TypeScript Type Roots
-- Webhook Sink TLS Generator
-- AsyncAPI Validation
-- Shared Kernel Rules
-- Max Age Schema
+- Webhook Sink TLS Generation
+- AsyncAPI Validation Script
+- Cookie and Log Rules
+- Frontend Links Rules
+- Numeric Schema Constraints
 - Thumbnail Dimension Schema
-- Unverified Schema
-- Delivery and Example Events
-- Example Module Contract
-- Observability Contract
-- Export Schema Drift Test
-- Schema Drift Test
-- Severity Thresholds
-- Backup Secret File Test
-- Check Baseline Test
-- Cart and Wishlist
+- Change Set Helpers
+- Threshold Levels
+- Backup Secret File Tests
+- Baseline Check Tests
 - Maintenance Script
 - Boot Check Script
+- Config Validation Script
+- Tools Documentation Map
+- Helper Script PATH
 - Jest Node Types
-- Delivery Holds Open Alert
-- Low Stock Alert
-- Late Preorders Alert
-- Privacy Alert
-- Reset Alert
-- Undecided Returns Alert
-- Sales Payments Alert
-- Stale Refunds Alert
-- Unshipped Alert
-- User Alert
-- Verify Alert
-- Express Request Globals
-- Delivery Authorization Contract
-- Inventory Contract
-- Invoicing Contract
-- Notifications Contract
-- Express Request Globals
-- Products Contract
-- Tasks Contract
-- TypeScript Exclude Config
-- altcha-lib Dependency
-- asyncapi-diff Dependency
-- Modelina Dependency
-- AsyncAPI Parser Dependency
-- Commitlint CLI Dependency
+- Audit and Metrics Names
+- TypeScript Config Excludes
+- Altcha Library
+- AMQP Client
+- AsyncAPI Diff
+- AsyncAPI Modelina
+- AsyncAPI Parser
+- CASL Ability
+- CASL Mongoose
+- Commitlint CLI
 - Commitlint Conventional Config
-- CORS Dependency
-- cross-env Dependency
-- csv-stringify Dependency
-- dependency-cruiser Dependency
+- Cookie Parser
+- CORS Middleware
+- Cross-Env
+- Dependency Cruiser
 - Disposable Email Domains
 - Entrypoint Script
 - Ensure Deps Script
 - Mongo Entrypoint Script
 - Mongo Init Script
-- Mongo Replica Init
+- Mongo Replica Set Init
+- Loki Rules Test Script
 - Umami Init Script
-- ESLint Dependency
+- EJS Templates
+- ESLint
 - ESLint Comments Plugin
 - ESLint Prettier Config
 - ESLint TypeScript Resolver
@@ -403,43 +359,75 @@
 - ESLint Boundaries Plugin
 - ESLint Regexp Plugin
 - ESLint Unicorn Plugin
-- fast-check Dependency
-- Globals Dependency
+- Express Rate Limit
+- Fast-Check
+- Globals Package
+- Guebbit JS Toolkit
 - OpenAPI Runnable Collections
-- Husky Dependency
-- Jest Dependency
+- Helmet
+- Husky
+- Applypatch-msg Hook
+- Commit-msg Hook
+- Husky Shell Helper
+- Post-applypatch Hook
+- Post-checkout Hook
+- Post-commit Hook
+- Post-merge Hook
+- Post-rewrite Hook
+- Pre-applypatch Hook
+- Pre-auto-gc Hook
+- Pre-commit Hook
+- Pre-merge-commit Hook
+- Pre-push Hook
+- Pre-rebase Hook
+- Prepare-commit-msg Hook
+- i18next
+- IPAddr.js
+- Jest
 - Jest Node Environment
-- jiti Dependency
-- Knip Dependency
-- Knip Configuration
-- lint-staged Dependency
-- minimatch Dependency
-- MongoDB Driver
-- MongoDB Connection Strings
+- Jiti
+- Knip
+- Knip Config
+- Lint-Staged
+- Minimatch
+- MongoDB Connection String URL
 - MongoDB Memory Server
-- Nodemon Dev Runner
+- Mongoose
+- Multer
+- Nodemailer
+- Nodemon
 - OpenAPI Types
-- OTLP Trace Exporter
-- OpenTelemetry Express Instrumentation
-- OpenTelemetry Node SDK
-- Orval Client Generator
-- OTP Authentication Library
-- Redis Rate Limit Store
-- tsx TypeScript Runner
-- YAML Parser
+- OpenTelemetry API
+- OpenTelemetry Core
+- OTel Trace OTLP Exporter
+- OTel Express Instrumentation
+- OTel Mongoose Instrumentation
+- OpenTelemetry Resources
+- OpenTelemetry SDK Node
+- OpenTelemetry SDK Trace
+- OTel Semantic Conventions
+- Orval
+- PostHog Node
+- Prom-Client
+- Redis Rate Limiting
+- Redis Client
+- Image Processing (sharp)
+- TypeScript Execution (tsx)
+- Winston Logging
+- YAML Parsing
 - Zod Validation
 - Mermaid Diagrams
-- Prettier Formatter
+- Prettier Formatting
 - Redocly CLI
-- Sinon Fake Timers
+- Fake Timers
 - Prism Mock Server
 - Spectral Formatters
 - Spectral Rulesets
-- Stryker Mutation Core
+- Stryker Mutation Testing
 - Stryker Jest Runner
 - Stylistic ESLint Plugin
 - Supertest HTTP Testing
-- SWC Compiler Core
+- SWC Compiler
 - SWC Jest Transformer
 - ts-jest Transformer
 - Cookie Parser Types
@@ -454,1570 +442,1337 @@
 - typescript-eslint
 - TypeScript ESLint Parser
 - TypeScript ESLint Utils
-- VitePress Docs Site
+- VitePress Docs
 - Pending Placeholder Images
-- Shared Default Rules
-- API Keys Contract
-- Audit Logs Contract
-- Cart Contract
-- Probe Stubs
-- Probe Stubs
-- Probe Stubs
-- Probe Stubs
-- Stats Contract
-- Probe Stubs
+- Env and Money Conformance
+- Security Header and SSRF Cases
+- Scheduled Jobs and Outbox Retry
+- External Key Query
+- Note Published Events
+- Probes
 - Browse Script Options
 - Hit Script Options
-- Main Test Ordering
-- Deer in Golden Mist
-- Hazy Purple Beach
-- Sneakers on Rocky Ground
-- Yashica Film Camera
-- Dolomite Valley Sunset
-- Cargo Ships at Sea
-- Moonlit Desert Rocks
-- Beach Waves Seated Person
-- Skyscrapers with Pyramid Tower
-- Skatepark Skateboarder
-- People on Wooden Deck
-- Hazy Hills Sunset Track
-- Reader Above Foggy Forest
-- Red Bridge Tower Fog
-- Autumn Leaves Path
-- Driftwood Beach Waves
-- Hazy Hills Dramatic Clouds
-- Vintage Camera Holder
-- Aurora From Space Station
-- Sneakers in Fog
-- Frosty Dawn Field
-- Golden Gate Style Bridge
-- Purple Beach Tidal Pools
-- Silhouette Over Hazy City
-- Desert Road Wind Turbines
-- Cargo Ships Horizon
-- Moonlit Desert Night
-- Santorini Windmill Village
-- European Canal Boats
-- Bird Over Snowy Mountains
-- Stag in Golden Mist
-- Matterhorn Peak Pine Forest
-- Stone Staircase in Fog
-- Bench Reader Misty Terrace
-- Env Boolean Parsing
-- Money Minor-Unit Handling
-- Frontend Link Paths
-- Antibot API Contract
-- Cart Badge Lookup
-- Shop-Tasks API Contract
-- Sitemap API Contract
-- Stock-Alerts API Contract
+- Main Test Order
+- Regenerate Skip Test
+- Outside Scan Workflow
+- Admin Role
+- Audience Roles
+- System Role
+- Host Session Cookie
 
 ## God Nodes (most connected - your core abstractions)
-1. `createUser()` - 441 edges
-2. `setupTestDb()` - 431 edges
-3. `api()` - 381 edges
-4. `t` - 375 edges
-5. `createProduct()` - 374 edges
-6. `catchAs()` - 340 edges
-7. `generateReject()` - 289 edges
-8. `successResponse()` - 266 edges
-9. `refused()` - 253 edges
-10. `asStub()` - 253 edges
+1. `asStub()` - 171 edges
+2. `scripts` - 89 edges
+3. `Logger` - 82 edges
+4. `setEnvironment()` - 80 edges
+5. `rejectResponse()` - 63 edges
+6. `t` - 63 edges
+7. `file()` - 58 edges
+8. `setupTestDb()` - 55 edges
+9. `REPO_ROOT` - 47 edges
+10. `modulesWith()` - 37 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `localiseOpenApiReferences()` --indirect_call--> `sibling()`  [INFERRED]
-  scripts/contracts/asyncapi-section-fragments.ts → tests/unit/scripts/pairing/paired-frontend-path.test.ts
-- `matches()` --indirect_call--> `one()`  [INFERRED]
-  src/modules/orders/tests/unit/fulfillment.test.ts → tests/contract/ownership-shop.contract.test.ts
-- `compose.backup-server.yaml append-only backup server` --semantically_similar_to--> `Container hardening anchors (read_only, cap_drop, no-new-privileges)`  [INFERRED] [semantically similar]
-  compose.backup-server.yaml → compose.production.yaml
-- `seedPassword()` --calls--> `text()`  [EXTRACTED]
-  scenarios/config.ts → src/infrastructure/config/fields.ts
-- `signIn()` --indirect_call--> `body()`  [INFERRED]
-  scenarios/flows/client.ts → scripts/docs/generate-role-matrix.ts
+- `collectSources()` --indirect_call--> `block()`  [INFERRED]
+  scripts/contracts/generate-shared-rule-schemas.ts → tests/unit/scripts/contracts/personas-bundle.test.ts
+- `extensionFragments()` --indirect_call--> `owner()`  [INFERRED]
+  scripts/contracts/openapi-extensions.ts → src/modules/notes/tests/integration/sitemap.test.ts
+- `runLive()` --indirect_call--> `output()`  [INFERRED]
+  tests/integration/scenarios/run-live.test.ts → scripts/mutation/ci/cli.ts
+- `localeFile()` --indirect_call--> `field()`  [INFERRED]
+  scripts/scaffold/templates-code.ts → tests/unit/infrastructure/http/validation-messages.test.ts
+- `notes audit and analytics names` --semantically_similar_to--> `Core audit actions (no-module)`  [INFERRED] [semantically similar]
+  src/modules/notes/rules.yaml → shared/rules/audit-actions.yaml
 
 ## Import Cycles
-- 3-file cycle: `src/modules/invoicing/emails.ts -> src/modules/invoicing/providers/index.ts -> src/modules/invoicing/providers/pdf.ts -> src/modules/invoicing/emails.ts`
+- None detected.
 
 ## Hyperedges (group relationships)
-- **Local observability stack (Prometheus, Alertmanager, Loki, Tempo, Grafana, OTel Collector)** — docker_observability_prometheus_config, docker_observability_alertmanager_config_template, docker_observability_loki_config, docker_observability_tempo_config, docker_observability_grafana_datasources, docker_observability_otel_collector_config [EXTRACTED 0.90]
-- **Alerting pipeline heartbeat chain (Watchdog rule, Alertmanager route, Gatus watcher)** — docker_observability_prometheus_infra_rules, docker_observability_alertmanager_config_template, docker_observability_gatus_dev_config, concept_watchdog_heartbeat [EXTRACTED 0.90]
-- **Mutation sweep pipeline (sweep, waves, runner, failure notice)** — github_workflows_mutation, github_workflows_mutation_wave, github_actions_mutation_runner_action, github_actions_notify_failure_action, github_actions_setup_action [EXTRACTED 0.90]
-- **App-code workloads sharing the app image, env ConfigMaps, secrets and data claim** — k8s_base_app, k8s_base_worker, k8s_base_worker_heavy, k8s_base_cron [EXTRACTED 0.90]
-- **Public traffic path: Gateway, HTTPRoute, allow-gateway policy and app Service** — k8s_components_gateway_gateway, k8s_components_gateway_httproute, k8s_components_gateway_networkpolicy, k8s_base_app_service [EXTRACTED 0.90]
-- **Local kind rig: cluster config, Envoy proxy, GatewayClass and overlay kustomization** — k8s_overlays_kind_kind_cluster, k8s_overlays_kind_envoyproxy, k8s_overlays_kind_gatewayclass, k8s_overlays_kind_kustomization [EXTRACTED 0.90]
-- **Seed Image Collection originals (full-size JPEGs)** — public_images_seed_92a55bd96548217591f9baa424ebe6c1, public_images_seed_af58a31d33f3b196152a4601aed0c7a9, public_images_seed_ba302b38676e1a9220d28dddf28f9307, public_images_seed_d9cfb7e63ad9a86b902e089297cd708e, public_images_seed_da2ade16a11e0c476cb77728734b4268, public_images_seed_de9f099acefdd75b7644446e77a17ffa, public_images_seed_e161925bb7af5c31a67effca2a995120, public_images_seed_e2e9ceb4241b096a71ff03d1bffccee2, public_images_seed_e47678e03f28eb270f51a7ffe1c2216c, public_images_seed_e82b74f0d2af519c2291c2dd1b36d346, public_images_seed_ead9f17de7d26a8f0a9795b5f3b5798d, public_images_seed_f033021f5b36473d74906924a3c10142, public_images_seed_f3c26b2c655d4f68f111c01c77eb2bf4 [INFERRED 0.80]
-- **Seed thumbnails v1 (WebP derivatives)** — public_images_seed_thumbs_v1_1833f15f389407be22769c40bb29b1f1, public_images_seed_thumbs_v1_1e1da0652059d040eef01a48accec909, public_images_seed_thumbs_v1_39a98d30a91cc6a66630f748527054f0, public_images_seed_thumbs_v1_4b7d48d8ab2460c8f21c526719091d25, public_images_seed_thumbs_v1_54501ee78e42f46d82d91190bbc55b8f, public_images_seed_thumbs_v1_58101e2f327251241a1347382c6297a8, public_images_seed_thumbs_v1_5c8745f639573d005d8ec99a9dce2ed9 [INFERRED 0.80]
-- **Seed Thumbnails v1 Photo Collection (batch)** — public_images_seed_thumbs_v1_615a8e8a5d0c79032b52c489e75d9b28, public_images_seed_thumbs_v1_61bfe86d52f393a62311861cb3f7fdac, public_images_seed_thumbs_v1_6a2db7579b81cf24f713417e2ea4cfb9, public_images_seed_thumbs_v1_6c9b6ccd97b5b92228d01e4ecdbe846b, public_images_seed_thumbs_v1_735b65b24b4f08cc0c9f90a551893563, public_images_seed_thumbs_v1_7787616de783920702b4bd147f97f8cd, public_images_seed_thumbs_v1_89aaea51a44bd021fe165b6525999b33, public_images_seed_thumbs_v1_8bb989c07216b4977af0c038748cdfea, public_images_seed_thumbs_v1_969998535dff4ef14396505ee63e7ba2, public_images_seed_thumbs_v1_aed0177df87baea2f2a1b6250313448a [INFERRED 0.80]
-- **Authorization model definition and verification** — shared_contracts_authorization_keys_root, shared_authorization_keys_generated, shared_rules_authorization_roles, shared_cases_authorization_cases [EXTRACTED 0.90]
-- **Spectral contract lint rulesets** — shared_contracts_spectral, shared_contracts_spectral_modules, shared_contracts_spectral_asyncapi_modules, shared_contracts_spectral_asyncapi_names [EXTRACTED 0.85]
-- **Cross-backend shared conformance cases** — shared_cases_crypto_cases, shared_cases_money_cases, shared_cases_ssrf_cases, shared_cases_rate_limit_keys_cases, shared_cases_log_redaction_cases [EXTRACTED 0.85]
-- **Per-module contract bundle (module.yaml, authorization.yaml, openapi.yaml)** — src_modules_api_keys_module, src_modules_api_keys_authorization, src_modules_api_keys_openapi [INFERRED 0.80]
-- **Account credential-defence rules (cookies, rate limits, 2FA)** — shared_rules_cookies, src_modules_account_module, src_modules_account_rules [INFERRED 0.70]
-- **Example module template files** — src_modules_example_module, src_modules_example_authorization, src_modules_example_asyncapi_domain_events, src_modules_example_asyncapi_webhooks [EXTRACTED 0.85]
-- **Domain event contracts delivered via transactional outbox** — src_modules_inventory_asyncapi_domain_events, src_modules_orders_asyncapi_domain_events, src_modules_payments_asyncapi_domain_events, src_shared_transactional_outbox [EXTRACTED 0.90]
-- **Module authorization rule files (rules and sets)** — src_modules_inventory_authorization, src_modules_locales_authorization, src_modules_observability_authorization, src_modules_orders_authorization [INFERRED 0.75]
-- **SSE stream AsyncAPI contracts** — src_modules_notifications_asyncapi, src_modules_observability_asyncapi, src_modules_notifications_stream [INFERRED 0.70]
-- **Modules emitting domain events through the transactional outbox** — src_modules_products_asyncapi_domain_events, src_modules_returns_asyncapi_domain_events, src_modules_stock_alerts_asyncapi_domain_events, src_modules_tasks_asyncapi_domain_events [EXTRACTED 0.90]
-- **Critical step-up tier for money-moving actions** — src_modules_payments_authorization, src_modules_returns_authorization, payments_step_up_critical [EXTRACTED 0.85]
-- **Shop group modules feeding staff work (shop-tasks, stats, sitemap)** — src_modules_shop_tasks_module, src_modules_stats_module, src_modules_sitemap_module [INFERRED 0.60]
-- **User erasure event and webhook flow** — src_modules_users_asyncapi_domain_events_user_erased, src_modules_users_asyncapi_webhooks_user_erased, src_modules_users_authorization_delete_user [INFERRED 0.75]
-- **Webhook delivery, retry and auto-disable flow** — src_modules_webhooks_asyncapi_internal_worker_webhook_deliver, src_modules_webhooks_module_sweep_webhook_retries, src_modules_webhooks_rules_retry_delays, src_modules_webhooks_rules_auto_disable, src_modules_webhooks_asyncapi_domain_events_subscription_auto_disabled [INFERRED 0.80]
-- **User purchase hold review flow** — src_modules_users_asyncapi_domain_events_user_review_flagged, src_modules_users_asyncapi_domain_events_user_review_cleared, src_modules_users_openapi_purchase_hold, src_modules_users_authorization_ban_user, src_modules_users_module_reap_purchase_holds [INFERRED 0.75]
+- **Alerting heartbeat chain (Prometheus, Alertmanager, Gatus)** — docker_observability_prometheus_config, docker_observability_alertmanager_config_template, docker_observability_gatus_dev_config, docker_observability_loki_app_rules, docker_observability_loki_config [INFERRED 0.85]
+- **Scheduled workflows that report red streaks through notify-failure** — github_workflows_audit, github_workflows_codeql, github_workflows_dependency_drill, github_workflows_fuzz, github_workflows_k8s_rig, github_workflows_mutation, github_workflows_order_random, github_workflows_pending_updates, github_workflows_image_scan, github_actions_notify_failure_action [EXTRACTED 0.95]
+- **Three-file compose stack (base, dev override, production)** — compose, compose_override, compose_production, compose_backup_server [EXTRACTED 0.90]
+- **Alerting pipeline self-monitoring rules** — docker_observability_prometheus_infra_rules_watchdog, docker_observability_prometheus_infra_rules_alertmanagernotificationsfailing, docker_observability_prometheus_infra_rules_prometheusruleevaluationfailures [EXTRACTED 0.90]
+- **Backup, restore and off-site backup documentation set** — docs_operate_backups, docs_operate_backups_restoring, docs_operate_backups_restore_drill, docs_operate_backup_server [EXTRACTED 0.85]
+- **First deploy guide pages** — docs_operate_first_deploy, docs_operate_first_deploy_after_launch, docs_operate_first_deploy_proxy_and_storage, docs_operate_first_deploy_monitoring, docs_operate_first_deploy_staging [EXTRACTED 0.85]
+- **Observability signals: traces, logs, metrics and alerts** — docs_operate_opentelemetry, docs_operate_winston, docs_operate_prometheus, docs_operate_loki, docs_operate_gatus [INFERRED 0.85]
+- **Backup toolchain: restic client, rclone server and mirror, backups page** — docs_operate_restic, docs_operate_rclone, docs_operate_backup_server, docs_operate_backups, docs_operate_garage [INFERRED 0.85]
+- **Contract bundle and regenerate flow** — docs_reference_contracts_bundling, docs_reference_package_scripts_regenerate, docs_reference_permission_vocabulary_generated_keys, docs_reference_errors_x_error_codes [INFERRED 0.80]
+- **Reference folder map pages** — docs_reference_root, docs_reference_src_app, docs_reference_src_infrastructure, docs_reference_src_modules, docs_reference_scripts, docs_reference_tests [EXTRACTED 0.90]
+- **Analytics consent and emission flow** — docs_understand_analytics, docs_understand_analytics_consent_gate, docs_understand_analytics_caller_context, docs_understand_data_protection [INFERRED 0.75]
+- **Authorization model docs and concepts** — docs_understand_authorization, docs_understand_authorization_model, docs_understand_authorization_model_rbac_conditions, docs_understand_authorization_accessible_filter [EXTRACTED 0.85]
+- **Module-declares, collector-gathers mechanisms** — docs_understand_mechanisms, docs_understand_extension_points, docs_understand_modules_template, docs_understand_shared_rules [INFERRED 0.80]
+- **Domain layer documentation cluster** — docs_understand_domain_layer, docs_understand_domain_layer_folder, docs_understand_strategic_ddd, docs_understand_tactical_ddd [INFERRED 0.80]
+- **Modules hub and its split detail pages** — docs_understand_modules, docs_understand_modules_tiers, docs_understand_modules_template, docs_understand_modules_graph [EXTRACTED 0.90]
+- **Transactional outbox write, nudge and relay flow** — docs_understand_outbox_enqueueoutboxevent, docs_understand_outbox_nudgeoutbox, docs_understand_outbox_relayoutbox, docs_understand_outbox_sweep_outbox, docs_understand_outbox_dead_events [EXTRACTED 0.90]
+- **RabbitMQ job dispatch, fallback and worker flow** — docs_understand_rabbitmq_enqueueemail, docs_understand_rabbitmq_dispatchjob, docs_understand_rabbitmq_usage_publishtoqueue, docs_understand_rabbitmq_job_store, docs_understand_rabbitmq_worker_process, docs_understand_rabbitmq_usage_consumefromqueue [EXTRACTED 0.85]
+- **Redis cache key, serve, refresh and invalidate lifecycle** — docs_understand_redis_cache_setcache, docs_understand_redis_cache_scopekey, docs_understand_redis_cache_claimcacherefresh, docs_understand_redis_cache_invalidatecache [EXTRACTED 0.85]
+- **Write Methods documentation family** — docs_understand_write_methods, docs_understand_write_methods_post, docs_understand_write_methods_conditional, docs_understand_write_methods_errors [EXTRACTED 0.95]
+- **Defences pages indexed by the A to Z attack table** — docs_understand_defences_a_to_z, docs_understand_defences_api_surface, docs_understand_defences_authorization, docs_understand_defences_automation_and_abuse, docs_understand_defences_business_logic, docs_understand_defences_client_side, docs_understand_defences_data_layer [EXTRACTED 0.90]
+- **Tactical DDD patterns adopted selectively** — docs_understand_tactical_ddd_note_lifecycle, docs_understand_tactical_ddd_money, docs_understand_tactical_ddd_capabilities [EXTRACTED 0.85]
+- **App-code workloads sharing the app image, env ConfigMaps, secrets and data claim** — k8s_base_app, k8s_base_worker, k8s_base_worker_heavy, k8s_base_cron, k8s_base_setup [EXTRACTED 0.90]
+- **Public traffic path: Gateway, HTTPRoute, allow-gateway policy and app/media Services** — k8s_components_gateway_gateway, k8s_components_gateway_httproute, k8s_components_gateway_networkpolicy, k8s_base_app, k8s_base_media [EXTRACTED 0.85]
+- **Local kind rig: GatewayClass, EnvoyProxy and gateway component** — k8s_overlays_kind_gatewayclass, k8s_overlays_kind_envoyproxy, k8s_components_gateway_gateway, k8s_components_gateway_kustomization [INFERRED 0.75]
+- **Favicon and app icon set of the teal 'g' logo** — public_favicon_android_chrome_192x192, public_favicon_android_chrome_512x512, public_favicon_apple_touch_icon, public_favicon_favicon_16x16, public_favicon_favicon_32x32, public_favicon_mstile_150x150, public_favicon_safari_pinned_tab [EXTRACTED 0.90]
+- **Local kind rig: cluster config, Envoy proxy, GatewayClass and overlay kustomization** — k8s_overlays_kind_kind_cluster, k8s_overlays_kind_kustomization, k8s_overlays_kind_envoyproxy, k8s_overlays_kind_gatewayclass, k8s_rig_sh [EXTRACTED 0.90]
+- **Audit skills governed by the shared RULES.md** — scripts_audit_api_http_skill, scripts_audit_api_style_skill, scripts_audit_cast_honesty_skill, scripts_audit_code_shape_skill, scripts_audit_comments_skill, scripts_audit_compliance_backend_skill, scripts_audit_compliance_frontend_skill, scripts_audit_ddd_drift_skill, scripts_audit_event_delivery_skill, scripts_audit_owasp_asvs_skill, scripts_audit_rules [EXTRACTED 0.95]
+- **Audit skills governed by RULES.md** — scripts_audit_rate_limit_keys_skill, scripts_audit_reachability_skill, scripts_audit_silent_failures_skill, scripts_audit_spec_drift_skill, scripts_audit_spec_gaps_skill, scripts_audit_suite_bloat_skill, scripts_audit_test_honesty_skill, scripts_audit_rules [EXTRACTED 0.95]
+- **Cross-backend shared conformance cases** — shared_cases_authorization_cases, shared_cases_crypto_cases, shared_cases_env_booleans_cases, shared_cases_log_redaction_cases, shared_cases_money_cases, shared_cases_normalize_email_cases, shared_cases_outbox_backoff_cases, shared_cases_permission_model_version_cases, shared_cases_rate_limit_keys_cases, shared_cases_request_headers_cases, shared_cases_security_headers_cases, shared_cases_ssrf_cases [EXTRACTED 0.90]
+- **Authorization keys bundle assembled from root and fragments** — shared_contracts_authorization_keys_root, shared_contracts_authorization_keys_kernel, shared_authorization_keys_generated [EXTRACTED 0.85]
+- **Root + module fragments merged into generated shared rules** — shared_rules_authorization_roles_root, src_modules_notes_authorization_roles, shared_rules_authorization_roles_generated, shared_rules_frontend_links_root, shared_rules_frontend_links_generated, shared_rules_cookies_root, shared_rules_cookies_generated [EXTRACTED 0.90]
+- **Notes module contract and rules bundle** — src_modules_notes_module, src_modules_notes_openapi, src_modules_notes_authorization, src_modules_notes_asyncapi_domain_events, src_modules_notes_asyncapi_webhooks, src_modules_notes_rules [INFERRED 0.85]
+- **Spectral house lint rules for OpenAPI contracts** — shared_contracts_spectral_operation_security_declared, shared_contracts_spectral_error_responses_are_problem_json, shared_contracts_spectral_string_declares_max_length, shared_contracts_spectral_no_nullable_keyword, shared_contracts_spectral_names_in_us_english [EXTRACTED 0.90]
 
-## Communities (509 total, 145 thin omitted)
+## Communities (457 total, 144 thin omitted)
 
-### Community 0 - "Domain Events & Account Tests"
+### Community 0 - "Repo Scripts and Audits"
 Cohesion: 0.02
-Nodes (162): JobModel, DomainEventHandler, handlers, resetDomainEvents(), isAudienceName(), plantSession(), accountWith(), changedAccount() (+154 more)
+Nodes (89): scripts, audit:check-clean, audit:duplicates, audit:shallow, audit:test-candidates, audit:tier-parity, audit:unused, backup:drill (+81 more)
 
-### Community 1 - "Shop Test Fixtures"
-Cohesion: 0.02
-Nodes (224): DEFAULT_SORT, EXPECTED_EMPTY_SECTIONS, EXPORTED_SESSION_KEYS, buyerReadyToCheckOut(), onHoldAtTheCap(), cartWithLine(), FulfillmentOrderModel, adminWithOrder() (+216 more)
-
-### Community 2 - "Fake Payment Provider"
-Cohesion: 0.03
-Nodes (184): addFakeExternalRefund(), ageFakeRefundKeys(), canceledIntents, disputes, fakeDisputeOf(), fakePaymentProvider, FakeRefund, fakeRefundsMade() (+176 more)
-
-### Community 3 - "Controller Response Helpers"
-Cohesion: 0.04
-Nodes (155): RFC-7231, catchAs(), parseBody(), refused(), CarriedId, idPathsBySchema, notFoundCopy(), requireId() (+147 more)
-
-### Community 4 - "Route Flags & Preconditions"
-Cohesion: 0.02
-Nodes (156): namedHandler(), operationName(), ServiceResult, searchCache(), uploadLimiter, routeFlag(), upload, answerAsResource() (+148 more)
-
-### Community 5 - "Access Control & Protection"
-Cohesion: 0.02
-Nodes (191): EXTERNAL_KEY_QUERY, decryptPii(), PersonalDataSubject, isOwnThing(), mayChangeAccount(), accessService, hold(), memberships (+183 more)
-
-### Community 6 - "Audit & Validation Helpers"
-Cohesion: 0.03
-Nodes (158): rehostRemoteImage(), fieldError(), generateRateLimited(), validationErrors(), getCurrentLocale(), recordAudit(), assertPasswordNotBreached(), systemCallerContext() (+150 more)
-
-### Community 7 - "Idempotency & Do-Not-Retry"
-Cohesion: 0.02
-Nodes (156): RFC-9470, RFC-9651, noStore(), answerOutcomeUnknown(), armOutcomeCapture(), callerKeyOf(), Claim, claimIdempotencyKey() (+148 more)
-
-### Community 8 - "Logging & Analytics Events"
-Cohesion: 0.03
-Nodes (167): padDecimal(), Logger, enqueueOutboxEvent(), ownOrderFlag(), paymentSettled(), buyerIdOf(), AnalyticsEventMap, @infrastructure/observability/analytics (+159 more)
-
-### Community 9 - "Module Registry & Events"
-Cohesion: 0.03
-Nodes (106): products module, assertScenarioGuarantees(), findUnmetGuarantees(), ShopModulesAreMounted, onDomainEvent(), AppModule, BrowserEventReport, ImageTarget (+98 more)
-
-### Community 10 - "Returns Transactions & Audit"
-Cohesion: 0.04
-Nodes (141): withTransaction(), nudgeOutbox(), topUp(), isBeforeDispatch(), isExcludedFromWithdrawal(), OrderDocument, inTransaction(), OpenedReturnRefund (+133 more)
-
-### Community 11 - "Request Contract Tests"
-Cohesion: 0.02
-Nodes (146): search(), ACCEPTS_ANY_TYPE, adminQuery(), adminQueryWith(), expectBodyAccepted(), FALLBACK_TRANSLATIONS, FIELD_OVERRIDES, FieldOverride (+138 more)
-
-### Community 12 - "Job & Mail Preparation"
-Cohesion: 0.02
-Nodes (109): prepareJob(), runJobWork(), execute(), bootRendering(), enqueueEmail(), ResolvedAttachment, collectedTemplates, registeredTemplateNames() (+101 more)
-
-### Community 13 - "Errors & Localization Helpers"
-Cohesion: 0.03
-Nodes (158): generateReject(), resolveErrorTitle(), t, LocaleOverlay, auditForbidden(), isObjectIdString(), PaginatedResult, roleManagementRequired() (+150 more)
-
-### Community 14 - "Config Assertions"
-Cohesion: 0.03
-Nodes (111): RFC-3986, RFC-7518, assertProcessConfig(), infrastructureRateLimits, isIso4217Code(), E2E_LOCAL_SMTP_HOSTS, SMTP_COMPANIONS, assertConfig() (+103 more)
-
-### Community 15 - "Browser Events & Cookie Auth"
-Cohesion: 0.03
-Nodes (132): browserEventFragments(), eventNameOf(), FRAGMENT_ORDER, localiseReferences(), Schema, withBrowserEvents(), SAFE_METHODS, takesBearer() (+124 more)
-
-### Community 16 - "Worker Queue Dispatch"
-Cohesion: 0.03
-Nodes (119): allConsumers(), registerWorkers(), queueConfig, DispatchOutcome, DrainConsumer, loop(), park(), renewWhile() (+111 more)
-
-### Community 17 - "Module Scaffolding Scripts"
-Cohesion: 0.04
-Nodes (67): TAG_FAMILY_OF_GROUP, writeGenerated(), renderGenerated(), ModuleDescriptor, applyScaffold(), refusalsFor(), takenSchemaNames(), writePlanned() (+59 more)
-
-### Community 18 - "Inventory Holds & Ledger"
-Cohesion: 0.04
-Nodes (99): AppendOnlyLedger, PaginationInput, AuditActionMap, @infrastructure/observability/audit, lowStockThreshold(), HoldLine, HoldTake, keyOf() (+91 more)
-
-### Community 19 - "Database Error Responses"
-Cohesion: 0.05
-Nodes (94): addressesOf(), hasAddressRecord(), hasMxRecord(), isNoDataError(), logDatabaseFailure(), rejectDatabaseEnvelope(), serviceUnavailableError(), RFC-9110 (+86 more)
-
-### Community 20 - "Router Route Tests"
-Cohesion: 0.04
-Nodes (87): router, router, AUTHENTICATED, RATE_LIMITED, SESSION_KEYED, TOKEN_BEARING, router, router (+79 more)
-
-### Community 21 - "Order Outbox & Analytics"
-Cohesion: 0.04
-Nodes (99): PaginatedMeta, announceInTransaction(), announceWithin(), enqueueAll(), OutboxAnnouncement, AnalyticsEventMap, @infrastructure/observability/analytics, ordersAnalyticsEvents (+91 more)
-
-### Community 22 - "Login & Session Tests"
-Cohesion: 0.03
-Nodes (88): statusOfSession(), attemptCookies(), connect(), fakeLogin(), signIn(), startAttempt(), login(), requestChange() (+80 more)
-
-### Community 23 - "Audit Changes & Image Writeback"
-Cohesion: 0.04
-Nodes (84): applyImageWriteback(), enqueueIfImagePending(), AuditChanges, AuditedFields, differs(), FieldChange, clearedOrValue(), SetAndUnset (+76 more)
-
-### Community 24 - "Ops Job Scripts"
-Cohesion: 0.06
-Nodes (48): main(), drainAuditSink(), main(), replay(), requiredSince(), allJobs(), job, requestedJob() (+40 more)
-
-### Community 25 - "AsyncAPI Bundling"
-Cohesion: 0.05
-Nodes (58): personasSchema, ASYNC_ROOT_DOCUMENT, ASYNC_SECTION_ORDER, asyncapiBundle, asyncapiPublicBundle, AsyncScope, asyncSectionDocument(), AsyncSectionName (+50 more)
-
-### Community 26 - "Test Stubs & Request Mocks"
-Cohesion: 0.04
-Nodes (66): UpdateControllerSpec, requestWithCookie(), makeResponse(), refreshFailing(), queryThatSettles(), makeRequest(), orderFixture(), mailData() (+58 more)
-
-### Community 27 - "Erasure Ledger & Export Models"
-Cohesion: 0.04
-Nodes (78): ConditionalStatusOptions, updateStatusIfIn(), toObjectId(), withScope(), AccountExportDocument, AccountExportModel, accountExportSchema, ERASURE_LEDGER_KINDS (+70 more)
-
-### Community 28 - "NPM Scripts"
-Cohesion: 0.02
-Nodes (95): scripts, access:bootstrap, audit:check-clean, audit:duplicates, audit:shallow, audit:test-candidates, audit:unused, backup:drill (+87 more)
-
-### Community 29 - "Graceful Shutdown"
+### Community 1 - "Controller Helpers and Preconditions"
 Cohesion: 0.07
-Nodes (41): stopCache(), stopJobDrain(), stopLimitsRedis(), settleRenders(), stopPubSub(), cancelConsumers(), stopConsuming(), stopQueue() (+33 more)
+Nodes (68): catchAs(), namedHandler(), operationName(), refused(), ServiceResult, requireId(), uploadLimiter, upload (+60 more)
 
-### Community 30 - "Shard Planning CLI"
-Cohesion: 0.06
-Nodes (70): commands, merge(), option(), output(), planWave(), readFinished(), readJson(), readOutcomes() (+62 more)
-
-### Community 31 - "Reauth & Session Cookies"
+### Community 2 - "Test DB and Idempotency Models"
 Cohesion: 0.05
-Nodes (56): auditLogger, reauthConfig, reauthWindowSeconds(), provedRecentlyEnough(), cookieMaxAge(), expectSessionCookies(), loginRemembered(), loginRemembering() (+48 more)
+Nodes (52): AppOptions, IDEMPOTENCY_RECORD_STATES, IdempotencyRecordDocument, IdempotencyRecordModel, idempotencyRecordSchema, IdempotencyRecordState, markServerListening(), REQUIRED (+44 more)
 
-### Community 32 - "Two-Factor Auth"
+### Community 3 - "Outbox Metrics and Events"
+Cohesion: 0.05
+Nodes (62): outboxEventsDeadTotal, outboxEventsPublishedTotal, outboxEventsRetriedTotal, _outboxPendingGauge, setOutboxPendingReader(), withTransaction(), outboxConfig, DomainEventHandler (+54 more)
+
+### Community 4 - "Response Generation and Audit"
+Cohesion: 0.08
+Nodes (60): applyImageWriteback(), generateReject(), generateSuccess(), ResponseNeutral, ResponseReject, ResponseSuccess, buildAnalyticsBase(), recordAudit() (+52 more)
+
+### Community 5 - "Contract and Analytics Tests"
 Cohesion: 0.04
-Nodes (70): RFC-4226, buildLoginChallenge(), TokenReuseError, armEmail(), armTotp(), backupCodesOf, carryOn(), mockOutbox (+62 more)
+Nodes (42): contracts, Fragment, OperationNode, SchemaNode, RootContract, CO_OWNED_NAMESPACES, flatten(), moduleKeys() (+34 more)
 
-### Community 33 - "Money Arithmetic"
+### Community 6 - "Shared Rule Schema Generation"
+Cohesion: 0.05
+Nodes (52): camelCaseOf(), collectBlockSources(), collectSources(), GeneratedSource, loadModuleSource(), MODULE_BLOCKS, ModuleBlock, SCHEMA_EXPORTS (+44 more)
+
+### Community 7 - "Idempotency Key Handling"
+Cohesion: 0.06
+Nodes (62): RFC-7231, RFC-9651, answerOutcomeUnknown(), armOutcomeCapture(), callerKeyOf(), Claim, claimIdempotencyKey(), DoNotRetryFacts (+54 more)
+
+### Community 8 - "CLI and Error Code Generation"
+Cohesion: 0.05
+Nodes (46): flagValue(), hasFlag(), requiredPath(), scriptArguments(), codes, document, ErrorCodeEntry, INPUT (+38 more)
+
+### Community 9 - "Repository Persistence Layer"
+Cohesion: 0.06
+Nodes (52): persistenceConfig, AppendOnlyLedger, buildWhere(), createRepository(), FindAllOptions, isObjectIdString(), isPresent(), Lean (+44 more)
+
+### Community 10 - "Router and Auth Guard Tests"
+Cohesion: 0.06
+Nodes (50): router, handlersMountedUnauthenticated(), handlersReadingAuthContext(), permissionsBehindCredentialGuard(), Access, accessByOperation, APP_LEVEL_OPERATIONS, GUARDS_OF_SCHEME (+42 more)
+
+### Community 11 - "Endpoint Fuzz Testing"
+Cohesion: 0.06
+Nodes (54): BodyVariant, Draw, FUZZABLE, fuzzAs(), MERGE_PATCH_FUZZABLE, neverCrashesOffContract(), NO_BODY, OPERATIONS (+46 more)
+
+### Community 12 - "Negative Fuzz Testing"
+Cohesion: 0.06
+Nodes (48): positiveInteger(), specWorld, sendWrite(), ATTACKABLE, EDGE_VALUES, isClosed(), NEVER_LEGAL, SEED (+40 more)
+
+### Community 13 - "Rate Limiting"
+Cohesion: 0.06
+Nodes (50): ACCOUNT_KEYING, accountIdOf(), addressBlockOf(), announceBudget(), API_KEY_RATE_LIMIT_BUDGET, BudgetCharge, BudgetFacts, budgetLimit() (+42 more)
+
+### Community 14 - "Response Caching"
 Cohesion: 0.07
-Nodes (67): addMoney(), apportion(), asMoney(), averageMoney(), fitsCurrency(), ISO_4217_EXPONENTS, minMoney(), minorUnitExponent() (+59 more)
-
-### Community 34 - "Account View Contract Tests"
-Cohesion: 0.04
-Nodes (52): RFC-9110, RFC-9110, query(), createEntry(), seedTwoKeys(), RFC-9110, createLanguage(), PORTUGUESE (+44 more)
-
-### Community 35 - "Cart Availability Config"
-Cohesion: 0.05
-Nodes (62): Lean, cartConfig, cartMaxLines(), maxOpenUnpaidOrdersPerAccount(), AvailabilityFacts, AvailabilityProduct, isBuyable(), lineAvailability() (+54 more)
-
-### Community 36 - "Locale Audit & Cache"
-Cohesion: 0.07
-Nodes (72): invalidateCacheTagsLogged(), generateSuccess(), rearmPrecondition(), TranslatableTarget, AuditActionMap, @infrastructure/observability/audit, localeAuditActions, normalizeTag() (+64 more)
-
-### Community 37 - "Antibot Refusal Logging"
-Cohesion: 0.06
-Nodes (59): RFC-6749, body(), cookieOf(), rejectDatabaseError(), RequiredId, AntibotRung, logAntibotRefusal(), refuseAntibot() (+51 more)
-
-### Community 38 - "Invoicing & Credit Notes"
-Cohesion: 0.06
-Nodes (56): formatYearlySequence(), incrementYearlyCounter(), YearlyCounterDocument, RefundedGoods, CreditNoteDocument, creditNoteSchema, FrozenTaxDocument, frozenTaxDocumentFields (+48 more)
-
-### Community 39 - "Refund & Dispute Status"
-Cohesion: 0.06
-Nodes (66): DisplayStatusInput, FILTERS, HAS_OPEN_REFUND, NO_OPEN_REFUND, SETTLED_REFUND, disputeBehindRefund(), PaymentAtDisputeEnd, RefundOwedAfterDispute (+58 more)
-
-### Community 40 - "JWT & Session Config"
-Cohesion: 0.06
-Nodes (65): RFC-7519, RFC-9700, predatesSessionEpoch(), enabledProviders(), oauthProviders(), sessionConfig(), recordActivity(), getAccessExpiryTime() (+57 more)
-
-### Community 41 - "Docs Generation Scripts"
-Cohesion: 0.05
-Nodes (67): DependencyGroup, DEV_GROUPS, matchesGroup(), RUNTIME_GROUPS, actionTable(), AuditActionRow, checkOnly, collectDeclaredActions() (+59 more)
-
-### Community 42 - "Task Notifications & Erasure"
-Cohesion: 0.06
-Nodes (48): checkEmailPolicy(), kinds(), onlyTask(), tasksConfig, taskFactOf(), tasksJobs, applyTaskTransform, TaskDocument (+40 more)
-
-### Community 43 - "Test Levers & Health"
-Cohesion: 0.05
-Nodes (48): DISPUTE_BODY, installDisputeLever(), installLever(), paymentOf(), providerRefOf(), REFUND_FAILURE_BODY, cacheState(), DependencyStatus (+40 more)
-
-### Community 44 - "Delivery Shipments Audit"
-Cohesion: 0.09
-Nodes (64): AuditActionMap, deliveryAuditActions, @infrastructure/observability/audit, FulfillmentReport, isFulfillable(), isHoldable(), isReleasable(), isShippable() (+56 more)
-
-### Community 45 - "Account Reaper Jobs"
-Cohesion: 0.05
-Nodes (53): getDefaultLocale(), heldRules(), accountJobs, reapInactive(), reapLapsedPreviousEmails(), daysAgo(), DeletionCounts, deletionStages() (+45 more)
-
-### Community 46 - "Cache Operations"
-Cohesion: 0.07
-Nodes (58): cacheConnection, claimCacheRefresh(), clearCache(), ClearCacheResult, deleteCacheValues(), drainMatchingKeys(), getCacheValue(), getCacheValues() (+50 more)
-
-### Community 47 - "Request Context & Tracing"
-Cohesion: 0.06
-Nodes (51): RFC-4122, requestIdMiddleware(), maskMessage(), loggingConfig, tracingConfig, ADDRESS_ATTRIBUTES, buildProcessors(), linkInboundTrace() (+43 more)
-
-### Community 48 - "Locale Override Tests"
-Cohesion: 0.05
-Nodes (38): refreshLocaleOverrides(), registerLocaleOverrideProvider(), resetLocaleOverrides(), A_NOTE, createViaApi(), NO_ACTIONS, createExample(), adminWithLanguages() (+30 more)
-
-### Community 49 - "Locale Negotiation"
-Cohesion: 0.07
-Nodes (55): RFC-5646, supportedLocale(), attachLocale(), isLanguageNeutral(), labelNeutralRefusal(), labelWithLocale(), LANGUAGE_NEUTRAL_PATTERNS, LANGUAGE_NEUTRAL_READS (+47 more)
-
-### Community 50 - "OAuth Fakes & Registry"
-Cohesion: 0.05
-Nodes (44): DEV_DEFAULTS, FAKE_IDENTITY, fakeOAuthProvider, SessionModel, OAuthProviderFactory, registerOAuthProvider(), registry, readVerifyToken() (+36 more)
-
-### Community 51 - "Repo Snapshot Check"
-Cohesion: 0.06
-Nodes (51): diffSnapshots(), git(), isInsideRunFolder(), main(), parseArguments(), repoRoot(), RepoSnapshot, snapshotFile() (+43 more)
-
-### Community 52 - "Error Code Generation"
-Cohesion: 0.05
-Nodes (57): flagValue(), hasFlag(), requiredPath(), scriptArguments(), codes, document, ErrorCodeEntry, INPUT (+49 more)
-
-### Community 53 - "Scenario Seeding"
-Cohesion: 0.06
-Nodes (53): bootAppInProcess(), describeTo, reset, scenarioArgument, seed(), withLoopbackServer(), buildScenario(), DEFAULT_SCENARIO (+45 more)
-
-### Community 54 - "Order Fulfillment Grouping"
-Cohesion: 0.06
-Nodes (82): heldBy(), heldBy(), quantities(), ActionCandidate, checkShipLines(), FulfillmentLine, FulfillmentOrderDraft, GroupableLine (+74 more)
-
-### Community 55 - "Returns Retention Jobs"
-Cohesion: 0.05
-Nodes (44): setFirstLineShipped(), statusOf(), readOrder(), orderStatusOf(), orderStatusOf(), returnsConfig, returnTextRetentionDays(), returnsJobs (+36 more)
-
-### Community 56 - "NPM Dependencies"
-Cohesion: 0.03
-Nodes (66): amqplib, bowser, @casl/ability, @casl/mongoose, cookie-parser, dotenv, ejs, express-rate-limit (+58 more)
-
-### Community 57 - "Prometheus Metric Config"
-Cohesion: 0.05
-Nodes (42): base(), counterConfig(), gaugeConfig(), histogramConfig(), MetricData, cacheInvalidationFailuresTotal, cacheRequestsTotal, outboxEventsDeadTotal (+34 more)
-
-### Community 58 - "Alert Rule Scripts"
-Cohesion: 0.06
-Nodes (42): readAuthorizationFragment(), alertOf(), isGroup(), metricsIn(), readRemovedMetrics(), RULE_TESTS, RULES, sourceFiles() (+34 more)
-
-### Community 59 - "Analytics Provider Registry"
-Cohesion: 0.05
-Nodes (73): redactCredentials(), AnalyticsEventMap, AnalyticsEventName, AnalyticsProviderName, buildAnalyticsBase(), emitAnalyticsEvent(), registry, noneAnalyticsProvider (+65 more)
-
-### Community 60 - "Rate Limit Budgets"
-Cohesion: 0.05
-Nodes (55): accountIdOf(), announceBudget(), API_KEY_RATE_LIMIT_BUDGET, BudgetCharge, BudgetFacts, budgetLimit(), budgetWindowMs(), buildRateLimiter() (+47 more)
-
-### Community 61 - "Rate Limit & Reencrypt Tests"
-Cohesion: 0.04
-Nodes (40): keyVersionOf(), DomainEventMeta, markDomainEventsWired(), post(), routeBehindLimiter(), withBudget(), AddressBookModel, withCap() (+32 more)
-
-### Community 62 - "Express App Bootstrap"
-Cohesion: 0.04
-Nodes (79): express, express, AppExtension, AppInstance, AppOptions, APP_CONFIG_SLICES, appConfig, securityTxtSettings() (+71 more)
-
-### Community 63 - "Mail Transport & Jobs"
-Cohesion: 0.06
-Nodes (50): logMailTransport, outboxMailTransport, appJobs, mailConfig, mailFilesConfig, discardJobAttachments(), handleEmailJob(), discardSpooled() (+42 more)
-
-### Community 64 - "Transactional Outbox"
-Cohesion: 0.05
-Nodes (48): outboxConfig, domainEventsWired(), emitDomainEvent(), claim(), dispatch(), findHeads(), isDomainEventName(), markFailed() (+40 more)
-
-### Community 65 - "Product Seed Fixtures"
-Cohesion: 0.06
-Nodes (55): fillerProductRows, localeFields(), NAMED_PRODUCT_COPY, namedProducts, OPENING_STOCK, openingStockFor(), PRODUCT_COPY_BY_ID, ProductCopy (+47 more)
-
-### Community 66 - "Image Signature Detection"
-Cohesion: 0.06
-Nodes (53): deleteFile(), ACCEPTED_UPLOAD_MIMETYPES, CANONICAL_MIME_BY_ALIAS, extensionForImage(), hasMarker(), HEADER_LENGTH, identifyImage(), identifyImageFile() (+45 more)
-
-### Community 67 - "Email Normalization & Limits"
-Cohesion: 0.05
-Nodes (51): addressBlockOf(), identityOf(), readBodyField(), uploaderOf(), canonicalMailbox(), DOT_INSENSITIVE_DOMAINS, normalizeEmail(), pseudonymise() (+43 more)
-
-### Community 68 - "Response Caching"
-Cohesion: 0.05
 Nodes (50): RFC-5861, responseCacheConfig, applyCacheHeaders(), armCacheWrite(), CachedResponse, CacheOptions, CacheTags, environmentCache (+42 more)
 
-### Community 69 - "End-to-End Journey Tests"
-Cohesion: 0.10
-Nodes (41): dropAllSessions(), auditLogRepository, authenticateInRole(), runLadder(), ACCOUNT, adminWithKey(), inAWeek(), salesTotals() (+33 more)
-
-### Community 70 - "Stryker Mutation Runner"
-Cohesion: 0.06
-Nodes (42): resolveConcurrency(), runStryker(), StrykerOutcome, TEST_TMP_BASE, availableMemoryMb(), clampShards(), environmentFileValues, environmentKnob() (+34 more)
-
-### Community 71 - "Permission Vocabulary Rendering"
-Cohesion: 0.09
-Nodes (32): Step, assertUnique(), fieldOfEach(), mappingKeys(), PermissionVocabulary, Raw, readPermissionVocabulary(), renderList() (+24 more)
-
-### Community 72 - "Account Export Module"
-Cohesion: 0.08
-Nodes (48): reapExports(), dispatchJob(), registerAuthResolver(), PersonalDataSection, account domain events, exportRetentionMs(), accountExportFailedTotal, onRegistered() (+40 more)
-
-### Community 73 - "Module Graph Generation"
+### Community 15 - "Module Graph Docs Generation"
 Cohesion: 0.07
-Nodes (41): mermaidAliases, modulesDeclaringProbes(), applyTarget(), checkOnly, DESCRIPTORS, EventEdge, eventName(), hasModulePage() (+33 more)
+Nodes (46): mermaidAliases, applyTarget(), checkOnly, DESCRIPTORS, EventEdge, eventName(), moduleSourceFiles(), nodeId() (+38 more)
 
-### Community 74 - "Address Book Factories"
-Cohesion: 0.07
-Nodes (37): stripUndefined(), FactoryIdentity, identityOf(), OverridesFor, toDate(), toObjectId(), AddressBookFixture, AddressBookOverrides (+29 more)
+### Community 16 - "Stubs and Request Header Tests"
+Cohesion: 0.06
+Nodes (41): withErrorCodes(), routeFlag(), preconditionOf(), tagsOf(), headerCase, requestWith(), asStub(), appStub() (+33 more)
 
-### Community 75 - "Contract Bundle Builder"
-Cohesion: 0.09
-Nodes (33): arguments_, bundle(), checkOnly, fail(), named, relative(), report(), run() (+25 more)
-
-### Community 76 - "Docs Reference Checker"
+### Community 17 - "Contract Bundle Assembly"
 Cohesion: 0.08
-Nodes (45): anchorPageFor(), brokenLinkAnchors(), Claim, deadScriptFindings(), Finding, isReal(), PEER_DIRECTORY, run() (+37 more)
+Nodes (27): OUTPUT_FILE, PREFERRED_ORDER, modulesDeclaringProbes(), assembleCookies(), CookiesSources, OUTPUT_FILE, readCookiesFragment(), readFrontendLinksFragment() (+19 more)
 
-### Community 77 - "Tenant Access Models"
-Cohesion: 0.10
-Nodes (41): findRole(), accessAuditActions, AuditActionMap, @infrastructure/observability/audit, MembershipDocument, MembershipModel, membershipSchema, TenantDocument (+33 more)
-
-### Community 78 - "ETag Contract Tests"
-Cohesion: 0.06
-Nodes (47): Answered, answers(), bodySchemaName(), Door, DOOR_OPERATIONS, DOORS, EDITS, EXEMPT (+39 more)
-
-### Community 79 - "Locale Entry Reads"
-Cohesion: 0.07
-Nodes (41): digestOf(), setEtag(), hasAnonymousReadScope(), getEntityTranslations(), getLocaleApps(), getAppLocaleEntries(), getLocaleEntries(), getLocaleEntry() (+33 more)
-
-### Community 80 - "Schema Contract Tests"
-Cohesion: 0.16
-Nodes (26): sessionSchema, verificationTokenSchema, fulfillmentOrderSchema, shipmentSchema, paymentSchema, applyProductTransform, serialized(), taskSchema (+18 more)
-
-### Community 81 - "Session Repository"
+### Community 18 - "Configuration and Validation"
 Cohesion: 0.08
-Nodes (40): presentExportSession(), presentSession(), sessionFields(), sessionRepository, SessionRow, verificationTokenRepository, eraseSessionsAndTokens(), exportSessions() (+32 more)
+Nodes (42): RFC-7518, isIso4217Code(), E2E_LOCAL_SMTP_HOSTS, MEDIA_DRIVERS, SMTP_COMPANIONS, ConfigError, applyCase(), boundedNumber() (+34 more)
 
-### Community 82 - "Infra Config Tests"
-Cohesion: 0.04
-Nodes (35): image(), readByRules, registered, RuleFile, rules, RootContract, COMPOSE_FILES, ComposeFile (+27 more)
-
-### Community 83 - "Event Contract Tests"
-Cohesion: 0.05
-Nodes (28): deployed(), contracts, Fragment, OperationNode, SchemaNode, aliases, searchPairs, spec (+20 more)
-
-### Community 84 - "Spec Identity Check"
+### Community 19 - "Permissions and Audiences"
 Cohesion: 0.06
-Nodes (40): comparisons, problems, siblingRoot, frontendPathFromEnvironmentFile(), resolveFrontendPath(), compareSharedFiles(), describe(), formatSharedFileProblems() (+32 more)
+Nodes (41): assembleCaller(), AUDIENCE_NAMES, AUDIENCE_ROLES, audienceOf(), AudienceRole, audienceRoleSchema, byId, byRoleName (+33 more)
 
-### Community 85 - "Shared Rules Schemas"
+### Community 20 - "Architecture and House Rules"
 Cohesion: 0.06
-Nodes (32): cookieRowSchema, cookiesSchema, rowId, defaultsSchema, positive, frontendLinksSchema, template, imageFormatSchema (+24 more)
+Nodes (47): Alerting heartbeat chain (Watchdog, Alertmanager, Gatus), Contract-first rule (edit fragment, run regenerate), Layers point one way (kernel, infrastructure, modules), Module barrel (only door between modules), Transactional outbox for events, Shared rules in shared/rules/*.yaml, Append-only restic backup server, CLAUDE.md house rules (+39 more)
 
-### Community 86 - "Locale Models"
-Cohesion: 0.05
-Nodes (34): applyLocaleEntryTransform, applyLocaleTransform, applyTranslationTransform, localeDisplayName, LocaleEntryModel, localeEntrySchema, localeSchema, TranslationDocument (+26 more)
-
-### Community 87 - "Calendar Date Utilities"
-Cohesion: 0.11
-Nodes (39): addDays(), bucketStart(), CalendarDay, formatDay(), fromUtc(), inclusiveDays(), nextBucket(), parseDay() (+31 more)
-
-### Community 88 - "Role Matrix Generation"
-Cohesion: 0.06
-Nodes (36): callerFor(), cell(), checkOnly, codes, effectiveTable(), moduleBody(), modules, modulesByPage() (+28 more)
-
-### Community 89 - "JSON Schema Properties"
-Cohesion: 0.07
-Nodes (50): additionalProperties, properties, type, minLength, type, additionalProperties, properties, type (+42 more)
-
-### Community 90 - "Logger PII Masking"
-Cohesion: 0.06
-Nodes (38): applyPersonalFieldMode(), baseFormat, identifyingFields(), isSensitiveKey(), LogFields, maskText(), normalizeKey(), originFields (+30 more)
-
-### Community 91 - "Backorder & Order Export"
+### Community 21 - "Credential Resolution and Reauth"
 Cohesion: 0.08
-Nodes (38): OwedLine, owedLineOf(), isoOf(), ORDER_CSV_COLUMNS, OrderCsvColumn, OrderCsvSource, toOrderCsvRow(), EVERY_UNIT_HELD (+30 more)
+Nodes (49): RFC-9470, apiKeyLimiter, recordAuditLine(), cookieAuthenticatesRequests(), resolveCredential(), reauthWindowSeconds(), auditRefusal(), challengeForFreshAuth() (+41 more)
 
-### Community 92 - "Project Instructions & Compose"
-Cohesion: 0.06
-Nodes (49): CLAUDE.md project instructions, Asking vs deciding policy, Backward compatibility default (expand then contract), Commit rules: explicit pathspecs, one commit per lane, hooks, Contract change order: edit leaf, regenerate, sync frontend, Module barrel rules (guarded steps, friend files), Container rules: reuse, label crew=boilerplate, never prune, Quality gate: npm run complete (+41 more)
+### Community 22 - "Secrets and Dev Defaults"
+Cohesion: 0.08
+Nodes (36): DEV_DEFAULTS, fileValues(), genericWithPassword(), mongoWithPassword(), readSecretFile(), resolveSecretFiles(), URL_PASSWORDS, Variables (+28 more)
 
-### Community 93 - "Shallow Candidate Audit"
+### Community 23 - "Security Defences Design"
+Cohesion: 0.08
+Nodes (50): Dangerous default stops the boot, Log and span redaction policy, Pod security hardening, Application rate limiting, Response cache keying and scope bypass, One-way SSE stream design, SSRF guard (resolve, validate, pin), boilerplate/stage label two-phase apply (+42 more)
+
+### Community 24 - "Shallow Candidate Analysis"
 Cohesion: 0.08
 Nodes (45): DEFAULT_SCOPE, outIndex, OUTPUT, parsed, program, report, scopeArguments, callArgumentsOf() (+37 more)
 
-### Community 94 - "Money Field Plugin"
+### Community 25 - "AsyncAPI Bundling"
 Cohesion: 0.08
-Nodes (41): DECIMAL128_FOR_TEXT_FIELD, decimalToString(), isDecimal128(), isWalkable(), isWalkableSchema(), isWritableAmount(), moneyPath(), MoneyPathOptions (+33 more)
+Nodes (37): ASYNC_ROOT_DOCUMENT, ASYNC_SECTION_ORDER, AsyncScope, asyncSectionDocument(), AsyncSectionName, compile(), compiled, fragmentsFor() (+29 more)
 
-### Community 95 - "Rate Limit Rules Schema"
-Cohesion: 0.04
-Nodes (47): audited, bounds, defaultMax, environmentVariable, memory, namespace, pass, rateLimits (+39 more)
+### Community 26 - "Permission Security and Abilities"
+Cohesion: 0.08
+Nodes (38): codesOfPermission(), PERMISSION_SCHEMES, permissionNamesOf(), sendsEnrollment(), withPermissionErrorCodes(), AuditAction, Ability, buildAbility() (+30 more)
 
-### Community 96 - "Permission Role Declarations"
-Cohesion: 0.06
-Nodes (39): holdsSet(), AUDIENCE_NAMES, AUDIENCE_ROLES, audienceOf(), AudienceRole, audienceRoleSchema, byId, byRoleName (+31 more)
+### Community 27 - "Stryker Mutation Runner"
+Cohesion: 0.07
+Nodes (36): resolveConcurrency(), runStryker(), StrykerOutcome, TEST_TMP_BASE, availableMemoryMb(), clampShards(), environmentFileValues, environmentKnob() (+28 more)
 
-### Community 97 - "Notification Model"
-Cohesion: 0.09
-Nodes (34): notificationsConfig, makeNotification(), NotificationOverrides, applyNotificationTransform, NotificationBody, NotificationCode, NotificationCommon, NotificationDocument (+26 more)
+### Community 28 - "Seed Accounts and Scenarios"
+Cohesion: 0.08
+Nodes (39): describeSeed(), SeedLogin, bootAppInProcess(), describeTo, ModuleFixturesAreMounted, reset, scenarioArgument, seed() (+31 more)
 
-### Community 98 - "Task Lifecycle Actions"
-Cohesion: 0.09
-Nodes (36): AuditActionMap, @infrastructure/observability/audit, tasksAuditActions, ActionFacts, actionsOf(), TaskActionFlags, clear(), initialTaskStatus() (+28 more)
+### Community 29 - "Job Drain Worker"
+Cohesion: 0.08
+Nodes (35): DrainConsumer, loop(), park(), renewWhile(), runJob(), startJobDrain(), takeOne(), timers (+27 more)
 
-### Community 99 - "Shop Action Helpers"
+### Community 30 - "Held SMTP and Worker Shutdown"
 Cohesion: 0.10
-Nodes (45): cancelOrder(), cancelRemainder(), CARD, CartSummaryData, checkout(), checkoutAndPay(), CheckoutData, deliverOrder() (+37 more)
+Nodes (35): HeldSmtp, startHeldSmtp(), RFC-5321, bootWorker(), consumersOnMailQueue(), publishMailJob(), waitFor(), Worker (+27 more)
 
-### Community 100 - "Audit Logging"
-Cohesion: 0.07
-Nodes (26): AUDIT_ACTOR_ROLES, AUDIT_LEVELS, AUDIT_OUTCOMES, auditLogsConfig, auditSinkFailuresTotal, applyAuditLogTransform, AuditLogDocument, auditLogSchema (+18 more)
-
-### Community 101 - "Credential Token Handling"
-Cohesion: 0.09
-Nodes (37): hashToken(), bearerOf(), readSessionCookie(), RFC-6750, RFC-9110, credentialOf(), deliver(), findLiveRow() (+29 more)
-
-### Community 102 - "Fulfillment Delay Judgement"
-Cohesion: 0.08
-Nodes (40): WaitCause, expectedDateOf(), expectedDateOfWaiting(), judgeMove(), judgeSlip(), promisedAfterNotice(), SlipVerdict, applyFulfillmentOrderTransform (+32 more)
-
-### Community 103 - "Date and Retention Utilities"
-Cohesion: 0.08
-Nodes (25): dayInZone(), endOfUtcDay(), oneCalendarMonthLaterUtc(), startOfDayInZone(), wallClockAsUtc(), yearInZone(), zonedStartOfDay(), CreditableInvoice (+17 more)
-
-### Community 104 - "Repository Search Builder"
-Cohesion: 0.08
-Nodes (36): persistenceConfig, buildWhere(), createRepository(), FindAllOptions, isPresent(), RepositoryOptions, SearchSpec, toDate() (+28 more)
-
-### Community 105 - "Account Emails"
-Cohesion: 0.14
-Nodes (38): accountExportLink(), accountFrontendLink(), accountTermsLink(), accountDeletedEmail(), accountMail(), accountRestoredEmail(), deletionScheduledEmail(), emailChangeNoticeEmail() (+30 more)
-
-### Community 106 - "Contract Fragments and Personal Data"
-Cohesion: 0.08
-Nodes (35): AuthorizationFragment, AuthorizationRule, AuthorizationSet, DeclaredSection, DeclaredTag, OpenApiFragment, readModuleFragment(), assemblePersonalData() (+27 more)
-
-### Community 107 - "Stats Reporting Buckets"
-Cohesion: 0.07
-Nodes (37): Money, bucketOf(), ReportInterval, ReportWindow, DocumentBucketRow, sumDocuments(), DocumentTotals, MoneyBucket (+29 more)
-
-### Community 108 - "Image Store and Reencoding"
-Cohesion: 0.08
-Nodes (30): imageConfig, decode(), digestImage(), ReencodableImageMime, reencode(), ImageStore, thumbnailImage(), contentStem() (+22 more)
-
-### Community 109 - "Seed Fixtures & Revision Plugin"
+### Community 31 - "Rate Limit Schema"
 Cohesion: 0.05
-Nodes (53): exampleFixtures, SEED_EXAMPLE_IDS, shopModule, ImageWriteback, Repository, imageWritebackFor(), flagIncrement(), incrementOnUpdate() (+45 more)
+Nodes (42): audited, bounds, defaultMax, environmentVariable, namespace, rateLimits, windowMs, additionalProperties (+34 more)
 
-### Community 110 - "PII Reencryption Jobs"
-Cohesion: 0.10
-Nodes (34): BulkWrite, EncryptedField, planPage(), reencryptCollection(), ReencryptJob, reencryptOf(), tally(), writeOf() (+26 more)
-
-### Community 111 - "Metrics Schema"
+### Community 32 - "Metrics Schema"
 Cohesion: 0.05
 Nodes (42): counter, gauge, help, histogram, metrics, additionalProperties, additionalProperties, properties (+34 more)
 
-### Community 112 - "Order Emails"
-Cohesion: 0.12
-Nodes (33): formatMoney(), supportEmail(), orderFrontendLink(), orderTotal(), canceledRefundKey(), goodsEffects(), holdExpiredEmail(), linePromise() (+25 more)
-
-### Community 113 - "Email Content and Links"
-Cohesion: 0.10
-Nodes (30): EmailContent, FRONTEND_LINK_RULES, frontendLink(), translator(), tooShortPasswordInItalian(), examplePublishedEmail(), staffNoticeEmail(), taskWhat() (+22 more)
-
-### Community 114 - "Webhook Models and Config"
-Cohesion: 0.09
-Nodes (34): getWebhookDeliveryRetentionDays(), getWebhookEncryptionKeyRing(), getWebhookSecretOverlapMs(), webhooksConfig, applyWebhookDeliveryTransform, applyWebhookSubscriptionTransform, deliveryRetentionDays, WebhookDeliveryModel (+26 more)
-
-### Community 115 - "Error Handling and Scrubbing"
+### Community 33 - "Notes Module Tests"
 Cohesion: 0.08
-Nodes (33): clientErrorStatus(), handleUncaughtError(), handleUnhandledRejection(), loggableError(), MULTER_SIZE_LIMIT_CODES, resolveStatus(), ADDRESS, isDatabaseError() (+25 more)
+Nodes (26): makeNote(), NoteOverrides, notesSitemapSource, A_NOTE, api(), createViaApi(), KEY, NO_ACTIONS (+18 more)
 
-### Community 116 - "Dispute and Payment Openings"
-Cohesion: 0.09
-Nodes (33): fillPath(), afterDisputeAdvice(), AmountMismatchFacts, amountMismatchOpening(), bindsThisShipment(), consentDueOpening(), DelayFacts, disputeAdvice() (+25 more)
-
-### Community 117 - "Cluster Drill Checks"
-Cohesion: 0.10
-Nodes (34): Check, checkNetworkPolicy(), checkOldPods(), drill(), kubectl(), kubectlStream(), PodRecord, portForward() (+26 more)
-
-### Community 118 - "Altcha Antibot Provider"
-Cohesion: 0.11
-Nodes (28): altchaProvider, challengeIdOf(), check(), issue(), payloadId(), signatureSecret(), claim(), claimLocally() (+20 more)
-
-### Community 119 - "Locale and App Fixtures"
-Cohesion: 0.11
-Nodes (33): driveLocaleEntryEdit(), LOCALE_ENTRIES, localeEntryFixtures, LocaleEntryRow, localeFixtures, SEED_LOCALE_TAGS, shopModule, backendApp() (+25 more)
-
-### Community 120 - "PDF Rendering"
+### Community 34 - "Authorization Roles Assembly"
 Cohesion: 0.07
-Nodes (27): acquireSlot(), DEFAULT_PDF_OPTIONS, inFlight, launchOptions(), printIn(), refuseNonDataRequest(), releaseSlot(), removeHome() (+19 more)
+Nodes (31): assembleAuthorizationRoles(), AuthorizationRolesSources, declareRoles(), describeHolders(), Fragment, grantSets(), Holders, holds() (+23 more)
 
-### Community 121 - "Session Epoch and Step-Up"
+### Community 35 - "Audit Actions Generation"
 Cohesion: 0.08
-Nodes (28): proofPredatesEpoch(), firstSessionRefused(), NewSessionRow, SessionProof, RFC-8176, startSession(), assertProofCurrent(), assertSecondFactor() (+20 more)
+Nodes (36): actionTable(), AuditActionRow, checkOnly, collectDeclaredActions(), DeclaredAction, main(), MODULES_ROOT, PAGE (+28 more)
 
-### Community 122 - "Mongo Index Sync"
-Cohesion: 0.12
-Nodes (27): applyIndexSync(), assertModelsRegistered(), classify(), findBlockingDuplicates(), findDuplicates(), hasChanges(), IndexDiff, IndexSyncOptions (+19 more)
+### Community 36 - "Filesystem and Image Store"
+Cohesion: 0.08
+Nodes (25): moveFile(), pruneUnreferenced(), reapDirectory(), ReapResult, toPosixPath(), unlinkIfPresent(), writeFileAtomically(), activeStore() (+17 more)
 
-### Community 123 - "Delivery Jobs and Digests"
+### Community 37 - "Upload Handling"
+Cohesion: 0.08
+Nodes (38): deleteFile(), ACCEPTED_UPLOAD_MIMETYPES, extensionForImage(), normaliseDeclaredImageMime(), answerUploadError(), cleanupAfterPartialQuarantine(), digestQuarantinedKeysInline(), fileFilter() (+30 more)
+
+### Community 38 - "Authentication Resolvers"
 Cohesion: 0.10
-Nodes (32): deliveryConfig, holdNoteRetentionDays(), remainderLines(), remainingOf(), needsDueNotice(), deliveryJobs, fulfillmentOrderRepository, runActOrThrow() (+24 more)
+Nodes (29): express-serve-static-core, Request, AuthResolver, clearDeadSessionCookie(), CredentialResolver, NO_SESSION, registerCredentialResolver(), resolveBearer() (+21 more)
 
-### Community 124 - "Auth Credential Resolver"
+### Community 39 - "Versioning and Preconditions"
+Cohesion: 0.09
+Nodes (32): accepts(), armed(), carried, carryVersion(), checkedDelete(), etagOf(), fencedSave(), isLostRace() (+24 more)
+
+### Community 40 - "Reencrypt and DB Metrics"
 Cohesion: 0.10
-Nodes (24): express-serve-static-core, Request, AuthResolver, CredentialResolver, NO_SESSION, ResolvedCredential, StreamWatch, cookieStrategy (+16 more)
+Nodes (25): dryRun, main(), runAll(), walks, collectionOf(), databaseOperationDuration, observed, observeDatabaseCommands() (+17 more)
 
-### Community 125 - "Outbox Settings Schema"
+### Community 41 - "Spec Identity Checks"
+Cohesion: 0.08
+Nodes (32): comparisons, problems, siblingRoot, twinProblems, compareSharedFiles(), describe(), formatSharedFileProblems(), hashFile() (+24 more)
+
+### Community 42 - "Altcha Antibot"
+Cohesion: 0.11
+Nodes (27): altchaProvider, challengeIdOf(), check(), issue(), payloadId(), signatureSecret(), claim(), claimLocally() (+19 more)
+
+### Community 43 - "Queue Consumer Tests"
+Cohesion: 0.06
+Nodes (35): cancelConsumers(), stopQueue(), anyPayload, AT_LEAST_ONCE_DEAD_LETTERING, captureConsumerCallback(), channelMock(), DEAD_LETTER_ARGUMENTS, disableRabbitMQ() (+27 more)
+
+### Community 44 - "PII Encryption"
+Cohesion: 0.11
+Nodes (31): piiConfig, decryptPii(), encryptPii(), getPiiEncryptionKeyRing(), BulkWrite, EncryptedField, isReadable(), planField() (+23 more)
+
+### Community 45 - "Environment File Setup"
+Cohesion: 0.10
+Nodes (25): fillPlaceholders(), FillResult, generateSecret(), before, { content: after, filled }, created, ENV_EXAMPLE, ENV_FILE (+17 more)
+
+### Community 46 - "Image Processing"
+Cohesion: 0.10
+Nodes (27): invalidateCacheTagsLogged(), imageConfig, decode(), digestImage(), ReencodableImageMime, reencode(), thumbnailImage(), contentStem() (+19 more)
+
+### Community 47 - "App Bootstrap"
+Cohesion: 0.13
+Nodes (28): express, express, AppExtension, AppInstance, boot(), appConfig, createApp(), installErrorHandling() (+20 more)
+
+### Community 48 - "Outbox Config Schema"
 Cohesion: 0.05
 Nodes (36): backoffBaseMs, backoffCapMs, leaseSeconds, maxAttempts, outbox, retentionDays, additionalProperties, exclusiveMinimum (+28 more)
 
-### Community 126 - "Image Format Rules Schema"
+### Community 49 - "Image Format Schema"
 Cohesion: 0.05
 Nodes (36): bytes, extension, formats, mime, offset, reencodable, thumbnailVersion, additionalProperties (+28 more)
 
-### Community 127 - "Auth and Mail Tests"
-Cohesion: 0.07
-Nodes (22): AnalyticsEventInput, resetAnalyticsProvider(), BrowserEventTarget, inJwtMode(), loginWith(), mockOutbox, AnalyticsEventMap, @infrastructure/observability/analytics (+14 more)
-
-### Community 128 - "Account Security Tests"
+### Community 50 - "Config Definitions"
 Cohesion: 0.09
-Nodes (23): resolveCredential(), settleInlineExports(), adminWithKey(), mockEmitAuditEvent, resetWith(), AUDIT_SORT, KEY_MINTABLE, managesRoles() (+15 more)
+Nodes (31): seedPassword(), seedPasswords(), seedPasswordsConfig, assertConfig(), assertConfigIn(), ConfigAccessor, ConfigDefinition, configProblems() (+23 more)
 
-### Community 129 - "AsyncAPI Type Generator"
+### Community 51 - "Script Runner and Metrics Registry"
+Cohesion: 0.09
+Nodes (27): refuseToRun(), runChecked(), runScript(), collectJobGauge(), getPrometheusMetrics(), _heapSizeLimitGauge, _jobLastRunGauge, _jobLastSuccessGauge (+19 more)
+
+### Community 52 - "Index Sync"
+Cohesion: 0.10
+Nodes (30): applyIndexSync(), assertModelsRegistered(), classify(), findBlockingDuplicates(), findDuplicates(), hasChanges(), IndexDiff, IndexSyncOptions (+22 more)
+
+### Community 53 - "Log Scrubbing"
+Cohesion: 0.09
+Nodes (29): ADDRESS, isDatabaseError(), isSensitiveKey(), maskCredentialShapes(), redactionRules, scrubError(), SENSITIVE_FIELDS, SENSITIVE_KEYS (+21 more)
+
+### Community 54 - "Server Runner and Demo Clock"
+Cohesion: 0.11
+Nodes (25): FORCED_ABSENT, REQUIRED_DEFAULTS, waitUntilListening(), DemoClock, installDemoClock(), realNow(), registerDemoClock(), EphemeralMongo (+17 more)
+
+### Community 55 - "AsyncAPI Type Generation"
 Cohesion: 0.08
 Nodes (33): AsyncApiChannel, AsyncApiDocument, AsyncApiMessage, AsyncApiServer, buildOutput(), channelNamespaceBlocks, channelPayloadSchemaNames(), channelProtocols() (+25 more)
 
-### Community 130 - "HTTP Telemetry Metrics"
-Cohesion: 0.12
-Nodes (27): installTelemetry(), requestLogger(), routeTemplateOf(), decrementInflight(), getRouteLabel(), httpInflightRequests, httpRequestDuration, httpRequestErrorsTotal (+19 more)
-
-### Community 131 - "Rate Limit Tests"
-Cohesion: 0.10
-Nodes (21): appWithBudget(), limitersWithBudget(), withAccountRateLimits(), asAccount(), smallAddressLimiters(), withAccountRateLimits(), withSmallBudgets(), asAccount() (+13 more)
-
-### Community 132 - "Production Deployment Manifests"
-Cohesion: 0.15
-Nodes (34): docker/Dockerfile, docs/operate/deployment-hardening.md, docs/operate/health-checks.md, app Deployment, Service and data PVC, data PersistentVolumeClaim (ReadWriteOnce, 1Gi), app Deployment (3 replicas, rolling update), app-env ConfigMap (generated from app.env, content-hashed), Termination grace period above lame-duck delay plus drain budget (+26 more)
-
-### Community 133 - "SSRF Pinned HTTPS"
-Cohesion: 0.10
-Nodes (28): RFC-4291, outboundConfig, pinnedHttpsRequest(), PinnedHttpsRequestOptions, download(), isSsrfExemptOrigin(), abortReason(), buildPinnedLookup() (+20 more)
-
-### Community 134 - "Seed Accounts and Passwords"
-Cohesion: 0.09
-Nodes (23): SEED_TWO_FACTOR_BACKUP_CODES, seedCredentials, SeedLogin, seedPassword(), seedPasswords(), seedPasswordsConfig, accountSchema, membershipSchema (+15 more)
-
-### Community 135 - "Invoice Document Store"
-Cohesion: 0.14
-Nodes (25): pdfConfig, documentRoot(), readDocument(), reapDocuments(), removeDocument(), resolveName(), writeDocument(), invoicingConfig (+17 more)
-
-### Community 136 - "Locale Context and Preview"
-Cohesion: 0.12
-Nodes (25): markDraftPreview(), createPreviewContext(), getLocaleContext(), LocaleContext, localeStorage, runWithLocale(), runWithLocaleContext(), draftLocaleFor() (+17 more)
-
-### Community 137 - "Product Translation and Actions"
-Cohesion: 0.15
-Nodes (27): localeCandidatesFor(), carryVersion(), applyTranslations(), previewDraftTag(), searchTranslatedEntityIds(), NO_PRODUCT_ACTIONS, NO_PRODUCT_STANDING, productActions() (+19 more)
-
-### Community 138 - "Invoice Staff Reads"
-Cohesion: 0.11
-Nodes (21): acceptedResponse(), recordStaffRead(), StaffReadTarget, AuditActionMap, @infrastructure/observability/audit, invoicingAuditActions, getOrderCreditNote(), getOrderInvoice() (+13 more)
-
-### Community 139 - "Demo Sinks and Doubles"
-Cohesion: 0.10
-Nodes (20): demoSinkConfig, registerDoubles(), registerWebhookSinkExemption(), SINK_CA_PATH, trustSinkCertificateAuthority(), seedWebhooksCollection(), shopModule, registerMailTransport() (+12 more)
-
-### Community 140 - "Mutation Baseline Comparison"
-Cohesion: 0.11
-Nodes (26): compareMerged(), compareToBaseline(), FileComparison, FileVerdict, formatRegressions(), KILLED, mergeIntoBaseline(), missingFromReport() (+18 more)
-
-### Community 141 - "Return Holds and Presentation"
-Cohesion: 0.13
-Nodes (28): holds(), wouldHoldOnceEnrolled(), callerForSubject(), hasShopStarted(), isBuyer(), withdrawalClosesAt(), isOperatorCancel(), presentReturn() (+20 more)
-
-### Community 142 - "Seed Address Books"
-Cohesion: 0.13
-Nodes (23): seedAccessModel(), addressBookFixtures, seedAddressBooksCollection(), shopModule, seedBlank(), Caller, insertIfAbsentBy(), insertIfAbsentForOwner() (+15 more)
-
-### Community 143 - "Shared Rules Rendering"
-Cohesion: 0.10
-Nodes (24): GeneratedSource, deriveKey(), docblock(), renderExport(), renderKeyed(), sliceOf(), withNumericSeparators(), auditActionsSchema (+16 more)
-
-### Community 144 - "Users Domain Events"
-Cohesion: 0.08
-Nodes (30): account module, notifications module, Users domain events contract, domain.user.deactivated, domain.user.deletion_canceled, domain.user.erased, domain.user.profile_changed, domain.user.review_cleared (+22 more)
-
-### Community 145 - "OAuth Flow and Cookies"
-Cohesion: 0.21
-Nodes (24): clearOAuthCookies(), getOAuthStart(), postOAuthLinkStart(), resolveOAuthProvider(), codeChallengeOf(), createContinueCookie(), createLinkCookie(), createLocaleCookie() (+16 more)
-
-### Community 146 - "Invoice Document View"
-Cohesion: 0.10
-Nodes (21): buildBilling(), buildDocumentFooter(), buildDocumentView(), buildMeta(), DocumentTaxSummaryRow, DocumentVatBlock, DocumentVatRow, TaxCategoryCode (+13 more)
-
-### Community 147 - "Order Deletion and Actions"
-Cohesion: 0.12
-Nodes (27): DeletionCandidate, hardDeletable(), softDeletable(), shipsAwaitedStock(), overridableTargetsFrom(), canCorrectAddress(), canWithdraw(), withdrawalRefusalOf() (+19 more)
-
-### Community 148 - "Product Availability Rules"
-Cohesion: 0.14
-Nodes (21): Availability, AvailabilityCounts, AvailabilityFacts, availabilityOf(), AvailabilityTerms, BackorderFacts, isBackorder(), isPreorder() (+13 more)
-
-### Community 149 - "Held SMTP Worker Tests"
-Cohesion: 0.16
-Nodes (25): HeldSmtp, startHeldSmtp(), RFC-5321, bootWorker(), consumersOnMailQueue(), publishMailJob(), waitFor(), Worker (+17 more)
-
-### Community 150 - "Secret File Resolution"
-Cohesion: 0.15
-Nodes (21): withoutHumanChallenge(), fileValues(), genericWithPassword(), mongoWithPassword(), readSecretFile(), resolveSecretFiles(), URL_PASSWORDS, Variables (+13 more)
-
-### Community 151 - "Address Book PII"
-Cohesion: 0.14
-Nodes (22): POSTAL_ADDRESS_FIELDS, encryptPii(), ReencryptSpec, AddressBookDocument, addressBookSchema, AddressItem, addressItemSchema, applyAddressBookTransform (+14 more)
-
-### Community 152 - "Delivery Emails"
-Cohesion: 0.16
-Nodes (26): locale(), DeliveredEmailInput, EmailLine, fulfillmentDelayedEmail(), FulfillmentDelayedEmailInput, holdNoticeEmail(), HoldNoticeEmailInput, lineTexts() (+18 more)
-
-### Community 153 - "Staff Notifications"
-Cohesion: 0.17
-Nodes (25): notificationsCreateStaffOnce(), mailNow(), notifyStaff(), notifyStaffMember(), StaffNotice, StaffNoticeFacts, staffRecipients(), tell() (+17 more)
-
-### Community 154 - "RabbitMQ Test Harness"
-Cohesion: 0.15
-Nodes (22): call(), closeAll(), createVhost(), jsonOrThrow(), listConnections(), ManagedQueue, ManagementApi, managementFor() (+14 more)
-
-### Community 155 - "Jobs Schema"
+### Community 56 - "Analytics and Antibot Tests"
 Cohesion: 0.07
-Nodes (27): jobs, schedule, summary, additionalProperties, additionalProperties, properties, required, type (+19 more)
+Nodes (28): AnalyticsEventInput, AnalyticsEventMap, @infrastructure/observability/analytics, setEnvironment(), configure(), e2eSmtp(), mockedResolve4, mockedResolve6 (+20 more)
 
-### Community 156 - "Log Redaction Schema"
+### Community 57 - "Job Scheduling and Rendering"
+Cohesion: 0.06
+Nodes (47): CRONTAB_HEADER, describeSchedule(), looksLikeCron(), renderCrontab(), renderJobsTable(), prepareJob(), runJobWork(), allJobs() (+39 more)
+
+### Community 58 - "Logging and Tracing"
+Cohesion: 0.12
+Nodes (31): maskMessage(), normalizeKey(), resolveLogLevel(), loggingConfig, tracingConfig, ADDRESS_ATTRIBUTES, buildProcessors(), linkInboundTrace() (+23 more)
+
+### Community 59 - "OpenAPI Extensions Map"
+Cohesion: 0.14
+Nodes (30): isStringList(), parseExtendsMap(), requireDeclared(), bundleSteps(), addPart(), addParts(), appendVariants(), checkExtensions() (+22 more)
+
+### Community 60 - "Audit Citations"
+Cohesion: 0.13
+Nodes (24): AuditCitations, AuditContext, AuditFile, claimedPath(), deadInFile(), expandBraces(), saysTierHas(), spansOf() (+16 more)
+
+### Community 61 - "RabbitMQ Management"
+Cohesion: 0.14
+Nodes (26): call(), closeAll(), createVhost(), image(), jsonOrThrow(), listConnections(), ManagedQueue, ManagementApi (+18 more)
+
+### Community 62 - "Seed Scenarios and Fixtures"
+Cohesion: 0.12
+Nodes (22): seedBlank(), scenario, seedFurnished(), Scenario, ScenarioName, asWaveEntries(), baselineModuleFixtures(), ModuleFixtureEntry (+14 more)
+
+### Community 63 - "OpenAPI Bundle"
+Cohesion: 0.10
+Nodes (32): readOpenApiFragment(), appliesToOperation(), checkListedCodes(), checkOperationErrorCodes(), collectErrorCodes(), compile(), isErrorCodeEntry(), ModuleSection (+24 more)
+
+### Community 64 - "Money Handling"
+Cohesion: 0.14
+Nodes (23): addMoney(), apportion(), asMoney(), averageMoney(), fitsCurrency(), formatMoney(), ISO_4217_EXPONENTS, minMoney() (+15 more)
+
+### Community 65 - "E2E Media Rig"
+Cohesion: 0.07
+Nodes (29): die(), E2E_APP_PORT, E2E_RABBITMQ_MANAGEMENT_URL, E2E_SPEC, LIVE_RESET_COMMAND, MAILPIT_URL, NODE_CORS_ORIGIN, NODE_ENV (+21 more)
+
+### Community 66 - "Package Dependencies"
+Cohesion: 0.06
+Nodes (31): allowScripts, esbuild, fsevents, @hyperjump/json-pointer, @hyperjump/json-schema, @hyperjump/json-schema-core, @hyperjump/pact, mongodb-memory-server (+23 more)
+
+### Community 67 - "Bundle Build Script"
+Cohesion: 0.12
+Nodes (27): asyncapiBundle, asyncapiPublicBundle, arguments_, bundle(), checkOnly, fail(), named, relative() (+19 more)
+
+### Community 68 - "Security Headers and JSON Limits"
+Cohesion: 0.10
+Nodes (23): securityTxtSettings(), installSecurity(), isRawBodyPath(), RAW_BODY_PATHS, RFC-5789, RFC-8259, RFC-9110, siteConfig (+15 more)
+
+### Community 69 - "Security.txt and SSE"
+Cohesion: 0.09
+Nodes (20): buildSecurityTxt(), parseExpires(), SecurityTxtSettings, RFC-9116, RFC-9116, closeWhileDraining(), admit(), drainers (+12 more)
+
+### Community 70 - "Translation and Erasure"
+Cohesion: 0.10
+Nodes (26): readAll(), AfterErase, PersonalDataSubject, isTranslationAvailable(), isTranslationPlan(), planTranslations(), readAllTranslations(), readServedTranslations() (+18 more)
+
+### Community 71 - "Mutation Baseline"
+Cohesion: 0.12
+Nodes (25): compareMerged(), compareToBaseline(), FileComparison, FileVerdict, formatRegressions(), KILLED, mergeIntoBaseline(), missingFromReport() (+17 more)
+
+### Community 72 - "Queue Consumers"
+Cohesion: 0.12
+Nodes (30): queueConfig, announceBroker(), AT_LEAST_ONCE_DEAD_LETTERING, attemptsOf(), bindConsumer(), consumeFromQueue(), ConsumeOptions, consumerBindings (+22 more)
+
+### Community 73 - "Limits Redis Store"
+Cohesion: 0.13
+Nodes (25): buildLimitsClient(), claimKey(), claimLimitsKey(), connectionFor(), isLimitsKeyClaimed(), limitsKeyPrefix(), limitsRedisUrl(), sendToLimits() (+17 more)
+
+### Community 74 - "Locale Negotiation"
+Cohesion: 0.23
+Nodes (16): attachLocale(), isLanguageNeutral(), labelNeutralRefusal(), labelWithLocale(), languageNeutralPatterns, negotiateLocale(), setLanguageNeutralReads(), RFC-9110 (+8 more)
+
+### Community 75 - "Analytics Provider"
+Cohesion: 0.11
+Nodes (19): AnalyticsEvent, AnalyticsEventMap, AnalyticsEventName, AnalyticsProvider, AnalyticsProviderName, analyticsProviderProbe, emitAnalyticsEvent(), registry (+11 more)
+
+### Community 76 - "Access Query Filters"
+Cohesion: 0.12
+Nodes (25): accessibleFilter(), coerce, collapse(), hasAnonymousReadScope(), matchesEverything(), NO_OWNER, ownerObjectId(), toStorage() (+17 more)
+
+### Community 77 - "Jobs Schema"
+Cohesion: 0.07
+Nodes (29): jobs, schedule, summary, additionalProperties, additionalProperties, properties, required, type (+21 more)
+
+### Community 78 - "Personas and Live Rate Limits"
+Cohesion: 0.09
+Nodes (21): accountSchema, membershipSchema, PersonaName, personas, personasSchema, stateSchema, LIVE_RATE_LIMITS, LIVE_SPEC_BUDGETS (+13 more)
+
+### Community 79 - "Shared Rules and Writeback"
+Cohesion: 0.11
+Nodes (20): Plain-number defaults, Image format rules, Kernel rate-limit budgets, ImageWriteback, ConditionalStatusOptions, updateStatusIfIn(), Repository, toObjectId() (+12 more)
+
+### Community 80 - "Seed Accounts Schema"
+Cohesion: 0.09
+Nodes (30): additionalProperties, properties, type, minLength, type, additionalProperties, properties, type (+22 more)
+
+### Community 81 - "Audit Logging"
+Cohesion: 0.11
+Nodes (24): auditLogger, redactCredentials(), AUDIT_ACTOR_ROLES, AUDIT_LEVELS, AUDIT_OUTCOMES, AuditActionMap, AuditActorRole, AuditEntry (+16 more)
+
+### Community 82 - "Cluster Drill"
+Cohesion: 0.13
+Nodes (24): Check, checkNetworkPolicy(), checkOldPods(), drill(), kubectl(), kubectlStream(), PodRecord, readyEndpoints() (+16 more)
+
+### Community 83 - "Reference Checks"
+Cohesion: 0.12
+Nodes (27): belowAuditFloor(), deadAuditCitations(), anchorPageFor(), brokenLinkAnchors(), Claim, deadScriptFindings(), Finding, isReal() (+19 more)
+
+### Community 84 - "Dependency Map Generation"
+Cohesion: 0.13
+Nodes (27): DependencyGroup, DEV_GROUPS, matchesGroup(), RUNTIME_GROUPS, ALIAS_PREFIXES, apply(), BUILTIN_MODULES, checkOnly (+19 more)
+
+### Community 85 - "Module Code Templates"
+Cohesion: 0.08
+Nodes (10): RULE_ACTIONS, auditCall(), auditEntries(), authorizationRolesYaml(), authorizationYaml(), crudFile(), describeAction(), FIELD_LABELS (+2 more)
+
+### Community 86 - "Contract Test Data"
+Cohesion: 0.15
+Nodes (26): buildValue(), checksOf(), clampStringLength(), createRandom(), defOf(), EMAIL_SHAPES, ensureSeeded(), InvalidPayloadCase (+18 more)
+
+### Community 87 - "Log Redaction Schema"
 Cohesion: 0.09
 Nodes (27): personalFields, sensitiveFields, sensitiveKeyFragments, traceUrlSecrets, additionalProperties, minLength, type, items (+19 more)
 
-### Community 157 - "Email Template Schema"
-Cohesion: 0.07
-Nodes (28): minLength, type, minLength, type, minLength, type, minLength, type (+20 more)
-
-### Community 158 - "OAuth Provider Client"
-Cohesion: 0.12
-Nodes (17): readCappedBytes(), readCappedJson(), readCappedText(), authorizationUrlFor(), providerFetch(), redeemCode(), RFC-9207, githubApiGet() (+9 more)
-
-### Community 159 - "PII Encryption Bindings"
-Cohesion: 0.15
-Nodes (25): piiConfig, getPiiEncryptionKeyRing(), piiBinding(), mergeReports(), partyFields(), reencryptInvoices(), ADDRESS_PATHS, addressAad() (+17 more)
-
-### Community 160 - "Orders Config"
-Cohesion: 0.15
-Nodes (23): maxAdminOrderLineQuantity(), maxAdminOrderLines(), orderEventTextRetentionDays(), orderExportMaxRows(), orderPagePath(), orderPiiDaysAfterGuarantee(), orderPiiDaysUndelivered(), ordersConfig (+15 more)
-
-### Community 161 - "Seed Shop Collections"
-Cohesion: 0.11
-Nodes (17): CollectionValues, SEED_PRODUCT_IDS, collectionValues, collectionValues, collectionValues, shopModule, wishlistFixtures, makeWishlist() (+9 more)
-
-### Community 162 - "Order Lifecycle States"
-Cohesion: 0.12
-Nodes (24): canOverrideTo(), canTransition(), isPayable(), lifecycle, orderActionsFor(), OrderActor, OrderEvent, OVERRIDABLE_SEQUENCE (+16 more)
-
-### Community 163 - "Metric Names Test"
-Cohesion: 0.39
-Nodes (7): Declaration, declarations(), metricFiles(), namesReadByLiteral(), OVERVIEW_CONTROLLER, shopMetricNames(), withoutComments()
-
-### Community 164 - "Filesystem Image Store"
-Cohesion: 0.12
-Nodes (15): pruneUnreferenced(), toPosixPath(), EXTENSION_OF, filesystemImageStore, ImageWritebackFields, publicRoot(), quarantineRoot(), resolveUnderPublicRoot() (+7 more)
-
-### Community 165 - "Order Delivery Clocks"
-Cohesion: 0.14
-Nodes (24): OutboxAnnouncements, OrderEventName, conformityUntilFrom(), deliveryClockFor(), withdrawalStartFor(), withdrawUntilFrom(), statusChangedEvent(), deliveredRow() (+16 more)
-
-### Community 166 - "Contract Test Data"
-Cohesion: 0.17
-Nodes (24): buildValue(), checksOf(), clampStringLength(), createRandom(), defOf(), EMAIL_SHAPES, ensureSeeded(), InvalidPayloadCase (+16 more)
-
-### Community 167 - "Filler Product Catalog"
-Cohesion: 0.10
-Nodes (23): AnimalLine, ANIMALS, DIGITAL_GUIDES, FILLER_IMAGE_ROLE_KEYS, FILLER_PRODUCTS, FillerCopy, FillerProduct, GRID_PRODUCTS (+15 more)
-
-### Community 168 - "Alert Counts Schema"
-Cohesion: 0.08
-Nodes (25): minLength, type, minLength, type, awaitingTracking, inventory, return, returnsAwaitingGoods (+17 more)
-
-### Community 169 - "Order Projections"
-Cohesion: 0.11
-Nodes (20): paymentStatusOf(), returnStatusOf(), StampedPaymentStatus, StampedReturnStatus, applyOrderEventTransform, applyOrderItems(), applyOrderLineProductTransform, applyOrderProjections() (+12 more)
-
-### Community 170 - "Payment Rate Limits"
+### Community 88 - "Server Lifecycle Shutdown"
 Cohesion: 0.13
-Nodes (22): priorHits(), rateLimitInfoOf(), budgetMostlySpent(), loginChallengeGate(), blockBudgetMostlySpent(), CONFIRM_ATTEMPT_BUDGET, CONFIRM_DECLINE_BLOCK_BUDGET, CONFIRM_DECLINE_BUDGET (+14 more)
+Nodes (21): stopCache(), stopJobDrain(), stopConsuming(), settleIdempotencyMarks(), endSseStreams(), isTestEnvironment(), stopDatabase(), shutdownTracing() (+13 more)
 
-### Community 171 - "Order Timeline"
+### Community 89 - "ID Validation"
+Cohesion: 0.13
+Nodes (24): parseBody(), carriedAt(), CarriedId, collectIdPaths(), fieldIdIssue(), IdPath, idPathsBySchema, idPathsOf() (+16 more)
+
+### Community 90 - "Attack Defences Docs"
+Cohesion: 0.11
+Nodes (27): Every attack, A to Z, accessibleFilter compiled owner scope, Anti-automation ladder (3 rungs), The API surface (defences), Authorization (defences), Automation and abuse (defences), Business logic and money (defences), Client-side (defences) (+19 more)
+
+### Community 91 - "Request Flow Docs"
+Cohesion: 0.11
+Nodes (27): Reading Path, Controller shape (parseBody, refused, catchAs), Five rules the code assumes, notes module (module to copy), Request Flow hub, Request flow: errors, databaseErrorInterpreter, requireId (+19 more)
+
+### Community 92 - "Mutation Report Merging"
+Cohesion: 0.14
+Nodes (23): collectMutants(), FileMutants, formatSummary(), incompleteFiles(), mergeReports(), MergeResult, mergeTests(), mutantKey() (+15 more)
+
+### Community 93 - "Security Events"
 Cohesion: 0.10
-Nodes (20): BUYER_VISIBLE_TYPES, DataField, InputOf, isBuyerVisible(), OrderTimelineEntryAudience, OrderTimelineType, TextField, TIMELINE_AUDIENCE (+12 more)
+Nodes (25): recordSecurityEvent(), registerSecurityEvents(), SecurityEventAction, securityEventsTotal, staleCredentialsTotal, counter, [ADMIN_ONLY_ACTION, ADMIN_ONLY_SUBJECT], admittedRequest() (+17 more)
 
-### Community 172 - "Test Environment Setup"
+### Community 94 - "SSRF Guard"
+Cohesion: 0.14
+Nodes (20): RFC-4291, outboundConfig, clearSsrfExemptOrigins(), exemptOrigins, isSsrfExemptOrigin(), registerSsrfExemptOrigin(), abortReason(), buildPinnedLookup() (+12 more)
+
+### Community 95 - "Reference Docs"
+Cohesion: 0.09
+Nodes (26): Repository Root reference page, Scripts & Hooks reference page, Sorting a List reference page, JSON:API sort grammar (sort=-createdAt,title), App, Kernel & Types reference page, Infrastructure reference page, Modules reference page, Module file shapes catalogue (+18 more)
+
+### Community 96 - "Cookie Auth and Content Types"
+Cohesion: 0.13
+Nodes (21): SAFE_METHODS, takesBearer(), withCookieAuth(), compileTemplate(), document, INPUT, OUTPUT, renderRouteRows() (+13 more)
+
+### Community 97 - "Etag and Null Response Tests"
+Cohesion: 0.13
+Nodes (22): CORE_DOOR_OPERATIONS, CORE_DOORS, RFC-9110, admitsNull(), Node, nullableInResponses(), nullableSchemas(), resolveRef() (+14 more)
+
+### Community 98 - "Request Contract Tests"
+Cohesion: 0.10
+Nodes (21): expectBodyAccepted(), FIELD_OVERRIDES, FieldOverride, idsOwnedBy(), KEY_REQUIRED_OPERATIONS, labelOf(), LEGAL_CASES, legalBody() (+13 more)
+
+### Community 99 - "Frontend Links Schema"
+Cohesion: 0.09
+Nodes (23): links, staffPages, staticPages, additionalProperties, minLength, type, type, additionalProperties (+15 more)
+
+### Community 100 - "Cache Operations"
+Cohesion: 0.21
+Nodes (18): cacheConnection, claimCacheRefresh(), clearCache(), ClearCacheResult, deleteCacheValues(), drainMatchingKeys(), getCacheValue(), getCacheValues() (+10 more)
+
+### Community 101 - "Locale Catalog Boot"
+Cohesion: 0.17
+Nodes (19): locale(), bootI18n(), deepMerge(), dictionaryCache, dictionaryFilesIn(), dictionaryPathIn(), getDefaultLocale(), listSupportedLocales() (+11 more)
+
+### Community 102 - "User State Schema"
+Cohesion: 0.22
+Nodes (9): state, user, additionalProperties, properties, type, additionalProperties, properties, required (+1 more)
+
+### Community 103 - "Test Environment Observer"
 Cohesion: 0.12
-Nodes (18): EnvironmentArguments, installObserverRegistry(), inThisRealm(), isRecord(), isRegistry(), ObserverRegistry, REGISTRY, releaseStrykerCoverage() (+10 more)
+Nodes (17): EnvironmentArguments, installObserverRegistry(), inThisRealm(), isRecord(), isRegistry(), ObserverRegistry, REGISTRY, releaseStrykerCoverage() (+9 more)
 
-### Community 173 - "Audit Actions Schema"
+### Community 104 - "Audit Actions Schema"
 Cohesion: 0.09
 Nodes (22): actions, value, items, minItems, type, additionalProperties, minLength, type (+14 more)
 
-### Community 174 - "Fulfillment Presenters"
-Cohesion: 0.15
-Nodes (23): buildPaginatedMeta(), normalizePagination(), boardStateOf(), isLate(), slippedDays(), presentExportFulfillmentOrder(), presentExportShipment(), presentFulfillmentOrder() (+15 more)
+### Community 105 - "Remote Image Rehosting"
+Cohesion: 0.14
+Nodes (15): DigestedImageUrls, pinnedHttpsRequest(), PinnedHttpsRequestOptions, digestBytes(), download(), rehostRemoteImage(), SsrfRefusedError, readCappedBytes() (+7 more)
 
-### Community 175 - "Bank Transfer Payments"
-Cohesion: 0.23
-Nodes (18): bankTransferBeneficiary(), bankTransferBic(), bankTransferEnabled(), bankTransferHoldHours(), bankTransferIban(), bankTransferIbanFriendly(), listPaymentMethods(), paymentsConfig (+10 more)
+### Community 106 - "HTTP Method Handling"
+Cohesion: 0.14
+Nodes (19): acceptsBody(), carriesBody(), declaredOperation(), requireDeclaredContentType(), RFC-5789, RFC-9110, allowedMethods(), answerOptions() (+11 more)
 
-### Community 176 - "Seed Photo Descriptions"
-Cohesion: 0.10
-Nodes (22): Golden Gate Bridge tower seen from below against blue sky (photo), Curving road with wind turbines under blue sky (photo), Foggy tiled stairway beside a pizzeria (photo), White hillside village with windmills, Santorini-style (photo), Silhouette of a person overlooking a hazy city at sunset (photo), Autumn leaves on a path with blurred background (photo), Close-up of a gold Timex alarm clock (photo), Canal with boats and old brick buildings, Bruges-style (photo) (+14 more)
+### Community 107 - "Response Contract Checks"
+Cohesion: 0.14
+Nodes (21): assertNoPutValidator(), assertProblemMediaType(), assertResponseMatchesContract(), assertWriteTagIsReal(), DECLARED_HEADERS, DECLARED_ROUTES, DeclaredRoute, ERROR_CODES (+13 more)
 
-### Community 177 - "Permission Security Tests"
+### Community 108 - "Request Telemetry Metrics"
+Cohesion: 0.18
+Nodes (15): RFC-4122, installTelemetry(), requestLogger(), routeTemplateOf(), decrementInflight(), getRouteLabel(), httpInflightRequests, httpRequestDuration (+7 more)
+
+### Community 109 - "Domain Layer Architecture"
+Cohesion: 0.14
+Nodes (22): Domain layer & DDD, Domain layer: the folder, The floor: testable without a database is necessary, not sufficient, notes/domain/lifecycle.ts transition table, domain-primitives/money.ts Money value type, Verdict, not rejection rule shape, Strategic vs tactical DDD, Extension points (+14 more)
+
+### Community 110 - "Collection Test Values"
+Cohesion: 0.13
+Nodes (16): seedCredentials, CollectionValues, SUBJECTS, allProbes(), baseValues, COLLECTION_TOOLS, collectionContent(), generate() (+8 more)
+
+### Community 111 - "Message Broker Gate"
 Cohesion: 0.16
-Nodes (18): codesOfPermission(), PERMISSION_SCHEMES, permissionNamesOf(), sendsEnrollment(), withPermissionErrorCodes(), findRule(), PRESET_ROLES, staffRoleWithheld() (+10 more)
+Nodes (18): BrokerUnavailableError, brokerUrl(), createBrokerGate(), ManagementTarget, nonEmpty(), onChannel(), pendingOutbox(), QUEUE_LIST (+10 more)
 
-### Community 178 - "Environment File Setup"
+### Community 112 - "Image Upload and Response Headers"
+Cohesion: 0.11
+Nodes (26): isTypeList(), withImageUploadEncoding(), withModuleStamps(), OpenApiDocument, operationsOf(), Step, declareReplay(), declares() (+18 more)
+
+### Community 113 - "Conformance Case Tests"
 Cohesion: 0.16
-Nodes (14): fillPlaceholders(), FillResult, generateSecret(), readEnvironmentValue(), before, { content: after, filled }, created, ENV_EXAMPLE (+6 more)
+Nodes (13): redactSensitiveFields(), wordCase, redactionCase, backoffCase, versionCase, keyCase, answerHeaders(), headerCase (+5 more)
 
-### Community 179 - "Transfer References and Filters"
-Cohesion: 0.16
-Nodes (19): paymentAttentionMinutes(), displayStatusFilter(), openDisputeFilter(), buildReference(), computeCheckDigits(), MOD97_DIVISOR, numericStringFor(), parseReference() (+11 more)
-
-### Community 180 - "Webhook Delivery Repository"
+### Community 114 - "Analytics, Events, Idempotency"
 Cohesion: 0.12
-Nodes (17): WebhookDeliveryDocument, presentWebhookSubscription(), applyOutcome(), claimForReplay(), claimPending(), deliveryBase, disable(), findDeliveryByIdInTenant() (+9 more)
+Nodes (21): Product Analytics page, CallerContext threaded parameter, Analytics consent gate in emitAnalyticsEvent, Events & Logging, Audit two destinations (log plus AuditSink), Seven signals, four destinations, External Services, Three kinds of seam (PORT, CONFIG, GAP) (+13 more)
 
-### Community 181 - "Kind Rig Script"
+### Community 115 - "Kind Cluster Rig"
 Cohesion: 0.28
 Nodes (20): checked(), create_cluster(), create_secrets_and_edge(), deploy(), diagnose(), die(), down(), drill() (+12 more)
 
-### Community 182 - "Seed Users"
-Cohesion: 0.11
-Nodes (18): SEED_IDS, seedExampleCollection(), seedLocalesCollection(), seedProductsCollection(), insertIfAbsent(), armedAuthenticator(), CUSTOMER_NAMES, customerUsers (+10 more)
+### Community 116 - "Stale Generated Files"
+Cohesion: 0.19
+Nodes (17): gitEnvironment(), regenerateIn(), git(), paths(), staleGeneratedFiles(), StaleGeneratedOptions, isLinkedWorktree(), writesIntoMainFromWorktree() (+9 more)
 
-### Community 183 - "Ephemeral Mongo Test"
+### Community 117 - "Mutation Wave Scheduling"
 Cohesion: 0.20
-Nodes (16): EphemeralMongo, startEphemeralMongo(), usePreinstalledBinary(), startInProcessMongod(), toEphemeralMongo(), describeLeftovers(), leftoverFiles(), claimInstanceRoot() (+8 more)
+Nodes (16): LineSlice, cut(), firstWave(), nextWave(), packUnits(), retryOf(), scheduleWave(), ScopeFile (+8 more)
 
-### Community 184 - "AsyncAPI Breaking Changes"
-Cohesion: 0.13
-Nodes (14): ACKNOWLEDGED_BREAKS, AcknowledgedBreak, breakingChanges(), OVERRIDES, after, baseCommit, before, bundleAt() (+6 more)
+### Community 118 - "Locale Overrides"
+Cohesion: 0.25
+Nodes (14): bootRendering(), applyLocaleOverlay(), getOverrideRefreshMs(), isLocaleOverrideAvailable(), LocaleOverlay, LocaleOverrideProvider, refreshLocaleOverrides(), registerLocaleOverrideProvider() (+6 more)
 
-### Community 185 - "Cache Tests"
-Cohesion: 0.20
-Nodes (15): setCache(), bodyKeyFor(), createResponse(), getRequest(), GUEST_SCOPE(), keyFor(), mockedCache, neutralGet() (+7 more)
-
-### Community 186 - "Shipping Rates and Tracking"
-Cohesion: 0.18
-Nodes (15): cheapestStandardShipping(), findShippingMethod(), methodFitsWeight(), priceShipping(), priceShippingMoney(), SHIPPING_METHODS, isAwaitingTracking(), TrackingFacts (+7 more)
-
-### Community 187 - "Webhook Retry Backoff"
-Cohesion: 0.22
-Nodes (13): disabled(), nextAttemptAt(), nextRetryDelayMs(), shouldAutoDisable(), matchesEventFilter(), announceAutoDisable(), attemptDelivery(), deliverIfPossible() (+5 more)
-
-### Community 188 - "Webhook Delivery Metrics"
-Cohesion: 0.12
-Nodes (12): _webhookDeliveriesOverdue, webhookDeliveryAttemptsTotal, webhookSubscriptionsAutoDisabledTotal, context, disabledFacts, PendingDeliveryFixture, CapturedRequest, HttpsTestServer (+4 more)
-
-### Community 189 - "Security Spec Tests"
-Cohesion: 0.11
-Nodes (15): KEY_AWARE_OPTIONAL_READS, mounted, Security, Access, accessByOperation, APP_LEVEL_OPERATIONS, GUARDS_OF_SCHEME, IDENTITY_SCHEMES (+7 more)
-
-### Community 190 - "Rate Limit Store Tests"
+### Community 119 - "Rate Limit Store Tests"
 Cohesion: 0.12
 Nodes (16): freshLimits(), freshLogger(), freshStore(), hitsOf(), mockConstruct, mockCreateClient, mockIncrement, mockInit (+8 more)
 
-### Community 191 - "Fake Payment Provider"
-Cohesion: 0.13
-Nodes (9): lazyFakePaymentProvider, loadFakePaymentProvider(), registerDouble(), PaymentProvider, registerPaymentProvider(), deliver(), loadWebhook(), statusesOf() (+1 more)
+### Community 120 - "Test User Fixtures"
+Cohesion: 0.23
+Nodes (20): defaultPassword, email, memberships, state, username, required, required, required (+12 more)
 
-### Community 192 - "Ability and Permissions"
+### Community 121 - "Mutation Scope"
+Cohesion: 0.18
+Nodes (16): scope(), changedMutable(), isMutable(), lineCount(), mutableFiles(), mutatePatterns(), scopeWithLines(), StrykerConfig (+8 more)
+
+### Community 122 - "Worker Job Kinds"
 Cohesion: 0.15
-Nodes (12): Ability, buildAbility(), effectiveRules(), IMPLIED_BY, permitsOnRows(), resolveConditions(), actionsForRows(), canSeeStock() (+4 more)
+Nodes (15): allConsumers(), registerImageWriteback(), registerWorkers(), registerImageWritebackResolver(), isServedBy(), JOB_KINDS, JobKind, KINDS_OF_ROLE (+7 more)
 
-### Community 193 - "Membership and Role Tests"
-Cohesion: 0.12
-Nodes (13): seedMembership(), seedTeam(), makeArmedAdmin(), accountHolding(), activeOf(), someoneElse(), stored(), usernameOf() (+5 more)
-
-### Community 194 - "Persona Roles"
-Cohesion: 0.11
-Nodes (19): active, admin, analyticsConsent, authenticator, banned, editor, manager, moderator (+11 more)
-
-### Community 195 - "Authorization Model Contracts"
-Cohesion: 0.12
-Nodes (19): display/admin staff doors implying read/update/delete, Authorization keys (generated bundle: actions, implies, scopes, stepUp, rules), Scope invariant (tenant vs platform), Step-up tiers (critical 300s, sensitive 900s), Three-layer authorization model (rule, permission set, role), Authorization conformance cases, Permission model version cases, Core authorization keys (Translation rules and sets) (+11 more)
-
-### Community 196 - "Webhook Delivery Queue"
+### Community 123 - "Note Schema Indexes"
 Cohesion: 0.21
-Nodes (16): publishToQueue(), PublicEventProjection, processDeliveryJob(), enqueueDeliveryAttempt(), createDeliveryRow(), deliverToOne(), fanOut(), subscribeToTarget() (+8 more)
+Nodes (16): noteSchema, declaredIndexes(), defaultOf(), enumOf(), indexBehaviour(), indexName(), indexOptionSpecs(), indexSpecs() (+8 more)
 
-### Community 197 - "Sitemap Endpoints"
-Cohesion: 0.21
-Nodes (12): sitemapConfig, getSitemapIndex(), getSitemapPages(), getSitemapProducts(), sendXml(), router, entriesFor(), Languages (+4 more)
+### Community 124 - "Queue Broker Tests"
+Cohesion: 0.14
+Nodes (17): adapters, anyPayload, bootAdapter(), clearQueue(), connections, consumers(), crashOnce(), crashRepeatedly() (+9 more)
 
-### Community 198 - "Deploy Script"
+### Community 125 - "AsyncAPI Breaking Changes"
+Cohesion: 0.08
+Nodes (18): ACKNOWLEDGED_BREAKS, AcknowledgedBreak, breakingChanges(), OVERRIDES, after, baseCommit, before, bundleAt() (+10 more)
+
+### Community 126 - "Route Spec Parity"
+Cohesion: 0.18
+Nodes (13): router, router, servedModuleNames, declared, HTTP_METHODS, isTestLever(), mounted, mountedOperations() (+5 more)
+
+### Community 127 - "Process Error Handling"
 Cohesion: 0.20
-Nodes (12): compose(), COMPOSE_PROJECT_NAME, probe_ready(), prune_backup_images(), prune_images(), record(), run_previous(), service_active() (+4 more)
+Nodes (14): clientErrorStatus(), handleUncaughtError(), handleUnhandledRejection(), loggableError(), MULTER_SIZE_LIMIT_CODES, resolveStatus(), queryTimeoutsTotal, processUnhandledRejectionsTotal (+6 more)
 
-### Community 199 - "Package Manifest"
+### Community 128 - "Money Field Plugin"
+Cohesion: 0.20
+Nodes (17): padDecimal(), DECIMAL128_FOR_TEXT_FIELD, decimalToString(), isDecimal128(), isWalkable(), isWalkableSchema(), isWritableAmount(), moneyPath() (+9 more)
+
+### Community 129 - "Logger Redaction Formats"
+Cohesion: 0.13
+Nodes (12): PERSONAL_FIELDS, redactFormat, semanticNamesFormat, traceContextFormat, DocumentNotFoundError, DomainError, lineOf(), loadLoggers() (+4 more)
+
+### Community 130 - "Infrastructure Error Mapping"
+Cohesion: 0.23
+Nodes (15): isRedisConnectionError(), REDIS_CONNECTION_ERRORS, databaseErrorInterpreter(), isInfrastructureError(), logDatabaseFailure(), rejectDatabaseEnvelope(), rejectDatabaseError(), rejectServiceUnavailable() (+7 more)
+
+### Community 131 - "Domain Error Types"
+Cohesion: 0.12
+Nodes (9): ConflictError, ServiceBusyError, RFC-9110, EmptyMessageConflict, makeCastError(), mockedLogger, ModuleOwnedConflict, spanSpy() (+1 more)
+
+### Community 132 - "Deployment and Secrets Docs"
+Cohesion: 0.20
+Nodes (18): Secrets as files (_FILE convention), Configuration page, Getting Started - Production page, A staging copy page, Hosting page, Operate landing page, Two Client Stacks (operate doc), Compose to Kubernetes concept mapping (+10 more)
+
+### Community 133 - "Backup Drill Script"
+Cohesion: 0.24
+Nodes (16): backup_image(), BACKUP_REPOSITORY, data_blobs(), die(), drill(), expect_heartbeat(), heartbeat_state(), mongosh_root() (+8 more)
+
+### Community 134 - "Security and Rate Limits"
+Cohesion: 0.14
+Nodes (18): Two Redis instances (cache vs limits), Security, Security: smaller decisions, Regex escaping of search text, trust proxy configuration, pseudonymise, Rate-limit budgets, Security: key and credential rotation (+10 more)
+
+### Community 135 - "Jest Configuration"
 Cohesion: 0.11
-Nodes (17): config, mongodbMemoryServer, engines, node, npm, license, main, version (+9 more)
+Nodes (11): base, DEPTH_KNOBS, envFileValues, { existsSync, readFileSync }, maxWorkers, baseConfig, path, { parseEnv } (+3 more)
 
-### Community 200 - "Persona Schema"
-Cohesion: 0.42
-Nodes (18): defaultPassword, email, memberships, state, username, required, required, required (+10 more)
+### Community 136 - "User Role Fixtures"
+Cohesion: 0.12
+Nodes (18): active, admin, analyticsConsent, authenticator, banned, editor, manager, moderator (+10 more)
 
-### Community 201 - "ESLint Max-Depth Rule"
+### Community 137 - "Live Run Guards"
+Cohesion: 0.20
+Nodes (10): assertLiveEntryAllowed(), LOOPBACK_HOSTS, loadDevelopmentDoubles(), isRelaxedEnvironment(), LOG_LEVELS, nodeEnvironment(), nodeEnvironmentConfig, WORKER_ROLES (+2 more)
+
+### Community 138 - "Repo Cleanliness Check"
+Cohesion: 0.22
+Nodes (14): diffSnapshots(), git(), GUARDED_OUTPUTS, hashContent(), isInsideRunFolder(), main(), parseArguments(), repoRoot() (+6 more)
+
+### Community 139 - "Role Matrix Generator"
+Cohesion: 0.15
+Nodes (20): body(), callerFor(), cell(), checkOnly, codes, effectiveTable(), heldActions(), legend() (+12 more)
+
+### Community 140 - "Max Depth ESLint Rule"
 Cohesion: 0.16
 Nodes (16): isElseIf(), isLoop(), LEVEL_OPENERS, levelOf(), Loop, LOOPS, maxDepthThroughClosures, MEMBERS (+8 more)
 
-### Community 202 - "Export File Storage"
-Cohesion: 0.23
-Nodes (14): exportStoreConfig, AppendExport, exportRoot(), openExport(), produceInto(), removeExport(), resolveName(), writeExport() (+6 more)
+### Community 141 - "Request Source Checks"
+Cohesion: 0.16
+Nodes (17): RequestInputSource, MountedRoute, mountedRoutes, read(), readAllowedSources(), readControllerImports(), readDeclaredSources(), readMountedRoutes() (+9 more)
 
-### Community 203 - "SSE Stream Fanout"
-Cohesion: 0.18
-Nodes (16): publishMessage(), subscribeToChannel(), connections, deliverLocally(), endEveryStream(), fanoutMessageSchema, onFanoutMessage(), OpenStream (+8 more)
-
-### Community 204 - "Webhook Signature Verification"
+### Community 142 - "Request Schemas"
 Cohesion: 0.19
-Nodes (13): constantTimeEqual(), digestOf(), paymentWebhookSecrets(), webhookSecretRing(), digest(), secrets(), signWebhookPayload(), verifyWebhookSignature() (+5 more)
+Nodes (11): hardDeleteSchema, optionalBooleanSchema, pageSchema, pageSizeSchema, paginationSchema, trimmedInto(), wellFormedLocale(), { replace: replaceNote, update: updateNote } (+3 more)
 
-### Community 205 - "Scoped Query Filters"
-Cohesion: 0.20
-Nodes (15): accessibleFilter(), accessibleFilterFor(), coerce, collapse(), matchesEverything(), NO_OWNER, ownerObjectId(), toStorage() (+7 more)
+### Community 143 - "Revision Plugin"
+Cohesion: 0.17
+Nodes (14): flagIncrement(), incrementOnUpdate(), isRecord(), revisionPlugin(), stampsUpdatedAt(), RFC-9110, VERSION_INC, Probe (+6 more)
 
-### Community 206 - "Rate Limit Budgets"
-Cohesion: 0.16
-Nodes (13): accountRateLimits, budget(), paymentsRateLimits, budget(), contactLimiters, SUBMISSION_ADDRESS_BUDGET, SUBMISSION_BLOCK_BUDGET, SUBMISSION_IDENTITY_BUDGET (+5 more)
-
-### Community 207 - "Return Notice Emails"
-Cohesion: 0.22
-Nodes (15): declineSentence(), returnNoticeEmail(), ReturnNoticeInput, ReturnNoticeKind, stamp(), closedNoticeOf(), decidedNoticeOf(), mailReturnClosed() (+7 more)
-
-### Community 208 - "Queue Broker Tests"
-Cohesion: 0.16
-Nodes (16): adapters, anyPayload, bootAdapter(), clearQueue(), connections, consumers(), crashOnce(), crashRepeatedly() (+8 more)
-
-### Community 209 - "Cache Client Tests"
+### Community 144 - "Cache Unit Tests"
 Cohesion: 0.11
 Nodes (16): freshCache(), mockClient, mockConnect, mockCreateClient, mockDel, mockDestroy, mockExpire, mockGet (+8 more)
 
-### Community 210 - "Antibot Email Policy"
-Cohesion: 0.13
-Nodes (10): RFC-7505, EmailPolicy, mxResolver, resolveEmailPolicy(), RFC-5321, antibotService, mockedResolve4, mockedResolve6 (+2 more)
+### Community 145 - "Backup and Restore Docs"
+Cohesion: 0.20
+Nodes (17): Append-only off-site backup server, Restore drill (prove backups restore), Backup server page, Backups page, The restore drill page, Restoring page, Deployment hardening page, Proxy, uploads and backups on a first deploy (+9 more)
 
-### Community 211 - "TypeScript Path Aliases"
+### Community 146 - "TypeScript Path Aliases"
 Cohesion: 0.12
 Nodes (17): ./api.generated/*, ./scenarios/*, ./src/app/*, ./src/domain-primitives/*, ./src/infrastructure/*, ./src/kernel/*, ./src/modules/*, ./tests/support/* (+9 more)
 
-### Community 212 - "Staff Task Categories"
-Cohesion: 0.12
-Nodes (17): awaitingTracking, deliveryHoldsOpen, inventory, lowStock, preordersLate, return, returnsAwaitingGoods, returnsUndecided (+9 more)
-
-### Community 213 - "TypeScript Compiler Options"
+### Community 147 - "TypeScript Compiler Options"
 Cohesion: 0.12
 Nodes (17): ES2023, compilerOptions, composite, esModuleInterop, forceConsistentCasingInFileNames, lib, module, moduleResolution (+9 more)
 
-### Community 214 - "Test Report Results"
+### Community 148 - "Root Contract Assembly"
+Cohesion: 0.21
+Nodes (15): DeclaredTag, appendMissingTags(), appendModulePaths(), appendTagGroups(), assembleRoot(), encodePointer(), familyOfEachTag(), ModuleFragment (+7 more)
+
+### Community 149 - "Test Report Results"
 Cohesion: 0.12
 Nodes (12): Bucket, buckets, DEFAULT_REPORT, failures, REPO_ROOT, Report, rows, slowestSuites (+4 more)
 
-### Community 215 - "Error Type Mapping"
-Cohesion: 0.14
-Nodes (8): ConflictError, queryTimeoutsTotal, EmptyMessageConflict, makeCastError(), mockedLogger, ModuleOwnedConflict, spanSpy(), RFC-9110
+### Community 150 - "Mailer Templates"
+Cohesion: 0.24
+Nodes (10): EmailContent, collectedTemplates, registerTemplateDirectories(), templateFile(), FIXTURE_MAIL_DIRECTORY, registerFixtureMail(), DATA, sendMailMock (+2 more)
 
-### Community 216 - "Request Input Sources"
-Cohesion: 0.16
-Nodes (16): RequestInputSource, MountedRoute, mountedRoutes, read(), readAllowedSources(), readControllerImports(), readMountedRoutes(), readMountPrefixes() (+8 more)
+### Community 151 - "Metric Configuration"
+Cohesion: 0.20
+Nodes (12): base(), counterConfig(), gaugeConfig(), histogramConfig(), MetricData, cacheInvalidationFailuresTotal, cacheRequestsTotal, rateLimitRefusalsTotal (+4 more)
 
-### Community 217 - "Webhook Signing Helpers"
-Cohesion: 0.18
-Nodes (14): entry(), keysOf(), computeV1Signature(), decodeSecret(), signatureEntryMatches(), toUnixSeconds(), verifyWebhookSignatureForTest(), VerifyWebhookSignatureInput (+6 more)
-
-### Community 218 - "Shipment Event Payloads"
-Cohesion: 0.18
-Nodes (13): holdNeedsBuyerNotice(), holdNoticeOf(), FulfillmentOrderDelayed, FulfillmentOrderHoldNoticed, ShipmentEventLine, ShipmentEventPayload, ShipmentLostOwedLine, ShipmentLostPayload (+5 more)
-
-### Community 219 - "Webhook Event Catalog"
-Cohesion: 0.17
-Nodes (13): assertReadRule(), AsyncApiChannelsDocument, CatalogEvent, catalogue, eventsOf(), listWebhookEventCatalog(), MODULES_DIRECTORY, PUBLIC_RULE (+5 more)
-
-### Community 220 - "Shop Ownership Contracts"
-Cohesion: 0.18
-Nodes (16): cartReadyToCheckOut(), checkoutCase(), created(), Customer, found(), list(), mine(), NOT_FOUND (+8 more)
-
-### Community 221 - "Warning Expectation Helper"
-Cohesion: 0.18
-Nodes (12): ConsoleTarget, createWarningWatcher(), expectWarning(), matches(), textOf(), WarningEmitter, WarningMatcher, warnings (+4 more)
-
-### Community 222 - "Backup Drill Script"
-Cohesion: 0.26
-Nodes (14): backup_image(), BACKUP_REPOSITORY, die(), drill(), expect_heartbeat(), heartbeat_state(), mongosh_root(), raw_size() (+6 more)
-
-### Community 223 - "Deploy Drill Script"
-Cohesion: 0.26
-Nodes (12): assert_alive(), assert_heavy_worker_consuming(), assert_log_tail(), assert_running(), assert_worker_consuming(), assert_worker_scrape(), deploy(), DEPLOY_TIMEOUT (+4 more)
-
-### Community 224 - "Jest Configuration"
-Cohesion: 0.12
-Nodes (10): base, DEPTH_KNOBS, envFileValues, { existsSync, readFileSync }, maxWorkers, baseConfig, path, { parseEnv } (+2 more)
-
-### Community 225 - "Stryker Mutation Config"
-Cohesion: 0.12
-Nodes (15): concurrency, coverageAnalysis, dryRunTimeoutMinutes, htmlReporter, fileName, incremental, incrementalFile, jsonReporter (+7 more)
-
-### Community 226 - "Production Topology Tests"
+### Community 152 - "Production Topology Tests"
 Cohesion: 0.12
 Nodes (7): BACKING_SERVICES, ComposeFile, dockerfile, OWN_CODE_SERVICES, parsedCompose, PortMapping, wholeDockerfile
 
-### Community 227 - "Semantic Log Names Schema"
+### Community 153 - "Deploy Script"
+Cohesion: 0.23
+Nodes (10): compose(), COMPOSE_PROJECT_NAME, probe_ready(), record(), run_previous(), service_active(), deploy.sh script, show_logs() (+2 more)
+
+### Community 154 - "Deploy Drill Script"
+Cohesion: 0.26
+Nodes (12): assert_alive(), assert_heavy_worker_consuming(), assert_log_tail(), assert_prune_scoped(), assert_running(), assert_worker_consuming(), deploy(), DEPLOY_TIMEOUT (+4 more)
+
+### Community 155 - "Locale Tag Handling"
+Cohesion: 0.27
+Nodes (13): RFC-4647, RFC-5646, baseLanguage(), canonicalLocale(), canonicalLocaleSetter(), isWellFormedLocale(), parseCanonical(), dictionaryLocaleFor() (+5 more)
+
+### Community 156 - "Mail Transports"
+Cohesion: 0.19
+Nodes (12): logMailTransport, outboxMailTransport, registerDoubles(), DEVELOPMENT_TRANSPORTS, MailTransportAdapter, mailTransportProbe, mailTransportRegistry, registerMailTransport() (+4 more)
+
+### Community 157 - "Enum Filling"
+Cohesion: 0.21
+Nodes (13): dropEmptied(), enumFor(), EnumSources, fillIn(), isOwnName(), isStringList(), Placeholder, refersTo() (+5 more)
+
+### Community 158 - "Mutation CLI"
+Cohesion: 0.32
+Nodes (15): commands, merge(), option(), output(), planWave(), readFinished(), readJson(), readOutcomes() (+7 more)
+
+### Community 159 - "Managed Connections"
+Cohesion: 0.16
+Nodes (9): Logger, DependencyStatus, manageConnection(), ManagedConnection, ManagedConnectionOptions, UnavailabilityLatch, FakeHandle, mockedLogger (+1 more)
+
+### Community 160 - "Frontend Link Rules"
+Cohesion: 0.23
+Nodes (12): frontendLinksSchema, linkTemplate, fillPath(), FRONTEND_LINK_RULES, frontendLink(), ownLinkRows(), supportedLocale(), localeCandidatesFor() (+4 more)
+
+### Community 161 - "Serialization Plugin"
+Cohesion: 0.17
+Nodes (12): applySerialization(), isObjectId(), SerializableSchema, SerializeOptions, textifyDatesAndIds(), Probe, probeModel, probeSchema (+4 more)
+
+### Community 162 - "Stryker Configuration"
+Cohesion: 0.12
+Nodes (15): concurrency, coverageAnalysis, dryRunTimeoutMinutes, htmlReporter, fileName, incremental, incrementalFile, jsonReporter (+7 more)
+
+### Community 163 - "Warning Expectation Helper"
+Cohesion: 0.20
+Nodes (10): ConsoleTarget, createWarningWatcher(), expectWarning(), matches(), textOf(), WarningEmitter, WarningMatcher, warnings (+2 more)
+
+### Community 164 - "Dependency Drill Script"
+Cohesion: 0.38
+Nodes (13): call(), cleanup(), compose(), die(), drill(), drill_limit_holds(), expect_answer(), finding() (+5 more)
+
+### Community 165 - "Semantic Log Names"
 Cohesion: 0.13
 Nodes (14): semanticLogNames, additionalProperties, minLength, type, properties, semanticLogNames, pattern, type (+6 more)
 
-### Community 228 - "API Standards Audits"
-Cohesion: 0.15
-Nodes (15): api-http audit skill, API standards rule registry, IETF RateLimit header field rules, RFC 5789 PATCH and RFC 7396 JSON Merge Patch rules, RFC 6585 status code rules (428, 429, 431, 511), RFC 9110 HTTP semantics rules (GET safe, DELETE no body, 201, conditional requests), RFC 9111 caching rules (no-store on errors, private, Vary, 304), RFC 9457 problem details rules (+7 more)
+### Community 166 - "Tier Parity Check"
+Cohesion: 0.23
+Nodes (12): configSchema, covers(), differingFiles(), formatReport(), loadConfig(), PairReport, tierParity(), TierParityConfig (+4 more)
 
-### Community 229 - "CI Report Pulling"
+### Community 168 - "Media Sync"
+Cohesion: 0.24
+Nodes (11): main(), createS3Client(), isMissingObject(), mediaSettings(), CONTENT_TYPE_OF, FIXTURE_FOLDERS, fixtureFiles(), FixtureSyncResult (+3 more)
+
+### Community 169 - "GitHub Report Artifacts"
 Cohesion: 0.21
 Nodes (9): GitHubArtifact, MissingReason, NewestReport, download(), install(), listArtifacts(), PULLED_FILES, REPORT_DIRECTORY (+1 more)
 
-### Community 230 - "Shipment Lifecycle"
-Cohesion: 0.19
-Nodes (11): defineLifecycle(), Lifecycle, LifecycleEvent, LifecycleTable, ShipmentEvent, shipmentLifecycle, build(), lifecycle (+3 more)
-
-### Community 231 - "Postal Address Encryption"
-Cohesion: 0.27
-Nodes (9): FIELDS, PostalAddressField, decryptDestination(), destinationAad(), encryptDestination(), mapDestination(), destinationFor(), fieldsOf() (+1 more)
-
-### Community 232 - "Idempotency Tests"
-Cohesion: 0.15
-Nodes (13): OutcomeUnknownSink, registerOutcomeUnknownSink(), onRegistered(), facts(), create, findOne, fingerprintOfFirstClaim(), flush() (+5 more)
-
-### Community 233 - "Task Presenter and Reads"
-Cohesion: 0.30
-Nodes (13): jurisdictionScope(), presentTask(), presentTaskListItem(), previewOf(), storedTaskOf(), withView(), earlierThan(), getById() (+5 more)
-
-### Community 234 - "Worker Lifecycle Tests"
-Cohesion: 0.13
-Nodes (14): quiet(), resolve(), successShape(), until(), waitForStoredRead(), failBoot, loaded, registerSignalHandlers (+6 more)
-
-### Community 235 - "Dev Dependencies"
+### Community 170 - "Dev Dependencies"
 Cohesion: 0.15
 Nodes (14): @babel/plugin-transform-modules-commonjs, eslint-plugin-jest, jscpd, @mdit-vue/shared, devDependencies, @babel/plugin-transform-modules-commonjs, eslint-plugin-jest, eslint-plugin-jsdoc (+6 more)
 
-### Community 236 - "Password Hashing"
-Cohesion: 0.26
-Nodes (11): RFC-9106, passwordHashSchema, positive, Derivation, derive, encode(), hashPassword(), hashPasswordSync() (+3 more)
+### Community 171 - "Backup Job Helpers"
+Cohesion: 0.22
+Nodes (10): ensure_repository(), heartbeat(), log(), RESTIC_CACHE_DIR, RESTIC_PASSWORD_FILE, RESTIC_REPOSITORY, run_job(), s3_rclone() (+2 more)
 
-### Community 237 - "Payments and Returns Contracts"
-Cohesion: 0.19
-Nodes (14): EU withdrawal right / withdraw button (returns), Payment dispute lifecycle (opened, updated), Payment refund lifecycle (settled, failed, reversed), Step-up critical tier (create:Payment, create:Refund, receive:Return), Payments webhook events contract (payment.*), Payments authorization rules and sets, Payments OpenAPI contract, Returns webhook events contract (return.*) (+6 more)
+### Community 172 - "Code Audit Skills"
+Cohesion: 0.33
+Nodes (10): Audit skill: reachability, Step beneath a door (guarded step), Audit skill: silent-failures, Ten silent-failure shapes, Audit skill: spec-drift, Spec-drift two-pass method (frozen expectations), Audit skill: spec-gaps, Audit skill: suite-bloat (+2 more)
 
-### Community 238 - "Personas Schema"
-Cohesion: 0.14
-Nodes (13): accounts, staffTotpSecret, additionalProperties, type, additionalProperties, properties, accounts, staffTotpSecret (+5 more)
+### Community 173 - "Personal Data Assembly"
+Cohesion: 0.24
+Nodes (8): readModuleFragment(), assemblePersonalData(), PersonalDataSection, readPersonalDataSections(), retarget(), stageExportSchema(), contracted, declaredReads()
 
-### Community 239 - "Controller Catch Lint Rule"
+### Community 174 - "Permission Vocabulary Rendering"
+Cohesion: 0.23
+Nodes (12): assertUnique(), fieldOfEach(), mappingKeys(), PermissionVocabulary, Raw, readPermissionVocabulary(), renderList(), renderPermissionVocabulary() (+4 more)
+
+### Community 175 - "Controller Catch ESLint Rule"
 Cohesion: 0.20
 Nodes (11): controllerChainMustCatch, grandparentOf(), HANDLER_METHODS, insideExportedFunction(), insidePromiseHandler(), isEnclosingFunction(), isPromiseCallbackFunction(), MessageIds (+3 more)
 
-### Community 240 - "Guarded Steps Barrel Test"
+### Community 176 - "Scenario Registry Rendering"
+Cohesion: 0.33
+Nodes (13): declares(), foldersDeclaring(), GeneratedFile, identifier(), namesIn(), renderCollection(), renderDevelopmentDoublesRegistry(), renderDoublesRegistry() (+5 more)
+
+### Community 177 - "Barrel Guarded Steps"
 Cohesion: 0.16
-Nodes (13): barrel(), barrels, { checker, leaksOf }, compilerOptions, FIXTURE, fixtureGuard, guardOver(), isTaggedInternal() (+5 more)
+Nodes (13): barrel(), barrels, compilerOptions, FIXTURE, fixtureGuard, guardOver(), isTaggedInternal(), KNOWN_STEPS (+5 more)
 
-### Community 241 - "OAuth Site Config"
-Cohesion: 0.23
-Nodes (13): siteConfig, backendUrl(), getOAuthCredentials(), isOAuthProviderConfigured(), OAuthCallbackError, oauthConfig, OAuthCredentials, oauthFrontendCallbackBase() (+5 more)
+### Community 178 - "Operator Identity Config"
+Cohesion: 0.31
+Nodes (8): siteConfig, operatorIdentity(), operatorIdentityIfSet(), REQUIRED, requiredValue(), requireOperator(), REQUIRED, REQUIRED_VARIABLES
 
-### Community 242 - "JSON Body Depth Limit"
-Cohesion: 0.22
-Nodes (9): exceedsDepth(), JSON_BODY_TYPES, limitJsonDepth(), RFC-7396, requireJsonObjectBody(), RFC-5789, RFC-8259, run() (+1 more)
+### Community 179 - "RabbitMQ Job Queue"
+Cohesion: 0.24
+Nodes (13): RabbitMQ, dispatchJob, enqueueEmail, Job kinds (light, external, heavy), Durable fallback jobs collection, Connection recovery, Urgent mail queue, RabbitMQ: usage (+5 more)
 
-### Community 243 - "Validation Messages"
-Cohesion: 0.20
-Nodes (10): attributeOf(), messageFor(), NAMED_FORMATS, registerValidationMessages(), sizeKey(), TYPE_WORDS, dictionary, field() (+2 more)
-
-### Community 244 - "Product Tax Config"
-Cohesion: 0.26
-Nodes (9): productPagePath(), productsConfig, vatRateDefault(), vatRateReduced(), RateType, resolveTaxRate(), TaxClass, configure() (+1 more)
-
-### Community 245 - "Backup Common Script"
-Cohesion: 0.23
-Nodes (9): ensure_repository(), heartbeat(), log(), RESTIC_CACHE_DIR, RESTIC_PASSWORD_FILE, RESTIC_REPOSITORY, run_job(), secret_from_file() (+1 more)
-
-### Community 246 - "Install Script Allowlist"
-Cohesion: 0.15
-Nodes (13): allowScripts, esbuild, fsevents, @hyperjump/json-pointer, @hyperjump/json-schema, @hyperjump/json-schema-core, @hyperjump/pact, mongodb-memory-server (+5 more)
-
-### Community 247 - "Frontend Page Types"
-Cohesion: 0.15
-Nodes (13): contact, emailChange, emailUndo, export, order, privacy, product, reset (+5 more)
-
-### Community 248 - "Barrel Allowed Sources Rule"
+### Community 180 - "Barrel Allowed Sources"
 Cohesion: 0.17
 Nodes (7): barrelAllowedSources, MessageIds, Options, PRESENTER_SOURCES, TYPE_SOURCES, VALUE_SOURCES, tester
 
-### Community 249 - "Image Upload Limits"
+### Community 181 - "Artifact Regeneration"
+Cohesion: 0.22
+Nodes (10): OWNED_SCENARIO_FILES, pruneStrayGenerated(), checkOnly, handOver(), installOnly, run(), skipSync, Step (+2 more)
+
+### Community 182 - "Scaffold Apply"
+Cohesion: 0.28
+Nodes (9): applyScaffold(), labelledFields(), refusalsFor(), takenSchemaNames(), writePlanned(), FormatText, collidingSchemas(), COPIED (+1 more)
+
+### Community 183 - "Module Scaffold Planning"
+Cohesion: 0.16
+Nodes (16): TAG_FAMILY_OF_TIER, ModuleNames, auditFiles(), declarationFiles(), planModule(), PlannedFile, runtimeFiles(), ScaffoldPlan (+8 more)
+
+### Community 184 - "Scaffold Measurement"
+Cohesion: 0.23
+Nodes (10): allPassed, Check, CHECKS, FOLDERS, results, run(), SCRATCH, assembleScratchCopy() (+2 more)
+
+### Community 185 - "Image Limits Schema"
 Cohesion: 0.15
 Nodes (13): properties, exclusiveMinimum, maximum, type, exclusiveMinimum, maximum, type, maxDimension (+5 more)
 
-### Community 250 - "Idempotency Record Model"
-Cohesion: 0.19
-Nodes (9): idempotencyConfig, IDEMPOTENCY_RECORD_STATES, IdempotencyRecordDocument, IdempotencyRecordModel, idempotencyRecordSchema, IdempotencyRecordState, PAYLOAD, PAYLOAD (+1 more)
+### Community 186 - "Time Zone Helpers"
+Cohesion: 0.29
+Nodes (7): dayInZone(), endOfUtcDay(), oneCalendarMonthLaterUtc(), startOfDayInZone(), wallClockAsUtc(), yearInZone(), zonedStartOfDay()
 
-### Community 251 - "Conditional Write Tests"
-Cohesion: 0.19
-Nodes (10): LocaleModel, WebhookSubscriptionModel, DELETABLE, editPartOf(), etagOf(), patchAfter(), Resource, resourceNamed() (+2 more)
+### Community 187 - "SMTP Mail Transport"
+Cohesion: 0.24
+Nodes (11): mailConfig, supportEmail(), mailDelivers(), OutgoingMail, renderMessage(), getTransporter(), resetTransporter(), sendBySmtp() (+3 more)
 
-### Community 252 - "Compliance Audit Rules"
+### Community 188 - "Image Signature Detection"
+Cohesion: 0.21
+Nodes (11): CANONICAL_MIME_BY_ALIAS, hasMarker(), HEADER_LENGTH, identifyImage(), identifyImageFile(), ImageFormat, SignedType, JPEG (+3 more)
+
+### Community 189 - "Job Dispatch"
+Cohesion: 0.19
+Nodes (10): dispatchJob(), DispatchOutcome, PublishOptions, publishToQueue(), holdJob(), holdJobMock, isQueueEnabledMock, JOB (+2 more)
+
+### Community 190 - "Provider Registry"
+Cohesion: 0.24
+Nodes (8): resolveMailTransport(), createProviderRegistry(), createSharedProviderRegistry(), ProviderRegistry, registryOver(), requireProvider(), sharedKey(), DEVELOPMENT
+
+### Community 191 - "Image Uploads"
+Cohesion: 0.27
+Nodes (11): uploadConfig, bodyRecordOf(), claimUpload(), ImageChanges, readUploadedImage(), RequestImage, writeWithUploadedImage(), promoted() (+3 more)
+
+### Community 192 - "Locale Context"
+Cohesion: 0.15
+Nodes (17): markDraftPreview(), createLocaleContext(), createPreviewContext(), getCurrentLocale(), getLocaleContext(), LocaleContext, localeStorage, runWithLocale() (+9 more)
+
+### Community 193 - "Email Locale Tests"
 Cohesion: 0.17
-Nodes (12): Rule: legal pages published, Rule: marketing email unsubscribe, Rule: security.txt disclosure, Rule: no plaintext sensitive data, Rule: signup terms acceptance recorded, compliance-backend audit skill, compliance-frontend audit skill, Compliance rule registry (+4 more)
+Nodes (10): fixtureNoticeEmail(), BODY, FOOTER, isQueueEnabledMock, jobFor(), publishToQueueMock, REQUEST, sendMailMock (+2 more)
 
-### Community 253 - "TypeScript Include Globs"
+### Community 194 - "Restore Drill Script"
+Cohesion: 0.36
+Nodes (9): compare_counts(), compare_tables(), drill(), fail(), restore_database(), restore_files(), restore_media(), restore-drill.sh script (+1 more)
+
+### Community 195 - "Monitoring and Alerting Docs"
+Cohesion: 0.21
+Nodes (12): Loki (log store) page, Prometheus (operate doc), Prometheus alert rules (infra rules, app rules), Alertmanager routing and ALERT_* knobs, Phone push (ntfy, Telegram, Pushover), Upgrading the Prometheus image (v3, rollback floor v2.55.1), Watchdog heartbeat alert, Per-service secret files (+4 more)
+
+### Community 196 - "Contracts and Errors Docs"
+Cohesion: 0.18
+Nodes (12): GET /config boot answer, publicConfig module manifest member, Contracts (reference), Contract bundling (root plus per-module fragments to generated bundles), Three Spectral rulesets, Endpoints (reference), Error Responses (RFC 9457 problem details), errors[] extension with stable code (+4 more)
+
+### Community 197 - "Reference Docs and Jobs"
+Cohesion: 0.18
+Nodes (12): Data (reference), db:sync index reconciliation (schema owner), One-off data scripts under scripts/ops (idempotent, no ledger), TTL index windows and autoIndex behaviour, Glossary (per-module language), Scheduled jobs (supercronic, JobDeclaration, withLease), Package Dependencies (reference), Package Scripts (reference) (+4 more)
+
+### Community 198 - "Redis Cache Docs"
+Cohesion: 0.26
+Nodes (12): Redis Cache hub, claimCacheRefresh, Draft preview cache bypass, invalidateCache / invalidateCacheTagsLogged, Redis cache: keys, size and headers, Redis cache: refresh-ahead, scopeKey / hasAnonymousReadScope, setCache middleware (+4 more)
+
+### Community 199 - "TypeScript Include Globs"
 Cohesion: 0.17
 Nodes (12): api.generated/**/*.ts, k8s/**/*.ts, package.json, scenarios/**/*.json, scenarios/**/*.ts, scripts/**/*.ts, shared/contracts/*.ts, shared/locales/*.json (+4 more)
 
-### Community 254 - "Upload Size Limits"
-Cohesion: 0.17
-Nodes (12): devTtlMaxSeconds, maxBytes, exclusiveMinimum, maximum, type, maxBytes, uploads, required (+4 more)
+### Community 200 - "Upload Size Limits"
+Cohesion: 0.20
+Nodes (10): maxBytes, exclusiveMinimum, maximum, type, maxBytes, uploads, additionalProperties, properties (+2 more)
 
-### Community 255 - "Guest Sets Schema"
+### Community 201 - "Jest Test Ignores"
+Cohesion: 0.17
+Nodes (12): <rootDir>/.claude/worktrees/, <rootDir>/src/modules/[^/]+/tests/contract/, <rootDir>/tests/broker/, <rootDir>/tests/contract/, <rootDir>/tests/cross-cutting/contract-bundles.test.ts, <rootDir>/tests/fuzz/, <rootDir>/tests/integration/journeys/, <rootDir>/tests/replicas/ (+4 more)
+
+### Community 202 - "Guest Permission Sets"
 Cohesion: 0.23
 Nodes (12): properties, type, additionalProperties, properties, type, description, guest, sets (+4 more)
 
-### Community 256 - "Test Persona Accounts"
-Cohesion: 0.17
-Nodes (12): properties, additionalProperties, properties, type, admin, secondShopper, twoFactor, additionalProperties (+4 more)
+### Community 203 - "Cookie and Bearer Tokens"
+Cohesion: 0.24
+Nodes (7): cookieOf(), bearerOf(), readSessionCookie(), RFC-6750, RFC-9110, getTokenBearer(), app
 
-### Community 257 - "ID Path Validation"
-Cohesion: 0.17
-Nodes (9): carriedAt(), collectIdPaths(), fieldIdIssue(), IdPath, idPathsOf(), isIdString(), isSchemaNode(), malformedIdIssues() (+1 more)
+### Community 204 - "Constant-Time Auth Resolvers"
+Cohesion: 0.24
+Nodes (5): constantTimeEqual(), digestOf(), registerAuthResolver(), adminKeyResolver, router
 
-### Community 258 - "Docs Mermaid Component"
+### Community 205 - "Email Policy Checks"
+Cohesion: 0.29
+Nodes (10): RFC-7505, addressesOf(), checkEmailPolicy(), EmailPolicy, hasAddressRecord(), hasMxRecord(), isNoDataError(), mxResolver (+2 more)
+
+### Community 206 - "Domain Event Outbox"
+Cohesion: 0.31
+Nodes (11): In-process domain event bus (kernel/events.ts), Modules: dependency graph and boot order, The event bus is not transactional, Transactional Outbox, announceInTransaction, announceWithin, Poison (dead) events, enqueueOutboxEvent (+3 more)
+
+### Community 207 - "Mermaid Diagram Docs Component"
 Cohesion: 0.24
 Nodes (8): attachToUnprocessed(), enhanceApp(), openOverlay(), mermaidOptions, host, { isDark }, props, render()
 
-### Community 259 - "Audience Customer Guest"
-Cohesion: 0.14
-Nodes (14): customer, guest, additionalProperties, properties, required, type, additionalProperties, type (+6 more)
-
-### Community 260 - "Jest Ignore Patterns"
+### Community 208 - "Persona Accounts Schema"
 Cohesion: 0.18
-Nodes (11): <rootDir>/.claude/worktrees/, <rootDir>/src/modules/[^/]+/tests/contract/, <rootDir>/tests/broker/, <rootDir>/tests/contract/, <rootDir>/tests/cross-cutting/contract-bundles.test.ts, <rootDir>/tests/fuzz/, <rootDir>/tests/integration/journeys/, <rootDir>/tests/replicas/ (+3 more)
+Nodes (10): accounts, staffTotpSecret, additionalProperties, properties, staffTotpSecret, required, $schema, minLength (+2 more)
 
-### Community 261 - "No Persistence Imports Rule"
+### Community 209 - "Idempotency Retention Config"
+Cohesion: 0.18
+Nodes (11): retentionHours, properties, additionalProperties, properties, required, type, idempotency, retentionHours (+3 more)
+
+### Community 210 - "No-Persistence-Imports Lint Rule"
 Cohesion: 0.22
 Nodes (7): DEFAULT_BINDINGS, MessageIds, noPersistenceImports, Options, RuleOptions, STRICT, tester
 
-### Community 262 - "Pending Email Schema"
-Cohesion: 0.50
-Nodes (4): additionalProperties, properties, type, pendingEmail
+### Community 211 - "Entity Name Derivation"
+Cohesion: 0.38
+Nodes (9): deriveNames(), hyphenate(), isValidEntityName(), lowerFirst(), pascal(), permissionSetName(), pluralOf(), singular() (+1 more)
 
-### Community 263 - "Frontend Links Schema"
-Cohesion: 0.18
-Nodes (11): type, additionalProperties, type, properties, links, staffPages, staticPages, additionalProperties (+3 more)
-
-### Community 264 - "Provider Registry"
-Cohesion: 0.29
-Nodes (7): createProviderRegistry(), createSharedProviderRegistry(), ProviderRegistry, registryOver(), requireProvider(), sharedKey(), DEVELOPMENT
-
-### Community 265 - "Breached Password Check"
+### Community 212 - "Module Scaffolding CLI"
 Cohesion: 0.35
-Nodes (6): bundledList, checkHibpRange(), checkPasswordBreach(), isInBundledBreachList(), parseRangeLine(), breachedPasswordsConfig
+Nodes (8): isValidModuleName(), isRefusal(), parseArguments(), ParseRefusal, USAGE, valueAfter(), main(), OPEN_DECISIONS
 
-### Community 266 - "Product Availability Reads"
-Cohesion: 0.33
-Nodes (10): anonymousCaller(), availabilityOfProducts(), build(), entriesOf(), keyOf(), listProductAvailability(), parseStored(), readMany() (+2 more)
+### Community 213 - "OpenAPI Spectral Rules"
+Cohesion: 0.18
+Nodes (11): spectral.yaml (bundle OpenAPI ruleset), Rule: date-fields-have-format, Rule: error-responses-are-problem-json (RFC 9457), Rules: names-in-us-english-*, Rules: operationId and schema naming conventions, Rule: no-nullable-keyword (OpenAPI 3.1), Rule: operation-security-declared, Rule: string-declares-max-length (+3 more)
 
-### Community 267 - "API Key Endpoints"
-Cohesion: 0.33
-Nodes (6): revokeApiKey(), getApiKey(), listApiKeys, mintApiKey(), router, apiKeysService
+### Community 214 - "Lifecycle State Tables"
+Cohesion: 0.22
+Nodes (9): defineLifecycle(), Lifecycle, LifecycleEvent, LifecycleTable, build(), lifecycle, Status, STATUSES (+1 more)
 
-### Community 268 - "Preorder Late Tests"
+### Community 215 - "Runtime Dependencies"
+Cohesion: 0.22
+Nodes (10): @aws-sdk/client-s3, dotenv, mongodb, @opentelemetry/instrumentation-http, dependencies, @aws-sdk/client-s3, dotenv, mongodb (+2 more)
+
+### Community 216 - "Alerting Heartbeat Rules"
+Cohesion: 0.31
+Nodes (10): Alerting pipeline heartbeat chain (Watchdog, Alertmanager, Gatus), prometheus.infra-rules.yaml (alerting and host rules), AlertmanagerNotificationsFailing alert, DiskAlmostFull alert (percentage or predict_linear), PrometheusRuleEvaluationFailures alert, prometheus.infra-rules.test.yaml (promtool unit tests), Watchdog alert (heartbeat, always firing), prometheus.production.config.yaml (production Prometheus config) (+2 more)
+
+### Community 217 - "OpenTelemetry and Logging"
 Cohesion: 0.27
-Nodes (9): expectedAtOf(), inDays(), mockEnqueueEmail, preorder(), promisedAtOf(), statusOf(), trailOf(), typesOf() (+1 more)
+Nodes (10): OpenTelemetry (operate doc), Log and trace correlation via trace_id, NODE_TRUSTED_INGRESS, OTel auto-instrumentation (http, express, mongoose, redis), OTel Collector, src/infrastructure/runtime/otel-sdk.ts (startTracing), publicEndpointPropagator (no inbound remote parent, span link instead), Winston & Audit Logs (operate doc) (+2 more)
 
-### Community 269 - "Restore Drill Script"
-Cohesion: 0.42
-Nodes (7): compare_counts(), drill(), fail(), restore_database(), restore_files(), restore-drill.sh script, wait_for_throwaway()
-
-### Community 270 - "Defaults Config Schema"
+### Community 218 - "Shared Defaults Schema"
 Cohesion: 0.20
-Nodes (10): idempotency, pagination, responseCache, uploads, additionalProperties, properties, required, type (+2 more)
+Nodes (10): idempotency, pagination, responseCache, uploads, additionalProperties, required, type, images (+2 more)
 
-### Community 271 - "Pagination Page Size"
+### Community 219 - "Pagination Page Size"
 Cohesion: 0.20
 Nodes (10): pageSize, exclusiveMinimum, maximum, type, additionalProperties, properties, required, type (+2 more)
 
-### Community 272 - "Role Scope Schema"
+### Community 220 - "Role Scope Assignment"
 Cohesion: 0.20
 Nodes (10): platform, tenant, type, properties, type, assignable, name, scope (+2 more)
 
-### Community 273 - "Idempotency Retention Config"
-Cohesion: 0.20
-Nodes (10): retentionHours, additionalProperties, properties, required, type, idempotency, retentionHours, exclusiveMinimum (+2 more)
+### Community 221 - "Unused Component Pruning"
+Cohesion: 0.33
+Nodes (8): collect(), collectSchemes(), ComponentMap, Findings, pointerOf(), pruneUnused(), reachable(), pruned()
 
-### Community 274 - "Scenario Client"
+### Community 222 - "Docs Front-Matter Checks"
+Cohesion: 0.33
+Nodes (8): AUDIENCES, DocumentPage, FactFinding, frontMatterOf(), missingFrontMatter(), missingScripts(), npmScriptsCited(), PAGE_TYPES
+
+### Community 223 - "AsyncAPI Event Contracts"
 Cohesion: 0.29
-Nodes (8): answerChallenge(), Attempt, Method, Problem, readAttempt(), ScenarioFlowError, send(), signIn()
+Nodes (10): Outbox backoff cases, AsyncAPI domain events section, outbox.event_dead domain event, AsyncAPI root preamble, AsyncAPI worker queues section, worker.email.send channel, worker.email.urgent channel, worker.image.digest channel (+2 more)
 
-### Community 275 - "Browser Event Relay"
-Cohesion: 0.29
-Nodes (6): browserEvents, registerBrowserEvents(), relayEvent(), body(), CONTEXT, mockEmit
+### Community 224 - "Human Challenge Antibot"
+Cohesion: 0.38
+Nodes (7): isHumanChallengeEnabled(), resolveHumanChallengeProvider(), AntibotRung, logAntibotRefusal(), refuseAntibot(), humanChallengeGate(), refuse()
 
-### Community 276 - "Scope Sets Schema"
+### Community 225 - "Total Sort Order Test"
+Cohesion: 0.31
+Nodes (9): isTotal(), listSourceFiles(), pagedFindSorts(), pagedSortStages(), sortKeys(), SortStage, SOURCE_ROOT, TOTAL_SORT_CONSTANTS (+1 more)
+
+### Community 226 - "Rate Limit Test Harness"
+Cohesion: 0.24
+Nodes (6): stopLimitsRedis(), appWithGlobalLimit(), withReloadedRateLimits(), asAccount(), FakeClient, seam
+
+### Community 227 - "Permission Set Metadata"
 Cohesion: 0.39
 Nodes (9): scope, sets, title, required, required, required, description, name (+1 more)
 
-### Community 277 - "Roles Version Schema"
+### Community 228 - "Banned Items Schema"
+Cohesion: 0.40
+Nodes (5): additionalProperties, properties, required, type, banned
+
+### Community 229 - "Stryker Slice Ignorer"
+Cohesion: 0.33
+Nodes (7): activeSlice, IgnorerPath, NodeLocation, outsideSlice(), parseSlice(), strykerPlugins, pluginWith()
+
+### Community 230 - "Audit Twin Comparison"
+Cohesion: 0.36
+Nodes (7): AUDIT_TWIN_FILES, AuditTwinProblem, comparableText(), compareAuditTwin(), formatAuditTwinProblems(), makeRoot(), roots
+
+### Community 231 - "Tool Listing Runner"
+Cohesion: 0.25
+Nodes (7): listing(), name, root, summary(), TOOLS, mockToolArguments, runTool()
+
+### Community 232 - "Role Version Schema"
 Cohesion: 0.22
 Nodes (9): additionalProperties, type, properties, roles, version, items, type, items (+1 more)
 
-### Community 278 - "Cookie Name Schema"
+### Community 233 - "Cookie Name Patterns"
 Cohesion: 0.22
 Nodes (9): additionalProperties, type, additionalProperties, propertyNames, type, properties, cookies, pattern (+1 more)
 
-### Community 279 - "Secret Purpose Schema"
+### Community 234 - "Secret Purpose Schema"
 Cohesion: 0.22
 Nodes (9): properties, minLength, type, name, purpose, secret, minLength, type (+1 more)
 
-### Community 280 - "Google OAuth Provider"
-Cohesion: 0.25
-Nodes (4): googleOAuthProvider, callbackWith(), exchange(), EXPECTED
+### Community 235 - "Support Config Schema"
+Cohesion: 0.40
+Nodes (5): support, additionalProperties, properties, required, type
 
-### Community 281 - "Order Line Rules"
-Cohesion: 0.36
-Nodes (6): checkOrderLines(), HasBuyer, isDigitalOnlyOrder(), isShippedItem(), OrderLineCandidate, OrderLinesVerdict
-
-### Community 282 - "Password Set Paths"
-Cohesion: 0.25
-Nodes (8): bodySchemaNames(), changePath, operationsThatSetAPassword(), PasswordSetPath, RawSpec, resetPath, signupPath, SPEC_FILE
-
-### Community 283 - "Total Pagination Sort"
+### Community 236 - "Email Worker Handling"
 Cohesion: 0.33
-Nodes (8): isTotal(), listSourceFiles(), pagedSortStages(), sortKeys(), SortStage, SOURCE_ROOT, TOTAL_SORT_CONSTANTS, UNIQUE_KEYS
+Nodes (6): handleEmailJob(), sendTemplatedEmail(), mockedMailer, DATA, sendMailMock, sentFor()
 
-### Community 284 - "Authorization Roles Schema"
+### Community 237 - "Email Dispatch Tests"
+Cohesion: 0.22
+Nodes (6): enqueueEmail(), FIXTURE_DATA, dispatchJobMock, loggerMock, REQUEST, sendMailMock
+
+### Community 238 - "Tracing Span Helpers"
+Cohesion: 0.39
+Nodes (4): getTracer(), markSpanFailed(), recordErrorOnActiveSpan(), withSpan()
+
+### Community 239 - "Brand Logo Icons"
+Cohesion: 0.25
+Nodes (8): Teal 'g' brand logo, Android Chrome icon 192x192: teal 'g' inside open circle logo, Android Chrome icon 512x512: teal 'g' inside open circle logo, Apple touch icon: teal 'g' logo, Favicon 16x16: teal 'g' logo, Favicon 32x32: teal 'g' logo, Windows tile 150x150: teal 'g' logo on white, safari-pinned-tab.svg (potrace monochrome logo)
+
+### Community 240 - "Email and Internationalisation"
+Cohesion: 0.29
+Nodes (8): Email & Rendering, The e2e guard (NODE_E2E_RUN refuses non-local SMTP), NODE_MAIL_TRANSPORT registry (smtp, log, outbox), Templates interpolate, they do not translate, Internationalisation, Request-scoped t via getFixedT and AsyncLocalStorage, Database overrides overlay on locale files, Validation messages (Zod rule keys and attribute labels)
+
+### Community 241 - "Authorization Roles Schema"
 Cohesion: 0.25
 Nodes (7): audience, roles, version, additionalProperties, required, $schema, type
 
-### Community 285 - "Frontend Links Generated"
-Cohesion: 0.25
-Nodes (7): links, staffPages, staticPages, additionalProperties, required, $schema, type
-
-### Community 286 - "Image Limits Schema"
+### Community 242 - "Image Processing Limits"
 Cohesion: 0.25
 Nodes (8): maxDimension, maxInputPixels, quarantineRetentionHours, thumbnailDimension, additionalProperties, required, type, images
 
-### Community 287 - "Mutation Test Targets"
+### Community 243 - "Mutation Testing Scope"
 Cohesion: 0.25
 Nodes (8): src/domain-primitives/**/*.ts, !src/**/*.generated.ts, src/infrastructure/**/*.ts, src/kernel/**/*.ts, !src/modules/*/index.ts, !src/modules/*/tests/**, src/modules/*/**/*.ts, mutate
 
-### Community 288 - "Order Backdating Helpers"
-Cohesion: 0.36
-Nodes (7): backdateHistory(), backdateOrder(), mover(), settleAuditTrail(), shiftStage(), TRAILS, AuditLogModel
-
-### Community 289 - "No Hardcoded Text Rule"
+### Community 244 - "No Hardcoded Text Rule"
 Cohesion: 0.29
 Nodes (5): CARRIERS, MessageIds, noHardcodedUserText, Options, tester
 
-### Community 290 - "Response Cache Schema"
-Cohesion: 0.25
-Nodes (8): maximum, minimum, type, devTtlMaxSeconds, responseCache, additionalProperties, properties, type
+### Community 245 - "Pending Updates Script"
+Cohesion: 0.32
+Nodes (3): check(), is_newer(), pending-updates.sh script
 
-### Community 291 - "Credential Field Tests"
-Cohesion: 0.36
-Nodes (5): isPublishable(), PUBLISHABLE, secretValues(), sensitivePaths(), subSchema()
+### Community 246 - "Response Cache TTL"
+Cohesion: 0.20
+Nodes (10): devTtlMaxSeconds, maximum, minimum, type, devTtlMaxSeconds, responseCache, additionalProperties, properties (+2 more)
 
-### Community 292 - "Email Locale Tests"
-Cohesion: 0.25
-Nodes (6): BODY, isQueueEnabledMock, jobFor(), publishToQueueMock, REQUEST, sendMailMock
+### Community 247 - "Pseudonymisation Key Derivation"
+Cohesion: 0.39
+Nodes (6): pseudonymConfig, correlationDigest(), pseudonymise(), PseudonymPurpose, subkeyFor(), RFC-5869
 
-### Community 293 - "Limits Redis Tests"
-Cohesion: 0.25
-Nodes (7): freshLimits(), mockClient, mockClose, mockConnect, mockCreateClient, mockDestroy, mockSendCommand
+### Community 248 - "Replace-Patch Parity Test"
+Cohesion: 0.32
+Nodes (7): extraOf(), Operation, pairs, resolve(), Schema, shapeOf(), Spec
 
-### Community 294 - "PubSub Client Tests"
-Cohesion: 0.36
-Nodes (7): clients, connectResult(), FakeClient, freshPubSub(), makeClient(), publishResult(), subscribeResult()
+### Community 249 - "Worker Process Tests"
+Cohesion: 0.29
+Nodes (6): calls, createStop, freePort(), registerModules, stopProcess, withStartedWorker()
 
-### Community 295 - "Webhook Sink TLS Tests"
+### Community 250 - "Webhook Sink TLS Test"
 Cohesion: 0.25
 Nodes (4): ca, cert, key, TLS_DIRECTORY
 
-### Community 296 - "Users Access Contract"
-Cohesion: 0.33
-Nodes (7): access module, Users authorization rules, ban:User, delete:User (stepUp critical), Users OpenAPI contract, assign/revoke role operations, Purchase hold operations
+### Community 252 - "Customer Audience Schema"
+Cohesion: 0.14
+Nodes (14): customer, guest, additionalProperties, properties, required, type, additionalProperties, type (+6 more)
 
-### Community 297 - "Favicon Logo Variants"
-Cohesion: 0.29
-Nodes (7): Favicon logo: teal circular 'g' mark, 192x192, Favicon logo: teal 'g' mark, 512x512 variant, Apple touch icon variant of the 'g' logo, 16x16 favicon variant of the 'g' logo, 32x32 favicon variant of the 'g' logo, Windows tile variant of the 'g' logo, Safari pinned-tab monochrome SVG icon (potrace-traced)
-
-### Community 298 - "Defaults Generated Schema"
-Cohesion: 0.29
-Nodes (6): defaults, additionalProperties, properties, required, $schema, type
-
-### Community 299 - "Secret Setter Config"
+### Community 253 - "Secret Necessity Schema"
 Cohesion: 0.29
 Nodes (7): necessity, purpose, secret, setter, required, kind, name
 
-### Community 300 - "TSConfig Jest Extension"
+### Community 254 - "TypeScript Config"
 Cohesion: 0.29
 Nodes (6): ./tsconfig.json, compilerOptions, module, moduleResolution, verbatimModuleSyntax, extends
 
-### Community 301 - "Re-encryption Script"
+### Community 255 - "Demo Mail Outbox"
+Cohesion: 0.43
+Nodes (5): clearDemoOutbox(), DemoOutboxEmail, outbox, readDemoOutbox(), recordDemoEmail()
+
+### Community 256 - "Authorization Keys Rules"
 Cohesion: 0.38
-Nodes (6): dryRun, main(), runAll(), walks, emptyReport(), ReencryptReport
+Nodes (7): Generated authorization keys bundle, No wildcard / manage action principle, Note rules and permission sets (display/admin staff doors), Authorization conformance cases, Permission-model version cases, Kernel authorization keys fragment (Translation), Authorization keys root template
 
-### Community 302 - "GitHub OAuth Provider Tests"
+### Community 257 - "Roles and Personas Generation"
+Cohesion: 0.33
+Nodes (7): Generated authorization roles, Authorization roles root, Generated demo personas, Personas root, notes authorization rules and sets, notes role grants, notes OpenAPI contract
+
+### Community 259 - "Moderator Accounts Schema"
 Cohesion: 0.29
-Nodes (4): githubOAuthProvider, CALLBACK, EXPECTED, TOKEN
+Nodes (7): additionalProperties, properties, type, additionalProperties, type, accounts, moderator
 
-### Community 303 - "Orders and Payments Events"
+### Community 260 - "Validation Messages"
+Cohesion: 0.48
+Nodes (6): attributeOf(), messageFor(), NAMED_FORMATS, registerValidationMessages(), sizeKey(), TYPE_WORDS
+
+### Community 261 - "Audit Change Tracking"
+Cohesion: 0.43
+Nodes (5): AuditChanges, AuditedFields, differs(), FieldChange, FIELDS
+
+### Community 262 - "Test Factories"
+Cohesion: 0.48
+Nodes (5): FactoryIdentity, identityOf(), OverridesFor, toDate(), toObjectId()
+
+### Community 263 - "Email Normalization"
+Cohesion: 0.52
+Nodes (4): canonicalMailbox(), DOT_INSENSITIVE_DOMAINS, normalizeEmail(), mailboxCase
+
+### Community 264 - "Span Scrubbing"
+Cohesion: 0.43
+Nodes (4): KEPT_EXCEPTION_ATTRIBUTES, scrubbingExporter(), scrubSpan(), exported()
+
+### Community 265 - "Contract Search Parity"
+Cohesion: 0.33
+Nodes (5): aliases, resolve(), searchPairs, spec, successShape()
+
+### Community 266 - "Credential Fields Test"
+Cohesion: 0.38
+Nodes (4): isPublishable(), PUBLISHABLE, secretValues(), subSchema()
+
+### Community 267 - "Mongo Version Pin"
+Cohesion: 0.38
+Nodes (5): COMPOSE_FILES, ComposeFile, containerImages(), isRecord(), k8sMongoTags()
+
+### Community 268 - "Serialize Property Test"
+Cohesion: 0.43
+Nodes (6): buildTransform(), documentKey(), documentLike(), fakeSchema(), RUN, withReservedFields()
+
+### Community 269 - "Worker Lifecycle Test"
 Cohesion: 0.29
-Nodes (7): orders domain events, orders webhook events, orders authorization rules, orders OpenAPI contract, Step-up gated actions (override critical, export sensitive), payments domain events, Transactional outbox delivery
+Nodes (5): failBoot, loaded, registerSignalHandlers, start, stop
 
-### Community 304 - "US English Spectral Rule"
+### Community 270 - "US English Names Rule"
 Cohesion: 0.33
 Nodes (5): ROOT, run, scratch, SPECTRAL, spellingFindings()
 
-### Community 305 - "Backup Script"
+### Community 271 - "Backup Script"
 Cohesion: 0.53
 Nodes (5): backup_database(), backup_files(), backup_run(), forget_old(), backup.sh script
 
-### Community 306 - "ESLint Banned Patterns"
+### Community 272 - "Alertmanager Route Test"
+Cohesion: 0.60
+Nodes (5): expect(), has(), lacks(), render(), alertmanager-routes-test.sh script
+
+### Community 273 - "Docs Module Pages"
+Cohesion: 0.40
+Nodes (6): Docs home (Boilerplate Node Backend), admin-key module page, notes module page, site module page (operator identity), Modules overview page, After the first deploy page
+
+### Community 274 - "Money Domain Primitives"
+Cohesion: 0.60
+Nodes (6): Tactical DDD: money, Decimal128 money storage (moneyPath), domain-primitives tier (shared kernel), Money (branded minor-unit integer), toDecimalString, toMinorUnits
+
+### Community 275 - "ESLint Banned Patterns"
 Cohesion: 0.33
 Nodes (4): bannedDoubleCasts, bannedEnvironmentWrites, bannedTryCatch, factoriesImportPattern
 
-### Community 307 - "Cookie Storage Kinds"
+### Community 276 - "Setter Target Types"
 Cohesion: 0.33
 Nodes (6): backend, frontend, library, setter, enum, type
 
-### Community 308 - "Browser Storage Types"
+### Community 277 - "Browser Storage Kinds"
 Cohesion: 0.33
 Nodes (6): cookie, localStorage, sessionStorage, enum, type, kind
 
-### Community 309 - "Cookies Schema"
+### Community 278 - "Cookies Schema"
 Cohesion: 0.33
 Nodes (5): cookies, additionalProperties, required, $schema, type
 
-### Community 310 - "Outbox and AsyncAPI Rules"
-Cohesion: 0.47
-Nodes (6): Outbox backoff cases, SSRF address and URL cases, Domain events AsyncAPI section (outbox.event_dead), AsyncAPI root preamble, Worker job queues AsyncAPI (email, image digest), Spectral AsyncAPI per-section ruleset
-
-### Community 311 - "Shared Cookie and Log Rules"
+### Community 279 - "Defaults Schema"
 Cohesion: 0.33
-Nodes (6): Cookies rules (shared/rules/cookies.yaml), __Host-device cookie, OAuth sign-in cookie family, __Host-session cookie, Log redaction rules (shared/rules/log-redaction.yaml), Semantic log names (shared/rules/semantic-log-names.yaml)
+Nodes (5): defaults, additionalProperties, required, $schema, type
 
-### Community 312 - "Scenario Image Tests"
+### Community 280 - "Audit Skills Registry"
+Cohesion: 0.19
+Nodes (15): api-http audit skill, api-standards.yaml (HTTP/style rule registry), api-style audit skill, cast-honesty audit skill, large-by-design.yaml (allow-list of big files), code-shape audit skill, comments audit skill, compliance-backend audit skill (+7 more)
+
+### Community 281 - "Validation Attributes Test"
+Cohesion: 0.40
+Nodes (5): bodyFields(), collectNames(), expected, SchemaNode, SHARED_QUERY_FIELDS
+
+### Community 282 - "Response Body Helper"
+Cohesion: 0.47
+Nodes (3): bodyOf(), STATUS_BY_SCHEMA, SESSION
+
+### Community 283 - "Scenario Images Test"
 Cohesion: 0.40
 Nodes (5): collectImageUrls(), imageUrls, PUBLIC_ROOT, RUNNER_FILES, SCENARIOS_ROOT
 
-### Community 313 - "Error Body Spectral Rule"
+### Community 284 - "Date Format Rule Test"
+Cohesion: 0.40
+Nodes (5): dateFindings(), RULESET, run, scratch, SPECTRAL
+
+### Community 285 - "Error Body Rule Test"
 Cohesion: 0.40
 Nodes (5): bodylessFindings(), RULESET, run, scratch, SPECTRAL
 
-### Community 314 - "No-Nullable Spectral Rule"
+### Community 286 - "No-Nullable Rule Test"
 Cohesion: 0.40
 Nodes (5): nullableFindings(), RULESET, run, scratch, SPECTRAL
 
-### Community 315 - "Alertmanager Secret Rendering"
+### Community 287 - "Alertmanager Render Script"
 Cohesion: 0.60
 Nodes (3): read_secret(), alertmanager-render.sh script, write_secret()
 
-### Community 316 - "Session Challenge Tier"
+### Community 288 - "Session Tier Challenge"
 Cohesion: 0.40
 Nodes (5): challenge, sessionTier, enum, type, lifetime
 
-### Community 317 - "Lint Ignore Patterns"
+### Community 289 - "Ignore Patterns"
 Cohesion: 0.40
 Nodes (5): .claude/**, dist/**, docs/**, tmp/**, ignorePatterns
 
-### Community 318 - "Test Reporters"
+### Community 290 - "Test Reporters"
 Cohesion: 0.40
 Nodes (5): clear-text, html, json, progress, reporters
 
-### Community 319 - "Consent Necessity Preference"
+### Community 291 - "Cookie Necessity Preference"
 Cohesion: 0.40
 Nodes (5): necessary, preference, enum, type, necessity
 
-### Community 320 - "ESLint Candidate Rules"
+### Community 292 - "ESLint Candidates Config"
 Cohesion: 0.60
 Nodes (3): candidatesConfig, linter, weakOnlyTests()
 
-### Community 321 - "Error Code Resolution"
-Cohesion: 0.50
-Nodes (5): isErrorCode(), normalizeErrors(), problemOf(), resolveErrorCode(), resolveErrorText()
-
-### Community 323 - "Shop Domain Events"
+### Community 293 - "OpenAPI Root Preamble"
 Cohesion: 0.40
-Nodes (5): Products domain events contract, Returns domain events contract, Stock-alerts domain events contract, Tasks domain events contract, Transactional outbox transport for domain events
+Nodes (5): Request header (If-Match, x-request-id) cases, OpenAPI root preamble, x-app-level-responses (400/413/415/429/500/503), App-level x-error-codes catalogue, Spectral ruleset: single module OpenAPI
 
-### Community 324 - "Jest Configuration"
+### Community 295 - "Operator Schema"
+Cohesion: 0.40
+Nodes (5): additionalProperties, properties, required, type, operator
+
+### Community 297 - "Unverified Accounts Schema"
+Cohesion: 0.40
+Nodes (5): unverified, additionalProperties, properties, required, type
+
+### Community 298 - "Jest Config"
 Cohesion: 0.40
 Nodes (5): jest, config, configFile, enableFindRelatedTests, projectType
 
-### Community 325 - "Server Maintenance Script"
+### Community 299 - "Health Checks Docs"
+Cohesion: 0.67
+Nodes (4): Liveness (/livez) vs readiness (/readyz), The dependency drill page, Deploy and rollback page, Health checks page
+
+### Community 300 - "Server Maintenance Script"
 Cohesion: 0.67
 Nodes (3): maintain_all(), maintain_client(), server-maintenance.sh script
 
-### Community 326 - "Supercronic Installer"
-Cohesion: 0.50
-Nodes (3): actual, binary, SHA256
-
-### Community 327 - "Alertmanager Route Tests"
-Cohesion: 0.83
-Nodes (3): expect(), render(), alertmanager-routes-test.sh script
-
-### Community 330 - "TypeScript Type Roots"
+### Community 304 - "TypeScript Type Roots"
 Cohesion: 0.50
 Nodes (4): ./node_modules/@types, ./src/types, typeRoots, @types
 
-### Community 331 - "Webhook Sink TLS Generator"
+### Community 305 - "Webhook Sink TLS Generation"
 Cohesion: 0.67
 Nodes (3): openssl(), remake(), TLS_DIRECTORY
 
-### Community 333 - "Shared Kernel Rules"
+### Community 307 - "Cookie and Log Rules"
 Cohesion: 0.50
-Nodes (4): Kernel scheduled jobs (shared/rules/jobs.yaml), Infrastructure metrics (shared/rules/metrics.yaml), Outbox retry policy (shared/rules/outbox.yaml), Kernel rate limits (shared/rules/rate-limits.yaml)
+Nodes (4): Generated cookies rules, Cookies root, Log redaction rules, Semantic log field names (OpenTelemetry)
 
-### Community 334 - "Max Age Schema"
+### Community 308 - "Frontend Links Rules"
+Cohesion: 0.50
+Nodes (4): Generated frontend links, Frontend links root, notes frontend links, site frontend links
+
+### Community 309 - "Numeric Schema Constraints"
 Cohesion: 0.50
 Nodes (4): exclusiveMinimum, maximum, type, maxAgeMs
 
-### Community 335 - "Thumbnail Dimension Schema"
+### Community 310 - "Thumbnail Dimension Schema"
 Cohesion: 0.50
 Nodes (4): thumbnailDimension, exclusiveMinimum, maximum, type
 
-### Community 336 - "Unverified Schema"
-Cohesion: 0.50
-Nodes (4): unverified, additionalProperties, properties, type
-
-### Community 338 - "Delivery and Example Events"
-Cohesion: 0.50
-Nodes (4): delivery domain events, delivery webhook events, example domain events, example webhook events
-
-### Community 339 - "Example Module Contract"
-Cohesion: 0.50
-Nodes (4): Idempotent create via Idempotency-Key, Example lifecycle (draft, published, archived), example module OpenAPI contract, example module audit and analytics rules
-
-### Community 340 - "Observability Contract"
-Cohesion: 0.50
-Nodes (4): observability AsyncAPI SSE contract, observability authorization rules, observability OpenAPI contract, Platform-scope authorization (read:ObservabilitySnapshot)
-
-### Community 342 - "Schema Drift Test"
-Cohesion: 0.50
-Nodes (3): CREATED_ONLY_FIELDS, ObjectSchema, spec
-
-### Community 343 - "Severity Thresholds"
+### Community 312 - "Threshold Levels"
 Cohesion: 0.50
 Nodes (4): thresholds, break, high, low
 
-### Community 346 - "Cart and Wishlist"
-Cohesion: 1.00
-Nodes (3): cart module, Wishlist OpenAPI contract, move-to-cart operation
+### Community 318 - "Tools Documentation Map"
+Cohesion: 0.67
+Nodes (3): Tool map, Tools Explained, Tools explained: core and data
 
-### Community 349 - "Jest Node Types"
+### Community 320 - "Jest Node Types"
 Cohesion: 0.67
 Nodes (3): jest, node, types
 
-### Community 351 - "Delivery Holds Open Alert"
+### Community 322 - "Audit and Metrics Names"
 Cohesion: 0.67
-Nodes (3): minLength, type, deliveryHoldsOpen
-
-### Community 352 - "Low Stock Alert"
-Cohesion: 0.67
-Nodes (3): minLength, type, lowStock
-
-### Community 353 - "Late Preorders Alert"
-Cohesion: 0.67
-Nodes (3): minLength, type, preordersLate
-
-### Community 354 - "Privacy Alert"
-Cohesion: 0.67
-Nodes (3): minLength, type, privacy
-
-### Community 355 - "Reset Alert"
-Cohesion: 0.67
-Nodes (3): reset, minLength, type
-
-### Community 356 - "Undecided Returns Alert"
-Cohesion: 0.67
-Nodes (3): returnsUndecided, minLength, type
-
-### Community 357 - "Sales Payments Alert"
-Cohesion: 0.67
-Nodes (3): salesPayments, minLength, type
-
-### Community 358 - "Stale Refunds Alert"
-Cohesion: 0.67
-Nodes (3): staleRefunds, minLength, type
-
-### Community 359 - "Unshipped Alert"
-Cohesion: 0.67
-Nodes (3): unshipped, minLength, type
-
-### Community 360 - "User Alert"
-Cohesion: 0.67
-Nodes (3): user, minLength, type
-
-### Community 361 - "Verify Alert"
-Cohesion: 0.67
-Nodes (3): verify, minLength, type
-
-### Community 363 - "Delivery Authorization Contract"
-Cohesion: 0.67
-Nodes (3): delivery authorization rules, delivery OpenAPI contract, example authorization rules
-
-### Community 364 - "Inventory Contract"
-Cohesion: 0.67
-Nodes (3): inventory authorization rules, inventory OpenAPI contract, Stock movement ledger
-
-### Community 365 - "Invoicing Contract"
-Cohesion: 0.67
-Nodes (3): Frozen invoice and credit-note documents, invoicing OpenAPI contract, invoice document logo (SVG)
-
-### Community 366 - "Notifications Contract"
-Cohesion: 1.00
-Nodes (3): notifications AsyncAPI SSE contract, notifications OpenAPI contract, Notifications SSE stream
-
-### Community 368 - "Products Contract"
-Cohesion: 0.67
-Nodes (3): Products authorization rules and sets, Products OpenAPI contract, Products browser analytics events fragment
-
-### Community 369 - "Tasks Contract"
-Cohesion: 0.67
-Nodes (3): Shop-tasks tasks extension (kinds, links, categories), Tasks authorization rules and sets, Tasks OpenAPI contract
+Nodes (3): Core audit actions (no-module), Infrastructure metrics definitions, notes audit and analytics names
 
 ## Ambiguous Edges - Review These
-- `SSRF address and URL cases` → `Worker job queues AsyncAPI (email, image digest)`  [AMBIGUOUS]
-  shared/cases/ssrf.cases.yaml · relation: conceptually_related_to
+- `CLAUDE.md house rules` → `SECURITY.md`  [AMBIGUOUS]
+  SECURITY.md · relation: conceptually_related_to
+- `Env boolean conformance cases` → `Money minor-unit conformance cases`  [AMBIGUOUS]
+  shared/cases/money.cases.yaml · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **3196 isolated node(s):** `backup.sh script`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE`, `RESTIC_CACHE_DIR`, `BACKUP_REPOSITORY` (+3191 more)
+- **2140 isolated node(s):** `husky.sh script`, `backup.sh script`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE`, `RESTIC_CACHE_DIR` (+2135 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **145 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **144 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **What is the exact relationship between `SSRF address and URL cases` and `Worker job queues AsyncAPI (email, image digest)`?**
+- **What is the exact relationship between `CLAUDE.md house rules` and `SECURITY.md`?**
   _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
-- **Why does `asStub()` connect `Test Stubs & Request Mocks` to `Domain Events & Account Tests`, `Shop Test Fixtures`, `Fake Payment Provider`, `Rate Limit Tests`, `HTTP Telemetry Metrics`, `Access Control & Protection`, `SSRF Pinned HTTPS`, `Invoice Document Store`, `Idempotency & Do-Not-Retry`, `Module Registry & Events`, `ID Path Validation`, `Locale Context and Preview`, `Job & Mail Preparation`, `Request Contract Tests`, `Browser Events & Cookie Auth`, `Database Error Responses`, `Browser Event Relay`, `Order Outbox & Analytics`, `Login & Session Tests`, `Router Route Tests`, `Graceful Shutdown`, `Reauth & Session Cookies`, `Account View Contract Tests`, `Locale Audit & Cache`, `Contract Test Data`, `JWT & Session Config`, `Payment Rate Limits`, `Test Levers & Health`, `Task Notifications & Erasure`, `Test Environment Setup`, `Request Context & Tracing`, `Locale Override Tests`, `Permission Security Tests`, `OAuth Fakes & Registry`, `Locale Negotiation`, `Returns Retention Jobs`, `Prometheus Metric Config`, `Cache Tests`, `Rate Limit Budgets`, `Rate Limit & Reencrypt Tests`, `Express App Bootstrap`, `Mail Transport & Jobs`, `Rate Limit Store Tests`, `Image Signature Detection`, `Email Normalization & Limits`, `Address Book Factories`, `SSE Stream Fanout`, `Schema Contract Tests`, `Session Repository`, `Event Contract Tests`, `Error Type Mapping`, `Logger PII Masking`, `Notification Model`, `Audit Logging`, `Idempotency Tests`, `Repository Search Builder`, `Image Store and Reencoding`, `PII Reencryption Jobs`, `JSON Body Depth Limit`, `Session Epoch and Step-Up`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
-- **Why does `REPO_ROOT` connect `Contract Bundle Builder` to `AsyncAPI Type Generator`, `Stryker Mutation Runner`, `Docs Generation Scripts`, `Module Graph Generation`, `Docs Reference Checker`, `Browser Events & Cookie Auth`, `Module Scaffolding Scripts`, `Environment File Setup`, `Repo Snapshot Check`, `Error Code Generation`, `Spec Identity Check`, `AsyncAPI Breaking Changes`, `AsyncAPI Bundling`, `Alert Rule Scripts`, `Role Matrix Generation`, `Shallow Candidate Audit`, `Shard Planning CLI`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
-- **Why does `setupTestDb()` connect `Domain Events & Account Tests` to `Account Security Tests`, `Shop Test Fixtures`, `Fake Payment Provider`, `Rate Limit Tests`, `Access Control & Protection`, `Audit & Validation Helpers`, `Module Registry & Events`, `Request Contract Tests`, `Preorder Late Tests`, `Job & Mail Preparation`, `Errors & Localization Helpers`, `Demo Sinks and Doubles`, `Worker Queue Dispatch`, `Inventory Holds & Ledger`, `Login & Session Tests`, `Ops Job Scripts`, `Test Stubs & Request Mocks`, `Password Set Paths`, `Erasure Ledger & Export Models`, `Reauth & Session Cookies`, `Two-Factor Auth`, `Account View Contract Tests`, `Filesystem Image Store`, `JWT & Session Config`, `Task Notifications & Erasure`, `Account Reaper Jobs`, `Locale Override Tests`, `OAuth Fakes & Registry`, `Returns Retention Jobs`, `Webhook Delivery Metrics`, `Rate Limit & Reencrypt Tests`, `Express App Bootstrap`, `Transactional Outbox`, `Membership and Role Tests`, `Health Probes`, `End-to-End Journey Tests`, `Stryker Mutation Runner`, `Account Export Module`, `Address Book Factories`, `Tenant Access Models`, `ETag Contract Tests`, `Session Repository`, `Infra Config Tests`, `Locale Models`, `Shop Ownership Contracts`, `Money Field Plugin`, `Notification Model`, `Audit Logging`, `Date and Retention Utilities`, `Repository Search Builder`, `Stats Reporting Buckets`, `Seed Fixtures & Revision Plugin`, `Webhook Models and Config`, `Error Handling and Scrubbing`, `Session Epoch and Step-Up`, `Idempotency Record Model`, `Conditional Write Tests`, `Auth and Mail Tests`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
-- **Are the 4 inferred relationships involving `setupTestDb()` (e.g. with `settleOutboxNudges()` and `clearAll()`) actually correct?**
-  _`setupTestDb()` has 4 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `backup.sh script`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE` to the rest of the system?**
-  _3196 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Domain Events & Account Tests` be split into smaller, more focused modules?**
-  _Cohesion score 0.017620603392888876 - nodes in this community are weakly interconnected._
+- **What is the exact relationship between `Env boolean conformance cases` and `Money minor-unit conformance cases`?**
+  _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
+- **Why does `asStub()` connect `Stubs and Request Header Tests` to `Logger Redaction Formats`, `Test DB and Idempotency Models`, `Outbox Metrics and Events`, `Domain Error Types`, `Controller Helpers and Preconditions`, `Idempotency Key Handling`, `Repository Persistence Layer`, `Router and Auth Guard Tests`, `Endpoint Fuzz Testing`, `Rate Limiting`, `Response Caching`, `Permission Security and Abilities`, `Enum Filling`, `Filesystem and Image Store`, `Upload Handling`, `Authentication Resolvers`, `Versioning and Preconditions`, `App Bootstrap`, `Server Runner and Demo Clock`, `Logging and Tracing`, `OpenAPI Extensions Map`, `Image Uploads`, `Locale Context`, `Security Headers and JSON Limits`, `Security.txt and SSE`, `Translation and Erasure`, `Locale Negotiation`, `Access Query Filters`, `Shared Rules and Writeback`, `Contract Test Data`, `Server Lifecycle Shutdown`, `ID Validation`, `Security Events`, `Rate Limit Test Harness`, `Test Environment Observer`, `Remote Image Rehosting`, `HTTP Method Handling`, `Request Telemetry Metrics`, `Email Worker Handling`, `Image Upload and Response Headers`, `Conformance Case Tests`, `Rate Limit Store Tests`, `Route Spec Parity`, `Process Error Handling`?**
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
+- **Why does `Audit skill: silent-failures` connect `Code Audit Skills` to `Audit Skills Registry`, `Tier Parity Check`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+- **Why does `Audit RULES.md (rules every audit follows)` connect `Audit Skills Registry` to `Code Audit Skills`, `Security and Rate Limits`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+- **What connects `husky.sh script`, `backup.sh script`, `RESTIC_REPOSITORY` to the rest of the system?**
+  _2140 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `Repo Scripts and Audits` be split into smaller, more focused modules?**
+  _Cohesion score 0.02247191011235955 - nodes in this community are weakly interconnected._

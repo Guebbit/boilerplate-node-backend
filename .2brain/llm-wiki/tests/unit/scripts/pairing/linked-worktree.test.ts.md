@@ -1,36 +1,45 @@
 ---
 source: tests/unit/scripts/pairing/linked-worktree.test.ts
-sha256: 603068df2ca824ec4998562b3db596781fe4e1bd6fa944264de3c2186f3292d0
-generated_at: 2026-11-08T10:39:33.814847+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d6818d173f932cc0e555bf94effdb45ee7f5e4a124aca02747d2542932f95b8e
+context_sha256: d6926d4fe5b64a16741b3ecc9592e813b28b73ea8b31b9db2580bdf63653799d
+generated_at: 2026-12-14T09:30:22.589452+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/pairing/linked-worktree.test.ts
 
 ## Purpose
-
-Unit and integration tests for the linked-worktree guard (`isLinkedWorktree`, `writesIntoMainFromWorktree`) and the `sync:frontend` CLI's refusal wiring. All cases run against real throwaway git repositories in a temp sandbox so that worktree detection is exercised through actual git metadata rather than stubs.
+Jest tests for `isLinkedWorktree` and `writesIntoMainFromWorktree`, plus the `sync:frontend` refusal built on them. Everything runs against real throwaway git repositories, since whether a checkout is a linked worktree is git's answer and a stub would only test the stub.
 
 ## Key elements
-
-- **`git(directory, ...argv)`** — helper that runs `git` via `execFileSync` with a one-off identity and `gitEnvironment()` to prevent `GIT_DIR`/`GIT_WORK_TREE` leakage from a pre-commit hook context.
-- **`makeRepository(name)`** — creates a bare repo with one empty commit and a linked worktree on branch `lane`; returns `{ main, linked }` paths.
-- **`runSync(cwd, frontend, ...flags)`** — spawns `tsx scripts/pairing/sync-to-frontend.ts` as a child process, capturing exit code and stderr. Sets `FRONTEND_PATH`, `gitEnvironment()`, and `npm_config_yes=false` / `npm_config_offline=true` to prevent npx from downloading tsx.
-- **`describe('isLinkedWorktree')`** — four cases: main tree → `false`, linked worktree → `true`, nested subdirectory → same answer as root, non-git directory → `undefined`.
-- **`describe('writesIntoMainFromWorktree')`** — four cases covering worktree→main (true), worktree→worktree (false), main→main (false), and non-git frontend (false).
-- **`describe('sync:frontend from a linked worktree')`** — two CLI integration cases proving the guard fires before the staleness gate (`REFUSAL` in stderr, `GATE_REFUSAL` absent) and that `--dry` passes the guard but hits the gate.
-- **`sandbox` / `beforeEach` / `afterEach`** — per-test temp directory under `os.tmpdir()`, cleaned up after each case.
+- `TSX` / `SYNC`: absolute paths to the repo's `tsx` binary and to `scripts/pairing/sync-to-frontend.ts`. The CLI runs from a directory with no `node_modules`, so relative paths would not resolve.
+- `REFUSAL` (`'Refusing to write into'`): the guard's message.
+- `GATE_REFUSAL` (`'Refusing to copy'`): the staleness gate's message, the next refusal after the guard.
+- `sandbox`: a temp directory created in `beforeEach` and removed in `afterEach`.
+- `git(directory, ...argv)`: runs git via `execFileSync` with a test identity and `env: gitEnvironment()`. It throws on a non-zero exit.
+- `makeRepository(name)`: creates a repo with one empty commit and a linked worktree `<name>-worktree` on branch `lane`. It returns `{ main, linked }`.
+- `runSync(cwd, frontend, ...flags)`: runs the CLI through `spawnSync` with `FRONTEND_PATH` set. It returns `{ status, stderr }`.
+- `isLinkedWorktree` tests:
+  - `false` for a main working tree.
+  - `true` for a linked worktree.
+  - Answers for the checkout from any nested directory inside it.
+  - `undefined` outside any git checkout.
+- `writesIntoMainFromWorktree` tests:
+  - `true` for a linked backend worktree writing into the frontend's main checkout.
+  - `false` for a lane writing into its own frontend worktree.
+  - `false` for backend main writing into frontend main.
+  - `false` when the frontend is not a git checkout.
+- CLI tests:
+  - A linked worktree targeting the frontend main exits with status 1 and prints the guard message, not the gate message.
+  - With `--dry` the run gets past the guard and fails at the staleness gate.
 
 ## Relationships
-
-- **`scripts/pairing/linked-worktree.ts`** — the module under test; this file imports `isLinkedWorktree` and `writesIntoMainFromWorktree` directly and also exercises them indirectly by spawning the `sync-to-frontend` CLI.
-- **`scripts/git-base.ts`** — provides `gitEnvironment()`, used both by the `git` helper and by `runSync` to scrub `GIT_DIR`/`GIT_WORK_TREE` from the process environment.
-- **`scripts/pairing/sync-to-frontend.ts`** — invoked as a CLI binary (via `tsx`) in the integration `describe` block; not imported as a module.
+- `scripts/pairing/linked-worktree.ts`: the module under test. The tests import `isLinkedWorktree` and `writesIntoMainFromWorktree` from it.
+- `scripts/git-base.ts`: provides `gitEnvironment()`, used for the git calls in the sandbox and for the spawned CLI's environment.
 
 ## Notes
-
-- **Real git, no stubs.** The file's header explicitly states that stubbing git would "only test the stub"; every case creates actual repos via `git init` / `git worktree add`.
-- **`gitEnvironment()` is load-bearing.** Without it, a pre-commit hook's `GIT_DIR`/`GIT_WORK_TREE` env vars would redirect git commands and the CLI's own `isLinkedWorktree` calls to the wrong checkout. Both the `git` helper and `runSync` pass it.
-- **Jest timeout raised to 60 s** in the CLI `describe` block because spawning `tsx` from a directory with no `node_modules` is slow on loaded machines.
-- **`npm_config_yes=false` + `npm_config_offline=true`** in `runSync` prevent `npx` from downloading `tsx` when the staleness gate invokes it from a directory lacking `node_modules`.
-- **Two distinct refusal strings** (`REFUSAL` = guard, `GATE_REFUSAL` = staleness gate) are asserted on stderr to prove execution reached the correct stage of the CLI.
+- The CLI under test is `scripts/pairing/sync-to-frontend.ts`, spawned through `tsx` to verify the guard is wired in. The file imports nothing from it.
+- `gitEnvironment()` matters under a pre-commit hook. Git exports `GIT_DIR` and `GIT_WORK_TREE` into the hook's process, and those override `cwd`. Without it, the sandbox's `git init`, `commit` and `worktree add` would hit the real checkout and commit junk onto its current branch. The same variables would also leak into the CLI's own `isLinkedWorktree` calls.
+- `runSync` sets `npm_config_yes=false` and `npm_config_offline=true` so the staleness gate's `npx tsx` fails instead of downloading `tsx` from a directory with no `node_modules`.
+- The `--dry` case expects the staleness gate to fail in the throwaway directory. That different refusal is what shows the run got past the guard.
+- `jest.setTimeout(60_000)` is set for the CLI describe block because each case spawns `tsx`, and the default 5 seconds is too tight on a loaded machine.

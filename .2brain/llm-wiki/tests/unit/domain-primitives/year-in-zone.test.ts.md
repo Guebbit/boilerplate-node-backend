@@ -1,29 +1,28 @@
 ---
 source: tests/unit/domain-primitives/year-in-zone.test.ts
-sha256: 4b3c08b2a40cf4e7454132bb1712cc748dbbc0d2fedca5300f70f78e6edb0a23
-generated_at: 2026-11-08T10:04:39.444378+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b22aa653b168577e17bb7910c95f471b3af71ac9f3256c4d91fc1159afed53d1
+context_sha256: 4fac000b488aba9611c7b9b2cff0e1dc8f4795a9c8e9e6ab7f085d854bf2f43e
+generated_at: 2026-12-14T08:55:48.594948+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/domain-primitives/year-in-zone.test.ts
 
 ## Purpose
-
-Unit tests for the `yearInZone` helper, verifying that a given instant is mapped to the correct calendar year when interpreted in a specific IANA timezone. The tests focus on the boundary case: the same UTC instant can fall in different calendar years depending on the observer's zone.
+Unit tests for `yearInZone`, which returns the year a numbered series is cut at. The tests focus on the year boundary: the same instant can fall in different calendar years in UTC and in the site's time zone.
 
 ## Key elements
-
-- **`describe('yearInZone')`** — single test group importing `yearInZone` from `@domain-primitives/time`.
-- **"puts 00:30 on 1 January in Rome into the new year…"** — asserts `yearInZone` returns 2027 for `2026-12-31T23:30Z` in `Europe/Rome`, while `getUTCFullYear()` is still 2026.
-- **"keeps 23:30 on 31 December in New York in the old year…"** — asserts `yearInZone` returns 2026 for `2027-01-01T04:30Z` in `America/New_York`, while UTC is already 2027.
-- **"agrees with UTC away from the boundary"** — sanity check: mid-year instant with zone `'UTC'` yields the same year as UTC.
+- `describe('yearInZone')` with three cases:
+  - **Rome, ahead of UTC:** `2026-12-31T23:30:00Z` is still 2026 in UTC, but `yearInZone(..., 'Europe/Rome')` returns 2027.
+  - **New York, behind UTC:** `2027-01-01T04:30:00Z` is already 2027 in UTC, but `yearInZone(..., 'America/New_York')` returns 2026.
+  - **Away from the boundary:** `2026-06-15T12:00:00Z` with `'UTC'` returns 2026.
+- The first two cases also assert `getUTCFullYear()` on the instant, so the test shows that the UTC year and the zone year differ.
 
 ## Relationships
-
-- **`src/domain-primitives/time.ts`** — sole dependency; provides the `yearInZone(instant: Date, timeZone: string): number` function under test.
+- Imports `yearInZone` from `@domain-primitives/time`, which resolves to `src/domain-primitives/time.ts`. That is the only unit under test.
 
 ## Notes
-
-- The tests are deliberately asymmetric (one boundary in each direction) to guard against off-by-one or sign errors in the zone-offset calculation.
-- Uses IANA identifiers (`Europe/Rome`, `America/New_York`) rather than numeric UTC offsets, so correctness depends on the runtime's tz database (DST rules included).
-- The "subject is the boundary" comment in the file header signals that this file exists specifically to pin down the year-boundary edge case, not general timezone conversion.
+- `yearInZone` takes a `Date` and an IANA zone name string, and returns a number.
+- The tests use fixed UTC instants, so they do not depend on the machine's local time zone.
+- Neither a leap-year case nor a DST case is tested.
+- `describe`, `it` and `expect` are used without imports, so they come from global test-runner configuration.

@@ -1,29 +1,28 @@
 ---
 source: tests/cross-cutting/security-headers-conformance.test.ts
-sha256: 65701ba9d6c88468dbf3c003fb058f28dc9d6f6377f3c57f7b41bef7928aa628
-generated_at: 2026-11-08T09:32:24.565811+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 65701ba9d6c88468dbf3c003fb058f28dc9d6f6377f3c57f7b41bef7928aa628
+context_sha256: 7c1dd9fff15eb10f8da27042dcf71751e84f0297dbd5e188e4949a8435bcce70
+generated_at: 2026-12-14T08:33:15.575024+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/security-headers-conformance.test.ts
 
 ## Purpose
-
-Conformance test that asserts the `installSecurity` Express middleware emits the exact set of security headers defined in the shared PHP twin case file (`shared/cases/security-headers.cases.yaml`). It runs each case against a bare Express app with *only* the security middleware installed, so no route logic can add, override, or hide a header.
+Conformance test that checks the security headers set by `installSecurity` against the shared case list `shared/cases/security-headers.cases.yaml`. That list is also what the PHP twin's headers must match. The middleware runs on a bare Express app, so every header seen comes from the middleware itself and no route adds or hides one.
 
 ## Key elements
-
-- **`headerCase`** – Zod schema (extends `caseBase`) describing a single case: `header` (name to check), `value` (expected value), `absent` (boolean flag meaning the header must not be present).
-- **`answerHeaders()`** – Builds a minimal Express app, calls `installSecurity(app)`, registers one GET `/probe` route that returns `{}`, fires a `supertest` request, and resolves with the response `headers` object.
-- **`describeCases('security-headers', …)`** – Iterates every YAML case, looks up `headers[one.header.toLowerCase()]`, and asserts either `undefined` (when `absent === true`) or strict equality with `one.value`.
+- `headerCase`: a zod schema that extends `caseBase` with `header` (a non-empty string), an optional `value` (the exact expected value) and an optional `absent` flag.
+- `answerHeaders()`: builds a fresh Express app, calls `installSecurity(app)`, and adds a `GET /probe` route that returns `{}` as JSON. It requests `/probe` through supertest and resolves with the response headers.
+- `describeCases('security-headers', headerCase, ...)`: registers one test per case. Each test fetches the headers, looks up `one.header.toLowerCase()`, and then:
+  - if `absent === true`, asserts with `toBeUndefined()` that the header is missing;
+  - otherwise asserts with `toBe(one.value)` that it equals the expected value exactly.
 
 ## Relationships
-
-- **`src/app/security.ts`** – Source of `installSecurity`, the middleware whose header output is under test. The test treats it as a black box: it must set (or omit) each header independently of any route.
-- **`tests/support/cases.ts`** – Provides `caseBase` (the common Zod base for all cross-cutting cases) and `describeCases` (the runner that loads `shared/cases/security-headers.cases.yaml` and wires each record into a `vitest` `it` block).
+- `src/app/security.ts`: provides `installSecurity` (imported as `@app/security`), the middleware under test.
+- `tests/support/cases.ts`: provides `caseBase` and `describeCases` (imported as `@tests/cases`), which load and register the YAML cases under the `security-headers` name.
 
 ## Notes
-
-- The app is intentionally bare (single `/probe` route, no other middleware). If a developer accidentally adds a route that sets its own `Content-Security-Policy` or similar, this test will still pass because it only inspects the *response* headers—so a regression that hides a middleware header behind a route-level `res.removeHeader` would also be caught, but a regression that *adds* a non-security header would not.
-- Header lookup is case-insensitive (`toLowerCase()`), matching how `supertest`/Node normalises them in the response object, while the YAML cases may use any casing.
-- The case file lives in a shared (`shared/cases/`) directory shared with the PHP implementation; both stacks must produce identical answers for the same case.
+- Header names are lowercased for lookup because Node and supertest expose response header keys in lowercase.
+- A case with neither `absent: true` nor a `value` is compared with `toBe(one.value)`, where `one.value` is not set, so it passes only if the header is missing.
+- The app is rebuilt for every case, so cases do not share state.

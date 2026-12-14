@@ -1,28 +1,32 @@
 ---
 source: shared/rules/rate-limits.yaml
-source_sha256: ac0e2a22b7afbdfbc1bb17554ae85a4e4c2c0fbdb7ae9883aeb892b6e767d246
-context_sha256: f079a17f8c11631b2f9ef9b8f02eff87647c51e5b8bde040d27ae13af590af8f
-generated_at: 2026-11-22T02:26:51.198636+00:00
+generated_at: 2026-12-14T07:34:01.095593+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/rate-limits.yaml
 
 ## Purpose
-Declares the kernel's rate-limit budgets as data: the browsing brake (`global`), the api-key brake (`apiKey`) and the upload brake (`uploads`). Modules declare their own budgets in their `module.yaml` under `rateLimits:` using the same fields.
+Declares the kernel's rate-limit budgets as data: the browsing brake (`global`), the api-key brake (`apiKey`) and the upload brake (`uploads`). It is not read at boot. `npm run regenerate` turns it into generated TypeScript under `src/infrastructure/http/middlewares/`. Key generators, what counts as a success and what is skipped stay in code (`rate-limit.ts`).
 
 ## Key elements
-Each entry is keyed by its `namespace` in camelCase and has these fields: `name`, `namespace`, `environmentVariable`, `defaultMax`, `windowMs`, `bounds` (a prose description of what the budget covers), `audited`, and optionally `onStoreError`.
+Each entry sits under `rateLimits:`, keyed by its `namespace` in camelCase. The fields are `name`, `namespace`, `environmentVariable`, `defaultMax`, `windowMs`, `bounds` and `audited`.
 
-- **`global`** ("Browsing (global)", namespace `global`): env `NODE_RATE_LIMIT_MAX`, default 100, not audited. It covers every request. A request carrying a valid api-key is refunded once it ends and counts against that key instead. A fake key does not earn the refund. It is the only budget with `onStoreError: pass`, so requests go through while the limits Redis is down.
-- **`apiKey`** ("Api-key requests", namespace `api-key`): env `NODE_API_KEY_RATE_LIMIT_MAX`, default 120, audited. It is keyed on the credential rather than the address.
-- **`uploads`** ("Image uploads", namespace `uploads`): env `NODE_UPLOAD_RATE_LIMIT_MAX`, default 20, audited. It covers routes that accept an image upload, because image processing (`worker.image.digest`) is CPU-bound.
+- **`global`** (`global`): "Browsing (global)". It covers every request across the whole surface. Env var `NODE_RATE_LIMIT_MAX`, default 100, `audited: false`. A request with a valid api-key is refunded once it ends and counts against that key instead. A fake key does not earn the refund.
+- **`apiKey`** (`api-key`): "Api-key requests". It is keyed on the credential, not the address. Env var `NODE_API_KEY_RATE_LIMIT_MAX`, default 120, `audited: first`.
+- **`uploads`** (`uploads`): "Image uploads". It covers routes that accept an image upload, which feed the CPU-bound `worker.image.digest` pipeline. Env var `NODE_UPLOAD_RATE_LIMIT_MAX`, default 20, `audited: true`.
+
+Field semantics:
+- `windowMs` is in milliseconds, or `shared` to use `NODE_RATE_LIMIT_WINDOW_MS`. All three entries use `shared`.
+- `audited` is `true` (every refusal is stored), `false`, or `first`. With `first`, the first refusal of a key per window is stored and the rest are log lines.
+- `bounds` is a prose description of what the budget covers.
 
 ## Relationships
-- `shared/rules/metrics.yaml` and `src/modules/account/module.ts` are graph neighbors. The file content shows no direct interaction with either, so none is described here.
+- `src/modules/notes/module.ts` is a graph neighbor. The file content does not show a direct interaction.
+- `shared/rules/defaults.yaml` is a graph neighbor. The file content does not show a direct interaction.
 
 ## Notes
-- The file is not read at boot. `npm run regenerate` generates TypeScript from it, so edit this file and rerun that command rather than editing the generated output by hand.
-- Key generators, what counts as a success and what is skipped stay in code, not in this file.
-- `windowMs` is in milliseconds, or the literal `shared` for `NODE_RATE_LIMIT_WINDOW_MS`. All three entries use `shared`.
-- If `onStoreError` is absent, it means `memory`.
+- Editing this file has no effect until `npm run regenerate` rewrites the generated TypeScript. Do not edit the generated output by hand.
+- Behavior that is not data, such as key generation, success counting and skipping, must be changed in `rate-limit.ts`.
+- A module's own budgets are declared separately in its `module.yaml` under `rateLimits:`, with the same fields as this file.
+- The `apiKey` brake uses `audited: first` because a key over its limit is refused until the window ends. One stored row per key and window records that, and storing every refusal would add a write per request.

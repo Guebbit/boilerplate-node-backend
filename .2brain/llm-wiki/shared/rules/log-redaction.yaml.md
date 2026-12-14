@@ -1,28 +1,29 @@
 ---
 source: shared/rules/log-redaction.yaml
-source_sha256: 55d00882ea7d6762eef3e2c8761feb65a6e299714a97417fddcfb257ce1bad9f
-context_sha256: 5eaac92c499bf7c07c429aaadf99faaa8bd62e8f8f7d183f0a8135f6fecfbc79
-generated_at: 2026-11-22T02:26:17.880224+00:00
+source_sha256: 550e3103ce3b2ee8c4eb23b66c976c34c21b8bcb785cd98f8f7b298babc79db1
+context_sha256: 81885b06124ef1d2b8bac58894c6dab4f2ce21e469b5ec9811bb854f5f078255
+generated_at: 2026-12-14T07:33:25.240386+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/log-redaction.yaml
 
 ## Purpose
-Declares what a log line or trace span may never carry in clear. It is a data-only rule list: key names (and URL query parameters) that must be redacted or treated as personal data. Matching is done after normalisation (lowercase, `_` and `-` dropped), so one entry covers `new_password`, `newPassword` and `new-password`.
+Declares which keys a log line or trace span must never carry in clear. Key names are compared after normalisation (lowercase, `_` and `-` dropped), so one entry covers every spelling (`new_password` / `newPassword` / `new-password`).
 
 ## Key elements
-- `sensitiveFields`: exact key names for credentials (passwords, tokens, `authorization`, `cookie`, `set-cookie`, `x-api-key`, `otp`, `jwt`, `secret`, `api_key`, `private_key`, `client_secret`, card data such as `credit_card`/`card_number`/`cvv`, `ssn`, `iban`, etc.). These are replaced with a marker, never hashed-and-kept. The generic names `key`, `linkurl`, `challenge`, `verifier` are exact-match only.
-- `sensitiveKeyFragments`: substrings that flag a key as secret: `password`, `secret`, `token`, `signature`, `otpauth`, `backupcode`. Covers spellings such as `resetToken`, `webhookSecret`, `x-hub-signature`.
-- `personalFields`: `email`, `ip`, `phone`, `street`, `zip`, `fullname`. These are not credentials; the log mode `NODE_LOG_PERSONAL_FIELDS` decides whether they are hashed, redacted or left plain.
-- `traceUrlSecrets`: query parameters no trace span may carry: `code` (OAuth callback one-time code), `state` (CSRF), `email` (staff search).
+- `sensitiveFields`: exact credential names (passwords, tokens, `authorization`, `cookie`, `set-cookie`, `x-api-key`, `otp`, `jwt`, `secret`, `api_key`, `private_key`, `client_secret`, card data, `ssn`, `iban`, plus bare `key`, `linkurl`, `challenge`, `verifier`). Values are replaced with a marker, never hashed-and-kept.
+- `sensitiveKeyFragments`: substring matches (`password`, `secret`, `token`, `signature`, `otpauth`, `backupcode`) for secrets whose spellings multiply (`resetToken`, `webhookSecret`, `x-hub-signature`).
+- `personalFields`: `email`, `ip`, `phone`, `street`, `zip`, `fullname`. Not credentials; the log mode `NODE_LOG_PERSONAL_FIELDS` decides whether they are hashed, redacted or left plain.
+- `traceUrlSecrets`: query parameters no trace span may carry: `code`, `state`, `email`.
 
 ## Relationships
-- `shared/rules/cookies.yaml`: cookie names are intentionally not listed here. Its `secret: true` rows are added to `sensitiveFields`, so effective redaction is this file UNION those rows. The comment says the "twin" implementation does the same.
+- `cookie` cookies: the cookie names are deliberately not listed here. Rows with `secret: true` in `shared/rules/cookies.generated.yaml` are added to the sensitive list. Effective redaction is this file UNION those rows, and the "twin" implementation does the same.
 - `shared/rules/semantic-log-names.yaml`: no interaction is visible in this file's content.
 
 ## Notes
-- Credentials and personal data are kept in separate lists on purpose, because only personal data is affected by the log mode.
-- Broad patterns are deliberately avoided. `key` is exact-only so it does not catch `idempotencyKey`, `statusCode` or `linkCount`. `code` is left out of the fragments because it is "the first thing a debugger reads", and no broad `code|key|link` pattern is used.
-- `to` is deliberately not personal data. It is the transition/diff key (`{ from, to }`) and stays readable, while a mail recipient is logged as `email`.
-- `code` and `state` are redacted only in trace URLs (`traceUrlSecrets`), not as general log keys.
+- `key` is exact-match only, and is not a fragment, because substring matching would catch `idempotencyKey`, `statusCode` and `linkCount`.
+- `code` is deliberately excluded from `sensitiveKeyFragments`, as is any broad `code|key|link` pattern, because debuggers read `code` first. It is covered only as a query parameter, through `traceUrlSecrets`.
+- `to` is intentionally not personal data: mail recipients are logged as `email`, while `to` is the transition/diff key (`{ from, to }`) and stays readable.
+- `traceUrlSecrets` sits beside the other two lists. Names already in `sensitiveFields` or `sensitiveKeyFragments` also hide query values and need no entry there.
+- Personal fields are kept separate from credentials on purpose.

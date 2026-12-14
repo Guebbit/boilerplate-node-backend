@@ -1,52 +1,33 @@
 ---
 source: eslint.config.ts
-source_sha256: 7043a69a7989b09ccaa980565efc807a4b050327b0fefed24a56bacc514491d9
+source_sha256: b1c814a8a25dc4b9d0a429fd7d966bd0bbec921e616a34618e8a6efdb5cf9fd0
 context_sha256: baf65e8ef624d919a5c5011280aad1d0465d89eaa8f78e9f871f86855c29c327
-generated_at: 2026-11-22T01:35:28.834249+00:00
+generated_at: 2026-12-14T06:55:44.471711+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # eslint.config.ts
 
 ## Purpose
-The project's ESLint flat configuration. It exports one `defineConfig(...)` array: global ignores first, then the shared rule set (ESLint recommended, typescript-eslint strict and stylistic type-checked tiers, and several plugins), then scoped blocks that adjust it, with Prettier's off-switch last. Type-aware rules run because `parserOptions.project` is set.
+The project's ESLint flat configuration. It layers the ESLint and typescript-eslint type-checked presets, a set of plugins, and repo-specific rules, then scoped blocks for particular file groups. Prettier's off-switch is applied last. It also holds the shared constants and selectors that several blocks reuse.
 
 ## Key elements
-- **Default export (`defineConfig(...)`)**: the whole lint configuration. `defineConfig` replaces the deprecated `tseslint.config`.
-- **`globalIgnores([...])`**: excludes generated or foreign files only:
-  - `tests/load/**` (k6 scripts)
-  - `docker/mongo-init.js`
-  - `docker/install-supercronic.mjs`
-  - `node_modules`, `dist`
-  - the VitePress dist and cache
-  - `tmp/**`
-  - `api.generated/**`
-  - a generated AsyncAPI types file under `src/types/`
-  - `.prism`, `.dev`, `.claude`, `.2brain`, `.work`
-- **Presets and plugins in view**:
-  - `js.configs.recommended`
-  - `tseslint.configs.strictTypeChecked` and `stylisticTypeChecked`
-  - `pluginUnicorn.configs.recommended`
-  - `pluginRegexp`
-  - Imported but not used in the visible part: `globals`, `configPrettier`, `pluginBoundaries`, `pluginJsdoc`, `pluginJest`, `pluginStylistic`, `comments`, `path`.
-- **`localRules`**: imported from `./scripts/eslint`.
-- **Shared selector constants** for `padding-line-between-statements`:
-  - `TOP_LEVEL_DECLARATION`: top-level const, function, class, type, interface, enum and export declarations. Imports and bare re-exports are excluded.
-  - `TOP_LEVEL_STATEMENT`: `Program > *`.
-  - `TOP_LEVEL_OVERLOAD`: overload signatures, so no blank line is required between them and the implementation.
-- **Shared `no-restricted-syntax` and `no-restricted-imports` entries**:
-  - `bannedDoubleCasts`: bans `as unknown as T` and `as any as T`. The only sanctioned test seam is the `asStub<T>()` helper.
-  - `bannedEnvironmentWrites`: bans assigning, replacing, deleting or `Object.assign`-ing `process.env` in tests. Tests should use `setEnvironment` / `withEnvironment` from `@tests/environment`.
-  - `bannedTryCatch`: bans `TryStatement` in production code.
-  - `factoriesImportPattern`: a regex (`(^|/)factories$`) that bans importing `factories` modules from production code.
+- **Default export**: `defineConfig(...)` returns the whole flat-config array. The order is ignores, then shared presets, then scoped adjustments, then Prettier's off-switch. `defineConfig` replaces the deprecated `tseslint.config`.
+- **`globalIgnores([...])`**: lists only generated or foreign files, such as `tests/load/**` (k6), `docker/mongo-init.js`, `node_modules`, `dist`, built docs, `tmp/**`, `api.generated/**`, a generated AsyncAPI types file under `src/types/`, `.prism`, `.dev`, `.claude/**`, `.2brain/**` and `.work/**`. Tool configs and CLI scripts are not ignored. They are linted by scoped blocks that switch off the type-aware program.
+- **Presets**: `js.configs.recommended`, `tseslint.configs.strictTypeChecked` and `stylisticTypeChecked`. A block then turns off `@typescript-eslint/no-unsafe-class-instance-assignment`, because it flags Mongoose schema-option literals and structural stand-ins for classes.
+- **Imported plugins**: unicorn, boundaries, jsdoc, regexp, jest, `@stylistic`, eslint-comments configs, `globals`, `eslint-config-prettier`, and the local rules from `./scripts/eslint`.
+- **`TOP_LEVEL_DECLARATION`, `TOP_LEVEL_STATEMENT`, `TOP_LEVEL_OVERLOAD`**: selectors for the blank-line rule (`padding-line-between-statements`). They are scoped with `Program > …`, so the rule applies only at file top level. Imports are excluded, and so are bare `export { a }` and `export * from`. Overload signatures are exempt from blank-line padding.
+- **`bannedDoubleCasts`**: `no-restricted-syntax` entries banning `as unknown as T` and `as any as T`. The message points to `asStub<T>()` for test stubs.
+- **`bannedEnvironmentWrites`**: bans assigning to, replacing, deleting from, or `Object.assign`-ing onto `process.env` in tests. The message points to `setEnvironment` / `withEnvironment` from `@tests/environment`.
+- **`bannedTryCatch`**: bans `TryStatement` in production code, unless the rule is disabled on the line with a description.
+- **`factoriesImportPattern`**: a `no-restricted-imports` regex, `(^|/)factories$`. The production image does not ship `src/**/factories.ts`.
 - **`sideEffectMessage(what)`**: builds the lint message for side-effect imports banned outside the service layer.
 
 ## Relationships
-- Imports `localRules` from `./scripts/eslint` (`scripts/eslint/index.ts`), which provides the project's custom ESLint rules.
+- `scripts/eslint/index.ts`: imported as `localRules`, the repo's local ESLint rules or plugin. The visible part of this file does not show how they are wired into the config.
 
 ## Notes
-- `no-restricted-syntax` and `no-restricted-imports` do not merge across config blocks, because the nearest match replaces the list. Every block that configures them must spread in the shared constants (`bannedDoubleCasts`, `bannedEnvironmentWrites`, `bannedTryCatch`, `factoriesImportPattern`). Otherwise the ban silently lifts for those files.
-- `factories.ts` files are deleted from the production image, so production imports of them would crash at boot.
-- The ignore list is for generated or foreign files only. Tool configs and CLI scripts sit outside the `tsconfig` project but are still linted, through scoped blocks near the bottom that switch off the type-aware program.
-- `tmp/**` and `.claude/**` are ignored because Stryker sandboxes and git worktrees sit outside the `tsconfig` project. Linting them would throw parser errors.
-- An explicit ignore list is used instead of `includeIgnoreFile`, so gitignored generated `.ts` files under `src/` and `scenarios/` are still linted.
+- `no-restricted-syntax` and `no-restricted-imports` do not merge across config blocks. The nearest matching block replaces the list. Every block that configures them must spread or list `bannedDoubleCasts`, `bannedEnvironmentWrites`, `bannedTryCatch` and `factoriesImportPattern`. Otherwise the ban silently lifts for those files.
+- Type-aware linting depends on `parserOptions.project`. Files outside the `tsconfig` project, such as Stryker sandboxes under `tmp/` and git worktrees under `.claude/`, would fail typed rules. They are ignored for that reason.
+- The ignore list is used instead of `includeIgnoreFile`, so gitignored `*.generated.ts` files under `src/` and `scenarios/` are still linted.
+- The prompt shows only the start of this file. It covers the constants, ignores and base presets. The later scoped blocks, including those for tests, tool configs and layer boundaries, are not documented here.

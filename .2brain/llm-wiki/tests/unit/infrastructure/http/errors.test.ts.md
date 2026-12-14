@@ -1,39 +1,53 @@
 ---
 source: tests/unit/infrastructure/http/errors.test.ts
-sha256: 0e86140ced36edb3e995de82a74772405d30b866b50cfddda78422334d755ebf
-generated_at: 2026-11-08T10:12:36.819474+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 375ca02f3c174c9d8dd0160b1699bfe523724ebc208fa6f9c528d7c0e1f4a8d1
+context_sha256: a2299944b918f01dba42d9b79a7f4a3e528035382f01875f010d742952f7f61f
+generated_at: 2026-12-14T09:03:46.536562+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/errors.test.ts
 
 ## Purpose
-
-Unit tests for `databaseErrorInterpreter` and its companion helpers in `src/infrastructure/http/errors.ts`. They pin the mapping from driver/Mongoose errors to `[httpCode, message]` tuples, verifying that client-fault errors (malformed ids, duplicates, validation) return actionable 4xx codes with sanitized messages, while genuine server faults still surface as 500.
+Unit tests for the HTTP error types in `src/infrastructure/http/errors.ts`, centred on `databaseErrorInterpreter`. That function maps a driver or Mongoose error to an `[httpCode, message]` tuple, and `rejectDatabaseError` / `rejectDatabaseEnvelope` turn the tuple into a response. The tests pin the line between a client-fault 4xx and a server-fault 500. Several branches exist because a real request once got the wrong status, for example a malformed id on a public endpoint that returned 500 and echoed driver prose.
 
 ## Key elements
-
-- **`databaseErrorInterpreter` (SUT)** — the function under test; maps an arbitrary rejection to a status/message pair.
-- **`rejectDatabaseEnvelope`** — tested via the `PreconditionFailedError` case; asserts the full response envelope shape (`status`, `errors[].code`).
-- **Branch fixtures** — `makeCastError`, `makeDuplicateKeyError`, `makeValidationError`, `makeBsonError` construct minimal objects that satisfy each discrimination strategy without instantiating real driver classes.
-- **ConflictError / PreconditionFailedError / ServiceBusyError** — imported from their respective modules to exercise the infrastructure-defined subclass branches.
-- **Logger mock** — `jest.mock('@infrastructure/adapters/logger', …)` silences side-effect logging during tests.
-- **`asStub`** (from `tests/support/stub`) — types a plain object as a class instance without `instanceof`.
-- **`makeResponseStub`** (from `tests/support/express`) — provides a mock Express `res` for `rejectDatabaseError` tests.
+- **`mockedLogger`**: the `logger` from `@infrastructure/adapters/logger`, replaced with a mock of `log`/`info`/`warn`/`error`, so cases can assert on what was logged.
+- **Fixture factories**:
+  - `makeCastError`: an Error with an own `kind: 'ObjectId'`, `path` and `value`.
+  - `makeDuplicateKeyError`: an Error with `code: 11000`.
+  - `makeValidationError`: an Error with `name: 'ValidationError'` and no `kind`.
+  - `makeBsonError`: an Error with `name: 'BSONError'` and no `kind`.
+- **`describe('databaseErrorInterpreter')`**:
+  - An ordinary Error gives `[500, message]`.
+  - An empty message gives `'Unknown error'`. The source uses `||` rather than `??` so that `''` falls through.
+  - The `kind` discriminator must be an own property, not an inherited one.
+  - **CastError branch**:
+    - It answers 422 with `'Invalid identifier'`.
+    - The status is never NaN.
+    - The message does not leak `kind`.
+    - A number leading the prose message is ignored.
+- **Duplicate-key branch**: answers `[409, 'Already exists']`. The message does not echo driver text such as the index name or `E11000`.
+- **BSONError branch**: answers 422 `'Invalid identifier'` and does not leak the hex-string detail. It matches on `name`, not `instanceof`.
+- **ValidationError branch**: answers 422 `'Invalid request'`, matches on `name`, and does not echo failing paths or the schema message. A plain Error still falls through to 500.
+- **ConflictError branch**:
+  - A subclass answers 409 with its own message.
+  - An empty message gives `'Unknown error'`.
+  - It matches on `instanceof`, so a same-shaped error that is not a subclass stays a 500.
+- **PreconditionFailedError branch**: answers `[412, 'Precondition failed']`. `rejectDatabaseEnvelope('replaceProduct', ...)` yields status 412 with error code `PRECONDITION_FAILED`.
 
 ## Relationships
+- **`src/infrastructure/http/errors.ts`**: the module under test. It supplies `ConflictError`, `databaseErrorInterpreter`, `isInfrastructureError`, `rejectDatabaseEnvelope` and `rejectDatabaseError`.
+- **`src/infrastructure/adapters/logger.ts`**: its `logger` export is replaced with a mock so logging can be asserted.
+- **`src/infrastructure/persistence/versioning.ts`**: supplies `PreconditionFailedError` for the 412 cases.
+- **`src/infrastructure/runtime/busy.ts`**: supplies `ServiceBusyError`.
+- **`src/infrastructure/observability/metrics-database.ts`**: supplies `queryTimeoutsTotal`.
+- **`tests/support/stub.ts`**: supplies `asStub`, used to cast fixtures to `CastError`.
+- **`tests/support/express.ts`**: supplies `makeResponseStub`.
 
-- **`src/infrastructure/http/errors.ts`** — the module under test; every assertion targets its exported functions and classes.
-- **`src/infrastructure/adapters/logger.ts`** — mocked wholesale so interpreter branches that log side-channels don't pollute test output.
-- **`src/infrastructure/persistence/versioning.ts`** — source of `PreconditionFailedError`; exercised directly in the 412 branch.
-- **`src/infrastructure/runtime/busy.ts`** — source of `ServiceBusyError`; imported to cover that branch.
-- **`tests/support/stub.ts`** — `asStub` used to cast plain objects to `CastError` / `BSONError` types without real instances.
-- **`tests/support/express.ts`** — `makeResponseStub` supplies the Express response mock for `rejectDatabaseError` / `rejectDatabaseEnvelope` tests.
+The last three imports plus `ClientClosedError` (from `redis`) and the OpenTelemetry `SpanStatusCode`/`trace`/`Span` are imported here. The visible portion does not use them, so they are probably exercised in later tests.
 
 ## Notes
-
-- **Discrimination strategy is deliberately inconsistent per branch and the tests lock it in:** `CastError` uses `hasOwnProperty('kind')` (rejects inherited `kind`), `BSONError`/`ValidationError` match on the `name` string (safe because the package may exist as two copies in the tree, making `instanceof` unreliable), and `ConflictError` uses `instanceof` (safe because it has exactly one definition in `infrastructure`). The tests assert each strategy and explicitly verify the *opposite* does not match.
-- **Security assertions are first-class:** duplicate-key and validation-error branches must not echo user data (emails, field names) into the response message.
-- **NaN guard:** a CastError whose message starts with digits must still yield a numeric 422, not a status parsed from the prose (which would make Express throw and escalate to 500).
-- **Non-Error rejections** (`null`, `undefined`, bare strings) must be rejected before any `hasOwnProperty` call to avoid a throw inside the interpreter.
-- **Empty-message fallback uses `||`, not `??`:** an empty-string message must fall through to `"Unknown error"`, and a test pins this with an `eslint-disable` comment acknowledging the intentional lint violation.
+- **Name vs `instanceof`:** BSONError and ValidationError match on `name`, because `bson` arrives as a transitive dependency of two packages and an identity check against the wrong copy would silently go dead. ConflictError matches on `instanceof`, because its class has a single copy in infrastructure. The tests assert both contracts.
+- **Message hygiene:** several tests assert that driver or validator text (user emails, schema paths, id encoding) never reaches the client message.
+- **Module-owned subclasses:** `infrastructure` never imports `access` to build an `AccessInvariantError`. The tests subclass `ConflictError` locally instead.

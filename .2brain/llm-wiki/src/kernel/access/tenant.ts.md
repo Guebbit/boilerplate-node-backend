@@ -1,25 +1,24 @@
 ---
 source: src/kernel/access/tenant.ts
-source_sha256: f28c34b23ca53dad0bff4d54556ab475c14393e350ca30ad69233234f6d4b181
-context_sha256: 08c62cfb896b84062b94f0b79154e0a8cc8b42e4402b21d34d81413191f0773d
-generated_at: 2026-11-22T03:11:49.564147+00:00
+source_sha256: 4b12518f0ac4e172fa10159fe09608f5f82155082914f2889905e9470294e94b
+context_sha256: 5012dccade11569018cda08eb7d3d60bb7cb0531e55ffddaee223f64c7a798f1
+generated_at: 2026-12-14T08:07:20.880243+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/access/tenant.ts
 
 ## Purpose
-Defines the single pinned `_id` of the one shop (tenant) in a deployment. It lives in its own file so both `src/kernel/permissions.ts` and `@modules/access/services/` can import it without a circular dependency (`access/services/` already imports from `permissions.ts`).
+Defines the single constant that holds the one site's pinned `_id`. It lives in its own file so `permissions.ts` and any modules that also need the id can import it without creating an import cycle.
 
 ## Key elements
-- `DEPLOYMENT_TENANT_ID` — constant string `'65dd20000000000000000001'`, the shop's fixed `_id`, in the same format and vintage as `@scenarios/accounts`'s ids.
+- `DEPLOYMENT_TENANT_ID` (`'65dd20000000000000000001'`): the fixed site `_id`, in the same format and vintage as `@scenarios/accounts`'s ids.
 
 ## Relationships
-- `src/kernel/permissions.ts` needs the constant (for `anonymousCaller` and `SYSTEM_ACTOR`), which is why the file is separate from the access services.
-- `src/modules/access/services/*` (grants, memberships, protection) import from `permissions.ts`, so they could not host this constant without creating a cycle.
-- Other listed neighbors (account session/roles/2FA modules, tests, `scenarios/webhooks.ts`) are related via the dependency graph; the file itself only exports the constant.
+- `src/kernel/permissions.ts`: the file's doc comment names it as a consumer, for `anonymousCaller` and `SYSTEM_ACTOR`. This is the cycle-avoidance case the file exists for.
+- `src/modules/admin-key/resolver.ts`, `tests/support/http.ts` and `tests/unit/kernel/tenant-caller.test.ts` are graph neighbors. The file content doesn't show how they use the constant.
 
 ## Notes
-- Named for the deployment, not the demo: `scripts/db/bootstrap-access.ts` ships in the production image and addresses the shop through this id, so a `DEMO_` prefix would be misleading.
-- With one shop per database, the id is fixed at build time rather than looked up at boot (the Django `SITE_ID` pattern).
-- `ensureTenant` sets the id only on INSERT, so it survives reseeds: `emptyDatabase()` (never `dropDatabase()`) leaves the row in place, and a from-empty reseed recreates the same id.
+- The name refers to the deployment, not the demo. Production code addresses the site through this constant, so a `DEMO_` prefix would describe a scenario that is absent in production.
+- The id is fixed at build time and is not looked up at boot. This relies on one site per database, like Django's `SITE_ID`.
+- A module that stores the site row sets this id on INSERT only, so the id survives reseeds. `emptyDatabase()` (never `dropDatabase()`) leaves the row in place, and a from-empty reseed recreates the same id.

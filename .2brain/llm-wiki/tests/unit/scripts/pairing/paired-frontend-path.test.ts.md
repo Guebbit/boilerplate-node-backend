@@ -1,33 +1,35 @@
 ---
 source: tests/unit/scripts/pairing/paired-frontend-path.test.ts
-sha256: 3058ed8b2a1086e5f61a3cb86cee44b37aca8301226c9017bbbbdbbb0187705b
-generated_at: 2026-11-08T10:39:42.219509+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3058ed8b2a1086e5f61a3cb86cee44b37aca8301226c9017bbbbdbbb0187705b
+context_sha256: 3c58b7c84d534c6d7c3203849128a058157e808ed5c4bf2ad002bec7fea6577c
+generated_at: 2026-12-14T09:30:34.183314+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/pairing/paired-frontend-path.test.ts
 
 ## Purpose
-
-Unit tests for `resolveFrontendPath` and `DEFAULT_FRONTEND_PATH`, verifying the three-tier resolution order (shell environment → `.env` file → sibling default) and guarding the edge cases that `npm run` itself would never surface (`.env` is read manually, not via shell). Each case runs in a throwaway temp directory so the checkout's own `.env` cannot interfere.
+Jest unit tests for `resolveFrontendPath` in `scripts/pairing/paired-frontend-path.ts`, which decides which frontend checkout the pairing scripts target. The tests pin the resolution order: shell `FRONTEND_PATH`, then the working directory's `.env`, then the sibling default. They also cover the cases that are easy to break: `npm run` never loads `.env`, and `.env` files copied from `.env-example` declare an empty `FRONTEND_PATH =`.
 
 ## Key elements
-
-- **`resolveFrontendPath`** (imported from `scripts/pairing/paired-frontend-path`) — the function under test; returns the resolved frontend worktree path.
-- **`DEFAULT_FRONTEND_PATH`** (imported from the same module) — the sibling-relative fallback; tests use it to compute the expected sibling path via `path.resolve`.
-- **`writeEnvironmentFile(contents)`** — local helper that writes a `.env` file into the temp working directory.
-- **`sibling()`** — local helper that resolves `DEFAULT_FRONTEND_PATH` relative to the current working directory.
-- **`setProcessEnvironment`** (from `@tests/environment`) — used to set or clear `FRONTEND_PATH` in `process.env` per case.
-- **`beforeEach` / `afterEach`** — create a `mkdtempSync` directory, mock `process.cwd()` to it, and clean up with `rmSync(…, { recursive: true, force: true })`.
+- `workingDirectory`: a per-case temp directory, created with `mkdtempSync`. `process.cwd` is mocked to return it, so the checkout's real `.env` never leaks in.
+- `writeEnvironmentFile(contents)`: writes the temp directory's `.env`.
+- `sibling()`: the expected default, `path.resolve(workingDirectory, DEFAULT_FRONTEND_PATH)`.
+- `beforeEach` / `afterEach`: set up the temp directory, the `cwd` mock and an unset `FRONTEND_PATH`. They restore mocks and delete the directory afterwards.
+- `describe('resolveFrontendPath')` cases:
+  - Falls back to the sibling checkout when there is no shell value and no `.env`.
+  - Reads `FRONTEND_PATH` from `.env`.
+  - A shell value wins over `.env`.
+  - A whitespace-only shell value is treated as unset, so `.env` is used.
+  - An empty `FRONTEND_PATH=` in `.env` is treated as unset. The result is the sibling default, not the working directory.
+  - A relative value is resolved against the working directory.
+  - Reading `.env` does not merge anything into `process.env`, neither `PAIRED_PATH_PROBE` nor `FRONTEND_PATH`.
 
 ## Relationships
-
-- **`scripts/pairing/paired-frontend-path.ts`** — the module under test; the file imports `resolveFrontendPath` and `DEFAULT_FRONTEND_PATH` and asserts its behavior.
-- **`tests/support/environment.ts`** — provides `setProcessEnvironment`, used to inject or clear `FRONTEND_PATH` in `process.env` without manually mutating the object.
+- Tests `resolveFrontendPath` and `DEFAULT_FRONTEND_PATH`, imported from `scripts/pairing/paired-frontend-path.ts` by relative path.
+- Uses `setProcessEnvironment` from `tests/support/environment.ts`, imported through the `@tests/environment` alias, to set or clear `FRONTEND_PATH` in the environment before each case.
+- `scripts/contracts/asyncapi-section-fragments.ts` is a graph neighbor, but this file has no visible interaction with it.
 
 ## Notes
-
-- The test never calls `dotenv` or similar; it asserts that reading `.env` does **not** pollute `process.env` (see the "merges nothing from .env into the environment" case).
-- Whitespace-only shell values (`'   '`) are treated as unset, causing fallback to `.env` or the sibling default.
-- An empty `FRONTEND_PATH=` line (as copied from `.env-example`) must resolve to the sibling default, **not** to the current working directory.
-- The header comment notes this file mirrors a sibling spec in another repo (`paired-backend-path.spec.ts`); keep the two in sync when adding cases.
+- The header says this file mirrors `<paired-frontend>/tests/unit/scripts/pairing/paired-backend-path.spec.ts`, the same test for the other side of the pairing. Changes to the resolution contract likely need to be made in both.
+- Tests use real temp files and a mocked `process.cwd` rather than mocking `fs`.

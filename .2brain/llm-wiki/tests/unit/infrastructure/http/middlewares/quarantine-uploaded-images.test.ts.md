@@ -1,33 +1,43 @@
 ---
 source: tests/unit/infrastructure/http/middlewares/quarantine-uploaded-images.test.ts
-sha256: 90b6f05beed4cffc73ea62ceca4b241390946032a29ef9bd8d70a5d4d064513f
-generated_at: 2026-11-08T10:15:04.814864+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:05:54.208918+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/middlewares/quarantine-uploaded-images.test.ts
 
 ## Purpose
-
-Unit tests for the `quarantineUploadedImages` middleware. The middleware is the single transition point between multer staging a file and the API having a usable image; these tests verify its contract across broker-ready and broker-unready modes, its failure/cleanup paths, and its response-close hook that reaps unclaimed uploads.
+Unit tests for the `quarantineUploadedImages` Express middleware in `upload.ts`. The middleware turns a multer-staged upload into a quarantined one. Whenever the queue isn't `ready`, it also digests the image inline. The tests assert each failure mode. The image store, filesystem, queue and digest pipeline are all mocked, because the subject under test is the middleware's handling of them.
 
 ## Key elements
-
-- **`uploaded(filePath)`** — helper that casts a `{ path }` object into an `Express.Multer.File` shape for test requests.
-- **`fakeResponse(statusCode)`** — returns an `EventEmitter` with a `statusCode` property, standing in for Node's `ServerResponse` so the `close` event can be emitted manually.
-- **`run(request, response?)`** — wraps the middleware call in a Promise that resolves with the value passed to `next`; this is how both success and error propagation are asserted.
-- **`describe` "broker ready"** — covers: single-upload commit + key recording, no-file passthrough, quarantine rejection (error to `next` + staged-file deletion), and cleanup rejection still reaching `next`.
-- **`describe` "no broker ready"** — covers: inline digest with promoted URL recording, `unavailable`/`connecting` states behaving identically to `disabled`, stem-stripping for multi-dot filenames, and digest rejection (quarantine-file removal + error to `next`).
-- **`describe` "an unclaimed upload at close"** — covers: deletion on 4xx/5xx close (quarantined vs promoted URL), retention on 2xx close, and retention when `request.uploadClaimed` is true.
-- **Mocks** — `imageStore` (quarantine/removeQuarantined/remove), `deleteFile`/`moveFile` from filesystem, `queueState`/`publishToQueue` from queue, and `digestQuarantinedImage` from image.worker.
+- **Module mocks**: `jest.mock` replaces `image-store` (`quarantine`, `removeQuarantined`, `remove`), `filesystem` (`deleteFile`, `moveFile`), `queue` (`queueState`, `publishToQueue`) and `image.worker` (`digestQuarantinedImage`). The mocks are retrieved with `jest.requireMock`.
+- **`uploaded(path)`**: builds a stub `Express.Multer.File` via `asStub`.
+- **`fakeResponse(statusCode)`**: an `EventEmitter` with a `statusCode`, so tests can `emit('close')` the way Node's response does.
+- **`run(request, response)`**: calls the middleware and resolves with whatever was passed to `next`. Tests assert that this is nothing (`toBeUndefined`) on success or the error on failure.
+- **Test groups**:
+  - *Broker ready* (`queueState` = `ready`):
+    - A single upload is quarantined, and its key is recorded in `request.quarantinedImageKeys`.
+    - A request with no file passes straight through.
+    - A store rejection fails the request and deletes the staged file with `deleteFile`.
+    - `next()` is still reached if that cleanup itself rejects.
+  - *No broker ready* (`disabled`, `unavailable`, `connecting`):
+    - The image is digested inline with `digestQuarantinedImage(key, stem)`.
+    - `storedImageUrls` and `storedThumbnailUrls` are set, and `quarantinedImageKeys` is left unset.
+    - Only the final extension is stripped from keys with dots in the stem (a multi-dot key such as `a.b.png` yields the stem `a.b`).
+    - A digest rejection calls `removeQuarantined` and fails the request.
+  - *Unclaimed upload at close*:
+    - On a close with status 400, 422 or 500, a pending upload is removed with `removeQuarantined`.
+    - An inline-digested upload is removed by its promoted URL with `remove`.
+    - A 201 response keeps the upload.
+    - A request with `uploadClaimed = true` keeps the upload even on a 500.
 
 ## Relationships
-
-- **`src/infrastructure/http/middlewares/upload.ts`** — the sole production import; exports the `quarantineUploadedImages` function under test. All assertions verify how that function interacts with its dependencies (which are mocked here) and how it mutates the Express `Request` object (`quarantinedImageKeys`, `storedImageUrls`, `storedThumbnailUrls`, `uploadClaimed`).
+- Imports and exercises `quarantineUploadedImages` from `src/infrastructure/http/middlewares/upload.ts`. The tests read and write the request fields `quarantinedImageKeys`, `storedImageUrls`, `storedThumbnailUrls` and `uploadClaimed`.
+- Uses `asStub` from `tests/support/stub.ts` (imported as `@tests/stub`) to build the typed file stub.
+- All adapter modules the middleware depends on are mocked, so no real I/O occurs.
 
 ## Notes
-
-- Error propagation is asserted via `next` (the `run` helper resolves with whatever the middleware passes to `next`), not via thrown exceptions. The middleware never throws; it always calls `next(err)` or `next()`.
-- The `fakeResponse` uses `EventEmitter` rather than `EventTarget` (eslint suppression comment) because Node's `ServerResponse` is `EventEmitter`-based and the middleware listens for `'close'` on it.
-- The stem passed as the second argument to `digestQuarantinedImage` is everything before the **last** dot in the quarantine key (e.g. `'a.b.png'` → `'a.b'`). This is regression-tested explicitly; the `promote` step appends the digested MIME extension, so passing the full key would double it.
-- The "cleanup itself rejects" test documents a real invariant: the middleware's outer promise chain must catch the cleanup rejection, otherwise the request hangs (no 500 is ever sent).
+- The inline-digest owner argument is the key's stem, not the whole key. Passing the whole key would double the extension, because `image-store.ts#promote` appends one. The multi-dot test is regression coverage for this.
+- A broker that is configured but unreachable or still connecting is routed like no broker. Handing it a pending key would answer the request before the file exists.
+- The `close` hook means controllers can refuse a request without remembering to clean up the upload.
+- `deleteFile` is mocked to resolve `true` by default. The cleanup-rejection test overrides it once with `mockRejectedValueOnce`.

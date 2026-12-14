@@ -1,30 +1,30 @@
 ---
 source: tests/unit/app/telemetry.test.ts
-sha256: d931ea2bb04f3cdab1c363afa5f1afa8325c0ce8a06bfbda5a95a9926456b142
-generated_at: 2026-11-08T10:03:16.036141+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d931ea2bb04f3cdab1c363afa5f1afa8325c0ce8a06bfbda5a95a9926456b142
+context_sha256: 159b0de7a2d0e8b3fb206e3119c74f7ebb2e2f6c3b87adb74085608fd9a204e5
+generated_at: 2026-12-14T08:54:33.753942+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/telemetry.test.ts
 
 ## Purpose
-
-Unit test for `installTelemetry` that verifies the in-flight HTTP request gauge decrements correctly when a request's `close` event fires without a subsequent `finish` event (i.e., the client aborts or walks away mid-stream).
+Unit test for `installTelemetry`. It checks that the HTTP in-flight request gauge is decremented for requests that never finish normally, such as a client abort or a streamed response the client abandons.
 
 ## Key elements
-
-- **`telemetryMiddleware()`** — helper that calls `installTelemetry` with a stub Express app and returns the `RequestHandler` captured from the first `.use()` call.
-- **`inflight()`** — async helper that reads the current value of the `httpInflightRequests` gauge via its `.get()` method.
-- **`describe('installTelemetry')` / single `it`** — asserts the gauge increments by 1 after invoking the middleware, then returns to the baseline after emitting `close` on the response.
+- `telemetryMiddleware()`: calls `installTelemetry` with a stub Express app whose `use` is a `jest.fn()`, then returns the first argument of the first `use` call. This is the middleware that `installTelemetry` mounts.
+- `inflight()`: reads `httpInflightRequests.get()` and returns `values[0]?.value`, or `0` if there are no values.
+- Test `counts a request that closes without finishing back out of the in-flight gauge`:
+  - Builds a fake response from an `EventEmitter` with `statusCode: 200`, and a stub `GET` request.
+  - Runs the middleware and expects the gauge to be `before + 1`.
+  - Emits only `close`, never `finish`, and expects the gauge to return to `before`.
 
 ## Relationships
-
-- **`src/app/telemetry.ts`** — the module under test; `installTelemetry` is called with a stubbed Express app to extract the middleware.
-- **`src/infrastructure/observability/metrics-http.ts`** — provides `httpInflightRequests`, the gauge whose value the test reads to verify correct increment/decrement behavior.
-- **`tests/support/stub.ts`** — `asStub` is used to create minimal typed stand-ins for `Request`, `Response`, and `Express` objects.
+- `src/app/telemetry.ts`: the unit under test. The test calls its `installTelemetry` and captures the middleware it mounts.
+- `src/infrastructure/observability/metrics-http.ts`: provides `httpInflightRequests`, the gauge the test reads before and after.
+- `tests/support/stub.ts`: provides `asStub`, imported via the `@tests/stub` alias. It casts partial objects to `Express`, `Request` and `Response`.
 
 ## Notes
-
-- The response stub is an `EventEmitter` (not `EventTarget`) specifically because the middleware calls `.once()` on it; an eslint-disable comment documents this choice.
-- The test does **not** emit `finish`; it relies solely on `close` firing to trigger the gauge decrement, which is the exact edge case the suite guards against.
-- `inflight()` uses `values[0]?.value ?? 0`, so it tolerates the gauge being empty (value 0) before any requests have been recorded.
+- The gauge is compared against a `before` baseline rather than an absolute value, so the test does not depend on the gauge's prior state.
+- The fake response is an `EventEmitter` rather than an `EventTarget`. The middleware calls `once` on the response, which `EventTarget` lacks. An ESLint disable comment records this.
+- Only the `close`-without-`finish` path is tested here.

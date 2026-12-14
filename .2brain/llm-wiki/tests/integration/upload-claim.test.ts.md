@@ -1,41 +1,34 @@
 ---
 source: tests/integration/upload-claim.test.ts
-sha256: 30c14862513f5e444908975ddd2ad7ab1298ae28ebefa7b152f764064778b0ae
-generated_at: 2026-11-08T09:50:07.024933+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 94bb389c0a0e6913a9cd6929a13e3f9320fc84946b7a5ee89c1e0a3bc8f48929
+context_sha256: 8653e142c9724d39ff615c9e916fd61e76b85a45bb2bedddc7364aeadb9a5242
+generated_at: 2026-12-14T08:42:43.481984+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/upload-claim.test.ts
 
 ## Purpose
-
-Integration test that verifies the upload-claim contract on disk: an uploaded image file is retained when the owning write succeeds (claimed) and deleted when the request ends in an error (unclaimed). It exercises the three controllers that perform manual claiming — product create/update, user create, and example cover replace — asserting against the filesystem rather than API responses, since orphans only appear there.
+Integration test for upload ownership after a request finishes. The upload middleware deletes an uploaded file when the response closes 4xx/5xx and no write has claimed it (`claimUpload`). A successful write claims the file and it stays. The test drives this through `PUT /notes/:id/cover`, which claims the upload by hand, and asserts on what is on disk, since that is where an orphan would show.
 
 ## Key elements
-
-- **`PNG_BYTES`** — A decodable PNG buffer generated once in `beforeAll` via `decodablePng()`; used as the `.attach()` payload in every test.
-- **`uploadedFiles()`** — Returns the list of regular files (excluding subdirectories like `thumbs/`) currently in the upload directory.
-- **`settled(isDone)`** — Thin wrapper over `eventually(isDone, 1000)` that polls until the close-hook deletion (or non-deletion) is observable on disk.
-- **`IMAGE`** — Constant `{ filename: 'upload.png', contentType: 'image/png' }` passed to every `.attach()` call.
-- **Four `describe` blocks** — `POST /products`, `PUT /products/:id`, `POST /users`, `PUT /examples/:id/cover`. Each contains a success case (expect 201/200, one file on disk) and a failure case (expect 422/404, zero files on disk).
+- `UPLOAD_DIRECTORY` — `<publicDirectory()>/images`, the directory inspected for uploaded files.
+- `PNG_BYTES` — a decodable PNG built in `beforeAll` via `decodablePng()`. With no broker the upload is digested inline, so sharp has to decode it.
+- `uploadedFiles()` — lists regular files in the upload directory and skips `thumbs/`. It returns `[]` if the directory doesn't exist.
+- `settled(isDone)` — wraps `eventually(isDone, 1000)`. The close hook runs after the response is sent, so the delete trails the response.
+- `IMAGE` — filename and content-type metadata for the multipart attachment.
+- Tests in `describe('PUT /notes/:id/cover')`:
+  - **Kept:** an editor uploads a cover to their own note. The response is 200 and exactly one file remains.
+  - **Deleted:** an editor uploads to a note owned by another user. The response is 404 and the upload directory ends up empty.
 
 ## Relationships
-
-- **`tests/support/http.ts`** — Supplies `api()`, `authenticateAs()`, and `authenticateAsRole()` for issuing authenticated requests.
-- **`tests/support/file-sandbox.ts`** — `emptyFileSandbox` runs in `afterEach` to wipe the sandbox directory between tests.
-- **`tests/support/setup-test-db.ts`** — `setupTestDb()` initializes the test database at the top of the file.
-- **`tests/support/images.ts`** — Provides `decodablePng()` (generates the test image) and `publicDirectory()` (resolves the upload path).
-- **`tests/support/eventually.ts`** — The polling primitive underlying `settled()`.
-- **`tests/support/ids.ts`** — `MISSING_ID` used to trigger 404 paths.
-- **`src/modules/locales/tests/factories.ts`** — `givenLocale('en')` seeded in `beforeEach` so product/user factories succeed.
-- **`src/modules/products/tests/factories.ts`** — `createProduct()` seeds a product for the `PUT /products/:id` tests.
-- **`src/modules/users/tests/factories.ts`** — `createUser()` creates a second user for the ownership-failure case in the example-cover tests.
-- **`src/modules/example/tests/factories.ts`** — `createExample()` seeds an example owned by the caller or by another user.
+- `@tests/http` (`tests/support/http.ts`) — supplies `api()` for requests and `authenticateAsRole('editor')`, which returns the `user` and a `bearer` token.
+- `@modules/notes/tests/factories` — `createNote({ userId })` creates the note under test, owned by the caller or by a random `ObjectId`.
+- `@tests/images` (`tests/support/images.ts`) — provides `decodablePng()` and `publicDirectory()`.
+- `@tests/file-sandbox` (`tests/support/file-sandbox.ts`) — `emptyFileSandbox` runs in `afterEach` to clear uploaded files between tests.
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`) — `setupTestDb()` sets up the database for the suite.
+- `@tests/eventually` (`tests/support/eventually.ts`) — the polling helper behind `settled`.
 
 ## Notes
-
-- **Success-case `settled(() => false)`** is a deliberate no-op wait. It gives the (non-existent) deletion close-hook a moment to *not* fire, making the "file still present" assertion deterministic rather than a race.
-- **Deletion is asynchronous relative to the response.** The close hook fires after the HTTP answer is sent, so failure-case tests must poll via `settled` instead of asserting synchronously.
-- **`uploadedFiles()` filters by `isFile()`** to ignore the `thumbs/` subdirectory that sharp or the broker may create alongside the main image.
-- The `UPLOAD_DIRECTORY` non-null assertion (`!`) is safe because `setup-file-sandbox.ts` (a Jest global setup) assigns it before any test-file code executes; the assertion exists only to satisfy the type checker.
-- Tests run against a **no-broker** configuration, so image digesting (sharp decode) happens inline rather than being deferred to a worker.
+- In the "kept" test, `settled(() => false)` never becomes true, so it simply waits out the 1000 ms timeout. This gives a wrongful delete time to happen before the assertion. It relies on `eventually` not throwing on timeout, which this file doesn't confirm.
+- A comment says `tests/support/setup-file-sandbox.ts` sets the upload directory before any test file's top-level code runs.

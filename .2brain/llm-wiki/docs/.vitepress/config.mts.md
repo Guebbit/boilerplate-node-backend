@@ -1,32 +1,31 @@
 ---
 source: docs/.vitepress/config.mts
-source_sha256: ee72220243370f78405c0f7b86f903ff47093a054857f154c6cbc40b6790bde3
+source_sha256: 89859bc1abcdd5113c1916d51510bb33af1c606b2ff38c744110a126e6fc1dd0
 context_sha256: e6eeb531278f2a5010ec9687b8d8bbd443da349e9efe958b337fcc078be30216
-generated_at: 2026-11-22T01:34:43.389239+00:00
+generated_at: 2026-12-14T06:55:26.460282+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docs/.vitepress/config.mts
 
 ## Purpose
-VitePress configuration for the "Boilerplate Node Backend" docs site (an ADHD-friendly guide to an Express + MongoDB + Mongoose REST boilerplate). It defines the site metadata, the top navigation, per-section sidebars, local search, a custom Mermaid fence renderer, and Vite settings needed to bundle Mermaid in `docs:dev`.
+VitePress configuration for the "Boilerplate Node Backend" documentation site (an Express + MongoDB + Mongoose REST boilerplate). It sets site metadata, local search, the top nav, per-section sidebars, a custom Mermaid fence renderer, and Vite settings so Mermaid can be bundled in dev.
 
 ## Key elements
-- **`mermaidAliases`** – maps Mermaid's CommonJS-only helpers (`dayjs/plugin/*.js`, plus a `cytoscape` UMD build path) to their ESM builds. Same list the retired `vitepress-plugin-mermaid` carried.
-- **Default export (`defineConfig`)** – the whole site config:
+- **Default export (`defineConfig({...})`)**: the whole site config.
   - `title`, `description`, `lastUpdated: true`.
-  - `markdown.config(md)` – overrides the markdown-it `fence` rule: a ```` ```mermaid ```` block renders as `<MermaidDiagram code="…" />` (content passed through `encodeURIComponent`); every other fence falls back to the original renderer (or `self.renderToken`).
-  - `vite.optimizeDeps.include` – pre-bundles `@braintree/sanitize-url`, `dayjs`, `debug`, `cytoscape-cose-bilkent`, `cytoscape`.
-  - `vite.resolve.alias` – applies `mermaidAliases`.
-  - `themeConfig.search` – `provider: 'local'`.
-  - `themeConfig.nav` – Home, Use the Shop, Understand, Build, Modules, Operate, Reference; each section links to `/<section>/start`.
-  - `themeConfig.sidebar` – hand-written sidebars keyed by path prefix (`/use-the-shop/`, `/understand/`, and further sections beyond what is shown here). Sections are grouped (e.g. Start, The shape, Access, Mechanisms), and many entries are nested with `collapsed: true` sub-pages (e.g. Layers, Modules, Strategic/Tactical DDD, Request Flow, Write Methods, Authorization, Security).
+  - `markdown.config(md)`: overrides the markdown-it `fence` rule. A fence tagged `mermaid` renders as `<MermaidDiagram code="…" />`, with the content passed through `encodeURIComponent`. Every other fence goes to the original renderer, or to `self.renderToken` if there was none.
+  - `vite.optimizeDeps.include`: pre-bundles `@braintree/sanitize-url`, `dayjs`, `debug`, `cytoscape-cose-bilkent` and `cytoscape`.
+  - `vite.resolve.alias`: set to `mermaidAliases`.
+  - `themeConfig.search`: uses the `local` provider.
+  - `themeConfig.nav`: Home, Understand, Build, Modules, Operate and Reference. Each links to `/<section>/start`, except Home, which links to `/`.
+  - `themeConfig.sidebar`: keyed by path prefix. The visible part defines `/understand/`, with groups such as Start, The shape, Access and Mechanisms. It uses nested items and `collapsed: true` for parent pages that have sub-pages, such as Layers, Modules, Security and Redis Cache.
+- **`mermaidAliases`**: maps Mermaid's CommonJS-only helpers to ESM builds (`dayjs/plugin/*.js` to `dayjs/esm/plugin/*`, and the cytoscape UMD build to its ESM build). Its comment says this lets `docs:dev` bundle them, and that the list is the same one the retired `vitepress-plugin-mermaid` carried.
 
 ## Relationships
-- Imports `moduleSidebar` and `readCatalog` from `scripts/docs/module-catalog.ts`. These are intended to supply the generated sidebar content for the Modules section. The visible part of the file does not show how they are used.
-- Also imports `fileURLToPath` from `node:url`; its use is not visible in the shown portion.
+- Imports `moduleSidebar` and `readCatalog` from `scripts/docs/module-catalog.ts`. The visible part of the file doesn't show how they are used. Presumably they generate the sidebar for the `/modules/` section from a catalog, but that is not visible here.
+- The `<MermaidDiagram>` component emitted by the fence rule must be registered elsewhere in the theme. That registration is not part of this file.
 
 ## Notes
-- The `MermaidDiagram` component must be registered in the theme, since the fence rule emits it as a bare tag.
-- Mermaid support is implemented directly in this file (fence rule + aliases + `optimizeDeps`) rather than via a plugin.
-- The `Understand` sidebar uses `collapsed: true` for parents with sub-pages. Sidebar links follow a `<section>-<subtopic>` slug convention (e.g. `/understand/security-auth`).
+- Most of the file is a hand-written sidebar tree. New pages under `/understand/` need an entry here to show up in the sidebar.
+- The `mermaid` fence handling lives in this config, so no Mermaid plugin is needed.

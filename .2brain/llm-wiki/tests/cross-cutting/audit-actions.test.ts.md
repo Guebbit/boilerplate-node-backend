@@ -1,30 +1,31 @@
 ---
 source: tests/cross-cutting/audit-actions.test.ts
-sha256: b6171aedd2796fa31fba6f2e2637bc4afc2780f03051796c1b4ad101b08c74f7
-generated_at: 2026-11-14T23:01:22.960408+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 42248f68f443e2337a62304d135739c79538b331ee8865ace55317fcdcd43d06
+context_sha256: d77041d204eb8b97ac1dd8cedd06475c56150f39d49f1f3541168f88612e0ec0
+generated_at: 2026-12-14T08:26:34.411995+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/audit-actions.test.ts
 
 ## Purpose
-
-Cross-cutting test that validates the audit-action vocabulary across all modules without hard-coding a list of action names. It asserts two structural invariants: the file-discovery sweep actually finds modules, and no two modules declare the same action string. This replaces what would otherwise be a single brittle enumeration (which would reintroduce the cross-domain coupling the module split eliminates).
+A cross-module test of the audit action vocabulary. Each module owns its actions in `src/modules/<name>/audit.ts`, so the test checks two properties structurally instead of listing every action by name. That way the test doesn't couple itself to every domain. The two properties are that the sweep actually finds audit files, and that no two modules declare the same action string.
 
 ## Key elements
-
-- **`listAuditFiles()`** — Scans `MODULES_ROOT` directories for a sibling `audit.ts` file; returns `{ module, file }` pairs. Discovery-based, so new modules are picked up automatically.
-- **`readActions(file)`** — Dynamically `import()`s a module's `audit.ts` and locates the exported record-of-strings by shape (the only non-string-typed export whose values are all strings). Returns the action map, or `{}` if none is found.
-- **`describe('audit actions across modules')`** — Two `it` blocks:
-  - *finds an audit vocabulary in every module that emits one* — Canary check (module directory count > 0, at least one audit file found, each file exports ≥ 1 action) followed by per-file assertion.
-  - *never lets two modules claim the same action string* — Collects all action strings into a `Map<action, module>`; fails with a descriptive collision list if a duplicate is found.
+- `listAuditFiles()` reads `MODULES_ROOT` and returns `{ module, file }` for each module directory that has an `audit.ts`. Files are discovered, not listed.
+- `readActions(file)` dynamically imports the file and returns the first exported object whose values are all strings. The export name varies per module, so it is found by shape. It returns `{}` if none matches.
+- Test `finds an audit vocabulary in every module that emits one` is a canary:
+  - `MODULES_ROOT` must contain at least one entry.
+  - At least one `audit.ts` must be found.
+  - Every discovered file must export at least one action.
+- Test `never lets two modules claim the same action string` records the first module to claim each action in a map. It collects a `"<action>" claimed by both X and Y` message for every duplicate and expects the list to be empty.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** — Supplies `MODULES_ROOT`, the directory under which per-module subdirectories live. This is the sole cross-file import; everything else is `node:fs` / `node:path`.
+- It imports `MODULES_ROOT` from `@tests/paths`, which is the shared test path helper in `tests/support/paths.ts`. That is where the modules directory is located.
 
 ## Notes
-
-- Action *shape* (dotted `noun.noun`, 2–4 segments, lower snake_case) is intentionally **not** asserted here. That enforcement lives in `eslint.config.ts` (per-file rule) and in schema validation at `regenerate` time for `rules.yaml` / `security.*` actions.
-- `readActions` imports the module for real rather than parsing source text, so a broken import fails loudly instead of silently yielding an empty set.
-- The canary assertion (`readdirSync(MODULES_ROOT).length > 0`) is deliberately a disk read, not a hardcoded count, to avoid the line going stale when modules are added or removed.
+- The canary deliberately avoids a hard-coded module count. A literal floor would go stale when a domain is added or removed.
+- Each `audit.ts` is imported for real rather than parsed, so a module that fails to load fails the test instead of silently contributing nothing.
+- Duplicate action strings are worth catching because they type-check. The union collapses them, but the audit trail can no longer show which domain acted.
+- The dotted-name format (`noun.noun`, lower snake_case, 2–4 segments) is not checked here. ESLint enforces it for `audit.ts` files (`eslint.config.ts`). The `rules.yaml` and core `security.*` actions are shape-checked by their schemas when `regenerate` runs.
+- `describe` and `it` are used without imports, so they come from global test setup.

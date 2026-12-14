@@ -1,40 +1,37 @@
 ---
 source: tests/unit/scripts/contracts/root-assembly.test.ts
-sha256: 93f02dd242e62724468b34be56ca494818c3d3bda0573fc2e8d2134a8ea81e5f
-generated_at: 2026-11-08T10:35:01.099995+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c190ad60e30e11eaae5c47230f9464e2fb81998ff94939397912b9a74485817c
+context_sha256: 5ae5aa02633275342173ee5c5224f05a435cfc66c4190b66b345106282e3f796
+generated_at: 2026-12-14T09:23:45.873282+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/root-assembly.test.ts
 
 ## Purpose
-
-Unit tests for the `assembleRoot` and `pathRefFor` utilities that compose a root OpenAPI document from per-module fragments. The suite verifies that assembly is idempotent, that stale `$ref` entries are removed, that new paths/tags are appended in stable order, and that tag-family (`x-family`) grouping behaves as specified.
+Unit tests for `assembleRoot` and `pathRefFor` from `scripts/contracts/root-assembly`. They check how per-module fragments (paths, tags, tag families) are merged into a root OpenAPI YAML document, and which conflicts are rejected.
 
 ## Key elements
-
-- **`ROOT`** – A YAML string fixture shaped like the real root OpenAPI document (system path, comment separators, module `$ref` entries, `tags`, `x-tagGroups`). Used as the starting document for every assertion.
-- **`alpha` / `widgets`** – `ModuleFragment` literals serving as the primary and secondary module inputs.
-- **`assembled(fragments)`** – Helper that calls `assembleRoot(ROOT, fragments)` and parses the result with the `yaml` package, returning a typed object.
-- **`groupsOf(fragments)`** – Shorthand to extract `x-tagGroups` as `[name, tags[]]` pairs.
-- **`describe('assembleRoot', …)`** – Main suite (12 tests) covering:
-  - Idempotency (no-op when root already matches fragments)
-  - Appending unknown paths/tags after existing ones
-  - Dropping `$ref` lines for absent modules
-  - Preserving root-declared paths, tag descriptions, path order, and comments
-  - JSON-pointer escaping via `pathRefFor`
-  - Throwing when the root has no `paths` map
-  - Tag description from `declaredTags`; bare tags for used-only entries
-  - Declared-only tags appearing even without operations
-- **`describe('tag families', …)`** – Nested suite (3 tests) covering `x-family` assignment, fallback to the module's `group` name, and deduplication of a borrowed tag into a single family group.
+- `ROOT` – fixture root YAML. It has an `openapi` version, an `Alpha` tag with a description, an `x-tagGroups` entry `Core` containing `Alpha`, a commented system path `/`, and no module paths.
+- `alpha`, `widgets` – sample `ModuleFragment` objects (`section`, `paths`, `tags`).
+- `assembled(fragments)` – runs `assembleRoot(ROOT, fragments)` and parses the result with `yaml`.
+- `groupsOf(fragments)` – returns the assembled `x-tagGroups` as `[name, tags]` pairs.
+- `describe('assembleRoot')` covers:
+  - Ordering: module paths and tags are appended after the root's own, in the order given. Each module path becomes a `$ref` built by `pathRefFor`.
+  - Conflicts: a path claimed by two modules throws, naming both. A path the root already owns also throws.
+  - Preservation: the root's own paths, existing tag descriptions and YAML comments are kept.
+  - JSON-pointer escaping: `pathRefFor` turns `/x~y/{id}` into `../../src/modules/a/openapi.yaml#/paths/~1x~0y~1{id}`.
+  - Missing input: a root with no `paths` map throws.
+  - `declaredTags`: a declared tag uses the fragment's description, a tag that is only used is emitted bare, and a declared tag is listed even if no operation uses it.
+- Nested `tag families` tests cover how `x-tagGroups` are built:
+  - The root's seed group is kept.
+  - A declared tag's `x-family` names its group.
+  - Without `x-family`, the group is the module's `tier`, capitalised (`shop` becomes `Shop`).
+  - A tag borrowed by another module takes the family of the module that declares it, and appears in only one group.
 
 ## Relationships
-
-- **`scripts/contracts/root-assembly.ts`** – The module under test. This file imports `assembleRoot`, `pathRefFor`, and the `ModuleFragment` type from it. All assertions exercise that module's public API.
-- **`src/modules/locales/tests/contract/api.contract.test.ts`** – A sibling contract test that exercises the same assembled-document contract from the perspective of a specific locale module. No direct import exists between the two; they share the `root-assembly` dependency as a common subject.
+Tests only `scripts/contracts/root-assembly.ts`. They import `assembleRoot`, `pathRefFor` and the `ModuleFragment` type from it. Nothing is mocked.
 
 ## Notes
-
-- Tests parse the assembly output with the `yaml` library rather than comparing raw strings (except the idempotency and comment-preservation cases, which use `toBe`/`toContain` on the string form).
-- The `pathRefFor` escaping test asserts JSON-pointer rules (`~` → `~0`, `/` → `~1`) explicitly; if the convention changes, that single test is the canary.
-- The "borrowed tag" test (`borrower` + `owner`) asserts order-independence: the fragment that *declares* the tag (via `declaredTags`) owns the family assignment, regardless of array position.
+- Expected error messages are matched by regex, for example `/\/alpha is claimed by module alpha and by module rival/`, `/path \/ is claimed by the root and by module shadow/` and `/no \`paths\` map/`. Changing the wording in the source breaks these tests.
+- The `$ref` target path is hard-coded relative to `src/modules/<section>/openapi.yaml`.

@@ -1,31 +1,35 @@
 ---
 source: tests/unit/scripts/mutation/github-artifacts.test.ts
-sha256: 573d2448b38a37d83e0b10ea2b4acba27982020ef271269a5ad0c769f1034abe
-generated_at: 2026-11-08T10:38:56.878138+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 616388d04aff0ea13de4986b2a97255b3eddc3388ae42eded114c7695d6554ea
+context_sha256: a730a6e8d9a9a4038f628a008463f9c215c22833a072f96dad1d5c6737c3f3bb
+generated_at: 2026-12-14T09:29:24.776459+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/mutation/github-artifacts.test.ts
 
 ## Purpose
-
-Unit tests for the `newestReport` selector in `scripts/mutation/github-artifacts.ts`. Verifies which uploaded mutation-report artifact `npm run mutation:pull` will pick, using synthetic artifact lists rather than live GitHub calls.
+Unit tests for `newestReport` in `scripts/mutation/github-artifacts.ts`, which decides which uploaded mutation report `npm run mutation:pull` downloads. The tests use synthetic artifact lists and never contact GitHub. The download step (`scripts/mutation/pull-report.ts`) is a thin GitHub CLI wrapper and is not covered here.
 
 ## Key elements
-
-- **`artifact(runId, createdAt, overrides)`** — local helper that builds a well-formed `GitHubArtifact` object. Defaults `name` to `REPORT_ARTIFACT`, `expired` to `false`, and `head_branch` to `'main'`; any field can be overridden per case.
-- **`describe('newestReport')`** — five cases covering:
-  - Picks the most recent `created_at` regardless of list order.
-  - Skips artifacts flagged `expired: true` (unavailable for download).
-  - Skips artifacts from a non-`main` branch (scores belong to that branch).
-  - Skips artifacts whose `name` differs from `REPORT_ARTIFACT` (e.g. the diff job's partial report).
-  - Returns `undefined` when the list is empty.
+- `artifact(runId, createdAt, overrides)`: test helper that builds a `GitHubArtifact`.
+  - Defaults: `name` is `REPORT_ARTIFACT`, `expired` is `false`, and the run's `head_branch` is `main`.
+  - `overrides` can set `name`, `expired` and `branch`.
+  - `runId` is what identifies each case in the assertions.
+- `describe('newestReport')` cases:
+  - Picks the newest upload regardless of list order.
+  - Skips expired artifacts.
+  - Skips runs from other branches.
+  - Skips artifacts with a different name, such as `mutation-diff`.
+  - Returns `{ missing: 'none-uploaded' }` for an empty list, or when only other artifacts exist.
+  - Returns `{ missing: 'none-from-main' }` when every report is from another branch.
+  - Returns `{ missing: 'all-expired' }` when every report from `main` is expired.
+  - Returns `all-expired`, not `none-from-main`, when an expired `main` report sits beside a fresh `feature` report.
 
 ## Relationships
-
-- **`scripts/mutation/github-artifacts.ts`** (tested module) — imports the `GitHubArtifact` type, the `REPORT_ARTIFACT` constant, and the `newestReport` function under test.
+- Imports `newestReport`, `REPORT_ARTIFACT` and the `GitHubArtifact` type from `scripts/mutation/github-artifacts.ts`, and tests only that module.
+- Successful results are checked by the chosen artifact's run id; failures are checked as `{ missing: <reason> }`.
 
 ## Notes
-
-- The test file intentionally never calls GitHub or `scripts/mutation/pull-report.ts`; it isolates the selection logic by feeding synthetic arrays.
-- `overrides` accepts a `branch` key that maps to `workflow_run.head_branch` — a convenience not present on the real `GitHubArtifact` shape, so the helper signature extends `Partial<Omit<GitHubArtifact, 'workflow_run'>>` with that extra field.
+- Missing-reason precedence: an expired report from `main` counts toward `all-expired` even when a newer non-`main` report exists.
+- The expected branch is `main`, and the helper sets it by default.

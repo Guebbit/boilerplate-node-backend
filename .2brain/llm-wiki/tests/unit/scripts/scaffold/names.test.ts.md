@@ -1,31 +1,34 @@
 ---
 source: tests/unit/scripts/scaffold/names.test.ts
-sha256: d9f83a87f63fd2fee72359e3b5cd97e7bb599904621acb6b6ba5d706ab1312f5
-generated_at: 2026-11-08T10:41:56.258244+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b6213122616187bc8c97799dd130d6041141ced900d63ad9c42529457860dc8e
+context_sha256: 9f1391f4ca5f8edb6c78d7e53befcf9a6dca37c7bd5a4e2187a2fafc32de7368
+generated_at: 2026-12-14T09:31:38.734657+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/scaffold/names.test.ts
 
 ## Purpose
-
-Unit tests for the name-derivation and validation helpers in `scripts/scaffold/names.ts`. Because every scaffold template reads the derived spellings, a single casing error here would propagate into every generated file. These tests pin the accepted/rejected name grammars, the shape of the derived object, and the permission-string output.
+Unit tests for the name-derivation and name-validation helpers in `scripts/scaffold/names.ts`. Every scaffold template reads these derived spellings, so a wrong casing here would produce a wrong identifier in every generated file. The tests pin down which module and entity names are accepted or refused, and exactly what each derived spelling looks like.
 
 ## Key elements
-
-- **`isValidModuleName`** — verifies that only lowercase kebab-case strings (letters and single hyphens, no digits, no leading/trailing hyphens) pass.
-- **`isValidEntityName`** — verifies that entity names are strict PascalCase letters (no digits, no hyphens, no lowercase).
-- **`deriveNames`** — checks the full mapping from a hyphenated plural module name to every derived spelling (kebab, identifier, entity, singular/plural forms, base path, words). Includes cases for naive singularisation and the `--entity` override.
-- **`permissionRules`** — asserts the four action-prefixed permission strings (`read:Entity`, `create:Entity`, etc.) produced from a names object.
-- **`permissionSetName`** — asserts the bundled-set name format (`EntityManagement`).
+- **`isValidModuleName` tests**
+  - Accepts lowercase kebab-case: `notes`, `field-notes`, `api-keys`.
+  - Refuses uppercase, underscores, digits, leading or trailing hyphens, double hyphens, and the empty string.
+  - Digits are refused because the permission-key grammar allows only letters and dots.
+- **`isValidEntityName` tests**
+  - Requires PascalCase, letters only. `FieldNote` passes. `fieldNote` and `Field-Note` fail.
+- **`deriveNames` tests**
+  - For `field-notes`, the result has these fields: `kebab`, `identifier`, `entity`, `entityCamel`, `entitySnake`, `entityKebab`, `pluralKebab`, `plural`, `pluralCamel`, `basePath` (`/field-notes`) and `words` (`field notes`).
+  - Singularisation is naive: `categories` becomes `Category`, `glass` becomes `Glass`, and `boxes` becomes `Boxe`.
+  - An optional second argument overrides the entity, so `deriveNames('boxes', 'Box').entity` is `Box`.
+  - A singular input such as `catalog` still yields distinct names: entity `Catalog` and plural `Catalogs`.
+- **`permissionSetName` tests**
+  - The permission set that bundles the permissions is named after the entity. For `field-notes` it is `FieldNoteManagement`.
 
 ## Relationships
-
-- **`scripts/scaffold/names.ts`** — the sole dependency. This test file imports `deriveNames`, `isValidEntityName`, `isValidModuleName`, `permissionRules`, and `permissionSetName` from that module and asserts their outputs. It is the only direct test coverage for that module.
+Imports `deriveNames`, `isValidEntityName`, `isValidModuleName` and `permissionSetName` from `scripts/scaffold/names.ts` and tests them directly. It has no other dependencies.
 
 ## Notes
-
-- The naive singulariser intentionally produces imperfect results (e.g. `boxes → Boxe`); the `--entity` flag is the documented escape hatch. Tests encode this "known imperfection" rather than demanding perfect English morphology.
-- A dedicated test guards against the record type and its collection type sharing the same name (e.g. `catalog → Catalog / Catalogs`), which would cause a TypeScript collision in generated code.
-- Module names reject digits specifically because the downstream permission-key grammar permits only letters and dots.
-- The test file uses `it.each` for the invalid-name battery; when adding new rejection cases, extend the array rather than adding a separate `it` block.
+- The `boxes` to `Boxe` case documents a known limitation of the naive singular. The `--entity` override is the intended fix.
+- The `catalog` test guards against the record type and its collection type sharing one name.

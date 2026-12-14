@@ -1,33 +1,33 @@
 ---
 source: tests/cross-cutting/authorization-conformance.test.ts
-sha256: 835f1a18203de29df784f9bb45d68436e2fb4dd132607868f781f8db0e1b32f8
-generated_at: 2026-11-14T23:01:36.863414+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c286fe383eb6647a4b117be0c8fbafd28c4ad42b864bc23f3b07c804783949aa
+context_sha256: 59a87fa80d03e928d2778ea7014dee1f06f499bbdbdb432e0388e039af7cab48
+generated_at: 2026-12-14T08:27:02.030983+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/authorization-conformance.test.ts
 
 ## Purpose
-
-Runs the shared authorization conformance cases (`shared/cases/authorization.cases.yaml`, committed byte-identical in both backends) against this repository's CASL-based evaluator, verifying that every allow/deny decision matches the PHP twin's Laravel Gate/Policy implementation. Also enforces minimum case-count floors so a truncated or empty cases file cannot produce a falsely clean pass.
+Runs the shared `shared/cases/authorization.cases.yaml` file against this repository's CASL-based evaluator. The same YAML is committed byte-for-byte in the PHP twin backend (Laravel Gate and Policies), so each side checks its own implementation against one set of expected answers. It includes DENY cases, so a widened scope gets caught, which an allow-only check would not catch.
 
 ## Key elements
-
-- **`ConformanceCase` / `CaseCaller`** — interfaces describing one row of the shared YAML file (action, subject type, resource attributes, expected outcome, caller declaration).
-- **`callerOf(declared)`** — expands a case's optional `role` / `audience` / raw `permissions` into a full `Caller` via `assembleCaller`, `permissionsOfRole`, and `AUDIENCE_ROLES`.
-- **Floor assertions** (`MIN_CASES`, `MIN_DENY`, `MIN_ALLOW`) — first test in the suite; ensures the parsed case list is non-trivial and contains a meaningful split of allow and deny expectations.
-- **`it.each` loop** — iterates every case, builds a CASL ability with `buildAbility(callerOf(...))`, evaluates `.can(action, subject(type, attrs))`, and asserts the boolean maps to the expected `allow`/`deny`.
+- `CaseCaller` (interface): a caller as written in the YAML. It has `id`, `scope`, `tenantId`, plus optional `role`, `audience`, and raw `permissions`.
+- `ConformanceCase` (interface): one YAML row with `name`, `caller`, `action`, `subject`, `resource`, and `expect` (`'allow' | 'deny'`).
+- `cases`: the YAML parsed with `yaml`, read synchronously from `shared/cases/authorization.cases.yaml`, resolved two directories up from the test file.
+- `callerOf`: builds a `Caller` through `assembleCaller`. It merges, de-duplicated with a `Set`, the permissions of the caller's `role` (`permissionsOfRole`), the permissions of its `audience` (`AUDIENCE_ROLES[audience].permissions`), and any raw `permissions`.
+- `MIN_CASES`, `MIN_DENY`, `MIN_ALLOW`: floors, each currently 1.
+- Test "reads enough cases to be worth running": asserts the total, deny, and allow counts each meet their floor.
+- `it.each` over all cases: titled `%s: %s` (expectation, name). It calls `buildAbility(callerOf(...)).can(action, subject(type, {...resource}))` and compares `allow` or `deny` with `expect`.
 
 ## Relationships
-
-- **`src/kernel/ability.ts`** — `buildAbility` is the CASL ability factory invoked for every case assertion.
-- **`src/kernel/permissions.ts`** — supplies `assembleCaller`, `permissionsOfRole`, and `AUDIENCE_ROLES` used by `callerOf` to resolve role/audience declarations into concrete permission sets.
-- **`src/types/index.ts` → `src/types/auth-context.ts`** — source of the `Caller` type that `callerOf` returns and that `buildAbility` consumes.
-- **`tests/support/paths.ts`** — `isDeployed('orders')` determines whether the shop module is present in the current deployment, which adjusts the floor thresholds (30/20/10 vs. 20/12/6).
+- `src/kernel/ability.ts`: supplies `buildAbility`, the evaluator under test.
+- `src/kernel/permissions.ts`: supplies `AUDIENCE_ROLES`, `assembleCaller`, `permissionsOfRole`, and the `AudienceName` type. These expand roles and audiences from the roles file into permissions.
+- `src/types/auth-context.ts` / `src/types/index.ts`: the `Caller` type is imported from `@types` (the index) and used as the return type of `callerOf` and in `CaseCaller`.
 
 ## Notes
-
-- The floors are split by outcome (allow vs. deny) deliberately: an evaluator that denies *everything* would pass all deny cases and still look green without the allow floor.
-- The YAML file is never copied or synced between the two backend repos; each repo commits an identical file independently (same convention as the Spectral rulesets).
-- `subject()` here is the CASL helper that tags a plain object with its type name — the cases describe resource rows, not class instances.
-- The cases file is the source of truth for parity: widening a permission in one backend without updating the YAML will not be caught by the other side's tests.
+- The floors guard against a silently empty suite. The comment says this is the same guard `check-references.ts` uses.
+- The allow and deny floors are separate because an evaluator that refuses everything would pass every deny case.
+- Resources are wrapped with `subject(type, {...})`, so the plain YAML attributes are treated as rows rather than class instances. This is the same shape a query filter takes.
+- Because roles and audiences are expanded at test time, a change in the roles file reaches every case that names that role or audience.
+- Neither side copies the YAML to the other. Edit it identically in both repositories.

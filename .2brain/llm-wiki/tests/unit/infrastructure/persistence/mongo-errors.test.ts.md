@@ -1,29 +1,30 @@
 ---
 source: tests/unit/infrastructure/persistence/mongo-errors.test.ts
-sha256: 44d71c268637b325cd4d8aac1c8b656dafa80ab404080b28e1f0bb70732a9cef
-generated_at: 2026-11-08T10:22:15.170802+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b9824b7b608c8724486ad49889d6cd19ae783d00f4ec5292d2171e68ac53a71d
+context_sha256: a375e9894ab423c080e60002e653afa6ba5ee369f7b3406532c324e2af5aae8c
+generated_at: 2026-12-14T09:12:27.966658+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/persistence/mongo-errors.test.ts
 
 ## Purpose
-
-Unit tests for the two predicate helpers in `mongo-errors.ts` (`isDuplicateKey`, `isConnectionError`). The file locks in the contract that these helpers discriminate on structured fields (`code`, `name`) and a specific Mongoose buffering-timeout message — never on free-form error text or `instanceof` checks.
+Unit tests for the driver-level Mongo error predicates in `src/infrastructure/persistence/mongo-errors.ts`. They pin down that errors are classified by stable discriminators (numeric `code`, error `name`, or a specific Mongoose message) rather than by fragile message text or `instanceof`.
 
 ## Key elements
-
-- **`makeDuplicateKeyError`** (local const) — builds a synthetic `Error` with `code: 11000` to simulate a MongoDB driver duplicate-key failure without importing the real driver class.
-- **`describe('isDuplicateKey')`** — verifies the helper returns `true` only for `code === 11000`, returns `false` for message-only matches, near-miss codes (`11001`), generic errors, and `undefined`.
-- **`describe('isConnectionError')`** — parameterised (`it.each`) test confirming recognition of five connection-error `name` values; a dedicated case for the real `mongoose.Error` buffering-timeout message; negative cases for unrelated `mongoose.Error` messages, generic errors, and `undefined`.
+- `makeDuplicateKeyError()`: test helper that builds an `Error` with an E11000 message and `code: 11_000`.
+- `describe('isDuplicateKey')`: true for code `11000`; false for an E11000 *message* without the code, for ordinary errors, for `undefined`, and for the near-miss code `11001`.
+- `describe('isQueryTimeout')`: true for code `50` (MaxTimeMSExpired); false for a timeout-sounding message alone, for a duplicate-key code, for ordinary errors, and for `undefined`.
+- `describe('isConnectionError')`:
+  - True, matched by `name`, for `MongoServerSelectionError`, `MongooseServerSelectionError`, `MongoNetworkError`, `MongoNotConnectedError` and `MongoNetworkTimeoutError` (via `it.each`).
+  - True for a bare `mongoose.Error` whose message is the "buffering timed out" text.
+  - False for a bare `mongoose.Error` with an unrelated message ("Aggregate has empty pipeline"), for an ordinary error, and for `undefined`.
 
 ## Relationships
-
-- **`src/infrastructure/persistence/mongo-errors.ts`** — the module under test; this file imports `isDuplicateKey` and `isConnectionError` from it and asserts on their return values.
-- **`mongoose`** — imported solely to construct one real `mongoose.Error` instance for the buffering-timeout positive/negative pair. No other Mongoose classes are used.
+- Imports `isDuplicateKey`, `isConnectionError` and `isQueryTimeout` from `@infrastructure/persistence/mongo-errors`, which is `src/infrastructure/persistence/mongo-errors.ts`. That module is the only code under test.
 
 ## Notes
-
-- Errors are simulated via `Object.assign(new Error(msg), { code | name })`, not by importing `mongodb` driver error classes. This keeps the test free of a live driver dependency and means the tests would break silently if the real driver ever stopped attaching those fields.
-- The buffering-timeout test is the only place a real `mongoose.Error` is instantiated; all other cases are plain `Error` objects. If the implementation ever switches from a message check to an `instanceof mongoose.Error` check, only this test would catch it.
-- The near-miss code test (`11001`) is deliberate: it guards against an accidental `code >= 11000` or `code.startsWith('110')` implementation.
+- Tests rely on Jest-style globals (`describe`, `it`, `expect`) with no explicit import.
+- `mongoose` is imported only to construct a real `mongoose.Error` for the buffering-timeout cases.
+- Message-based matching is deliberately avoided: the comments say E11000 text includes the index name and value, so matching it would break on index renames or on messages that merely quote it.
+- The bare `MongooseError` is the base class for many Mongoose throws, so its message is the only signal. The tests check that the buffering-timeout message counts as an outage and that other messages do not.

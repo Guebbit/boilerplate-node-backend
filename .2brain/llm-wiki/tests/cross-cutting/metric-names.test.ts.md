@@ -1,35 +1,30 @@
 ---
 source: tests/cross-cutting/metric-names.test.ts
-sha256: b5b32ea4107e6adbd688d6d730ccd5a01fcd4ab4d703cf22d359d8eea83c22ef
-generated_at: 2026-11-14T23:04:33.650854+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f6283808b6695bcb0dc5ebab5683b22bb63d3b595ec07c5f4eff8685a15fb020
+context_sha256: 24888ac307691d95925406895b224874729749803f41988902ceb3dd1f7d6fa5
+generated_at: 2026-12-14T08:30:08.361778+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/metric-names.test.ts
 
 ## Purpose
-
-Cross-cutting test that verifies metric-name consistency across three sites that agree by convention rather than by type: module metric declarations, the `get-observability-metrics-overview` controller (which reads names as string literals), and generated infrastructure metrics. It exists because a counter rename compiles, lints, and passes every unit test, yet silently breaks the overview endpoint and external dashboards. All assertions are made by reading **source text** (never by importing the modules) so the test cannot boot Mongoose or trigger side effects.
+A cross-cutting guard test for Prometheus metric names. Names are declared in code, but they are consumed by Prometheus, Grafana and alerts outside this repo, and only the declaration is type-checked. A rename compiles and passes unit tests, yet the overview endpoint silently reports the counter as absent and dashboards go flat. The test reads source text, not imported modules, because importing would boot Mongoose and collect a metric that aggregates a collection.
 
 ## Key elements
-
-- **`withoutComments(source)`** — strips block and line comments so a comment between `new Counter({` and `name:` (present in `account/metrics.ts`) cannot hide a declaration from the regex sweep.
-- **`metricFiles()`** — discovers every per-module metric declaration file on disk under `MODULES_ROOT`; no hard-coded list.
-- **`declarations()`** — returns `{ module, name }` for every metric found via `new (Counter|Gauge|Histogram|Summary)({ name: '…'` in those files, plus all names from `infrastructureMetricData` (generated from `shared/rules/metrics.yaml`).
-- **`namesReadByLiteral()`** — extracts every string passed to `readCounter('…')` in the overview controller source.
-- **`shopMetricNames()`** — extracts the `SHOP_METRIC_NAMES` array literal from the same controller.
-- **Test: "finds the metrics and the readers…"** — canary assertions that each discovery function returned a non-trivial count; prevents silent empty-list passes if a file moves or a call shape changes.
-- **Test: "resolves every name the overview endpoint reads by string"** — every name from `readCounter` must appear in `declarations()`, with a carve-out: if *no* shop metric is declared the whole group is considered undeployed and skipped.
-- **Test: "registers every metric on the shared registry"** — per module, the count of `new …(` declarations must equal the count of `registers: [metricsRegistry]` entries, catching a counter registered on a private registry (invisible to `/metrics`).
+- `withoutComments(source)`: strips block and full-line `//` comments so a note between `new Counter({` and `name:` doesn't hide a declaration.
+- `metricFiles()`: discovers every `<MODULES_ROOT>/<module>/metrics.ts` by scanning the modules directory rather than using a fixed list.
+- `Declaration`: interface holding the `module` and metric `name`.
+- `declarations()`: extracts names from `new Counter|Gauge|Histogram|Summary({ name: '...' })` via regex over comment-stripped text. It also adds the names in `infrastructureMetricData` (imported from `@infrastructure/observability/metrics.generated`) under the module `infrastructure`.
+- Test `finds the metrics and the readers it means to check`: a canary asserting at least one metrics file and at least one declaration, so later sweeps can't pass vacuously over an empty list.
+- Test `registers every metric on the shared registry`: for each metrics file, the count of metric constructors must equal the count of `registers: [metricsRegistry]` occurrences. Mismatches are reported as `<module>: N metric(s) declared, M on metricsRegistry`.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** — imported as `@tests/paths`; supplies `MODULES_ROOT`, the base directory from which the test discovers per-module metric declaration files.
-- **`tests/unit/scripts/mutation/ci/waves.test.ts`** — graph-adjacent (both are cross-cutting convention tests) but has no direct import or runtime interaction with this file.
+- `tests/support/paths.ts`: supplies `MODULES_ROOT` (imported as `@tests/paths`), the directory scanned for module metrics files.
+- `tests/unit/scripts/mutation/ci/waves.test.ts`: no interaction is visible in this file.
 
 ## Notes
-
-- The test deliberately **does not** assert one-owner-per-name: `prom-client` already throws on duplicate registration, so that invariant is guaranteed by the library.
-- Shop metrics are treated as an **all-or-nothing group** at the endpoint level; the test mirrors that semantics rather than requiring each individually.
-- Infrastructure metrics are attached to a synthetic `module: 'infrastructure'` owner because they are data-driven (YAML → generated TS) and shared across all modules; no single declaration file owns them.
-- The canary test is load-bearing: without it, a typo in a regex or a renamed controller file would make every subsequent test pass over an empty list and prove nothing.
+- The registry check is what justifies reading text: a metric on its own registry would never be exposed by `/metrics` or found by the overview, yet would still look declared.
+- Deliberately not asserted: one owner per name (`prom-client` throws on duplicates) and naming style (snake_case, `_total`, `help`), which are left to review.
+- The header invites forks that add an overview endpoint reading names by string to add their own case here.
+- The registration check only compares counts, so it does not verify which constructor each `registers:` entry belongs to.

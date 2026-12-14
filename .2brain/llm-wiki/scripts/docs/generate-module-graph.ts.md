@@ -1,43 +1,44 @@
 ---
 source: scripts/docs/generate-module-graph.ts
-source_sha256: 0e938850cb1f12bc86b424e3a2dfa5a89cc66803e3d141b4634428c01d10fbd1
-context_sha256: 5e4df154aced267851561b7bb3d225577b6b9d10be98e3e3281d839f3c5f70bc
-generated_at: 2026-11-22T02:03:29.818767+00:00
+generated_at: 2026-12-14T07:17:09.169737+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/docs/generate-module-graph.ts
 
 ## Purpose
-A `tsx` script that generates the module dependency graph and the grouped module list on the modules index docs page, plus a per-module "neighbourhood" diagram on each module page. It reads the real import graph from `dependency-cruiser` (and domain-event subscriptions from source) so the diagrams can't silently drift from the code. With `--check` it only verifies that the generated blocks are up to date instead of rewriting them.
+A `tsx` script that generates the module dependency graph and grouped module list in `docs/modules/start.md`, plus a per-module neighbourhood diagram on each module page. It reads the real import graph from `dependency-cruiser`, and reads event subscriptions from source, so the published diagrams can't drift from the code. With `--check` it only verifies that the generated blocks are current (the header says this runs in `complete`).
 
 ## Key elements
-- `checkOnly` — `hasFlag('check')`; verify-only mode.
-- `PAGE`, `START`/`END`, `LIST_START`/`LIST_END` — the index page and the HTML-comment markers (`<!-- module-graph:start -->`, `<!-- module-list:start -->`, etc.) bounding the generated blocks. Only content between markers is replaced.
-- `EventEdge` — `{ owner, subscriber, event }` for one cross-module domain event.
-- `Target` — `{ file, start, end, body }`: a generated block and the page it belongs in, resolved before anything is written.
-- `DESCRIPTORS` / `SUBDOMAIN` — module descriptors read from `module.yaml`; `SUBDOMAIN` maps module name to its subdomain and is used for colouring and as the module list. Modules without a descriptor are omitted.
-- `readEdges()` — runs `npx depcruise src/modules` (excluding `/tests/`, collapsed to one node per module, mermaid output, `.dependency-cruiser.cjs`), parses the mermaid into sorted module→module edges, and drops `modules.ts` (the registry).
-- `nodeId()` — turns names into Mermaid-safe ids (`-` → `_`).
-- `eventName()` — resolves an event constant to its wire-name string from the owner's `events.ts`, falling back to the constant name.
-- `moduleSourceFiles()` — tracked `.ts` files of a module via `git ls-files`, excluding `/tests/`, with `module.ts` first.
-- `readEventEdgesInFile()` — regex-finds `onDomainEvent(CONST` calls, resolves the owner from `@modules/<owner>` imports, and skips self-subscriptions.
-- `readEventEdges()` — collects event edges across all modules' files, sorted.
-- `renderNeighbourhood()` — per-module Mermaid `flowchart LR`: solid arrows for imports, dotted labelled arrows for events, colour classes by subdomain, the module itself highlighted. Isolated modules get a one-sentence note instead of a diagram.
-- `render()` — whole-repo `flowchart TD` of import edges only, with connected modules grouped by subdomain and isolated ones listed separately (the rest of the file is not shown here).
+- `checkOnly` — `hasFlag('check')`: verify instead of rewrite.
+- `PAGE`, `START`/`END`, `LIST_START`/`LIST_END` — the index page path and the HTML-comment markers bounding the graph block and the module-list block. Only content between markers is replaced.
+- `EventEdge` — `{ owner, subscriber, event }` for a cross-module domain event.
+- `Target` — a generated block: `file`, `start`, `end`, `body`.
+- `DESCRIPTORS` / `SUBDOMAIN` — read via `readAllModuleDescriptors(MODULES_ROOT)`, which reads each module's descriptor (the header describes the label as living in `module.yaml#subdomain`). `SUBDOMAIN` maps module name to subdomain, which sets node colour. Folders with no descriptor are left out of the map.
+- `readEdges()` — runs `npx depcruise src/modules` with `--include-only ^src/modules/`, `--exclude /tests/`, `--collapse ^src/modules/[^/]+` and mermaid output. It parses the output into sorted module→module edges and drops `modules.ts`, the registry.
+- `nodeId()` — turns `-` into `_` to make a valid Mermaid identifier.
+- `eventName()` — looks up the wire name of an event constant in the owner's `events.ts`. It falls back to the constant name.
+- `moduleSourceFiles()` — lists a module's tracked `.ts` files via `git ls-files`, excluding `/tests/`, with `module.ts` first.
+- `readEventEdgesInFile()` — finds `onDomainEvent(CONST` calls. It resolves each owner from `import { … } from '@modules/<owner>'` and skips self-subscriptions.
+- `readEventEdges()` — collects event edges across every module's files, sorted.
+- `renderNeighbourhood()` — renders one module's Mermaid `flowchart LR`. Solid arrows are imports and dotted arrows are labelled events. It colours nodes by subdomain, with a distinct "centre" class for the module itself. For a module with no neighbours it returns a one-sentence note instead of a diagram.
+- `render()` — renders the whole-repo `flowchart TD` from import edges only. It declares all modules, groups connected nodes by subdomain and tracks isolated ones. The rest of the file is not visible here.
 
 ## Relationships
-- `scripts/docs/module-descriptor.ts` — supplies `readAllModuleDescriptors` and `ModuleDescriptor` (the subdomain labels).
-- `scripts/docs/marker-block.ts` — supplies `applyMarkerBlocks`, used to write or check the marker-bounded blocks.
-- `scripts/docs/module-catalog.ts` — supplies `readCatalog` and `renderModuleList` for the grouped module list.
-- `scripts/modules-on-disk.ts` — supplies `MODULES_ROOT` and `REPO_ROOT`.
-- `scripts/cli.ts` — supplies `hasFlag`.
-- `scripts/fail-script.ts` — supplies `failScript` for error exits.
-- `tests/unit/scripts/mutation/ci/waves.test.ts` — listed as a graph neighbour; the visible portion of this file shows no direct interaction with it.
+- `../cli` — supplies `hasFlag` for `--check`.
+- `../fail-script` — imports `failScript`.
+- `../modules-on-disk` — supplies `MODULES_ROOT` and `REPO_ROOT` (aliased `ROOT`).
+- `./module-descriptor` — supplies `readAllModuleDescriptors` and the `ModuleDescriptor` type (subdomain data).
+- `./marker-block` — supplies `applyMarkerBlocks`, which writes (or checks) the marker-bounded blocks.
+- `./module-catalog` — supplies `readCatalog` and `renderModuleList`, used for the grouped module list.
+- `tests/unit/scripts/mutation/ci/waves.test.ts` — a graph neighbour; its interaction is not visible in the shown content.
+
+The shown portion of the file does not show how `applyMarkerBlocks`, `readCatalog`, `renderModuleList` and `failScript` are called.
 
 ## Notes
-- The index map is deliberately imports-only; event edges appear only on per-module pages, since they are the return path an import graph can't see.
-- Event detection relies on a fixed shape: `onDomainEvent(CONST, …)` with `CONST` imported by name from `@modules/<owner>`. Subscriptions may live in any of a module's files (e.g. the webhooks module's in `src/modules/webhooks/services/publish.ts`), not just `module.ts`.
-- Tests are excluded from both the import sweep and the event scan, so specs don't inflate the graph.
-- Requires `npx`/`depcruise` and `git` to be available at run time; `--check` is run as part of `complete`.
-- A stray doc comment ("Every module folder under `src/modules`.") precedes `PAGE` without a declaration; it is leftover and does not document `PAGE`.
+- The index graph deliberately uses imports only, because the surrounding hand-written prose argues exactly that. The per-module diagrams add event edges, which imports can't show (the subscriber imports the constant, so the import points the opposite way from the message).
+- Tests are excluded in both the depcruise sweep and the event scan. Otherwise co-located specs would roughly double the edges and describe the suite rather than the architecture.
+- Event detection is regex-based. It only recognises `onDomainEvent(CONST, …)` where `CONST` is imported from `@modules/<sibling>` in a braced import.
+- Subscriptions are searched in all of a module's own files, not just `module.ts`.
+- `readEdges` shells out to `npx depcruise` with the repo's `.dependency-cruiser.cjs`. `moduleSourceFiles` uses `git ls-files`, so only tracked files count.
+- A stray comment `/** Every module folder under src/modules. */` sits above `PAGE` with no declaration attached.

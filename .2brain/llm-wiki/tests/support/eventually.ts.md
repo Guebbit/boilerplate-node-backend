@@ -1,29 +1,25 @@
 ---
 source: tests/support/eventually.ts
-sha256: ed7e05bfcb36b0d399b1e9fce5de6c039e8a6e8ef3b514e457eb112abfa29ceb
-generated_at: 2026-11-08T09:54:18.538103+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ed7e05bfcb36b0d399b1e9fce5de6c039e8a6e8ef3b514e457eb112abfa29ceb
+context_sha256: 71d99f9e6360a230401d2519c9c60a9920415108c5b55ab54c5c734941c85a89
+generated_at: 2026-12-14T08:47:20.318343+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/eventually.ts
 
 ## Purpose
-
-A shared polling/retry helper for tests that must wait on side effects the code under test does not await (detached mail enqueues, fire-and-forget notices, containers still starting up). It polls on a short interval rather than sleeping a fixed duration, so fast machines pay nothing and slow ones get the full window.
+Test helpers for waiting on work the code under test deliberately doesn't await, such as a detached mail enqueue or a fire-and-forget notice. They poll instead of sleeping a fixed time, so they return as soon as the condition holds. Fast machines pay nothing, and slow ones get the whole window.
 
 ## Key elements
-
-- **`pause(ms)`** — private; resolves after `ms` milliseconds. Shared by both exports.
-- **`eventually(done, windowMs = 3000)`** — polls `done` (sync or async, may hit a DB) every 20 ms until it returns truthy or the window expires. Never throws; the caller's assertion is expected to fail with a meaningful message.
-- **`retryUntil<T>(attempt, deadlineMs, intervalMs)`** — calls `attempt` repeatedly, waiting `intervalMs` between rejections, until it resolves or the deadline passes. On timeout the **last** rejection is rethrown so the test failure carries the real error (e.g. "container not ready").
+- `eventually(done, windowMs = 3000)`: polls `done` (sync or async, may read a database) every 20 ms until it returns true or the window closes. It never throws, so the assertion after it fails with its own message.
+- `retryUntil(attempt, deadlineMs, intervalMs)`: calls `attempt` until it resolves, retrying each rejection after `intervalMs`. Once the deadline has passed, it rethrows the last rejection. It is meant for containers or sockets that aren't up yet, where the final failure is the useful message.
+- `pause(ms)`: private `setTimeout`-based delay shared by both helpers.
 
 ## Relationships
-
-- Consumed by integration and contract tests across **account**, **api-keys**, **cart**, **delivery**, **invoicing**, **observability**, and **payments** modules. Those tests use `eventually` to assert that an asynchronously-enqueued side effect (mail, status change, credit-note emission) has landed, and `retryUntil` to tolerate containers/sockets that are not yet accepting connections.
-- `src/modules/invoicing/tests/factories.ts` is the only non-`.test.ts` neighbor; it likely calls `eventually`/`retryUntil` inside factory helpers so that any test consuming that factory inherits the same wait semantics.
+The graph lists many neighbors, but the file itself imports nothing and shows no references to them. The neighbors are in the broker, replicas, integration, unit, k8s and support areas, and they presumably import these helpers. From this file alone, the only visible fact is the two exports and their intended use cases.
 
 ## Notes
-
-- `eventually` intentionally does **not** throw on timeout. If you need a failing assertion, follow the call with `expect(condition).toBe(true)` (or similar); do not rely on this helper to produce the failure message.
-- `retryUntil` rethrows the **last** rejection, not the first — useful when the real cause (e.g. a specific HTTP 503) only appears on the final attempt.
-- Default window for `eventually` is 3 s; `retryUntil` requires explicit `deadlineMs` and `intervalMs` (no defaults), making the caller state its tolerance.
+- The two helpers fail differently. `eventually` swallows timeouts silently, and `retryUntil` surfaces the last error.
+- `eventually` checks `done` first, then the deadline, so `done` always runs at least once.
+- `retryUntil` checks the deadline only after a failed attempt, so the attempt that fails after the deadline is the one that gets rethrown. It always makes at least one attempt.

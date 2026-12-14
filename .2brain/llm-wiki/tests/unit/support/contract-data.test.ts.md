@@ -1,29 +1,28 @@
 ---
 source: tests/unit/support/contract-data.test.ts
-sha256: 59157d948a3cb9730d2581c7e42dff69afbf7cfae1250088142e76f3df97ea5b
-generated_at: 2026-11-08T10:44:06.902448+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 59157d948a3cb9730d2581c7e42dff69afbf7cfae1250088142e76f3df97ea5b
+context_sha256: 877eb7018d5184818128a58e00962ee476d8e58269fa1ba0bb41c23e5cb375c2
+generated_at: 2026-12-14T09:34:09.101533+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/support/contract-data.test.ts
 
 ## Purpose
-
-Unit test for the **email-format** branch of the `validPayload` generator in `tests/support/contract-data.ts`. It exists to catch regressions where a stricter-than-intended email regex (e.g. one that rejects plus-tags or 8+ character TLDs) would silently filter out valid generated emails, and to guarantee every generated value passes its own `z.email()` schema.
+Unit test for the `format: email` branch of the payload generator in `tests/support/contract-data.ts`. A single email shape (`word@example.com`) would not resemble real inboxes, and an over-tight email regex could reject plus-tags or long TLDs without anyone noticing. This test checks that the generator's varied email shapes actually show up across many draws, and that every generated value is accepted by the schema.
 
 ## Key elements
-
-- **`SAMPLE_COUNT`** (200) — number of random draws per test; sized so a 4-way random shape pick hits every variant with high probability.
-- **"generates a plus-tag, an 8+ character TLD, and a subdomain…"** — asserts that across 200 draws, the generator produces at least one email containing a `+`, one with a TLD of 8+ characters (`/@[^.]+\.[a-z]{8,}$/`), and one with a subdomain (`/@(?:[^.]+\.){2}[a-z]+$/`).
-- **"never emits a value the schema itself rejects"** — iterates 200 draws and asserts `schema.safeParse({ email }).success` is `true` for every one, where the schema is `z.object({ email: z.email() })`.
-- **`validPayload`** (imported from `@tests/contract-data`) — the generic payload generator under test; called here with a single-field email schema.
+- `SAMPLE_COUNT` (200): number of draws, chosen so a 4-way random pick almost certainly hits every shape at least once.
+- Test "generates a plus-tag, an 8+ character TLD, and a subdomain, across enough draws": builds `z.object({ email: z.email() })`, draws 200 emails via `validPayload`, and asserts that at least one:
+  - contains `+`
+  - matches `/@[^.]+\.[a-z]{8,}$/` (TLD of 8+ letters)
+  - matches `/@(?:[^.]+\.){2}[a-z]+$/` (subdomain)
+- Test "never emits a value the schema itself rejects": for 200 draws, runs `schema.safeParse` on each generated email and expects success.
 
 ## Relationships
-
-- **`tests/support/contract-data.ts`** — provides `validPayload`, the sole function exercised by this test. This file is described as the email-format half of that module's testing; the generator itself and any other format branches live in the neighbor.
+- Imports `validPayload` from `@tests/contract-data`, which maps to `tests/support/contract-data.ts`. That file is the generator under test. It is called as `validPayload<{ email: string }>(schema)` with a zod schema.
 
 ## Notes
-
-- The two regexes in the diversity test are **shape detectors**, not validation rules — they check for structural features (plus-tag, long TLD, subdomain) in the *output*, not that the email is "valid."
-- `SAMPLE_COUNT = 200` is a probabilistic choice (4-way pick → 200 draws ≈ >99.9% chance of covering all shapes). It is not a guarantee; a flaky failure here would indicate an unlucky run or a real shape regression.
-- The file is explicitly scoped to email format only. Other `format:` branches of `validPayload` are covered elsewhere (implied by the "half" phrasing in the module doc).
+- The shape check is statistical. Each shape is drawn at random, so a missing shape across 200 draws is very unlikely but not impossible.
+- Relies on global `describe`/`it`/`expect`, with no explicit test-framework import.
+- The shape assertions only check that each shape appears at least once. They do not pin the exact set of shapes the generator can produce.

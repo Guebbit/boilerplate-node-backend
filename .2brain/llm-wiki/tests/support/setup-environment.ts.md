@@ -1,33 +1,40 @@
 ---
 source: tests/support/setup-environment.ts
-sha256: 396c51fca148cf701f491e7007d214eb6a5d91df76ae88477c51513130048f18
-generated_at: 2026-11-08T09:59:51.074538+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 314f07c0edb669e00cb5680e9c95a245d12894bafbd9ba4274d76cd762c7fea4
+context_sha256: da653c52a14f4bda877793230a4a9bcc2bbfcc7eb410d4b1108dd7a750642176
+generated_at: 2026-12-14T08:51:04.867292+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/setup-environment.ts
 
 ## Purpose
-
-Sets default `process.env` values (via `??=`) for the Jest test worker before any test code loads. It exists as a separate file imported *first* (jest `setupFiles`) so that its writes land before the config store snapshots `process.env` during the i18n/validation imports in `setup.ts`. Every value is a default — a real environment variable always wins.
+Sets the worker's default environment variables for the test suite. It is registered as jest's `setupFiles` and imported first by `setup.ts`. It exists as a separate file because the config store reads `process.env` once, at the first read. Imports in `setup.ts` (i18n, validation messages) may read config as they load, so these writes must be evaluated before them.
 
 ## Key elements
+The file has no exports. It only assigns `process.env` values at module load.
 
-- **Rate-limit budget raises** — Every limiter budget (`NODE_RATE_LIMIT_MAX`, `NODE_AUTH_RATE_LIMIT_*`, `NODE_SUBMISSION_RATE_LIMIT_*`, `NODE_SIGNUP_RATE_LIMIT_*`, `NODE_RESET_RATE_LIMIT_*`, `NODE_UPLOAD_RATE_LIMIT_MAX`, `NODE_PAYMENT_*`, `NODE_INVOICING_*`, `NODE_ORDER_EXPORT_*`, `NODE_ORDER_NOTE_*`, `NODE_MAIL_RECIPIENT_*`, `NODE_CHECKOUT_*`, `NODE_RETURNS_*`, `NODE_EXAMPLE_*`, `NODE_CART_MERGE_*`, `NODE_API_KEY_*`, `NODE_PASSWORD_CHECK_*`, `NODE_MFA_SEND_*`) is raised to **10 000** (general) or **1 000** (per-endpoint) so suites that fire many requests from one address or one account do not hit 429s unrelated to the assertion.
-- **`NODE_RATE_LIMIT_WINDOW_MS`** — Raised to 600 000 ms (10 min) so the window doesn't roll over mid-run and produce inconsistent budget reads.
-- **`NODE_MFA_CHALLENGE_MAX`** — Deliberately **not** raised; `two-factor.test.ts` asserts the tight production default (5) still catches concurrent wrong guesses.
-- **`NODE_RATE_LIMIT_REDIS_URL`** — Forced to `''` (blank) before `dotenv/config` runs, guaranteeing in-memory counting and preventing a compose-hostname Redis URL in `.env` from breaking every 429 assertion.
-- **Shop identity & legal defaults** — `NODE_LEGAL_COUNTRY`, `NODE_SHOP_TIMEZONE`, `NODE_LEGAL_NAME/STREET/CITY/ZIP`, `NODE_SUPPORT_EMAIL`, `NODE_LEGAL_PHONE`, `NODE_VAT_RATE_DEFAULT` (0.22), `NODE_VAT_RATE_REDUCED` (0.10) — required by `products/tax.ts` for real tax arithmetic.
-- **Bank-transfer fields** — `NODE_BANK_TRANSFER_BENEFICIARY` and `NODE_BANK_TRANSFER_IBAN` set so the `shop` scenario's `order.awaitingTransfer` guarantee is satisfiable without a developer's `.env`.
+- **Rate-limit budgets** (raised, not disabled, so a runaway loop still terminates):
+  - `NODE_RATE_LIMIT_MAX` = `'100000'`, which is 100x the live default. It is sized by the fuzz suite, which fires `TEST_FUZZ_RUNS` requests per operation for admin, customer and anonymous callers from one address.
+  - `NODE_UPLOAD_RATE_LIMIT_MAX` = `'1000'`. The upload limiter spends budget on successful uploads.
+  - `NODE_NOTE_RATE_LIMIT_MAX` = `'1000'`. This limiter is keyed per account.
+  - `NODE_API_KEY_RATE_LIMIT_MAX` = `'1000'`. This limiter is keyed per credential.
+  - `NODE_RATE_LIMIT_WINDOW_MS` = `'600000'`, a tenfold longer shared window so it doesn't roll over mid-run.
+- **Required config:**
+  - `NODE_SUPPORT_EMAIL` = `support@example.com`. Mail config refuses to load without it.
+  - `NODE_SMTP_HOST` = `smtp.test.invalid`. It marks the environment mail-capable, and nothing is delivered.
+  - `NODE_PSEUDONYM_KEY` and `NODE_PII_ENCRYPTION_KEY` are test keys. There is no built-in pseudonym key, so keyed digests throw without one.
+- **Timeouts:** `NODE_MONGO_MAX_TIME_MS` = `'60000'`. This keeps the query time limit wired in but too high for a busy host to trip.
+- **Mail transport:** `NODE_MAIL_TRANSPORT = 'log'` is assigned unconditionally, so no suite can reach a real mail server.
+- **Warnings:** `SUPPRESS_JEST_WARNINGS` = `'true'` silences Mongoose's notice about jest mock timers.
 
 ## Relationships
-
-- **`tests/support/setup.ts`** — Imports this file first (jest `setupFiles` ordering). All env writes here are visible before `setup.ts`'s subsequent imports (i18n, validation messages) trigger the config store's one-time `process.env` snapshot.
+- `tests/support/setup.ts` imports this file first. Import order guarantees these writes happen before i18n or validation-message modules can trigger a config read.
 
 ## Notes
-
-- The file is a **write-only** module: no exports, no reads. Side effects on `process.env` are its sole contract.
-- Values are **budgets only**; business rules (caps, per-line ceilings) are intentionally *not* raised here. A test that needs a looser rule must use `withEnvironmentOverrides`.
-- The general rate-limit value (100 000) is a literal, not an import from `rate-limit.ts`, to avoid evaluating `buildRateLimiter()` before the env var is set.
-- If a future module re-triggers a 429 in the fuzz suite, the convention is to raise the relevant budget here again rather than weaken the limiter in source.
-- The file was truncated in the content provided; additional `NODE_*` defaults (e.g., per-query time limit) may follow.
+- Every line uses `??=`, so a real environment variable wins. The exception is `NODE_MAIL_TRANSPORT`, which is a plain assignment.
+- Only budgets are raised here. Business rules (caps, per-line ceilings) are never loosened, because the scenario suites seed the demo shop in this environment and a loosened rule would let through seeds that production refuses. A case that needs a looser rule should use `withEnvironmentOverrides`.
+- The `100000` rate limit is a literal rather than an import from the rate-limit module. Importing would evaluate `buildRateLimiter()` before the variable was set.
+- A 429 in a contract or fuzz assertion is a status no endpoint declares, so it points here rather than at a real defect. If a new module tips the limit, raise it again.
+- A suite that needs a different mail transport (`smtp` with a mocked nodemailer, or `outbox`) names it through `setEnvironment`.
+- A test that needs a different Mongo query time limit sets its own.

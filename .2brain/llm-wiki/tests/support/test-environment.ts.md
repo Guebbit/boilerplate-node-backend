@@ -1,35 +1,34 @@
 ---
 source: tests/support/test-environment.ts
-sha256: d321f600dd2b85fa6cf33d622fc9983c7af1085ba88c3ed8a2d880dfe0377f64
-generated_at: 2026-11-08T10:01:44.169308+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:53:11.168103+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/test-environment.ts
 
 ## Purpose
-
-Custom Jest test environment (extends `jest-environment-node`) that prevents a finished test file from keeping its entire VM context alive. It tracks and clears leftover `setTimeout`/`setInterval` calls and `PerformanceObserver` instances at teardown, moves Stryker mutation-coverage records out of the file's realm, forwards host-process `warning` events into the file, and optionally triggers `global.gc()` (under `--expose-gc`) so the context is actually collected before the next file starts.
+The jest environment every suite runs in: `jest-environment-node` plus guarantees that a finished test file can be freed. Live callbacks in a file's VM context keep the whole context alive (app, models, loaded modules), retaining 35–80 MB per file. That was hidden by jest workers' recycling but made Stryker's in-band dry run hit the heap limit. The environment also forwards Node `'warning'` events into the file's `process`.
 
 ## Key elements
-
-- **`TestEnvironment`** (default export) — the environment class. Wraps `setTimeout`/`setInterval` with tracking, patches `PerformanceObserver.prototype.observe` via a process-wide registry, and in `teardown()` clears pending timers, disconnects observers, releases Stryker coverage, restores the observer registry slot, and calls `gc` when available.
-- **`tracked(start, pending, oneShot)`** — wraps a timer starter so each started timer is added to a `Set`; one-shot timers are removed on fire.
-- **`untracking(cancel, pending)`** — wraps `clearTimeout`/`clearInterval` so a cleared timer is removed from the tracked set.
-- **`installObserverRegistry()`** — patches `PerformanceObserver.prototype.observe` once per process (keyed by `Symbol.for`) to record each observer into a shared registry; only one slot exists because a process runs one file at a time.
-- **`releaseStrykerCoverage(global)`** — copies Stryker's `mutantCoverage` records (created in the test file's VM context) into objects in this module's realm, breaking the reference that pins the file's context alive.
-- **`withOwnProperties(wrapper, original)`** — copies own properties (notably `util.promisify.custom`) from the original timer function onto the tracking wrapper so `promisify` still resolves correctly.
-- **`inThisRealm(record)`** — returns the record as-is if it belongs to this realm, otherwise spreads it into a new object here.
-- **`forwardWarning`** (instance method) — re-emits host-process `'warning'` events onto the file's `process` object (Jest's `process` is a separate copy with its own listener list).
+- **`TestEnvironment` (default export)**: extends `NodeEnvironment`.
+  - The constructor replaces the file's `setTimeout`, `setInterval`, `clearTimeout` and `clearInterval` with tracking wrappers backed by a `pending` set.
+  - `setup()` points the observer registry at this file's `observers` set and subscribes `forwardWarning` to the host `process`'s `'warning'` event.
+  - `teardown()` unsubscribes the warning listener and clears every pending timer. Beyond the visible part of the source, the doc comment says it also moves Stryker's records out of the file, lets the base class release the context, and runs `gc` when `--expose-gc` made it available.
+- **`tracked(start, pending, oneShot)`**: wraps a timer starter and records each timer. One-shot timers leave the set when they fire.
+- **`untracking(cancel, pending)`**: wraps a canceller so canceled `Timeout` objects stop being tracked. Numeric or string ids are passed through untouched.
+- **`withOwnProperties`**: copies the original function's own properties onto the wrapper, notably `util.promisify.custom`, so `promisify(setTimeout)` still works.
+- **`installObserverRegistry` / `observerRegistry`**: patch `PerformanceObserver.prototype.observe` once per process so that each observed instance is added to the current registry set.
+- **`releaseStrykerCoverage(global)`**: replaces Stryker's `mutantCoverage` (`static` and `perTest` records) with copies made in this module's realm. Objects created inside the file's VM context would otherwise keep that context alive (~420 MB). It does nothing when no Stryker namespace exists. The namespace name comes from `__strykerGlobalNamespace__`, defaulting to `__stryker__`.
+- **`inThisRealm`, `isRecord`, `isRegistry`**: small helpers for realm copying and type narrowing.
 
 ## Relationships
-
-- **`tests/unit/support/test-environment.test.ts`** — unit tests that import `TestEnvironment` directly (through Jest's module registry, so the `Symbol.for` observer patch resolves to the same instance rather than stacking a second patch). Exercises the timer-tracking wrappers, the observer registry, and the Stryker coverage release logic in isolation.
+- `tests/unit/support/test-environment.test.ts` is the unit test for this module.
+- It builds on `jest-environment-node` and `node:perf_hooks`.
 
 ## Notes
-
-- The `Symbol.for('tests/support/test-environment#observers')` key ensures idempotent patching: a second copy of this module (e.g. loaded by a test) reuses the existing registry instead of overriding the `observe` patch.
-- `previousObservers` is saved/restored around each file's lifetime so that an environment constructed *inside* a test file (e.g. by the unit test) hands the registry slot back to the outer file at its teardown.
-- The Stryker coverage release is a no-op outside a `perTest`-coverage dry run; it looks up the namespace name from `__strykerGlobalNamespace__` (falls back to `__stryker__`).
-- Timer tracking uses a `Set<NodeJS.Timeout>`; numeric/string timer IDs passed to `clearTimeout`/`clearInterval` are explicitly excluded from the set (only `Timeout` objects are ever added).
-- `global.gc` is only invoked when the `--expose-gc` flag made it available; normal (non-mutation) runs pay no cost.
+- The observer patch lives on the shared `PerformanceObserver` prototype, because core modules are shared across test files, unlike the per-file timer globals. The registry is keyed by `Symbol.for(...)`, so a second copy of the module (for example one loaded through jest's registry) reuses the existing patch instead of stacking another.
+- The registry has a single `current` slot, which assumes one file runs at a time per process. `setup()` saves the previous slot in `previousObservers`, so an environment built inside a test file hands the slot back to that file at teardown.
+- Warnings need explicit forwarding because jest's `process` is a copy with its own empty listener list.
+- The timer wrappers need a cast to `typeof setTimeout` / `typeof setInterval`, because those types are overload sets. The runtime contract is unchanged.
+- GC is only forced in the mutation runs, which pass `--expose-gc`, so normal runs pay nothing.
+- Background on the Stryker memory problem is in `docs/build/mutation-testing.md`, which the source references.

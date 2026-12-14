@@ -1,33 +1,34 @@
 ---
 source: tests/support/database.ts
-sha256: e9ca077638e4ea2b38ca3451ec52f6d14e2e80b2c22a55a0f0dbbe658c694660
-generated_at: 2026-11-08T09:53:49.758540+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:46:55.369589+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/database.ts
 
 ## Purpose
-
-Provides the per-file database lifecycle (connect, disconnect, clearAll) for test suites. Each test file connects to a single shared in-memory Mongo (started once by `globalSetup`) and gets its own isolated database, avoiding the cost of spawning a `mongod` per file.
+Jest test helper that connects each test file to a single shared in-memory MongoDB server, giving every file its own uniquely named database. It exists so suites (and every Stryker mutant run) don't each spawn and kill their own `mongod`, which cost process count and stranded large amounts of disk when workers were killed.
 
 ## Key elements
-
-- **`connect()`** — Reads `NODE_TEST_MONGO_URI` from the environment, applies shared Mongoose config (`configureMongoose`) and command monitoring, connects with a per-file `dbName` (8-char random UUID), hooks `observeDatabaseCommands`, and awaits `Model.init()` on every registered model so all indexes are built before the first test runs.
-- **`disconnect()`** — Drops the file's database and closes the Mongoose connection; the shared server keeps running for subsequent files.
-- **`clearAll()`** — Deletes all documents in every collection without dropping the database or closing the connection. Used between individual test cases.
+- `JEST_DRIVER_OPTIONS`: `{ runtimeAdapters: { os } }`. It passes the `os` module to the MongoDB driver (>= 7.6) because jest's vm sandbox rejects the driver's dynamic `import('os')`. Without it, the handshake would go out without its `driver` field. `runtimeAdapters` is marked `@experimental` in driver 7.9.
+- `connect()`:
+  - Reads `NODE_TEST_MONGO_URI` and throws a descriptive error if it is unset.
+  - Calls `configureMongoose()`.
+  - Runs `mongoose.connect` with a `test-<8-char uuid>` `dbName`, `JEST_DRIVER_OPTIONS` and `COMMAND_MONITORING`.
+  - Calls `observeDatabaseCommands(mongoose.connection)`.
+  - Awaits `model.init()` for every registered model so indexes exist before the first case.
+- `disconnect()`: drops this file's database and closes the connection. The shared server keeps running.
+- `clearAll()`: runs `deleteMany({})` on every collection in turn, keeping the database and connection.
 
 ## Relationships
-
-- **`src/infrastructure/runtime/database.ts`** — Imports `COMMAND_MONITORING` and `configureMongoose` so tests use the same Mongoose settings as production code.
-- **`src/infrastructure/persistence/command-metrics.ts`** — Imports `observeDatabaseCommands` to wire command-level metrics onto the test connection.
-- **`tests/support/setup-test-db.ts`** — The higher-level setup that calls `connect` / `disconnect` / `clearAll` from this module in `beforeAll` / `afterAll` / `beforeEach` hooks.
-- **`tests/integration/scenarios/shop.test.ts`** — A consumer suite that relies on `clearAll` for per-case isolation and on the index-wait in `connect` for unique-index assertions.
-- **`tests/integration/scripts/db/index-sync.test.ts`** — A consumer that depends on indexes being fully built before its first assertion runs.
+- `src/infrastructure/runtime/database.ts`: supplies `configureMongoose` (the same Mongoose settings real processes get via `start()`) and `COMMAND_MONITORING` connect options.
+- `src/infrastructure/persistence/command-metrics.ts`: supplies `observeDatabaseCommands`, attached to the test connection.
+- `tests/support/setup-test-db.ts`: per the comments, `setupTestDb()` calls `connect` from `beforeAll`, once per test file. The comments also say `tests/support/test-environment.ts` frees each file when it ends, which keeps memory flat.
+- Test suites (`tests/broker/queue-broker.test.ts`, `tests/integration/scenarios/apply.test.ts`, `tests/integration/scripts/db/index-sync.test.ts`, `tests/integration/mongo-down-fails-fast.test.ts`): graph neighbors that depend on this module, though the file content doesn't show how each uses it.
+- The comments say `tests/support/global-setup.ts` starts the shared server and publishes `NODE_TEST_MONGO_URI`, which `connect` reads.
 
 ## Notes
-
-- **`NODE_TEST_MONGO_URI` is required.** If unset, `connect` throws. The variable is published by `tests/support/global-setup.ts` (wired via `globalSetup` in `jest.config.js`). Importing this module outside of Jest will fail.
-- **Index race.** Mongoose builds indexes in the background; `connect()` resolving does not guarantee a unique index is active. The `Promise.all(model.init())` wait exists specifically to prevent intermittent duplicate-insert passes under parallel workers. Removing it will surface flaky unique-index tests.
-- **Isolation model.** One database per file (random name), `clearAll` between cases, `disconnect` drops the database on exit. The server itself is never torn down here.
-- **Disk cost warning.** The docblock notes that a per-file `MongoMemoryServer` previously stranded ~88 GB across 212 `dbpath` directories in a single Stryker run. The shared-server pattern here prevents that; do not reintroduce per-file server spawning.
+- Don't import this module outside jest. `NODE_TEST_MONGO_URI` is only set when jest runs with `globalSetup` wired up in `jest.config.js`.
+- `process.env` carries the URI because jest gives each file a fresh module registry, so a module-level singleton would be re-created per file. The environment also crosses into worker processes.
+- The `model.init()` wait is a race fix. Mongoose builds indexes in the background, and connecting to an already-running server is so fast that a unique-index test (`enforces email uniqueness at the database level`) could intermittently insert a duplicate under parallel workers. Models are registered when the test file imports them, before `beforeAll`, so `connect` sees all of them.
+- Isolation: per-file database name, `clearAll` between cases, `disconnect` drops the database at the end.

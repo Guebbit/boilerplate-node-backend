@@ -1,41 +1,49 @@
 ---
 source: tests/unit/kernel/translation.test.ts
-sha256: 05e93dc79f3a0297dc51084637aedd582f4cd74f66b621ff92361949183b8bf4
-generated_at: 2026-11-08T10:28:42.536473+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 64f32b976a8f9f66a3625a82b8d95a9fc94e86975fd612cc395fc111400f365e
+context_sha256: 3536633dcd82b25774c3da6c90e1ab1f6fb27b27492bb380baf626d4297fea40
+generated_at: 2026-12-14T09:17:20.397530+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/translation.test.ts
 
 ## Purpose
-
-Unit tests for the translation kernel port (`TranslationPort`) and its public facade functions. Verifies three core contracts: (1) every facade is a safe no-op (empty Map / empty list / 0) when no port is registered, (2) each facade delegates to the registered port with exactly the arguments the caller supplied (including an optional `ClientSession`), and (3) `applyTranslations` overlays resolved fields onto already-wire-shaped items by id. Mirrors the "unregistered is a safe, ordinary state" convention established by `overrides.test.ts`.
+Unit tests for the translation port in `@kernel/translation`: registering a port, then resolving, removing, searching, planning, writing and reading translations, plus `applyTranslations`, the overlay a read path runs on an already wire-shaped page. The suite treats "no port registered" as a safe, ordinary state, so a unit test that never imports `modules/locales` doesn't throw when resolving a product's title. It mirrors `overrides.test.ts` in spirit. `localeCandidatesFor` cases are deliberately not here; they live in the catalog test under `@infrastructure/i18n`.
 
 ## Key elements
-
-- **`fakePort(overrides?)`** — Local helper that returns a `TranslationPort` whose methods are `jest.fn()`s with sensible defaults (empty `Map`, `0`, `[]`, empty plan). Accepts a partial override so individual tests can stub only what they care about.
-- **`afterEach`** — Calls `registerTranslationPort(undefined)` to guarantee port isolation between tests.
-- **`describe('resolveTranslations')`** — Covers: no-port → empty Map; empty batch → short-circuit (port not called); delegation with exact args; second registration replaces first.
-- **`describe('removeTranslations')`** — Covers: no-port → `0`; delegation; `ClientSession` pass-through.
-- **`describe('searchTranslatedEntityIds')`** — Covers: no-port → `[]`; delegation with exact args.
-- **`describe('planTranslations')`** — Covers: no-port fallback upsert plan; 422 validation for non-fallback locale, null fallback, and empty fallback slot; `isTranslationAvailable()` toggle; delegation.
-- **`describe('writeTranslations')`** — Covers: no-port → no-op; delegation; session pass-through.
-- **`describe('readAllTranslations')`** — Covers: no-port → empty Map; delegation.
-- **`describe('readServedTranslations')`** — Covers: no-port → empty Map; delegates to `port.readServed`, explicitly *not* `port.readAll`.
-- **`describe('applyTranslations')`** — Covers: empty batch passthrough; no-port → items unchanged; overlay by id; unmatched items returned by reference; locale resolution via `runWithLocale` with base + fallback chain.
+- `fakePort(overrides)`: builds a `TranslationPort` double whose methods (`resolve`, `removeAll`, `search`, `plan`, `write`, `readAll`, `readServed`) are `jest.fn()` mocks with empty defaults. `canPreviewDrafts` returns `false` by default. Each test can override any method.
+- `afterEach` calls `registerTranslationPort(undefined)` to reset the port between tests.
+- `describe('resolveTranslations')`:
+  - Returns an empty map with no port, and for an empty batch without calling the port.
+  - Passes its arguments to the port unchanged.
+  - A second registration replaces the first.
+- `describe('removeTranslations')`:
+  - Returns `0` with no port or an empty list.
+  - Delegates to the port and returns its count.
+  - Passes the caller's `ClientSession` through.
+- `describe('searchTranslatedEntityIds')`: returns `[]` with no port, otherwise delegates with the exact arguments.
+- `describe('planTranslations')`:
+  - Sets `NODE_FALLBACK_LOCALE=en` in a `beforeEach`.
+  - With no port, an empty batch plans `{ planned: [] }`.
+  - With no port, any non-default locale returns a 422 with `details: { field: <locale> }`.
+  - With no port, the default locale returns a 422 whose message matches "default language". This covers both upserts and deletes (`null`).
+  - Checks `isTranslationAvailable()` is `false` until a port is registered.
+  - Otherwise delegates to `port.plan`.
+- `describe('writeTranslations')`: does nothing with no port. With a port, it delegates `(entity, id, plan, translatorId, session)`, including the transaction session.
+- `describe('readAllTranslations')` and `describe('readServedTranslations')`: return an empty map with no port, otherwise delegate. The served read calls `readServed` and not `readAll`.
+- `describe('applyTranslations')`:
+  - Returns items unchanged for an empty batch or with no port.
+  - Overlays resolved fields onto matching items by `id`.
+  - Leaves unmatched items as the same object reference.
+  - Resolves against the ambient locale, base and fallback.
 
 ## Relationships
-
-- **`src/kernel/translation.ts`** — Module under test. The file imports every facade function (`resolveTranslations`, `removeTranslations`, `searchTranslatedEntityIds`, `planTranslations`, `writeTranslations`, `readAllTranslations`, `readServedTranslations`, `applyTranslations`), the `TranslationPort` type, and the type guards `isTranslationAvailable` / `isTranslationPlan`.
-- **`src/infrastructure/i18n/context.ts`** (via `@infrastructure/i18n` barrel) — Provides `runWithLocale` and `runWithLocaleContext`, used in `applyTranslations` tests to set the ambient locale for resolution.
-- **`src/infrastructure/i18n/served.ts`** (via `@infrastructure/i18n` barrel) — Provides `setServedLanguages` / `resetServedLanguages` for served-language state in `applyTranslations` tests.
-- **`src/infrastructure/i18n/index.ts`** — Barrel re-export; the test imports the i18n helpers through this path rather than reaching into submodules.
-- **`tests/support/environment.ts`** — `setEnvironment` is used to pin `NODE_FALLBACK_LOCALE` (e.g. `'en'`) for `planTranslations` and `applyTranslations` tests.
-- **`tests/support/stub.ts`** — `asStub<ClientSession>({})` creates a minimal `ClientSession` stand-in for transaction pass-through assertions.
+- Tests `src/kernel/translation.ts`: `applyTranslations`, `isTranslationAvailable`, `isTranslationPlan`, `planTranslations`, `readAllTranslations`, `readServedTranslations`, `registerTranslationPort`, `removeTranslations`, `resolveTranslations`, `searchTranslatedEntityIds`, `writeTranslations`, and the `TranslationPort` type.
+- Imports from `@infrastructure/i18n` (`src/infrastructure/i18n/index.ts`): `createPreviewContext`, `resetServedLanguages`, `runWithLocale`, `runWithLocaleContext` and `setServedLanguages`. These set the ambient locale, preview and served-language state. The visible part of the file only uses `runWithLocale` (in the `applyTranslations` tests). The sibling `context.ts` and `served.ts` files in that folder aren't imported directly.
+- `@tests/environment` (`tests/support/environment.ts`): `setEnvironment` sets `NODE_FALLBACK_LOCALE`.
+- `@tests/stub` (`tests/support/stub.ts`): `asStub` produces a fake `ClientSession`.
 
 ## Notes
-
-- The file header explicitly states that `localeCandidatesFor` cases live in `tests/unit/infrastructure/i18n/catalog.test.ts` because that function is pure locale-chain arithmetic with no port or registration dependency. Do not look for those tests here.
-- `fakePort` spreads overrides *last*, so any method not overridden still gets its default `jest.fn()` — useful for asserting "was NOT called" on sibling methods.
-- The `planTranslations` no-port path returns a structured 422 error object (`{ success: false, errors: [{ details: { field: … } }] }`) rather than throwing; tests assert on the shape, not on exception types.
-- `applyTranslations` tests that need a specific locale use `runWithLocale('it', …)` rather than mutating global state, keeping the call synchronous-within-a-promise and avoiding cross-test leakage.
+- Port registration is global state. The `afterEach` reset is what keeps tests independent, so new tests must not depend on a port left over from an earlier one.
+- Several tests assert the port was called with a trailing `undefined` (the absent session), so the argument count matters.

@@ -1,35 +1,35 @@
 ---
 source: tests/unit/scenarios/scenario-images.test.ts
-sha256: 8c6ccec03e7c09aad18f2ad04142fac61ab402d448daa9b97aa48ff2b91be6b5
-generated_at: 2026-11-08T10:30:46.184865+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:18:44.799347+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scenarios/scenario-images.test.ts
 
 ## Purpose
-
-Validates that every `imageUrl` string in the scenario seed dataset is a well-formed URL path that resolves to a file actually shipped under `public/images/seed/`. It exists because nothing else catches a bad image reference: Windows-style backslashes, a missing file, or a path outside the static mount would all surface only as broken images in a browser.
+A unit test that guards the integrity of every `imageUrl` in the demo seed dataset under `scenarios/`. Each URL must be a valid URL path that resolves to a file the repository ships in `public/`, because `express.static` serves them and a bad one only appears as a 404 and "broken images". The motivating defect was `path.join()` output carrying Windows backslashes into stored URLs.
 
 ## Key elements
-
-- **`collectImageUrls()`** — Walks every `.ts` file in `scenarios/` (skipping runners), `require`s it synchronously, then recursively traverses each exported array to collect every `imageUrl` string with a human-readable row label. Returns `[label, url][]`.
-- **`SCENARIOS_ROOT`** — Resolved path to the `scenarios/` directory relative to this test file.
-- **`PUBLIC_ROOT`** — Resolved path to `public/`, the root that `express.static` (in `src/app.ts`) serves; used to map a leading `/` in a URL to a filesystem location.
-- **`RUNNER_FILES`** — A `Set` containing `apply.ts` and `run-server.ts`, excluded from the walk because importing them triggers real side effects (Mongo connection, in-memory server boot).
-- **`describe('seed row imageUrls')`** — Five assertions: (1) at least 5 URLs collected (guards against a broken walk), (2) no backslashes in any URL, (3) every URL starts with `/`, (4) the file exists at `PUBLIC_ROOT + url`, (5) every URL starts with `/images/seed/`.
+- `SCENARIOS_ROOT` / `PUBLIC_ROOT`: the `scenarios/` folder that is scanned, and the `public/` folder that `express.static` is rooted at (a leading `/` in a URL maps here).
+- `RUNNER_FILES`: set of `apply.ts`, `run-server.ts`, `run-live.ts`. These act on `require()` (they seed or boot Mongo), so the scan skips them.
+- `collectImageUrls()`: reads the directory, skips non-`.ts` files and runners, and synchronously `require()`s each remaining file. For every exported array it recursively walks arrays and objects. It collects each string `imageUrl` as a `[label, url]` pair, where the label is a path like `file.export[i].key`, so failures name the offending row. The walk is deep because order rows embed product snapshots with their own copy of the URL.
+- `imageUrls`: the result, computed once at module load.
+- `describe('seed row imageUrls')` tests:
+  - collects at least 5 urls (0 if the products scenario file, `scenarios/products.ts`, is absent), so the other tests can't pass vacuously on an empty list;
+  - no url contains a backslash;
+  - every url starts with `/`;
+  - every url exists under `public/`;
+  - every url starts with `/images/seed/`.
+  Each test asserts that the offender label list equals `[]`.
 
 ## Relationships
-
-- **`scenarios/` directory (imported at runtime):** The test `require`s each data file to read its exported row arrays. It deliberately avoids importing `apply.ts` or `run-server.ts` to prevent their side-effectful top-level code from executing.
-- **`src/app.ts` (referenced in comments):** Defines the `express.static` mount that makes a leading `/` in an `imageUrl` mean "rooted at `public/`." The test's existence-path assertion mirrors that routing.
-- **`.dependency-cruiser.cjs` (referenced in comments):** Enforces the "unit layer stays database-free" rule elsewhere; this test's `RUNNER_FILES` exclusion is the local, manual enforcement of the same invariant.
-- **`tests/cross-cutting/side-effects-have-one-layer.test.ts` / `tests/unit/scripts/mutation/ci/waves.test.ts`:** No direct code-level interaction is visible in this file; they share the dependency graph but do not import or reference each other.
+- The only listed graph neighbor is `tests/unit/scripts/mutation/ci/waves.test.ts`. The file shows no direct interaction with it.
+- It reads the `scenarios/` data files at runtime and checks them against the `public/` directory.
 
 ## Notes
-
-- The `require()` call is synchronous by design: Jest runs the suite as CommonJS, and the URL list must be fully materialized before `it.each`-style collection. An async `import()` would yield a promise at the wrong time.
-- The recursive walk is intentionally deep (not just top-level array items) because an order row embeds a product snapshot carrying its own independent `imageUrl` copy that can drift from the live product's URL.
-- The backslash check does **not** consult `path.sep`; the rule is about URL syntax and must hold identically on every platform.
-- `check.ts` is *not* in `RUNNER_FILES` — it only exports pure functions with no top-level side effects, so it is loaded like any other data file.
-- The floor assertion (`≥ 5`) is deliberately low: most rows share a small pool of physical image files, so the count is far above the pool size. It exists solely to detect a regression in the walk logic itself.
+- Scenario files must export their row arrays separately from the `seed*Collection` functions, so importing data never connects to a database.
+- The `require` is synchronous because the list is needed while the test file is being collected (for example for `it.each`), and ts-jest runs it as CommonJS. An eslint-disable comment covers the `no-require-imports` rule.
+- Offenders are checked in one assertion per rule, not one test per row, to avoid hundreds of identical failures.
+- Walking the directory means new domains are covered automatically and deleted ones drop out of the scan.
+- `/images/seed/` is required because other files under `public/images/` are runtime uploads that `.gitignore` drops.
+- `path.sep` is deliberately not consulted, so the backslash rule holds identically on every platform.

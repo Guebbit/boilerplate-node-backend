@@ -1,28 +1,29 @@
 ---
 source: docker/ensure-deps.sh
-generated_at: 2026-11-22T01:30:07.782091+00:00
+generated_at: 2026-12-14T06:51:49.449556+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/ensure-deps.sh
 
 ## Purpose
-A POSIX shell script that keeps `/app/node_modules` in sync with the lockfile at `/app/package-lock.json` for the dev compose services. Compose mounts `node_modules` as a volume that outlives the container, so dependencies added after the volume was created would otherwise be missing. This script detects a changed lockfile and reinstalls.
+A POSIX shell script that keeps `/app/node_modules` in sync with the lockfile at `/app/package.json`'s sibling lock data for the dev compose services. Compose mounts `/app/node_modules` as a volume that outlives the container, so it keeps its original install. A dependency added later would be missing until this script runs `npm ci`.
 
 ## Key elements
-- `lock_file` (`/app/package-lock.json`): the lockfile whose hash is checked.
-- `stamp_file` (`/app/node_modules/.package-lock.sha256`): stores the sha256 of the lockfile as of the last install. It lives inside `node_modules`, so it persists with the volume.
-- Hash comparison: `current` is the lockfile's sha256. `recorded` is the stamp contents, or empty if the stamp is missing or unreadable.
-  - If they match, the script exits 0 and does nothing.
-  - If they differ or there is no stamp, it prints `ensure-deps: package-lock.json changed, running npm ci`, runs `npm ci` from `/app`, then writes the new hash to the stamp.
+- **`lock_file`**: the lockfile under `/app` that gets hashed.
+- **`stamp_file`**: `/app/node_modules/.package-lock.sha256`. It stores the lockfile hash from the last install and lives inside the `node_modules` volume.
+- **`current` / `recorded`**: the `sha256sum` of the lockfile, and the contents of the stamp. A missing stamp reads as an empty string.
+- **Logic**:
+  - If the two hashes match, the script exits 0 and does nothing.
+  - Otherwise it prints `ensure-deps: lockfile changed, running npm ci`, runs `cd /app && npm ci`, and writes the new hash to the stamp.
 
 ## Relationships
-- Per its header comment, it is called by the `app`, `worker` and `cron` dev compose services.
-- Per its header comment, the `dev` stage of `docker/Dockerfile` writes the same stamp after its own install, so the first container start finds a current stamp and skips the install.
-- Uses `npm ci`, the same install command the dev image runs.
+The graph lists no neighbors. The script's comments name these:
+- **Callers**: the `app`, `worker` and `cron` services in the dev compose override file.
+- **`docker/Dockerfile`**: its `dev` stage writes the same stamp after its own install, so the first container start finds a current stamp and skips `npm ci`.
 
 ## Notes
-- Runs with `set -eu`. If `npm ci` fails, the script exits non-zero before writing the stamp, so the next start retries.
-- The stamp is written only after a successful install.
-- Paths are hard-coded to `/app`, so the script is meant to run inside the container.
-- `npm ci` replaces `node_modules` wholesale. The stamp is written after that step, so it is not wiped by it.
+- `set -eu` is on. If `npm ci` fails, the script exits non-zero before the stamp is written, so the next run retries.
+- `npm ci` is the same install the dev image runs.
+- The stamp sits inside `node_modules`, so it is tied to the volume. A fresh volume has no stamp and triggers an install.
+- The script only checks the lockfile hash. It does not look at `package.json` or at what is actually installed in `node_modules`.

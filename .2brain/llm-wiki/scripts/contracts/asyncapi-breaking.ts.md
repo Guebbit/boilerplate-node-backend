@@ -1,27 +1,27 @@
 ---
 source: scripts/contracts/asyncapi-breaking.ts
-generated_at: 2026-11-22T01:52:57.651409+00:00
+generated_at: 2026-12-14T07:08:00.560419+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/asyncapi-breaking.ts
 
 ## Purpose
-Holds the classification half of the AsyncAPI breaking-change gate. It compares two dereferenced AsyncAPI documents with `@asyncapi/diff` and returns the changes a subscriber would feel, minus breaks the maintainers have explicitly acknowledged. It is split out of `check-asyncapi-breaking.ts` so tests can import it without running the CLI's top-level git and process-exit flow.
+Holds the classification half of the AsyncAPI breaking-change check: given two dereferenced AsyncAPI documents, it returns the changes a subscriber would feel, minus breaks the maintainers have explicitly acknowledged. It is split from `check-asyncapi-breaking.ts` so tests can import it without triggering the CLI's top-level git and process-exit flow.
 
 ## Key elements
-- `breakingChanges(before, after, acknowledged = ACKNOWLEDGED_BREAKS)`: runs `diff(before, after, { override: OVERRIDES }).breaking()`. It keeps the result only if it is an array, otherwise returns `[]`. It then drops any item whose `path` exactly matches an acknowledged entry. Returns `DiffOutputItem[]`, empty when nothing breaks.
-- `AcknowledgedBreak` (exported interface): `{ path, reason }`, where `path` is the JSON pointer the diff reports and `reason` is a one-line answer to who the break affects and what they do.
-- `ACKNOWLEDGED_BREAKS` (module-private): the maintainers' list of deliberate breaks. It currently has two entries for the US-spelling rename `cancelled` → `canceled`: `/operations/webhookOrderCancelled` and `/channels/order.cancelled`.
-- `OVERRIDES` (module-private): overrides to the diff standard. Add, remove and edit of `/info/version` are all `non-breaking`.
+- `breakingChanges(before, after, acknowledged = ACKNOWLEDGED_BREAKS): DiffOutputItem[]` — the sole function export. Runs `@asyncapi/diff`'s `diff` with the local overrides, calls `.breaking()`, and filters out any item whose `path` exactly matches an acknowledged entry. It returns `[]` when there are no breaks.
+- `AcknowledgedBreak` (interface) — `{ path, reason }`. `path` is the JSON pointer the diff reports (e.g. `/channels/order.shipped`). `reason` is a one-line statement of what replaced the old shape and what subscribers do about it.
+- `ACKNOWLEDGED_BREAKS` (module-private) — the maintainers' list. It currently holds the US-spelling renames `/operations/webhookOrderCancelled` and `/channels/order.cancelled`.
+- `OVERRIDES` (module-private) — overrides to the diff standard. It marks add, remove and edit of `/info/version` as `non-breaking`, so a version bump does not fail its own gate.
 
 ## Relationships
-- `check-asyncapi-breaking.ts` is the CLI that drives this module. The header comment says this file is the classification half of it, and the CLI does the git and process-exit work.
-- `tests/unit/scripts/contracts/asyncapi-breaking.test.ts` is the test that exercises `breakingChanges` directly. The `acknowledged` parameter exists so a test can pass its own list instead of the maintainers' one.
+- `scripts/contracts/check-asyncapi-breaking.ts` is the CLI that this file was split from. This file provides the classification step, and the CLI keeps the git and process-exit handling. The comments say this directly, but the CLI's contents are not shown here.
+- `tests/unit/scripts/contracts/asyncapi-breaking.test.ts` reaches `breakingChanges` directly. The optional `acknowledged` parameter exists so a test can pass its own list instead of the maintainers' one.
 
 ## Notes
-- `/info/version` is overridden because the default standard treats a version edit as breaking, which would make every version bump fail the gate.
-- The option key is `override` (singular). The `@asyncapi/diff` README says `overrides`, but the code reads `override`.
-- `.breaking()` is typed as a union of output formats. The JSON default is an array, hence the `Array.isArray` guard and cast.
-- Acknowledgement matches the exact JSON pointer only. The in-file comment says to delete an entry once the change has reached `origin/main`, since the gate compares against that anyway.
-- Inputs are expected to be dereferenced AsyncAPI documents, in the JSON form of a parsed document (the doc comments name this form as `parsed.json()`).
+- Acknowledgement matches the **exact** JSON pointer only. It is not a prefix match, so child paths are not silenced.
+- Entries should be deleted once the change has reached `origin/main`, because the gate compares against that anyway.
+- The `@asyncapi/diff` option is `override` (singular). The README says `overrides`, but the code reads `override`.
+- `.breaking()` is typed as a union of output formats. The code treats a non-array result as "no breaking changes", relying on the JSON default being an array.
+- Inputs are expected to be dereferenced AsyncAPI documents, as a parsed document's JSON output (the doc comments describe them as `parsed.json()`).

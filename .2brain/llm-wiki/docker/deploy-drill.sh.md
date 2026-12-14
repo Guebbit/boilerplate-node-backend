@@ -1,40 +1,44 @@
 ---
 source: docker/deploy-drill.sh
-source_sha256: d0d9dd73a7f9219558ec81f4381cde591ed13139feb12582c2397da345140e64
+source_sha256: 3584073db5b39086530eb6d10166e6760da62381c7b11086ec16c30a16366c80
 context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-11-22T01:29:37.517754+00:00
+generated_at: 2026-12-14T06:50:28.977921+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/deploy-drill.sh
 
 ## Purpose
-End-to-end drill of `docker/deploy.sh` against the real production compose files (`compose.yaml` + `compose.production.yaml`), using a throwaway client with generated secrets. It proves three scenarios: a good deploy, a refused broken deploy with auto-rollback, and a deploy followed by `--rollback`. Run it with `npm run deploy:drill`.
+End-to-end drill of `docker/deploy.sh` against the real production compose file (`compose.yaml` + `compose.production.yaml`), using a throwaway client with generated secrets under the gitignored `clients/` directory. It checks a good deploy, a refused broken deploy with auto-rollback, and a manual `--rollback`. Run it with `npm run deploy:drill`. Docs: `docs/operate/deploy-and-rollback.md#the-drill`.
 
 ## Key elements
-- **Config**: `CONTAINER_ENGINE` (default `podman`), `DEPLOY_DRILL_PORT` (default `3996`), `DEPLOY_TIMEOUT` (default `300`, exported), `DEPLOY_DRILL_KEEP` (skip cleanup). The client is `deploydrill$$` under `clients/`.
-- **`cleanup` (EXIT trap)**: runs `compose down -v --remove-orphans`, force-removes leftover project containers, removes drill image tags, deletes the client dir and tmp dir. Prints `DEPLOY DRILL PASSED` only if exit code is 0 and `PASS=1`.
-- **`step` / `die`**: print a heading / fail the drill with a message.
-- **`deploy`**: runs `docker/deploy.sh <client> ...` and stores its exit code in `$deploy_code` without aborting.
-- **`container_of`, `running_image`, `assert_running`**: locate a service's container by compose labels, and check which image `app` runs (suffix match, since local builds appear as `localhost/<name>`).
-- **`assert_log_tail`**: checks the last line of `$DIR/deploys.log` is a given event for an image with a given suffix.
-- **`assert_alive`**: `curl` of `/livez` on the loopback port.
-- **`assert_worker_consuming` / `assert_heavy_worker_consuming`**: poll up to 15 times (2s apart) via `rabbitmqctl list_queues` in the `queue` container. They require exactly one consumer on `worker.email.send` (the `worker`) and on `worker.image.digest` (the `worker-heavy`).
-- **`assert_worker_scrape`**: runs Node inside the `worker` container to check `/observability/metrics` returns 401 without the bearer token and 200 with `/run/secrets/metrics_token`.
-- **`derive`**: builds a derived image from the first deployed image plus extra Dockerfile lines, and registers its tag for cleanup.
-- **Main flow**:
-  1. Refuse if the port is already answering, then create the client with random hex secrets (`openssl rand -hex 32`), empty optional integration secrets, and a `.env` using the `bundled` profile.
-  2. Deploy 1: build and start the stack, then run the assertions. The first image is read from the last line of `deploys.log`.
-  3. Check that `app`, `worker`, `worker-heavy`, `cron` and `setup` have the `*_FILE` env vars for the device-cookie and SMTP secrets and no plain secret values.
-  4. Deploy 2: a derived image whose CMD exits. Expect exit 1, an `auto-rollback` log entry, and the first image running again.
-  5. Deploy 3: a good derived image (`drill-second`).
-  6. `--rollback`: expect a `rollback` log entry for the first image, a live API and worker, and the `setup` container unchanged.
+- **Setup variables**: `ENGINE` (`CONTAINER_ENGINE`, default `podman`), `CLIENT` (`boilerplate-deploy-drill-$$`), `PORT` (`DEPLOY_DRILL_PORT`, default 3996), `DIR` (`clients/$CLIENT`), `TMP` (temp dir), and `DEPLOY_TIMEOUT` (default 300, exported).
+- **`cleanup`** (EXIT trap): runs `compose down -v --remove-orphans`, calls `drill_remove_project`, force-removes every tag in `DRILL_TAGS`, deletes `TMP`, and prints `DEPLOY DRILL PASSED` only if the exit code is 0 and `PASS=1`. If `DEPLOY_DRILL_KEEP` is set, it keeps everything and returns early.
+- **`deploy`**: calls `docker/deploy.sh "$CLIENT" ...` with `DEPLOY_COMPOSE_OVERLAY` pointing at a labels overlay generated in the temp dir. It stores the exit code in `deploy_code` instead of aborting.
+- **`derive`**: builds a derived image from `FIRST_IMAGE` plus extra Dockerfile lines, and records the tag for cleanup.
+- **Helpers**: `step`, `die`, `container_of`, `running_image`.
+- **Assertions**:
+  - `assert_running`: the `app` image name ends with the expected tag.
+  - `assert_log_tail`: the last line of `deploys.log` has the expected event and image.
+  - `assert_alive`: `/livez` answers on the published loopback port.
+  - `assert_worker_consuming` and `assert_heavy_worker_consuming`: ask `rabbitmqctl list_queues` in the `queue` container, polling up to 15 times. `worker.email.send` and `worker.image.digest` must each have exactly one consumer (`worker` and `worker-heavy` respectively).
+  - `assert_prune_scoped`: builds tiny local images for two clients and runs `prune_images` and `prune_backup_images` from the sourced prune script. It checks that only client A's stale images are removed. Client B's images and the other drills' unscoped tags must survive.
+- **Drill flow**:
+  1. Check prune scoping.
+  2. Create the client with `drill_make_client` and `drill_overlay`.
+  3. Build and deploy image 1, then check the log, the running image, `/livez`, labels, and both worker consumers.
+  4. Check that `app`, `worker`, `worker-heavy`, `cron` and `setup` have `*_FILE` secret paths in their environment and no plain-value duplicates.
+  5. Deploy a broken image (CMD exits). Expect exit 1, an `auto-rollback` log entry, and image 1 running again.
+  6. Deploy a second good image.
+  7. Run `--rollback`. Expect a `rollback` log entry, image 1 running, and the `setup` container unchanged.
 
 ## Relationships
-No graph neighbors; the dependency graph records no interactions for this file. It is a standalone script run from the repo root, and it works under the gitignored `clients/` directory.
+This file has no dependency-graph neighbors. At runtime it sources helper scripts (`drill_make_client`, `drill_overlay`, `drill_container_of`, `drill_remove_project` and `drill_assert_labelled` come from the drill library) and invokes the deploy script under test, but none of these are recorded as graph relationships.
 
 ## Notes
-- It runs from the repo root (`cd "$(dirname "$0")/.."`).
-- Secret files are written with mode `0644`. The `.env` points to `smtp.invalid` and `example.com` hosts.
-- Set `DEPLOY_DRILL_KEEP` to keep the client and tmp dir for debugging; the stack teardown is skipped too.
-- Image tags used are `boilerplate-api:drill-broken` and `boilerplate-api:drill-second`.
+- It builds and names the first image itself. `deploy.sh` would tag it with the git sha, which another stack on the machine might use, and a deploy with no image prunes the client's old tags.
+- The prune check is done separately because `deploy.sh` only runs the prunes on the build-here path, which these deploys never take.
+- The `NODE_DEVICE_COOKIE_SECRET_FILE` check only runs if `src/modules/account` exists.
+- It refuses to start if something already answers `/livez` on the port.
+- `DEPLOY_DRILL_KEEP` skips all cleanup, including container removal.
+- Every container must carry the `crew=boilerplate` label, added through the overlay that `deploy.sh` layers on.

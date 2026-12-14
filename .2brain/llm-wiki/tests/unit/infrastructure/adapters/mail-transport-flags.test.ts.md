@@ -1,30 +1,26 @@
 ---
 source: tests/unit/infrastructure/adapters/mail-transport-flags.test.ts
-sha256: 5d67fb643fb5007f2f2d10e6320e1fc8ed99199f2d12c9a625e17d7ec11ea0f4
-generated_at: 2026-11-08T10:08:12.347581+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5d67fb643fb5007f2f2d10e6320e1fc8ed99199f2d12c9a625e17d7ec11ea0f4
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:59:41.931572+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/mail-transport-flags.test.ts
 
 ## Purpose
-
-Verifies that a nodemailer transport configured with `disableFileAccess: true` and `disableUrlAccess: true` (as done in `smtp-transport.ts`) correctly rejects path-based and URL-based attachments while still accepting in-memory (Buffer) attachments. Exists to guard the security property that message data cannot read local files or fetch URLs once those flags are on.
+Unit test that checks, against the real `nodemailer` library, that a transport created with `disableFileAccess` and `disableUrlAccess` set to true refuses message data that tries to read a local file or fetch a URL. The file's comment says the configuration matches how `smtp-transport.ts` and the log double build their transports. It exists to back the claim that message data cannot trigger file reads or URL fetches once those switches are on.
 
 ## Key elements
-
-- **`transport()`** — factory that calls `nodemailer.createTransport` with `jsonTransport: true`, `disableFileAccess: true`, and `disableUrlAccess: true`. Mirrors the production wiring in `smtp-transport.ts`.
-- **`describe('a transport with file and URL access disabled', …)`** — single suite containing three cases:
-  - *refuses a file-path attachment* — sends an attachment with `path: '/etc/passwd'` and asserts rejection matching `/access rejected/i`.
-  - *refuses a URL attachment* — sends an attachment with `path` pointing at the AWS IMDS endpoint (`169.254.169.254`) and asserts the same rejection.
-  - *still sends a byte-carried attachment* — sends an attachment with `content: Buffer.from('hello')` and asserts successful delivery.
+- `transport()`: local helper that calls `createTransport({ jsonTransport: true, disableFileAccess: true, disableUrlAccess: true })`. `jsonTransport` means nothing goes over the network.
+- Test "refuses an attachment that names a file path": sends an attachment with `path: '/etc/passwd'` and expects rejection matching `/access rejected/i`.
+- Test "refuses an attachment that names a URL": sends an attachment with `path: 'https://169.254.169.254/latest/meta-data/'` (a cloud metadata endpoint address) and expects the same rejection.
+- Test "still sends an attachment carried as bytes": sends an attachment with `content: Buffer.from('hello')` and expects the send to resolve. This is the control case, showing the flags do not block legitimate attachments.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It imports only `createTransport` from the `nodemailer` package and is self-contained.
+No graph neighbors. It imports only `createTransport` from `nodemailer`. It does not import any project code and repeats the transport configuration by hand, so it does not exercise the production transport files directly.
 
 ## Notes
-
-- The test uses `jsonTransport: true` (in-memory SMTP) rather than a real mail server, so "sends" means the nodemailer internal pipeline completes; no network call is made.
-- The `disableFileAccess` / `disableUrlAccess` flags are the mechanism under test; the assertions depend on nodemailer throwing with the string "access rejected." If nodemailer changes that error message, the regex match will break.
-- The IMDS URL in the second test is an explicit SSRF guard case, not a generic "some URL" check.
+- Because the config is duplicated, the test will not notice if the production transport code drops one of the flags. The two must be kept in sync manually.
+- The tests use the real library with no mocks, so they check nodemailer's actual behavior. A nodemailer upgrade that changes the error wording would break the `/access rejected/i` match.
+- `describe`, `it` and `expect` are used as globals (no test-framework import).

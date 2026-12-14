@@ -1,37 +1,36 @@
 ---
 source: src/app/routes.ts
-source_sha256: 1c1d625213ff93770d837539b9b7053e29b0864d53485be730ad7f7b69877e23
-context_sha256: c5c6db321ce5e44f39b5444b4dc00e5f5a979d8013382bdff02b1737fb8b4018
-generated_at: 2026-11-22T02:31:10.972570+00:00
+source_sha256: 38d15fbaeb5bd3ed3b14c0584f05c67e53386b9630563d4fa046292a07faab45
+context_sha256: 78ec0816c67d3af141891f5bc714566526abc7190349e0561bca5205996becd0
+generated_at: 2026-12-14T07:36:57.583960+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/routes.ts
 
 ## Purpose
-Mounts all HTTP routes on the Express app. Modules mount themselves: each declares a `basePath` and router in its manifest, and this file walks `enabledModules` without knowing any domain names. Only two routers are imported explicitly (the root ping and `GET /config`), since they belong to no module.
+Installs all HTTP routing on the Express app. Modules mount themselves: this file iterates `enabledModules` and mounts each module's declared routers, without naming any domain. It also sets the default cache header, the 405 handling, and the final 404 catch-all.
 
 ## Key elements
-- `installRoutes(app: Express): void` – the only export. It registers, in order:
-  1. A middleware setting `Cache-Control: no-store` on every response by default.
-  2. `methodNotAllowed(OPERATION_ROUTES, servedModuleNames, true)`, which returns 405 + `Allow` for contract paths that a more specific template shadows.
-  3. Each enabled module's `mounts` (`basePath` + `routes`).
-  4. `systemRoutes` and `configRoutes` at `/`.
-  5. A second `methodNotAllowed(OPERATION_ROUTES, servedModuleNames)`, which returns 405 + `Allow` for a known contract path asked with another method.
-  6. A 404 catch-all calling `rejectResponse(response, 404)`.
+- `installRoutes(app: Express): void` is the only export. It registers, in order:
+  1. A middleware that sets `Cache-Control: no-store` on every response by default.
+  2. `methodNotAllowed(OPERATION_ROUTES, servedModuleNames, true)`. This runs before the routers and returns 405 + `Allow` for contract paths shadowed by a more specific template (e.g. `/notes/search`, `/locales/apps`) that are requested with an undeclared method.
+  3. One `app.use(basePath, routes)` for each entry in each enabled module's `mounts` (default `[]`).
+  4. `systemRoutes` and `configRoutes`, both mounted at `/`.
+  5. A second `methodNotAllowed(OPERATION_ROUTES, servedModuleNames)`, which returns 405 for a contract path requested with another method. Anything else falls through.
+  6. The 404 handler, which calls `rejectResponse(response, 404)`.
 
 ## Relationships
-- `src/modules.ts` – supplies `enabledModules` (iterated for `mounts`) and `servedModuleNames` (the modules this build treats as known paths).
-- `src/app/system-routes.ts` and `src/app/config-routes.ts` – each exports a `router` that is mounted at `/`.
-- `src/infrastructure/http/middlewares/method-not-allowed.ts` – provides `methodNotAllowed`, used twice.
-- `src/infrastructure/http/response.ts` – provides `rejectResponse`, used for the 404.
-- `@api/operation-routes` – provides `OPERATION_ROUTES`, the contract route table passed to `methodNotAllowed`.
-- `src/app.ts` – the app setup, which presumably calls `installRoutes`. The call itself is not visible in this file.
-- `tests/integration/scenarios/demo-routes.test.ts` – an integration test related to this file in the graph.
-- `package.json` – a graph neighbor. No direct interaction is visible in this file.
+- `../modules` supplies `enabledModules` (each with `mounts` of `{ basePath, routes }`) and `servedModuleNames`. The latter limits which paths count as known to the 405 middleware.
+- `./system-routes` (root ping) and `./config-routes` (`GET /config`) are the two explicitly imported routers.
+- `@infrastructure/http/middlewares/method-not-allowed` provides `methodNotAllowed`.
+- `@infrastructure/http/response` provides `rejectResponse`, used for the 404.
+- `@api/operation-routes` provides `OPERATION_ROUTES`, the contract used for 405 decisions.
+- `src/app.ts` is a neighbor in the graph. It is presumably where `installRoutes` gets called, but that is not visible in this file.
 
 ## Notes
-- **Order matters.** The 404 catch-all must be registered last, so it lives here rather than in error handling. Otherwise a later mount could end up behind it and never be reached.
-- **`no-store` is the default.** It is set here rather than in `installSecurity` because `installStatic` runs between the two, and setting it earlier would strip the long cache from static images. It uses the bare header rather than the `noStore` middleware. That middleware marks the response, and `setCache` refuses a route carrying the mark. Routes that cache (`setCache`, `privateNoCache`) overwrite the header.
-- **The first `methodNotAllowed` runs before the routers.** Without it, a request to a path like `/products/facets` with an undeclared method would reach the templated handler and return 404, where the contract matches the more specific path first.
-- **Modules without mounts are skipped.** For example, `access` has no URL of its own. A mount carries `basePath` and `routes` together, because a router without a mount point serves nothing.
+- **Order matters.** The 404 catch-all lives here, not in error handling, so it is always registered after every mount. A later mount would otherwise never be reached.
+- **Default `no-store` is set here, not in `installSecurity`.** `installStatic` runs between the two, and an earlier header would strip the long cache from static images. Routes that cache (via `setCache` or `privateNoCache`) overwrite it.
+- **The cache default is a bare `setHeader`, not the `noStore` middleware.** `noStore` marks the response, and `setCache` refuses a route that carries the mark.
+- **A module with no `mounts` is skipped, not treated as an error.** The `site` module is the example given, and the `access` module has no URL of its own.
+- **`basePath` and `routes` are mounted as a pair.** A router with no mount point serves nothing.

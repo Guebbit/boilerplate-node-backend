@@ -1,31 +1,27 @@
 ---
 source: tests/unit/kernel/tenant-caller.test.ts
-sha256: 94ea2387ed2d21d70ac004b3946bf93c7c7702c5d94ba8b0f19e06d9f55238d9
-generated_at: 2026-11-08T10:28:25.521822+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6202aeedf5d42265d09177a1721a10e725262c67dd9439e8ba790df04d913085
+context_sha256: 307f5cdaf837a3ecc9cb4750ba65d66b6d52341bf40fcee41dc71899b819ae7a
+generated_at: 2026-12-14T09:17:11.301420+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/tenant-caller.test.ts
 
 ## Purpose
-
-Unit tests that pin down the "one-shop invariant" of the `Caller` discriminated union: tenant-scope callers (anonymous, system, and scoped) always carry a concrete `tenantId` (never `null`), while `null` is reserved exclusively for platform scope.
+Unit tests for the one-tenant invariant on `Caller`'s discriminated union. A stranger, the system actor, and any tenant-scope caller all carry the fixed `DEPLOYMENT_TENANT_ID`, never `null`. `null` is reserved for platform scope.
 
 ## Key elements
-
-- **`describe('anonymousCaller')`** — asserts that `anonymousCaller()` returns `scope: 'tenant'` and `tenantId: DEPLOYMENT_TENANT_ID`.
-- **`describe('SYSTEM_ACTOR')`** — asserts the exported `SYSTEM_ACTOR` constant has `tenantId: DEPLOYMENT_TENANT_ID`.
-- **`describe('callerInScope')`** — two cases:
-  - Tenant scope with `asRole('customer')` → `tenantId` is the caller's own ID (`TEST_TENANT_ID`).
-  - Platform scope with `asOperator()` → `tenantId` is `null`, even though the operator also holds a shop role.
+- **`anonymousCaller` tests**: an anonymous caller has `scope === 'tenant'` and `tenantId === DEPLOYMENT_TENANT_ID`.
+- **`SYSTEM_ACTOR` test**: its `tenantId` is `DEPLOYMENT_TENANT_ID`, not null.
+- **`callerInScope` tests**:
+  - With `asRole('customer')` and `'tenant'`, the result has `scope === 'tenant'` and `tenantId === TEST_TENANT_ID`, the resolved caller's own tenant id.
+  - With `asOperator()` and `'platform'`, the result has `scope === 'platform'` and `tenantId === null`. This holds even when the caller also holds a site role.
 
 ## Relationships
-
-- **`src/kernel/permissions.ts`** — source of the three APIs under test: `anonymousCaller`, `callerInScope`, `SYSTEM_ACTOR`.
-- **`src/kernel/access/tenant.ts`** — source of `DEPLOYMENT_TENANT_ID`, the fixed constant the invariant is written against.
-- **`tests/support/callers.ts`** — provides test fixtures `asOperator`, `asRole`, and `TEST_TENANT_ID` (a distinct tenant ID used to verify a caller's *own* ID is propagated, not the deployment default).
+- `@kernel/permissions`: provides the code under test (`anonymousCaller`, `callerInScope`, `SYSTEM_ACTOR`).
+- `@kernel/access/tenant` (`src/kernel/access/tenant.ts`): provides `DEPLOYMENT_TENANT_ID`, the expected tenant id for stranger and system callers.
+- `tests/support/callers.ts`: provides the fixtures `asOperator`, `asRole` and `TEST_TENANT_ID`.
 
 ## Notes
-
-- The invariant is scope-driven, not role-driven: the platform-scope test deliberately uses `asOperator()` (who *does* hold a shop role) to confirm that choosing platform scope nulls the tenant regardless of the caller's roles.
-- `TEST_TENANT_ID` ≠ `DEPLOYMENT_TENANT_ID`; the tests verify both the fixed default (anonymous/system) and the caller-specific ID (scoped) independently.
+- The tests assume `TEST_TENANT_ID` is the tenant id carried by `asRole(...)` callers. The file does not show how it relates to `DEPLOYMENT_TENANT_ID`.

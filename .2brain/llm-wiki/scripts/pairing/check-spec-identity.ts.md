@@ -1,35 +1,34 @@
 ---
 source: scripts/pairing/check-spec-identity.ts
-source_sha256: 6e60ea6dcde9fecad3550e9e1c93a1e4ef1dc6a4682c05e5d8efd3ea9d1ad60a
-context_sha256: 0196f34532ee90ea41a6d0e718c27a77a480bd0e0cdda6afd2466c6001c2838b
-generated_at: 2026-11-22T02:12:13.520670+00:00
+source_sha256: eccf56731d89891a6b41867cc069d3fb5a98c537affdc088a5f89a538bfe9875
+context_sha256: b4313083eeb3c9e90d5136c23d13ae978fc71aa61d6bc3d8f40137d3d4e3108f
+generated_at: 2026-12-14T07:22:39.260702+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/pairing/check-spec-identity.ts
 
 ## Purpose
-CLI entry point for the cross-repo contract check (`npm run check`). It compares the shared contract files in this repo against the paired frontend checkout and fails if they have drifted. It is wired into `ci.yml`, which checks the sibling out first and passes `FRONTEND_PATH`, and into `npm run complete`. The frontend runs the mirror image of this check against `BACKEND_PATH`.
+CLI entry point for the cross-repo contract check (`npm run check`). It compares the files this repo shares with its paired frontend checkout and fails if they have drifted. It runs in `ci.yml` (which checks the sibling out and passes `FRONTEND_PATH`) and in `npm run complete`. The frontend runs the mirror image against `BACKEND_PATH`.
 
 ## Key elements
-This is a top-level script with no exports. It runs these steps in order:
-
-- **`siblingRoot`**: the frontend checkout path, from `resolveFrontendPath()`. The source is the shell's `FRONTEND_PATH`, then `.env`'s, then the default.
-- **Missing-sibling guard**: if `siblingRoot` does not exist, it prints a message naming the path and the number of shared files.
-  - Under `CI` it exits **2**.
-  - Otherwise it warns "SKIPPED" and exits **0**.
-- **`comparisons`**: the result of `compareSharedFiles(siblingRoot)`, one verdict per shared file (identical, forked, or missing on a side).
-- **`problems`**: the report from `formatSharedFileProblems(comparisons, siblingRoot)`. It is empty when the pair agrees.
-- **Final result**: if `problems` is non-empty, it prints the report to stderr and exits **1**. Otherwise it logs that all `SHARED_FILES.length` files are identical, including `THIS_REPO`.
+- **`siblingRoot`**: the frontend checkout path, from `resolveFrontendPath()` (the shell's `FRONTEND_PATH`, then `.env`, then the default).
+- **Missing-sibling guard**: if `siblingRoot` doesn't exist, the script prints a message with clone/config instructions. It exits `2` when `CI` is set and exits `0` with a "SKIPPED" warning otherwise.
+- **`comparisons` / `problems`**: `compareSharedFiles(siblingRoot)` yields one verdict per shared file. `formatSharedFileProblems` turns the non-identical ones into a report. A non-empty report exits `1`.
+- **`twinProblems`**: runs `compareAuditTwin` and `formatAuditTwinProblems` for the audit twin files (`RULES.md`, `check-clean.ts`). Any problem exits `1`.
+- **Success line**: logs the number of shared files and the audit twin files as identical to the sibling, labelled with `THIS_REPO`.
 
 ## Relationships
-- **`paired-frontend-path.ts`**: supplies `resolveFrontendPath()` and `DEFAULT_FRONTEND_PATH`. The default appears in the "clone it beside this repo" hint.
-- **`spec-identity.ts`**: supplies `compareSharedFiles`, `formatSharedFileProblems`, `SHARED_FILES` and `THIS_REPO`. It holds the comparison logic. This file only handles the CLI and exit codes.
+- **`./spec-identity`** supplies `compareSharedFiles`, `formatSharedFileProblems`, `SHARED_FILES` and `THIS_REPO`. It holds the shared-file comparison logic.
+- **`./audit-twin`** supplies `compareAuditTwin` and `formatAuditTwinProblems`, used for the second comparison pass.
+- **`./paired-frontend-path`** supplies `resolveFrontendPath` and `DEFAULT_FRONTEND_PATH`, used to locate the sibling checkout and to word the clone hint.
 
 ## Notes
-- **Exit codes are the interface**:
+- The exit codes are the interface:
   - `0`: identical, or the sibling is absent on a developer machine.
   - `1`: the contracts have forked, or a shared file is missing on one side.
   - `2`: the sibling is missing under `CI`.
-- Exit `2` is separate from `1` because it signals an environment or workflow misconfiguration, not a contract problem.
-- Leniency for a missing sibling applies only locally. Under `CI` it is fatal, because skipping there could hide a real fork.
+- Exit `2` is kept separate from `1` because it signals an environment or workflow misconfiguration, not a contract fork. A missing sibling is lenient locally and fatal in CI, so leniency can't hide a real fork.
+- The checks run in sequence and the script exits at the first failure. If the shared files drift, the audit twin comparison never runs.
+- It runs as a top-level script (`#!/usr/bin/env tsx`) with side effects on import and exports nothing.
+- Further background is in `docs/understand/branches-and-forks.md`.

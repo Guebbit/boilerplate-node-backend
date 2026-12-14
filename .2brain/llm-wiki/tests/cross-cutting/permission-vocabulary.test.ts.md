@@ -1,35 +1,43 @@
 ---
 source: tests/cross-cutting/permission-vocabulary.test.ts
-sha256: 9b5bbaf1807312adb5ffeffc14f046451b1a98fe07a0a8338cea27b8644bdca1
-generated_at: 2026-11-14T23:05:53.890882+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 08d455c53c7543804b7777135252b5b74ae048c16e68160ad56bb47473d9315a
+context_sha256: ffd37f0bd4339b440f6ef4e545d0fdb08b116829a95ed9f55a528a346790ada1
+generated_at: 2026-12-14T08:31:25.320387+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/permission-vocabulary.test.ts
 
 ## Purpose
-
-Cross-cutting integration test that locks the entire permission-vocabulary chain in place: the shared YAML is the single source of truth, the generated API constants must match it exactly, and the kernel's runtime rule/set/tier tables must be a faithful projection of those constants. It also confirms that undeclared permission pairs are rejected at both compile time (TypeScript) and run time.
+A cross-cutting test that guards the single-source-of-truth chain for the permission vocabulary. The vocabulary lives in `shared/authorization-keys.generated.yaml`. `scripts/contracts/generate-permission-vocabulary.ts` generates the `@api/permission-vocabulary` module from that file, and `src/kernel/permissions.ts` imports the generated result. The test checks both ends of this chain: the generated lists match the yaml, and the kernel's loaded rules, sets and tiers match the generated lists.
 
 ## Key elements
-
-- **`yaml` (top-level const)** — Reads and parses `shared/authorization-keys.generated.yaml` via `readFileSync` + `yaml/parse`; typed as an object with `actions`, `scopes`, `stepUp`, `rules`, and `sets`.
-- **`describe('permission vocabulary')`** — Contains four `it` blocks:
-  1. *lists exactly what the shared yaml declares* — Asserts each generated constant (`PERMISSION_ACTIONS`, `AUTHORIZATION_SCOPES`, `STEP_UP_TIERS`, `PERMISSION_SET_NAMES`, `PERMISSION_RULE_IDS`, `PERMISSION_SUBJECTS`) equals the corresponding YAML slice.
-  2. *carries every rule, set and tier the kernel loaded* — Verifies `PERMISSION_RULES` / `PERMISSION_SETS` IDs match the vocabulary constants and that no rule references an unknown step-up tier.
-  3. *maps each subject to the actions of the rules declared on it* — Confirms `PERMISSION_PAIRS` contains every rule's action under its subject and that its keys equal `PERMISSION_SUBJECTS`.
-  4. *refuses an undeclared pair at compile time, and still answers false at run time* — Uses `@ts-expect-error` on `holds()` and `requirePermission()` with fabricated action/subject to prove type-level rejection, then asserts the runtime results (`false` / thrown error).
+- `yaml` (module constant): the shared yaml, read from `shared/authorization-keys.generated.yaml` under `REPO_ROOT` and parsed. It is typed with `actions`, `scopes`, `stepUp`, `rules` and `sets`.
+- Test "lists exactly what the shared yaml declares": compares each generated export to the yaml, in order.
+  - `PERMISSION_ACTIONS` equals the yaml actions that at least one rule carries.
+  - `AUTHORIZATION_SCOPES` equals the keys of `scopes`.
+  - `STEP_UP_TIERS` equals the keys of `stepUp`.
+  - `PERMISSION_SET_NAMES` equals the set names.
+  - `PERMISSION_RULE_IDS` equals `action:subject` for each rule.
+  - `PERMISSION_SUBJECTS` equals the unique rule subjects.
+- Test "carries every rule, set and tier the kernel loaded":
+  - The ids of `PERMISSION_RULES` equal `PERMISSION_RULE_IDS`.
+  - The names of `PERMISSION_SETS` equal `PERMISSION_SET_NAMES`.
+  - Every rule's action appears in the yaml actions.
+  - No rule uses a `stepUp` value outside `STEP_UP_TIERS`.
+- Test "maps each subject to the actions of the rules declared on it": `PERMISSION_PAIRS[subject]` contains each rule's action, and its keys equal `PERMISSION_SUBJECTS`.
+- Test "refuses an undeclared pair at compile time, and still answers false at run time": uses `@ts-expect-error` to check that bad inputs fail type-checking, then checks run-time behavior.
+  - `holds(anonymousCaller(), 'checkout', 'Order')` returns `false`.
+  - `requirePermission('read', 'Ordr')` throws an error matching `/declare/i`.
 
 ## Relationships
-
-- **`src/kernel/ability.ts`** — Imports `holds`; the test calls it with a deliberately invalid action/subject pair to verify the runtime returns `false` rather than throwing.
-- **`src/kernel/middlewares/authorizations.ts`** — Imports `requirePermission`; the test calls it with an undeclared subject to confirm it throws a "declare" error.
-- **`src/kernel/permissions.ts`** — Imports `PERMISSION_RULES`, `PERMISSION_SETS`, and `anonymousCaller`; these are the kernel-side data structures whose IDs, actions, and step-up tiers are cross-checked against the vocabulary constants.
-- **`tests/support/paths.ts`** — Imports `REPO_ROOT` to construct the absolute path to the YAML file relative to the repository root.
+- `@api/permission-vocabulary` (generated): the module under test. It supplies the vocabulary lists and `PERMISSION_PAIRS`.
+- `src/kernel/permissions.ts`: provides `PERMISSION_RULES`, `PERMISSION_SETS` and `anonymousCaller`. These are compared against the generated lists and the yaml.
+- `src/kernel/ability.ts`: provides `holds`, used in the compile-time and run-time check for an undeclared pair.
+- `src/kernel/middlewares/authorizations.ts`: provides `requirePermission`, used in the check that an undeclared subject is rejected.
+- `tests/support/paths.ts`: provides `REPO_ROOT`, used to locate the yaml.
 
 ## Notes
-
-- The test reads the YAML file directly from disk (`node:fs` + `yaml` package) rather than importing it, so it validates the *generated* TS constants against the *source* YAML in the same run.
-- `PERMISSION_RULE_IDS` is expected to use the `"action:subject"` string format — the test constructs that shape from the YAML `rules` array.
-- The compile-time assertions rely on `@ts-expect-error` comments; if the type system ever starts accepting those pairs, the test will fail at type-check rather than at runtime.
-- `anonymousCaller` from `@kernel/permissions` is used solely to produce a valid `Ability` argument for `holds`; the subject/action arguments are the ones under test.
+- `PERMISSION_ACTIONS` is filtered, not the full yaml `actions` list. An action that no rule carries (for example, `checkout` in a deployment without the module that owns it) is left out of the vocabulary. The yaml's declared order is kept.
+- The `@ts-expect-error` lines are part of the assertion. If the types stop rejecting those pairs, the type-check fails.
+- The file is imported through the aliases `@api`, `@kernel` and `@tests`.

@@ -1,32 +1,34 @@
 ---
 source: src/infrastructure/adapters/image-signatures.ts
-source_sha256: 8878133f6c4589de4f759630949a1b0861826522bef0686c77e804ce0a881663
-context_sha256: 7133d5b3cfc36f9684000e2dc82371812108b3fab9a717a4615290fac9695853
-generated_at: 2026-11-22T02:36:47.936076+00:00
+source_sha256: b8e9e3462abca52c11675fad5eebe59a83de13a82d192d017640f4082e023688
+context_sha256: 5f6667d637005f8c0580a2176678482b148db6c6176c19558a6adfe395b6fc45
+generated_at: 2026-12-14T07:41:08.752139+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/adapters/image-signatures.ts
 
 ## Purpose
-Content-based image identification for uploads. A client's `Content-Type` is spoofable, so the real type is decided from the file's leading bytes (magic numbers). This guards against stored XSS, SVG-with-script uploads, and attacker-controlled input reaching decoders. It deliberately avoids a dependency like `file-type`, keeping the signature table small enough to audit.
+Identifies uploaded images by their leading bytes (magic numbers) rather than the client-supplied `Content-Type`, which is trivially spoofable. It guards against stored XSS, SVG script uploads, and attacker-controlled input reaching decoders. It deliberately avoids a dependency like `file-type`, keeping the signature table small enough to audit.
 
 ## Key elements
-- `SUPPORTED_IMAGE_FORMATS` (private): the signature table, taken from `imageRuleData.formats` in `./images.generated`. The source data is `shared/rules/images.yaml`. Raster formats only, with no SVG.
-- `ImageFormat` (private interface): `mime`, optional `aliases`, `offset`, `bytes`, `extension`, and optional `alsoRequires` markers (e.g. WebP needs `RIFF` at 0 and `WEBP` at 8).
-- `SIGNATURES_COVER_CONTRACT`: a compile-time check, using `SameMembers`, that `AcceptedUploadType` from `@api/upload-types` and the table's MIME types are the same set. Drift in either direction fails `tsc`.
-- `ACCEPTED_UPLOAD_MIMETYPES`: a `ReadonlySet` of the contract's `ACCEPTED_UPLOAD_TYPES` plus the table's aliases, such as `image/jpg`.
-- `identifyImage(header)`: returns the MIME type whose marker (and any `alsoRequires` markers) matches the buffer, or `undefined`. A short buffer matches nothing.
-- `identifyImageFile(filePath)`: opens the file and reads only the first `HEADER_LENGTH` bytes, then calls `identifyImage`. It returns `undefined` for an unreadable or unrecognised file and always closes the handle.
-- `extensionForImage(mime)`: the storage extension for an identified MIME type, or `undefined`.
-- `normaliseDeclaredImageMime(declared)`: maps a declared alias to its canonical MIME type, so declared and sniffed types can be compared. Unknown values pass through unchanged.
+- `SIGNATURES_COVER_CONTRACT` — compile-time assertion (`SameMembers<AcceptedUploadType, SignedType>`) that the signature table and the API contract's accepted types match in both directions. A mismatch fails `tsc`.
+- `ACCEPTED_UPLOAD_MIMETYPES` — `ReadonlySet<string>` of every declared type a client may send: the contract's `ACCEPTED_UPLOAD_TYPES` plus aliases from the table (e.g. non-IANA `image/jpg`).
+- `identifyImage(header)` — returns the MIME type whose signature matches a buffer's leading bytes, or `undefined`. Checks the primary marker plus any `alsoRequires` markers (WebP needs `RIFF` at 0 and `WEBP` at 8).
+- `identifyImageFile(filePath)` — opens the file, reads only the first `HEADER_LENGTH` bytes, and runs `identifyImage`. Any error (including an unreadable file) returns `undefined`. The handle is always closed.
+- `extensionForImage(mime)` — maps an identified MIME type to its storage extension. Derived from the type, never the client filename.
+- `normaliseDeclaredImageMime(declared)` — folds an alias into its canonical MIME type, so declared and sniffed types can be compared. Unknown values pass through unchanged.
+- Internal: `ImageFormat` interface, `SUPPORTED_IMAGE_FORMATS` (from `imageRuleData.formats`), `CANONICAL_MIME_BY_ALIAS`, `HEADER_LENGTH` (the largest marker offset plus length), `hasMarker`.
 
 ## Relationships
-- The neighbors `upload.ts` (HTTP upload middleware) and `image.worker.ts` are consumers in the dependency graph. The neighbor tests `image-signatures.test.ts` and `image.worker.test.ts` exercise this module. This file does not import any of them.
-- `scripts/contracts/asyncapi-bundles.ts` is related through the graph. The file itself shows no direct interaction with it.
+- Uses `SameMembers` from `@types` (`src/types/same-members.ts`, exported via `src/types/index.ts`) for the contract-coverage check.
+- `src/infrastructure/adapters/image.worker.ts` and `src/infrastructure/http/middlewares/upload.ts` are consumers in the dependency graph. The upload middleware sits at the HTTP upload boundary, which is where the sniffing, extension and declared-type helpers apply. The exact calls are not visible in this file.
+- `scripts/contracts/asyncapi-bundles.ts` is a graph neighbor, but this file shows no direct interaction with it.
+- Tested by `tests/unit/infrastructure/adapters/image-signatures.test.ts`. `tests/unit/infrastructure/adapters/image.worker.test.ts` is also related.
 
 ## Notes
-- The extension comes from the detected type, never the client's `originalname`. Otherwise valid PNG bytes saved as `.html` would be served as `text/html` once uploads are served statically.
-- `HEADER_LENGTH` is computed as the largest `offset + bytes.length` across all formats and their `alsoRequires` markers.
-- `identifyImageFile` swallows all errors, so "missing file" and "not an image" are indistinguishable by design. It carries an ESLint disable for `no-restricted-syntax` on its `try`.
-- `image/jpg` is tolerated as an alias but is not part of the API contract.
+- Raster formats only. SVG is excluded on purpose, because it is XML that browsers execute and no sniffing makes it safe.
+- The extension comes from the sniffed type, never `originalname`. Valid PNG bytes stored as `.html` would be served as `text/html` once the upload directory is served statically.
+- Reading only the header avoids loading attacker-sized files into memory.
+- A short read simply matches nothing.
+- The signature data comes from a generated module (`imageRuleData`, sourced from `shared/rules/images.yaml`), and the accepted-type list from `@api/upload-types`. To add a format, edit the data file and the contract list. The `SIGNATURES_COVER_CONTRACT` type check fails if the two diverge.

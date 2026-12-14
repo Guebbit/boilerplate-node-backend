@@ -1,38 +1,44 @@
 ---
 source: tests/support/global-setup.ts
-sha256: fab01c0fcb58e6b7b71864a86349629e418475cad46e81e6675d16c03a52fe44
-generated_at: 2026-11-08T09:55:06.218915+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 72cd7b28a7d86bf84e4f5622e71ee31d527c80b6a34bf38bf7071010e5204b8b
+context_sha256: ca8299e7b9b4643ceacebb8142ee87039c0d07563d1d7f4d207764edf150b1bc
+generated_at: 2026-12-14T08:48:06.014379+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/global-setup.ts
 
 ## Purpose
 
-Jest `globalSetup` hook that runs once in the main process before any worker starts. It launches a single shared ephemeral MongoDB server (all suites get their own database on it, not their own `mongod`), claims per-instance temp directories for both Mongo data and the file sandbox, and publishes the connection URI / roots to workers via `process.env`. It also sweeps temp directories left by dead Jest instances to prevent unbounded `/tmp` or repo-`tmp/` growth under Stryker's SIGKILL-per-mutant lifecycle.
+Jest `globalSetup` module. Once per jest instance, before any worker starts, it starts one in-memory Mongo server shared by the whole run and claims a per-instance file sandbox root. Everything lives under a pid-named directory in the gitignored `tmp/test/`, so killed instances (e.g. by Stryker) don't strand ~200 MB of Mongo data in the system temp.
 
 ## Key elements
 
-- **`TestGlobals`** (interface) – The only typed contract between `globalSetup` and `globalTeardown`; carries the `EphemeralMongo` handle on `globalThis` because `process.env` can't hold objects.
-- **`TEST_TMP_ROOT`** – Base directory for all per-instance temp data. Defaults to `<repo>/tmp/test`; overridable via `NODE_TEST_TMP_BASE`. Scoped away from `tmp/reports/` so Stryker's incremental cache is untouched.
-- **`instanceDataRoot()`** – Per-pid directory for this instance's Mongo `dbpath`.
-- **`instanceFilesRoot()`** – Per-pid directory for this instance's file-sandbox writes.
-- **`isAlive(pid)`** – `process.kill(pid, 0)` liveness probe; treats `EPERM` as alive (process exists, different owner).
-- **`sweepDeadInstances(root)`** – Deletes sibling directories whose pids are no longer alive. Skips the current pid.
-- **`claimInstanceRoot(root)`** – Sweeps dead siblings, then `rm` + `mkdir` to guarantee a fresh, empty root.
-- **`globalSetup`** (default export) – Sets `NODE_PSEUDONYM_KEY` (no `setup-environment` yet), claims both roots, pre-creates `dbPath`, calls `startEphemeralMongo`, and publishes `NODE_TEST_MONGO_URI` + `NODE_TEST_MONGO_ROOT` to `process.env` for workers.
+- `default export globalSetup` — the setup function. It:
+  - defaults `NODE_PSEUDONYM_KEY` if unset;
+  - claims the files root and publishes it as `process.env[FILE_SANDBOX_ROOT_VARIABLE]`;
+  - claims the data root and publishes it as `NODE_TEST_MONGO_ROOT`;
+  - creates `<root>/server` as the `dbPath`;
+  - calls `startEphemeralMongo` with `startInProcessMongod`;
+  - sets `NODE_TEST_MONGO_URI` and stores the server handle on `globalThis.__testMongoServer`.
+- `TestGlobals` — interface typing `globalThis.__testMongoServer?: EphemeralMongo`, the handle passed to global teardown.
+- `TEST_TMP_ROOT` — `NODE_TEST_TMP_BASE` (trimmed) if set, otherwise `<repo>/tmp/test`.
+- `instanceDataRoot()` — `TEST_TMP_ROOT/mongo/<pid>`.
+- `instanceFilesRoot()` — `TEST_TMP_ROOT/files/<pid>`.
+- `sweepDeadInstances(mongoRoot)` (private) — deletes numeric-named sibling directories whose pid is not the current one and is no longer alive. Errors are swallowed.
+- `claimInstanceRoot(root)` (private) — sweeps dead siblings, removes any existing `root`, recreates it empty, and returns it.
 
 ## Relationships
 
-- **`scenarios/support/ephemeral-mongo.ts`** – Imports `startEphemeralMongo` and the `EphemeralMongo` type; the actual server startup is delegated here.
-- **`scenarios/support/ephemeral-mongod.ts`** – Imports `startInProcessMongod`, passed as the `startInProcess` strategy to `startEphemeralMongo`.
-- **`tests/support/file-sandbox.ts`** – Imports `FILE_SANDBOX_ROOT_VARIABLE` (the `process.env` key) so this file can publish the sandbox root that `file-sandbox.ts` later reads in workers.
-- **`tests/support/global-teardown.ts`** – Reads `globalThis.__testMongoServer` (set here) to stop the Mongo server and clean up after the run.
+- `scenarios/support/ephemeral-mongo.ts` — provides `startEphemeralMongo` and the `EphemeralMongo` type. When `NODE_TEST_MONGO_URI` is already set, it skips starting a server.
+- `scenarios/support/ephemeral-mongod.ts` — provides `startInProcessMongod`, passed as `startInProcess`.
+- `tests/support/file-sandbox.ts` — provides `FILE_SANDBOX_ROOT_VARIABLE`, the env var under which the files root is published. The comments say the sandbox redirects each test file's writes beneath it.
+- `tests/support/process-alive.ts` — provides `isProcessAlive`, used by the sweep to decide whether a pid directory is stale.
+- `tests/support/global-teardown.ts` — reads `globalThis.__testMongoServer` and stops it. It is referenced in the comments as the place that deletes this instance's own directory.
 
 ## Notes
 
-- **Relative imports, not aliases.** `globalSetup` executes outside Jest's `moduleNameMapper` resolution, so `@infrastructure` / `@tests` aliases would fail at runtime even though they type-check. All imports in this file are deliberately relative.
-- **Two channels to the outside world.** Strings (URI, roots) go through `process.env` (main → worker). The server object goes through `globalThis` (main → teardown, same process). Neither channel is interchangeable.
-- **External Mongo short-circuit.** If `NODE_TEST_MONGO_URI` is already set in the environment, `startEphemeralMongo` skips starting a local server entirely; `dbPath` creation is still performed but harmless.
-- **`dbPath` must pre-exist.** `mongodb-memory-server` reads the directory before starting the process, so `claimInstanceRoot` + an explicit `mkdir(dbPath)` run before `startEphemeralMongo`.
-- **Sweep safety under Stryker.** Stryker SIGKILLs a worker per timed-out mutant; `globalTeardown` never fires. The per-pid directory naming plus `sweepDeadInstances` on the *next* instance's start is the only cleanup path in that scenario.
+- Imports are relative on purpose. `globalSetup` runs outside jest's `moduleNameMapper`, so the `@infrastructure`/`@tests` aliases would fail at runtime.
+- `globalThis` carries the server handle because `process.env` can only hold strings. The URI and roots go through `process.env` so workers can read them.
+- A SIGKILLed instance leaves its directory in `tmp/test/`. The next instance's sweep removes it, and `scripts/mutation/stryker-run.ts` clears the directory first. `rm -rf tmp/test` is the manual recovery.
+- The sweep is scoped to `tmp/test/`, not `tmp/`, so Stryker's incremental cache in `tmp/reports/` is never touched.

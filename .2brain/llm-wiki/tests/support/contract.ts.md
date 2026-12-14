@@ -1,34 +1,30 @@
 ---
 source: tests/support/contract.ts
-sha256: 3837c83cce0ec461b1a08b84c69d1524a493425e042266550c75ec90e255d51b
-generated_at: 2026-11-08T09:53:23.430155+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:46:40.627102+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/contract.ts
 
 ## Purpose
-
-Automatic contract-assertion wiring for contract test suites. By monkey-patching `supertest.Test.prototype.then`, it captures every HTTP response a test file receives (including setup calls like logins or seed writes) and validates each one against the `openapi.yaml` schemas in a shared `afterEach`. A single `import '@tests/contract';` is all a contract test file needs—no per-call-site assertions required.
+Automatic contract-checking setup for the HTTP contract test suites. It captures every response a test receives through supertest and, after each test, judges all of them against `openapi.yaml` via `assertResponseMatchesContract`. This means responses used only for setup (a login, a seed write) are checked too, with no explicit assertion at the call site.
 
 ## Key elements
-
-- **`patchSupertestThen()`** (module-level, runs once at import): Reassigns `supertest.Test.prototype.then` so that every resolved `Response` is pushed onto `responsesThisTest` before the caller's `.then` chain sees it. Uses `asStub` to bypass the class-member type on the prototype.
-- **`responsesThisTest: Response[]`** (module-local): Accumulates captured responses for the current test; reset in `beforeEach`, judged in `afterEach`.
-- **`beforeEach` / `afterEach` hooks**: Clear the capture list before each test; call `assertResponseMatchesContract` on every captured response after each test. A failure attributes to the `it()` block that produced the response.
-- **`excludeFromSpecCheck(response)`** (exported): Removes a single already-captured response from the automatic check. Intended for genuine, deliberate spec deviations only—every call site must carry its own explanatory comment.
-- **`SupertestThen`** (local type): Restates the `.then` signature inherited from superagent's `RequestBase.prototype.then`, needed because `@types/supertest` exposes it as a class member rather than a reassignable value.
+- **Side-effect import** – used as `import '@tests/contract';`. It exports nothing. Loading it installs the patch and registers the Jest hooks.
+- `responsesThisTest` – module-level `Response[]` buffer of responses captured during the current test.
+- `SupertestThen` – a type restating the signature of superagent's inherited `.then`, so it can be reassigned.
+- `patchSupertestThen()` – replaces `supertest.Test.prototype.then`, which every `await api()...` call resolves through whatever the HTTP verb. The replacement pushes each response into `responsesThisTest`, then calls the caller's `onFulfilled`. It is invoked once at load.
+- `beforeEach` – resets `responsesThisTest` to empty.
+- `afterEach` – runs `assertResponseMatchesContract` on every captured response. A mismatch fails the `it()` that produced it.
 
 ## Relationships
-
-- **Depends on `./response-contract`** — calls `assertResponseMatchesContract` in the `afterEach` loop; that file holds the actual Zod schema validation.
-- **Depends on `./stub`** — uses `asStub` to narrow the prototype's `then` property to a reassignable value.
-- **Imported by every `*.contract.test.ts` under `src/modules/*/tests/contract/`** (account, addresses, analytics, antibot, api-keys, audit-logs, and others listed as neighbors). They import this file solely for the side-effect hooks; they do not call any of its exports directly.
-- **Not used by `tests/fuzz/endpoints.fuzz.test.ts`** — the fuzz suite calls `assertResponseMatchesContract` directly so that `fast-check` can shrink to the minimal failing input; the `afterEach` indirection would defeat that.
+- **`tests/support/response-contract.ts`** – the actual judge, with orval-generated strict per-status Zod schemas. This file only supplies the automatic wiring and calls `assertResponseMatchesContract` from it.
+- **`tests/support/stub.ts`** – `asStub` is the one cast used to make `Test.prototype.then` readable and writable.
+- **Contract test files** (`src/modules/notes/tests/contract/api.contract.test.ts`, `src/modules/site/tests/contract/operator.contract.test.ts`, `tests/contract/authorization-contract.test.ts`, `tests/contract/config.contract.test.ts`, `tests/contract/etag-on-every-answer-core.test.ts`, `tests/contract/idempotency.test.ts`, `tests/contract/request-contract.test.ts`, `tests/contract/system.test.ts`, `tests/contract/unknown-query-params.test.ts`, `tests/contract/write-methods.test.ts`) – these are the suites that use it, so their responses are judged automatically.
 
 ## Notes
-
-- The patch is scoped per Jest module registry: each test file gets its own instance of this module, so the prototype patch is installed exactly once per file that imports it and has no cross-file leak.
-- `excludeFromSpecCheck` is intentionally rare and requires a paper trail at the call site. `assertResponseMatchesContract` already skips undeclared paths and matches redirects/binary bodies against `zod.unknown()`, so most "edge cases" do not need exclusion.
-- The eslint-disable for `unicorn/no-thenable` is deliberate: the file patches an *existing* thenable rather than creating a new one.
-- Adding a new contract test file requires only `import '@tests/contract';`—no per-response assertions needed.
+- It patches a shared prototype, but this is scoped per test file: Jest gives each test file its own module registry, so the patch runs only in files that import it.
+- Failures surface from `afterEach`, not at the request line.
+- Only responses that resolve through `.then` are captured. Rejected requests go to `onRejected` unchanged and are not recorded.
+- The `unicorn/no-thenable` ESLint rule is disabled on the patch line on purpose, because it patches an existing thenable rather than creating one.
+- The fuzz suite (`tests/fuzz/endpoints.fuzz.test.ts`) deliberately does not import this file. It calls `assertResponseMatchesContract` directly so the failure is thrown inside `fast-check`'s property function and shrinks to the smallest failing input.

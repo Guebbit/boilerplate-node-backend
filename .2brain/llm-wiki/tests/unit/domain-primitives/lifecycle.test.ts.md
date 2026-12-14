@@ -1,31 +1,34 @@
 ---
 source: tests/unit/domain-primitives/lifecycle.test.ts
-sha256: 2a14a54156f58a1e06e0845461b055df21f045426d0b1f83d82b07f314501cd1
-generated_at: 2026-11-08T10:03:56.250563+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5c1b40fe731d7dd0b0896e005024d4ebd8a910f8e71a4d4b57d1f87c255966e2
+context_sha256: 96027702d890da8f002eb600481ceadb5196766caec147431f0f61588b3872c0
+generated_at: 2026-12-14T08:55:22.259359+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/domain-primitives/lifecycle.test.ts
 
 ## Purpose
-
-Unit tests for the `defineLifecycle` primitive. It verifies that a lifecycle built from a status set and an event table correctly exposes transitions, narrows by actor, and rejects malformed tables—all tested against a small, self-contained status set (`draft → live → gone`) so the primitive is exercised independently of any application module.
+Unit tests for the `defineLifecycle` primitive from `@domain-primitives/lifecycle`. They use a small made-up status set (`draft`, `live`, `gone`) so the primitive is tested independently of any real module.
 
 ## Key elements
-
-- **`STATUSES` / `Status`** – A three-value const tuple (`'draft' | 'live' | 'gone'`) that acts as the closed status universe for every test case.
-- **`table`** – The event table passed to `defineLifecycle`: three events (`publish`, `retire`, `revive`) with explicit `from`, `to`, and optional `actors` fields.
-- **`lifecycle`** – The concrete `defineLifecycle<Status, …, 'staff' | 'system'>` instance under test; all positive assertions call its methods (`initial`, `fromOf`, `toOf`, `allows`, `eventsFrom`, `reachableFrom`, `canTransition`).
-- **`build`** – A thunk factory that constructs a `defineLifecycle<string, string>` from loose string data; used exclusively in the validation test to trigger expected throws.
-- **`describe('defineLifecycle')`** block – Five `it` cases covering: table fidelity, ordered event/reachability listing, actor narrowing, no self-transitions, and table validation errors.
+- `STATUSES` / `Status`: the fake status set (`draft`, `live`, `gone`) and its derived union type.
+- `table`: the lifecycle table under test, with `initial: 'draft'` and three events:
+  - `publish`: draft → live, staff only.
+  - `retire`: draft or live → gone, staff or system.
+  - `revive`: gone → draft, no actors listed.
+- `lifecycle`: the result of `defineLifecycle<Status, event names, 'staff' | 'system'>(STATUSES, table)`.
+- `build(events, initial?)`: returns a thunk that calls `defineLifecycle` with loose string types. The invalid-table tests use it with `toThrow`.
+- Test cases in `describe('defineLifecycle')`:
+  - **Table answers**: checks `initial`, `fromOf`, `toOf` and `allows`.
+  - **Table order**: `eventsFrom` and `reachableFrom` return results in table order.
+  - **Actor narrowing**: `allows` and `eventsFrom` filter by actor when an event names its actors. An event with no actors (`revive`) is open to anyone.
+  - **No self-moves**: `canTransition(s, s)` is false for every status, and direction matters (`draft`→`live` is true, `live`→`draft` is false).
+  - **Invalid tables**: construction throws on an unknown `to` or `from` status, an unknown `initial`, an empty `from`, and an event whose `to` is inside its own `from`.
 
 ## Relationships
-
-- **`src/domain-primitives/lifecycle.ts`** – Provides the single production symbol `defineLifecycle` that this file imports and exercises. The test file has no other imports; all assertions target the shape and behavior of that one function.
+Imports `defineLifecycle` from `src/domain-primitives/lifecycle.ts` (via the `@domain-primitives/lifecycle` alias). That is the only module under test. It also uses the returned API: `initial`, `fromOf`, `toOf`, `allows`, `eventsFrom`, `reachableFrom` and `canTransition`.
 
 ## Notes
-
-- The `actors` field is **optional** on an event entry. When absent (e.g. `revive`), any actor is permitted; when present, only listed actors pass `allows`.
-- `canTransition` is the only method that returns `false` for a from→to pair where from === to; the other methods (`allows`, `eventsFrom`, etc.) do not special-case self-loops because the table itself would not list them.
-- The validation test uses `build` (which widens generics to `string`) so that TypeScript cannot catch the bad values at compile time; the errors surface at runtime via `toThrow`.
-- Table order matters: `eventsFrom` and `reachableFrom` are asserted to return results in insertion order of the `events` record, not alphabetically.
+- The error messages are asserted as substrings: `unknown "<status>"`, `unknown initial "<status>"`, `has no from` and `lands inside its own from`. Changing the wording in the source will break these tests.
+- `describe`, `it` and `expect` are used without imports, so they come from global test config.

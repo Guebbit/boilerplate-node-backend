@@ -1,28 +1,34 @@
 ---
 source: tests/unit/infrastructure/runtime/readiness.test.ts
-sha256: db2789f0e79618f0a88442533dbde8ed8d5d2457837a39aee946d7fcfb456f48
-generated_at: 2026-11-08T10:23:55.278326+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b09adefac212c937c0c6bcb9ab780ab72552aebf9b01f1866813ebc1b7111ce2
+context_sha256: 0651a4de066ef9e1c739eaf0004a733894d8d5b5d164669fb779788be8d6deab
+generated_at: 2026-12-14T09:13:50.236365+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/runtime/readiness.test.ts
 
 ## Purpose
-
-Unit tests for the `isServerReady` state machine in `readiness.ts`, which backs the `GET /readyz` endpoint. The file verifies the four-phase lifecycle (booting → listening → draining) and that readiness never regresses once draining is entered.
+Unit tests for `readiness.ts`, the module whose state `GET /readyz` reads. They verify the lifecycle of server readiness (booting → listening → draining) and that readiness also depends on the Mongoose connection state.
 
 ## Key elements
-
-- **`withReadyState(state)`** — local helper that overrides `connection.readyState` via `Object.defineProperty` so tests can simulate DB connection states (0 = disconnected, 1 = connected) without opening a real database. Same pattern used in `dependency-health.test.ts`.
-- **`describe('isServerReady')`** — four ordered tests covering: booting (not ready even with DB up), listening + DB connected (ready), listening + DB disconnected (not ready), and draining (permanently not ready).
+- `load()`: helper that calls `jest.resetModules()` and re-imports `@infrastructure/runtime/readiness` and `@infrastructure/runtime/database` from the same module registry. This gives each test a fresh `readiness` module starting in the `booting` phase. It returns the readiness exports plus `withReadyState`.
+- `withReadyState(state)`: uses `Object.defineProperty` to override `connection.readyState` (configurable), so tests can simulate a DB state (`1` connected, `0` disconnected) without opening a database.
+- `describe('isServerReady')` covers these cases:
+  - false before `markServerListening()`, even with the DB up;
+  - true when listening and the DB is connected;
+  - false when listening but the DB is not connected;
+  - false once draining, even with the DB up;
+  - stays false if `markServerListening()` is called after `markServerDraining()`.
+- `describe('isServerDraining')` covers these cases:
+  - false until `markServerDraining()`, then true;
+  - stays true if `markServerListening()` is called after draining.
 
 ## Relationships
-
-- **`src/infrastructure/runtime/readiness.ts`** — the module under test. Provides `isServerReady()`, `markServerListening()`, and `markServerDraining()`. The `phase` variable is module-level state with **no reset export**, which dictates test ordering.
-- **`src/infrastructure/runtime/database.ts`** — source of the `connection` object. Tests mutate only its `readyState` property; no actual database is opened.
+- `src/infrastructure/runtime/readiness.ts`: the module under test. It exposes `isServerReady`, `isServerDraining`, `markServerListening` and `markServerDraining`.
+- `src/infrastructure/runtime/database.ts`: provides the Mongoose `connection` whose `readyState` the tests override, because readiness reads it.
 
 ## Notes
-
-- **Ordering is load-bearing.** The "booting" test must run first in the file because `phase` is module-level state with no reset function. Any test that calls `markServerListening` or `markServerDraining` before it would destroy the initial state. Do not reorder the `it` blocks.
-- The header comment explicitly documents *why* no reset was added: in production the phase never moves backwards, so a reset would serve no real use case.
-- `withReadyState` uses `{ value, configurable: true }` without `writable`, meaning each call redefines the property rather than assigning it. Subsequent calls in the same test overwrite the descriptor.
+- `phase` in `readiness.ts` is module-level state with no reset export, since production never moves it backwards. Tests get isolation by reloading the module through `load()`, not through a reset function.
+- Draining is terminal. A late `markServerListening()` (boot finishing after a shutdown signal) does not revert it.
+- `readyState` must be set on the `connection` instance from the same `load()` call, so both modules come from one registry.

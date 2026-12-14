@@ -1,32 +1,35 @@
 ---
 source: tests/unit/kernel/events.test.ts
-sha256: 391c38c98c69155eecf6b2d58668392e8d460626ca9a525b6c1da5bce9e9d8b0
-generated_at: 2026-11-08T10:26:55.351198+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 387194068cfa045c8f1c6be4184b2e5995dd6923d61b10f6b7693bcb2e55550c
+context_sha256: e2fd9566c06e8f2b76b9bb781bb0b40438c7535602727372165536982b8114a2
+generated_at: 2026-12-14T09:16:15.806547+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/events.test.ts
 
 ## Purpose
-
-Unit tests for the domain event bus in `@kernel/events`. They pin down the two guarantees the bus must hold for the product-deletion → cart-emptying path and the orders refund-marker path: emissions are awaited before the caller resumes, and a single failing handler cannot propagate as a rejection. Without these tests, a fire-and-forget or single-failure-aborts-all implementation would pass superficial delivery checks while breaking the production flows.
+Unit tests for the kernel domain event bus (`emitDomainEvent`, `onDomainEvent`, `resetDomainEvents`). They pin the two properties that make the bus a safe substitute for direct imports. Handlers are awaited before the emitter continues, and a failing handler does not break the emitting operation.
 
 ## Key elements
-
-- **`emitDomainEvent` tests** (primary `describe` block) — verify payload delivery, async ordering (handler finishes before emitter continues), sync-throw isolation (returns `false`, next handler still runs), async-rejection isolation (returns `false`, rejects logged), success signal (`true` when all resolve), and no-subscriber no-op (`true`).
-- **`resetDomainEvents` test** — confirms that calling the reset drops all subscriptions so handlers do not leak across test cases.
-- **Module augmentation** (`declare module '@kernel/events'`) — adds a `'test.thing-happened'` event to `DomainEventMap` purely for this test file; it does not modify the production type.
-- **`afterEach` hook** — calls `resetDomainEvents()` and `jest.clearAllMocks()` to isolate each test.
-- **Logger mock** — `@infrastructure/adapters/logger` is mocked to a `{ error: jest.fn() }` object; assertions inspect the exact shape of the call (event name in the message, `{ error: … }` key).
+- **`EVENT` / `PAYLOAD`**: a real contracted event, `'outbox.event_dead'`, with the payload its contract asks for. It is used because the bus is typed by the contract, and it belongs to the kernel's outbox, so it exists in a build with no module.
+- **`afterEach`**: calls `resetDomainEvents()` and `jest.clearAllMocks()` so no state carries between tests.
+- **`emitDomainEvent` tests**:
+  - A subscriber receives the payload. The handler is called with `(PAYLOAD, {})`.
+  - The emit resolves only after an async handler finishes. The test uses a `setImmediate` hop and checks that the order is `['handler', 'emitter']`.
+  - Every subscriber runs even if an earlier one throws synchronously. The emit resolves to `false`, and `logger.error` is called with a message containing the event name and `{ error: <Error> }`.
+  - An async handler that rejects does not make the emit reject. The emit resolves to `false`, and the rejection is logged under `error`.
+  - The emit resolves to `true` when all handlers resolve, and `logger.error` is not called.
+  - With no subscribers, the emit resolves to `true`.
+- **`resetDomainEvents` test**: after a reset, a previously registered handler is not called.
 
 ## Relationships
-
-- **`src/kernel/events.ts`** — the module under test. The file imports `emitDomainEvent`, `onDomainEvent`, and `resetDomainEvents` from it and augments its `DomainEventMap` interface with a test-only event.
-- **`src/infrastructure/adapters/logger.ts`** — mocked via `jest.mock`. Tests assert that handler failures are logged through `logger.error` with the event name in the message and the exception under an `error` key (the key the production logger uses to serialise/drop stack traces).
+- `src/kernel/events.ts`: the module under test. All three functions are imported from `@kernel/events`.
+- `src/infrastructure/adapters/logger.ts`: its `logger` export is replaced with a mock exposing only `error`. Tests assert how handler failures are logged.
 
 ## Notes
-
-- The `setImmediate`-based ordering test (not a `setTimeout`) is deliberate: it produces a task hop without a measurable delay, making the assertion deterministic against event-loop scheduling. The comment warns that a `setTimeout` version could race or be flaky.
-- The return value of `emitDomainEvent` is a **boolean**, not a thrown rejection. `true` means every handler settled; `false` means at least one failed. Production code (e.g. `orders`) branches on this to decide whether a refund marker stays standing.
-- The `error` key in the logger call is intentional: the production logger treats that key specially (serialises it, drops the stack in non-debug modes). Tests assert the shape, not the string, so a refactor of the message format won't break them.
-- The `declare module` augmentation is scoped to this file's type-check; it does not appear in `tsconfig` or the production build. Adding a new test event here is the intended pattern rather than editing the production map.
+- The boolean the emit resolves to is a "all handlers settled cleanly" signal. The comments say callers decide what `false` means. For example, `orders` uses it to keep a refund marker standing.
+- The error is logged under an `error` key so the logger serialises it. The comment says production drops the stack.
+- The ordering test exists because a fire-and-forget bus would pass every other test in the file. The comments tie it to the product delete path, which empties the cart before the row disappears.
+- The mocked logger only provides `error`. Any other logger method called by the bus would be undefined under this mock.
+- The file's header comment points to `docs/understand/events-and-logging.md#the-domain-event-bus-and-what-it-is-not`.

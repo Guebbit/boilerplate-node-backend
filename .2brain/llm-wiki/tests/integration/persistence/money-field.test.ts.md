@@ -1,35 +1,36 @@
 ---
 source: tests/integration/persistence/money-field.test.ts
-sha256: 60dde0022ba9d6bff739e996cb0dc3815f432ca1491e170d1a5e711bdcc8ac77
-generated_at: 2026-11-08T09:44:52.279701+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8ea2b4fb5fdbce02569170315a3f6d12e0e9624125c3d484069282d251b0693e
+context_sha256: d02e63f476e4b3f6aee2a22c9437e67f53f2511949c7cbfa11a595ea12b3d34b
+generated_at: 2026-12-14T08:40:35.676937+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/persistence/money-field.test.ts
 
 ## Purpose
-
-Integration test that verifies the money-field persistence plugin against a real MongoDB instance. It confirms that amounts are stored as `Decimal128`, read back as decimal text on every read path (hydrated, lean, `toJSON`, `applySerialization`), padded to the row's currency scale, summed exactly in the database, and validated for negativity and finiteness. A scratch `MoneyProbe` model carries the plugin so the assertions target the plugin's contract, not any single production module.
+Integration tests that exercise the money-at-rest persistence layer (`money-field`) against a real database. They cover what a mock cannot: that values are stored as `Decimal128`, that every read path returns decimal text, that serialization pads to the currency's scale, that database `$sum` is exact, and that validation refuses bad amounts. A throwaway scratch model carries the plugin, so the behavior under test belongs to the plugin and not to any domain module.
 
 ## Key elements
-
-- **`Probe` interface** — test document shape: a top-level `amount` (required, non-negative), a `refunded` (non-negative, default `'0'`), and a nested `lines[].price` (required, may be negative). Exercises both top-level and subdocument paths.
-- **`probeSchema` / `probeModel`** — a throwaway Mongoose model with `moneyPath` on every amount field and `moneyPlugin` applied once. Isolated from production models.
-- **`stored(id)`** — bypasses Mongoose entirely (`probeModel.collection.findOne`) to assert the raw BSON value is a `Decimal128` instance.
-- **`describe('a money field')`** — four tests: raw BSON type + hydrated read; lean / `findOneAndUpdate` / `toJSON` / `applySerialization` all return strings; `$sum` aggregates to exact cents and `toMinorUnits` yields an integer; rejection of negative (when `nonNegative: true`) and non-finite values, with nested `price` allowed to be negative.
-- **`describe('the canonical wire spelling')`** — parameterised over EUR (2 dp), JPY (0 dp), KWD (3 dp). Verifies that after an `$inc` (which drops trailing zeros from the stored `Decimal128`), both `toJSON` and `applySerialization` re-pad to the currency's scale. Also confirms a `$sum` result is padded identically.
+- `Probe` / `probeSchema` / `probeModel` (`MoneyProbe`): scratch model with a `currency` (default `EUR`), a required non-negative `amount`, a non-negative `refunded` (default `'0'`), and nested `lines[].price` (required, negatives allowed).
+- `serialize`: the result of `applySerialization(probeSchema)`, called directly on lean results and aggregate output.
+- `stored(id)`: reads the raw document through the collection, bypassing Mongoose.
+- `describe('a money field')`:
+  - Storage and read-back: the stored value is `Decimal128`, and a hydrated read returns text.
+  - Lean read, lean `findOneAndUpdate` and `toJSON` all return text.
+  - `$sum` of `0.10` + `0.20` gives exactly `0.30`, and `toMinorUnits` turns it into `30`.
+  - Validation: a negative `amount` is rejected with a `non-negative` message that names the path. `NaN` and `Infinity` are rejected. A negative nested `price` is accepted.
+- `describe('the canonical wire spelling')`:
+  - A table test for EUR, JPY and KWD. It checks that `toJSON` and serialized lean reads pad the stored value and a `$inc` result to the currency's decimal places.
+  - A summed total (`0.3`) is serialized as `0.30` for EUR.
 
 ## Relationships
-
-- **`src/domain-primitives/money.ts`** — imports `toMinorUnits` to assert that a database-`$sum` Decimal128 (`0.30`) converts to the integer minor-unit value (30) without floating-point drift.
-- **`src/infrastructure/persistence/money-field.ts`** — the system under test. `moneyPath` builds the schema definition (type, validators); `moneyPlugin` attaches the `toJSON` serialisation that pads to currency scale.
-- **`src/infrastructure/persistence/serialize.ts`** — `applySerialization` is the lean-read serialisation path exercised alongside `toJSON`; the tests assert both produce the same padded decimal string.
-- **`tests/support/setup-test-db.ts`** — `setupTestDb()` connects a real MongoDB instance (typically in-memory or a local container) so the tests run against genuine BSON storage rather than mocks.
+- `@infrastructure/persistence/money-field`: supplies `moneyPath` (field definition with `required`, `nonNegative` and `default` options) and `moneyPlugin`, the code under test.
+- `@infrastructure/persistence/serialize`: supplies `applySerialization`, which pads amounts to the currency's scale in `toJSON` and in the returned serializer function.
+- `@domain-primitives/money`: supplies `toMinorUnits`, used to convert the aggregated `Decimal128` to integer minor units.
+- `@tests/setup-test-db`: `setupTestDb()` is called at module level to provide the real database connection.
 
 ## Notes
-
-- The model is intentionally a scratch object (`MoneyProbe`), not a production model. If the plugin contract changes, only this file and the production models' schemas need updating; no other test couples to this name.
-- `stored()` exists specifically to assert `_bsontype === 'Decimal128'`. Every other read path goes through Mongoose and would mask a regression to `Double` storage.
-- The negative-amount test checks the *expanded* path name (`amount must be…`) in the error message, not the raw `{PATH}` placeholder, because Mongoose substitutes the path string before throwing.
-- Nested `lines[].price` is declared without `nonNegative`, reflecting a real use-case (discount lines). Only the finite check (`NaN` / `Infinity`) rejects it.
-- The `$inc` write in the wire-spelling test uses a plain `Number`, simulating the "caller forgets the scale" scenario; the plugin is expected to re-pad on read, not on write.
+- `$inc` drops trailing zeros from the stored `Decimal128`, so the padding tests deliberately update through `$inc`.
+- The tests insert into the shared `MoneyProbe` collection. The aggregate tests assume it holds only the rows they create, so they depend on `setupTestDb` isolating or cleaning between tests.
+- `nonNegative` is a per-path option: a nested `price` can be negative (a discount line), but the finite-number check applies to every money path.

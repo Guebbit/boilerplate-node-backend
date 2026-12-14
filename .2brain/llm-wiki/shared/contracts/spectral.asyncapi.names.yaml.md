@@ -1,36 +1,37 @@
 ---
 source: shared/contracts/spectral.asyncapi.names.yaml
-source_sha256: fb3e34113f61d2f1912050066d728ca2f07a9bb5501716359a92da6774bf74f2
-context_sha256: 763149f42a9c5464b6ccc69b434e3ace4e46ac865bd118eeef8995f63f00aa43
-generated_at: 2026-11-22T02:24:23.852162+00:00
+generated_at: 2026-12-14T07:31:30.550864+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/contracts/spectral.asyncapi.names.yaml
 
 ## Purpose
-A Spectral ruleset, run via `npm run lint:asyncapi:names`, that checks the machine-read names in the bundled AsyncAPI contract are spelled in US English. It is the AsyncAPI counterpart of the `names-in-us-english-*` rules in `spectral.yaml` (AIP-190, Zalando #103). Only names are checked. Prose is not.
+A Spectral ruleset that checks that machine-read names in the bundled AsyncAPI contract are spelled in US English. It is run by `npm run lint:asyncapi:names`. It mirrors the `names-in-us-english-*` rules in `spectral.yaml` (AIP-190, Zalando #103). It deliberately has no `extends`, because the parser's own rules already run in `lint:asyncapi`. Only spelling is checked, and prose is not.
 
 ## Key elements
-- **`&british` anchor**: a `pattern` function option with a single `notMatch` regex, defined on the first rule and reused by the others through `*british`. It flags these British spellings, case-insensitively:
+All rules have `severity: error` and use the `pattern` function with `notMatch`. Except for enum values, they check each key (`field: '@key'`).
+
+- `names-in-us-english-channels`: keys of `$.channels`.
+- `names-in-us-english-messages`: keys under `$.channels[*].messages` and `$.components.messages`.
+- `names-in-us-english-operations`: keys of `$.operations`.
+- `names-in-us-english-schemas`: keys of `$.components.schemas`.
+- `names-in-us-english-properties`: keys of any `$..properties`.
+- `names-in-us-english-enum-values`: each value in `$..enum[*]`, with no `field`, so the value itself is matched.
+- `&british` YAML anchor: defined on the channels rule and reused with `*british` by the other five. It holds the case-insensitive regex of British spellings that are rejected:
   - `cancell` followed by `ed`, `ing` or `able`
   - `catalogue`
-  - `fulfil` when not followed by another `l`
-  - `colour`, `behaviour`, `licence`
-  - `-ise`, `-ised`, `-ises`, `-ising` and `-isation` forms of organ, recogn, normal, serial, initial, author, synchron, categor, custom, minim, maxim, optim, sanit, summar, final, util, visual, local and standard
-- **Six rules**, all `severity: error`, each applying the shared pattern to a different part of the contract:
-  - `names-in-us-english-channels`: keys of `$.channels`.
-  - `names-in-us-english-messages`: keys under `$.channels[*].messages` and `$.components.messages`.
-  - `names-in-us-english-operations`: keys of `$.operations`.
-  - `names-in-us-english-schemas`: keys of `$.components.schemas`.
-  - `names-in-us-english-properties`: keys of every `$..properties`.
-  - `names-in-us-english-enum-values`: the values of every `$..enum[*]`. This rule has no `field`, so it checks the values themselves rather than keys.
+  - `fulfil` not followed by another `l`
+  - `colour`
+  - `behaviour`
+  - `licence`
+  - `-ise`, `-ised`, `-es`-style (`ises`), `-ising` and `-isation` forms for a list of stems (organ, recogn, normal, serial, initial, author, and others)
 
 ## Relationships
-- It is the AsyncAPI twin of the `names-in-us-english-*` rules in `shared/contracts/spectral.yaml`.
-- It stays separate from `spectral.yaml` and has no `extends`. The parser's own rules already run in `lint:asyncapi`, so this file only checks spelling.
+- `shared/contracts/asyncapi.root.yaml` is the contract that this ruleset targets. The `$.channels`, `$.operations` and `$.components` paths in the rules match an AsyncAPI document, and the header says the target is the bundled contract.
+- `shared/contracts/spectral.asyncapi.modules.yaml` is a sibling Spectral ruleset. This file's `lint:asyncapi:names` run is separate from the `lint:asyncapi` run, so the two rulesets stay independent.
 
 ## Notes
-- The word list is hand-maintained. A British spelling that is not in the regex will not be caught.
-- The `fulfil(?!l)` lookahead lets `fulfill` pass.
-- The rules target the bundled contract, so `given` paths assume a bundled document with `channels`, `operations` and `components`.
+- To add or remove a flagged spelling, edit the single `&british` regex. All six rules pick up the change.
+- The regex only catches the listed stems, so it is not a general British-spelling detector.
+- The `$..properties` rule can also match a schema property that is itself named `properties`.

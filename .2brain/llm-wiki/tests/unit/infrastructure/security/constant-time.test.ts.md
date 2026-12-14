@@ -1,27 +1,27 @@
 ---
 source: tests/unit/infrastructure/security/constant-time.test.ts
-sha256: c1359c3a442e842b42e943a50c69ac8e5c34995cdb3ee62a5dac551065bfe522
-generated_at: 2026-11-08T10:24:30.583343+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c1359c3a442e842b42e943a50c69ac8e5c34995cdb3ee62a5dac551065bfe522
+context_sha256: ddf9986819a8cf32ae527aa44a66d888f37300b125fa380b1548e3ee26bd0d6d
+generated_at: 2026-12-14T09:14:27.549786+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/security/constant-time.test.ts
 
 ## Purpose
-Unit tests for `constantTimeEqual`, verifying its behavioural contract (equal inputs → `true`, unequal inputs → `false`, never throws on length mismatch). The tests acknowledge that the actual constant-time property — absence of a timing branch on input length — is not observable from a functional test; they pin down the observable API surface.
+Unit tests for `constantTimeEqual`, the string-comparison helper in `src/infrastructure/security/constant-time.ts`. The tests check only observable behaviour: equal inputs return `true`, unequal inputs return `false`, and a length mismatch never throws. The file's header comment says the double-hash design (no timing branch on input lengths) cannot be observed from a functional test, so timing is not tested.
 
 ## Key elements
-- **`describe('constantTimeEqual')`** — top-level suite importing `constantTimeEqual` from `@infrastructure/security/constant-time`. Contains five cases:
-  - Equal strings → `true`
-  - Different strings, same length → `false`
-  - Different strings, different lengths → `false` (also asserts no throw)
-  - Empty vs non-empty → `false`
-  - Two empty strings → `true`
+- `describe('constantTimeEqual')` holds five cases:
+  - Two equal strings (`'shared-secret'`) return `true`.
+  - Two different strings of the same length return `false`.
+  - Two strings of different lengths return `false` and do not throw.
+  - An empty string against a non-empty one returns `false`.
+  - Two empty strings return `true`.
 
 ## Relationships
-- **`src/infrastructure/security/constant-time.ts`** — the sole import under test. This file exercises its single exported function `constantTimeEqual` and does not mock or stub it.
+- Imports `constantTimeEqual` from `@infrastructure/security/constant-time`, which resolves to `src/infrastructure/security/constant-time.ts`. This is the only module under test.
 
 ## Notes
-- The leading block comment explicitly notes that timing-safety is a non-observable property for a functional test suite; do not interpret the "different lengths" test as a timing measurement.
-- Tests use string inputs only; the implementation may support other `ArrayBuffer`-like types, but this suite does not cover them.
-- The `not.toThrow()` assertion is separate from the `toBe(false)` assertion in the length-mismatch case — a regression that throws on length inequality would be caught even if the return value were accidentally correct.
+- The tests give no timing guarantee. They cover return values and the absence of a thrown length-mismatch error, not constant-time execution.
+- The header comment attributes the "never throws on length mismatch" behaviour to the double-hash approach. A direct fixed-length buffer comparison would throw on differing lengths.

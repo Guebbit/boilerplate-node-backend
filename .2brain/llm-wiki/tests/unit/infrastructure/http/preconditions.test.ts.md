@@ -1,31 +1,46 @@
 ---
 source: tests/unit/infrastructure/http/preconditions.test.ts
-sha256: c337700bd5822d7d874f5b141da2a3bfd5de15a2b387b28a2f9366976bbb9db6
-generated_at: 2026-11-08T10:17:33.633352+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ca778950e023dc59212a833bbfb07a5827deb4872d133c1f6ee27244ec7f3ef9
+context_sha256: 1dde449e4675e087fd667591032233a67982ac0605a71fdfb896c25dc29ccf0c
+generated_at: 2026-12-14T09:07:54.248095+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/preconditions.test.ts
 
 ## Purpose
-
-Unit tests for the `preconditions` module, verifying that `If-Match` headers are parsed according to RFC 9110 §13.1.1 and that `ETag` responses are stamped correctly. The tests enforce the invariant that any unparseable header yields an empty tag list (i.e. nothing can match) rather than being silently ignored.
+Unit tests for the HTTP precondition helpers in `@infrastructure/http/preconditions`: parsing `If-Match`, stamping `ETag` on JSON responses, naming the resource on write answers, and stripping validators Express would otherwise add. The guiding rule is that an unparseable `If-Match` can never match, so a garbled header is refused rather than ignored (RFC 9110 §13.1.1).
 
 ## Key elements
-
-- **`requestWith(ifMatch?)`** — local helper that builds a stubbed Express `Request` whose `.get()` returns the given `If-Match` value (or `undefined`).
-- **`preconditionOf` tests** — cover: absence of the header (returns `undefined`), a single quoted tag, a comma-separated list with weak (`W/`) prefixes and extra whitespace, the `*` wildcard (returns `etags: 'any'`), and a parameterised suite of malformed inputs (bare numbers, unbalanced quotes, trailing commas, mixed `*`, empty string) all of which must produce `etags: []`.
-- **`makeResponse(headers?)`** — local helper that creates a stubbed Express `Response` with a jest-mocked `setHeader` and a `req.headers` object; returns both the response stub and the mock for assertions.
-- **`setEtag` tests** — verify that a numeric `editRevision` is written as a quoted `ETag` header; that `if-none-match` is **deleted** from `req.headers` after stamping (to suppress a 304 path); and that a row lacking `editRevision` results in no header being set and `if-none-match` left untouched.
+- `requestWith(ifMatch?)`: stub `Request` whose `get('If-Match')` returns the given value.
+- `makeResponse(headers)`: stub `Response` with `setHeader` and `json` as `jest.fn()`, and `req.headers`.
+- `headOf(method)`: stub `Response` with `writeHead`, `removeHeader`, `setHeader`, `json` mocks and `req.method`. Also returns a matching stub `Request`.
+- `describe('preconditionOf')`:
+  - No header gives `undefined`, so the write stays unconditional.
+  - One tag, or a list, gives `{ id, etags: [...] }`. Whitespace is trimmed and the `W/` prefix is kept.
+  - `*` gives `etags: 'any'`.
+  - Malformed values (`123`, `"1`, `"1" "2"`, `"1",`, `W/1`, `*, "1"`, empty string) give `etags: []`.
+- `describe('setEtag')`:
+  - Wraps the response's `json` method. When it runs, it sets `ETag` as `"<editRevision>.<16-char digest>"`, before the original `json` is called.
+  - The digest changes with the body; the edit-counter part stays fixed.
+  - `If-None-Match` is left in place for Express to evaluate.
+  - A row with no `editRevision` leaves `json` unwrapped and sets no header.
+- `describe('answerAsResource')`:
+  - On write methods it stamps the ETag and sets `Content-Location`.
+  - On `GET` and `HEAD` it sets no `Content-Location`.
+  - An unversioned row gets neither header.
+- `describe('dropUnownedValidators')`:
+  - A middleware that wraps `writeHead`.
+  - `PUT` answers lose both `ETag` and `Last-Modified`, even if `keepEtag` was called.
+  - `POST`, `PATCH` and `DELETE` lose only Express's own `ETag`. They keep one set by `setEtag` or marked with `keepEtag`, as an idempotent replay does.
+  - `GET` and `HEAD` leave `writeHead` untouched.
+  - It always calls `next()` with no arguments.
 
 ## Relationships
-
-- **`src/infrastructure/http/preconditions.ts`** — the module under test. The test imports `preconditionOf` and `setEtag` directly and exercises their public contracts.
-- **`tests/support/stub.ts`** — provides `asStub`, a generic utility used to create minimal object stubs typed as Express `Request` / `Response` so the tests can assert on header access without a live server.
+- Tests `preconditionOf`, `setEtag`, `answerAsResource`, `keepEtag` and `dropUnownedValidators` from `src/infrastructure/http/preconditions.ts`.
+- Uses `asStub` from `tests/support/stub.ts` (imported as `@tests/stub`) to build partial Express `Request` and `Response` stubs.
 
 ## Notes
-
-- The malformed-input tests use `it.each` with a single expected shape (`{ id, etags: [] }`); adding a new valid header form means inserting a separate `it` case, not extending the parameterised list.
-- `preconditionOf` returns `undefined` (not an object) when the header is absent — callers must check for that before reading `etags`.
-- `setEtag` mutates `req.headers` in place (deleting `if-none-match`); this is a deliberate side-effect, not a return value, and the test asserts it via property absence rather than via the response.
-- The ETag value is always a *quoted* integer (`"12"`); the module does not emit weak (`W/`) tags.
+- No real Express app is involved. Everything runs against hand-built stubs, so behavior that depends on Express internals, such as ETag evaluation, is not exercised.
+- The ordering test records call order to show `ETag` is set before `json` sends the body.
+- `dropUnownedValidators` is asserted through `writeHead`, so tests must call `response.writeHead(...)` to trigger header removal.

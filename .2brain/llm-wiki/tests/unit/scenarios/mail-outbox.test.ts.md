@@ -1,32 +1,32 @@
 ---
 source: tests/unit/scenarios/mail-outbox.test.ts
-sha256: eaa71051d8f6a1251564498d1287013aa25a243fcb3bb4abf320102aa97ce649
-generated_at: 2026-11-08T10:29:43.261903+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4b8fc7f73908eda55b8144a3b3dafece7e4801156acb1a9e5f0cc92ba188c675
+context_sha256: 69eb23ddf81b716c6cc04389242bf488c4affe18fa44af058c6462085dd61349
+generated_at: 2026-12-14T09:18:15.489967+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scenarios/mail-outbox.test.ts
 
 ## Purpose
-
-Unit test suite for the `outbox` mail transport double used by the demo profile. It pins down the recording, ordering, token-extraction, locale, and attachment semantics of the in-memory mail sink so that regressions (especially around `token` lifting from link URLs) are caught here rather than surfacing as opaque "empty inbox" failures in the paired frontend's password-reset and verification specs.
+Unit tests for the demo profile's `outbox` mail transport double. They check that recorded emails are stored and read back correctly. They also check that the `token` field is extracted from template link URLs. The paired frontend's password-reset and verification specs depend on that token, and a regression here would surface as failures in another repo with an "empty inbox" message.
 
 ## Key elements
-
-- **`afterEach` hook** — calls `clearDemoOutbox()` to reset state between tests.
-- **Recording & ordering test** — verifies `readDemoOutbox()` returns newest-first and that primitive template variables render as `"key: value"` lines.
-- **Locale tests** — confirms `locale` is carried through only when present in the send's data; absent → `undefined`.
-- **Token extraction tests** (four cases) — validates that `token` is lifted from a `#token=` URL fragment, that a bare `token` variable takes precedence over the link, that surrounding query parameters don't break extraction, and that a tokenless link yields `undefined`.
-- **Clear test** — asserts `clearDemoOutbox()` empties the inbox to `[]`.
-- **Attachment tests** — records only the `filename` (not bytes); omits the `attachments` field entirely when none were sent.
+- `afterEach` hook: calls `clearDemoOutbox()` so each test starts with an empty outbox.
+- Ordering and variables test: emails are read back newest first. Primitive template variables become readable `key: value` lines (e.g. `greeting: Hello`, `count: 2`).
+- Locale test: `locale` is taken from the send's own data (`locale: 'it'`). The test asserts `toBeUndefined()` for `locale` when the send carries none.
+- Token extraction tests:
+  - The token is lifted from a `linkUrl`'s `#token=` fragment when no bare `token` variable exists.
+  - A bare `token` variable takes precedence over the link.
+  - The token is still found when the link has other query parameters before the fragment (`?ref=welcome#token=abc123`).
+  - A link without a token, such as the order confirmation link, is asserted with `toBeUndefined()` for `token`.
+- Clear test: `clearDemoOutbox()` makes `readDemoOutbox()` return `[]`. This mirrors the per-spec reset the demo router performs.
 
 ## Relationships
-
-- **`scenarios/support/doubles/mail-outbox.ts`** — sole import source. This test file exercises the three exported functions (`recordDemoEmail`, `readDemoOutbox`, `clearDemoOutbox`) and their side-effecting state (the in-memory outbox array). The double is the only production code under test; no other modules are involved.
+- Imports `clearDemoOutbox`, `readDemoOutbox` and `recordDemoEmail` from `@scenarios/support/doubles/mail-outbox` (`scenarios/support/doubles/mail-outbox.ts`). That module is the only unit under test.
+- `recordDemoEmail` takes `({ to, subject }, template, variables)`.
+- Each entry returned by `readDemoOutbox()` exposes `to`, `template`, `lines`, `locale` and `token`.
 
 ## Notes
-
-- **Cross-repo blast radius:** the file's doc comment explicitly warns that a token-extraction regression will break suites in *another* repo with a misleading "empty inbox" message. Treat the token tests as a contract, not just local behavior.
-- **Token priority is strict:** bare `token` variable > `#token=` fragment > `undefined`. The order is asserted by two separate tests, not one.
-- **Attachments are metadata-only:** the double deliberately discards content/bytes; tests assert the `key` field is *not* surfaced, only `filename`.
-- **`readDemoOutbox()` returns an array (newest-first), not a single object.** Destructuring order in assertions (`const [newest, oldest] = …`) is load-bearing.
+- The `token` is extracted by the double itself, so the paired frontend repo's suites rely on that logic.
+- The tests use real-looking token values (32-character hex strings) and `localhost:8080` link URLs as fixtures.

@@ -1,35 +1,36 @@
 ---
 source: src/infrastructure/adapters/filesystem.ts
-source_sha256: 98a540a7a547fdab66a394a23b63126bc8601f04e08988d9dd55294be68802df
-context_sha256: 9393449482b8ceabe01196116da1e6c87901a6517537ec45ffa8e0faee3f5023
-generated_at: 2026-11-22T02:36:32.186356+00:00
+source_sha256: c0d573b85e18894f0c81b3e06be3455668f19165ac85364c76618aee9664ab1f
+context_sha256: f5a453e83020a0b62aa5c1ca49666cef2c0511eace89ba5a7b57828393fbfef7
+generated_at: 2026-12-14T07:40:53.491240+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/adapters/filesystem.ts
 
 ## Purpose
-Small, dependency-light filesystem helpers shared by every adapter that touches disk: a cross-mount move, a non-throwing delete, an atomic write, and two directory sweeps (age-based and reference-based). It centralizes the EXDEV fallback, the log-and-swallow pattern, and the `readdir`/`stat`/`unlink` sweep so other adapters don't re-derive them.
+Small, dependency-light filesystem helpers shared by other disk-touching adapters: a cross-mount move, a non-throwing delete, an atomic write, and two directory sweeps (age-based and reference-based). It centralises the `EXDEV` fallback, the log-and-swallow pattern, and the `readdir`/`stat`/`unlink` loop so adapters don't re-implement them.
 
 ## Key elements
-- `moveFile(source, destination)` — `rename`, falling back to `copyFile` then `unlink` only on `EXDEV` (e.g. tmpfs staging to a mounted volume). Copy happens before unlink so a crash leaves a stale staged file rather than losing the upload. **Throws** on any failure; the destination directory must exist.
-- `deleteFile(filePath)` — wraps the toolkit's `deleteFile` from `@guebbit/js-toolkit`. Never throws; errors are logged at `error` level with the Error nested under `error`. Used to clean up multer uploads (`request.file.path`) after failed validation.
-- `unlinkIfPresent(filePath, message, fields)` — unlinks a file and resolves to `true` if deleted. `ENOENT` returns `false` silently. Any other error logs a `warn` with the caller's `message` and `fields`, then returns `false`. Never throws.
-- `writeFileAtomically(target, write)` — passes a sibling temp path (`<target>.<12 hex chars>.tmp`) to the `write` callback, then renames it over `target`. On failure it removes the temp file via `unlinkIfPresent` and rethrows.
-- `toPosixPath(value)` — replaces every backslash with `/` to produce URL paths. It is deliberately not `path.posix.normalize`.
-- `ReapResult` — `{ checked, reaped }` counts returned by the sweeps.
-- `reapDirectory(root, cutoffMs, label)` — deletes regular files directly under `root` whose `mtime` is at or before `cutoffMs`. A missing `root` is logged at `info` and reported as zero. Subdirectories are skipped. A file that vanishes mid-sweep (`ENOENT`) counts as not reaped. Other errors throw.
-- `pruneUnreferenced(root, keep, minAgeMs = 0)` — deletes files directly under `root` whose basename isn't in `keep`. Files younger than `minAgeMs` are spared. A missing `root` yields an empty result. Deletion goes through `unlinkIfPresent`. A failed `stat` that isn't `ENOENT` logs a `warn` and leaves the file in place.
+- `moveFile(source, destination)`: tries `rename`; on `EXDEV` only, falls back to `copyFile` then `unlink` (so a crash leaves a stale staged file rather than a lost upload). Throws on any failure. The destination's directory must exist.
+- `deleteFile(filePath)`: wraps the toolkit's `deleteFile` from `@guebbit/js-toolkit`. Errors are logged at `error` level and never thrown. Used to clean up multer uploads after failed validation.
+- `unlinkIfPresent(filePath, message, fields)`: unlinks a file and resolves `true` if deleted. `ENOENT` resolves `false` silently. Any other error is logged as a warning, using the caller's `message` and `fields`, and resolves `false`.
+- `writeFileAtomically(target, write)`: calls `write` with a sibling temp path (`<target>.<random hex>.tmp`), then renames it over `target`. On failure it removes the temp file and rethrows.
+- `toPosixPath(value)`: replaces every backslash with `/`.
+- `ReapResult`: `{ checked, reaped }` counts returned by the sweeps.
+- `reapDirectory(root, cutoffMs, label)`: deletes regular files directly under `root` whose `mtime` is at or before `cutoffMs`. A missing `root` is logged at info level and reported as zero. Subdirectories are skipped. Files that vanish mid-sweep (`ENOENT`) are ignored. Other errors propagate.
+- `pruneUnreferenced(root, keep, minAgeMs = 0)`: deletes files directly under `root` whose basename is not in `keep`. Files younger than `minAgeMs` are spared. A missing `root` returns zero counts without logging. Subdirectories are skipped.
 
 ## Relationships
-- Imports `logger` from `src/infrastructure/adapters/logger.ts` for all error, warn and info output.
-- The doc comments name `mail-spool.ts#reapSpooled` as a caller of `reapDirectory`, alongside the `reap:quarantine` job. `reap:orphaned-images` is named as the one caller of `pruneUnreferenced`. The neighbors `src/app/jobs.ts` and `orphaned-images.ts` are where such reapers would sit, but the file itself doesn't say which neighbor calls what.
-- `document-store.ts`, `export-store.ts`, `image-store.ts`, `remote-image.ts` and `upload.ts` are graph neighbors. The file states that other disk-touching adapters build on these helpers, and `upload.ts` produces the multer paths `deleteFile` cleans up. The exact call sites aren't visible here.
+- `logger.ts`: provides `logger`. It is used for `error` in `deleteFile`, `warn` in `unlinkIfPresent` and `pruneUnreferenced`, and `info` in `reapDirectory`.
+- `jobs.ts`: the comments name the reapers `reap:quarantine` (which uses `reapDirectory`) and `reap:orphaned-images` (which uses `pruneUnreferenced`). Jobs are the likely callers, but the call sites are not visible here.
+- `upload.ts`: the comments say `deleteFile` cleans up multer uploads after a failed validation, and that `moveFile` handles uploads staged on tmpfs. The exact callers are not shown here.
+- `image-store.ts` / `remote-image.ts`: these are neighbors in the graph and likely consumers of the move, atomic-write and prune helpers. The file itself does not show which helpers each one uses.
 
 ## Notes
-- Error-handling contract differs by function. `moveFile` and the sweeps throw. `deleteFile` and `unlinkIfPresent` never throw.
-- `reapDirectory` and `pruneUnreferenced` handle a flat directory only. Subdirectories are never touched or recursed into.
-- `pruneUnreferenced` applies the age check only when `minAgeMs > 0`. A zero grace period means every unreferenced file is deleted.
-- `deleteFile` keeps the Error nested under `error` rather than spreading it, so `redactFormat`/`serializeError` can keep stacks out of production logs.
-- `writeFileAtomically` relies on same-directory `rename` being atomic on POSIX.
-- `toPosixPath` is only safe because upload filenames are random hex and never contain a literal backslash.
+- Throwing differs by function. `moveFile`, `writeFileAtomically` and the sweeps throw on unexpected errors. `deleteFile` and `unlinkIfPresent` never throw.
+- Errors are passed to the logger nested under `error`, never spread. `redactFormat` routes them to `serializeError`, which keeps stacks out of production logs.
+- `toPosixPath` is a literal backslash replacement. It is safe only because upload filenames are random hex and never contain backslashes.
+- Atomic write relies on a same-directory `rename` being atomic on POSIX. The temp file is a sibling of `target` for that reason.
+- In `pruneUnreferenced`, the age check only applies when `minAgeMs > 0`. Without a grace period, a file stamped in the same millisecond would not count as young.
+- Sweeps are flat: they do not recurse into subdirectories.

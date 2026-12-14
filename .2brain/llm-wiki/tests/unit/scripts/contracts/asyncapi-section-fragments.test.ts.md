@@ -1,42 +1,42 @@
 ---
 source: tests/unit/scripts/contracts/asyncapi-section-fragments.test.ts
-sha256: 9cd25f4e43c54c68560161ed0bafddfb1f74807f3ebd4349027885268b192395
-generated_at: 2026-11-08T10:32:28.916172+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 59085844f9109aa2db12200b74b922bbce445535564b3e688b081b09ba078f2b
+context_sha256: 910388393c0feaf4ca18e2ec7982dd70889aae9a20827497d2e44e1c7b851b30
+generated_at: 2026-12-14T09:20:16.905183+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/asyncapi-section-fragments.test.ts
 
 ## Purpose
-
-Unit tests for the three exported functions in `scripts/contracts/asyncapi-section-fragments.ts` (`withSectionFragments`, `sectionFragments`, `localiseOpenApiReferences`). They verify the contract that section fragments merge into AsyncAPI section documents correctly, that external OpenAPI schema references are inlined safely, and that malformed or ambiguous fragments are rejected with clear errors.
+Jest unit tests for the AsyncAPI section-fragment helpers in `scripts/contracts/asyncapi-section-fragments.ts`. They cover how per-module `asyncapi.<section>.yaml` fragments are discovered, merged into a section document, used to extend `oneOf` unions via `x-extends`, and how OpenAPI `$ref`s inside fragments are localised.
 
 ## Key elements
-
-- **`withSectionFragments` tests** — the main entry point. Verifies:
-  - Only the `webhooks` section triggers per-owner fragment merges (other sections are untouched).
-  - Fragment `x-extends` entries append `$ref` items to the target `oneOf` union.
-  - The extended union schema is repositioned *after* the schemas it references (ordering guarantee).
-  - Reference cycles are detected and terminated without infinite loops.
-  - A battery of rejection cases via `it.each`: non-map `x-extends`, non-list values, undeclared variant names, duplicate names, and names the union already holds.
-
-- **`sectionFragments` tests** — confirms the glob/pattern that finds fragment files named `asyncapi.<section>.yaml` under a modules root, and returns an empty array for sections with no fragments.
-
-- **`localiseOpenApiReferences` tests** — verifies inlining of `./openapi.yaml#…` and `../<module>/openapi.yaml#…` `$ref`s:
-  - The referenced schema is copied in before its first user, tagged with `x-openapi-schema`.
-  - All referencing `$ref`s are rewritten to the local `#/components/schemas/…` form.
-  - No filesystem read occurs when no `$ref` points at the REST file.
-  - Rejections: missing schema in REST file, self-referencing schema, open enum (`x-enum-from`), and fragment declaring the same name it references.
-
-- **Helpers** — `emptySection()`, `section()`, `mergeSchemas`, `modulesRoot()`, `restFile()` build minimal YAML `Document` instances and temp directory trees so tests exercise the real `yaml` parsing/mutation path rather than plain objects.
+- **`withSectionFragments` (webhooks)**: with the real modules root, calls the merge callback once per owner of `asyncapi.webhooks.yaml` and returns the same document. Calls for other sections that no module extends (e.g. `observability`) never invoke the merge callback.
+- **`sectionFragments` ordering/lookup**: fragments are listed alphabetically by module directory (tested in a temp root). Fragments are matched by section name, so a section nobody extends yields `[]`.
+- **`x-extends` handling** (`notifications` section, scratch modules root):
+  - Appends `$ref`s for the listed names to the target union's `oneOf`.
+  - Moves an extended union behind the variants it now references.
+  - Terminates on reference cycles and keeps each schema once.
+  - Throws on invalid input:
+    - an `x-extends` key that names no `oneOf` in the section
+    - a scalar `x-extends` map
+    - a non-list value
+    - an undeclared variant
+    - a duplicate name
+    - a name the union already holds
+- **`localiseOpenApiReferences`**: copies a referenced schema from the module's `openapi.yaml` into the fragment.
+  - The copy is inserted before its first user, once, tagged `x-openapi-schema`, and every ref is rewritten to `#/components/schemas/<Name>`.
+  - It resolves `../<module>/openapi.yaml` refs to sibling modules.
+  - It does not read the REST file when nothing references it.
+  - It refuses a missing schema, a schema containing its own `$ref`, an open enum (`x-enum-from`), and a fragment that both declares and references the same schema.
+- **Helpers**: `emptySection`, `section`, `mergeSchemas` (a minimal stand-in for the bundler's merge), `modulesRoot` and `restFile` (build temp fixtures, cleaned up in `afterEach`).
 
 ## Relationships
-
-- **`scripts/contracts/asyncapi-section-fragments.ts`** — the module under test; all three imported symbols are exercised here. The test file is the sole unit-test neighbor in the dependency graph.
+- Imports `withSectionFragments`, `sectionFragments` and `localiseOpenApiReferences` from `scripts/contracts/asyncapi-section-fragments.ts`, the module under test.
+- Imports `MODULES_ROOT` and `modulesWith` from `scripts/modules-on-disk.ts`. The webhooks test uses them to compute the expected owner list from the modules actually installed.
 
 ## Notes
-
-- File-system-dependent tests create temp roots via `mkdtempSync` under `os.tmpdir()` and clean them up in `afterEach`; the `roots` / `folders` arrays are spliced (not cleared) to avoid cross-test leakage.
-- `mergeSchemas` is a *reduced* merge (only `components.schemas` insertion) used to isolate ordering and cycle-detection logic from the real bundler merge.
-- Tests assert on `Document` key ordering (`Object.keys`) because the production code relies on insertion order for the "union after its variants" guarantee.
-- The `it.each` rejection tables double as a living spec of every supported error message; changing an error string in the source will break the corresponding test.
+- Most tests use temporary directories (`mkdtempSync` under `os.tmpdir()`) so they don't depend on installed modules. The first webhooks test is the exception: it reads the real `MODULES_ROOT`.
+- Documents are built with the `yaml` package's `parseDocument`, so the code under test works on `Document` objects, not plain JS.
+- Error messages are asserted via regex, so those messages are part of the tested contract.

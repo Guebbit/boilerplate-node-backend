@@ -1,31 +1,33 @@
 ---
 source: scripts/docs/code-citations.ts
-source_sha256: 6364311059f187a5f6fc4582cb9e71da131fce0dc4c308d54d964ca4a49d6601
-context_sha256: 8534e305c2a0dc6fc924b299d20d6e8929459690d6406d1adb2d93ee27263804
-generated_at: 2026-11-22T02:01:53.224908+00:00
+source_sha256: dd478d981e7095219ec258b5fd86fe5063a32503e3554c63fa0072936ed9e569
+context_sha256: ec1f9b3cb96c079728d5483939599e2b2ff7673f2475eb1ab37b80d8d22982f1
+generated_at: 2026-12-14T07:16:15.374276+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/docs/code-citations.ts
 
 ## Purpose
-Finds dead `docs/…` links cited *outside* `docs/` (source, tests, scripts, configs, root docs, YAML, `.env-example`). It resolves citations the way `check-references.ts` resolves a page's own citations. It checks that the cited page is tracked and that any `#anchor` is a real heading of that page. It does not judge wording, coverage, or the number of citations.
+Finds dead `docs/…` links cited *outside* `docs/` — in source, tests, scripts, configs, root docs, YAML and `.env-example`. It resolves citations the way `check-references.ts` resolves a page's own citations. It checks that the cited page is tracked and that any `#anchor` is a heading of that page. It does not judge wording, coverage or citation count.
 
 ## Key elements
-- `headingSlugs(markdown)` — returns the set of anchors a page supports. It uses VitePress's `slugify` from `@mdit-vue/shared` on the heading's plain text (link targets, backticks and `*` stripped). Repeated headings get `-1`/`-2` suffixes, explicit `{#custom-id}` anchors are honored, and `#` lines inside ``` or ~~~ fences are ignored.
-- `deadCodeCitations(root, files)` — scans every tracked citing file for `docs/….md[#anchor]` citations. It returns one `file: citation` line per dead link, in file order. A citation is dead if the page is not a tracked `docs/*.md` file or the anchor is not among the page's slugs. Slugs are parsed once per page and cached.
-- `anchorlessSeeTags(root, files)` — returns `file:line: page` entries for docblock `@see docs/<page>.md` tags that have no `#anchor`. It covers JS/TS files only.
-- `CITATION` (internal) — the regex that matches a citation. Its lookbehind rejects paths glued to a longer path or URL.
-- `ANCHORLESS_SEE` (internal) — matches a `@see` on a ` * ` line or in a one-line `/** … */`.
-- `isCitingFile` / `citingText` (internal) — decide which files are scanned and read their text.
+- `headingSlugs(markdown)` — returns the set of anchors a page's headings produce. It uses VitePress's `slugify` from `@mdit-vue/shared` over the heading's plain text, with link targets, backticks and `*` stripped. Repeated headings get `-1`/`-2` suffixes, and an explicit `{#custom-id}` overrides the slug. Headings inside fenced blocks (``` or ~~~) are ignored.
+- `deadCodeCitations(root, files)` — returns one `file: citation` line per dead link, in file order. A citation is dead when the page is not a tracked `docs/*.md` file that exists on disk, or when its anchor is not among the page's slugs. Slugs are parsed once per page and cached.
+- `anchorlessSeeTags(root, files)` — returns `file:line: page` entries for docblock `@see docs/<page>.md` tags with no `#anchor`. It covers only `.js`/`.ts`/`.cjs`/`.mjs`/`.cts`/`.mts` files.
+- `CITATION` (private regex) — matches `docs/<path>.md` with an optional `#anchor`. A negative lookbehind keeps it from matching inside URLs, `../` paths or a peer repo's `<dir>/docs/…`.
+- `isCitingFile` / `citingText` (private) — decide which tracked files are scanned and read their text.
+- `FIXTURE_MARKER` (`// citation-fixture:`) — a first-line marker that lets a test file opt out of scanning.
 
 ## Relationships
-- `check-references.ts` is the checker whose resolution rules this file mirrors for citations outside `docs/`.
-- `tests/unit/scripts/docs/code-citations.test.ts` is the unit test for these exports.
-- `tests/unit/scripts/docs/document-facts.test.ts` and `tests/unit/scripts/mutation/ci/waves.test.ts` are listed as graph neighbors. Their interaction with this file is not visible here, though the fixture marker exists for test files whose `docs/…` strings are checker inputs.
+- `repo-references.ts` — supplies `allowed(page)`. A dead citation is dropped if that list names the page, for example a page a tier branch does not carry.
+- `check-references.ts` — the file whose resolution rules this one mirrors. The header names it as the reference behaviour, and no import is visible here.
+- `tests/unit/scripts/docs/code-citations.test.ts` — the unit test for this module.
+- `tests/unit/scripts/docs/document-facts.test.ts` and `tests/unit/scripts/mutation/ci/waves.test.ts` — linked to this file in the graph. The file content shows no direct interaction with either.
 
 ## Notes
-- **Scanned files:** files under `src/`, `scripts/`, `scenarios/`, `tests/`, `docker/` and `.claude/`. Also top-level `*.md` and `*.js/ts/cjs/mjs/cts/mts` files, any `.yml`/`.yaml`, and `.env-example`, `.gitignore` and `.gitattributes`. `docs/` and `.2brain/` are excluded.
-- **Skipped citations:** URLs, `../`-relative paths and a peer repo's `<dir>/docs/…` are not matched. A leading `./` is allowed.
-- **Fixture opt-out:** a test file under `tests/` whose text starts with `// citation-fixture:` is skipped entirely. The marker has no effect in other directories, so a `src/` file that carries it is still scanned.
-- **Trailing punctuation:** `.:!?` after an anchor is stripped before lookup, and the anchor is passed through `decodeURIComponent`. An anchor with malformed percent-encoding would make `decodeURIComponent` throw. The code has no guard for this.
+- Scanned files are `src/`, `scripts/`, `scenarios/`, `tests/`, `docker/` and `.claude/`. Root-level `.md`/`.js`/`.ts` files (and their `.cjs`/`.mjs`/`.cts`/`.mts` variants), any `.yml`/`.yaml`, and `.env-example`, `.gitignore` and `.gitattributes` are also scanned. Everything under `docs/` and `.2brain/` is excluded.
+- Only files under `tests/` can opt out with the fixture marker. In `src/` the marker is just a comment and its citations still count.
+- Files that `git ls-files` still lists but that are deleted from the tree are skipped, and deleted pages are not valid targets.
+- Trailing sentence punctuation (`.:!?`) is stripped from an anchor before lookup, and the anchor is URL-decoded before comparison.
+- `anchorlessSeeTags` also skips fixture-marked test files, since it reads files through `citingText`. It does not scan YAML or `.env-example`, which use the prose `# See:` form.

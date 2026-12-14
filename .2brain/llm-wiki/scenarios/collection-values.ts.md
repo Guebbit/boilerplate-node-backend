@@ -1,26 +1,30 @@
 ---
 source: scenarios/collection-values.ts
 source_sha256: 22ccfa8e45dd7594b7e8194be4f1006140d6ee2dc2ede86234ffe53581ecf55c
-context_sha256: 0660275ade2660d68b4fd1b7fcf6ef2c9507a550695553f67f53490ed4f4376a
-generated_at: 2026-11-22T01:42:05.775744+00:00
+context_sha256: a23a45ca73587dd65fffeafc114c57365d51e4eb04a0cfd8ff7c790f05b692cd
+generated_at: 2026-12-14T07:02:34.825509+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scenarios/collection-values.ts
 
 ## Purpose
-Defines the `CollectionValues` interface: the shape of what a single module contributes as example values for the generated API client collections. Each module keeps its values next to its other fixtures in `scenarios/values/<module>.ts`, so they travel with the module and nothing central needs to list them.
+
+Defines the `CollectionValues` interface: the shape of one module's contribution to the example values used in the generated API client collections. Each module can supply request values that only it knows, and those values live beside the module's other fixtures instead of in a central list.
 
 ## Key elements
-- `CollectionValues` (interface, the only export). All fields are optional:
-  - `byProperty` – read-only map of property name → `string | number | boolean`, used wherever a generated body or query carries that property.
-  - `tokens` – read-only map of `{{token}}` names a probe may use to the string each resolves to.
-  - `pathParam(name, template)` – returns a path parameter's value given its name and the path template it appears in, or `undefined` if the module has no opinion.
+
+- **`CollectionValues`** (exported interface), with three optional fields:
+  - `byProperty`: a map from property name to a `string | number | boolean` value. The value is used wherever a generated body or query carries that property.
+  - `tokens`: a map from `{{token}}` names to the strings they resolve to. Probes may use these tokens.
+  - `pathParam(name, template)`: returns a value for a path parameter, given the parameter's name and the path template it appears in. It returns `undefined` when the module has no opinion.
 
 ## Relationships
-- `scripts/contracts/client-collections-bundle.ts` scans `scenarios/values/<module>.ts` and merges what each exports as `collectionValues`.
-- `scenarios/values/cart.ts`, `orders.ts` and `products.ts` are module value files that provide `collectionValues` conforming to this shape.
+
+- `scripts/contracts/client-collections-bundle.ts` is the consumer. Per the module doc, the bundler scans `scenarios/values/<module>.ts` and merges whatever each file exports as `collectionValues`.
+- Nothing central names the individual modules.
 
 ## Notes
-- Modules must export their contribution under the name `collectionValues` for the bundler to pick it up.
-- This file holds types only, with no runtime logic.
+
+- This file contains only the type. The values themselves are exported as `collectionValues` from each `scenarios/values/<module>.ts` file.
+- All fields are optional and read-only, so a module only declares what it knows.

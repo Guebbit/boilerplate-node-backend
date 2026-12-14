@@ -1,30 +1,32 @@
 ---
 source: src/infrastructure/runtime/span-scrub.ts
 source_sha256: 2f01c430a353006287e85e49d6c0215fb8f2d3e22d5111932b64f6b7fe783d1f
-context_sha256: a164d590dbb01e192862de3275855e0fb2e5cb6aa00a4c3b7471510b5ca7ff2e
-generated_at: 2026-11-22T03:07:53.977917+00:00
+context_sha256: f514676b83064efb0cc2deab6db60993bd39cc63c369a9bfdd28dcf8268bb4d7
+generated_at: 2026-12-14T08:04:37.210468+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/runtime/span-scrub.ts
 
 ## Purpose
-A span exporter wrapper that keeps an error's type but drops its text on spans recorded by other libraries (e.g. the Mongoose instrumentation, which puts `err.message` on the span status and the exception event). It sits as the last step before a span leaves the process, because an instrumentation's own options can't suppress this, and a Collector processor only protects deployments that run ours.
+A span exporter wrapper that keeps an error's type but drops its message text before spans leave the process. It targets spans recorded by other libraries (e.g. the Mongoose instrumentation, which puts `err.message` on the span status and the exception event). It lives here because instrumentation options can't prevent this, and a Collector processor only protects deployments that run it. This is the last point before export. See `docs/operate/opentelemetry.md#who-may-name-a-trace`.
 
 ## Key elements
-- `scrubbingExporter(inner)` (exported): wraps a `SpanExporter` so every span passes through `scrubSpan` before reaching `inner.export`. `shutdown` delegates to `inner`; `forceFlush` delegates if `inner` has one, otherwise resolves immediately.
-- `scrubSpan(span)` (internal): returns a `ReadableSpan` whose `events` and `status` are replaced:
-  - `exception` events keep only `exception.type` and `exception.escaped` attributes. Other events are untouched.
-  - For error-status spans, the status message becomes the error's type: the `error.type` attribute, else the first exception event's `exception.type`. If neither is a string, there is no message.
-  - Spans that are not in error status and have no events are returned unchanged.
-- `KEPT_EXCEPTION_ATTRIBUTES`: the allow-list of exception event attributes.
+- `scrubbingExporter(inner)` (exported): returns a `SpanExporter` that maps every span through `scrubSpan` and then delegates `export` to `inner`. `shutdown` delegates to `inner.shutdown()`. `forceFlush` delegates to `inner.forceFlush?.()`, or resolves immediately if the inner exporter has none.
+- `scrubSpan(span)` (internal): returns a scrubbed `ReadableSpan`.
+  - Returns the span untouched if its status isn't `ERROR` and it has no events.
+  - For events named `exception`, keeps only `exception.type` and `exception.escaped`. Other events pass through unchanged.
+  - Derives a type from `error.type`, falling back to the first exception event's `exception.type`.
+  - Rebuilds the status as `{ code }`. For `ERROR` status with a string type, the type becomes the status `message`. Otherwise no message is set.
+- `KEPT_EXCEPTION_ATTRIBUTES`: the allow-list of exception event attributes that survive.
 
 ## Relationships
-- `src/infrastructure/runtime/otel-sdk.ts` and `src/modules/account/two-factor/registry.ts` are graph neighbors. The file itself does not import either, so any link would be through callers, which this file doesn't show. `otel-sdk.ts` is presumably where the exporter is composed.
-- `tests/unit/infrastructure/runtime/span-scrub.test.ts` is the unit test for this module.
+- `src/infrastructure/runtime/otel-sdk.ts`: the neighbor in the graph. It presumably wires this exporter into the SDK, but that is not visible in this file.
+- `tests/unit/infrastructure/runtime/span-scrub.test.ts`: the unit tests for this module.
+- Depends on `@opentelemetry/api` (`SpanStatusCode`, `Attributes`) and `@opentelemetry/sdk-trace` (`ReadableSpan`, `SpanExporter` types).
 
 ## Notes
-- The result is a `Proxy` over the original span, not a spread copy. A `ReadableSpan` is a class instance with its methods on the prototype, which a spread would drop. Only `events` and `status` are overridden; all other properties pass through via `Reflect.get`.
-- The allow-list is an allow-list, not a deny-list. Any exception attribute not named in it (including `exception.message` and `exception.stacktrace`) is dropped.
-- Scrubbing applies to span events named `exception` and to the status only. Other span attributes are not touched, apart from `error.type` being read.
-- The scrubbed status is rebuilt with only `code` plus an optional `message`. For non-error statuses, no message is kept.
+- The scrubbed span is a `Proxy` over the original, overriding only `events` and `status`. A spread would lose the prototype methods of the `ReadableSpan` class instance.
+- Exception events use an allow-list, so any other attribute on them (message, stacktrace) is dropped.
+- Only `exception` events and the status message are scrubbed. Other span attributes are not touched.
+- If `error.type` is present but not a string, the status message is omitted (the type check is `typeof type === 'string'`).

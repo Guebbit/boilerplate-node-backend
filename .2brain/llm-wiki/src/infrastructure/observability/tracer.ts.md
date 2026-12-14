@@ -1,39 +1,37 @@
 ---
 source: src/infrastructure/observability/tracer.ts
-source_sha256: 7f1a6b134c8803e4a8a4ac38991579093d80a3668ec55eda5ac655d98f35fa58
-context_sha256: 8bea2c037fb0d069e65c97a906a2c164352c3412a319cdc07ec5f295a06eb158
-generated_at: 2026-11-22T03:01:05.527531+00:00
+source_sha256: 312a9aad7a631fe3c8a279226322deae029bf7571408c80fda51d7859add70bd
+context_sha256: 04d48db63f1da92e720fcd57f4a245833fe6237b9f77feb05d437d83703fe623
+generated_at: 2026-12-14T07:59:45.110704+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/observability/tracer.ts
 
 ## Purpose
-A thin wrapper around the OpenTelemetry API (`@opentelemetry/api`) for creating custom spans. It gives the rest of the codebase a service-scoped tracer, a helper that runs async work inside a span, and a helper that annotates the active span with an error. It imports only the API package, not the SDK. Without a registered SDK every call is a no-op, so tests run without booting OpenTelemetry.
+A thin wrapper around the OpenTelemetry API (`@opentelemetry/api`) for creating custom spans anywhere in the service. It depends only on the interface package, not the SDK. If no SDK is registered, every call is a no-op, so tests run without booting OpenTelemetry.
 
 ## Key elements
-- `getTracer()`: returns `trace.getTracer('boilerplate-node-backend')`. It is called lazily rather than cached in a module constant. That way it never grabs a no-op tracer at import time, before `startTracing()` registers the real provider.
-- `withSpan(spanName, callback)`: runs an async callback inside `tracer.startActiveSpan`.
-  - The span is current for the duration of the callback, so nested instrumentation attaches as children.
+- `getTracer()` returns `trace.getTracer('boilerplate-node-backend')`. It is called lazily on each use rather than stored in a module constant, so it never captures a no-op tracer before `startTracing()` registers the real provider.
+- `withSpan(spanName, callback)` runs an async callback inside a span opened with `startActiveSpan`, so the span is current for the callback's duration and nested calls attach as children. The callback receives the `span`.
   - On success it sets status `OK` and ends the span.
-  - On failure it calls `markSpanFailed`, ends the span, and re-throws the original error. It never swallows errors.
-  - The callback runs inside a promise chain, so a synchronous throw still takes the failure path and the span still ends.
-  - It uses `.then(onFulfilled, onRejected)` so the span cannot be ended twice.
-  - The callback receives the `span` and can set its own attributes.
-- `recordErrorOnActiveSpan(error)`: marks the active span (`trace.getActiveSpan()`) as failed without throwing. It does nothing when there is no active span. It deliberately does not call `span.end()`, because the span belongs to whoever opened it, usually the auto-instrumentation's request span.
-- `markSpanFailed` (private): sets the `error.type` attribute, sets `ERROR` status with a message, and records an exception event for `Error` instances.
+  - On failure it calls `markSpanFailed`, ends the span and re-throws. It never swallows errors.
+  - The callback runs inside a promise chain, so a synchronous throw still reaches the failure path and the span still ends.
+- `recordErrorOnActiveSpan(error)` marks the currently active span as failed without throwing. It does nothing if there is no active span. It deliberately does **not** call `span.end()`, because the span belongs to whoever opened it.
+- `markSpanFailed(span, error)` is not exported. It sets the `error.type` attribute, sets `ERROR` status, records the exception event for `Error` instances, and adds `code.filepath`, `code.lineno` and optionally `code.function` attributes.
 
 ## Relationships
-- `@infrastructure/runtime/config`: `isRelaxedEnvironment()` decides how much error detail is recorded.
-- `@guebbit/js-toolkit`: `extractErrorMessage` builds the status message in relaxed environments.
-- `tests/unit/infrastructure/observability/tracer.test.ts`: the unit tests for this file.
-- `src/modules/observability/controllers/get-observability-metrics.ts` and its unit test: neighbors in the dependency graph. The file shows no direct interaction with them.
-- `src/app/error-handling.ts`, `src/infrastructure/adapters/logger.ts`, `src/infrastructure/adapters/mailer.ts` and `src/infrastructure/http/errors.ts`: neighbors in the graph. No direct interaction is visible in this file.
+- `src/infrastructure/runtime/config.ts`: `isRelaxedEnvironment()` decides how much error detail is recorded.
+- `src/infrastructure/adapters/top-app-frame.ts`: `topAppFrame()` is given the error's stack and supplies the top application frame used for the `code.*` attributes outside relaxed environments.
+- `tests/unit/infrastructure/observability/tracer.test.ts` is the unit test for this module.
+- `@guebbit/js-toolkit` (external package): `extractErrorMessage` builds the status message in relaxed environments.
+- `src/app/error-handling.ts`, `src/infrastructure/adapters/logger.ts`, `src/infrastructure/adapters/mailer.ts` and `src/infrastructure/http/errors.ts` are graph neighbors. This file does not import them, and the visible code shows no direct interaction with them.
 
 ## Notes
-- **Error redaction.**
-  - In relaxed environments (development and test), the status message is the full error message, and `recordException` receives the full `Error`.
-  - Elsewhere, only the error `name` is used for the status message and the exception event. The reason is that messages can carry request data, such as the email in a duplicate-key error, and trace backends retain it.
-  - `recordException(error)` would also write `exception.stacktrace`, which exposes absolute paths and dependency internals, so only `{ name }` is recorded.
-- **Non-`Error` throws.** `error.type` falls back to `typeof error`. Exception events are recorded only for `Error` instances.
-- A span that is never ended is never exported. This is why `withSpan` ends it on both paths.
+- Redaction depends on `isRelaxedEnvironment()` (comments say development and test are relaxed).
+  - **Relaxed:** the status message is the full error message, and the full `Error` goes to `recordException`, which includes the stack trace.
+  - **Otherwise:** the status message is only the error `name`, and only `{ name }` is recorded. This avoids leaking request data (for example, a duplicate-key error naming an email) and stack paths to the trace backend. Location is kept as the top app frame in `code.*` attributes.
+- A span that is never ended is never exported. `withSpan` always ends its span, but code that uses `getTracer()` directly must end its own spans.
+- `error.type` is `error.name` for `Error` instances and `typeof error` for anything else. Only `Error` instances get an exception event or a `code.*` frame.
+- Set attributes on the span from inside the `withSpan` callback.
+- The same redaction rule is applied to spans recorded by other libraries by a separate exporter, which the file's comments place in `src/infrastructure/runtime/span-scrub.ts`.

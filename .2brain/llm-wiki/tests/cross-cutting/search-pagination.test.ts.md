@@ -1,36 +1,34 @@
 ---
 source: tests/cross-cutting/search-pagination.test.ts
-sha256: c58507ec759aa96eeaa4cd22babd1b5cbc7c84be17d28fdfdd00bb3ca28168cd
-generated_at: 2026-11-08T09:31:49.059889+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c60f935d1b57ec164ddbc626a522a6c57e90c0f1aba0d828cf14e1533e7b746e
+context_sha256: a107ab019b14a1fc833714ff2c7dcffc0cf77af4313b4160174e8d073db954d1
+generated_at: 2026-12-14T08:32:46.856998+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/search-pagination.test.ts
 
 ## Purpose
-
-Cross-cutting test suite for `normalizePagination`, the single authority on pagination **defaults** (page, pageSize, derived skip). It verifies that the function coerces types, applies correct fallbacks, floors page at 1, and—critically—distinguishes where defaults are set (here) from where bounds are enforced (the HTTP schema layer, which answers 422). It also guards the one path that bypasses schema validation: the `NODE_SETTINGS_PAGINATION_PAGE_SIZE` environment variable.
+Jest tests for `normalizePagination`, the function that decides page defaults for every search. The file also records a design split. `normalizePagination` owns DEFAULTS. It does not own BOUNDS: the request schemas enforce the OpenAPI range (`minimum: 1` / `maximum: 100`) and answer out-of-range requests with a 422.
 
 ## Key elements
-
-- **`describe('normalizePagination', …)`** — single top-level block; every test calls the imported `normalizePagination` directly (no HTTP, no Mongo).
-- **String coercion test** — asserts `'3'`/`'25'` → numbers and `skip === (page-1)*pageSize`.
-- **Default test** — no args, env unset → `{ page: 1, pageSize: 10, skip: 0 }`.
-- **Empty/zero-as-absent test** — `page: ''`, `pageSize: 0` are treated the same as omitted.
-- **Floor-at-1 test** — `page: -5` → `page: 1` (structural guard against a negative `skip` that Mongo cannot run; the 422 for `?page=0` is the schema's job).
-- **No-cap test** — `pageSize: 5000` passes through unchanged; capping here would make the schema's 422 unreachable.
-- **Env-bound test** — `NODE_SETTINGS_PAGINATION_PAGE_SIZE='5000'` is capped at 100 because the env path never hits the request schema.
-- **Env-fallback test** — caller omits `pageSize` → env value (`15`) is used.
-- **Explicit-over-env test** — caller supplies `pageSize: 50` → wins over env `15`.
-- **Non-numeric env test** — `'not-a-number'` causes `normalizePagination()` to throw an error mentioning the variable name.
+- `describe('normalizePagination')` contains the whole suite. It covers these behaviors:
+  - **Coercion and skip:** string `page` and `pageSize` become numbers, and `skip` is derived (`page 3, pageSize 25` gives `skip 50`).
+  - **Defaults:** with no input the result is `{ page: 1, pageSize: 10, skip: 0 }`.
+  - **Empty and zero values:** `''` and `0` are treated as absent, not as 0.
+  - **Page floor:** a page below 1 (e.g. `-5`) is floored to 1. This is a structural guard against a negative `skip`, not a policy.
+  - **No cap on caller page size:** `pageSize: 5000` stays 5000, so the schema's 422 remains reachable.
+  - **Env fallback:** when the caller gives no page size, `NODE_SETTINGS_PAGINATION_PAGE_SIZE` is used (`'15'` gives 15). An explicit page size (`50`) wins over it.
+  - **Env bound:** an env page size of `'5000'` is bounded to 100. No request schema validates this value.
+  - **Env validation:** a non-numeric env value makes `normalizePagination()` throw an error matching `/NODE_SETTINGS_PAGINATION_PAGE_SIZE/`.
+- `setEnvironment({ NODE_SETTINGS_PAGINATION_PAGE_SIZE: ... })` sets or unsets the env var for a test. Passing `undefined` unsets it.
 
 ## Relationships
-
-- **`src/infrastructure/persistence/search.ts`** — exports `normalizePagination`, the sole subject under test.
-- **`tests/support/environment.ts`** — exports `setEnvironment`, used by each test to inject or clear `NODE_SETTINGS_PAGINATION_PAGE_SIZE` so env-dependent cases are isolated.
+- Imports `normalizePagination` from `src/infrastructure/persistence/search.ts` (the unit under test, via the `@infrastructure/persistence/search` alias).
+- Imports `setEnvironment` from `tests/support/environment.ts` (via the `@tests/environment` alias) to control the page-size env var.
 
 ## Notes
-
-- The suite is intentionally **unit-level**: it calls `normalizePagination` in-process and asserts on the returned object. It does not spin up an HTTP server or a Mongo instance.
-- The "does not cap" and "still bounds env" tests look contradictory but encode a deliberate split: request-schema bounds (1–100) vs. the unvalidated env path. If you add a new env-backed pagination source, it will need the same bound here.
-- `setEnvironment` must be called **before** each assertion in env-dependent tests; there is no per-test reset visible in this file, so tests are ordered to not depend on prior env state.
+- Tests that rely on the default page size call `setEnvironment` with `undefined` first, so a leftover env value can't change the expected `10`.
+- The "bounded env size" and "does not cap caller size" tests are deliberately different. The env value never passes through a schema, so it keeps its own bound. The caller value is left to the schema.
+- The comments say bounds are enforced by `@infrastructure/http/schemas` and declared in `openapi.yaml`. The file does not import or test either.
+- The comments say a bad env value is also refused by a boot gate. The file only tests the throw from `normalizePagination`.

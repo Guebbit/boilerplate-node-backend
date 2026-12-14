@@ -1,31 +1,26 @@
 ---
 source: tests/unit/infrastructure/security/subkey.test.ts
-sha256: 0d0fa70c852e99e7ea104df5dae449382afe1e84c9f0a66fb76656a0b508f9fc
-generated_at: 2026-11-08T10:24:58.584971+00:00
-model: ollama:qwen3.8:27b
+source_sha256: fb14f654db68c51b6b82ed52c1db147a3110e0ff3e45ee84fa62100f6c6c246a
+context_sha256: efe6231365fa4cc1b8145eb5319861fad9367c2c7f3b3f7c6ae12a866a625806
+generated_at: 2026-12-14T09:14:37.593225+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/security/subkey.test.ts
 
 ## Purpose
-
-Unit tests for `deriveSubkey`, the HKDF-SHA256 key-derivation helper in the security infrastructure layer. The suite validates RFC conformance, key uniqueness across inputs, instance caching, and output shape, so that regressions in argument order, digest choice, or caching logic are caught immediately.
+Unit tests for `deriveSubkey`, which is HKDF-SHA256 with an empty salt and a 32-byte output, cached per root and info. The suite checks correctness against a standard RFC 5869 vector, key separation, caching, and the shape of the returned key.
 
 ## Key elements
-
-- **`deriveSubkey()` test suite** — a single `describe` block with five `it` cases:
-  - **RFC 5869 A.3 vector** — feeds 22 × `0x0b` (as `'\u000B'.repeat(22)`), empty info, and asserts the first 32 bytes of OKM match the published hex digest.
-  - **Info separation** — same root, two different info strings → different keys.
-  - **Root separation** — two different roots, same info → different keys.
-  - **Cache identity** — repeated call with identical arguments returns the *same* object reference (`toBe`).
-  - **Output shape** — result has `type: 'secret'` and `symmetricKeySize: 32`.
+- **RFC 5869 Appendix A.3 test**: uses a root of 22 `\v` (0x0b) characters and an empty info string. It expects the first 32 bytes of the OKM, `8da4e775…738d2d`, from `.export().toString('hex')`. Because the vector is a known one, a wrong argument order or digest can't pass by agreeing with itself.
+- **Purpose separation**: the same root with `purpose/a` and `purpose/b` must give different keys.
+- **Root separation**: the same purpose under `root-a` and `root-b` must give different keys.
+- **Caching**: two calls with identical inputs return the same instance (`toBe`).
+- **Key shape**: the result has `type === 'secret'` and `symmetricKeySize === 32`.
 
 ## Relationships
-
-- **`src/infrastructure/security/subkey.ts`** — the sole import; every assertion exercises the `deriveSubkey` function exported from that module.
+- Imports `deriveSubkey` from `@infrastructure/security/subkey`, the implementation in `src/infrastructure/security/subkey.ts`. That is the only module under test.
 
 ## Notes
-
-- The RFC vector intentionally uses **empty salt and empty info**, the simplest Appendix A.3 case; a transposed argument order or wrong digest would fail against the fixed hex string.
-- The cache test uses `toBe` (reference equality), not `toEqual`. This is deliberate: it verifies the implementation memoizes the `KeyObject` instance rather than re-deriving an equivalent one.
-- The `root` in the RFC test is a JS string of 22 U+000B characters, relying on the implementation treating each character as one byte. If the production code ever switches to a `Buffer` or `Uint8Array` input type, this fixture will need updating.
+- The returned value is a key object rather than raw bytes. Tests call `.export()` and compare with `Buffer.equals` or hex strings.
+- The RFC vector's IKM is passed as a string of control characters (`'\v'.repeat(22)`), so the root is a string input.

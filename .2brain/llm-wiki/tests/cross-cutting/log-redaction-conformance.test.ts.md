@@ -1,30 +1,33 @@
 ---
 source: tests/cross-cutting/log-redaction-conformance.test.ts
-sha256: dc2057b98fea42765ff6d3935ddb805f533dd25e5ce4ab3e2b2e73ceca94e1e4
-generated_at: 2026-11-14T23:04:08.602044+00:00
-model: ollama:qwen3.8:27b
+source_sha256: dc2057b98fea42765ff6d3935ddb805f533dd25e5ce4ab3e2b2e73ceca94e1e4
+context_sha256: 286f569648dc142fa391f07507fdae0245563b699ae819894f28c75f0d3ab647
+generated_at: 2026-12-14T08:30:01.780486+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/log-redaction-conformance.test.ts
 
 ## Purpose
-Conformance test that pins the repo's log-redaction behavior (field redaction, URL-secret masking, and error-message masking) against a shared set of cases also consumed by the PHP twin. Ensures both implementations produce identical outputs for the same inputs, keeping the redaction contract language-agnostic.
+Conformance test that runs the shared case file `shared/cases/log-redaction.cases.yaml` against this repository's own log-redaction code. The same cases must be answered identically by the PHP twin's logger, so the two implementations stay in agreement. The key lists are in `shared/rules/log-redaction.yaml`, which the redaction code reads. The message mask is code, and this test pins it.
 
 ## Key elements
-- **`redactionCase`** — Zod discriminated-union schema (`kind: 'key' | 'traceUrl' | 'message'`) that validates each YAML case before the test body runs.
-- **`HASH_SPAN`** — Regex (`/\{hash:([^}]*)\}/g`) used in expected-output strings as a placeholder; at assertion time it is replaced by the actual `correlationDigest` of the captured address.
-- **Test body (inside `describeCases`)** — Three branches:
-  - `key`: calls `redactSensitiveFields` on a single-key object and asserts the value was either replaced or kept.
-  - `traceUrl`: calls `redactUrlSecrets` and compares to the expected string (with `{hash:…}` spans resolved).
-  - `message`: calls `serializeError(new Error(input))` and compares `.message`, proving the full serialization path applies the mask.
+- `redactionCase`: a zod discriminated union on `kind`, built on `caseBase` from `@tests/cases`. It has three variants:
+  - `key`: has a `key` and `expect` of `'redact'` or `'keep'`.
+  - `traceUrl`: has an `input` request target and an `expect` string.
+  - `message`: has an `input` message and an `expect` masked string.
+- `HASH_SPAN`: a regex matching `{hash:X}` spans in an expected string. Each span stands for the digest of `X`.
+- `describeCases('log-redaction', redactionCase, ...)`: registers one test per case, with a handler that branches on `kind`:
+  - `key`: calls `redactSensitiveFields({ [key]: 'value' })`. The result counts as `keep` if the value is unchanged and as `redact` otherwise.
+  - `traceUrl`: compares `redactUrlSecrets(input)` with `expect`.
+  - `message`: compares `serializeError(new Error(input)).message` with `expect`.
 
 ## Relationships
-- **`src/infrastructure/adapters/logger.ts`** — source of `redactSensitiveFields` and `serializeError`; the units under test for the `key` and `message` cases.
-- **`src/infrastructure/runtime/otel-sdk.ts`** — source of `redactUrlSecrets`; the unit under test for the `traceUrl` case.
-- **`src/infrastructure/security/pseudonymise.ts`** — provides `correlationDigest`, used to resolve `{hash:…}` placeholders in expected outputs so the assertion compares against the real digest.
-- **`tests/support/cases.ts`** — provides `caseBase` (shared Zod base with fields like `id`, `description`) and `describeCases` (the runner that loads the YAML file, validates each entry, and calls the per-case callback).
+- `src/infrastructure/adapters/logger.ts`: supplies `redactSensitiveFields` (the key-redaction walk) and `serializeError` (the error serializer that every logged error passes through).
+- `src/infrastructure/runtime/otel-sdk.ts`: supplies `redactUrlSecrets`, which masks secrets in span request targets.
+- `src/infrastructure/security/pseudonymise.ts`: supplies `correlationDigest`. It expands `{hash:X}` spans in the expected strings into the actual digest.
+- `tests/support/cases.ts` (imported as `@tests/cases`): supplies `caseBase` and `describeCases`, which load and run the shared cases.
 
 ## Notes
-- The YAML case file and the redaction key-list (`shared/rules/log-redaction.yaml`) live outside this repo's source tree; they are the single source of truth shared with the PHP twin. Changing the rules changes the test expectations without touching this file.
-- The `message` branch deliberately routes through `serializeError` rather than calling a lower-level mask function, so a regression in the serialization wiring (e.g., mask applied after serialization) would be caught here.
-- `{hash:…}` spans are a *test-only* convention: production code never emits them; they exist so the expected string can reference a digest without hard-coding the hash value.
+- For `traceUrl` and `message` cases, `{hash:X}` spans are replaced with `correlationDigest(X)` before comparison. The YAML therefore does not hard-code digests, which may differ per environment.
+- `message` cases go through `serializeError` rather than a mask function directly. The comment in the file says this also proves the wiring.

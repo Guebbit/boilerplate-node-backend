@@ -1,36 +1,35 @@
 ---
 source: tests/cross-cutting/write-routes-are-guarded.test.ts
-sha256: a588a4490d0024ee25f3de4cff61cde7488d4be3cff98b7343f2e8d20475ff7a
-generated_at: 2026-11-14T23:09:21.225632+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 87a2572b66e25b82ae834355769394b001956936e3efe4bd363f0980c0582ae5
+context_sha256: d492e14e8a1fcc689ce560059ee540504f10c2a25772f734500c86c2d2aefbbd
+generated_at: 2026-12-14T08:34:41.955255+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/write-routes-are-guarded.test.ts
 
 ## Purpose
-
-App-wide invariant test: every write route (POST, PUT, PATCH, DELETE) across every routed module must be authenticated and behind a `requirePermission` key unless explicitly listed in `WRITE_EXCEPTIONS`. It exists because per-module `routes.test.ts` suites only enforce authorization locally; a new module without its own test file would be guarded by nothing. This file states the property once, for all modules, so new modules inherit the guarantee automatically.
+An app-wide Jest guard asserting that every write route (POST/PUT/PATCH/DELETE) in every routed module is authenticated and sits behind a `requirePermission` key by default. Routes that deliberately differ must be listed in `WRITE_EXCEPTIONS` with a reason. It lives here, rather than in each module's `routes.test.ts`, so that a module with no route test (or a newly added one) is still covered.
 
 ## Key elements
-
-- **`WRITE_METHODS`** — `Set` of the four state-changing HTTP methods this guard applies to.
-- **`WriteException`** (interface) — shape of a single exception entry: `requiresAuth: boolean` and `reason: string`.
-- **`WRITE_EXCEPTIONS`** — `Record<string, WriteException>` keyed by `` `${module} ${METHOD} ${path}` ``. Every write route that deliberately skips the identity guard, the permission key, or both. Each entry carries a human-written justification.
-- **`jest.mock` blocks** — stub out the `cache`, `route-flag`, `upload`, and `rate-limit` middlewares using helper factories re-exported from `@tests/routes` so the test can inspect guard wiring without real middleware side-effects.
-- **Imports from `@tests/routes`** — `effectiveRouteTable`, `guardsOn`, `identityGuardIndex` (the inspection API used to read a module's router and classify its middleware).
-- **Imports from `@tests/routed-modules`** — `ROUTED_MODULES`, the list of every module that exposes an Express `Router`.
-- **Imports from `@tests/paths`** — `MODULES_ROOT`, filesystem root used to locate module routers on disk.
+- `WRITE_METHODS`: the set of state-changing HTTP methods the guard applies to.
+- `WriteException` (`requiresAuth`, `reason`): describes one exemption. `requiresAuth: false` is for routes with no session by nature (login, signup, or an emailed or cookie token acting as the credential). `requiresAuth: true` means authenticated but keyless, because the write is scoped to the caller's own resource.
+- `WRITE_EXCEPTIONS`: record keyed `${module} ${METHOD} ${path}`. All current entries are in the `account` module (profile, email change, password, reauth, 2FA, sessions, OAuth links, email verification, login/refresh/logout).
+- `writesOn(router)`: lists a router's write routes as `METHOD path` signatures, using `effectiveRouteTable`.
+- Test cases:
+  - Module coverage: every module directory containing `routes.ts` must appear in `ROUTED_MODULES`. Keys containing `@` are extra mounts and are ignored.
+  - No stale exceptions: every exception for a deployed module must still match a mounted write route.
+  - Per-route test (`it.each` over each module's writes):
+    - Default route: it must have `requirePermissionGuard` and an identity guard, with the identity guard first.
+    - Exception route: it must have no permission guard, and an identity guard only if `requiresAuth` is true.
 
 ## Relationships
-
-- **`tests/support/routes.ts`** — Primary dependency. Supplies the route-table inspection helpers (`effectiveRouteTable`, `guardsOn`, `identityGuardIndex`) and the four middleware mock factories (`cacheMock`, `routeFlagMock`, `storageMock`, `securityMock`) that this file reuses to isolate guard wiring from real middleware side-effects.
-- **`tests/support/routed-modules.ts`** — Provides `ROUTED_MODULES`, the enumeration of all modules this test iterates over.
-- **`tests/support/paths.ts`** — Provides `MODULES_ROOT`, the filesystem root this test uses to resolve module directories from disk.
+- `tests/support/routes.ts`: provides `effectiveRouteTable`, `guardsOn` and `identityGuardIndex`, which are used to inspect routers. It also provides the `cacheMock`, `routeFlagMock`, `storageMock` and `securityMock` factories, which this test uses as mocks for the cache, route-flag, upload and rate-limit middlewares.
+- `tests/support/routed-modules.ts`: supplies `ROUTED_MODULES`, the map of module name to router that is iterated.
+- `tests/support/paths.ts`: supplies `MODULES_ROOT`, which is scanned for module directories that have a `routes.ts`.
 
 ## Notes
-
-- `WRITE_EXCEPTIONS` is intentionally **long**, not a short allowlist. Most writes in the app are user-scoped (cart, wishlist, address book, session management) and need a session but not a permission key; only a handful need no session at all (login, signup, token-confirmed links).
-- `requiresAuth: false` is reserved for two cases only: the route runs before a session can exist, or a token *in the request* is itself the credential. Every other exception is `requiresAuth: true` (authenticated but keyless).
-- Adding a new write route to an existing module means either accepting the default (auth + permission key) or adding a `WRITE_EXCEPTIONS` entry with a `reason`. Omitting both will cause this test to fail.
-- A new routed module that forgets to register itself in `ROUTED_MODULES` will simply not be covered by this test — the safety net is only as wide as the enumeration.
-- The file content is truncated in the snapshot above; additional exception entries and the actual `describe`/`it` test body follow.
+- Modules with no write routes (e.g. `observability`) are skipped, because `it.each` rejects an empty table.
+- Exceptions for modules not in `ROUTED_MODULES` are not treated as stale, since the module may be removed or not part of the deployed tier.
+- Adding a new write route that needs no key means adding an entry here with a reason. Otherwise the test fails.
+- `POST /export` is a deliberate exception: it is a read sent as a POST because `requireFreshAuth` needs a body-free request.

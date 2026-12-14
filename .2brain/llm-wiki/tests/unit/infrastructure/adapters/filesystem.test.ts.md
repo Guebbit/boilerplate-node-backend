@@ -1,33 +1,43 @@
 ---
 source: tests/unit/infrastructure/adapters/filesystem.test.ts
-sha256: 424eae79ce6236d87ee96b96eb91ecd372b019e0e4788521c31faa8e06a6c229
-generated_at: 2026-11-08T10:06:39.096299+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:57:29.942479+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/filesystem.test.ts
 
 ## Purpose
-
-Unit tests for the filesystem adapter (`@infrastructure/adapters/filesystem`), covering file moving with cross-device fallback, path normalisation, directory reaping, unreferenced-file pruning, and atomic writes. Each function is tested for its happy path, error contract, and edge cases (missing directories, dangling symlinks, subdirectories).
+Jest unit tests for the filesystem adapter at `@infrastructure/adapters/filesystem`. The central concern is `moveFile`. Uploads are staged in the system temp directory and committed into the public directory, which usually sit on different devices. `rename` fails across devices with `EXDEV`, so the copy-then-unlink fallback is the path that normally runs in production. The file also covers `toPosixPath`, `reapDirectory` and `pruneUnreferenced`.
 
 ## Key elements
-
-- **`moveFile` tests** — Verifies source-removal + destination-integrity, overwrite semantics, and that a missing destination directory throws. A nested `describe` forces the EXDEV path by mocking `rename` to reject with `code: 'EXDEV'`, confirming the copy-then-unlink fallback produces identical results and that non-EXDEV errors (e.g. `EACCES`) still surface.
-- **`toPosixPath` tests** — Confirms all backslashes are rewritten (not just the first), idempotence on already-posix paths, and no-op on separator-free strings.
-- **`reapDirectory` tests** — Checks cutoff-based deletion, that subdirectories are skipped, that dangling symlinks are tolerated (counted but not fatal), and that a non-existent directory yields `{ checked: 0, reaped: 0 }` rather than throwing.
-- **`pruneUnreferenced` tests** — Validates that only files absent from the `keep` set are deleted, the optional minimum-age parameter preserves young files, and subdirectories / missing directories are handled gracefully.
-- **`writeFileAtomically` tests** — Confirms the target is updated and no temp file remains on success; on mid-write failure the prior file is untouched and the temp file is cleaned up; the write error is rethrown even when no temp file was created.
-- **`stage` helper** — Creates a named file under the per-test temp root and returns its path.
+- **`root` / `stage(name, contents?)`**: `root` is a per-test temp directory made with `mkdtemp`. `stage` writes a file into it and returns the path.
+- **`beforeEach` / `afterEach`**: create `root`, then remove it afterwards. `afterEach` also calls `jest.dontMock('node:fs/promises')` and `jest.resetModules()` so mocks don't leak between tests.
+- **`describe('moveFile')`**:
+  - Moves the file with its contents intact and leaves nothing at the source.
+  - Overwrites an existing destination.
+  - Throws when the destination directory is missing.
+  - Cross-device sub-suite: `rename` is mocked to reject with `EXDEV`, and the result must match the fast path (source gone, destination has the bytes).
+  - A non-`EXDEV` error (`EACCES`) must still be rethrown rather than retried as a copy.
+- **`describe('toPosixPath')`**: rewrites every backslash separator, leaves already-POSIX paths unchanged (idempotent), and leaves paths with no separators unchanged.
+- **`describe('reapDirectory')`** (`reapDirectory(dir, cutoff, label)` returns `{ checked, reaped }`):
+  - Deletes only files whose mtime is at or before the cutoff.
+  - Leaves subdirectories alone.
+  - Skips entries that vanish before `stat`, using a dangling symlink to simulate this.
+  - Returns `{ checked: 0, reaped: 0 }` for a nonexistent directory.
+- **`describe('pruneUnreferenced')`** (`pruneUnreferenced(dir, keepSet, minAgeMs?)` returns `{ checked, reaped }`):
+  - Deletes only files whose names are not in `keep`.
+  - Leaves subdirectories alone.
+  - Returns zero for a nonexistent directory.
+  - Spares unreferenced files younger than the minimum age.
+  - When `stat` fails with `EACCES`, keeps the file and checks that a warning was logged with `{ file, error }`.
+  - A further test, which the visible portion cuts off, covers a file that vanishes between the listing and the stat. It mocks `stat` to answer `ENOENT` and is titled as expecting silence.
 
 ## Relationships
-
-No direct import or reference to `tests/unit/scripts/pairing/spec-identity.test.ts` appears in this file. Both files share the same `jest.doMock` + dynamic `import()` mocking pattern for `node:fs/promises`, suggesting a project-wide testing convention for filesystem-dependent modules.
+- Imports the module under test, `@infrastructure/adapters/filesystem`, dynamically inside each test, so that mocks registered before the import take effect after the module registry is reset.
+- Imports `@infrastructure/adapters/logger` in the unreadable-file test and spies on its `logger.warn`.
 
 ## Notes
-
-- Every test obtains the module under test via `await import('@infrastructure/adapters/filesystem')` after (optionally) calling `jest.doMock`. This is intentional: `jest.doMock` only affects *subsequent* imports, so the dynamic import picks up the mock.
-- `afterEach` explicitly calls `jest.dontMock('node:fs/promises')` **before** `jest.resetModules()`. The comment explains that `doMock` would otherwise outlive `resetModules` and leak into later `describe` blocks.
-- The EXDEV test is forced via a mock rather than relying on the host's actual filesystem layout, because "on a normal Linux deployment [the cross-device branch] is the only branch that ever runs" — but CI containers may share one device.
-- `reapDirectory` and `pruneUnreferenced` both accept a human-readable label (e.g. `'Test'`) as a parameter, presumably for log messages in production; tests pass a constant.
-- All tests operate on a fresh `mkdtemp` directory torn down in `afterEach`, so there is no shared state between test cases.
+- The cross-device case is forced with a mock because whether temp and repo share a filesystem depends on the host running the suite.
+- `EACCES` is injected through a mocked `stat` instead of real permissions because the suite may run as root.
+- A `doMock` persists across `resetModules`, so the explicit `dontMock` in `afterEach` is required.
+- `moveFile` throwing on failure is part of its contract: a silent failure would leave the database recording a URL for missing bytes.

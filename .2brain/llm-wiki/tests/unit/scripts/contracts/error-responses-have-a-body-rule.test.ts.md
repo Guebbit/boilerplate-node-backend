@@ -1,36 +1,34 @@
 ---
 source: tests/unit/scripts/contracts/error-responses-have-a-body-rule.test.ts
-sha256: 2a4ede1aa3617d209c07cf6093654fe40c4f58e953766125daa3b838549fe706
-generated_at: 2026-11-15T00:25:44.223478+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6a44546f5e77357dfdd1a4906c510c540d9b7b4d74b98610da374df4c8dbf5ff
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:21:43.446631+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/error-responses-have-a-body-rule.test.ts
 
 ## Purpose
-
-Verifies the `error-responses-have-a-body` Spectral rule, which catches error responses that declare no `content` at all — a gap the separate problem-JSON rule misses because it only selects existing `.content` nodes. The test drives the real Spectral CLI against generated scratch OpenAPI documents and asserts which response paths get flagged.
+Tests the `error-responses-have-a-body` Spectral rule from the bundle's OpenAPI ruleset. The existing problem-JSON rule selects `.content`, so an error response that declares no body at all escapes it. This rule catches that case, and the test checks it by running the real Spectral CLI against small generated specs.
 
 ## Key elements
-
-- **`bodylessFindings(responses: string)`** — writes a minimal OpenAPI 3.1 spec into a temp directory, runs the local `spectral` binary with the project ruleset, and returns the JSON-pointer paths of findings whose `code` is `error-responses-have-a-body`.
-- **`RULESET`** — resolves to `shared/contracts/spectral.yaml` (the bundle's ruleset where the rule is defined).
-- **`SPECTRAL`** — resolves to the local `node_modules/.bin/spectral` binary, the same one `npm run lint:openapi` invokes.
-- **`run`** — promisified `execFile`; used instead of a sync call because the CLI takes ~1 s to start.
-- **`scratch` / `afterEach`** — tracks temp folders created during the run and removes them recursively after each test case.
-- **Test: "flags an inline error with no content, and a $ref to a contentless component"** — asserts that both a bare inline `500` and a `$ref` to a content-less component response are reported.
-- **Test: "accepts a deliberately empty error marked x-not-problem, and an error with a body"** — asserts that `x-not-problem: true` suppresses the finding, that a response with `content` passes, and that a `200` is never flagged.
+- `run`: `execFile` wrapped with `promisify`, so the CLI doesn't block the event loop.
+- `scratch` and the `afterEach` hook: track the temp folders each case creates and remove them after each test.
+- `RULESET`: path to `shared/contracts/spectral.yaml`, where the rule lives.
+- `SPECTRAL`: path to the locally installed Spectral binary, the same one `npm run lint:openapi` uses.
+- `bodylessFindings(responses)`:
+  - Writes a minimal OpenAPI 3.1 document to a temp folder. It has a `Bare` component response with no content and a `GET /x` operation whose `responses` come from the argument.
+  - Runs `spectral lint --format json` with the ruleset.
+  - Returns the dotted JSON paths of findings whose code is `error-responses-have-a-body`.
+- Test cases:
+  - An inline `500` without content and a `404` that `$ref`s the contentless `Bare` component are both flagged. The expected paths are `components.responses.Bare` and `paths./x.get.responses.500`.
+  - A `503` marked `x-not-problem: true`, a `422` with an `application/problem+json` body, and a `200` without a body produce no findings.
 
 ## Relationships
-
-No source-file graph neighbors are tracked. At runtime the test depends on two external artifacts resolved by relative path:
-
-- `shared/contracts/spectral.yaml` — the ruleset containing the rule under test; the test passes it to `spectral lint --ruleset`.
-- `node_modules/.bin/spectral` — the CLI binary the test execs; it must be installed (`npm install`) before the test can run.
+No graph neighbors. The test reaches the ruleset and the Spectral binary by filesystem path rather than by import.
 
 ## Notes
-
-- Spectral lints the **resolved** document, so a `$ref`-d response is reported at its component path (`components.responses.Bare`), not at the referencing operation.
-- The Spectral CLI exits non-zero on any error-severity finding; the test catches that rejection and still reads `stdout`, because other unrelated rules may also fire on the scratch document.
-- The scratch spec is always a single `paths./x.get` operation; the `responses` parameter is the YAML body indented by 8 spaces and is pasted directly into the template.
-- The `x-not-problem` extension is the opt-out mechanism the rule checks before flagging a body-less response.
+- A non-zero Spectral exit code is ignored. The `catch` reads `stdout` from the rejected promise, because other findings on the scratch document may make the run fail.
+- Spectral lints the resolved document, so a `$ref`'d contentless response is reported at its component path, not at the referencing operation.
+- Results are compared via `toSorted()`, so the order of findings doesn't matter.
+- The tests spawn a real CLI process (the code comments say it takes about a second to start), so they are slower than typical unit tests.

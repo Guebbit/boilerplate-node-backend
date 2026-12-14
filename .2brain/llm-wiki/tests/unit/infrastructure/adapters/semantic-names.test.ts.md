@@ -1,36 +1,36 @@
 ---
 source: tests/unit/infrastructure/adapters/semantic-names.test.ts
-sha256: a7b083c5bbecaac4db73aa6621258ea01daee35a22dc6925a6b50a794ca6f481
-generated_at: 2026-11-08T10:10:37.702148+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a7b083c5bbecaac4db73aa6621258ea01daee35a22dc6925a6b50a794ca6f481
+context_sha256: b4285aaf7a3be46eb37922c15ebe63f53da9391c87a1470193b77effcb69bbb2
+generated_at: 2026-12-14T09:01:43.939408+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/semantic-names.test.ts
 
 ## Purpose
-
-Unit tests for the `toSemanticNames` mapper (internal field name → OpenTelemetry semantic-convention name) and an integration check that the Winston console transport applies the rename after redaction has already run on the original code names.
+Unit tests for `src/infrastructure/adapters/semantic-names.ts`, which renames the field names application code writes into the OpenTelemetry semantic-convention names that appear on a log line. The file also checks that the rename is wired into the real console transport format, in the correct order relative to redaction.
 
 ## Key elements
-
-- **`describe('toSemanticNames')`** — six cases covering:
-  - Every key in `SEMANTIC_LOG_NAMES` is renamed and the key-count is preserved.
-  - Unmapped fields pass through unchanged.
-  - `actorRole` becomes `user.roles` wrapped in a single-element array.
-  - A structured `error` object is spread onto `exception.type`, `exception.message`, `exception.stacktrace`, `exception.cause`, and non-standard fields (e.g. `code`) are collected under `exception.details`.
-  - A bare string `error` becomes just `exception.message`.
-  - `metadata` is **not** deep-cloned — the test asserts reference identity with `toBe`.
-- **`describe('the transport format applies the rename')`** — one case that calls `resolveConsoleFormat().transform(…)` with a production environment (`NODE_LOG_PERSONAL_FIELDS: 'redact'`) and asserts the final JSON line carries semantic names, that `ip` was redacted *before* being renamed to `client.address`, and that the original code-name keys are absent.
-- **`MESSAGE` / `LEVEL` symbols** — local aliases for `Symbol.for('message')` and `Symbol.for('level')` used to read Winston's internal slot on the rendered output object.
+- **`describe('toSemanticNames')`**: pure-function tests of the rename:
+  - Every key in `SEMANTIC_LOG_NAMES` is renamed to its mapped name and keeps its value, with no fields added or dropped.
+  - Fields with no mapping (`level`, `message`, `rung`) pass through unchanged.
+  - `actorRole` becomes `user.roles` as a one-entry array (`{ 'user.roles': ['admin'] }`).
+  - A serialised `error` object is spread into `exception.type`, `exception.message`, `exception.stacktrace`, `exception.cause`, and `exception.details`. Extra properties such as `code` go into `exception.details`.
+  - A bare `error` string becomes `exception.message` only.
+  - Nested objects are not opened: `metadata` is returned as the same reference, so `actorUserId` inside it is not renamed.
+- **`describe('the transport format applies the rename')`**: an end-to-end test.
+  - It sets `NODE_ENV=production` and `NODE_LOG_PERSONAL_FIELDS=redact`.
+  - It runs a log record through `resolveConsoleFormat().transform(...)`.
+  - It parses the JSON that Winston stores under `Symbol.for('message')`.
+  - It asserts the semantic names: `service.name`, `user.id`, `client.address`, `user_agent.original`, `trace_id`, `http.response.status_code`, `exception.type`, and `exception.message`.
+  - It asserts that `actorUserId` and `ip` are absent from the output.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/semantic-names.ts`** — the module under test; supplies `SEMANTIC_LOG_NAMES` (the mapping table) and `toSemanticNames` (the rename function).
-- **`src/infrastructure/adapters/logger.ts`** — supplies `resolveConsoleFormat`, the factory that returns the Winston transform used in the transport-level test.
-- **`tests/support/environment.ts`** — supplies `setEnvironment`, used to switch `NODE_ENV` and `NODE_LOG_PERSONAL_FIELDS` for the redaction test.
+- `semantic-names.ts`: provides `SEMANTIC_LOG_NAMES` (the mapping table, which also drives the first test) and `toSemanticNames` (the function under test).
+- `logger.ts`: provides `resolveConsoleFormat`, the real transport format whose output is checked in the second block.
+- `tests/support/environment.ts`: provides `setEnvironment`, used to set the env vars for the format test. The test imports it as `@tests/environment`.
 
 ## Notes
-
-- **Redaction ordering is load-bearing.** The transport test explicitly verifies that redaction matches on the *code* name (`ip`) before the rename produces `client.address`. Reversing the order would silently skip redaction.
-- **`metadata` must remain a reference.** The `toBe` assertion guards against an accidental `structuredClone` or spread in the rename path; downstream consumers rely on object identity.
-- **`exception.details`** is the escape hatch for error fields that have no dedicated `exception.*` attribute (e.g. `code: 11_000`); it is always an object, never a scalar.
+- The format test checks ordering. Redaction runs on the code-side name `ip` before the rename, so `client.address` is `'[REDACTED]'`. Renaming first would have missed it.
+- The first test builds its input from `SEMANTIC_LOG_NAMES` itself, so new mappings are covered without editing the test. Entries whose rename is more than a plain key swap (such as the `actorRole` list or the `error` spread) need their own cases.

@@ -1,33 +1,32 @@
 ---
 source: shared/rules/schemas/rate-limits.generated.schema.json
-source_sha256: ccc20dc321237a7e51200c9a1f13c1a184712a37425b2f31d718275e5fb36ba4
+source_sha256: 8b3c5da87fe4e54c2d54eade6e32bbfb609ccd58bebadca6841ab52fbb1aba1f
 context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-11-22T02:28:16.964366+00:00
+generated_at: 2026-12-14T07:34:28.053769+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/rules/schemas/rate-limits.generated.schema.json
 
 ## Purpose
-A generated JSON Schema (draft 2020-12) that validates a rate-limit configuration document. It defines the shape of a top-level `rateLimits` map in which each entry describes one named rate limiter (its namespace, env-var override, default max, window, and metadata).
+A generated JSON Schema (draft 2020-12) that describes the shape of a rate-limit registry: a single `rateLimits` object mapping arbitrary string keys to rate-limit definitions. It lets tooling validate that each entry declares its identity, environment-variable override, default ceiling, window, bounds description, and audit setting.
 
 ## Key elements
-- **`rateLimits`** (required, only allowed top-level key): an object with string keys; each value is a rate-limit entry. Extra top-level properties are rejected.
-- **Entry fields** (all required unless noted; `additionalProperties: false`):
+- **`rateLimits`** (required, only top-level property): an object whose keys are any string and whose values are rate-limit entries. No other top-level properties are allowed.
+- **Entry fields**, all required, with no extra properties allowed:
   - `name`: non-empty string.
-  - `namespace`: kebab-case string, matching `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`.
-  - `environmentVariable`: must match `^NODE_[A-Z0-9_]+$`.
-  - `defaultMax`: positive integer, up to 9007199254740991.
-  - `windowMs`: either the literal string `"shared"` or a positive integer (max 9007199254740991).
+  - `namespace`: kebab-case string matching `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`.
+  - `environmentVariable`: string matching `^NODE_[A-Z0-9_]+$`.
+  - `defaultMax`: positive integer, at most 9007199254740991.
+  - `windowMs`: either the literal string `"shared"` or a positive integer up to 9007199254740991.
   - `bounds`: non-empty string.
-  - `audited`: boolean.
-  - `onStoreError` (optional): enum `"memory"` or `"pass"`.
+  - `audited`: either a boolean or the literal string `"first"`.
 
 ## Relationships
-No graph neighbors are listed, so no dependencies or consumers are visible from this file alone.
+No dependency-graph neighbors. Nothing in the file references other files.
 
 ## Notes
-- The `.generated` name indicates it is produced by tooling. Edit the source of truth, not this file; the source is not identified here.
-- The `maximum: 9007199254740991` bounds and the `propertyNames`/`exclusiveMinimum` style are consistent with schema generation from a Zod-like definition. This is an inference, not stated in the file.
-- `windowMs: "shared"` is a sentinel string. This file does not say what it refers to.
-- The schema only validates structure and formats. It does not say what `bounds` contains or what `onStoreError` values do at runtime.
+- The `.generated.` in the filename marks this as a generated artifact. Edit the source it is generated from, not this file. The source is not identified here.
+- `windowMs: "shared"` is a sentinel string. The file does not say what it is shared with.
+- The file does not define what `bounds` contains beyond being a non-empty string, or what `"first"` means for `audited`.
+- Environment variable names must start with the `NODE_` prefix.

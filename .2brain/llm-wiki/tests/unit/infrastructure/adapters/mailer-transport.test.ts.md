@@ -1,40 +1,51 @@
 ---
 source: tests/unit/infrastructure/adapters/mailer-transport.test.ts
-sha256: 90795c8fe527fba7a0c79ca2dbfd32c1e05d3d56e961ca1281c1254c163184b8
-generated_at: 2026-11-08T10:09:15.261034+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9d808777d8abbc798523191e7feef87496fda3cb6c1a38f80c0cb32e7445e306
+context_sha256: b7b900031367a945b9a15e8f34d01ea95bf1542d0e1c96891cb8509a89edfd7a
+generated_at: 2026-12-14T09:00:35.885580+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/mailer-transport.test.ts
 
 ## Purpose
-
-Unit tests for the SMTP transport configuration and the `NODE_MAIL_TRANSPORT` selection mechanism. The suite verifies that TLS mode is correct per port (a security decision, not just a setting), that credentials and identity defaults are safe, that the nodemailer transport disables file/URL access from message content, and that `resolveMailTransport` / `mailDelivers` behave correctly for every registered transport and for unrecognised values. The entire `nodemailer` module is mocked so no socket is ever opened.
+Unit tests for the SMTP transport configuration in `smtp-transport.ts` and for which transport `NODE_MAIL_TRANSPORT` selects in `mail-transports.ts`. The suite normally runs on the `log` double, so the production `smtp` branch is reached only by naming it explicitly, with `nodemailer` mocked so no socket opens. The file exists mainly to pin a security decision: `secure` (implicit TLS) must follow the port, being true only on 465.
 
 ## Key elements
-
-- **`jest.mock('nodemailer', …)` / `createTransportMock`** — replaces `createTransport` with a spy that returns `{ sendMail: jest.fn() }`, letting tests assert on the options object without any network I/O.
-- **`transportOptions(environment)`** — helper that clears the mock, calls `resetTransporter()`, sets the given env, triggers one `sendTemplatedEmail` call (envelope is irrelevant), and returns the first options argument passed to `createTransport`.
-- **`SMTP_ENVIRONMENT`** — minimal env record (`NODE_MAIL_TRANSPORT: 'smtp'`, `NODE_SMTP_HOST`) reused across SMTP-related tests.
-- **TLS-mode describe block** — asserts `secure: true` only on port 465, `secure: false` + `requireTLS: true` on 587, `secure: false` on other ports, and the 587 default when no port is set.
-- **Credentials & identity describe block** — asserts auth passthrough, empty-string fallback (not `undefined`) for user/pass, and `name: ''` when `NODE_SMTP_NAME` is unset.
-- **`resolveMailTransport` describe block** — verifies default-to-smtp, explicit `log`/`outbox` selection, and that an unrecognised value throws rather than silently falling back.
-- **`mailDelivers` describe block** — table-driven tests for the "does this transport actually reach a person" predicate across all transport names, missing hosts, blank values, unparseable slices, and case/padding variants.
+- **`createTransportMock`**: a `jest.fn` standing in for `nodemailer.createTransport`. It captures the options object passed in.
+- **`transportOptions(environment)`**: helper that clears the mock, calls `resetTransporter()`, applies the environment with `setEnvironment`, and sends a templated email via `sendTemplatedEmail` with the fixture template. Send errors are swallowed. It returns the first `createTransport` call's options. Varying the configuration is therefore "reset plus a send", not `jest.resetModules()` with a dynamic import.
+- **`SMTP_ENVIRONMENT`**: the base env (`NODE_MAIL_TRANSPORT=smtp`, `NODE_SMTP_HOST`) shared by the SMTP cases.
+- **`registerFixtureMail()`**: called at module scope, because this tier ships no real mail template.
+- **Test groups**:
+  - Test environment: the `log` double yields `jsonTransport` with file and URL access disabled.
+  - File and URL access: `disableFileAccess` and `disableUrlAccess` are true on SMTP.
+  - Timeouts: connection, greeting and socket timeouts are all 10,000 ms.
+  - TLS follows the port:
+    - `secure` is true only on 465 and false on 587, 25 and other ports.
+    - With no port set, the default is 587 with `secure` false.
+    - `requireTLS` is true on every non-465 port (587, 2525, and 1025 by default) and false on 465.
+    - `NODE_SMTP_REQUIRE_TLS=false` turns it off, for a plain-SMTP sink such as Mailpit.
+  - Credentials and identity: `auth` is passed through, falls back to `{user:'', pass:''}`, and `name` (EHLO) defaults to `''`.
+  - `resolveMailTransport`: honours `log` and `outbox`, and throws `Unknown NODE_MAIL_TRANSPORT: "..." . Allowed: smtp, ...` for unrecognised names instead of falling back to SMTP.
+  - `mailDelivers`: a `it.each` table of whether a configuration reaches a person (see Notes).
 
 ## Relationships
-
-- **`src/infrastructure/adapters/mailer.ts`** — `sendTemplatedEmail` is called solely to trigger lazy transport construction so the mock captures the options.
-- **`src/infrastructure/adapters/smtp-transport.ts`** — `resetTransporter` clears the memoised transport between test cases so the next send rebuilds with new env.
-- **`src/infrastructure/adapters/mail-transports.ts`** — source of `resolveMailTransport` and `mailDelivers`, the two functions under test in the last two describe blocks.
-- **`src/infrastructure/adapters/config.ts`** — `mailConfig.readIn` / `mailConfig` provide the parsed config slice that `mailDelivers` and `resolveMailTransport` consume.
-- **`scenarios/support/doubles/mail-log.ts`** — `logMailTransport` imported for identity assertion in the `resolveMailTransport` test.
-- **`scenarios/support/doubles/mail-outbox.ts`** — `outboxMailTransport` imported for the same purpose.
-- **`tests/support/environment.ts`** — `setEnvironment` and `withoutEnvironmentInThisFile` isolate per-test and per-describe-block env state.
+- **`smtp-transport.ts`**: provides `resetTransporter`, and the lazily built, memoised transporter whose options are asserted.
+- **`mailer.ts`**: `sendTemplatedEmail` is the entry point that triggers transport construction.
+- **`mail-transports.ts`**: provides `resolveMailTransport` and `mailDelivers`, both tested directly.
+- **`config.ts`**: provides `mailConfig`, whose `readIn` method builds the config slice passed to `mailDelivers`.
+- **`scenarios/support/doubles/mail-log.ts`** and **`mail-outbox.ts`**: `logMailTransport` and `outboxMailTransport` are the expected results of `resolveMailTransport` for `log` and `outbox`.
+- **`tests/support/environment.ts`**: `setEnvironment` and `withoutEnvironmentInThisFile` control the environment variables.
+- **`tests/support/fixture-mail.ts`**: `FIXTURE_TEMPLATE` and `registerFixtureMail` supply a stand-in template.
 
 ## Notes
-
-- The suite's default transport is the `log` double (registered by `tests/support/setup-environment.ts`); the `smtp` branch is exercised only by explicitly setting `NODE_MAIL_TRANSPORT: 'smtp'` while `nodemailer` remains mocked. No real socket opens in any test.
-- `transportOptions` deliberately uses `resetTransporter()` + a send rather than `jest.resetModules()` + dynamic import, because the transport is memoised on first *use*, not at module scope.
-- `disableFileAccess` / `disableUrlAccess` are asserted on the transport options because that is the only layer where message content cannot override them.
-- Empty-string credentials (`{ user: '', pass: '' }`) are intentional: email is not a hard boot dependency, so the failure surfaces at send time, not process start.
-- `withoutEnvironmentInThisFile` is applied to the `resolveMailTransport` and `mailDelivers` describes to guarantee each case starts from a clean "nothing set" baseline.
+- The `secure` and `requireTLS` tests are security-sensitive. The comments explain that `secure: true` on 587 breaks the connection. `secure: false` on 465 would send AUTH credentials over a channel assumed to be encrypted. Without `requireTLS`, an attacker who strips the STARTTLS advertisement could capture credentials.
+- Missing SMTP credentials deliberately become empty strings rather than `undefined`, so an unconfigured mailer does not block boot and the failure surfaces at send time.
+- `mailDelivers` cases:
+  - Smtp needs a non-blank host.
+  - `log` is false.
+  - `outbox` is true.
+  - An unregistered name is false.
+  - The transport name is trimmed and case-insensitive.
+  - A config slice that fails to parse (for example, a non-numeric `NODE_SMTP_PORT`) is false.
+- The `resolveMailTransport` and `mailDelivers` blocks use `withoutEnvironmentInThisFile` so each case starts with `NODE_MAIL_TRANSPORT` and `NODE_SMTP_HOST` unset.

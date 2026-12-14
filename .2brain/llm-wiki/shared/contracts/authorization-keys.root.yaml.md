@@ -1,37 +1,42 @@
 ---
 source: shared/contracts/authorization-keys.root.yaml
-source_sha256: a7592ab198ffd6410da01a456b72cc2064d5b933e5f52067eff75a7b6746063e
-context_sha256: ef1bf1698bf4a1ea79816a060f34fead9b1e78ea57bd5c822f7c218473544425
-generated_at: 2026-11-22T02:23:33.586494+00:00
+source_sha256: 807a715b95dca9d0e3b78e26b6369090e807bf8d52e4104306c7ccce8cccd9dd
+context_sha256: 19bccb86b8f95e2b1bf3dfa1fe70d90d0e6a70b58cc9f4c4c8741981a580021b
+generated_at: 2026-12-14T07:30:51.935929+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/contracts/authorization-keys.root.yaml
 
 ## Purpose
-The root residual of the shared authorization contract: it holds the app-level pieces of "every permission rule and permission set that exists" (the `core` rules, the action vocabulary, scopes, step-up tiers, and the documentation of the model). `npm run regenerate` splices it together with one fragment per module (`src/modules/<name>/authorization.yaml`) to produce the bundle. It exists so rules are code, not data: roles may be created at runtime, but a rule can only be introduced here or in a module fragment, and role assignment validates against the resulting file.
+The root residual of the permission contract: it holds everything that is not owned by a single module (the version, the action vocabulary, `implies`, scopes, step-up windows, and the app-level `core` rules). It is spliced together with per-module fragments (`src/modules/<name>/authorization.yaml`) by `npm run regenerate` to produce the full bundle of every permission rule and permission set. The same bytes are committed in the Node and PHP/Laravel backends, and the file is excluded from both formatters to avoid a silent fork.
 
 ## Key elements
-- `version: 1` — contract version.
-- `actions` — the single home of the action vocabulary: `read, create, update, delete, checkout, sweep, override, start, receive, ban, export, assign, display, admin`. `manage` and `write` are deliberately absent. Each non-CRUD verb is justified in comments. `npm run gen:api` turns this list into a generated permission-vocabulary file (and the frontend copy).
-- `implies` — staff actions that also answer plain ones: `display` → `read`; `admin` → `update`, `delete`. This lets one query serve both staff and own-rows rules.
-- `scopes` — exactly two: `tenant` (content belonging to one shop) and `platform` (shared operational data across shops). A caller resolves to exactly one.
-- `stepUp` — window in seconds per tier: `critical: 300`, `sensitive: 900`. A rule may declare `stepUp: critical | sensitive`, and `requirePermission` then demands a recent sign-in. `npm run regenerate` writes a generated step-up file from it. The `NODE_REAUTH_TIME_*` env vars override these defaults.
-- `# %AUTHORIZATION_RULES%` and `# %AUTHORIZATION_SETS%` — placeholder markers where the module fragments' rules and permission sets are spliced in.
-- Comment-documented rule fields (not defined in this file): `conditions`, `credential: false`, `stepUp`.
+- `version: 1`: contract version.
+- `actions`: the declared verbs: `read`, `create`, `update`, `delete`, `ban`, `assign`, `display`, `admin`. Modules append their own at the `# %AUTHORIZATION_ACTIONS%` marker. `write` and `manage` are deliberately absent.
+- `implies`: `display` implies `read`. `admin` implies `update` and `delete`. This lets one query serve both the staff and own-rows readings.
+- `scopes`: `tenant` and `platform`. A caller resolves to exactly one.
+- `stepUp`: the tier windows in seconds (`critical: 300`, `sensitive: 900`). A rule may carry `stepUp: critical | sensitive`.
+- Markers `# %AUTHORIZATION_RULES%` and `# %AUTHORIZATION_SETS%`: splice points for module-owned rules and permission sets.
+- Comment-documented rule schema (the file declares none of these itself):
+  - Rule: one `action` on one `subject`, with id `<action>:<subject>`.
+  - `conditions`: a filter fragment. The only placeholder grammar is `$caller.<field>`.
+  - `credential: false`: the rule cannot be minted into an API key.
+  - `stepUp`: the re-authentication tier a rule demands.
 
 ## Relationships
-- `shared/authorization-keys.generated.yaml` is the generated bundle: this root file plus the module fragments. Per the header, `--check` (wired into `complete`) fails the build if the bundle drifts from its sources.
-- The file is committed with identical bytes in `boilerplate-node-backend` and `boilerplate-php-laravel-backend`.
+- `shared/authorization-keys.generated.yaml` is the generated bundle. `npm run regenerate` produces it from this root file plus the module fragments, and `--check` (wired into `complete`) fails the build if it drifts.
+- `shared/contracts/authorization-keys.kernel.yaml` is a sibling contract in the same directory. The file's content does not describe how the two interact.
 
 ## Notes
-- Edit this file and the module fragments, never the generated bundle. New rules and sets belong in their owning module's fragment.
-- Excluded from formatters (see the exclusion in `.prettierignore` and the formatter config) so two formatters don't silently fork a shared artefact.
-- The invariant: a tenant rule can never be satisfied by a platform-scope caller, and vice versa. A platform operator is not a super-member, so there is no single `admin` boolean.
-- No wildcards: there is no `manage` and no `all`. Rule ids are `<action>:<subject>` and are unique. A guard asks only `(action, subject)`.
-- Roles are lists of permission sets, defined outside this file (in `authorization-roles.yaml`, per the comments); `admin` lists every set explicitly.
-- "Own rows" is a condition (`userId: $caller.id`), not a name such as `self` or `any`. Placeholders are limited to `$caller.<field>`, and there is no expression language. Tenant conditions (`tenantId: $caller.tenantId`) are injected by the resolver and never written in rules.
-- Condition field names are the model's own, and each backend maps them to its own columns.
-- `deletedAt: null` appears on narrow reads (`Product`, `Order`) but not on wide reads, so staff can still see and restore soft-deleted rows. `Payment` has no such column or condition.
-- A rule with `stepUp` or platform scope can never be minted into an API key. `credential: false` also blocks minting.
-- `wishlist` and `account` deliberately have no rules, and `cart` has only `checkout:Cart`.
+- Edit fragments, not the bundle. Verbs, rules and sets are introduced in the owning module's fragment.
+- Roles are data and permissions are code. Roles may be created at runtime, but rules may not. Roles are defined in a separate file (`authorization-roles.yaml`) as lists of sets, and `admin` lists every set by name.
+- Downstream generation: `npm run gen:api` turns the joined vocabulary into a generated TypeScript permission vocabulary, and `regenerate` writes a generated step-up TypeScript file from `stepUp`.
+- Invariant: a tenant rule can never be satisfied by a platform-scope caller, and vice versa. A platform operator is not a super-member.
+- Rule and set names carry no `self` or `any`. "Own rows" is a condition (`userId: $caller.id`), and the action distinguishes staff access from own-rows access.
+- `tenantId: $caller.tenantId` is injected by the resolver on every tenant-scope rule and is never written in the file.
+- Condition field names are the model's (`userId`), not either storage's. Each backend maps them to its own columns.
+- `deletedAt: null` goes on narrow reads only, so staff who can restore a row still see it.
+- Modules whose rows are only the caller's own things (e.g. `account`) have no rules.
+- There is no wildcard action. `admin` holds every set by name, so a new set must be added to the roles file.
+- Rules with a `stepUp` tier, and platform rules, can never be minted into API keys.

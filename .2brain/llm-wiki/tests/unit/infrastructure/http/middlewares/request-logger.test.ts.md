@@ -1,36 +1,34 @@
 ---
 source: tests/unit/infrastructure/http/middlewares/request-logger.test.ts
-sha256: 98af5790ecb1f2767bdde1c740cc045ecc23cdc9f3d2678f9d60a1adceec55b9
-generated_at: 2026-11-08T10:16:43.770132+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:07:07.586214+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/middlewares/request-logger.test.ts
 
 ## Purpose
-
-Unit test suite for the `requestLogger` Express middleware. Verifies that the middleware defers logging until the response `finish` event, selects the correct log level based on status code, emits only a slim set of metadata fields (no PII), and guards against duplicate log calls when `finish` fires more than once.
+Jest unit tests for the `requestLogger` Express middleware. They verify that the middleware passes control on immediately, writes a single access-log line only once the response finishes, picks the log level from the status code, and logs only a slim set of metadata fields.
 
 ## Key elements
-
-- **`buildRequest(overrides)`** – Returns an `asStub<Request>` with defaults (`GET /products`, `requestId: 'req-1'`) so tests can exercise the middleware without a real Express server.
-- **`buildResponse(statusCode)`** – Returns an `asStub<Response>` that wires a tiny in-memory event emitter (`once` + `emit`) so `res.emit('finish')` can be triggered on demand.
-- **`describe('requestLogger')`** – Five test cases:
-  - Calls `next()` immediately (non-blocking middleware).
-  - Does not log before `finish` fires.
-  - Parametrized check: 200→`info`, 404→`warn`, 500→`error`.
-  - Asserts the metadata object contains exactly `{requestId, traceId, method, route, statusCode, durationMs}` and explicitly that `headers`, `user_id`, `ip`, `userAgent` are absent.
-  - Emits `finish` twice and asserts `logger.log` is called only once.
-- **`jest.mock` blocks** – Stub out `@infrastructure/adapters/logger` (all four methods), `getRouteLabel` (returns `'/products'`), and `getActiveSpanContext` (returns a fixed `{traceId, spanId}`) so the middleware under test runs in isolation.
+- **Module mocks**
+  - `@infrastructure/adapters/logger` is replaced with a `logger` whose `log`, `info`, `warn` and `error` are `jest.fn()`.
+  - `@infrastructure/observability/metrics-http` is replaced so that `getRouteLabel` always returns `'/products'`.
+- **`mockLog`**: the mocked `logger.log`, used to assert on the access line.
+- **`buildRequest(overrides)`**: builds a `Request` stub via `asStub` with `method: 'GET'`, `path` and `originalUrl` of `/products`, and `requestId: 'req-1'`. Callers can override any field.
+- **`buildResponse(statusCode = 200)`**: builds a `Response` stub that has a `statusCode` and minimal `once` and `emit` methods. `once` registers handlers per event and `emit` runs them, then removes them. This lets tests trigger `'finish'` by hand.
+- **Test cases** (in `describe('requestLogger')`, with `jest.clearAllMocks()` before each):
+  - `next()` is called exactly once, immediately.
+  - Nothing is logged before `finish`.
+  - A `finish` event logs at level `info` for 200, `warn` for 404 and `error` for 500. The level is read from the first argument of the logged call.
+  - The metadata (third argument of the logged call) equals `{ requestId, method, route, statusCode, durationMs: any Number }`. The `headers`, `user_id`, `ip` and `userAgent` fields are asserted to be undefined.
+  - Emitting `finish` twice logs only once.
 
 ## Relationships
-
-- **`src/infrastructure/http/middlewares/request-logger.ts`** – The unit under test; the file imports `requestLogger` and drives it with stubbed request/response/next.
-- **`src/infrastructure/adapters/logger.ts`** – Mocked; the test asserts on `logger.log` call arguments (level, message, metadata).
-- **`tests/support/stub.ts`** – Provides the `asStub` helper used to construct the `Request` and `Response` fakes.
+- Tests `requestLogger` from `src/infrastructure/http/middlewares/request-logger.ts`.
+- Mocks `src/infrastructure/adapters/logger.ts`. The mock is declared before the `logger` import, and the test reads the mocked `logger.log` calls to check the level and metadata.
+- Uses `asStub` from `tests/support/stub.ts` (imported via the `@tests/stub` alias) to build typed `Request` and `Response` stubs.
 
 ## Notes
-
-- The `buildResponse` helper intentionally implements only `once`/`emit` for the `'finish'` event—enough surface to simulate the Express lifecycle without pulling in `http` or `stream` types.
-- The PII-exclusion assertions (`headers`, `user_id`, `ip`, `userAgent`) encode a project-level logging policy; if the middleware's metadata shape changes, these negative assertions will break first.
-- `src/kernel/registry.ts` appears in the dependency graph as a transitive neighbor of the middleware but is not imported or referenced in this test file.
+- `emit` removes an event's listeners after running them. The "finish twice" test therefore passes even if the middleware has no guard of its own, unless it registers a handler that stays attached. It still checks that exactly one log call is made.
+- The route in the log comes from the mocked `getRouteLabel`, not from the request's `path`.
+- Only the first argument (level) and third argument (metadata) of the logged call are inspected. The message argument in between is not asserted.

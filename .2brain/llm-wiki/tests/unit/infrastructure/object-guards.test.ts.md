@@ -1,36 +1,32 @@
 ---
 source: tests/unit/infrastructure/object-guards.test.ts
-sha256: 85a156658fa27d06e81bb3c6d5d6cb261aeecc081fb82c9f88c9e193da6a062a
-generated_at: 2026-11-08T10:20:06.254232+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 88b81df299045bad6216ddc56729920092d86c55fd637fae61b35200704f11e5
+context_sha256: d50b9cbf25d86f43eb9c92ae528e721f9fb07aad8e7bd7b79cf6000042823de3
+generated_at: 2026-12-14T09:10:28.793280+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/object-guards.test.ts
 
 ## Purpose
-
-Unit tests for the two object-normalization helpers in `src/infrastructure/object-guards.ts`. They lock in the contract that only `undefined` means "unspecified" while all other falsy values are deliberate, and that neither helper mutates its input.
+Unit tests for the two helpers exported from `@infrastructure/object-guards`: `stripUndefined` and `fillOmittedWithNull`. The file header explains why `stripUndefined` exists: a key that is present with value `undefined` is treated by Mongoose as "set to nothing", so the schema's `default:` never applies. Dropping the key lets the default take effect.
 
 ## Key elements
-
-- **`stripUndefined` (describe block, 4 tests)**
-  - Verifies keys with `undefined` values are removed.
-  - Confirms `null`, `0`, `''`, and `false` survive (they are meaningful values, not "absent").
-  - Returns `{}` when every key was undefined.
-  - Does not mutate the source object.
-
-- **`fillOmittedWithNull` (describe block, 4 tests)**
-  - Fills only the declared-but-absent fields with `null`; present fields are untouched.
-  - Fills all fields when the input object is empty.
-  - Leaves undeclared keys (e.g. `extra`) in place rather than stripping them.
-  - Does not mutate the body object it receives.
+- **`describe('stripUndefined')`**
+  - Drops keys whose value is `undefined`.
+  - Keeps `null`, `0`, `''` and `false`. These are values a factory may state deliberately, such as `shippingCost: '0.00'` or `active: false`.
+  - Returns `{}` when every value is `undefined`.
+  - Does not mutate its input. The source object's keys are still `['a', 'b']` afterwards.
+- **`describe('fillOmittedWithNull')`**
+  - Takes a body and a list of declared field names. Declared fields that are absent from the body are set to `null`, and fields that are already present are left as they are.
+  - With an empty body, every declared field becomes `null`.
+  - Keys not in the declared list pass through unchanged (`{ extra: 'x' }` with `['a']` gives `{ extra: 'x', a: null }`).
+  - Does not mutate the body it was given.
 
 ## Relationships
-
-- **`src/infrastructure/object-guards.ts`** — the sole dependency; this file imports `stripUndefined` and `fillOmittedWithNull` from it and exercises their public contracts. No other interaction.
+- Imports `stripUndefined` and `fillOmittedWithNull` from `src/infrastructure/object-guards.ts` (via the `@infrastructure` alias). That module is the only code under test.
 
 ## Notes
-
-- The `null` vs `undefined` distinction is the whole point: in Mongoose a key present with value `undefined` suppresses the schema `default:`, whereas a missing key lets the default apply. The tests intentionally cover every common falsy value to prevent regressions where a "keep falsy" filter accidentally drops `0` or `false`.
-- Immutability is asserted explicitly for both helpers; the production code must return new objects rather than modifying the caller's.
-- `fillOmittedWithNull` is expected to *add* keys (the declared ones) but never remove existing ones, even if they weren't in the declared list.
+- The test named "leaves a present field alone" also asserts that the missing field `b` becomes `null`.
+- The "does not touch a field the schema never declared" test only pins that the helper does not add or remove undeclared keys. Its comment says a change-set is built from a validated body, so undeclared keys should not normally exist.
+- Only `undefined` counts as "unspecified". The tests do not treat `null` as unspecified.

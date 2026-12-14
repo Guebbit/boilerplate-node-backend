@@ -1,30 +1,31 @@
 ---
 source: tests/integration/persistence/find-all-cap.test.ts
-sha256: de0177f70740271ec6bd067d04a8048886a4e88ef9cdb2add06335e10e48efeb
-generated_at: 2026-11-15T00:23:18.146882+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 171963c1a8891f3a49cb881d642aa0b8c319673a2f58bd3ce4d2dbc53f3adc2e
+context_sha256: 5f9446feb706710f0cac331be2cac5c1276721901b63944e6356be8e291a79cb
+generated_at: 2026-12-14T08:40:13.481399+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/persistence/find-all-cap.test.ts
 
 ## Purpose
-
-Integration test verifying that `findAll` with no caller-supplied `limit` stops at 1000 rows (the DoS backstop documented in `docs/theory/defences/denial-of-service.md`), that an explicit limit overrides that ceiling, and that `findByIds` is exempt from the cap while still validating IDs. Uses a minimal scratch model so the assertion targets the repository factory, not any domain module.
+Integration test verifying that `findAll` called without a `limit` returns at most 1000 rows, as a backstop against unbounded collection scans. It also checks that an explicit `limit` overrides the cap and that `findByIds` is not subject to it. It uses a scratch Mongoose model, so the behavior under test belongs to the repository factory rather than any one module. The header references `docs/understand/defences/denial-of-service.md#volume`.
 
 ## Key elements
-
-- **`Probe` / `probeModel`** — Mongoose schema with a single `n: number` field, registered as `FindAllCapProbe`. Exists solely to give the repository something to query.
-- **`probes`** — Repository instance produced by `createRepository<Probe, Wire<Probe>>(probeModel, …)` with an identity `transform` and empty `searchable`. This is the SUT.
-- **`describe('findAll without a limit')`** — Two tests: (1) inserting 1001 docs yields exactly 1000 rows; (2) passing `{ limit: 1001 }` returns all 1001.
-- **`describe('findByIds')`** — Two tests: (1) requesting all 1001 inserted IDs returns all of them (no cap); (2) a non-hex string like `'not-an-id'` causes a rejection rather than a silent drop.
+- `Probe` – minimal Mongoose `Document` with one numeric field `n`.
+- `probeModel` – throwaway model `FindAllCapProbe`.
+- `probes` – repository built with `createRepository<Probe, Wire<Probe>>`, using an identity `transform` and empty `searchable`.
+- `describe('findAll without a limit')`:
+  - Inserts 1001 rows (one past the ceiling) and expects `findAll()` to return exactly 1000.
+  - Expects `findAll({}, { limit: 1001 })` to return all 1001.
+- `describe('findByIds')`:
+  - Expects all 1001 ids to be returned, past the `findAll` default cap.
+  - Expects a malformed id (`'not-an-id'`) to reject rather than throw out of the call.
 
 ## Relationships
-
-- **`src/infrastructure/persistence/create-repository.ts`** — The system under test. The test imports `createRepository` and the `Wire` type; all assertions are about behavior that factory implements.
-- **`tests/support/setup-test-db.ts`** — Called once at module top-level (`setupTestDb()`) to start a clean in-memory MongoDB instance before any test in this file runs.
+- `src/infrastructure/persistence/create-repository.ts` – supplies `createRepository` and the `Wire` type. The tests exercise its `findAll` and `findByIds` methods.
+- `tests/support/setup-test-db.ts` – `setupTestDb()` is called at module top level to provide the test database. It is imported via the `@tests/setup-test-db` alias.
 
 ## Notes
-
-- Each test block re-inserts 1001 documents without clearing the collection first; the suite relies on `setupTestDb` providing a fresh database per file, not per test. If this file is ever split or another suite shares the same model name (`FindAllCapProbe`), results can bleed.
-- The 1001-row figure is deliberate: it is exactly one past the 1000 ceiling, so an off-by-one in the cap logic would let all rows through and the test would catch it.
-- `findByIds` rejection test expects a *thrown* rejection (`rejects.toThrow()`), not an empty result — malformed IDs are a hard error, not a silent filter.
+- Each test inserts its own 1001 rows and relies on `setupTestDb` to give a clean state between tests. The cleanup itself is not visible in this file.
+- Paging is meant to go through `search`, which this file does not test.

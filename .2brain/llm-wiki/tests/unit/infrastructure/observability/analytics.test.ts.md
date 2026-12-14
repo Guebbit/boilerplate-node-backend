@@ -1,39 +1,53 @@
 ---
 source: tests/unit/infrastructure/observability/analytics.test.ts
-sha256: cc76363dbeb554c70a027e889b6c06125147aac11d1ccc6c5debab5d365db131
-generated_at: 2026-11-08T10:20:20.069613+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 29e78dbd82d0ba1b9155d90f4aedd01e14170a83f2f90a7d30c022508596de73
+context_sha256: 501e3cc4ec15a1fb82b30172b21584e87709c7ae5f4a5248f0dfcbc3d6d71c05
+generated_at: 2026-12-14T09:10:49.010524+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/observability/analytics.test.ts
 
 ## Purpose
-
-Unit tests for the analytics provider port and its implementations (Umami, PostHog). Because the emit contract is fire-and-forget—no return value is observable—every assertion targets the wire payload (URL, headers, JSON body) rather than a resolved value. The file also pins a live-observed Umami behaviour (silent 200 on missing `User-Agent`) that is invisible from the API spec.
+Unit tests for the analytics provider port in `src/infrastructure/observability/analytics/` and its three implementations (umami, posthog, none). The module's contract is fire-and-forget, so failures are silent to the ~21 controllers that emit through it. The tests therefore assert on what a provider puts on the wire (the `fetch` request or the PostHog `capture` call), not on return values. Several Umami cases pin behaviour discovered against a live umami 3.5.0, notably that events from a bot-flagged `User-Agent` are discarded while the response is still `200`.
 
 ## Key elements
-
-- **`resolveAnalyticsProvider` / `resetAnalyticsProvider`** — tested for default selection (Umami), explicit selection via `NODE_ANALYTICS_PROVIDER`, memoisation, reset-then-re-read, and rejection of unknown names.
-- **`emitAnalyticsEvent` (Umami path)** — asserts correct ingest URL (including trailing-slash tolerance and public-host fallback), required `User-Agent` header, caller `User-Agent` / `X-Forwarded-For` forwarding, omission of `X-Forwarded-For` when absent, exclusion of account IDs, trace-id inclusion/exclusion, property-collision safety, and `AbortSignal` bounding.
-- **`emitAnalyticsEvent` (PostHog path)** — exercised through a mocked `posthog-node` class; asserts `capture` is called with the expected distinct id, event name, and properties.
-- **`buildAnalyticsBase` / `shutdownAnalytics`** — exercised indirectly through the provider lifecycle and the PostHog `shutdown` mock.
-- **`clearAnalyticsEnvironment`** — resets all `NODE_ANALYTICS_*` / `NODE_UMAMI_*` / `NODE_POSTHOG_*` vars and explicitly sets `NODE_ANALYTICS_REQUIRE_CONSENT` to `'false'` so the consent gate does not interfere with provider-behaviour assertions.
-- **`settle` / `sentRequest`** — microtask-queue drain helper and decoded-fetch-calls accessor.
-- **Mocks** — `posthog-node` (class factory), `@infrastructure/adapters/logger`, and global `fetch`.
+- **Mocks**
+  - `posthog-node` is mocked: `PostHog` is a `jest.fn` returning `{ capture: mockCapture, shutdown: mockShutdown }`.
+  - `@infrastructure/adapters/logger` is mocked with `mockLoggerWarn` and `mockLoggerDebug`.
+  - `globalThis.fetch` is replaced in `beforeEach` with a mock that resolves `{ ok: true, status: 200 }`.
+- **Helpers**
+  - `configureUmami()` sets the provider, ingest host and website ID.
+  - `configurePostHog()` sets the provider, API key and host.
+  - `clearAnalyticsEnvironment()` unsets every analytics variable and sets `NODE_ANALYTICS_REQUIRE_CONSENT` to `'false'`.
+  - `settle()` waits one `setImmediate` tick so the fire-and-forget chain can finish.
+  - `sentRequest()` decodes the first `fetch` call into `{ url, headers, body }`, typed by `JsonPayload`.
+- **`describe('resolveAnalyticsProvider')`**
+  - Defaults to `umami`.
+  - Selects `umami`, `posthog` or `none` from `NODE_ANALYTICS_PROVIDER`.
+  - Memoises the result until `resetAnalyticsProvider()` is called.
+  - Throws `Unknown NODE_ANALYTICS_PROVIDER: "umamii". Allowed: umami, posthog, none.` for an unknown name.
+- **`describe('the umami provider')`** covers:
+  - Posting to `<ingest host>/api/send`.
+  - A bounded request, checked by spying on `AbortSignal.timeout` (0 < ms < 60000) and confirming `init.signal` is its result.
+  - Tolerating a trailing slash on the host.
+  - Falling back to `NODE_UMAMI_HOST` when no ingest host is set.
+  - Sending the website ID, `type: 'event'` and the event name (`note_published`).
+  - Always sending a non-bot `User-Agent` (`Mozilla/5.0 Umami/${process.version}`) unless the caller supplies one.
+  - Forwarding `X-Forwarded-For` from `clientIp`, and omitting the header entirely when there is no address.
+  - Never sending the account ID (`distinctId`) in the body or as `user_id`.
+  - Carrying the trace ID, and omitting the key when the request is untraced.
+- Imported under test: `resolveAnalyticsProvider`, `resetAnalyticsProvider`, `emitAnalyticsEvent`, `buildAnalyticsBase`, `shutdownAnalytics`, and the `AnalyticsEvent` and `AnalyticsEventInput` types. The visible part of the file also contains a "consent gate" describe block, referenced in a comment but not shown here.
 
 ## Relationships
-
-- **`src/infrastructure/observability/analytics/index.ts`** — the module under test; all public exports are imported and asserted against.
-- **`src/modules/account/analytics.ts`**, **`src/modules/cart/analytics.ts`**, **`src/modules/orders/analytics.ts`**, **`src/modules/products/analytics.ts`** — supply real event-constant objects (`accountAnalyticsEvents`, `cartAnalyticsEvents`, etc.) so the payloads under test are shaped exactly as the app emits them.
-- **`tests/support/callers.ts`** — provides `callerAs` and `strangerCaller` helpers (imported but not visible in the truncated portion; likely used in consent-gate or identity-related cases).
-- **`tests/support/environment.ts`** — `setEnvironment` is the sole mechanism for mutating `NODE_*` configuration between cases.
-- **`tests/cross-cutting/contract-search-parity.test.ts`** — shares the analytics infrastructure dependency graph; no direct import in this file.
+- `src/infrastructure/observability/analytics/index.ts` is the module under test, and every exported function above comes from it.
+- `src/modules/notes/analytics.ts` supplies `notesAnalyticsEvents`, whose `NOTE_PUBLISHED` entry is used as the event name in the test payloads. This keeps the transport tests on an event the app can actually emit.
+- `tests/support/callers.ts` provides `callerAs` and `strangerCaller`, which are imported.
+- `tests/support/environment.ts` provides `setEnvironment`, imported via the `@tests/environment` alias. All env configuration in this file goes through it.
 
 ## Notes
-
-- The consent gate (`NODE_ANALYTICS_REQUIRE_CONSENT`) is deliberately bypassed in almost all cases by setting it to `'false'`; only a dedicated `describe` block (not visible in the truncated portion) exercises the gate itself.
-- `clearAnalyticsEnvironment` *sets* consent to the string `'false'` rather than deleting it, because the production default is `true`.
-- Provider resolution is memoised for the process lifetime; `resetAnalyticsProvider()` is the only way to force a re-read of the environment.
-- The Umami `User-Agent` test exists because Umami 2.14 silently drops events lacking the header while still responding `200`—a behaviour not derivable from documentation.
-- `fetch` is globally mocked and inspected via `mock.calls`; the `sentRequest` helper assumes exactly one call per emit.
-- Real event constants (not inline strings) are used so that a rename in a module's analytics file breaks these tests, keeping the wire contract in sync.
+- `beforeEach` calls `resetAnalyticsProvider()`, clears the analytics environment and runs `jest.clearAllMocks()`. It then installs a fresh `fetch` mock, so cases start with no provider state or env left over.
+- `NODE_ANALYTICS_REQUIRE_CONSENT` is set to `'false'`, not deleted, because the real default is `true`. Only the "consent gate" block is meant to test the gate itself.
+- Fake timers cannot be used for the request timeout because they don't fire `AbortSignal.timeout` (probed on Jest 30 / Node 24). The test instead reads the bound off a pass-through spy.
+- Because `capture()` returns before its request completes, assertions on provider side effects that happen after the request need `await settle()`.
+- The `posthog-node` mock is reached through `require` with an ESLint disable comment, because it is taken from jest's module registry rather than imported.

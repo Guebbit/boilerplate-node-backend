@@ -1,26 +1,22 @@
 ---
 source: tests/support/problem.ts
-sha256: 99cc09f2a20f8cb267f245f1f09cac2f6961478eb6ccae029b806aa73809350f
-generated_at: 2026-11-08T09:57:32.169662+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 99cc09f2a20f8cb267f245f1f09cac2f6961478eb6ccae029b806aa73809350f
+context_sha256: f0746c2a309b49e8a088b257e13d5cc96b4e4bde3a2f63b98b0283ab106a3a6b
+generated_at: 2026-12-14T08:49:26.084652+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/problem.ts
 
 ## Purpose
-
-Shared test helper that normalises RFC 7807 problem-details response bodies by stripping the per-request `instance` field. Because `instance` embeds the request UUID, two responses to two different requests will always differ on that one field even when they are semantically identical; this helper lets tests compare the remaining members directly.
+Test helper for comparing problem-details response bodies. Each problem-details body carries an `instance` of the form `urn:uuid:<request id>`, so two responses to two different requests never share one. This file provides a helper that strips that per-request member so tests can assert that two requests received the same answer (for example, an enumeration guard, or a malformed id compared with an unknown one).
 
 ## Key elements
-
-- **`withoutInstance(body: object): object`** – Spreads the given problem-details body and overwrites `instance` with `undefined`, returning a new object. Intended for use in `expect(...).toEqual(withoutInstance(expected))`-style assertions.
+- `withoutInstance(body: object): object` — returns a copy of a parsed problem-details body with `instance` set to `undefined`, leaving all other members intact.
 
 ## Relationships
-
-- **Imported by all listed test files** (contract tests, integration tests for account lifecycle, delete-account, login-restore, bad-bodies, and malformed-ids) to normalise response bodies before equality comparisons.
-- Lives under `tests/support/`, making it a shared utility accessible to both `tests/integration/` and module-local test suites (`src/modules/account/tests/`).
+- `tests/integration/malformed-ids.test.ts` is the neighboring test file in the dependency graph. It is the kind of test this helper serves: one that compares responses for malformed and unknown ids.
 
 ## Notes
-
-- The function sets `instance` to `undefined` rather than deleting the key, so the property still exists on the returned object. `toEqual` treats `undefined`-valued keys as absent, which is the intended behaviour; a strict `toBe`-style check on key presence would not.
-- The helper does **not** validate that the body actually conforms to problem-details shape; it simply spreads whatever object it receives.
+- The body is not mutated. `instance` is overwritten with `undefined` rather than deleted, so the key remains present with an `undefined` value. Equality assertions that treat `undefined` properties as absent (for example, Jest/Vitest `toEqual`) ignore it, while strict equality checks (such as `toStrictEqual`) do not.
+- Only `instance` is removed. Any other per-request variation in a body would still make the comparison fail.

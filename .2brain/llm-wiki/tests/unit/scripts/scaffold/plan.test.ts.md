@@ -1,35 +1,39 @@
 ---
 source: tests/unit/scripts/scaffold/plan.test.ts
-sha256: 9e8d1e1f7b51fbb9055cc63b0ccdc05b5599dcf8e2181b17ab5ce2dd2c6a993c
-generated_at: 2026-11-08T10:42:17.576751+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:31:59.515280+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/scaffold/plan.test.ts
 
 ## Purpose
-
-Unit tests for the scaffold planner (`planModule`) and its schema-collision helper (`collidingSchemas`). Verifies the exact file list a new module produces, that generated YAML (descriptor, authorization, OpenAPI) parses and contains the expected declarations, that the `audit` toggle removes the right artifacts while preserving caller context, and that `regenerate` graph markers are emitted in the docs page.
+Unit tests for `planModule` and `collidingSchemas` from the scaffold planner. They pin down what a module scaffold writes: the file list, the `--no-audit` switch, and the generated text that other checks consume (the module descriptor YAML that the descriptor schema parses, the OpenAPI and authorization fragments, the docs page, locale dictionaries). The `docs/…` strings in the file are checker inputs, not citations (see the top-of-file comment).
 
 ## Key elements
-
-- **`OPTIONS`** – A fixed `ScaffoldOptions` fixture (`name: 'field-notes'`, `group: 'foundation'`, `audit: true`, `regenerate: false`) reused across every test case.
-- **`contentOf(options, file)`** – Helper that calls `planModule(options)` and returns the `content` string for a given file, matching by relative path (`services/crud.ts`) or full repo path (`src/modules/…`). Throws if the file is not in the plan.
-- **`describe('planModule')`** – Asserts the complete 30-file list, that all paths stay within `src/modules/field-notes/` or the docs page, and that `audit: false` drops `audit.ts`, `rules.yaml`, `rules.generated.ts`, removes `recordAudit`/`AuditActions` from CRUD service code, yet keeps `CallerContext` and sets `noAudit:` in `module.yaml`.
-- **`describe('the audit rules')`** – Parses `rules.yaml` and confirms each of the 4 listed audit actions also appears in the pre-rendered `rules.generated.ts`.
-- **`describe('the generated module.yaml')`** – Round-trips the YAML through `moduleDescriptorSchema.parse` (validating against the strict Zod schema) for both audit and noAudit variants.
-- **`describe('the generated declarations')`** – Validates `authorization.yaml` (one rule per CRUD action, single `FieldNoteManagement` set), `openapi.yaml` (6 operation IDs, `ReplaceFieldNoteRequest`/`UpdateFieldNoteRequest` schemas, required `actions` field, `FieldNoteActions.required` = `['update','delete']`), and the `<!-- module-graph:field-notes:start/end -->` markers in the docs page.
-- **`describe('collidingSchemas')`** – Confirms that `collidingSchemas` returns only the names present in both the new module's schema list and the existing set, and returns `[]` for an empty set.
+- `OPTIONS`: a fixture `ScaffoldOptions` (`name: 'field-notes'`, `tier: 'core'`, a summary containing an apostrophe, `audit: true`, `regenerate: false`).
+- `contentOf(options, file)`: returns the planned content for a path. It matches either the exact path or `src/modules/<name>/<file>`, and throws if the file isn't in the plan.
+- `labels(locale, labelled)`: calls `planModule(OPTIONS, new Set(labelled))` and returns the parsed `locales/<locale>.json` for that locale.
+- `describe('planModule')`:
+  - the exact ordered list of 33 planned paths (module folder, tests, and a docs page under `docs/modules/`);
+  - only the missing field labels are written, in `en` and `it`;
+  - the module manifest (`module.ts`) registers the `locales` folder;
+  - every path falls inside the module folder or the docs page;
+  - `audit: false` drops `audit.ts`, the rules YAML, the pre-rendered generated rules file and all `recordAudit`/`AuditActions` usage, but the CRUD service file still takes `context: CallerContext`.
+- `describe('the audit rules')`: the rules YAML lists 4 audit actions, and each appears in the pre-rendered generated rules file.
+- `describe('the generated module.yaml')`: the generated descriptor YAML parses against the strict `moduleDescriptorSchema` (with or without audit). The summary round-trips with its quote, `tags` is `['tier:core']` and `dependsOn` is `[]`.
+- `describe('the generated declarations')`:
+  - `authorization.yaml`: four rules (`read`, `create`, `update`, `delete` on `FieldNote`) plus one `FieldNoteManagement` set containing them.
+  - `openapi.yaml`: six operation IDs; `Replace…Request` and `Update…Request` schemas; `FieldNote` requires `actions`; `FieldNoteActions` requires `update` and `delete`.
+  - the docs page: starts with front-matter (`type: concept`, `audience: [developer]`); its sections appear in the order lead, module-graph markers, permissions marker, `## Read next`; it keeps the `module-graph:field-notes` start and end markers.
+- `describe('collidingSchemas')`: for the `users` module, returns the names (`User`, `UserActions`) that already exist in the given set, and `[]` for an empty set.
 
 ## Relationships
-
-- **`scripts/scaffold/plan.ts`** – System under test. Provides `planModule` (returns `{ files, names }`) and `collidingSchemas`.
-- **`scripts/scaffold/options.ts`** – Supplies the `ScaffoldOptions` type that shapes every fixture in this file.
-- **`scripts/docs/module-descriptor.ts`** – Supplies `moduleDescriptorSchema` (Zod), used here as the validation target for generated `module.yaml`.
+- `scripts/scaffold/plan.ts`: the code under test (`planModule`, `collidingSchemas`).
+- `scripts/scaffold/options.ts`: supplies the `ScaffoldOptions` type for the fixtures.
+- `scripts/docs/module-descriptor.ts`: supplies `moduleDescriptorSchema`, used to check that the generated descriptor YAML is valid.
+- Uses the `yaml` package to parse generated YAML.
 
 ## Notes
-
-- `contentOf` matches a file by **either** its relative path or its `src/modules/<name>/…` repo path; passing the wrong form will throw `not planned: …`.
-- The audit-off test asserts that `CallerContext` still appears in `services/crud.ts` even when `audit` is `false` — the context parameter is kept so callers can still pass audit info; only the *recording* calls are stripped.
-- The summary fixture deliberately contains a single-quote (`"It's a note."`) to exercise YAML quoting edge-cases in the generated descriptor.
-- `regenerate` is hard-coded to `false` in `OPTIONS`; the graph-marker test only verifies that the markers are *present* in the output, not that `regenerate` controls them.
+- The tests assert on generated text with `toContain`, regexes and parsed YAML/JSON rather than snapshots.
+- The file-list test is order-sensitive, so adding, removing or reordering planned files requires updating it.
+- `planModule`'s optional second argument is the set of fields that dictionaries already label. It controls which attributes the locale files add.

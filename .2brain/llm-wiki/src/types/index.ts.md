@@ -1,32 +1,30 @@
 ---
 source: src/types/index.ts
-sha256: af9aa7dea77c44087d4b9029a59b908ab64bfdb8b579f19a4322a8b0ba5368e1
-generated_at: 2026-11-08T09:16:29.728128+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 876e3c6c3d357027120a0bf6de9ea89acfc38b7e8cfc0171935f62ba1dfabeb2
+context_sha256: fa99557213b47bf293ea6add4eb4169f01d6a51be47920645d1a3994f637a294
+generated_at: 2026-12-14T08:21:37.956980+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/types/index.ts
 
 ## Purpose
-
-Public type barrel that consolidates re-exports from generated API models, generated AsyncAPI types, and hand-written domain DTOs into a single import path (`@types`). Consumers never need to know which of the three sources a given type originates from.
+The public type barrel for the project. It re-exports generated API models, generated AsyncAPI types, and a set of hand-written shared types, so consumers import from one path (`@types`) no matter where a type is defined.
 
 ## Key elements
-
-- **`export * from '@api/models'`** — re-exports the generated OpenAPI/REST models.
-- **`export * from './asyncapi.generated'`** — re-exports generated AsyncAPI event types (produced by `npm run gen:asyncapi` from `asyncapi.yaml`).
-- **`export type { AuthContext, AuthorizationScope, Caller, CallerContext, Resolution, ResolveMissReason, ResolveOptions, PlatformCaller, TenantCaller, TenantCallerContext } from './auth-context'`** — transport-safe user/authorization DTO types (DIP: no infra-specific shape leaks to consumers).
-- **`export { AUTHORIZATION_SCOPES } from './auth-context'`** — the scope strings as a runtime value, suitable for use in a schema `enum`.
-- **`export type { ServerImageFields, WithServerImage } from './server-image'`** — the server-decided image portion of a write; wire `imageUrl` is `null`-only on the client side.
-- **`export type { RateLimitBudget } from './rate-limit-budget'`** — shared rate-limit budget shape used by both `kernel/registry.ts` (manifest field) and the infrastructure limiter factory, which is otherwise forbidden from importing kernel.
+- `export * from '@api/models'`: re-exports the generated API models.
+- `export * from './asyncapi.generated'`: re-exports the generated AsyncAPI types. `npm run gen:asyncapi` writes this file from the AsyncAPI spec it is named after.
+- Auth context types from `./auth-context`: `AuthContext`, `AuthorizationScope`, `Caller`, `CallerContext`, `Resolution`, `ResolveMissReason`, `ResolveOptions`, `SessionClock`, `PlatformCaller`, `TenantCaller`, `TenantCallerContext`. All are type-only re-exports.
+- `AUTHORIZATION_SCOPES`: a value (not just a type) re-exported from `./auth-context`, so a schema's `enum` can use the scopes.
+- `SameMembers`: from `./same-members`. A compile-time check that two unions have the same members.
+- `ServerImageFields`, `WithServerImage`: from `./server-image`. They describe the server-decided image half of a write. The wire `imageUrl` is `null`-only.
+- `RateLimitBudget`: from `./rate-limit-budget`. A module's rate-limit budget data.
 
 ## Relationships
-
-All listed neighbors are **consumers**: they import types (and in some cases the `AUTHORIZATION_SCOPES` value) from this barrel via the `@types` alias. This file does not import from any of them.
+- `RateLimitBudget` is shared between a kernel registry manifest field and infrastructure's own limiter factory, because infrastructure may not import kernel. The barrel is the neutral place both can reach.
+- The listed neighbors (`src/infrastructure/adapters/*` for email, image, job-drain and mailer, plus `src/app/*`, `scenarios/*` and `scripts/*`) appear in the dependency graph as consumers of this barrel. The file content does not show which types each one uses.
 
 ## Notes
-
-- `asyncapi.generated.ts` is a build artifact; regenerate with `npm run gen:asyncapi`. The paired frontend maintains its own copy named identically from its own `asyncapi.yaml`.
-- `AUTHORIZATION_SCOPES` is the only **value** re-export in this barrel; everything else is type-only.
-- `RateLimitBudget` exists here specifically to break the kernel → infrastructure import cycle (DIP).
-- Because this file is a pure barrel, adding a new shared type means adding a new `export type { … } from './…'` line here — do not scatter imports across consumer files.
+- This file contains no runtime logic. The only runtime export it adds is `AUTHORIZATION_SCOPES`. The `export *` lines may also pass through values from the generated modules.
+- The auth context and other hand-written types are exported with `export type`, so they are erased at compile time.
+- The AsyncAPI file is named after its spec. The paired frontend names its own file the same way, from its own copy of the shared half.

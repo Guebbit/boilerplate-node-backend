@@ -1,32 +1,41 @@
 ---
 source: tests/cross-cutting/search.property.test.ts
-sha256: c704ec988e5abf959543c0d1e15f13ef4f3126335b69d7df752172f4c4c7f075
-generated_at: 2026-11-14T23:07:28.630763+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6444423d826737f1dda576e4bc3994e6c8bd13f9fa33ac00c261912490f054bb
+context_sha256: 231bde0e0bc6c95446a96d8361b693e27ab15e66f39c0dffeff0a19f8aa3e1da
+generated_at: 2026-12-14T08:33:07.173709+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/search.property.test.ts
 
 ## Purpose
-
-Property-based tests (via `fast-check`) that verify security and correctness guarantees of the search persistence layer over **arbitrary** inputs. The two central claims are: (1) `escapeRegex` turns any user string into a literal-match `RegExp` with no catastrophic-backtracking or compile-error risk, and (2) `normalizePagination` never produces a `skip` value that would cause a Mongo driver error. The file exists to close the gap that example-based tests (in sibling files) cannot: totality over unbounded input space.
+Property-based tests (using `fast-check`) for two security-relevant pieces of `src/infrastructure/persistence/search.ts`: `escapeRegex`, a denial-of-service control that stops user text from reaching MongoDB's `$regex` as a pattern, and `normalizePagination`, which must never produce a skip Mongo cannot use. Both are tested as claims about every input, not just hand-picked examples.
 
 ## Key elements
-
-- **`RUN`** — shared `fast-check` config: fixed seed `20260809`, 300 runs, `endOnFailure: true`. All `fc.assert` calls in the file use this.
-- **`requestValue()`** — an `fc.Arbitrary<unknown>` combining `fc.anything()`, `fc.integer()`, `fc.string()`, `fc.constant(undefined)`. Models the full width of what a repeated query key or JSON body can deliver to pagination fields (typed `unknown` by design).
-- **`describe('escapeRegex')`** — five properties: compilability, self-match round-trip, metacharacter neutralisation (drawn from the metacharacter alphabet via `constantFrom` + `array`), no over-escaping of alphanumerics, and explicit non-idempotence.
-- **`describe('addTextFilter / addRegexFilter')`** — three properties: every generated filter clause compiles, blank/whitespace-only input writes no filter at all, and clause count equals field count.
-- **`describe('normalizePagination')`** — four properties: `skip` is always a non-negative integer for any `unknown` input; `skip === (page-1)*pageSize` identity; page 1 maps to skip 0; `buildPaginatedMeta` reports 0 pages for 0 items.
+- `RUN`: shared fast-check settings (fixed seed `20_260_809`, 300 runs, `endOnFailure`) so failures replay.
+- `requestValue()`: arbitrary for pagination fields (`anything`, integers, strings, `undefined`). It is deliberately wide because `page`/`pageSize` are typed `unknown` and may arrive as arrays or arbitrary JSON.
+- `describe('escapeRegex')`:
+  - the output always compiles with `new RegExp`;
+  - the escaped pattern matches its own input;
+  - strings made only of metacharacters match themselves but not unrelated text;
+  - alphanumeric/space text is returned unchanged (no over-escaping);
+  - escaping twice breaks matching (not idempotent), so it must be applied exactly once.
+- `describe('addTextFilter / addRegexFilter')`:
+  - any text yields only compilable `$regex` values;
+  - empty or whitespace-only input adds nothing to the `where` object;
+  - `addTextFilter` produces one `$or` clause per searched field.
+- `describe('normalizePagination')`:
+  - for any input, `skip` is never NaN or negative, `page >= 1`, and `pageSize > 0`;
+  - `skip === (page - 1) * pageSize` for valid inputs;
+  - page 1 gives skip 0;
+  - `buildPaginatedMeta(normalizePagination({}), 0).totalPages` is 0.
 
 ## Relationships
-
-- **`src/infrastructure/persistence/search.ts`** — the sole production import. Provides `escapeRegex`, `normalizePagination`, `addTextFilter`, `addRegexFilter`, and `buildPaginatedMeta`, all of which are the subjects under test. No other module is imported.
+Imports `addRegexFilter`, `addTextFilter`, `buildPaginatedMeta`, `escapeRegex` and `normalizePagination` from `@infrastructure/persistence/search` (`src/infrastructure/persistence/search.ts`), the only module under test.
 
 ## Notes
-
-- The metacharacter list is built with `fc.constantFrom(...metacharacters)` + `fc.array` rather than a character-alphabet helper, to stay agnostic across `fast-check` major versions (the helper's name has moved). An eslint-disable for `no-misused-spread` is required; it is safe because the alphabet is ASCII-only.
-- `fast-check`'s `stringMatching` rejects the `i` flag, so the alphanumeric "no over-escape" property needs an eslint-disable for `regexp/use-ignore-case`.
-- The non-idempotence test is a **deterministic** assertion (not `fc.assert`) intentionally placed inside the `escapeRegex` block to document that double-escaping breaks matching — a guard against a future "hardening" refactor.
-- `endOnFailure: true` means a single counterexample halts the run; the seeded config is meant to be replayable when a failure is reported.
-- The file is described in its own header as part of a **static-mutant-replayed** suite, so duplicated assertions across files multiply maintenance cost.
+- Scope split: per the header comment, other suites own the named per-metacharacter cases, the timing assertion (a property cannot measure time) and the `1.5` vs `1x5` case. This file owns totality over arbitrary input, generated combinations, and non-idempotence. Check those suites before adding a case, because a static mutant replays the whole suite.
+- The escape tests check behavior through the real regex engine rather than the escaped string's shape.
+- The metacharacter generator is built from `fc.array(fc.constantFrom(...))` instead of a character-alphabet helper, because that helper's name has changed between fast-check major versions. ESLint disable comments cover the string spread and the `stringMatching` regex that cannot use the `i` flag.
+- The first assertion in the "never yields a skip" test, `Number.isInteger(skip) || skip >= 0`, is weaker than the assertions after it.
+- A counterexample should be written back as an example along with its seed.

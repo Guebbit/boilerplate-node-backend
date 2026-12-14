@@ -1,39 +1,36 @@
 ---
 source: tests/unit/support/test-environment.test.ts
-sha256: 7952d10e6742a1ea7b8ebb560fbebf3af9b07ca45e0184b8fbd1602b27dda32d
-generated_at: 2026-11-08T10:45:01.822469+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7952d10e6742a1ea7b8ebb560fbebf3af9b07ca45e0184b8fbd1602b27dda32d
+context_sha256: d051bcd556783a9117a8a212a5eb99f8c6f86e72b776093e985d4897c28f3bb3
+generated_at: 2026-12-14T09:35:07.732587+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/support/test-environment.test.ts
 
 ## Purpose
-
-Unit tests for the custom Jest environment (`TestEnvironment`). Each case builds a real environment, registers a timer/observer/record through it, calls `teardown()`, and asserts the registration is gone—verifying that nothing a test file left behind keeps running or pinning the VM context in memory. Additional cases cover Stryker coverage-record realm migration and optional GC collection.
+Unit tests for the custom jest environment in `tests/support/test-environment.ts`. The environment's main promise is that nothing a test file registered (timers, intervals, performance observers) keeps running after the file ends, because a live callback would pin the file's whole VM context in memory. Each case builds a real environment, starts something through it, tears it down, and checks the callback never runs again. Further cases cover Stryker coverage records and garbage collection at teardown.
 
 ## Key elements
-
-- **`createEnvironment`** — instantiates `TestEnvironment` with minimal `asStub`-based constructor args, awaits `setup()`, and returns the ready instance.
-- **`settle(ms)`** — a `setTimeout`-based delay that runs on the *host* clock (not the environment's fake timers), so it is never itself swept by teardown. Defaults to `SETTLE_MS` (40 ms).
-- **`EnvironmentArguments`** — type alias (`ConstructorParameters<typeof TestEnvironment>`) for the two-arg constructor signature.
-- **Test cases** (one `describe('TestEnvironment')`):
-  - Interval created via the environment stops firing after teardown.
-  - A pending `setTimeout` is cancelled at teardown.
-  - Host-level `setTimeout`/`clearTimeout` remain functional; args are passed through.
-  - `promisify(environment.global.setTimeout)` still resolves to its argument.
-  - A `PerformanceObserver` created in host code is disconnected at teardown (marks after teardown are not observed).
-  - Stryker's `__stryker__.mutantCoverage` (built in another VM realm via `runInNewContext`) is copied into the test realm with intact values and `Object.prototype` prototypes.
-  - A coverage record already in the local realm is left untouched; a renamed namespace (`__strykerGlobalNamespace__`) is honoured.
-  - `globalThis.gc` is called exactly once at teardown (requires `--expose-gc`).
+- `createEnvironment()`: constructs a real `TestEnvironment` with only the config `jest-environment-node` reads (`projectConfig`, `globalConfig`, `testPath`, `docblockPragmas`, `console`), then awaits `setup()`.
+- `settle(ms)`: waits on the real clock (default `SETTLE_MS` = 40 ms), so the wait itself is never swept by the environment.
+- `EnvironmentArguments`: type alias for the environment constructor's two arguments, used to type the stubbed config.
+- Test cases:
+  - An uncleared `setInterval` stops ticking after teardown.
+  - A pending `setTimeout` is cancelled by teardown.
+  - The file's own timers still work during the test: arguments are passed through and `clearTimeout` works.
+  - `promisify(setTimeout)` still resolves to its value.
+  - A `PerformanceObserver` is disconnected at teardown, so a mark made afterward is not seen.
+  - Stryker's `mutantCoverage` records created in another realm (via `runInNewContext`) are replaced by equal copies with `Object.prototype` prototypes, so they leave the finished file's realm.
+  - A coverage record already in this realm is kept by identity, and a renamed namespace (`__strykerGlobalNamespace__` set to `__renamed__`) is honoured.
+  - Teardown calls `globalThis.gc` exactly once when it is defined.
 
 ## Relationships
-
-- **`tests/support/test-environment.ts`** — the class under test; imported as `TestEnvironment` and exercised via `setup()` / `teardown()` / `.global`.
-- **`tests/support/stub.ts`** — provides `asStub`, used to build the minimal constructor-argument objects without a real Jest config.
+- `tests/support/test-environment.ts`: the unit under test, imported as `@tests/test-environment`. It is instantiated, set up, and torn down by each case.
+- `tests/support/stub.ts`: supplies `asStub`, used to cast partial config objects to the environment constructor's argument types.
 
 ## Notes
-
-- `settle()` intentionally uses the host's `setTimeout`, not the environment's, so the waiting itself is not subject to the teardown it is verifying.
-- The Stryker cross-realm test uses `node:vm`'s `runInNewContext` to faithfully reproduce how instrumented code creates coverage records in a separate realm.
-- The GC test mutates `globalThis.gc` and restores it in the same `it`; running the suite without `--expose-gc` means `gc` is `undefined` and the test will fail (the `jest.fn()` replaces it regardless, so it always passes in isolation—but the comment implies the flag is the intended trigger).
-- `asStub` is used purely to satisfy the constructor's type signature; no real Jest config behaviour is exercised here.
+- The tests use the real clock and short real waits rather than fake timers, so they depend on timing (1 ms timers over a 40 ms window).
+- The performance-observer test registers an observer on the real `performance` object of the test process, not the environment's.
+- The GC test temporarily replaces `globalThis.gc` with a `jest.fn()` and restores the original afterwards. It does not need `--expose-gc`.
+- Stryker's coverage namespace is written onto the environment's global with `Reflect.set`, under `__stryker__` by default.

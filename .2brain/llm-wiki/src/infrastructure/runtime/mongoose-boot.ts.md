@@ -1,24 +1,23 @@
 ---
 source: src/infrastructure/runtime/mongoose-boot.ts
 source_sha256: 11b4f58dccabf6ddd68d571827b8a55d92349aa2be0ea5510f3e844f2f15774d
-context_sha256: 1c720bf24fd2cc607add31a7f44ef6f079fcdd1cb2ee020ab928fecbf094aa00
-generated_at: 2026-11-22T03:06:17.632252+00:00
+context_sha256: 36ec1f743f8133b02500259ef3a516fa374cab39b7ec4cc3666592e68ef96d5d
+generated_at: 2026-12-14T08:03:39.426884+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/runtime/mongoose-boot.ts
 
 ## Purpose
-A side-effect-only module that applies the Mongoose defaults at process start. Entry points import it as their first project import so the defaults are in place before any model module is evaluated. Calling `applyMongooseDefaults()` after the imports would be too late, because ES imports are hoisted above it. Putting the call in its own module's top level gets around this.
+A side-effect-only module that applies the project's Mongoose defaults when imported. Entry points import it first so the defaults are in place before any model module is evaluated. A plain function call placed after the imports would run too late, because ES imports are hoisted above it.
 
 ## Key elements
-- **Module body**: imports `applyMongooseDefaults` from `./mongoose-defaults` and calls it immediately on load.
-- **No exports**: the file is meant to be imported for its side effect only (`import './mongoose-boot'`).
+- No exports. On import, the module calls `applyMongooseDefaults()` from `./mongoose-defaults`.
 
 ## Relationships
-- **`mongoose-defaults.ts`**: the only dependency. It defines `applyMongooseDefaults`, which this file invokes.
-- **Entry points and tooling that import it for the side effect**: the neighbor files are `src/main.ts`, `src/serve.ts`, `src/worker.ts`, `scenarios/apply.ts`, `scenarios/run-server.ts`, `scripts/db/bootstrap-access.ts`, `scripts/db/sync-indexes.ts`, `scripts/ops/reapply-erasures.ts`, `scripts/ops/reencrypt.ts`, `scripts/ops/run-job.ts`, `tests/support/setup.ts` and `tests/replicas/support/write-notification.ts`.
+- **`src/infrastructure/runtime/mongoose-defaults.ts`**: supplies `applyMongooseDefaults`, which this file invokes. The configuration logic itself lives there.
+- Several neighbors are entry points or runners that plausibly import this file for its side effect: `src/main.ts`, `src/serve.ts`, `src/worker.ts`, `scenarios/apply.ts`, `scenarios/run-live.ts`, `scenarios/run-server.ts`, `scripts/db/sync-indexes.ts`, `scripts/ops/reencrypt.ts`, `scripts/ops/run-job.ts` and `tests/support/setup.ts`. The file itself only states that it should be imported first by an entry point.
 
 ## Notes
-- Import order matters. This must be the first project import of an entry point, ahead of anything that pulls in model modules.
-- Reordering imports (for example with an auto-sorter) can silently break the guarantee.
+- It must be the first project import in an entry point. If a model module is evaluated before it, the defaults are not applied to that module.
+- Importing it more than once does not re-run it, since ES modules are evaluated once per module instance.

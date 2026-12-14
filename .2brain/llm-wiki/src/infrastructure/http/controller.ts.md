@@ -1,29 +1,33 @@
 ---
 source: src/infrastructure/http/controller.ts
-generated_at: 2026-11-22T02:47:32.750321+00:00
+source_sha256: 3e6e4acd4bf149a65e040d401869839ec1e0b023750b05b3f5221b19c323868b
+context_sha256: c650a6bdaca23287643032ace36879847dc633a705c13cf408a1a0fcea146945
+generated_at: 2026-12-14T07:49:29.384199+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/controller.ts
 
 ## Purpose
-Shared helpers for the steps every HTTP controller repeats: read input, validate, call one service method, branch on the result, and catch errors. They are plain helpers rather than a `defineController()` wrapper. A wrapper would add a stack frame, force the service result through a generic, and hide the `.catch()` call that the `controller-chain-must-catch` rule looks for in the AST.
+Shared helpers for the steps every Express controller repeats: read input, validate it, call one service method, branch on the result, and catch errors. They are plain helpers and not a `defineController()` wrapper. A wrapper would add a stack frame, push the service result through a generic, and hide the `.catch()` call that the `controller-chain-must-catch` rule looks for in the AST.
 
 ## Key elements
-- `operationName(verb, entity, suffix?)` builds the operation name (e.g. `getItem`-style names built from a verb, entity and suffix) that appears in stack traces, log lines and the generated `docs/modules/` tables. It joins the verb, the entity with its first letter capitalized, and an optional suffix.
-- `namedHandler(operation, handler)` gives an Express handler a real function name. It wraps the handler in a function literal stored under a computed property key, so the literal takes the key's name. The return type is the same as the handler's (`THandler`).
-- `ServiceResult<TData>` is `ResponseSuccess<TData> | ResponseReject`, the type a service returns.
-- `refused(response, result)` sends the rejection and returns `true` if the service refused. It is a type predicate, so after `if (refused(...)) return;` the result is narrowed to the success variant. It covers only the refusal side; each controller handles success itself.
-- `catchAs(response, context)` returns an error callback for `.catch(...)`. It calls `rejectDatabaseError` with the response, the context and the error.
-- `parseBody(schema, body, response)` runs `safeParse` on the generated Zod schema. On failure it sends a 422 and returns `undefined`. The 422 combines the Zod validation errors with malformed-id issues for any id field the schema declares.
+- **`operationName(verb, entity, suffix?)`** builds the handler or operation name from the verb, the entity with its first letter capitalized, and an optional suffix. The suffix distinguishes an operation that would otherwise collide with another on the same entity. This is the single formula the controller factories under `infrastructure/surfaces/` use.
+- **`namedHandler(operation, handler)`** returns a handler that carries `operation` as its function name. This name appears in stack traces, request log lines, and the generated `docs/modules/` tables. It wraps the handler in a function literal at a computed property key, which avoids `Object.defineProperty`.
+- **`ServiceResult<TData>`** is the type `ResponseSuccess<TData> | ResponseReject`, the union of what `generateSuccess` and `generateReject` produce.
+- **`refused(response, result)`** sends the rejection (`rejectResponse` with the result's status and errors) if the service refused, and returns `true`. It is a type predicate, so after `if (refused(...)) return;` the remaining `result` is narrowed to the success type with no cast. It covers only the refusal side. Success handling differs between controllers, so it is left to each one.
+- **`catchAs(response, context)`** returns the error callback to pass to `.catch(...)`. It calls `rejectDatabaseError(response, context, error)`. The literal `.catch(` stays at the call site.
+- **`parseBody(schema, body, response)`** runs `safeParse` on the generated Zod schema. On failure it responds 422 and returns `undefined`. On success it returns the data with ids converted to their stored form.
 
 ## Relationships
-- Imports `rejectResponse`, `validationErrors` and the `ResponseSuccess`/`ResponseReject` types from `./response`.
-- Imports `rejectDatabaseError` from `./errors`, and `catchAs` delegates to it.
-- Imports `malformedIdIssues` from `./ids`. `parseBody` uses it so a bad id is reported as a 422 field error rather than a database error. The path-id equivalent is `requireId`, which is not in this file.
-- The controller factories in `src/infrastructure/surfaces/` (`create-delete-controller`, `create-item-controller`, `create-list-controller`, `create-restore-controller`, `create-search-controller`, `create-update-controller`) derive handler names from `operationName`. The account controllers under `src/modules/account/controllers/` (`delete-account`, `delete-email-change`, `delete-oauth-link`, `delete-session`) are also graph neighbors.
+- **`src/infrastructure/http/response.ts`**: provides `rejectResponse`, `validationErrors`, and the `ResponseSuccess` and `ResponseReject` types. `refused` and `parseBody` use them to send 422 and service rejections.
+- **`src/infrastructure/http/errors.ts`**: `catchAs` delegates to `rejectDatabaseError`.
+- **`src/infrastructure/http/ids.ts`**: `parseBody` uses `malformedIdIssues` to flag malformed ids and `withStoredIds` to normalize ids in the parsed data.
+- **`src/infrastructure/surfaces/` controller factories** (`create-delete-controller.ts`, `create-item-controller.ts`, `create-list-controller.ts`, `create-restore-controller.ts`, `create-search-controller.ts`, `create-update-controller.ts`): the factories derive their handler names from `operationName`. The doc comments name them as the consumers of this formula.
+- **`src/modules/notes/controllers/`** (`delete-note.ts`, `post-note.ts`, `post-note-event.ts`, `put-note-cover.ts`), **`src/app/config-routes.ts`**, and **`src/infrastructure/adapters/logger.ts`**: these are graph neighbors of this file. The file does not show how they use these helpers.
 
 ## Notes
-- `parseBody` writes the 422 response itself. Callers must return on `undefined` and must not touch the response again.
-- Call sites must keep the literal `.catch(` and pass `catchAs(...)` into it, so the `controller-chain-must-catch` lint rule still finds it.
-- `./response` is imported directly because it is a sibling file, not a module. The restriction on `@infrastructure` importing from `@modules` does not apply to it.
+- `parseBody` both responds and extracts. When it returns `undefined`, a 422 has already been sent, so the caller must return immediately: `const body = parseBody(...); if (!body) return;`
+- A bad id in the body is reported in the same 422, under the same `details.field`, as any other invalid field, so it never turns into a database error. The path-id counterpart is `requireId`, which lives elsewhere.
+- Wrapping a handler to rename it is deliberate. A function stored under a computed key keeps its own name, so only a function literal takes the key's name.
+- `./response` is imported directly because it is a sibling file, not a module.

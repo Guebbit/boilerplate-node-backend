@@ -1,35 +1,40 @@
 ---
 source: tests/unit/infrastructure/i18n/overrides.test.ts
-sha256: a34ccaa295ac8c2f70c92430a69c94cf1d38fb630f4dc473f85801f9b359a594
-generated_at: 2026-11-08T10:19:46.203667+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4502b1a9cb0bc5fd47a8356908d57828af1581a8777d81965e01d8a5601cf3c3
+context_sha256: 5cee89e49fadd2f8a19f9b2ea54e8e2429c00d940f1962bf4b36297b163651ed
+generated_at: 2026-12-14T09:10:06.783681+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/i18n/overrides.test.ts
 
 ## Purpose
-
-Unit tests for the locale-override overlay: the mechanism that lets a runtime API inject or retract per-key translation edits on top of the deployed JSON files. The suite pins three invariants the layer is designed to protect — baseline fallback when no provider exists, non-accumulation of deleted overrides, and silent skipping of undeployed locales — plus the refresh-timer lifecycle that propagates edits across workers.
+Unit tests for the i18n override overlay: provider-supplied translation overrides layered on top of the deployed locale JSON files. It checks that the files still work standalone, that overrides don't accumulate across refreshes, that languages without a deployed file are skipped, and that the periodic refresh timer behaves correctly.
 
 ## Key elements
-
-- **`overlayOf(overrides, activeTags, inactiveTags)`** – Local helper that builds a `LocaleOverlay` object for use as a mock provider return value. Defaults to an empty overlay.
-- **`describe('locale overrides')`** – Core behaviour suite. Verifies: baseline resolution without a provider; stored override winning over the file; deep-merge preserving sibling keys; deletion restoring the original; last-good overlay retained on provider failure; undeployed locales skipped (i18next bundle absent); per-language isolation (overriding `it` leaves `en` untouched).
-- **`describe('the override refresh interval')`** – Timer-lifecycle suite using `jest.useFakeTimers()`. Covers: reading `NODE_LOCALE_OVERRIDE_REFRESH_MS` (default 60 000 ms); rejection of zero, negative, and non-numeric values; exactly one re-read per period; idempotent `startLocaleOverrideRefresh` (second call does not create a second timer); stop-then-restart; safe no-op stop.
-- **`describe('isLocaleOverrideAvailable')`** – Confirms the gate used by `app.ts` before starting the timer: `false` with no provider, `true` after registration.
-- **`beforeEach` / `afterEach` hooks** – Register/unregister the provider and `resetLocaleOverrides` to prevent cross-test leakage. i18next is reinitialised per test because `addResourceBundle` mutates global state.
+- `overlayOf(overrides, activeTags, inactiveTags)`: helper that builds a `LocaleOverlay` provider answer (empty by default).
+- `describe('locale overrides')`: covers refresh behavior:
+  - With no provider, `t()` resolves from the deployed files.
+  - A stored override wins over the file.
+  - Deep merge keeps the sibling keys of an overridden key.
+  - A deleted override stops answering, because a refresh restores the baseline first.
+  - A failing provider keeps the last good overlay, and `refreshLocaleOverrides()` still resolves.
+  - Overrides for a language with no deployed dictionary (`pt`) are ignored.
+  - An override for `it` does not affect `en`.
+- `describe('the override refresh interval')`: uses Jest fake timers.
+  - `getOverrideRefreshMs()` reads `NODE_LOCALE_OVERRIDE_REFRESH_MS`, defaults to 60 000 ms, and throws for `0`, negative or non-numeric values.
+  - `startLocaleOverrideRefresh()` calls the provider once per period.
+  - Repeated starts run only one timer.
+  - `stopLocaleOverrideRefresh()` halts the timer, allows a restart, and is safe to call when never started.
+- `describe('isLocaleOverrideAvailable')`: false with no provider registered, true once one is.
 
 ## Relationships
-
-- **`src/infrastructure/i18n/index.ts`** – Barrel re-export; every symbol under test (`t`, `refreshLocaleOverrides`, `registerLocaleOverrideProvider`, `resetLocaleOverrides`, `startLocaleOverrideRefresh`, `stopLocaleOverrideRefresh`, `getOverrideRefreshMs`, `isLocaleOverrideAvailable`, `listSupportedLocales`, `loadLocaleResources`, `LocaleOverlay`) is imported from here.
-- **`src/infrastructure/i18n/overrides.ts`** – Implementation of the overlay refresh, deep-merge, and timer logic that this file exercises.
-- **`src/infrastructure/i18n/catalog.ts`** – Source of `loadLocaleResources` and `listSupportedLocales`, which seed the per-test i18next instance.
-- **`src/infrastructure/i18n/context.ts`** – Source of `t` and the provider registration/reset functions.
-- **`tests/support/environment.ts`** – Provides `setEnvironment`, used to inject `NODE_LOCALE_OVERRIDE_REFRESH_MS` values (valid and invalid) into the config the tested code reads.
+- Imports everything under test from `@infrastructure/i18n` (the barrel `src/infrastructure/i18n/index.ts`): `refreshLocaleOverrides`, `registerLocaleOverrideProvider`, `resetLocaleOverrides`, `start/stopLocaleOverrideRefresh`, `getOverrideRefreshMs`, `isLocaleOverrideAvailable`, `t`, `listSupportedLocales`, `loadLocaleResources` and the `LocaleOverlay` type. These are implemented in the sibling modules, chiefly `overrides.ts`, with the catalog (`catalog.ts`) and request context (`context.ts`) behind the same index.
+- Uses `setEnvironment` from `@tests/environment` (`tests/support/environment.ts`) to set `NODE_LOCALE_OVERRIDE_REFRESH_MS`.
+- Calls `i18next` directly to initialise it and to inspect bundles and fixed-language translators.
 
 ## Notes
-
-- i18next is **initialised fresh in every test** (`beforeEach` calls `i18next.init`). This is deliberate: `addResourceBundle` mutates a singleton, and a leaked override would silently corrupt the next test's expectations.
-- The "deleted override" test (two consecutive `refreshLocaleOverrides` calls with different provider outputs) is the regression guard for the "restore baseline before re-apply" step inside the implementation.
-- Timer tests rely on `jest.useFakeTimers()`; the idempotency test (`runs one timer however many times it is started`) specifically guards against a double-timer bug that would double Mongo read rate for the process lifetime.
-- The `en.json` fixture is imported directly from `shared/locales/` rather than mocked, so the baseline assertions are tied to the real deployed copy.
+- `i18next` is re-initialised in every `beforeEach` of the first suite because `addResourceBundle` mutates global state, and a leaked override would make test results depend on order. `afterEach` unregisters the provider and calls `resetLocaleOverrides()`.
+- The expected baseline strings come from the English locale JSON file, which the test imports directly. The header comment also points to `served.test.ts` for how unsupported languages are still served with fallback wording.
+- The refresh interval is the staleness window between workers, because there is no broadcast.
+- The comment on `isLocaleOverrideAvailable` says `app.ts` checks it before starting the refresh timer.

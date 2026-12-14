@@ -1,31 +1,30 @@
 ---
 source: tests/cross-cutting/raw-body-paths.test.ts
-sha256: f0aded4a11c31723784444c25b66cfcf958790d220f5e9b5dfd8f9e5c9a27ac3
-generated_at: 2026-11-14T23:06:37.682380+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 96a26d83af6edb5141017a2ce0319361a4cddf50204d062195f2e23017f8c08c
+context_sha256: 6a78856255f20c7e7965762e11c408f66934dde9ed30969c45fcfac5bdaa2925
+generated_at: 2026-12-14T08:32:10.060215+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/raw-body-paths.test.ts
 
 ## Purpose
-
-Cross-cutting guard that ensures every module's `rawBodyPaths` entries resolve to a route actually mounted on that module's own router. A typo or stale entry here silently disables signature verification (because `express.json()` re-encodes the body before the module reads it), so this test catches the failure at build time rather than in production.
+A cross-cutting Jest test that checks every enabled module's `rawBodyPaths` against the routes actually mounted on that module's own router. The security module composes these paths into the JSON parser's raw-body allowlist by concatenating them with the first mount's `basePath`. A typo therefore fails silently. The path never matches, the JSON body parser re-encodes the body, and downstream signature checks fail against bytes the caller never signed. This test turns that silent failure into a visible one.
 
 ## Key elements
-
-- **`describe('rawBodyPaths')`** — the sole test suite; no exported helpers.
-- **Test 1 — canary ("finds at least one module declaring a raw-body path")** — asserts the sweep isn't vacuous. Falls back to asserting `enabledModules.length > 0` when the `payments` module is not deployed, since an empty declaration set is the *correct* answer in that case.
-- **Test 2 — route-resolution check** — for every path in each module's `rawBodyPaths`, verifies the path (or a prefix of a mounted route) exists among that module's first mount's routes. Reports all dangling paths in a single `dangling` array rather than failing on the first hit.
+- `describe('rawBodyPaths')` has a single test: "resolves every declared path to a route mounted on the same module's router".
+- For each module in `enabledModules`, the test:
+  - skips modules that declare no `rawBodyPaths` (`?? []`, then an empty-list check);
+  - builds a `mounted` set of route paths from `appModule.mounts[0].routes` only, using `routeSignatures` and taking the second space-separated token of each signature (`"METHOD /path"`);
+  - uses a local `covers(path)` helper: a declared path is valid if it equals a mounted route or is a segment-boundary prefix of one (`route.startsWith(`${path}/`)`). For example, `/webhook` covers `/webhook/:provider`;
+  - collects a message for each uncovered path: `<name>: rawBodyPaths declares "<path>", which no route on its own router mounts`.
+- The final assertion is `expect(dangling).toEqual([])`, so any failure lists every offending module and path.
 
 ## Relationships
-
-- **`src/modules.ts`** → imports `enabledModules`; iterates each module's `rawBodyPaths` and `mounts[0].routes`.
-- **`tests/support/paths.ts`** → imports `isDeployed` to determine whether the `payments` module is active, gating the canary assertion.
-- **`tests/support/routes.ts`** → imports `routeSignatures` to extract `"METHOD /path"` strings from a module's route table, from which the path segment is split out.
+- `src/modules.ts`: provides `enabledModules`. Each module supplies `name`, optional `rawBodyPaths`, and `mounts` (with `routes`).
+- `tests/support/routes.ts`: imported via the `@tests/routes` alias. It provides `routeSignatures`, which turns a module's routes into `"METHOD /path"` strings.
 
 ## Notes
-
-- **Prefix semantics:** a declared path `/webhook` is considered to "cover" a mounted route `/webhook/:provider` because the JSON-parser allowlist matches at a segment boundary. The test encodes this with `route.startsWith(`${path}/`)`.
-- **Only the first mount is inspected.** Modules that declare `rawBodyPaths` but mount routers in a different position are not validated by this test.
-- **Failure mode this prevents:** a path typo causes `express.json()` to parse and re-serialize the body before the handler runs, so every downstream HMAC/signature check compares against wrong bytes. There is no runtime error—just silent auth failures.
-- The canary test deliberately distinguishes "nothing declares a path" (valid when `payments` is undeployed) from "the sweep itself broke" (invalid), preventing a silent pass when `enabledModules` is empty or the filter logic is broken.
+- Only `mounts[0]` is inspected. This matches the allowlist composition, which uses the first mount's `basePath` alone. Raw-body paths that belong to a later mount will be reported as dangling.
+- Matching is at a segment boundary, so `/web` does not cover `/webhook`.
+- A module with no `mounts[0]` has an empty route set, so any `rawBodyPaths` it declares are reported as dangling.

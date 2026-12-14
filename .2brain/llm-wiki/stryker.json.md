@@ -1,35 +1,39 @@
 ---
 source: stryker.json
-sha256: 3410540d375303514b543b8ab84f5ed257c4be86d71178494e4b500d14ac9a1c
-generated_at: 2026-11-08T09:17:01.184576+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9c753469be1f55f114b0086b1f7f0a368d1fb2020016c909f66b1e13027d53b6
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T08:22:21.469782+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # stryker.json
 
 ## Purpose
-
-Configuration file for [Stryker Mutator](https://stryker-mutator.io/), the mutation-testing framework. It defines which source files are mutated, which tests verify them, how results are reported, and what quality thresholds apply. Running Stryker against this config will mutate the project's core source trees and check whether the Jest test suite detects the injected faults.
+Configuration for the Stryker mutation-testing tool. It runs Jest as the test runner against the project's source code and writes mutation reports under `tmp/`. It validates against the schema shipped in `@stryker-mutator/core`.
 
 ## Key elements
-
-- **`testRunner` / `jest`** — Uses a *custom* Jest project (`jest.config.mutation.js`) with `enableFindRelatedTests: true` to scope each mutation to only the tests that import the mutated file. A `testPathIgnorePatterns` list excludes contract, fuzz, integration-journey, cluster, broker, and other non-unit tests from the mutation run.
-- **`mutate`** — Globs targeting `src/infrastructure`, `src/kernel`, `src/domain-primitives`, and `src/modules/*/**`, while explicitly excluding `*.generated.ts`, module `index.ts` barrel files, and in-module test directories.
-- **`incremental` / `incrementalFile`** — On subsequent runs only files that changed since the last stored result (`tmp/reports/stryker-incremental.json`) are re-mutated.
-- **`thresholds`** — `high: 80`, `low: 60`, `break: null`. The `null` break value means a low score is reported but does **not** fail the CI pipeline.
-- **`reporters`** — Outputs HTML, clear-text, progress, and JSON reports; HTML and JSON are written under `tmp/reports/mutation/`.
-- **`concurrency: 4` / `maxTestRunnerReuse: 1`** — Runs up to 4 mutations in parallel but spawns a fresh Jest process for every test (avoids state leakage between mutations).
-- **`coverageAnalysis: "perTest"`** — Tracks which tests cover which mutants to skip redundant runs.
-- **`timeoutMS: 30000`** — Individual test-run timeout.
-- **`dryRunTimeoutMinutes: 20`** — Cap for the pre-mutation dry run.
+- **`testRunner` / `jest`**: Uses Jest with `projectType: "custom"` and `configFile: "jest.config.mutation.js"`. `enableFindRelatedTests` is on. An inline `config.testPathIgnorePatterns` excludes these test areas:
+  - contract tests (global and per-module)
+  - fuzz tests
+  - integration journeys
+  - `tests/cross-cutting/contract-bundles.test.ts`
+  - replicas, broker and storage tests
+  - `tmp/` and `.claude/worktrees/`
+- **`mutate`**: Mutates `src/infrastructure`, `src/kernel`, `src/domain-primitives` and `src/modules/*/**`. It excludes `*.generated.ts`, each module's `index.ts` and each module's `tests/`.
+- **`ignorePatterns`**: `tmp/**`, `dist/**`, `docs/**` and `.claude/**`.
+- **`coverageAnalysis: "perTest"`**: Runs only the tests that cover each mutant.
+- **`incremental` / `incrementalFile`**: Incremental runs are enabled, with the state file configured under `tmp/reports/`.
+- **`reporters`**: `html`, `clear-text`, `progress` and `json`.
+  - The HTML report is configured to write under `tmp/reports/mutation/`.
+  - The JSON report is configured to write under `tmp/reports/mutation/`.
+- **`tempDirName`**: `tmp/stryker`.
+- **`thresholds`**: `high` is 80, `low` is 60 and `break` is `null`, so a low score never fails the run.
+- **Runtime limits**: `timeoutMS` is 30000, `dryRunTimeoutMinutes` is 20, `concurrency` is 4 and `maxTestRunnerReuse` is 1. With a reuse limit of 1, the test runner process is restarted after every test run.
+- **`packageManager`**: `npm`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It is a standalone configuration consumed by the Stryker CLI; the referenced `jest.config.mutation.js` and `tmp/reports/stryker-incremental.json` exist at runtime but are not tracked as dependency-graph edges.
+No graph neighbors. Its glob patterns refer to the `src/` and `tests/` directory layouts.
 
 ## Notes
-
-- `testPathIgnorePatterns` is the primary lever for keeping mutation runs fast — any new test category that should be excluded from mutation testing must be added here.
-- `break: null` means mutation score gates are advisory only; CI will not go red on a low score. Change to a numeric value (e.g. `60`) to enforce a hard gate.
-- The `mutate` glob `src/modules/*/**/*.ts` intentionally skips `index.ts` barrels (re-export files) and in-module tests, so only real implementation code is mutated.
-- `maxTestRunnerReuse: 1` trades speed for isolation: a reused Jest worker could carry over state (mocks, timers) and produce false-survivors.
+- `break: null` means mutation score is informational only and does not gate CI.
+- All output goes to `tmp/`, which is also excluded from mutation and from test discovery.

@@ -1,40 +1,54 @@
 ---
 source: tests/unit/infrastructure/http/middlewares/upload.test.ts
-sha256: f4ad2c2aede20d1cb26edf548f0f542405b572704636715d8cf3e934063d99bf
-generated_at: 2026-11-08T10:17:17.684798+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0ae63c0f0cbb3f5d9ca63a4528d7c44e555b8ea36e8c63892e77d6cb865480ff
+context_sha256: e377b4bf60ab840cb37da1ac9fd85d5e1328b2e1284e4ad68651f4e3da70e82a
+generated_at: 2026-12-14T09:07:36.157123+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/middlewares/upload.test.ts
 
 ## Purpose
-
-Unit tests for the upload security middleware in `src/infrastructure/http/middlewares/upload.ts`. Covers the four guarantees that form the repo's upload boundary: field-name whitelisting, client-independent filename generation, declared-MIME filtering, and post-write content validation (with cleanup of rejected files). The tests are written against behaviour a reviewer would want guaranteed, so a refactor that preserves the guarantees should keep them green.
+Unit tests for the upload middleware's security callbacks in `@infrastructure/http/middlewares/upload`: the field whitelist, server-generated filenames, the MIME type filter, the size cap, the private staging directory, and the post-upload content check (`validateUploadedImages`). The tests assert guarantees a reviewer would want kept, not the current implementation lines. The callbacks were exported specifically so they could be tested.
 
 ## Key elements
-
-- **`fileOf(overrides)`** – factory that builds a default `Express.Multer.File` stub (`imageUpload` / `holiday.png` / `image/png`) with per-test overrides.
-- **`filtered(file)` / `accepted(file)`** – wrappers around `fileFilter`'s `(error, accept)` callback, returning the outcome or a boolean pass/fail.
-- **`capture(run)` / `captureAsync(run)`** – generic helpers that turn a Node-style `(error, value) => void` callback function into a synchronous or Promise-resolved `{ error, value }` pair. Used for `resolveUploadDestination` and `resolveUploadFilename`.
-- **`runMiddleware(request)`** – runs `validateUploadedImages` with a stubbed `next` and `response`, resolving once the middleware settles (pass-through via `next` or in-place `response.json`).
-- **`describe('maxUploadBytes')`** – asserts the value is read at call time (not import time), defaults to 5 MiB for blank/unset, and throws on non-numeric or non-positive input.
-- **`describe('resolveUploadDestination')`** – verifies the staging directory is created on demand, that it never falls inside the served public root, and that unknown `fieldname` values are rejected (whitelist, not blacklist).
-- **`describe('resolveUploadFilename')`** – asserts the stored name is a 32-hex random string (independent of `originalname`), is unique across 50 calls, and falls back to `.bin` for unrecognised MIME types.
-- **`describe('fileFilter')`** – confirms acceptance of `image/png`, `image/jpeg`, `image/jpg`; rejection of PDFs, HTML, SVG, octet-stream; and that a rejected file produces an `Error` (→ 415) rather than a silent drop.
-- **`describe('validateUploadedImages')`** – mocks `identifyImageFile` and `deleteFile` to test: bytes-not-an-image rejection, image-bytes-but-wrong-declared-type rejection, and that a rejected file is deleted from disk.
+- **Test helpers**
+  - `fileOf(overrides)` builds a stub `Express.Multer.File`. It defaults to field `imageUpload`, an original name of a `.png` file and type `image/png`.
+  - `request` is a bare `Request` stub.
+  - `filtered(file)` runs `fileFilter` and returns the `{ error, accept }` it passed to multer's callback.
+  - `accepted(file)` returns true only when the error is null and accept is true.
+  - `capture` and `captureAsync` collect the `(error, value)` result of callback-style functions. The async version is needed because the destination resolver waits on a `mkdir`.
+- **`maxUploadBytes`**
+  - It is read at call time, not at import.
+  - A blank value gives the default of 5 MiB.
+  - `not-a-number`, `5mb`, `0` and `-1` throw an error mentioning `NODE_MAX_UPLOAD_BYTES`.
+- **`resolveUploadDestination`**
+  - It uses a temp directory that does not yet exist and checks that the resolver creates it.
+  - With `NODE_UPLOAD_STAGING_PATH` unset, `uploadStagingPath()` must not fall inside the served public directory (`NODE_PUBLIC_PATH`, defaulting to `public`).
+  - Unknown fields such as `pdfUpload`, `avatar`, an empty string and `../../etc` produce an error and an empty value.
+- **`resolveUploadFilename`**
+  - Names match `/^[\da-f]{32}\.png$/`, whatever the client-supplied `originalname` is (traversal, absolute path, null byte, ordinary name).
+  - 50 generated names are all distinct.
+  - An unrecognised MIME type such as `text/html` falls back to the extension `.bin`.
+- **`fileFilter`**
+  - It accepts `image/png`, `image/jpeg` and `image/jpg`.
+  - It rejects `application/pdf`, `text/html`, `image/svg+xml` and `application/octet-stream`.
+  - A rejection is an `Error` with `accept` left undefined, not a silent drop.
+- **`validateUploadedImages` setup**
+  - The middleware is documented in the comments as the content check that compares the file's bytes against the declared type. Rejected files are deleted.
+  - `mockIdentifyImageFile` and `mockDeleteFile` are `jest.fn` stand-ins.
+  - `requestWithFile(path, mimetype)` builds a `multer.single()`-shaped request with `request.file` and a `requestId`.
+  - `runMiddleware(request)` resolves once the middleware settles, either by calling `next` or by answering through the response stub's JSON method. It returns `{ next, response }`.
 
 ## Relationships
-
-- **`src/infrastructure/http/middlewares/upload.ts`** – the unit under test; all exported functions (`fileFilter`, `maxUploadBytes`, `resolveUploadDestination`, `resolveUploadFilename`, `uploadStagingPath`, `validateUploadedImages`) are exercised here.
-- **`src/infrastructure/config/store.ts`** – `currentEnvironment()` is read to derive the public-root path for the "staging never inside public" assertion.
-- **`src/infrastructure/adapters/logger.ts`** – mocked entirely (all methods no-op) so tests do not emit log noise.
-- **`tests/support/stub.ts`** – `asStub<T>()` casts partial objects to full types without `as unknown as`.
-- **`tests/support/express.ts`** – `makeResponseStub()` provides a pre-mocked Express `Response` for `runMiddleware`.
-- **`tests/support/environment.ts`** – `setEnvironment(vars)` injects/removes `process.env` values per test for config-dependent assertions.
+- Tests `fileFilter`, `maxUploadBytes`, `resolveUploadDestination`, `resolveUploadFilename`, `uploadStagingPath` and `validateUploadedImages` from `src/infrastructure/http/middlewares/upload.ts`.
+- Uses `setEnvironment` from `tests/support/environment.ts` to set `NODE_MAX_UPLOAD_BYTES` and `NODE_UPLOAD_STAGING_PATH`. It reads `currentEnvironment()` from `src/infrastructure/config/store.ts` to get `NODE_PUBLIC_PATH`.
+- Uses `asStub` from `tests/support/stub.ts` and `makeResponseStub` from `tests/support/express.ts` to build request and response doubles.
+- Replaces `@infrastructure/adapters/logger` (from `src/infrastructure/adapters/logger.ts`) with a mock `logger` exposing `info`, `warn`, `error` and `debug`.
+- Also partially mocks `@infrastructure/adapters/image-signatures` (`identifyImageFile`) and `@infrastructure/adapters/filesystem` (`deleteFile`), keeping the rest of each real module.
 
 ## Notes
-
-- `maxUploadBytes` is asserted to be **call-time**, not import-time, because multer freezes `limits` at instance construction. Any test that builds the multer instance before setting the env var would mask a regression.
-- `resolveUploadDestination` tests use a deliberately non-existent subdirectory under a fresh `mkdtemp` path to prove the resolver calls `mkdir` — multer itself does not create the destination.
-- `validateUploadedImages` tests mock both `@infrastructure/adapters/image-signatures` and `@infrastructure/adapters/filesystem` at the module level via `jest.mock` (placed after the imports they mock). The `deleteFile` mock is asserted to be called on rejection — leaving rejected files on disk defeats the staging-directory isolation.
-- The file is truncated in the provided content; the `validateUploadedImages` suite likely contains additional cases beyond what is visible (e.g., the pass-through happy path, the `.catch()` error branch).
+- The tests never use a real multer instance. They call the exported callbacks directly.
+- `resolveUploadDestination` tests create a real temp directory under `os.tmpdir()` and remove it in `afterEach`.
+- Comments reference an integration test that checks the upload chain answers rejected types with a 415.
+- The `validateUploadedImages` cases are not visible in this excerpt; only their setup is.

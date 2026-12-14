@@ -1,26 +1,22 @@
 ---
 source: tests/cross-cutting/cookie-inventory.test.ts
-sha256: 6d694cda2dfe1e967ab72f55b0aef620c916c504802ccb65aa04b8001e3c963c
-generated_at: 2026-11-14T23:03:00.809723+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:28:44.045282+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/cookie-inventory.test.ts
 
 ## Purpose
-
-Cross-cutting consistency test that asserts the session cookie name defined in the generated infrastructure code (`cookieData.session.name`) matches the `cookieAuth` name declared in the root OpenAPI contract. It guards against the two sources of truth drifting apart.
+A cross-cutting test that checks the generated cookie inventory (`shared/rules/cookies.generated.yaml`, consumed through `@infrastructure/http/cookies.generated`) agrees with the places that must match it. Currently it covers one check: the session cookie name must equal the `cookieAuth` security scheme name in the OpenAPI contract.
 
 ## Key elements
-
-- **`RootContract`** — local `interface` that types the minimal slice of `openapi.root.yaml` the test needs (`components.securitySchemes.cookieAuth.name`).
-- **`describe('the cookie inventory')` / single `it`** — reads `shared/contracts/openapi.root.yaml` at test time via `readFileSync` + `yaml.parse`, then asserts `cookieData.session.name` equals the contract's declared cookie name.
+- `RootContract` (interface): the minimal shape of the parsed root contract this test reads, namely `components.securitySchemes.cookieAuth.name`.
+- `describe('the cookie inventory')` with a single test: reads and parses `shared/contracts/openapi.root.yaml` with `yaml`, then asserts `cookieData.session.name` equals `contract.components.securitySchemes.cookieAuth.name`.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** — supplies `REPO_ROOT`, which the test uses to build the absolute filesystem path to the YAML contract file.
+- `tests/support/paths.ts`: supplies `REPO_ROOT` (imported via the `@tests/paths` alias), used to locate `shared/contracts/openapi.root.yaml` on disk.
 
 ## Notes
-
-- The file's top-level JSDoc comment references `shared/rules/cookies.yaml`, but the test actually reads `shared/contracts/openapi.root.yaml`. The comment is stale and should be updated to avoid misleading readers.
-- The contract file is parsed at **test time** (not build time), so a renamed or restructured YAML file will surface as a test failure rather than a compile error.
+- The file header comment mentions `cookies.generated.yaml` as the inventory source, but the test imports the generated TypeScript module (`cookieData`) rather than reading the YAML directly.
+- The contract is read from the filesystem at test time, so the test depends on the repo layout under `REPO_ROOT`.
+- `describe`, `it` and `expect` are used as globals, with no import.

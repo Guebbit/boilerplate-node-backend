@@ -1,40 +1,41 @@
 ---
 source: scripts/contracts/asyncapi-bundles.ts
-source_sha256: 113e3ca5e8094854de87336284f8275e1bd6ebc9ca4376a0ec2b06a8f8d19592
-context_sha256: 4602bd32b8e5a42d72b1a9185ad260fcede9840250dd0efe8f4fdb827d1d27bf
-generated_at: 2026-11-22T01:53:16.157591+00:00
+source_sha256: ba715adb9911ff813f69455bfed0069219333c39f2546071d57d141583417753
+context_sha256: d699a34ddf7b568a4908063e8874b8c16a86a6686adcbf67382af78536aa9da0
+generated_at: 2026-12-14T07:08:17.897875+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/asyncapi-bundles.ts
 
 ## Purpose
-Builds the realtime contract bundles by merging one whole AsyncAPI document per section into two outputs: a full bundle (`asyncapi.yaml`, every channel the service has) and a public bundle (only what an API client can reach). A single `scope` per section produces both, so they cannot describe a channel differently. It deliberately avoids `asyncapi bundle` because that dereferences every `$ref`, which would leave the type generator nothing to follow. Instead it copies five maps and refuses on a collision. Merging goes through the YAML AST so authored quoting and scalar style are preserved.
+Builds the realtime (AsyncAPI) contract bundles by merging one whole AsyncAPI document per section into a single YAML. It produces two bundles from the same sources: a full bundle (every channel the service has) and a public bundle (the subset an API client can reach). A per-section scope decides the split, so both bundles describe a channel identically. It deliberately avoids `asyncapi bundle`, which dereferences every `$ref` and would leave the type generator with no refs to follow. This merge copies five maps and throws on a collision.
 
 ## Key elements
-- `AsyncScope` (`'shared' | 'backend'`): `shared` sections go into both bundles and to the paired frontend. `backend` sections stay internal (queues).
-- `MODULE_ASYNC_ORDER`: preferred order (`observability`, `webhooks`) for modules owning a top-level `asyncapi.yaml`. It is a preference only, and membership comes from disk.
-- `resolveModuleAsyncSections()`: public sections, found via `modulesWith(MODULES_ROOT, 'asyncapi.yaml')` and ordered by `orderSections`.
-- `internalSections()`: discovers modules with `asyncapi.internal.yaml` and names them `<module>-internal`.
-- `DOMAIN_EVENTS_SECTION` (`'domain-events'`): backend-only section for outbox and in-process domain events. It merges last because its schemas may reference earlier enums.
-- `ASYNC_SECTION_ORDER`: module public sections, then internal sections, then `workers`, then `domain-events`.
-- `SHARED_SECTIONS`: the set of public module sections. `-internal` sections and `workers` never join it.
-- `sectionsInScope(scope)`: returns the full order for `backend`, or the shared subset otherwise.
-- `asyncSectionDocument(section)`: maps a section to its source file. `workers` and `domain-events` live in `shared/contracts/`. Internal sections use `src/modules/<name>/asyncapi.internal.yaml`. Everything else uses `src/modules/<name>/asyncapi.yaml`.
-- `ASYNC_ROOT_DOCUMENT`: `shared/contracts/asyncapi.root.yaml`, the preamble (version, id, info, content type, tags). It holds no channels or servers.
-- `MERGED_PATHS`: `servers`, `channels`, `operations`, `components.messages` and `components.schemas`, in that order. This order is the output key order.
-- `fragmentsFor`, `marker`: `marker` builds the "Code generated ... DO NOT EDIT" header, listing the root, section documents and fragment files as sources.
-- `read`: parses YAML with `keepSourceTokens: true`.
-- `mergeInto` / `mergeDocument`: merge a section's maps into the target and throw an `[asyncapi]` error naming the colliding key and the second section if a key is already present.
-- `compiled` / `compile(scope)`: builds one scope's YAML text and caches it per scope for the run. It reads the root, clears the root's leading comment, then merges each in-scope section together with its fragments. The visible part of the file ends partway through the YAML output options in `compile`.
+- `AsyncScope` (`'shared' | 'backend'`): `shared` sections go into both bundles. `backend` sections stay in the full bundle only.
+- `MODULE_ASYNC_ORDER`: the preferred narrative order (`observability`, `webhooks`) for modules with a top-level AsyncAPI document. Membership itself is discovered from disk.
+- `resolveModuleAsyncSections()`: discovers modules with a top-level AsyncAPI document via `modulesWith` and orders them with `orderSections`.
+- `internalSections()`: discovers modules with an internal AsyncAPI document and names them `<module>-internal`.
+- `ASYNC_SECTION_ORDER`: module sections, then internal sections, then `workers`, then `domain-events`. `domain-events` goes last because its schemas may reference enums from earlier sections.
+- `SHARED_SECTIONS`: the module public sections only. `-internal`, `workers` and `domain-events` are backend-only.
+- `sectionsInScope(scope)`: returns the sections for a bundle, in merge order.
+- `asyncSectionDocument(section)`: maps a section to its source file. `workers` and `domain-events` live in `shared/contracts/`. Internal sections use a module's internal AsyncAPI file under `src/modules/<m>/`. Everything else uses the module's public AsyncAPI file there.
+- `ASYNC_ROOT_DOCUMENT`: `shared/contracts/asyncapi.root.yaml`, the preamble that holds no channels or servers.
+- `MERGED_PATHS`: `servers`, `channels`, `operations`, `components.messages` and `components.schemas`, in output key order.
+- `mergeInto` / `mergeDocument`: merge YAML AST maps into the target. They throw an `[asyncapi] two sections declare …` error when a key is already present.
+- `marker(sections)`: the "Code generated by `npm run contracts:bundle`. DO NOT EDIT." header, listing the source files.
+- `read(file)`: parses YAML with `keepSourceTokens`.
+- `compiled`: a per-scope cache of built bundle text.
+- `compile(scope)`: reads the root, clears the root's leading comment, then merges each in-scope section. Each section is wrapped with `withSectionFragments`. It also sets YAML output options (the visible text mentions `lineWidth: 0` and `singleQuote`). The rest of the function is not shown.
 
 ## Relationships
-- `./asyncapi-section-fragments`: `sectionFragments` and `withSectionFragments` bring in fragments other modules ship for a section (such as webhook events). They are merged with this file's `mergeDocument`.
-- `./bundle-kinds`: provides the `ContractBundle` type (imported here).
-- `./section-order`: `orderSections` applies the preferred ordering to the on-disk discovery.
-- `../modules-on-disk`: provides `REPO_ROOT`, `MODULES_ROOT` and `modulesWith` for locating module documents.
+- `asyncapi-section-fragments.ts`: provides `sectionFragments` (fragment file lists, used in the `marker` header) and `withSectionFragments` (folds other modules' fragments into a section, using `mergeDocument` as the merge callback).
+- `section-order.ts`: `orderSections` applies the preferred order to the discovered modules.
+- `modules-on-disk.ts`: supplies `REPO_ROOT`, `MODULES_ROOT` and `modulesWith` for path resolution and module discovery.
+- `bundle-kinds.ts`: `ContractBundle` is imported as a type.
 
 ## Notes
-- Section membership is discovered from disk, so adding or removing a module with an `asyncapi.yaml` or `asyncapi.internal.yaml` needs no edit here.
-- The root file's leading comment is cleared from its first key node, not from `doc.commentBefore`. The latter silently does nothing when the document has content.
-- The `compile` comments say `lineWidth: 0` is used so that unrelated edits do not re-flow prose and make the bundle check report false staleness.
+- Merging goes through the YAML AST, so authored quoting and scalar style are preserved.
+- The root file's header comment is stripped from the output. It must be cleared on the first key node, because setting `doc.commentBefore` silently does nothing.
+- Sections own their keys exclusively. Duplicate servers, channels, messages or schemas across sections fail the build instead of silently dropping one.
+- Public membership is a convention: a module's top-level AsyncAPI document is public, and its internal one is backend-only.

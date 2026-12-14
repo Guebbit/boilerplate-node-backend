@@ -1,30 +1,27 @@
 ---
 source: tests/contract/upload-types.test.ts
-sha256: 8b864328ba10871f5a067234aeb9bc8633b6a0983ff26e9f3284c4241b3e1740
-generated_at: 2026-11-08T09:21:53.899845+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T08:25:40.462659+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/contract/upload-types.test.ts
 
 ## Purpose
-
-Contract test that guards the single source of truth for accepted image upload types. It verifies that every multipart operation in the published OpenAPI spec declares the exact same `imageUpload` content-type list as the runtime constant `ACCEPTED_UPLOAD_TYPES`, preventing drift between the documented contract and the code that enforces it.
+A contract test that checks the accepted image upload types declared in the published OpenAPI contract match the generated `ACCEPTED_UPLOAD_TYPES` constant (from `@api/upload-types`). Per the file's comments, `fileFilter` and the frontend read that constant, so this test keeps the published contract and the code in agreement.
 
 ## Key elements
-
-- **`Spec` (interface)** – A narrow, typed slice of the OpenAPI document covering only `paths → requestBody → content → encoding`. Avoids pulling in the full spec type.
-- **`uploadEncodings()`** – Reads `../../openapi.yaml`, flattens all path/method pairs, and returns a `[operationLabel, imageUploadContentType?]` tuple for every multipart body that declares an `imageUpload` encoding.
-- **`it.each(uploadEncodings())`** – Parametrized test: for each declared operation, asserts the spec's comma-separated content types (trimmed) equal `[...ACCEPTED_UPLOAD_TYPES]` in order.
-- **`it('lists canonical types only')`** – Asserts `ACCEPTED_UPLOAD_TYPES` is exactly `['image/png', 'image/jpeg', 'image/webp']`, pinning the canonical set.
+- `Spec` (interface): the minimal slice of the OpenAPI document the test reads: `paths` → verb → operation → `requestBody.content[mediaType].encoding[part].contentType`.
+- `uploadEncodings()`: reads and parses the `openapi.yaml` that the path `../../openapi.yaml` (relative to the test file) resolves to, using `yaml`, then walks every path and method. For each operation with a `multipart/form-data` body that has an `encoding`, it returns `["METHOD /route", encoding.imageUpload?.contentType]`.
+- `describe('upload types in the contract')`:
+  - `it.each(uploadEncodings())` — for each such operation, splits `contentType` on commas, trims each entry, and expects the result to equal `[...ACCEPTED_UPLOAD_TYPES]` exactly. Order matters.
+  - `'lists canonical types only'` — expects `ACCEPTED_UPLOAD_TYPES` to equal `['image/png', 'image/jpeg', 'image/webp']`.
 
 ## Relationships
-
-No graph neighbors are tracked. The file's only cross-module import is `ACCEPTED_UPLOAD_TYPES` from `@api/upload-types`; it also reads the project-root `openapi.yaml` at runtime via a relative `__dirname` path.
+- Imports `ACCEPTED_UPLOAD_TYPES` from `@api/upload-types`.
+- `tests/cross-cutting/contract-error-declarations.test.ts` is a related neighbor. This file shows no direct import or call between the two, so the link is only that both are contract checks.
 
 ## Notes
-
-- The spec path is resolved relative to the test file (`../../openapi.yaml`), not to `process.cwd()`, so the test works regardless of where Jest is invoked from.
-- Only the `imageUpload` encoding part is checked; other multipart parts (e.g., a file field with a different name) are ignored.
-- Order matters: the first test compares arrays with `toEqual`, so the spec must list types in the same order as the generated constant.
-- If a new upload type is added to `@api/upload-types`, the corresponding `openapi.yaml` `encoding.imageUpload.contentType` must be updated in lockstep or this test fails.
+- Any multipart operation that has an `encoding` but no `imageUpload` entry gets `undefined` as `contentType`. The assertion then fails, because `undefined?.split(...)` is `undefined` and not the expected list.
+- Operations without a multipart `encoding` are skipped, not failed.
+- If the spec has no matching operations, `it.each` gets an empty array and the per-operation test generates no cases. Only the canonical-types test would then run.
+- Changing the accepted types requires updating the contract, the generated list, and the hard-coded canonical list in the second test.

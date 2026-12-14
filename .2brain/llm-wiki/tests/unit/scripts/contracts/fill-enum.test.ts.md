@@ -1,37 +1,40 @@
 ---
 source: tests/unit/scripts/contracts/fill-enum.test.ts
-sha256: ca3276efd6bde871a7a7b213f38f4d881984b423eba5734743eb8bbecbff845e
-generated_at: 2026-11-08T10:33:03.162404+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6a58555d436ee0c96e0b6195e0fcb30a0fb2d4645bb0e86a3ffe82cdba66a953
+context_sha256: 5407f9797fb53ed522f0fb29f33e3f3209891c97fc701ff06a00b3a025802bb3
+generated_at: 2026-12-14T09:21:55.264782+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/fill-enum.test.ts
 
 ## Purpose
-
-Unit tests for `withFilledEnums`, the post-bundle step that resolves `x-enum-from` placeholders by splicing in an external source list. The suite drives the function with a minimal hand-built OpenAPI document so the property under test is the fill rule and its refusal paths, not the webhook-event schemas that happen to use it in production.
+Unit tests for `withFilledEnums`, the post-bundle step that fills a schema marked `x-enum-from` with a list that lives outside the contract. The tests use minimal hand-built bundled documents and a hand-made source map, so they exercise the fill rule and its refusals rather than any real webhook-event data.
 
 ## Key elements
-
-- **`SOURCES`** – Test fixture: `{ colours: ['red','green'], none: [] }`, the only two source maps handed to the function.
-- **`bundle(schema)`** – Wraps a single schema object into a minimal `OpenApiDocument` with two components: `Colour` (top-level) and `Holder` (the same schema nested under a property, via `structuredClone`).
-- **`filled(document)`** – Convenience that calls `withFilledEnums(document, SOURCES)` in place and returns `document.components?.schemas`.
-- **`describe('withFilledEnums')`** – Covers:
-  - Happy path: writes source into `enum`, removes `x-enum-from`/`x-enum-also` markers, works at top-level and nested positions.
-  - `x-enum-also` appends extra values after the source list.
-  - Pre-existing hand-written `enum` values are kept first, source appended after.
-  - "Own-name" exception: a component schema referencing itself by name is allowed to skip the source; the same reference on an inline (non-component) schema is rejected.
-  - No-placeholder document passes through untouched.
-  - A table of six refusal cases (unknown source, empty source, duplicate values, non-string enums, non-string appends) each expecting a specific error message.
+- `SOURCES`: the fixed sources passed to every case (`colours: ['red','green']`, `none: []`).
+- `bundle(schema)`: builds a document with the schema both as component `Colour` and nested under a property of `Holder` (as a `structuredClone`), so placement is covered.
+- `filled(document)`: runs `withFilledEnums` in place and returns `components.schemas`.
+- `withFlag(extra)`: builds a document whose `Flag` schema (`x-enum-from: 'Flag'`) is referenced by a `flag` query parameter next to an `actor` parameter. `extra` adds more schemas.
+- Fill behaviour covered:
+  - The source is written into `enum` wherever the placeholder sits, and the markers are removed.
+  - `x-enum-also` values are appended after the source's values.
+  - The source is appended after a hand-written enum, which stays first.
+  - A hand-written enum is kept whole when the marker names the schema itself and no source exists.
+  - A document with no placeholder is left unchanged.
+- "Open set nobody extends" cases:
+  - With no values, the `Flag` schema and the parameter that `$ref`s it are dropped, and the other parameters are kept.
+  - Once `SOURCES` includes `Flag`, the schema is filled normally and both parameters remain.
+  - It throws (`Flag has no values.*cannot be dropped`) if something other than a parameter refers to the schema.
+- Refusals:
+  - An unknown source on an inline enum, or on a component schema whose name differs from the marker, throws `names no known source (...) and is not this schema's own name`.
+  - A table-driven `it.each` covers an unknown source, an empty source, a duplicate between written values and the source, a non-string written enum, a duplicate in `x-enum-also`, and a non-string `x-enum-also`.
 
 ## Relationships
-
-- **`scripts/contracts/fill-enum.ts`** – Provides `withFilledEnums`, the sole function under test.
-- **`scripts/contracts/openapi-document.ts`** – Provides the `OpenApiDocument` type used to shape the test fixtures and `asStub` casts.
-- **`tests/support/stub.ts`** – Provides `asStub`, a type-level escape hatch that lets the test objects satisfy `OpenApiDocument` without implementing every optional field.
+- `scripts/contracts/fill-enum.ts`: the module under test; only `withFilledEnums` is imported.
+- `scripts/contracts/openapi-document.ts`: supplies the `OpenApiDocument` type for the fixtures.
+- `tests/support/stub.ts`: supplies `asStub` (imported as `@tests/stub`), which casts the partial document literals to `OpenApiDocument`.
 
 ## Notes
-
-- `bundle` uses `structuredClone(schema)` for the nested `Holder.properties.colour` so that mutations in one component don't silently leak into the other.
-- Tests are deliberately independent of any real webhook-event schema; the file's doc comment makes this isolation intent explicit.
-- Refusal tests assert on error-message *regex fragments* rather than exact strings, so wording can change without breaking the suite as long as the key phrase survives.
+- `withFilledEnums` mutates the document in place. Tests assert on the mutated document rather than a return value.
+- The "own name" fallback applies only to a whole component schema. An inline property enum with an unknown marker is refused.

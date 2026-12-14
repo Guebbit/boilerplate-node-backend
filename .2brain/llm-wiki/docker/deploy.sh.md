@@ -1,43 +1,54 @@
 ---
 source: docker/deploy.sh
-source_sha256: cec6f198eac5c07b50ef253a0430b9aa4364f40af7571ba54ff84abc63691749
+source_sha256: 50db5de193a051ece23226ddc05ce3b2c2c6326c2cae91ce1bef2c669b043e39
 context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-11-22T01:29:56.445554+00:00
+generated_at: 2026-12-14T06:51:02.707887+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # docker/deploy.sh
 
 ## Purpose
-Bash script that deploys one client's production compose stack, checks it came up healthy, and automatically reverts to the previous good image if it did not. It supports an explicit rollback mode. Every good state is appended to the client's `deploys.log`, which is the only record of what to go back to. The script's header comment points to `docs/operate/deployment-hardening.md` for the design and runbook.
+Deploys one client's production compose stack, verifies it came up healthy, and automatically rolls back to the previous good image if it did not. It also supports an explicit `--rollback` mode. Every good state is recorded in a per-client deploy log, which is the only record of which image to go back to.
 
 ## Key elements
-- **Usage**: `docker/deploy.sh <client> [image]` deploys. With no image it builds `app` locally and tags it `boilerplate-api:<git sha>`, with `-dirty` appended if the tree has changes. `docker/deploy.sh <client> --rollback` re-runs the previous good image without `setup`.
-- **Environment**: `CONTAINER_ENGINE` (podman by default, or docker), `DEPLOY_TIMEOUT` (default 240 s), `DEPLOY_KEEP` (default 5 local images kept). `COMPOSE_PROFILES` is read by compose; when `backup` is among them, the backup image is built and checked as well.
-- **Exit codes**: `0` good. `1` the new image failed and the previous one is running again. `2` nothing healthy is running. `64` bad usage or missing env file for the client.
-- `compose()`: wraps `$ENGINE compose --env-file clients/<client>/.env -f compose.yaml -f compose.production.yaml`.
-- `service_active()`: checks a service against `compose config --services`, so profile handling is left to compose.
-- `state_of()` / `container_of()`: find a container by compose project and service labels, then read status, exit code, restart count and health with `inspect`.
-- `probe_ready()`: runs `fetch('/readyz')` inside `app` with `node -e`, because the image has no curl.
-- `wait_healthy(full|partial)`: polls every 3 s until the timeout.
-  - **Services checked**: `app`, `worker`, `worker-heavy` and `cron`. `full` also requires `setup` to have exited 0, and `backup` to be up when its profile is on. `partial` is used for rollbacks.
-  - **Failure conditions**: it returns 1 on any restart, an exited, stopped, dead or removing container, or an unhealthy one. It also fails on timeout.
-  - **Success condition**: nothing pending and `/readyz` answers.
-- `record()` / `current_good()` / `previous_good()`: write and read `<UTC time> <deploy|auto-rollback|rollback> <image>` lines in the log.
-- `run_previous()`: `compose up -d --no-build --no-deps` for only `app`, `worker`, `worker-heavy` and `cron`.
-- `show_logs()`: prints the last 40 log lines per service, plus the database's health probe output.
-- `prune_images()` / `prune_backup_images()`: remove old local images. `prune_images` keeps the last `$KEEP` good images and the `latest` tag. `prune_backup_images` keeps `latest` and the current `BACKUP_IMAGE`.
+- **Usage**: `docker/deploy.sh <client> [image]` deploys. With no image, it builds `app` locally and tags it `boilerplate-api-<client>:<git sha>`, with `-dirty` appended if the tree has changes. `docker/deploy.sh <client> --rollback` re-runs the previous good image without running `setup`.
+- **Exit codes**: `0` means good. `1` means the new image failed and the previous one is running again. `2` means nothing healthy is running. `64` means a usage error or a missing `clients/<client>/.env`.
+- **Environment variables**:
+  - `CONTAINER_ENGINE` is `podman` (default) or `docker`.
+  - `DEPLOY_TIMEOUT` is in seconds (default 240).
+  - `DEPLOY_KEEP` is the number of local images to keep (default 5).
+  - `DEPLOY_COMPOSE_OVERLAY` is an extra compose file layered last, a drill hook that is never set on a server.
+  - `COMPOSE_PROFILES` is read by compose. Enabling `backup` makes the deploy build and check the backup image too.
+- `compose()`: wraps `$ENGINE compose` with the client's `.env` and `-f compose.yaml -f compose.production.yaml` (plus the overlay, if set). `COMPOSE_PROJECT_NAME` is set to the client name.
+- `service_active()`: checks whether a service is in `active_services`, which comes from `compose config --services`. This lets compose resolve profiles itself.
+- `build_sha()`: returns the short git sha, with `-dirty` appended for uncommitted changes.
+- `container_of()` and `state_of()`: find a service's container by compose labels and return `<status> <exit code> <restarts> <health>` from `inspect`.
+- `probe_ready()`: runs `fetch` of `/readyz` with `node -e` inside `app`, because the image has no curl.
+- `wait_healthy <full|partial>`: polls every 3 seconds until the stack is healthy, and fails immediately on a clear fault or at the timeout.
+  - Both scopes require `app`, `worker`, `worker-heavy` and `cron` to be running and not unhealthy, with zero restarts, and `/readyz` to answer.
+  - `full` also requires `setup` to have exited 0, and `backup` to be up when its profile is active.
+  - `partial` is used for rollbacks.
+- `record()`, `current_good()`, `previous_good()`: append to and read the deploy log. Each line is `<UTC time> <deploy|auto-rollback|rollback> <image>`.
+- `run_previous()`: sets `APP_IMAGE` and runs `up -d --no-build --no-deps` for `app`, `worker`, `worker-heavy` and `cron` only, so the data is never touched.
+- `show_logs()`: tails 40 lines of each service's logs, then prints the database's health-probe output.
+- **Main flow**:
+  1. With an explicit image, it pulls only if the image is not already on the host. Without one, it runs `compose build app`.
+  2. It reads the active services.
+  3. If `backup` is active, it builds the backup image tagged `boilerplate-backup-<client>:<sha>`.
+  4. It runs `compose up -d --no-build`.
+  5. It runs `wait_healthy full`. On success it records `deploy` and prunes images. On failure it shows logs, then rolls back to the previous good image and records `auto-rollback`.
 
 ## Relationships
-No graph neighbors. The script is standalone and interacts only with the container engine, `git`, and the compose files and per-client env and deploy log files it reads and writes at runtime.
+None of this file's graph neighbors are listed, so no dependency-graph interactions are documented. The script is self-contained: it runs from the repository root and drives the container engine directly.
 
 ## Notes
-- The client name must match `^[a-z0-9][a-z0-9_-]*$`.
-- The explicit `-f` flags disable compose's auto-loading of `compose.override.yaml`, so the dev stack cannot be layered onto a server.
-- Health is polled via `inspect` instead of `up --wait`. podman-compose 1.6 exits 0 for crashed or unhealthy containers even with `--wait`.
-- Any container restart counts as a crash loop and fails the deploy.
-- With a user-supplied image, the script pulls only if the image is missing locally and does not prune. Local pruning happens only on the build-here path.
-- The backup image is always built locally and tagged with the sha, never pulled from a registry.
-- `compose up` failing does not abort the script. It prints logs and falls through to the health check and the rollback path.
-- With no previous good image, a failed deploy exits 2. A failed rollback also exits 2.
-- Rollback never runs `setup`, so it does not touch the data.
+- **Explicit `-f` flags**: they disable compose's auto-load of `compose.override.yaml`, so the development stack can never be layered onto a server.
+- **Health polling**: health is polled through `inspect` rather than `up --wait`. podman-compose 1.6 exits 0 even for crashed or unhealthy containers.
+- **Restart count**: any restart count above 0 counts as a crash loop and fails the deploy.
+- **Image pruning**: after a successful deploy, `prune_images` runs only when the image was built locally, not when one was passed in. `prune_backup_images` runs whenever a backup image was built. Both come from a helper script that this file sources.
+- **Backup image**: it is always built from the local checkout and never comes from a registry.
+- **Rollback target**: it is the newest log entry whose image differs from the current one. With no earlier entry, the script exits 2.
+- **Cache refresh**: `APK_REFRESH` is the ISO week, used as a cache key so weekly deploys of the same sha still pick up OS package updates.
+- **Compose failure**: a failing `compose up` does not abort the script. It prints logs and falls through to `wait_healthy`, which then fails.
+- **Client name**: it must match `^[a-z0-9]+([_-][a-z0-9]+)*$`, so it is a valid image-name component.

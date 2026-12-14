@@ -1,37 +1,41 @@
 ---
 source: tests/cross-cutting/serialize.property.test.ts
-sha256: ba253933d232ba3b8a38cf04f2e25f0473a6dc8ad08f5602494cf684a8cd03ef
-generated_at: 2026-11-14T23:07:41.018274+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5bdb896745bd53b1363395c2578fbf8288166aa8d614b66ad4dabb921337e510
+context_sha256: e8d0ffa6842d1226851cc21f32ccc87f304d00018a3a045d5530a1c6618e68be
+generated_at: 2026-12-14T08:33:22.317354+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/serialize.property.test.ts
 
 ## Purpose
-
-Property-based tests (fast-check) for `applySerialization`, verifying its universal guarantees — `_id`→`id` rename, `__v` removal, `omit` key stripping, and preservation of all other keys — across arbitrary document shapes rather than a fixed set of model fixtures. This exists because the guarantees are load-bearing: 95 schemas in `openapi.yaml` declare `additionalProperties: false`, so a single leaked `_id` or `__v` is a contract violation, and the `.lean()`/`.aggregate()` path receives raw BSON with no Mongoose help.
+Property-based tests (fast-check) for `applySerialization` in `src/infrastructure/persistence/serialize.ts`, the single place where a stored document becomes a wire payload. It asserts universal guarantees (`_id` → `id`, `__v` removed, every `omit` key removed) over arbitrary document shapes. This matters because most `openapi.yaml` schemas are `additionalProperties: false`, so one leaked `_id` or `__v` fails the contract tests. Generated inputs cover the `.lean()`/`.aggregate()` path, where raw BSON gets no help from Mongoose.
 
 ## Key elements
-
-- **`RUN`** — Fast-check config: fixed seed `20_260_809`, 300 runs, stops on first failure.
-- **`fakeSchema()`** — Minimal `{ set, eachPath }` stand-in so `applySerialization` can be called without a real Mongoose schema.
-- **`buildTransform(options?)`** — Wraps `applySerialization(fakeSchema(), options)`; the entry point every test uses.
-- **`documentKey()`** — Arbitrary string key generator; filters out `__proto__` (see Notes).
-- **`documentLike()`** — Arbitrary JSON-ish object body (≤ 8 keys).
-- **`withReservedFields()`** — Layers `_id` (string) and `__v` (integer) onto a `documentLike`.
-- **10 `fc.assert` properties** — Cover: `_id` absence, `__v` absence, `_id`→string `id` rename, `dropId` removing both spellings, `omit` key removal, non-omitted key preservation, in-place mutation (same reference returned), idempotency, no-throw on arbitrary input, and `after` hook called exactly once after shared steps.
+- `RUN`: shared fast-check settings. It uses a fixed seed (`20_260_809`), 300 runs and `endOnFailure: true`, so failures replay.
+- `fakeSchema()` / `buildTransform(options?)`: build a `SerializeTransform` via `applySerialization` using a stub schema (`set`, `eachPath`), so no real Mongoose schema is needed.
+- `documentKey()`: arbitrary string keys, excluding `__proto__`. Spreading an object with that key would change the copy's prototype, so the fixture would lose the field.
+- `documentLike()`: a dictionary of up to 8 keys with JSON-ish values.
+- `withReservedFields()`: a `documentLike()` body plus `_id` and `__v`.
+- Properties under `applySerialization — universal guarantees`:
+  - `_id` never remains on the output.
+  - `__v` never remains on the output.
+  - `_id` becomes a string `id` equal to the input.
+  - `dropId: true` removes both `_id` and `id`.
+  - Every `omit` key is absent, checked with `Object.hasOwn`.
+  - Untouched keys are preserved. This guards against over-dropping.
+  - The same object is returned, mutated in place.
+  - The transform is idempotent (with `omit: ['password']`).
+  - It never throws, even for `fc.anything()` values.
+  - The `after` hook runs exactly once and sees the document with `_id` already removed.
 
 ## Relationships
-
-- **`src/infrastructure/persistence/serialize.ts`** — The sole SUT. Imports `applySerialization` and the `SerializeTransform` type. Every property asserts invariants of that function's output.
-- **`@infrastructure/persistence/create-repository`** — Referenced in the in-place-mutation test: `normalize` there maps over lean rows and relies on the transform returning the same mutated object.
-- **`tests/contract/`** (referenced in comments) — The contract suite that would catch a leaked `_id`/`__v`; this file is the property-level safety net that runs before that.
+- Imports `applySerialization` and the `SerializeTransform` type from `src/infrastructure/persistence/serialize.ts`, the only module under test.
+- The in-place return test is tied to `normalize` in `@infrastructure/persistence/create-repository`. That function maps over lean rows and keeps the returned value, while the `toJSON` path discards it and keeps the mutation. Neither file is imported here.
+- Its header cites the `tests/contract/` tests, which fail on leaked fields.
 
 ## Notes
-
-- **Seeded.** Any counterexample should be written back as a concrete example with its seed in a comment (stated in the file header).
-- **`__proto__` exclusion is a test-hygiene concern, not a serializer behavior.** Spreading an object containing `__proto__` mutates the prototype of the copy, silently dropping the field before the transform sees it. Generating it would produce false counterexamples.
-- **`Object.hasOwn` over `toHaveProperty`.** The latter walks the prototype chain and would report `toString` on every object; wire-payload correctness is about own enumerable keys.
-- **In-place mutation is a contract.** Both the `toJSON` path (discards return, keeps mutation) and the `.lean()` path (keeps return) depend on the transform mutating and returning the same object.
-- **Idempotency matters in practice:** a lean row can be normalized and then serialized a second time; the result must not change.
-- **`after` hook ordering:** it runs once, after the shared rename/delete steps, and must see the document already stripped (models use it for nested normalization).
+- Assertions use `Object.hasOwn`, not `toHaveProperty`, because the latter walks the prototype chain.
+- Counterexamples are meant to be written back as example tests with the seed in a comment.
+- Each property passes a shallow copy (`{ ...document_ }`) to the transform, so the generated fixture is not mutated.
+- The "never throws" test passes the generated object directly, without a copy.

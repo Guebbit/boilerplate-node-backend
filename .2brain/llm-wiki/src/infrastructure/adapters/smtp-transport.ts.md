@@ -1,29 +1,31 @@
 ---
 source: src/infrastructure/adapters/smtp-transport.ts
-source_sha256: 9e3f5f6b20d604302d0c78d149817dd152152123c8abecda06fa2596102658f6
+source_sha256: 98d352ecdc107a5df588f006e367c743140a091e7fb2c9e8c84461345f6c69fc
 context_sha256: a7b19d70651ac090532dc40e042c633a7e63f73980747a072613cace46afc35d
-generated_at: 2026-11-22T02:42:35.874177+00:00
+generated_at: 2026-12-14T07:45:50.666256+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/adapters/smtp-transport.ts
 
 ## Purpose
-Sender for the `smtp` mail transport. It builds a nodemailer SMTP client on first use, reuses it, and sends rendered mail through it. It lives in its own file so `./mail-transports` never imports nodemailer. `./mail-transports` is loaded early by the jest setup and the development doubles, and a test's own `jest.mock('nodemailer')` must still take effect.
+Implements the sender for the `smtp` mail transport: a nodemailer SMTP client that is built on first use and then reused. It lives in its own file so that `./mail-transports` (loaded early by the jest setup and the development doubles) never imports nodemailer. This keeps a test's own `jest.mock('nodemailer')` effective.
 
 ## Key elements
-- `sendBySmtp(mail)`: the only send entry point. It awaits `mail.render()`, then passes the finished message to `getTransporter().sendMail(...)`. It resolves with nodemailer's `SentMessageInfo` receipt.
-- `getTransporter()`: private and lazy. It reads `mailConfig()` on first call, builds the transporter with `createTransport`, and memoises it in a module-level variable.
-- `resetTransporter()`: test seam that clears the memoised transporter. The next send rebuilds it from the current environment.
-- `SMTP_TIMEOUT_MS` (10 000 ms): used for `connectionTimeout`, `greetingTimeout` and `socketTimeout`. It replaces nodemailer's much longer defaults, so a hung server does not hold a worker slot or a job's 60 s claim. A timeout throws, so the job is retried like any other transient failure.
+- `sendBySmtp(mail: OutgoingMail): Promise<SentMessageInfo>` — calls `mail.render()`, then passes the finished message to the shared transporter's `sendMail`. Resolves with the SMTP server's receipt.
+- `resetTransporter()` — clears the memoised transporter. It is a test seam: a suite that changes the SMTP environment variables can get a fresh transporter without resetting the module registry.
+- `getTransporter()` (private) — lazily builds and caches the nodemailer `Transporter` from `mailConfig()`, so the environment is read on first use and not at import.
+- `SMTP_TIMEOUT_MS` (10 s) — used for the connection, greeting and socket timeouts.
 
 ## Relationships
-- `./config`: `mailConfig()` supplies `NODE_SMTP_HOST`, `NODE_SMTP_PORT`, `NODE_SMTP_NAME`, `NODE_SMTP_USER` and `NODE_SMTP_PASS`.
-- `./mail-transports`: this file imports the `OutgoingMail` type from it, and only as a type. That is how the dependency stays one-way and nodemailer stays out of `mail-transports`.
-- `tests/unit/infrastructure/adapters/mailer-transport.test.ts`: the related unit test. The `resetTransporter` seam exists so suites that vary SMTP configuration can get a fresh transporter without resetting the module registry.
+- `./config` — `mailConfig()` supplies `NODE_SMTP_PORT`, `NODE_SMTP_NAME`, `NODE_SMTP_HOST`, `NODE_SMTP_USER`, `NODE_SMTP_PASS` and `NODE_SMTP_REQUIRE_TLS`. A comment points to `SMTP_COMPANIONS` in that file, which refuses a host without credentials at boot.
+- `./mail-transports` — only the `OutgoingMail` type is imported, and it is a type-only import. That file must not import this one's dependency (nodemailer) at load time, which is why this sender is split out.
+- `tests/unit/infrastructure/adapters/mailer-transport.test.ts` — the related unit test. It is the kind of suite that would use `resetTransporter` and mock nodemailer.
 
 ## Notes
-- `secure` is `port === 465` (implicit TLS). `requireTLS` is `port === 587`, which refuses to continue without STARTTLS. The port is compared as a number, so a zero-padded `0465` cannot be misread as non-465.
-- `disableFileAccess` and `disableUrlAccess` are both `true`. An attachment or part with a `path` or `href` is refused, so message data cannot read local files or fetch URLs.
-- Unset host, name, user and password fall back to empty strings. The comment says a host without credentials is refused at boot (`SMTP_COMPANIONS` in the config module), so the empty-string credentials only apply when no SMTP host is selected.
-- The transporter is built once and cached. Changing the environment afterwards has no effect until `resetTransporter()` is called.
+- `secure` is `port === 465` (implicit TLS). The port is compared as a number, so a zero-padded `0465` cannot be misread as "not 465" and cause a plaintext connection to a TLS port.
+- On every port except 465, `requireTLS` follows `NODE_SMTP_REQUIRE_TLS`. When it is on, the client refuses to continue without STARTTLS. This stops an attacker from stripping the STARTTLS advertisement to capture AUTH credentials.
+- The 10 s timeouts replace nodemailer's defaults (2 min, 30 s and 10 min). A timeout is a thrown error, so the job is retried like any other transient failure.
+- `disableFileAccess` and `disableUrlAccess` are set to `true` at the transport level. Attachments or parts with a `path` or `href` are refused, so message data cannot make the server read local files or fetch URLs.
+- Unset host, user, pass and name fall back to empty strings.
+- Documentation: `docs/understand/email-and-rendering.md#smtp-configuration`.

@@ -1,24 +1,25 @@
 ---
 source: tests/unit/infrastructure/http/named-handler.test.ts
-sha256: 17c0b8c03df588ef07f80506525646c4719606cfea242952de41cb10c3c26460
-generated_at: 2026-11-08T10:17:23.359857+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 17c0b8c03df588ef07f80506525646c4719606cfea242952de41cb10c3c26460
+context_sha256: 245d05dd4c47f9a942a08e95900a5d966371a45333da76a1af93aa7f7ad5c982
+generated_at: 2026-12-14T09:07:40.139432+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/named-handler.test.ts
 
 ## Purpose
-Unit tests for the `namedHandler` utility from the HTTP controller module. Verifies that `namedHandler` assigns the given operation name to the returned function while preserving the original handler's behavior (argument forwarding and return value passthrough).
+Unit tests for `namedHandler` from the HTTP controller module. They check that the wrapper returns a function named after the operation, and that it otherwise behaves exactly like the handler it wraps, so the name adds no side effects to the response.
 
 ## Key elements
-- **`describe('namedHandler', …)`** — test suite scoped to the single unit under test.
-- **"names the returned function after the operation"** — asserts `handler.name` equals the string passed as the first argument to `namedHandler`.
-- **"forwards the request and response and returns what the handler returns"** — uses `asStub<Request>` / `asStub<Response>` to fabricate Express objects, a `jest.fn()` as the inner handler, and confirms both that the inner handler receives the exact stubs and that its return value is surfaced unchanged.
+- **`describe('namedHandler')`**: the only test suite in the file, with two cases.
+- **Naming test**: `namedHandler('getThing', () => undefined).name` must equal `'getThing'`.
+- **Pass-through test**: calls the wrapped handler with stub `Request` and `Response` objects. It asserts that the inner `jest.fn()` receives the same `request` and `response`, and that the wrapper returns the inner handler's return value (`'answer'`).
 
 ## Relationships
-- **`src/infrastructure/http/controller.ts`** — provides the `namedHandler` function under test (imported as `@infrastructure/http/controller`).
-- **`tests/support/stub.ts`** — provides `asStub<T>`, a helper that creates a typed object usable as an Express `Request` or `Response` stand-in without pulling in real Express instances.
+- **`src/infrastructure/http/controller.ts`**: the module under test. It is imported through the `@infrastructure/http/controller` alias, and the test uses its `namedHandler` export.
+- **`tests/support/stub.ts`**: imported through the `@tests/stub` alias. The test uses its `asStub<T>()` helper to build empty `Request` and `Response` stand-ins, so no real Express objects are needed.
 
 ## Notes
-- The tests import `Request` and `Response` **as types only** (`import type`), so no runtime dependency on Express is introduced by the test file itself.
-- The inner handler in the second test is a `jest.fn()` that explicitly returns the string `'answer'`; the assertion `expect(result).toBe('answer')` confirms `namedHandler` does not wrap, mutate, or replace the return value.
+- `Request` and `Response` are imported as types only from `express`, so Express is not used at runtime.
+- The pass-through test asserts only the return value and the arguments forwarded to the inner handler. It does not test any other behavior of the wrapper.

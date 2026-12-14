@@ -1,34 +1,37 @@
 ---
 source: tests/unit/scripts/hooks/stale-generated-files.test.ts
-sha256: 8f43167ecbf6f93782567f010ebcf588a44e99991efbf61464cf83d11d91ba3a
-generated_at: 2026-11-08T10:37:43.453773+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8f43167ecbf6f93782567f010ebcf588a44e99991efbf61464cf83d11d91ba3a
+context_sha256: 045d69fc63b99c099539a619989c67000c69199d76e9ba2474453bafd4e59bd7
+generated_at: 2026-12-14T09:27:57.518276+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/hooks/stale-generated-files.test.ts
 
 ## Purpose
-
-Unit tests for the `staleGeneratedFiles` pre-commit hook check. Each case creates a real, throwaway git repository in a temp directory and runs the check against it so that the underlying `git checkout-index` call is exercised for real rather than mocked.
+Unit tests for `staleGeneratedFiles`, the pre-commit hook check that committed generated files are current. Each case builds a real temporary git repository and uses a stand-in `regenerate` function, so the check runs against real `git checkout-index` behavior rather than mocks.
 
 ## Key elements
+- `FRESH`: the content the stand-in generator writes to `gen.txt` (`'fresh\n'`).
+- `repo`: path of the throwaway repository for the current case. It is created in `beforeEach` (`git init`) and removed in `afterEach`.
+- `git(...)`: runs git in the fixture repo with `gitEnvironment()`, so the surrounding hook environment doesn't leak in.
+- `regenerate(tree)`: the stand-in generator. It writes a committed output (`gen.txt`) and a gitignored one (`ignored.txt`).
+- `stageGenerated(content)`: writes `.gitignore` (ignoring `ignored.txt`) and `gen.txt` with the given content, then stages both.
+- `check()`: calls `staleGeneratedFiles({ repo, regenerate, indexEnvironment: gitEnvironment() })`.
 
-- **`FRESH`** – constant string (`'fresh\n'`) representing the canonical output a regeneration would produce; used to distinguish "current" from "stale" content.
-- **`repo`** (module-level `let`) – path to the current test's temp directory; reset in `beforeEach`, deleted in `afterEach`.
-- **`git(...args)`** – thin wrapper around `execFileSync('git', …)` that pins `cwd` to `repo` and uses `gitEnvironment()` to avoid hook-inherited env vars.
-- **`regenerate(tree)`** – stand-in generator: writes `gen.txt` (a tracked file) and `ignored.txt` (a gitignored file) with known content.
-- **`stageGenerated(content)`** – writes a `.gitignore` covering `ignored.txt`, writes `gen.txt` with the supplied content, and stages both via `git add`.
-- **`check()`** – calls `staleGeneratedFiles({ repo, regenerate, indexEnvironment })` and returns the list of stale paths.
-- **`describe('staleGeneratedFiles')`** – seven `it` cases covering: stale detection, pass-on-current, staged-vs-working-tree distinction, missing-from-index detection, `.gitignore` exclusion, read-only contract (no `git diff` after the call), and error propagation from a failing `regenerate`.
+Test cases:
+- A staged `gen.txt` that regeneration would change is reported as `['gen.txt']`.
+- A current file gives `[]`.
+- Staged content is judged, not a fresher working-tree copy.
+- A generated file missing from the commit is reported.
+- Gitignored output (`ignored.txt`) is never reported. The test's stated reason is that postinstall rebuilds it.
+- The inspected repository is left untouched. `git diff --name-only` stays empty.
+- A throwing `regenerate` propagates its error instead of passing.
 
 ## Relationships
-
-- **`scripts/hooks/stale-generated-files.ts`** – the module under test; `staleGeneratedFiles` is the sole function exercised. The test supplies it with a `repo` path, a `regenerate` callback, and an `indexEnvironment` option.
-- **`scripts/git-base.ts`** – provides `gitEnvironment()`, a sanitized environment object that strips hook-specific variables (e.g. `GIT_DIR`, `GIT_INDEX_FILE`) so the test's own `git` invocations and the check's internal `git checkout-index` run in a clean context.
+- `scripts/hooks/stale-generated-files.ts`: the unit under test. The tests use its `staleGeneratedFiles` and its options `repo`, `regenerate` and `indexEnvironment`.
+- `scripts/git-base.ts`: provides `gitEnvironment()`. It supplies the env for the fixture's git calls and is passed as `indexEnvironment` to the check.
 
 ## Notes
-
-- Tests rely on **real git binaries** and a real filesystem; they will fail if `git` is absent from `PATH` or if the temp directory is not writable.
-- The `gitEnvironment()` call is critical: without it, a CI or editor hook that sets `GIT_DIR`/`GIT_INDEX_FILE` would cause `git init` or `git add` inside the test to operate on the wrong repository.
-- The "does not touch the repository" case encodes a **read-only contract**: `staleGeneratedFiles` must not write to the working tree or index, verified by an empty `git diff --name-only` after the call.
-- The `regenerate` stand-in intentionally writes a gitignored file (`ignored.txt`) alongside the tracked one to confirm the check excludes ignored paths from its result.
+- The tests use real `git` via `execFileSync`, so `git` must be available on the test machine.
+- Temp repos are created under the OS tmpdir with the prefix `stale-generated-test-`.

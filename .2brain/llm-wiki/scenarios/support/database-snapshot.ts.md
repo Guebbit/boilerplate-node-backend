@@ -1,36 +1,37 @@
 ---
 source: scenarios/support/database-snapshot.ts
-source_sha256: 797b7094881619b633073d9a3302328fc2c162d9a32667eec259056d99ae704e
+source_sha256: 6719d4256c47739845f5459e51da3edcb710af1b528150a08a6f0ed07cf33cb7
 context_sha256: 2f3a5a5e5865ffa770acaf4ca0b8cbd6c0f8f0352398d7a242cf3c73ba571eec
-generated_at: 2026-11-22T01:46:24.819181+00:00
+generated_at: 2026-12-14T07:04:29.101513+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scenarios/support/database-snapshot.ts
 
 ## Purpose
-Restore machinery for the demo profile's database: empty it, read it whole into memory, and write a copy back. It was split out of `src/infrastructure/runtime/database.ts` so connection lifecycle stays separate from snapshot and replay. Only `./demo` and `scenarios/apply.ts` use it.
+Restore machinery for the demo profile: empty the database, read it whole into memory, and write a copy back. It was split out of `src/infrastructure/runtime/database.ts` because connection lifecycle is a separate concern from taking and replaying a snapshot. Only `./demo` and `scenarios/apply.ts` use it.
 
 ## Key elements
-- `SEED_MARKER_COLLECTION` (`'seed_marker'`): the name of the seeder's note collection. It holds one document with id `'seed'`.
-- `SeedMarkerState`: `'running' | 'done'`.
-- `emptyDatabase(keep = [])`: runs `deleteMany({})` on every collection in `connection.collections` except the names in `keep`. It never drops the database.
-- `isDatabaseEmpty()`: returns `true` if every collection is empty. It ignores `leases` and the seed marker, and stops at the first non-empty collection.
-- `readSeedMarker()`: returns the marker's state, or `undefined` if none was written.
-- `writeSeedMarker(state)`: upserts the marker document.
-- `DatabaseCopy`: a readonly record of collection name to raw driver `Document[]`, with no Mongoose hydration.
-- `captureDatabase()`: reads every document in every registered collection into a `DatabaseCopy`. Each `find` uses `maxTimeMS: JOB_MAX_TIME_MS`.
-- `restoreDatabaseCopy(copy)`: calls `emptyDatabase()`, then `insertMany(..., { ordered: false })` for each non-empty collection in the copy.
+- `SEED_MARKER_COLLECTION` — name (`'seed_marker'`) of the seeder's note collection. It holds one document (id `'seed'`) whose state is `running` before the first write and `done` after the last.
+- `SeedMarkerState` — `'running' | 'done'`.
+- `emptyDatabase(keep?)` — runs `deleteMany({})` on every collection registered on the connection, except the names in `keep`. It deliberately never calls `dropDatabase()`.
+- `isDatabaseEmpty()` — true if every collection is empty, ignoring `leases` and the seed marker. It stops at the first non-empty collection.
+- `readSeedMarker()` — returns the marker's state, or `undefined` if the seeder never wrote one.
+- `writeSeedMarker(state)` — upserts the marker's state.
+- `DatabaseCopy` — type `Readonly<Record<string, Document[]>>`: raw driver (BSON) documents keyed by collection name.
+- `captureDatabase()` — reads every document of every registered collection into a `DatabaseCopy`, with `maxTimeMS: JOB_MAX_TIME_MS`.
+- `restoreDatabaseCopy(copy)` — calls `emptyDatabase()`, then `insertMany(..., { ordered: false })` into each non-empty collection of the copy.
 
 ## Relationships
-- **`src/infrastructure/runtime/database.ts`**: this file imports `connection` and `JOB_MAX_TIME_MS` from it. Every collection walk and seed-marker read or write goes through that `connection`.
-- **`scenarios/support/demo.ts`**: calls `emptyDatabase` from `restoreScenario`. It also uses `captureDatabase` and `restoreDatabaseCopy` so a `shop` restore replays a copy instead of reseeding. Its restore queue prevents concurrent replays.
-- **`scenarios/apply.ts`**: uses `emptyDatabase` for `--reset`. It uses `isDatabaseEmpty` as a guard, because its flows are not idempotent and seeding on top of existing data is refused.
+- `src/infrastructure/runtime/database.ts` — supplies `connection` (whose `collections` every walk iterates) and `JOB_MAX_TIME_MS`.
+- `scenarios/support/demo.ts` — uses `emptyDatabase`, `captureDatabase` and `restoreDatabaseCopy`. Its `restoreScenario` empties the database, and its restore queue serializes replays.
+- `scenarios/apply.ts` — uses `isDatabaseEmpty` as a guard that refuses to seed over existing data, and `emptyDatabase` for `--reset`. The seeder also passes the seed marker's name to `emptyDatabase` via `keep`.
 
 ## Notes
-- `emptyDatabase` deliberately avoids `dropDatabase()`. A drop discards index builds, and Mongoose does not re-run `Model.init()`, so unique and TTL indexes stay gone until the process restarts. Emptying keeps the collections and their indexes.
-- The seed marker is written as `running` before the first write and as `done` as the last. The seeder passes its collection to `emptyDatabase`'s `keep`, so a crash mid-wipe still leaves `running` for the next boot.
-- Only collections registered on the connection by a model or a `connection.collection()` call are walked. A collection that exists only in the database is neither copied nor emptied.
-- `restoreDatabaseCopy` skips empty collections because `insertMany([])` errors in the driver. It must not run concurrently with itself, since overlapping replays collide on `_id`.
-- `captureDatabase` holds the whole database in the process heap. That is only acceptable because the demo database is small and disposable.
-- `restoreDatabaseCopy` calls `emptyDatabase()` with no `keep` list, so the seed marker is emptied along with everything else.
+- **Never drop the database.** Mongoose runs `Model.init()` only at connect and at schema compile, so a drop silently loses unique and TTL index enforcement until the process restarts. Emptying keeps the collections and their indexes.
+- **Only registered collections are covered.** The walks use `connection.collections`, so a collection that exists only in the database (no model, no `connection.collection()` call) is neither copied nor emptied.
+- **Keep the marker through a wipe.** Passing the marker's name in `keep` means a process that dies mid-wipe still finds `running` on the next boot.
+- **Never run `restoreDatabaseCopy` concurrently with itself.** Overlapping replays collide on `_id`, and `./demo`'s restore queue is what prevents this.
+- **Empty collections are skipped on restore.** The driver treats `insertMany([])` as an error. Unordered inserts mean one bad document doesn't abort the rest of its collection.
+- **Memory cost.** `captureDatabase` holds the whole database in the process heap. That is only acceptable because the demo database is small and disposable.
+- **`leases` is ignored for emptiness only.** Cron writes it every minute from a container that doesn't wait for the app's first seed. `emptyDatabase` still clears it unless it is listed in `keep`.

@@ -1,45 +1,40 @@
 ---
 source: jest.config.js
-source_sha256: 4a0da037fba1d1c974c8b33def92c83a871f683d87fcf5cf572611587cfaaf9a
-context_sha256: 094144f250f64a30e4e16312511217202dacb7bb8ec178f073842a9644c433a6
-generated_at: 2026-11-22T01:35:53.859709+00:00
+source_sha256: 474e6a52a0c467f02ac3e3065c3e1c1336e484fe21c8c2a68cff24fd1f91928b
+context_sha256: 6b06ac76578545371f16bb083650a01e84f5bb8f41cf7d8db119c8925be274b0
+generated_at: 2026-12-14T06:56:02.358150+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # jest.config.js
 
 ## Purpose
-Jest configuration for the unit test run, and the base that the other Jest configs extend. It is a `.js` file rather than JSON so settings can carry explanatory comments. Coverage is not measured; the mutation score is the test-quality number (documented in the project's build docs on coverage and confidence).
+Jest configuration for the unit test run, and the base that the other Jest configs extend. It is a `.js` file rather than JSON so its settings can carry comments. Coverage is not measured. The mutation score is the test-quality metric.
 
 ## Key elements
-- **`process.env.DOTENV_PATH`**: set at top level to a path that cannot exist (a non-existent file under `tests/support/`). This makes `dotenv/config` (imported by `src/app.ts`) a no-op, so tests never load a developer's `.env`. An empty string would not work, because dotenv treats it as unset.
-- **`readEnvFile` / `envFileValues`**: reads `.env` once with `util.parseEnv`, without merging it into `process.env`. It returns `{}` when no file exists, which is the normal case in CI.
-- **`DEPTH_KNOBS`**: an allowlist (`TEST_FUZZ_RUNS`, `TEST_PROPERTY_RUNS`, `TEST_PROPERTY_RUNS_DB`, `TEST_RACE_SIZE`). Values from `.env` are promoted into `process.env` with `??=`, so a real environment variable wins.
-- **`DEFAULT_MAX_WORKERS` (2) and `DEFAULT_WORKER_MEMORY_MB` (1400)**: fallbacks for a bare `npx jest`.
-- **`fromEnvironment(name, fallback)`**: resolves a positive integer from the real environment first, then `.env`. Unset, empty or invalid values fall back to the default.
-- **`maxWorkers`**: read from `JEST_WORKERS`.
+- **`process.env.DOTENV_PATH`**: set at top level to a path that cannot exist, under `tests/support/`. Because of this, `dotenv/config` (imported by `src/app.ts`) never loads a developer's `.env` in workers or spawned children.
+- **`readEnvFile` / `envFileValues`**: read `.env` once with `util.parseEnv`, without merging it into `process.env`. It returns `{}` when no `.env` exists.
+- **`DEPTH_KNOBS`**: an allowlist (`TEST_FUZZ_RUNS`, `TEST_PROPERTY_RUNS`, `TEST_RACE_SIZE`) promoted from `.env` into `process.env` with `??=`, so a variable already set in the environment wins. This is the only way the values reach Jest workers.
+- **`DEFAULT_MAX_WORKERS` (2) / `DEFAULT_WORKER_MEMORY_MB` (1400)**: conservative fallbacks for a bare `npx jest`.
+- **`fromEnvironment(name, fallback)`**: resolves a positive integer from the real environment first, then `.env`, then the fallback. It is used for `JEST_WORKERS` and `JEST_WORKER_MEMORY_MB`.
 - **Exported config**:
-  - Uses the `ts-jest` preset, with the transform cache on disk under `node_modules`.
-  - Uses a custom `testEnvironment` (`tests/support/test-environment.ts`) that clears timers a file leaves running.
-  - Sets `workerIdleMemoryLimit` from `JEST_WORKER_MEMORY_MB`, but only when `maxWorkers > 1`.
-  - Matches `**/tests/**/*.test.ts`, excluding `tmp/`, `.claude/worktrees/`, `tests/replicas/` and `tests/broker/`.
-  - Runs `globalSetup`, `globalTeardown` and `setupFiles` from `tests/support/`.
-  - `setupFilesAfterEnv` runs, in order, the file sandbox, the environment reset, and a fail-on-undeclared-warning hook.
-  - Sets `testTimeout` to 30s.
-  - Transforms `.ts`/`.tsx` with `ts-jest` using `tsconfig.jest.json`, and ignores diagnostic code 151002.
-  - Transforms `.js`/`.jsx` with `babel-jest` and `@babel/plugin-transform-modules-commonjs`.
-  - `transformIgnorePatterns` carves ESM-only packages out of the `node_modules` ignore: `@scure`, `@noble`, `@mdit-vue`, `jose`, `oauth4webapi`, `openid-client` and `sitemap`.
-  - `moduleNameMapper` covers the path aliases (`@api`, `@types`, `@tests`, `@app`, `@infrastructure`, `@kernel`, `@modules`, `@domain-primitives`, `@scenarios`). It also stubs `puppeteer-core` and one `sitemap` file that reads `import.meta`.
+  - Uses the `ts-jest` preset with a custom `testEnvironment` (`tests/support/test-environment.ts`).
+  - `testMatch` is `**/tests/**/*.test.ts`, with a 30s timeout.
+  - `globalSetup`, `globalTeardown`, `setupFiles` and `setupFilesAfterEnv` point into `tests/support/`. The after-env files are the file sandbox, the environment reset, and fail-on-undeclared-warning.
+  - `cacheDirectory` defaults to a Jest cache folder under `node_modules`. `JEST_CACHE_DIRECTORY` overrides it.
+  - `workerIdleMemoryLimit` is set only when `maxWorkers > 1`.
+  - `transform` uses ts-jest with `tsconfig.jest.json`, ignoring diagnostic code 151002. `.js`/`.jsx` files go through babel-jest with the CommonJS modules plugin.
+  - `transformIgnorePatterns` lets `@mdit-vue` and `sitemap` through for transformation.
+  - `moduleNameMapper` has aliases (`@api`, `@types`, `@tests`, `@app`, `@infrastructure`, `@kernel`, `@modules`, `@domain-primitives`, `@scenarios`) and a stub for the `sitemap` package's `xmllint` module.
 
 ## Relationships
-- **`jest.config.mutation.js`**: extends this config. It must drop `workerIdleMemoryLimit` when it narrows `maxWorkers`.
-- **`jest.config.replicas.js`**: extends this config but runs no `setupFiles` or `globalSetup`. This is why `DOTENV_PATH` and the depth knobs are set at module top level.
-- **`jest.config.broker.js`**: `tests/broker/` is excluded here and runs under that config, since it needs a real RabbitMQ and no database.
-- `tests/replicas/` is likewise excluded here and handled by `jest.config.replicas.js`.
+- `jest.config.replicas.js`, `jest.config.broker.js` and `jest.config.storage.js` run their own suites. This file excludes `tests/replicas/`, `tests/broker/` and `tests/storage/` through `testPathIgnorePatterns` so the main run skips them.
+- `jest.config.replicas.js` extends this file but runs no `globalSetup` or `setupFiles`. That is why the `DOTENV_PATH` and depth-knob handling sits at the top level of this file.
+- `jest.config.mutation.js` extends this file. It narrows `maxWorkers` after spreading it, so it must also drop `workerIdleMemoryLimit`.
 
 ## Notes
-- Command-line flags from `scripts/testing/run-suite.ts` (`--maxWorkers`, `--workerIdleMemoryLimit`, `--max-old-space-size`) override the worker values here. The values in this file only apply to ad-hoc runs. The file is CommonJS and cannot import that ESM sizing module.
-- `workerIdleMemoryLimit` must stay `undefined` for single-worker runs. Setting it disables Jest's implicit in-band path, and a past run reported nothing for 87 minutes.
-- Setting the memory limit below a worker's steady-state baseline makes Jest restart workers after every test file.
-- The `moduleNameMapper` entry for the `sitemap` xmllint file matches the specifier regardless of which package imports it.
-- `.env` is deliberately never merged into `process.env`. Doing so would apply real rate limits before `tests/support/setup.ts` can raise them, and concurrency suites would get 429 responses.
+- Do not use an empty string for `DOTENV_PATH`. dotenv treats it as unset and falls back to `.env`.
+- Do not replace `parseEnv` with `process.loadEnvFile()`. That would merge the real rate limits into `process.env` before `tests/support/setup.ts` can raise them, and concurrency suites would get 429s.
+- A one-worker run must leave `workerIdleMemoryLimit` undefined. Otherwise Jest skips its in-band path, and a run once reported nothing for 87 minutes.
+- The file is CommonJS, so it cannot import an ESM machine-budget module. This is why it uses fixed small defaults. Worker counts and memory limits passed on the command line take precedence over these defaults.
+- The `xmllint` stub in `moduleNameMapper` matches the specifier, not the importer, so it applies to any package that imports it. Only `sitemap` does today.

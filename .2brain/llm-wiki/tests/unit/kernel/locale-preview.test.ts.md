@@ -1,38 +1,35 @@
 ---
 source: tests/unit/kernel/locale-preview.test.ts
-sha256: dd124321456525a5f54408be8eeb68fed7c822f824c4ea116795f0eb58749e37
-generated_at: 2026-11-08T10:27:10.200379+00:00
-model: ollama:qwen3.8:27b
+source_sha256: dd124321456525a5f54408be8eeb68fed7c822f824c4ea116795f0eb58749e37
+context_sha256: 30b9c8697e5e8aeb117eeab3f81d63453a2046965e1171a926c7bb179d1edaaa
+generated_at: 2026-12-14T09:16:24.080112+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/locale-preview.test.ts
 
 ## Purpose
-
-Unit test for the `previewDraftLanguage` middleware. It verifies that the middleware re-binds a request to a draft language **only** when the caller's first `Accept-Language` entry is a switched-off (draft) language *and* the translation port grants that caller draft-read access. Every other path must leave the locale set by the upstream `attachLocale` step untouched.
+Unit tests for the `previewDraftLanguage` middleware (`src/kernel/middlewares/locale-preview.ts`). The middleware re-binds a request to a draft (switched-off) language only when the caller's first `Accept-Language` choice is a draft language and the translation port says the caller may read drafts. Every other path must leave the live locale chosen by `attachLocale` untouched.
 
 ## Key elements
-
-- **`STAFF`** – a fixed stub `Caller` (`{ id: 'staff' }`) used as the identity the port double checks against.
-- **`portAllowing(allowed: boolean)`** – factory returning a `TranslationPort` stub whose `canPreviewDrafts` returns `allowed && caller === STAFF`. Isolates the single method the middleware depends on.
-- **`run(ranges, caller?)`** – assembles a mock Express `Request`/`Response`, invokes `previewDraftLanguage`, captures the `next()` call, and returns `{ request, response, headers, inside }` so each assertion can inspect locale, set headers, and the i18n context simultaneously.
-- **`beforeEach` / `afterEach`** – register served languages (`fr` live, `de` draft) and a permissive port before each test; deregister the port and reset served languages after each test to prevent leakage.
-- **Test cases** – cover: successful re-bind; draft behind a live language; wildcard; empty `Accept-Language`; live language only; regional subtag (`de-AT`); anonymous caller; caller without permission; no port registered.
+- `STAFF` — a stub `Caller` (`{ id: 'staff' }`) that the port double recognizes.
+- `portAllowing(allowed)` — builds a stub `TranslationPort` whose `canPreviewDrafts(caller)` returns true only if `allowed` and the caller is `STAFF`.
+- `run(ranges, caller = STAFF)` — helper that builds stub `Request`/`Response` objects (request starts with `locale: 'en'`; `acceptsLanguages()` returns `ranges`), calls the middleware, and returns `request`, `response`, the captured lowercased response headers, and `inside()`. `inside()` gives the `getLocaleContext()` value seen from within `next`.
+- `beforeEach` / `afterEach` — set served languages to live `['fr']` and draft `['de']`, and register an allowing port. Afterwards they unregister the port and call `resetServedLanguages()`.
+- Test cases:
+  - **Re-bind:** `['de', 'en']` with an allowed caller sets `request.locale` to `de`, sets `Content-Language: de` and `Cache-Control: private, no-store`, marks `isDraftPreview(response)`, and makes the locale context inside `next` `{ locale: 'de', preview: true }`.
+  - **`it.each` no-op cases:** a draft behind a live language (`['fr','de']`), a wildcard, an empty list, a live language only, and a regional tag of the draft (`de-AT`). Each leaves the locale as `en`, sets no `Content-Language`, and is not a draft preview.
+  - **No re-bind:** an anonymous caller, a caller the port denies, and no registered port (locales uninstalled).
 
 ## Relationships
-
-- **`src/kernel/middlewares/locale-preview.ts`** – the module under test; the test imports `previewDraftLanguage` directly.
-- **`src/kernel/translation.ts`** – provides `registerTranslationPort` (setup/teardown) and the `TranslationPort` type used to build the port stub.
-- **`src/infrastructure/i18n/served.ts`** – `setServedLanguages` / `resetServedLanguages` define which language is live vs. draft for the test scenario.
-- **`src/infrastructure/i18n/context.ts`** – `getLocaleContext` is called inside the `next()` callback to assert the locale/preview state the middleware wrote into the async-local context.
-- **`src/infrastructure/i18n/index.ts`** – barrel re-export consumed by the `@infrastructure/i18n` import alias.
-- **`src/infrastructure/http/middlewares/cache.ts`** – `isDraftPreview(response)` is used as an assertion helper to confirm (or deny) the draft-preview marker on the response.
-- **`src/types/auth-context.ts`** – source of the `Caller` type used in stubs and the `request.caller` field.
-- **`tests/support/stub.ts`** – `asStub` utility that gives type-safe, minimal object stubs for `Caller`, `TranslationPort`, `Request`, and `Response`.
+- `@kernel/middlewares/locale-preview` — the unit under test.
+- `@kernel/translation` — supplies `registerTranslationPort` and the `TranslationPort` type. The tests register doubles, and `undefined` simulates the port being absent.
+- `@infrastructure/i18n` (`index`, `context`, `served`) — `setServedLanguages` / `resetServedLanguages` configure which languages are live or draft. `getLocaleContext` is read from inside `next` to check the bound context.
+- `@infrastructure/http/middlewares/cache` — `isDraftPreview(response)` is used to check that the response was flagged as a draft preview.
+- `@types` (`auth-context`, `index`) — provides the `Caller` type.
+- `@tests/stub` — `asStub` builds the partial `Request`, `Response`, `Caller` and port doubles.
 
 ## Notes
-
-- The `run` helper captures the i18n context **inside** the `next()` invocation, meaning it reads the AsyncLocalStorage value the middleware populated. Asserting on `inside()` therefore tests the context as downstream middleware would see it.
-- The port stub performs an **identity check** (`caller === STAFF`) in addition to the boolean flag, so a test that swaps in a different caller (or `null`) exercises the "wrong caller" path without needing a second port factory.
-- `response.vary` is stubbed as a plain `jest.fn()` and is never asserted; the test focuses on `Content-Language`, `Cache-Control`, and the i18n context rather than `Vary` header behavior.
-- Teardown in `afterEach` deregisters the port *and* resets served languages, so a test that intentionally calls `registerTranslationPort(undefined)` (the "locales uninstalled" case) does not leak a stale port into the next test.
+- The request locale starts as `'en'`, which stands in for the live pick `attachLocale` already made. Tests assert that value is preserved when the middleware does nothing.
+- Regional tags such as `de-AT` are deliberately not treated as a match for the draft language `de`.
+- The `response.vary` stub is a `jest.fn()`, but no test asserts on it.

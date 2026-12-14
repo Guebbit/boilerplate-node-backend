@@ -1,45 +1,43 @@
 ---
 source: scripts/db/index-sync.ts
 source_sha256: 6b4b22bd1274141ee51f295e0ff9a776c06f4dfacd6541a7e361d4ac8ce6a2c1
-context_sha256: ff0da5d5a93504b1b0686f6a77249d59187f0924283b282dfcd1b10614719b5a
-generated_at: 2026-11-22T02:01:16.131191+00:00
+context_sha256: 3786e93711bbc3945fd9df3978f85dbad337da7f84bb9b9716ff8c36b957f9ac
+generated_at: 2026-12-14T07:15:25.783175+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/db/index-sync.ts
 
 ## Purpose
-Reconciles the database's indexes with the ones declared by module schemas. This is the repo's whole "schema migration" story: a module's `model.ts` is the sole author of an index, and this file compares what Mongo stores against what the schemas declare and adds what is missing. The desired state is re-applied on every deploy, with no changelog or version. Nothing is dropped by surprise: undeclared indexes are kept and reported unless the caller asks to prune. Non-derivable data changes (renames, backfills, dedupes) are one-off scripts under `ops/`. The logic is split from `sync-indexes.ts` so tests can drive it, since that file opens a connection and runs on import.
+Reconciles the database's MongoDB indexes with the indexes declared by module schemas. This is the repo's entire "schema migration" mechanism. It re-applies a desired state on every deploy, with no changelog or versioning. It adds missing indexes and never drops undeclared ones unless the caller asks to prune, so an older release cannot delete a newer release's indexes. It is split from `sync-indexes.ts` so tests can drive the reconciliation, because that file opens a connection and runs on import.
 
 ## Key elements
-- `ReplacedIndex`: an index whose options changed. It holds the stored `name` to drop and the declared `key` to rebuild.
-- `IndexDiff`: one collection's plan with `collection`, `toCreate`, `toReplace`, `toDropRetired`, `toDropUndeclared` and `kept`.
-- `IndexSyncOptions`: `{ prune?: boolean }`. When set, undeclared indexes are dropped too. The comment says a deploy never sets it and a dev database does.
-- `hasChanges(diff)`: true if applying the diff would create or drop an index. `kept` alone does not count.
-- `findBlockingDuplicates(plan?)`: scans for documents that would violate unique indexes before anything is built, and returns one human-readable line per colliding value.
-  - With a `plan`, it only checks unique indexes that plan would create or replace. Without one, it audits every unique index.
-  - It collects every collision in one pass, because `createIndex` reports only the first.
-- `RegisteredModel`: a narrow local interface over the parts of a Mongoose model that are used (`collection`, `schema.indexes`, `diffIndexes`, `createIndexes`). It keeps `any` from leaking in from `mongoose.models`.
+- `ReplacedIndex`: an index whose options changed, with the stored `name` to drop and the declared `key` to rebuild.
+- `IndexDiff`: the per-collection plan. It holds `collection`, `toCreate`, `toReplace`, `toDropRetired`, `toDropUndeclared` and `kept`.
+- `IndexSyncOptions`: `{ prune?: boolean }`. When set, undeclared indexes are dropped. A deploy never sets it, but a dev database may.
+- `hasChanges(diff)`: true if applying the diff would create or drop anything. `kept` alone does not count.
+- `findBlockingDuplicates(plan?)`: runs a grouping aggregation to find existing rows that a unique index would reject, and returns one readable line per colliding value. It collects every collision in a single pass, whereas `createIndex` fails on the first. Given a plan, it scans only unique indexes that would be created or replaced. Without one, it audits all of them.
+- `classify(...)` (internal): uses `diffIndexes()` output and the stored indexes to sort stored names into replaced, retired and other. It pairs a changed-options index's old name in `toDrop` with its key in `toCreate` via the stored key. The function is cut off in the excerpt, so the rest of its logic is not covered here.
 - Internal helpers:
-  - `assertModelsRegistered` throws if no models registered.
-  - `uniqueIndexes` lists the schemas' unique indexes, skipping partial ones.
-  - `findDuplicates` runs the `$group` aggregation, excluding documents missing any key.
-  - `isNamespaceNotFound` checks for Mongo error code 26.
-  - `storedIndexesOf` lists a model's stored indexes and returns `[]` when the collection does not exist yet.
-  - `classify` sorts the names Mongoose says are undeclared into replaced, retired and the rest, pairing a replaced index's old name in `toDrop` with its key in `toCreate` through the stored key.
-- The doc comments and `IndexSyncOptions` refer to `planIndexSync` and `applyIndexSync`. The rest of the file is not shown, so these exports are not described here.
+  - `registeredModels` reads `mongoose.models`, narrowed to a minimal `RegisteredModel` type.
+  - `assertModelsRegistered` throws if no models are registered.
+  - `uniqueIndexes` lists unique, non-partial indexes.
+  - `findDuplicates` is the aggregation itself.
+  - `isNamespaceNotFound` detects Mongo error code 26.
+  - `storedIndexesOf` lists stored indexes and returns an empty list for a collection that does not exist yet.
+- The doc comments refer to `planIndexSync` and `applyIndexSync` and to a `sync` step. Their definitions are beyond the visible portion.
 
 ## Relationships
-- `scripts/db/sync-indexes.ts`: the entry point that opens a connection and runs on import. This file holds the reconciliation logic it relies on.
-- `src/modules.ts`: provides `enabledModules`. Importing it registers every enabled module's models. A disabled module's models never register, so its collections are left untouched.
-- `src/infrastructure/runtime/database.ts`: provides `JOB_MAX_TIME_MS`, used as `maxTimeMS` on the raw duplicate-scan aggregation.
-- `src/infrastructure/persistence/retired-indexes.ts`: provides `retiredIndexesOf(schema)`, which `classify` uses to identify retired index names.
-- `tests/integration/scripts/db/index-sync.test.ts`: the integration test that drives the reconciliation.
-- `src/infrastructure/adapters/logger.ts`: a graph neighbor, but no use of it is visible in the shown portion.
+- `src/modules.ts`: imports `enabledModules`. Importing it loads each enabled module's code, which reaches its models and registers them. A removed module is never imported, so its collections are left untouched.
+- `src/infrastructure/runtime/database.ts`: supplies `JOB_MAX_TIME_MS`, used as `maxTimeMS` on the raw duplicate-scan aggregation. Mongoose's global `maxTimeMS` does not reach raw driver calls.
+- `src/infrastructure/persistence/retired-indexes.ts`: `retiredIndexesOf(schema)` gives the names a model lists as retired, which `classify` uses to separate `toDropRetired`.
+- `scripts/db/sync-indexes.ts`: the entry point that opens a connection and runs on import. It is the counterpart this file was split from.
+- `tests/integration/scripts/db/index-sync.test.ts`: tests the reconciliation by driving this file.
+- `src/infrastructure/adapters/logger.ts` and `tests/unit/scripts/contracts/client-collections-values.test.ts` are graph neighbors. No interaction is visible in the shown portion.
 
 ## Notes
+- Data changes that a schema cannot express, such as renames, backfills and dedupes, are one-off scripts under `ops/`, run by hand.
 - `assertModelsRegistered` exists because an empty walk would report "0 changes" and pass.
-- The duplicate scan uses the raw driver, so Mongoose's global `maxTimeMS` does not apply and the job ceiling is set by hand.
-- Partial unique indexes are skipped by the duplicate scan, because the scan cannot model their filter.
-- Dotted key names are rewritten with `_` for the `$group` `_id` fields.
-- `db:bootstrap` runs on every container boot, which is why `findBlockingDuplicates` accepts a plan to avoid full-collection scans for indexes that already exist.
+- Duplicate scanning skips partial indexes, because the aggregation cannot model their filters. It also excludes documents missing any key field, so absent fields do not show up as phantom duplicates.
+- Scoping the duplicate check to the plan matters because `db:bootstrap` runs on every container boot. Scanning an index that already exists would be a pointless full pass over production data.
+- `RegisteredModel` is declared by hand so that Mongoose's `any` typings do not leak into the file.

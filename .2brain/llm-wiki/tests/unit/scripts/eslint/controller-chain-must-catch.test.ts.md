@@ -1,27 +1,23 @@
 ---
 source: tests/unit/scripts/eslint/controller-chain-must-catch.test.ts
-sha256: 3ad91c75ead5c55dff753d4f5c905c83d0b94782113d81bb9ebf577466b298bb
-generated_at: 2026-11-08T10:36:40.681656+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a482af28e35c8444680f117e11481dbba0290886e8cf5b7518841ef4c87c344c
+context_sha256: c9ccf6439afca7ee1a045d9cf62c0cb13529ba73a46ca4af5d8ddd1b4e3a063a
+generated_at: 2026-12-14T09:26:34.142767+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/eslint/controller-chain-must-catch.test.ts
 
 ## Purpose
-
-Unit test for the `controller-chain-must-catch` ESLint rule. It verifies that the rule still fires on its primary bug pattern (a promise chain using `.then` without a `.catch` in a controller handler). It deliberately contains a single invalid case and no case table, per the convention documented in `comment-links.test.ts`.
+Unit test that confirms the custom ESLint rule `controller-chain-must-catch` still fires on its known failure case. It carries a single known-bad input and no case table, following a convention its header comment attributes to `comment-links.test.ts` for these four rule tests.
 
 ## Key elements
-
-- **`tester`** — An ESLint `RuleTester` instance configured with `ecmaVersion: 'latest'` and `sourceType: 'module'`.
-- **`tester.run('controller-chain-must-catch', …)`** — Executes the rule against the test set: `valid` is empty; `invalid` holds one snippet (an exported async handler calling `service.list().then(…)` with no `.catch`) that must produce error `messageId: 'missing'`.
+- `tester`: an ESLint `RuleTester` configured with `ecmaVersion: 'latest'` and `sourceType: 'module'`.
+- `tester.run('controller-chain-must-catch', ...)`: runs the rule with an empty `valid` list and one `invalid` case.
+- The invalid case is an exported handler (`getThings`) that calls `service.list().then(...)` with no `.catch`. It expects exactly one error with `messageId: 'missing'`.
 
 ## Relationships
-
-- **`scripts/eslint/controller-chain-must-catch.ts`** — The rule under test. The test imports `controllerChainMustCatch` from that module and passes it to `RuleTester`.
+- Imports `controllerChainMustCatch` from `scripts/eslint/controller-chain-must-catch.ts` and runs it through the `RuleTester`. The import is cast `as never` to satisfy the `RuleTester` typing.
 
 ## Notes
-
-- The `as never` cast on the rule import works around a TypeScript type mismatch between the rule's declared shape and what `RuleTester` expects; this is a known workaround, not a bug.
-- The file intentionally avoids a multi-row case table. The header comment points to `comment-links.test.ts` for the rationale (one known-bad input per rule test to keep the suite minimal).
-- `valid` is an empty array: the rule is only exercised in its firing path here.
+- `valid` is intentionally empty, so this test only checks that the rule reports the missing-catch case. It does not check that the rule leaves correct code alone.

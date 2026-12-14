@@ -1,31 +1,38 @@
 ---
 source: tests/unit/infrastructure/adapters/limits-redis.test.ts
-sha256: 7b02a03f70a21e88b278b426e7ff91a421c7760b14ba5176f9ed345f3d000c3e
-generated_at: 2026-11-08T10:07:42.471947+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5f8419dc174681914814eabc651564bccdbcdf272d34101f9a2bc3f4851c5645
+context_sha256: f7fc64e5a0fd000c06ee300b86a8c107b715907b657729601ba417aca47e802f
+generated_at: 2026-12-14T08:59:13.356588+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/limits-redis.test.ts
 
 ## Purpose
-
-Unit tests for the limits Redis adapter, asserting three invariants: (1) the adapter uses only `NODE_RATE_LIMIT_REDIS_URL` and never falls back to the cache Redis connection, (2) a claim is exactly one `SET NX EX` namespaced under the limits prefix, and (3) every claim function resolves with a safe fallback string rather than rejecting on failure.
+Unit tests for the `limits` Redis adapter (`@infrastructure/adapters/limits-redis`), which holds rate-limit counters and single-use claims on a dedicated Redis instance. The tests assert three properties: the URL comes only from `NODE_RATE_LIMIT_REDIS_URL` (never inherited from the cache Redis), a claim is exactly one namespaced `SET NX EX`, and failures never reject but return the caller's safe fallback.
 
 ## Key elements
-
-- **`freshLimits()`** — Helper that calls `jest.resetModules()` then synchronously `require`s the adapter, discarding its module-scoped memoised client so each test gets a fresh connection.
-- **`mockClient` / `mockCreateClient`** — Stubs for the `redis` package (`createClient`, `sendCommand`, `connect`, `destroy`, `close`). Mocked at module level via `jest.mock('redis')`.
-- **`describe('limitsRedisUrl')`** — Verifies the URL resolver returns the limits-specific env var and returns `undefined` (not the cache URL) when only the cache Redis is configured.
-- **`describe('claimLimitsKey')`** — Asserts the `SET NX EX` command shape, the `'claimed'` / `'taken'` / `'unavailable'` outcome strings, and that a Redis error resolves to `'unavailable'` while calling `destroy` on the client.
-- **`describe('isLimitsKeyClaimed')`** — Asserts a single `EXISTS` read (no writes), `true`/`false` mapping, and that both a missing URL and a Redis failure resolve to `false`.
+- **Mocks**: `redis`'s `createClient` is mocked to return `mockClient`, whose `connect`, `sendCommand`, `destroy` and `close` are `jest.fn()`s. The `@infrastructure/adapters/logger` module is replaced with no-op functions.
+- **`freshLimits()`**: calls `jest.resetModules()` and then `require`s the adapter. This discards the adapter's module-scope memoised client, so each case gets a fresh import.
+- **`beforeEach`**: makes `connect`, `close` and `sendCommand` resolve (`sendCommand` resolves `'OK'`). It sets `NODE_RATE_LIMIT_REDIS_URL=redis://limits:6379` and `NODE_RATE_LIMIT_REDIS_PREFIX=rate-limit` through `setEnvironment`.
+- **`limitsRedisUrl`**
+  - Returns the limits URL.
+  - Returns `undefined` when only `NODE_REDIS_URL` and `NODE_REDIS_PORT` are set, so it never falls back to the cache Redis.
+- **`claimLimitsKey(key, ttl)`**
+  - Sends `['SET', 'rate-limit:claim:<key>', '1', 'NX', 'EX', '<ttl>']` and resolves `'claimed'` on an `OK` reply.
+  - Resolves `'taken'` on a `null` reply.
+  - Resolves `'unavailable'` without calling `createClient` when no URL is set.
+  - Resolves `'unavailable'` instead of rejecting when `sendCommand` fails, and calls `destroy` on the client.
+- **`isLimitsKeyClaimed(key)`**
+  - Sends a single `['EXISTS', 'rate-limit:claim:<key>']` and never writes.
+  - Resolves `true` for reply `1` and `false` for `0`.
+  - Resolves `false` on a Redis error or when no URL is set.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/limits-redis.ts`** — The module under test. Imported exclusively through `freshLimits()` so the memoised client is reset between cases.
-- **`tests/support/environment.ts`** — Provides `setEnvironment`, used in every test to control `NODE_RATE_LIMIT_REDIS_URL` and `NODE_RATE_LIMIT_REDIS_PREFIX` in isolation.
+- Tests `src/infrastructure/adapters/limits-redis.ts` (`limitsRedisUrl`, `claimLimitsKey`, `isLimitsKeyClaimed`) through its public exports, with the `redis` client and the logger mocked.
+- Imports `setEnvironment` from `tests/support/environment.ts` (via the `@tests/environment` alias) to set and unset the `NODE_RATE_LIMIT_REDIS_*` and `NODE_REDIS_*` variables per case.
 
 ## Notes
-
-- The adapter memoises its Redis client in module scope; the `resetModules` + `require` dance in `freshLimits()` is the only reliable way to get a clean instance per test. The `eslint-disable` comment is intentional.
-- Both `redis` and `@infrastructure/adapters/logger` are fully mocked at the top of the file, so no real network or log I/O occurs.
-- The "no inheritance" test deliberately sets `NODE_REDIS_URL` / `NODE_REDIS_PORT` alongside an absent limits URL to prove the cache connection is never dialled.
+- Because the adapter memoises its client at module scope, every case must obtain it through `freshLimits()`. A top-level import would leak state between tests.
+- The mock call history is not cleared in this file. The assertion `expect(mockCreateClient).not.toHaveBeenCalled()` therefore relies on Jest config (e.g. `clearMocks`/`resetMocks`) or on no earlier case having dialled, and that config is not visible here.
+- `mockClient.isReady` is fixed at `false`.

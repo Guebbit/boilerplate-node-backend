@@ -1,34 +1,40 @@
 ---
 source: tests/unit/scripts/mutation/ci/merge.test.ts
-sha256: 85ad82cec925229c11af3262dcc3caf4bf1f8998cd7c92a1fd74abefe5ba8d16
-generated_at: 2026-11-08T10:38:23.832308+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:28:54.136742+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/mutation/ci/merge.test.ts
 
 ## Purpose
-
-Unit tests for the shard-report merging pipeline in `scripts/mutation/ci/merge.ts`. Verifies that GitHub-sweep shard reports are correctly folded into a single Stryker report, that incomplete files are detected and excluded, that test IDs are disambiguated across shards, and that the final HTML summary is rendered safely.
+Unit tests for `scripts/mutation/ci/merge.ts`, which folds the per-shard Stryker reports from a GitHub mutation sweep into a single report. Fixtures are hand-built, minimal Stryker reports. A sliced file's report holds every mutant, and the mutants belonging to other slices are marked with the slice ignorer's reason.
 
 ## Key elements
-
-- **Fixtures** (`FILE`, `SCOPE`, `slice`, `shard`, `mutant`, `report`, `halves`) — hand-built, minimal Stryker-shaped data; `halves()` produces two shard reports covering lines 1–20 and 21–40 of a single file.
-- **`describe('incompleteFiles')`** — asserts gap detection: a file is complete only when its slices (in any order) cover the full unit; gaps or empty shard lists flag the file.
-- **`describe('mergeReports')`** — asserts mutant deduplication (first shard wins for edge mutants), test-ID re-keying when two shards reuse the same numeric ID, exclusion of partially-covered files, and removal of the per-shard `config` block.
-- **`describe('overlayReport')`** — asserts that files measured by the partial run override the whole, other files pass through unchanged, test IDs are re-keyed per source report, and mutant IDs remain globally unique.
-- **`describe('renderHtml')`** — asserts the report JSON is injected into Stryker's `<script>` template with HTML-escaping (specifically `</script>` → `<"+"/script>"`), and that a missing `app.report` anchor causes a throw.
-- **`describe('tally and formatSummary')`** — asserts scoring treats `Timeout` as killed, excludes `Ignored`, and that `formatSummary` lists incomplete files with a "no finished shard" message.
+- **Fixture helpers**
+  - `FILE` and `SCOPE`: one fixture file path (the string `'src/a.ts'`, a made-up path used only inside the tests, not a real repository file) with 30 counted lines and 40 physical lines.
+  - `slice(from, to)`: builds a `Unit` for part of that file.
+  - `shard(name, ...units)`: builds a `CiShard` with `errors: 0`.
+  - `mutant(...)`: builds a mutant. When the status is `Ignored`, it carries `SLICE_IGNORE_REASON`.
+  - `report(...)`: builds a `StrykerReport` with one test file.
+  - `halves()`: two `ShardReport`s that split the file at line 20. Each half numbers its tests `'0'` independently, so the ids collide on purpose.
+  - `reportOf` / `mutantsOf` / `testName`: helpers for building multi-file reports and reading results back.
+- **`incompleteFiles` tests**: a file counts as complete when its whole unit ran or when its slices cover it in any order. A gap, or no shard at all, flags the file.
+- **`mergeReports` tests**:
+  - Each mutant is taken once, from the slice that actually ran it.
+  - When two shards both ran an edge node, the first result wins.
+  - Test ids that collide across reports are re-keyed, and each mutant's `coveredBy` stays valid.
+  - A file with an unfinished part is omitted from the merged report and listed in `incomplete`.
+  - A file whose mutant every slice skipped is also marked incomplete, even if the plan says it finished.
+  - The first shard's `config` is dropped from the merged report.
+- **`overlayReport` tests**: files the partial run measured come from the partial report, and all other files come from the whole report. `coveredBy` still points at the right test when both reports numbered a test `0`. Every mutant gets a unique id.
+- **`renderHtml` tests**: injects the report into Stryker's `app.report = …` line, escaping `</script>` as `"<"+"/script>"`. Throws an error matching `/app\.report/` when the template lacks that line.
+- **`tally` / `formatSummary` tests**: the score counts `Timeout` as killed and leaves `Ignored` out (1 Killed + 1 Timeout of 4 scored = 50). The summary lists files that could not be measured.
 
 ## Relationships
-
-- **`scripts/mutation/ci/merge.ts`** — the system under test; all six exported functions (`incompleteFiles`, `mergeReports`, `overlayReport`, `renderHtml`, `tally`, `formatSummary`) and types (`ShardReport`, `StrykerReport`) are imported here.
-- **`scripts/mutation/ci/slice-ignorer.ts`** — supplies `SLICE_IGNORE_REASON`, used to tag slice-ignored mutants in fixtures so merge logic can recognize them.
-- **`scripts/mutation/ci/waves.ts`** — supplies the `CiShard`, `ScopeFile`, and `Unit` types that shape the fixture data passed to the merge functions.
+- Tests `merge.ts` directly, through `formatSummary`, `incompleteFiles`, `mergeReports`, `overlayReport`, `renderHtml`, `tally` and the `ShardReport` and `StrykerReport` types.
+- Imports `SLICE_IGNORE_REASON` from `slice-ignorer.ts` so the fixtures mark other-slice mutants the way the real slicer does.
+- Imports the `CiShard`, `ScopeFile` and `Unit` types from `waves.ts` to build shard and slice fixtures. It does not run the wave-planning code, which is covered by the sibling `waves.test.ts`.
 
 ## Notes
-
-- Stryker assigns test IDs per-run (starting at 0), so two shards can both have a test `"0"` that refers to different tests. Several tests specifically guard against this ID collision.
-- The `renderHtml` test encodes Stryker's exact escaping convention (`<` → `<"+"/`); if Stryker changes its page template the test throws rather than silently producing broken HTML.
-- `tally` counts `Timeout` mutants as killed (matching the ratchet's scoring), not as survived or no-coverage.
-- Fixtures are intentionally minimal (one file, one test file) to keep failure messages readable; real reports have many more entries.
+- Fixture ids and line numbers are chosen so that the correct slice and test are recoverable after merging. Changing them can quietly weaken the assertions.
+- The scoring test mirrors the "ratchet" scoring convention.

@@ -1,37 +1,42 @@
 ---
 source: tests/integration/locale.test.ts
-sha256: 166ff17609c0d7bd6cb9632effe52c0c50f2441eb5cf8552eb010738d19e5e83
-generated_at: 2026-11-14T23:17:39.989288+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d3738d34484fe89d9bd75c4e95ff58a5120c394aeda6bb074528237a423a73bf
+context_sha256: efaf763f4f1c5da2b4b2a6b173b9fa87b0b48534cc551d853529bf11679e8429
+generated_at: 2026-12-14T08:39:01.802575+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/locale.test.ts
 
 ## Purpose
-
-Integration tests that exercise the full per-request locale-negotiation stack (middleware → routes → Zod thunks → error shaping) by driving real HTTP requests against the app. The subject is `POST /account/signup` (and a few other endpoints) because validation rejects before any repository call, so no Redis or queue is needed. The tests guard against the i18n system being "simplified" into a single mutable global language.
+Integration tests for per-request locale negotiation. They drive the real middleware stack (`attachLocale`, routes, Zod validation thunks, `rejectResponse` error shaping) without Redis or a queue. Most cases use `POST /notes`, whose validation rejects before any repository call. The file also guards against replacing the `@infrastructure/i18n` implementation with a global `i18next.changeLanguage()` call, which would let overlapping requests answer in each other's language.
 
 ## Key elements
-
-- **`emailRefusal(locale)`** — Renders the "not an email" validation message for a given locale using the same `translator` the app uses, so assertions stay in lockstep with the dictionary.
-- **`signupWith(acceptLanguage?)`** — Builds a POST to `/account/signup` via `api()`, optionally setting an `Accept-Language` header.
-- **`contactWith(acceptLanguage?)`** — Same pattern for `POST /tasks` (orval-generated schema path).
-- **`messagesOf(body)`** — Extracts the flat array of error messages from a 422 response body.
-- **`describe('Accept-Language negotiation')`** — Covers: explicit `it`/`en`, default, unsupported-language fallback, q-weight ordering, region-tag (`it-CH`) matching, `Vary: Accept-Language` header, multipart upload (only case needing a DB for auth), and a 20-request concurrency test.
-- **`describe('generated-schema validation …')`** — Confirms the `/tasks` controller-parsed path answers in the negotiated language, plus a guard that no Zod default string leaks identically in both languages.
-- **`describe('a failure with no message of its own')`** — Drives 404 (unknown route), 400 (malformed JSON), and 413 (oversized body) in Italian to verify `attachLocale` runs before request parsing.
+- `bodyRefusal(locale)`: builds the expected "must be text" message for the `body` field with `translator(locale)`, so the tests compare against the same translation function the app uses.
+- `INVALID_NOTE`: payload with a numeric `body`, which triggers a translated 422.
+- `createNoteWith(acceptLanguage?)`: builds an authenticated (`ADMIN_KEY` bearer) `POST /notes` request, setting `Accept-Language` only when given.
+- `messagesOf(body)`: extracts `errors[].message` from an error body.
+- `describe('Accept-Language negotiation')`:
+  - Italian when requested, and English by default.
+  - Fallback to English for unsupported `de`.
+  - `q`-weights are honoured over header order.
+  - The region tag `it-CH` matches `it`.
+  - `Vary` includes `accept-language`.
+  - Multipart: `PUT /notes/{id}/cover` with no file, as an authenticated admin on a stored note, must still return the Italian `notes.cover-missing` message.
+  - Concurrency: 20 simultaneous requests alternating `en`/`it` must each get their own language in both `Content-Language` and the message.
+- `describe('a failure with no message of its own')` (all sent as Italian):
+  - Unknown route → 404 with `generic.error-not-found`.
+  - Malformed JSON → 400 with `generic.error-bad-request`.
+  - Oversized body → 413 with `generic.error-content-too-large`.
+  - The `title` stays English (`Not Found`) while `detail` and `errors[0].message` are translated.
 
 ## Relationships
-
-- **`src/infrastructure/i18n/context.ts`** — The `AsyncLocalStorage`-backed locale store under test. The concurrency and multipart cases specifically verify its per-request isolation.
-- **`src/infrastructure/i18n/index.ts`** — Barrel export supplying `translator`, imported directly by this file for rendering expected messages.
-- **`tests/support/http.ts`** — Provides the `api()` request helper and `authenticateAs()` used for the multipart case.
-- **`tests/support/setup-test-db.ts`** — `setupTestDb()` is called once at module scope; only the multipart test actually touches the database (to sign a caller in).
+- `@infrastructure/i18n` (`src/infrastructure/i18n/index.ts`): provides `translator`, used to compute expected strings. The `context.ts` neighbor is the async-context side, which these tests exercise indirectly through the real app.
+- `@modules/notes/tests/factories`: `createNote` creates the stored note for the multipart case.
+- `@tests/http`: supplies `api()`, `authenticateAs` and `ADMIN_KEY`.
+- `@tests/setup-test-db`: `setupTestDb()` is called at module level, but only the multipart case needs a stored note.
 
 ## Notes
-
-- The **concurrency test** (20 interleaved requests, alternating `en`/`it`) is the primary guard against replacing `AsyncLocalStorage` with a single `i18next.changeLanguage()` global. If someone "simplifies" the i18n context, this test is what fails.
-- The **multipart test** exists because `upload.image()` consumes the request stream, causing subsequent async work to resume in a context that predates `attachLocale`. JSON bodies are already buffered by `express.json()` before the middleware runs, so they cannot expose this bug.
-- The **Zod-default guard** asserts that every message differs between the Italian and English responses *without naming specific copy*, so it survives dictionary edits. It also checks no raw i18n key (e.g. `validation.format-email`) escapes to the client.
-- The **no-message tests** (404/400/413) implicitly verify that `attachLocale` is mounted ahead of `express.json()` / body-size limits in `createApp`; re-ordering that chain would break them.
-- Only the multipart case calls `setupTestDb()`; every other assertion path rejects before any repository access, keeping the suite free of Redis/queue dependencies.
+- The multipart test is a regression guard. `upload.image()` consumes the request stream, so the async-local-storage (ALS) store is lost and the Zod thunks fall back to the boot language, while `Content-Language` is still correct because the middleware sets it. The JSON cases cannot catch this because the JSON body has already been buffered before `attachLocale` runs. The fix lives in `src/infrastructure/http/middlewares/upload.ts`, which re-enters the store after multer.
+- The 400 and 413 parser errors, and the global limiter's 429, are answered before the routes. They are translated only if `attachLocale` is mounted ahead of request parsing in `createApp`.
+- The 429 is not tested here. A second app with a small budget would need a module reload, which leaves the i18n module unbooted.

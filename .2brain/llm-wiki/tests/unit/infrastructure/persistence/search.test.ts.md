@@ -1,27 +1,28 @@
 ---
 source: tests/unit/infrastructure/persistence/search.test.ts
-sha256: eac83e1185cc2e6fc3101ddcb304972ba2f66e8c41fbd3616c9bafdbd22718fa
-generated_at: 2026-11-08T10:22:37.049165+00:00
-model: ollama:qwen3.8:27b
+source_sha256: eac83e1185cc2e6fc3101ddcb304972ba2f66e8c41fbd3616c9bafdbd22718fa
+context_sha256: 231bde0e0bc6c95446a96d8361b693e27ab15e66f39c0dffeff0a19f8aa3e1da
+generated_at: 2026-12-14T09:12:38.658060+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/persistence/search.test.ts
 
 ## Purpose
-Unit tests for the `readAll` shared pager, verifying its page-by-page loop: when it continues fetching, when it stops, and how it handles boundary cases (empty first page, exact-multiple totals). The file exists to lock in the contract that `personalData.collect` exports rely on when they iterate over paginated data.
+Jest unit tests for `readAll`, the shared pager that every `personalData.collect` export uses instead of a per-module page-size cap that silently truncated results. The tests pin down the paging loop's stop condition: a short page ends the loop.
 
 ## Key elements
-- **`describe('readAll')`** — single test block covering four scenarios:
-  - *Short single page*: returns the items and makes exactly one `fetchPage(1)` call.
-  - *Full pages then short page*: pages 1 → 2 → 3; concatenates results; stops on the first page whose length < `pageSize`.
-  - *Empty first page*: treated as a short page; stops after one call with `[]`.
-  - *Exact multiple of pageSize* (e.g. 2 items, pageSize 2): makes a **second** call that returns `[]` to confirm the end; final result is the two items.
-- **`readAll` (imported)** — the function under test, called with a `fetchPage` mock and a numeric `pageSize`.
+- `describe('readAll')` with four cases, each using a `jest.fn()` mock as `fetchPage` and passing a `pageSize`:
+  - **Single short page**: `[1,2,3]` with `pageSize` 10 returns all items after one call, made with page `1`.
+  - **Multiple pages**: pages `[1,2]`, `[3,4]`, `[5]` with `pageSize` 2 are concatenated. There are three calls, with page numbers `1, 2, 3` (1-based). The loop stops on the first short page.
+  - **Empty first page**: a `fetchPage` that returns `[]` with `pageSize` 5 gives `[]` after one call.
+  - **Exact multiple of `pageSize`**: pages `[1,2]` then `[]` with `pageSize` 2 make two calls. A full page forces one more fetch, and the empty page confirms the end.
 
 ## Relationships
-- **`src/infrastructure/persistence/search.ts`** — provides `readAll`, the sole import in this file. The tests exercise only that one export; no other module is touched.
+- Imports `readAll` from `@infrastructure/persistence/search`, which is `src/infrastructure/persistence/search.ts`. This is the only module under test.
+- The file header points to that module's docblock for why a short page is the only stop condition.
 
 ## Notes
-- The stop condition is *page length < pageSize*, not "page is empty." An empty page is just the degenerate short-page case, which is why the "exact multiple" test expects an extra round-trip.
-- `fetchPage` is always called with a 1-based page number (`1, 2, 3…`), asserted explicitly in test 2.
-- The docblock at the top explains *why* `readAll` exists (replaces per-module page-size caps that silently truncated) but does not add behavior beyond what the tests assert.
+- `fetchPage` is called with the 1-based page number only.
+- A total that is an exact multiple of `pageSize` always costs one extra call.
+- The tests use mocks only, with no real persistence layer.

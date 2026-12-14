@@ -1,37 +1,47 @@
 ---
 source: tests/integration/kernel/outbox.test.ts
-sha256: bdc98b007ed541ae6655cd2d486f096a32939b8b4bad58a079708a0572074414
-generated_at: 2026-11-14T23:17:02.819405+00:00
-model: ollama:qwen3.8:27b
+source_sha256: fd272dc4afdf7c78a007531bd3676135570f46377437b6c053038576ef6a0036
+context_sha256: 6dc2ce23e2588d8135130cc09a849e392b64dd0514a96f2f0e0e4bf898ee64d2
+generated_at: 2026-12-14T08:38:24.877357+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/kernel/outbox.test.ts
 
 ## Purpose
-Integration test suite for the transactional outbox (`@kernel/outbox`) running against a real replica-set MongoDB. It verifies that outbox rows commit atomically with the caller's transaction, that the relay delivers events at-least-once and in order per aggregate, that failing consumers are retried with backoff and eventually parked as dead, and that a relay crashing mid-dispatch is recovered without losing or duplicating the logical event.
+Integration tests for the transactional outbox (`@kernel/outbox`) running against a real replica-set Mongo. They check that an outbox row commits or aborts with the caller's own transaction, that the relay delivers at-least-once and in order per aggregate, that failing consumers are retried and finally parked as dead, and that a relay that died mid-dispatch is recovered without losing the event. The file's doc comment points to `docs/understand/outbox.md#what-it-guarantees`.
 
 ## Key elements
-- **`subscribe(failWhen?)`** — registers a `'test.outbox'` domain-event listener that records deliveries into the module-level `seen` array; optionally throws to simulate a failing consumer.
-- **`write(n, aggregateId?)`** — wraps `enqueueOutboxEvent` inside `withTransaction` so each test event is committed in its own transaction.
-- **`makeDue()`** — bulk-updates all `pending` rows to set `nextAttemptAt = epoch` and clear `lockedUntil`, simulating the passage of backoff time.
-- **`deadCounted()`** — reads the `outboxEventsDeadTotal` metric and sums all label values, used to assert the dead-letter counter.
-- **`describe('enqueueOutboxEvent')`** — verifies atomicity (rolled-back write leaves zero rows) and read-isolation (row invisible to outside readers until commit).
-- **`describe('relayOutbox')`** — covers single delivery, per-aggregate ordering, per-aggregate hold-behind-failing-head, retry/backoff/dead-letter parking, dead-event announcement, dead-counter increment, dead-event unblocking, and no-subscriber no-op.
-- **`describe('a relay that dies mid-dispatch')`** — covers live-claim exclusion, re-delivery with the *same* stable event id after a missed `markPublished`, and concurrent relay runs delivering each event exactly once.
-- **`describe('a relay whose lease was taken over mid-dispatch')`** — verifies that a consumer which throws *after* a peer relay has taken over the lease does not increment attempts, fire the dead metric, or emit a dead announcement.
-- **`declare module '@kernel/events'`** — module augmentation registering the `'test.outbox'` event shape `{ n: number }` for type-safe `onDomainEvent` calls.
+- `setupTestDb()`: called at module level to provide the real database.
+- `EVENT` (`'note.published'`): a real contracted event name, because the relay refuses names the `domain-events` contract doesn't declare. `payload(n)` encodes `n` in `userId`.
+- `seen` and `subscribe(failWhen?)`: record every delivery (`n`, `eventId`, `aggregateId`) via `onDomainEvent`, and optionally throw `'consumer down'` for chosen `n`.
+- `deadCounted()`: sums the `outboxEventsDeadTotal` metric. Tests compare before and after because the registry outlives a test.
+- `write(n, aggregateId = 'agg-1')`: enqueues one event in its own committed `withTransaction`.
+- `makeDue()`: sets every pending row's `nextAttemptAt` to epoch and unsets `lockedUntil`, which simulates time passing.
+- `beforeEach` / `afterAll`: reset the domain-event registry and call `markDomainEventsWired()`, then reset again at the end.
+- `describe('enqueueOutboxEvent')`:
+  - a rolled-back transaction leaves no row;
+  - the row is invisible to a plain read until commit.
+- `describe('relayOutbox')`, with cases that:
+  - deliver once, using the row `_id` as the stable `eventId` and marking the row `published` with `publishedAt`;
+  - preserve write order within an aggregate;
+  - hold an aggregate behind its failing head while other aggregates carry on;
+  - skip a row rescheduled between the heads read (`outboxEventModel.aggregate`, spied on) and its claim;
+  - back off failed dispatches and park them `dead` after `NODE_OUTBOX_MAX_ATTEMPTS`;
+  - strip payload fields the contract doesn't know before consumers see them;
+  - retry and then park rows with an undeclared event name or a payload missing a required field, with no consumer run (`it.each`);
+  - announce a parked event once via `OUTBOX_EVENT_DEAD` with `eventId`, `eventName` and `aggregateId`;
+  - increment the dead counter once per parked row;
+  - not let a dead event block the aggregate behind it.
 
 ## Relationships
-- **`@kernel/outbox`** (system under test) — exercises `enqueueOutboxEvent`, `relayOutbox`, `outboxEventModel`, and the `OUTBOX_EVENT_DEAD` constant; also imports `announceInTransaction`, `announceWithin`, `nudgeOutbox`, `settleOutboxNudges` (used in the truncated portion).
-- **`@kernel/events`** — registers and resets domain-event subscribers via `onDomainEvent`, `resetDomainEvents`, `markDomainEventsWired`; the callback signature uses the `DomainEventMeta` type exported from this module.
-- **`@infrastructure/runtime/database`** — provides `withTransaction` for the atomic-write tests and for the `write` helper.
-- **`@infrastructure/observability/metrics-outbox`** — reads `outboxEventsDeadTotal` to assert dead-letter counting.
-- **`tests/support/setup-test-db`** — `setupTestDb()` bootstraps the replica-set connection before any test runs.
-- **`tests/support/environment`** — `withEnvironmentOverrides` temporarily sets `NODE_OUTBOX_MAX_ATTEMPTS` for retry/dead-letter tests.
+- `src/kernel/outbox.ts`: the unit under test. The tests use `enqueueOutboxEvent`, `relayOutbox`, `outboxEventModel`, `OUTBOX_EVENT_DEAD` and others it exports (`announceInTransaction`, `announceWithin`, `nudgeOutbox`, `outboxCounts`, `settleOutboxNudges`).
+- `src/kernel/events.ts`: supplies `onDomainEvent`, `resetDomainEvents`, `markDomainEventsWired` and the `DomainEventMeta` type used by the subscribers.
+- `src/infrastructure/runtime/database.ts`: `withTransaction` supplies the sessions passed to `enqueueOutboxEvent`.
+- `src/infrastructure/observability/metrics-outbox.ts`: `outboxEventsDeadTotal` is read to verify the dead-row counter.
+- `tests/support/setup-test-db.ts`, `tests/support/environment.ts`, `tests/support/stub.ts`: imported via `@tests/*` aliases for the DB lifecycle, `withEnvironmentOverrides` (sets `NODE_OUTBOX_MAX_ATTEMPTS`) and `asStub` (typing the `aggregate` spy).
 
 ## Notes
-- The suite requires a **real MongoDB replica set** (not an in-memory stub) because it exercises multi-document transactions and lease semantics. `setupTestDb` must be run before the suite.
-- The `seen` array and `resetDomainEvents` in `beforeEach` give each test a clean subscriber state; the `afterAll` call prevents listeners from leaking across files.
-- `makeDue()` is a test-only time-warp: it directly mutates the collection to make backoffed rows immediately eligible, bypassing real waiting.
-- The module augmentation (`declare module '@kernel/events'`) is file-local; other test files that need the same event type must repeat the declaration.
-- The dead-counter assertion (`deadCounted`) diffs before/after because the Prometheus-style metric is a process-lifetime registry, not per-test.
+- Time is simulated by rewriting `nextAttemptAt` with `makeDue()`, not by fake timers.
+- The reschedule-race test wraps `aggregate().exec` so that a row is pushed into the future after the heads read and before the claim.
+- Tests that change `NODE_OUTBOX_MAX_ATTEMPTS` do so inside `withEnvironmentOverrides`. The `relayOutbox` suite restores mocks in `afterEach`.

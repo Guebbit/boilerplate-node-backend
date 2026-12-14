@@ -1,30 +1,34 @@
 ---
 source: scenarios/seed.ts
-source_sha256: 25e67aa4ef62f017ec77be705c96a518bb690c1df305abfe1937bdc21a78188e
-context_sha256: f28a48b9d34e741b3e05d250201ecd5e12d1a9ee9763027152c915f30218baf6
-generated_at: 2026-11-22T01:45:32.884645+00:00
+source_sha256: 85528e1474b5371b852b53972480a406f367ed199bac109fc6e8fea01ba412cc
+context_sha256: c145c1288ac16100c13912f5e1cdca73eec48866193893138c08e8f8442ba68f
+generated_at: 2026-12-14T07:04:16.504247+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scenarios/seed.ts
 
 ## Purpose
-The seeding primitive that every scenario module writes fixtures through. It defines a minimal, structural repository shape and two "insert if absent" helpers. It knows nothing about any specific domain.
+
+The domain-agnostic seeding primitive that scenario modules use to write fixtures. It defines a minimal repository shape and a single helper that inserts a fixture by its fixed `_id` only if that row is not already present.
 
 ## Key elements
-- `SeedOutcome`: type `'created' | 'skipped'`. The runner counts these.
-- `SeedRepository<TFixture>`: needs `findById(id)` and `create(data: TFixture)`. It is generic over the fixture, so the fixture is type-checked against the repository that stores it. The previous `create: (data: never)` design needed an `as never` cast.
-- `OwnedSeedRepository<TFixture>`: needs `findByUserId(userId)` and `create(data: TFixture)`. It is for collections addressed by their owner.
-- `insertIfAbsent(repository, fixture)`: for fixtures with a pinned `_id: Types.ObjectId`. It looks the row up by `_id` string and creates it only if missing.
-- `insertIfAbsentForOwner(repository, fixture)`: the same policy for fixtures with a `userId: Types.ObjectId` and no pinned `_id`. Carts, wishlists and address books are the examples named in the source. It looks the row up by `userId`.
-- `insertIfAbsentBy` (private): the shared implementation. It calls `present()`, returns `'skipped'` if a row exists, and otherwise calls `repository.create(fixture)` and returns `'created'`.
+
+- `SeedOutcome`: type `'created' | 'skipped'`. It records whether a fixture was written or already existed, and the runner counts these values.
+- `SeedRepository<TFixture>`: the structural slice of a repository that seeding needs.
+  - `findById(id: string)` returns a `PromiseLike<unknown>` and checks whether the row is already seeded.
+  - `create(data: TFixture)` returns a `Promise<unknown>` and writes the fixture.
+  - It is generic over the fixture type, so a fixture is type-checked against the repository that will store it. This replaced a `create: (data: never)` signature that needed an `as never` cast.
+- `insertIfAbsent(repository, fixture)`: looks up `fixture._id.toString()` via `findById`. If a row exists, it resolves `'skipped'`. Otherwise it calls `create(fixture)` and resolves `'created'`. `TFixture` must have an `_id: Types.ObjectId`.
 
 ## Relationships
-- The neighbor scenario modules (`addresses`, `users`, `products`, `wishlist`, `webhooks`, `locales`, etc.) are the intended consumers. The file's header says every scenario module writes fixtures through it, and their repositories only have to satisfy the structural interfaces. Owner-keyed collections such as addresses and wishlists would use `insertIfAbsentForOwner`.
-- The runner counts the returned `SeedOutcome` values.
-- `tests/unit/scenarios/seed.test.ts` is the unit test for this file.
+
+The neighbor list gives no import details beyond what is in this file. The file's own doc comment says every scenario module writes fixtures through it, so the scenario files (`blank.ts`, `furnished.scenario.ts`, `module-fixtures.ts`, `notes.ts`) and `index.ts` are the likely consumers of these exports. `tests/unit/scenarios/seed.test.ts` is its unit test.
+
+The file imports only the `Types` type from `mongoose`.
 
 ## Notes
-- The helpers never update. An existing row is skipped, so re-running does not repair a database seeded from older fixtures. This is why they are named "insert" rather than "upsert".
-- Writes go through `create()`, not `updateOne(..., { upsert: true })`, so pre-save hooks still run. The main one is the password hash, which a raw driver write would skip.
-- The existence check is a separate find followed by a create. The code has no atomicity handling between the two steps.
+
+- It uses `create()`/`save()` rather than `updateOne(..., { upsert: true })`, so pre-save hooks still run. The password hash is the main example, since a raw driver write would skip it.
+- An existing row is skipped, never updated. Re-running does not repair a database that was seeded from older fixtures. This is why the function is named "insert", not "upsert".
+- The existence check and the create are not atomic. The file has no handling for concurrent seeding.

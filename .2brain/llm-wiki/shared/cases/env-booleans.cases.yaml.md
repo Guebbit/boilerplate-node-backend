@@ -1,33 +1,36 @@
 ---
 source: shared/cases/env-booleans.cases.yaml
 source_sha256: 457aaeca2cafb993cf2c6361d2c8f14e4a3843f5ecfc746b6d547eaf7c94f46d
-context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-11-22T02:21:14.463469+00:00
+context_sha256: 47395d5d9ecdca54ac6c8384a4ba17d84977a7d12dd4ff0aa6da549239311e00
+generated_at: 2026-12-14T07:28:44.130353+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/cases/env-booleans.cases.yaml
 
 ## Purpose
-A shared, data-only table of test cases defining how a single word is read as a boolean when it comes from an environment variable, a query string or a form field. Each case gives an input `word` and the expected result, so every implementation can be checked against the same rules. The header comment states that matching is trimmed and case-insensitive.
+A shared, data-driven table of test cases that defines how a single word is interpreted as a boolean when it comes from an environment variable, a query string or a form field. Matching is trimmed and case-insensitive. Anything that is not a recognised boolean word is `invalid`, so a set-but-wrong env value is a boot error rather than a silent default. Blank input also counts as unset one layer above this parser.
 
 ## Key elements
-- `cases:` is the top-level list. Each entry is `{ name, word, expect }`.
-- `expect: true` covers the on-words `1`, `true`, `yes` and `on`. Mixed case (`TrUe`, `YES`) and surrounding whitespace (`"  On \t"`) are also on.
-- `expect: false` covers the off-words `0`, `false`, `no` and `off`. Upper case (`FALSE`) and padded forms (`' No '`) are also off.
-- `expect: invalid` means "not a boolean word". It covers:
-  - empty or blank-only input (`''`, `'   '`)
-  - short forms (`y`, `n`, `t`)
-  - other numbers (`2`, `-1`)
-  - other words (`enabled`, `null`)
-  - a typo (`truee`)
-  - inherited object keys (`constructor`, `__proto__`)
+Top-level `cases:` list. Each entry is `{ name, word, expect }`, where `expect` is `true`, `false` or `invalid`.
+
+- **On-words (`true`):** `1`, `true`, `yes`, `on`. Case-insensitive (`TrUe`, `YES`) and whitespace-trimmed (`"  On \t"`).
+- **Off-words (`false`):** `0`, `false`, `no`, `off`. Case-insensitive (`FALSE`) and whitespace-trimmed (`" No "`).
+- **Invalid (`invalid`):**
+  - empty or whitespace-only strings
+  - the short forms `y`, `n`, `t`
+  - the numbers `2` and `-1`
+  - `enabled`
+  - the typo `truee`, which is not guessed at
+  - `null`
+  - the inherited object keys `constructor` and `__proto__`, which must not be treated as words
 
 ## Relationships
-No graph neighbors. The file has no dependencies listed, and nothing in the provided content references it. It is a standalone fixture that a test runner or parser would load.
+- Sits beside `shared/cases/money.cases.yaml`, which follows the same shared-cases layout. Nothing in the visible content references it directly.
+- The file contains only data. Whatever parser consumes it must map each `word` to `true`, `false` or `invalid`.
 
 ## Notes
-- The header comment says `invalid` is not a silent default. A set-and-wrong environment value is a boot error.
-- The same comment says a blank value counts as unset one layer above this parser. This file still lists blank and whitespace-only words as `invalid`, so that handling is outside what these cases define.
-- Only the exact words above are accepted. There is no fuzzy matching, so short forms like `y` and typos like `truee` are rejected.
-- The `constructor` and `__proto__` cases guard against implementations that look words up in a plain object, where inherited keys could be mistaken for valid entries.
+- `invalid` is a distinct outcome, not `false`. Unrecognised words must not fall back to a default.
+- The `constructor` and `__proto__` cases guard against implementations that look words up in a plain object, where inherited keys would otherwise match.
+- Blank handling is split across layers. This table treats blank as `invalid`, while the layer above treats blank as unset.
+- Only the exact word sets listed above are accepted. Notably `y`/`n`/`t` and `enabled` are rejected.

@@ -1,47 +1,42 @@
 ---
 source: tests/unit/infrastructure/adapters/image.worker.test.ts
-sha256: aabdb86887ee2dacad1e73283dc433eb96beb5e6df23c616733dccd4cfdd2ed0
-generated_at: 2026-11-08T10:07:33.592551+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 40694269f6081168123af48c6a5ff076720a8e8393343b538e01722db338e21d
+context_sha256: 20cb993e81abc53615b965afb44668ac6e5df5bf9699cee6db17299d9f5af7aa
+generated_at: 2026-12-14T08:58:54.796204+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/image.worker.test.ts
 
 ## Purpose
-
-Unit tests for the image digest pipeline in `image.worker.ts`. Verifies the three-outcome queue contract (ack / dead-letter / requeue) plus a fourth case unique to this pipeline: a writeback that matches no document, which must unlink the just-promoted files. The file tests the pipeline's *decisions* (what it calls, in what order, with what arguments) while all I/O-bound collaborators are mocked.
+Unit tests for the image digest pipeline in `image.worker.ts`: `digestQuarantinedImage` (the shared pipeline), `handleImageDigestJob` (the queue consumer) and `enqueueImageDigest`/`enqueueIfImagePending`. It checks the pipeline's decisions: ack, dead-letter, requeue, plus a writeback that matches no document. Sharp, the store and the queue are all mocked, so image encoding and persistence are not under test.
 
 ## Key elements
-
-- **`contentStemOf(owner, digested)`** — Local helper that replicates the SHA-256 stem derivation from `image.worker.ts#contentStem`, so expected filenames track any future hash-algorithm change automatically.
-- **`primeSuccessfulDigest()`** — Wires all mocks into a happy-path PNG digest (identify → digest → thumbnail → promote → putDerivative) so individual tests only override what they're asserting against.
-- **`describe('digestQuarantinedImage')`** — Verifies the pure pipeline: read → identify → digest → thumbnail → promote both, and that quarantine removal is *not* the pipeline's job. Also asserts that unidentifiable bytes are rejected before `digestImage` is reached.
-- **`describe('a body that will not decode')`** — Confirms a `digestImage` rejection surfaces as `UnsupportedImageFormatError` (permanent) and that the job handler dead-letters it while clearing the quarantine file.
-- **`describe('handleImageDigestJob')`** — The bulk of the file. Covers:
-  - Successful writeback → ack, quarantine cleared, cache tag invalidated.
-  - Writeback DB failure → rethrow (transient), quarantine **preserved** for retry.
-  - Writeback returns `false` (no matching doc) → promoted files unlinked, still acks, no cache invalidation.
-  - Malformed/missing job payloads → dead-letter without digesting.
-  - Unregistered collection → dead-letter.
-  - Decode failure → dead-letter + quarantine cleared.
-  - Storage failure (rethrown) → quarantine **not** removed so retry can re-read.
-- **Mock factory blocks** (`jest.mock` for image-store, image, image-signatures, queue, cache) — Each collaborator is fully faked; only `image.worker.ts` runs real code.
-- **Logger spies** — `logger.warn/error/info/debug` are spied (not replaced) to assert that error paths log while keeping the real logger's chaining intact.
+- **`contentStemOf(owner, digested)`**: recomputes the expected file stem as `owner-` plus the first 24 hex chars of the SHA-256 of the digested bytes. It is derived rather than hardcoded, so a change to the hash or its length moves the expectation with it.
+- **Module mocks**: mock `image-store` (`readQuarantined`, `promote`, `putDerivative`, `removeQuarantined`, `remove`), `image` (`digestImage`, `thumbnailImage`), `image-signatures` (`identifyImage`), `queue` (`IMAGE_QUEUE`), `job-dispatch` (`dispatchJob`) and `cache` (`invalidateCacheTagsLogged`).
+- **`mocked*` constants**: typed `jest.Mock` handles on each mocked function.
+- **`primeSuccessfulDigest()`**: sets up a happy path. The image identifies as PNG, digest and thumbnail succeed, and `promote` and `putDerivative` resolve with the image and thumbnail URLs the tests then expect.
+- **`beforeEach` / `afterAll`**: clear mocks, silence the logger methods (`warn`, `error`, `info`, `debug`), default `remove` and cache invalidation to resolved, and restore all mocks at the end.
+- **`describe('digestQuarantinedImage')`**:
+  - The happy path reads, identifies, digests, thumbnails from the digested bytes, then promotes both. It does not remove quarantine.
+  - Bytes that do not identify as an accepted format are rejected before `digestImage` is called.
+- **`describe('a body that will not decode')`**: a `digestImage` failure becomes `UnsupportedImageFormatError`, a permanent failure with nothing promoted. The job handler returns `false` and removes the quarantine file.
+- **`describe('handleImageDigestJob')`**: uses a `writeback` mock registered through `registerImageWritebackResolver`, which resolves only for the `products` collection. Cases covered:
+  - A matching writeback returns `true`, passes the URLs to the writeback and leaves `remove` uncalled.
+  - The quarantine file is cleared after the writeback lands, and kept if the writeback throws.
+  - An ENOENT from `promote` or `putDerivative` still rejects, since it is a storage failure to retry.
+  - A job whose quarantine file is already gone (ENOENT on read) is acked without a writeback.
+  - A matching writeback invalidates the `['products']` cache tag.
+  - A writeback that matches nothing removes the promoted image via `remove`, still acks, and skips cache invalidation.
+  - Malformed jobs (missing `collection`, `documentId` or `key`, an empty job, `null`, `undefined`) are refused without digesting.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/image.worker.ts`** — System under test; imports `digestQuarantinedImage`, `handleImageDigestJob`, `enqueueImageDigest`, `enqueueIfImagePending`, `registerImageWritebackResolver`, `UnsupportedImageFormatError`.
-- **`src/infrastructure/adapters/image-store.ts`** — Mocked; asserts call order and arguments for `readQuarantined`, `promote`, `putDerivative`, `removeQuarantined`, `remove`.
-- **`src/infrastructure/adapters/image.ts`** — Mocked; `digestImage` and `thumbnailImage` are stubbed to isolate pipeline logic from encoding.
-- **`src/infrastructure/adapters/image-signatures.ts`** — Mocked; `identifyImage` return value drives the format-acceptance branch.
-- **`src/infrastructure/adapters/queue.ts`** — Mocked; `publishToQueue` and the `IMAGE_QUEUE` constant are available but the tests focus on the consumer side.
-- **`src/infrastructure/adapters/cache.ts`** — Mocked; `invalidateCacheTagsLogged` is asserted to verify cache-tag clearing on successful writeback.
-- **`src/infrastructure/adapters/logger.ts`** — Spied on (not mocked) to assert that rejection/dead-letter paths emit a `warn` while keeping the real logger chain functional.
+- **`image.worker.ts`**: the module under test. It supplies `digestQuarantinedImage`, `enqueueIfImagePending`, `enqueueImageDigest`, `handleImageDigestJob`, `registerImageWritebackResolver`, `UnsupportedImageFormatError` and the `ImageWriteback` type.
+- **`image-store.ts`, `image.ts`, `image-signatures.ts`, `job-dispatch.ts`, `cache.ts`**: fully replaced by Jest mock stubs. The tests assert how the worker calls them.
+- **`logger.ts`**: the real `logger` is imported and its methods are spied on and silenced.
+- **`@infrastructure/adapters/queue`**: mocked to supply only `IMAGE_QUEUE`.
 
 ## Notes
-
-- The file deliberately mirrors the framing of `email.worker.test.ts` (same ack/dead-letter/requeue triad), per the header comment.
-- `removeQuarantined` and `remove` are distinct: the former clears the *quarantine* staging file; the latter unlinks a *promoted* URL. Tests assert both to pin which path cleans up which artifact.
-- `beforeEach` resets all mocks and re-defaults `mockedRemove` to `true` and `mockedInvalidateCacheTagsLogged` to `undefined`, so a test that forgets to set them will fail loudly rather than silently skip.
-- The `registerImageWritebackResolver` call inside the "body that will not decode" describe block registers a *throwaway* resolver just to satisfy the runtime guard; the `handleImageDigestJob` describe block re-registers a proper per-collection resolver in its own `beforeEach`.
-- The truncated final test (`'rejects and keeps th…'`) indicates additional requeue/transient-storage-failure assertions continue in the file.
+- The header says this file mirrors `email.worker.test.ts`'s three-outcome contract (ack / dead-letter / requeue) and adds a fourth case, a writeback matching no document. That case must clean up promoted files on both the queued and the inline path (see `settleWriteback`).
+- The quarantine file is deleted only after the writeback succeeds, so a transient database failure can be retried.
+- Cache invalidation after the writeback is needed because the enqueuing write already cleared the tag before the digest ran. A response re-warmed in between would otherwise keep the placeholder image for the whole TTL.

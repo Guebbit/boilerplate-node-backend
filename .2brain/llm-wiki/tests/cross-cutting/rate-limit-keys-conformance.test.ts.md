@@ -1,33 +1,33 @@
 ---
 source: tests/cross-cutting/rate-limit-keys-conformance.test.ts
-sha256: add71fa19bc58a5d16770cf06b3a55ebba4de85581cd6b862be8d165bd168a1e
-generated_at: 2026-11-08T09:30:42.447152+00:00
-model: ollama:qwen3.8:27b
+source_sha256: add71fa19bc58a5d16770cf06b3a55ebba4de85581cd6b862be8d165bd168a1e
+context_sha256: ab0f00cc2cce80220ce590f100065dc6df286002dd8c98d16da5592ca42b4616
+generated_at: 2026-12-14T08:31:59.572597+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/rate-limit-keys-conformance.test.ts
 
 ## Purpose
-
-Conformance test that verifies the TypeScript rate-limit key generators (`addressBlockOf`, `identityOf`, and the `express-rate-limit` default `ipKeyGenerator`) produce byte-identical keys to the PHP twin, using a shared YAML case file (`shared/cases/rate-limit-keys.cases.yaml`). It exists to prevent the two implementations from drifting apart.
+A conformance test that runs the shared case file `shared/cases/rate-limit-keys.cases.yaml` against this codebase's rate-limit key functions. The same cases must give identical answers in the PHP twin, so both implementations derive the same rate-limit keys.
 
 ## Key elements
-
-- **`keyCase`** – A Zod discriminated union (on `kind`) defining the three case shapes:
-  - `address`: raw IP string → expected key (tests `ipKeyGenerator`).
-  - `block`: optional IP → expected key (tests `addressBlockOf`).
-  - `identity`: root pseudonym key, IP, optional body → expected key (tests `identityOf`).
-- **`describeCases('rate-limit-keys', keyCase, …)`** – Loads the shared YAML cases and runs the assertion block for each. The inner `switch` dispatches on `one.kind` and asserts the generated key equals the expected `one.key`.
+- `keyCase`: a zod discriminated union on `kind`, built from `caseBase`. It has three variants:
+  - `address`: `ip` and expected `key`.
+  - `block`: optional `ip` and expected `key`.
+  - `identity`: `root`, `ip`, optional `body` (a record) and expected `key`.
+- `describeCases('rate-limit-keys', keyCase, ...)`: registers the cases and runs the callback once per case, switching on `kind`:
+  - `address`: expects `ipKeyGenerator(one.ip)` from `express-rate-limit` to equal `key`. This is the library's default key for "address" budgets, using its IPv6 /56 mask.
+  - `block`: expects `addressBlockOf(...)` on a stub `Request` with `ip` to equal `key`.
+  - `identity`: sets `NODE_PSEUDONYM_KEY` to `root` with `setEnvironment`, then expects `identityOf(...)` on a stub `Request` with `ip` and `body` to equal `key`.
 
 ## Relationships
-
-- **`src/infrastructure/http/middlewares/rate-limit.ts`** – Source of the functions under test: `addressBlockOf` and `identityOf`.
-- **`tests/support/cases.ts`** – Provides `caseBase` (the shared Zod base schema) and `describeCases` (the YAML-driven test runner).
-- **`tests/support/environment.ts`** – `setEnvironment` is called to inject `NODE_PSEUDONYM_KEY` before each `identity` assertion.
-- **`tests/support/stub.ts`** – `asStub<Request>` builds a minimal Express `Request` object so the key functions can be called without a live server.
+- `src/infrastructure/http/middlewares/rate-limit.ts`: provides `addressBlockOf` and `identityOf`, the functions under test.
+- `tests/support/cases.ts`: provides `caseBase` and `describeCases`, which load the YAML cases and generate the tests.
+- `tests/support/environment.ts`: provides `setEnvironment`, used to set the pseudonym key for identity cases.
+- `tests/support/stub.ts`: provides `asStub`, used to build partial `Request` objects.
 
 ## Notes
-
-- The `address` case does **not** test a function from `rate-limit.ts`; it pins the well-known IPv6 /56 behavior of `ipKeyGenerator` from `express-rate-limit`, acting as a baseline the PHP twin must also match.
-- The `identity` case mutates the environment (`setEnvironment`) inside the assertion loop. Cases are assumed to be independent; if a future case relies on a previously set `NODE_PSEUDONYM_KEY` it will silently pass/fail incorrectly.
-- The `block` case allows `ip` to be `undefined`, exercising the fallback path in `addressBlockOf`.
+- The `address` kind does not test project code. It pins the `express-rate-limit` library's default key behavior so that it matches the PHP twin.
+- Requests are partial stubs that carry only `ip` (and `body` for identity cases), so the key functions are expected to read only those fields.
+- Imports use the aliases `@infrastructure/...` and `@tests/...`.

@@ -1,49 +1,36 @@
 ---
 source: tests/support/cases.ts
-sha256: e42b4ba2b64a0cc6d8179c7714cca0f5aea9bacf449d3255a611465fae5ead1f
-generated_at: 2026-11-08T09:52:05.853108+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 09829bf1cac67de398040bd8ecc0b58d7c50d03bf6b248613eae2528b6169790
+context_sha256: a9573eb9bf73d485ae60524dc08d747660b5a8634adfe0c016332c838959c8ef
+generated_at: 2026-12-14T08:45:45.810227+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/cases.ts
 
 ## Purpose
 
-Test harness for the "shared cases" contract: it reads a YAML file from `shared/cases/<name>.cases.yaml`, validates each entry with a caller-supplied Zod schema, and registers one `it` per case. The same YAML is executed by the PHP backend's twin harness, ensuring both backends agree on pure-logic behavior defined in `docs/theory/shared-rules.md`.
+The "cases harness" for tests. It loads a YAML file of input → expected-output cases and registers one Jest/Vitest-style `it` per case. The cases files hold logic that must give the same answer in this backend and in its PHP twin. Both backends run the same file against their own implementation.
 
 ## Key elements
 
-- **`CASES_DIRECTORY`** (module-private) — Resolves to `<repo-root>/shared/cases` via `path.join(__dirname, '..', '..', 'shared', 'cases')`.
-- **`caseBase`** (exported) — Minimal Zod schema (`{ name: z.string().min(1) }`) that every concrete case schema must extend. Guarantees each case carries a human-readable label.
-- **`describeCases<T>`** (exported) — The single public API. Accepts:
-  - `file`: basename under `shared/cases/` (without `.cases.yaml`)
-  - `caseSchema`: a Zod type for one case row
-  - `run`: sync or async callback that asserts one case
-  
-  Reads + parses the YAML, validates the whole document as `{ cases: T[] }`, then calls `describe` → `it.each(cases)` → `run(one)` for every entry.
+- `caseBase` – strict Zod object `{ name: string (min 1) }`. Every case schema should build on it. Being strict, a typo'd or unknown key in a cases file is rejected instead of silently dropped.
+- `describeCases(file, caseSchema, run)` – the only entry point.
+  - `file` is `<topic>` for `shared/cases/<topic>.cases.yaml`, or `<module>/<topic>` for `src/modules/<module>/cases/<topic>.cases.yaml`.
+  - `caseSchema` is the Zod schema for one case.
+  - `run(one)` asserts one case. It may be async and should throw (or fail an `expect`) when this backend disagrees.
+  - It reads and parses the YAML, validates the top level as strict `{ cases: [...] }`, then registers `describe('shared cases: <file>')` with `it.each` over the cases, titled by `name`.
+- `CASES_DIRECTORY` and `MODULES_DIRECTORY` (module-private) – repo-root `shared/cases/` and `src/modules/`, resolved relative to `__dirname`.
 
 ## Relationships
 
-Every graph neighbor is a **consumer**: each test file imports `describeCases` (and often `caseBase`) to wire a specific shared-cases YAML into its suite.
-
-- `tests/contract/ownership-shop.contract.test.ts` — ownership/shop contract cases
-- `tests/cross-cutting/crypto-conformance.test.ts` — crypto helpers
-- `tests/cross-cutting/env-booleans-conformance.test.ts` — env boolean parsing
-- `tests/cross-cutting/log-redaction-conformance.test.ts` — log redaction rules
-- `tests/cross-cutting/money-conformance.test.ts` — monetary arithmetic
-- `tests/cross-cutting/normalize-email-conformance.test.ts` — email normalization
-- `tests/cross-cutting/outbox-backoff-conformance.test.ts` — outbox retry/backoff logic
-- `tests/cross-cutting/permission-model-version-conformance.test.ts` — permission-model versioning
-- `tests/cross-cutting/rate-limit-keys-conformance.test.ts` — rate-limit key derivation
-- `tests/cross-cutting/request-headers-conformance.test.ts` — request header normalization
-- `tests/cross-cutting/security-headers-conformance.test.ts` — security header assembly
-- `tests/cross-cutting/ssrf-conformance.test.ts` — SSRF guard logic
-
-No other production code imports this module; it is test-support only.
+- The cross-cutting conformance tests call `describeCases` with their own case schemas and `run` callbacks. These are `tests/cross-cutting/` tests for crypto, env-booleans, log-redaction, money, normalize-email, outbox-backoff, permission-model-version, rate-limit-keys, request-headers, security-headers and ssrf.
+- `tests/unit/support/cases.test.ts` tests the harness itself.
 
 ## Notes
 
-- **Empty or missing file fails fast.** A zero-case array trips `z.array(caseSchema)` (Zod rejects empty by default in this context) *and* `it.each` throws on an empty table, so a forgotten or stripped YAML file is never a silent pass.
-- **`__dirname`-relative path.** The harness assumes it lives at `tests/support/`, so the two `..` segments in `CASES_DIRECTORY` are load-bearing; moving the file without updating the path breaks every shared-cases test.
-- **Strict per-case validation.** Each row is checked against the caller's `caseSchema` at load time, not at assertion time — a typo in a YAML field surfaces as a parse error before any test runs.
-- **`run` may be async.** The `it.each` callback is `async` and awaits `run`, so cases can perform I/O (e.g., calling an HTTP client) without extra wrapping.
+- The file reads synchronously (`readFileSync`) when `describeCases` is called, at test-collection time. A missing or malformed file, or a case that fails the schema, therefore throws during collection.
+- A cases file with no cases fails loudly. Each case is parsed strictly, and `it.each` throws on an empty table.
+- `file` is split at the first `/` only. The part before it is the module name, and the rest is the topic.
+- `describe`, `it` and `expect` are used as globals and are not imported.
+- Background is in `docs/understand/shared-rules.md#_6-·-adding-a-case`.

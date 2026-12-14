@@ -1,35 +1,33 @@
 ---
 source: tests/unit/scenarios/demo-clock.test.ts
-sha256: abe69df2b0dd913541b5bc06852ccae797fd25b9d705f779f780b142ad855ac2
-generated_at: 2026-11-08T10:29:22.481214+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 33c44d6179d3c3524ce4a72c388d719d61abd61ebc9aef2211088623cef5b272
+context_sha256: 5f214228ece847ef3c905ce831339dd806f335c0bab94d1c9104452305c44696
+generated_at: 2026-12-14T09:17:36.116629+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scenarios/demo-clock.test.ts
 
 ## Purpose
-
-Unit tests for the demo clock (`installDemoClock`), verifying that it advances `Date` forward on demand, rejects backward or non-finite jumps, restores real time on reset, and does not interfere with real wall-clock timers.
+Unit tests for the demo profile's clock, as installed by `installDemoClock()`. They check that `Date` can be moved forward on request, that backward or invalid jumps are rejected, that reset restores real time, and that real timers are unaffected.
 
 ## Key elements
-
-- **`HOUR_MS` (3 600 000)** — the advance increment used throughout; large enough to distinguish from real-time drift.
-- **`DRIFT_MS` (2 000)** — tolerance window added to every time-delta assertion to absorb the real milliseconds that elapse between reads within a test.
-- **`describe('the demo clock')`** — installs a fresh clock in `beforeEach`, uninstalls in `afterEach`. Individual `it` blocks cover:
-  - starting on real time (`offsetMs()` < DRIFT_MS)
-  - advancing `Date.now()` by the requested amount
-  - advancing `new Date()` as well (redundant check)
-  - accumulation of successive advances
-  - rejection of invalid arguments (`-1`, `NaN`, `Infinity`) via `it.each`, asserting a `RangeError`
-  - reset returning to real time
-  - real `setTimeout` timers still firing on wall time (uses `performance.now()` for the measurement)
+- `HOUR_MS` (3,600,000): the jump size used in tests. It is large enough to tell apart from real-time drift.
+- `DRIFT_MS` (2000): tolerance for real time elapsing between two reads.
+- `beforeEach` / `afterEach`: install a fresh clock and call `clock.uninstall()` after each test.
+- Test cases:
+  - **Starts on real time:** `offsetMs()` is under `DRIFT_MS`.
+  - **`advance` moves `Date.now()`:** the shift is at least `HOUR_MS` and under `HOUR_MS + DRIFT_MS`, and `offsetMs()` reflects it.
+  - **`advance` moves `new Date()`:** the `Date` constructor shifts too, not only `Date.now()`.
+  - **Accumulation:** two `advance(HOUR_MS)` calls add up to about 2 hours of offset.
+  - **Invalid input:** `advance` with `-1`, `NaN` or `Infinity` throws `RangeError` (via `it.each`) and leaves the offset near zero.
+  - **`reset()`:** returns the offset to near zero.
+  - **Real timers:** after an advance, a 30 ms `setTimeout` still takes at least 20 ms of `performance.now()` time.
 
 ## Relationships
-
-- **`scenarios/support/demo-clock.ts`** — the sole import. This test file exercises the public API of `installDemoClock()`: `advance(ms)`, `reset()`, `offsetMs()`, and `uninstall()`. No other module is touched.
+- Imports `installDemoClock` from `@scenarios/support/demo-clock` (`scenarios/support/demo-clock.ts`), the only module under test. The tests rely on the returned handle exposing `advance(ms)`, `offsetMs()`, `reset()` and `uninstall()`.
 
 ## Notes
-
-- Every assertion that compares a computed delta against an expected value is bounded by `DRIFT_MS` on the upper side (or lower side for accumulation). If you tighten timing logic, update both sides of the inequality.
-- The "leaves real timers alone" test is the only `async` case; it relies on a 30 ms `setTimeout` and a 20 ms lower bound on `performance.now()` to prove the clock did not stub `setTimeout`.
-- `it.each` over `[-1, NaN, Infinity]` is the single place invalid-input behavior is pinned; adding a new invalid case there is the expected extension point.
+- Assertions use `DRIFT_MS` slack because real time keeps passing between reads.
+- The `new Date().getTime()` lines carry `eslint-disable unicorn/prefer-date-now` on purpose. The test targets the `Date` constructor, which `Date.now()` would not exercise.
+- The clock must be uninstalled after every test, or the patched `Date` would leak into other tests.

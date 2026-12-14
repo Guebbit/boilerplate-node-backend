@@ -1,42 +1,30 @@
 ---
 source: tests/contract/config.contract.test.ts
-sha256: 7f35785eda197cfd2c2eadcb182f4d2d93a881d8f02ebf1903ba87a1380aae03
-generated_at: 2026-11-08T09:18:59.320506+00:00
-model: ollama:qwen3.8:27b
+source_sha256: cf82f2f7862c992f8c98fecb98f4ce711b5890975abb9fdf6fcfd280e46ed955
+context_sha256: e8a5927b554017039a0c9543309899c551e3b857c7a71268f7b189be35ca6911
+generated_at: 2026-12-14T08:23:57.680258+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/contract/config.contract.test.ts
 
 ## Purpose
-
-Contract tests for the `GET /config` endpoint. Pins the public response shape (session config, OAuth providers, antibot/human-challenge settings, operator identity, and Terms version) to guarantee all pieces arrive together, require no credential, and carry a short public cache header. Exists to catch regressions where a field silently disappears, changes type, or gains an unintended dependency on request-specific state.
+Contract tests for the public `GET /config` endpoint, the response a client boots from. Per the header comment, it carries the kernel's part (the support address) plus each module's member. `site`'s `operator` appears only once set, and that case is covered in `src/modules/site/tests/contract/operator.contract.test.ts`.
 
 ## Key elements
-
-- **`describe('GET /config')`** — the sole test suite; every case calls `api().get('/config')` and asserts on `response.body`, `response.status`, or `response.headers`.
-- **Default-shape test** — asserts `antibot` (`provider: 'none'`, `rungs`), `session.mode` + `session.lifetimeSeconds` (three numeric tiers), and `oauthProviders` is an array.
-- **Support email / operator / Terms tests** — verify `supportEmail`, `operator` (legal name, address, phone), and `termsVersion` surface from env vars.
-- **Optional operator fields test** — confirms `phone` and `vatNumber` are absent (not null) when their env vars are unset.
-- **OAuth provider listing test** — registers `fakeOAuthProvider` via `registerOAuthProvider('fake', …)` and asserts it appears in `oauthProviders`.
-- **Antibot provider & parameters test** — sets `NODE_ANTIBOT_PROVIDER` / `NODE_ANTIBOT_TURNSTILE_SITE_KEY` and checks `antibot.provider` + `antibot.parameters.siteKey`.
-- **Email-policy rung test** — sets `NODE_ANTIBOT_EMAIL_POLICY: 'mx'` and checks `antibot.rungs.emailPolicy`.
-- **Cache-header test** — asserts `cache-control: public, max-age=60`.
-- **Error-path tests** — unknown `NODE_ANTIBOT_PROVIDER` or `NODE_ANTIBOT_EMAIL_POLICY` yield **500** with `cache-control: no-store` (no silent fallback).
+- `withoutEnvironmentInThisFile([...])`: removes the `NODE_LEGAL_NAME`, `NODE_LEGAL_STREET`, `NODE_LEGAL_CITY`, `NODE_LEGAL_ZIP` and `NODE_LEGAL_COUNTRY` env vars for this file, so no operator is configured.
+- `setupTestDb()`: sets up the test database for the suite.
+- `describe('GET /config')` with three cases:
+  - Responds 200 without a credential, and the body's only key is `supportEmail`.
+  - After `setEnvironment({ NODE_SUPPORT_EMAIL: 'help@app.example' })`, `supportEmail` equals that value.
+  - The `cache-control` header is exactly `public, max-age=60`. The test title gives the reason: nothing in the response is live per request.
 
 ## Relationships
-
-| Neighbor | Interaction |
-|---|---|
-| `tests/support/contract.ts` | Imported as a side-effect (`@tests/contract`) to install contract-test globals/conventions before the suite runs. |
-| `tests/support/setup-test-db.ts` | `setupTestDb()` initialises the database fixture once at module scope. |
-| `tests/support/http.ts` | `api()` builds the HTTP client used in every request. |
-| `tests/support/environment.ts` | `setEnvironment()` swaps env vars per test (e.g. `NODE_ANTIBOT_PROVIDER`, `NODE_SUPPORT_EMAIL`) so each case controls its own config. |
-| `src/modules/account/oauth/providers/index.ts` | `registerOAuthProvider()` is called to inject a test provider so the listing assertion can verify it. |
-| `scenarios/support/doubles/oauth-fake.ts` | `fakeOAuthProvider` is the concrete double passed to `registerOAuthProvider`. |
+- `@tests/contract` (`tests/support/contract.ts`): imported for its side effects only, as the shared contract-test setup.
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`): provides `setupTestDb`.
+- `@tests/http` (`tests/support/http.ts`): provides `api()`, used to issue `GET /config` requests.
+- `@tests/environment` (`tests/support/environment.ts`): provides `setEnvironment` and `withoutEnvironmentInThisFile`, used to control env vars.
 
 ## Notes
-
-- The operator default values (legal name, address, phone) are seeded by a separate `tests/support/setup-environment.ts` file, not by this test file itself — the test only asserts what it expects to be present.
-- Error cases are intentionally **500 + `no-store`**: the endpoint must not silently degrade to a default antibot config when an operator has configured a provider name that is not registered.
-- `setEnvironment` is called with `undefined` (not deleted) to simulate "unset" for `NODE_ANTIBOT_PROVIDER` / `NODE_ANTIBOT_EMAIL_POLICY` in the default-shape test; this is the convention for clearing env in this test suite.
-- The file uses `expect.any(Number)` and `expect.any(String)` for fields whose exact value is implementation-defined (session lifetimes, operator email) — only the *type and presence* are pinned.
+- The "only `supportEmail`" assertion depends on the legal-name env vars being removed. Those vars drive the `operator` member, which is why they are cleared at the top of the file.
+- Tests are checked at the HTTP level through `api()`, not by calling internals.

@@ -1,34 +1,35 @@
 ---
 source: tests/unit/scripts/audit/check-clean.test.ts
-sha256: aa92c3d98a4da0748b38103482e99ffbe28b27e41a61693e38ec613db8d6597b
-generated_at: 2026-11-15T00:25:15.283392+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 71dd9076060cd93d380ea87b593402c03a0eacbb9016d300ccad89f1998970db
+context_sha256: dd4508e844a4e74d2de19c944ddff21cb1812e19841b8f9581b406631ddef171
+generated_at: 2026-12-14T09:19:27.575399+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/check-clean.test.ts
 
 ## Purpose
-
-Unit tests for the `check-clean` tripwire: verifies that the audit runner can detect when a run writes files, creates branches/commits/stashes, or otherwise mutates the repo outside its designated report folder. Each test builds a real temporary git repository so that `snapshotRepo` / `diffSnapshots` operate on genuine git state rather than mocks.
+Unit tests for `scripts/audit/check-clean.ts`, the tripwire that detects whether an audit run wrote anywhere outside its own report folder. Each case builds a real temporary git repo, so the git-derived views (status, refs, HEAD, stash, ignored files) are genuine rather than mocked.
 
 ## Key elements
-
-- **`RUN`** – constant string (`tmp/reports/audit-2026-01-01-0000/spec-drift`) representing the run folder that writes inside it should *not* be flagged.
-- **`repo`** – module-level mutable holding the current temp-repo path; reset in every `beforeEach`.
-- **`git(...args)`** – helper that runs `git` via `execFileSync` in the temp repo with `-c user.name` / `-c user.email` overrides and `gitEnvironment()`.
-- **`write(file, text)`** – helper that creates directories and writes a file relative to the temp repo.
-- **`reportAfter(change)`** – core test pattern: calls `snapshotRepo`, applies `change`, calls `snapshotRepo` again, returns `diffSnapshots(before, after, RUN)`.
-- **`beforeEach` / `afterEach`** – create a fresh temp git repo (one commit, `tmp/` in `.gitignore`) and remove it after each test.
-- **`describe('check-clean')`** – seven cases covering: no-change (empty report), write inside run folder (no flag), write outside run folder, new untracked file, new branch, new commit, and new stash.
+- `RUN`: the run folder (`tmp/reports/audit-2026-01-01-0000/spec-drift`) that writes are allowed to land in.
+- `git(...args)`: runs git in the temp repo with a fixed identity and `gitEnvironment()`, output silenced.
+- `write(file, text)`: writes a repo-relative file, creating parent dirs.
+- `reportAfter(change)`: takes `snapshotRepo`, runs `change`, takes a second snapshot, and returns `diffSnapshots(before, after, RUN)` rows.
+- `beforeEach`/`afterEach`: create a temp repo with one commit (`a.txt`) and a `.gitignore` covering `tmp/`, `openapi.yaml`, `*.generated.ts`, `node_modules/`; remove it afterward.
+- Test cases cover:
+  - Not flagged: no change; writes inside the run folder; edits inside ignored `node_modules/`.
+  - Flagged: modified tracked file; new untracked file; new branch (`refs/heads/sneaky`); new commit (row starts `+ head:`); stash (row starts `+ stash:`).
+  - Flagged, gitignored generated outputs: rewritten `openapi.yaml` and a rewritten `*.generated.ts` file under `src/app/` in the temp repo.
+  - Flagged, repeat edits: a second edit to an already-dirty tracked file or to an untracked file.
+  - Flagged, other run folders: a change under another run folder in `tmp/reports`.
+  - `snapshotFile('run', '/be/slot-4')` differs from `snapshotFile('run', '/fe/slot-4')`.
 
 ## Relationships
-
-- **`scripts/audit/check-clean.ts`** – the module under test; provides `snapshotRepo` (captures git state) and `diffSnapshots` (compares two snapshots and returns human-readable rows of unexpected changes).
-- **`scripts/git-base.ts`** – provides `gitEnvironment()`, a sanitized env object passed to every `execFileSync` git call to keep tests independent of the developer's global git configuration.
+- `scripts/audit/check-clean.ts`: the unit under test; the tests use `snapshotRepo`, `diffSnapshots`, and `snapshotFile`.
+- `scripts/git-base.ts`: provides `gitEnvironment()`, used as the env for every git call in the temp repo.
 
 ## Notes
-
-- Tests use **real** `mkdtempSync` temp directories and real `git` binaries, not in-memory fakes. This means they are integration-flavored unit tests and will be slower than pure-logic tests.
-- `.gitignore` is seeded with `tmp/` to mirror the production repo, ensuring the "inside the run folder" case exercises the actual ignore-path logic in `diffSnapshots`.
-- The `git` helper sets identity flags inline (`-c user.name=t …`) so commits work without a global `[user]` section.
-- `afterEach` uses `rmSync(…, { recursive: true, force: true })`; if a test leaves the repo in a locked state (e.g., an open git lock file), the cleanup may silently no-op on some platforms.
+- Detection of second edits and of ignored generated files (rather than only first-time changes) is asserted, so the snapshots must capture content, not just file presence or status.
+- `tmp/` is gitignored, yet other run folders under `tmp/reports` are still expected to be flagged. In contrast, other ignored folders such as `node_modules/` are not inspected.
+- Assertions mostly check that row text contains the path or a prefix like `+ head:` / `+ stash:`, not the full row format.

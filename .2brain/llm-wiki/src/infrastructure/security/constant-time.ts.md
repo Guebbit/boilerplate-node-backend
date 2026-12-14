@@ -1,31 +1,25 @@
 ---
 source: src/infrastructure/security/constant-time.ts
 source_sha256: 1db0330b659d2eec9ab8466b826430ddf266f140ca58b341c573c537dd8ec28d
-context_sha256: df18d915c3d9584b3d4c71887578dd3be201eb90c6f956ce4ff7b082aa7c684d
-generated_at: 2026-11-22T03:08:30.986286+00:00
+context_sha256: ea87f2be9911cb8e326a12d74c56b15d2bce165fb8bee3a6844d73f123eab741
+generated_at: 2026-12-14T08:04:50.640700+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/security/constant-time.ts
 
 ## Purpose
-Provides a single constant-time string comparison primitive for checking static credentials (metrics scraper token, api-key hash, webhook signature, 2FA code). The module doc states these checks must not use `===`, which leaks how many leading bytes matched through response timing.
+Provides the repo's single primitive for comparing secrets in constant time. Static-credential checks (metrics scraper token, api-key hash, webhook signature, 2FA code) are meant to use it instead of `===`, which leaks how many leading bytes matched through response timing.
 
 ## Key elements
-- `constantTimeEqual(a, b): boolean` — the only export. Returns whether two strings are equal by running `timingSafeEqual` on the SHA-256 digests of both inputs.
-- `digestOf(value)` — private helper. Returns the 32-byte SHA-256 digest (`Buffer`) of a string using `node:crypto`.
+- `constantTimeEqual(a: string, b: string): boolean` — the only export. Returns whether the two strings are equal, using `timingSafeEqual` on their digests.
+- `digestOf` (module-private) — SHA-256 of a string, returned as a 32-byte `Buffer`.
 
 ## Relationships
-- Consumed by (per the dependency graph):
-  - `src/modules/account/services/two-factor-lockout.ts`
-  - `src/modules/account/session/device-cookie.ts`
-  - `src/modules/account/two-factor/delivered-codes.ts`
-  - `src/modules/api-keys/credentials.ts`
-  - `src/modules/observability/metrics-scraper.ts`
-  - `src/modules/payments/providers/webhook-signature.ts`
-- Tested by `tests/unit/infrastructure/security/constant-time.test.ts`.
+- `src/modules/admin-key/resolver.ts` — a neighbor in the dependency graph, so it presumably consumes this helper for admin-key checks. The file content here does not show the call.
+- `tests/unit/infrastructure/security/constant-time.test.ts` — unit tests for this module.
 
 ## Notes
-- Both inputs are hashed first, so the comparison always runs on two 32-byte buffers. This removes the length oracle: a `length === length && timingSafeEqual(...)` check would leak length equality through the `&&` short-circuit, and `timingSafeEqual` would throw on mismatched lengths.
-- Only `string` inputs are accepted; there is no `Buffer` overload.
-- The file's comment links to Paragon Initiative's double-HMAC article for the technique. The code uses a plain SHA-256 hash, not an HMAC.
+- Both inputs are hashed with SHA-256 before comparison. The digests are always 32 bytes, so `timingSafeEqual` never throws on a length mismatch. A naive `a.length === b.length && timingSafeEqual(...)` would leak length through the `&&` short-circuit.
+- The only dependencies are `createHash` and `timingSafeEqual` from `node:crypto`.
+- Do not replace this with a length check plus a direct buffer comparison. That reintroduces the length oracle the double-hash design removes.

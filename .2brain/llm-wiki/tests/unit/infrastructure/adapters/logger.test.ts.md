@@ -1,35 +1,33 @@
 ---
 source: tests/unit/infrastructure/adapters/logger.test.ts
-sha256: 1336fc359066a3709686de85644cccab9bd011633100e3fe3b0122e911681e4c
-generated_at: 2026-11-08T10:07:57.283624+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e1e2c448e579aa4bcca2405faf8f6bc95108c548f22d496811c6a4b4c504f623
+context_sha256: 213322d8bf4d109531da472129fa10bb5134e591f70c43b03d962f8262456cc0
+generated_at: 2026-12-14T08:59:27.524250+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/adapters/logger.test.ts
 
 ## Purpose
-
-Unit and property-based tests for the logger adapter's redaction and error-serialization logic. The file exists to guarantee that credentials never reach a log aggregator, that error objects are serialised safely, and that two docblock-invariant claims (no input mutation, identity-preserving format) are actually enforced by the test suite rather than asserted only in prose.
+Unit tests for `src/infrastructure/adapters/logger.ts`, the shared logging boilerplate whose job is to keep credentials and personal data out of the log aggregator. The header notes the file was extended after a mutation-testing run (25.74% score, 73 survivors) to cover the production stack-trace guard, the winston format that wires in redaction, and two invariants: redaction never mutates its input, and the format returns the same object identity winston handed it.
 
 ## Key elements
-
-- **`describe('redactSensitiveFields', …)`** — verifies redaction of sensitive keys (password, token, authorization, cookie), case-insensitivity, nested objects, arrays, circular references (`[Circular]` marker), shared (non-circular) objects, nested `Error` instances, and API-specific field spellings (`passwordConfirm`, `newSecret`, `antibot-challenge-token`).
-- **`describe('serializeError', …)`** — checks extraction of `name`/`message`, preservation of `cause`, wrapping of non-`Error` values under `raw`, and custom error class names.
-- **`describe('serializeError — the production stack guard', …)`** — uses `setEnvironment` to pin `NODE_ENV` and asserts that `stack` is present only in `development`/`test`, omitted in `production`, `staging`, `undefined`, and `''`.
-- **`describe('redactSensitiveFields — invariants', …)`** — property-based tests (via `fast-check`, fixed seed `20_260_809`, 200 runs) covering: no mutation of input, idempotency, absence of sensitive *values* at arbitrary nesting depth, array type/length preservation, and "never throws for any input."
-- **`stringValuesOf`** — local helper that recursively collects all string *values* (ignoring keys) for use in the "no sensitive value leaks" property.
-- **`metadata()`** — `fast-check` arbitrary generating dictionaries with a mix of sensitive and random keys.
-- **`RUN`** — shared property-test config (`seed`, `numRuns`, `endOnFailure`).
+- **`redactSensitiveFields` suite**: checks that primitives pass through unchanged. It also checks that sensitive keys become `[REDACTED]` regardless of case, nesting, or spelling (camelCase, kebab-case, e.g. `refreshToken`, `x-api-key`, `passwordConfirm`, `antibot-challenge-token`). Cycles are marked `[Circular]`, while shared (non-circular) references are preserved. Errors nested anywhere are serialised rather than logged as `{}`, and arrays are walked.
+- **`serializeError` suite**: covers name/message extraction, custom error names, preserving `cause`, and wrapping non-Error values as `{ raw }`.
+- **"what a message may quote" suite**: uses a Mongo duplicate-key error and a nodemailer refused-recipient error. Database errors keep name, code and stack but drop `message`. SMTP errors drop `response` and keep the codes. Addresses in other error messages are replaced by `correlationDigest(email)`, left plain when `NODE_LOG_PERSONAL_FIELDS=plain`, or replaced with `[REDACTED]` when it is `redact`.
+- **Production stack guard suite**: the stack is omitted in production and for `undefined`, `''` and `'staging'`. Only `development` and `test` keep it. Name and message are still reported in production.
+- **`errorAt(...frames)` helper**: builds an Error with a fixed stack so tests don't depend on where the error was created.
+- **`serializeError, where it was thrown` suite**: starts at the end of the visible content, building paths from `process.cwd()`.
+- **Imports under test**: `redactCredentials`, `redactFormat`, `semanticNamesFormat`, `traceContextFormat`, `resolveLogLevel`, `resolveConsoleFormat`, `resolvePersonalFieldMode`, `PERSONAL_FIELDS`. The test also imports `fast-check`, `winston`, `Writable`, `cookieData`, and OpenTelemetry's `trace`, `Span` and `SpanContext`.
 
 ## Relationships
-
-- **`src/infrastructure/adapters/logger.ts`** — the module under test. All functions (`redactSensitiveFields`, `serializeError`, `redactFormat`, `resolveLogLevel`, `resolveConsoleFormat`, `resolvePersonalFieldMode`), constants (`SENSITIVE_FIELDS`, `SENSITIVE_KEY_FRAGMENTS`, `PERSONAL_FIELDS`), and types are imported from here.
-- **`tests/support/environment.ts`** — provides `setEnvironment`, used to temporarily override `process.env.NODE_ENV` so the production-stack-guard tests can assert both the "stack included" and "stack omitted" branches deterministically.
+- **`src/infrastructure/adapters/logger.ts`**: the module under test, supplying all the redaction, serialisation, format and resolver exports above.
+- **`src/infrastructure/adapters/log-scrub.ts`**: supplies `SENSITIVE_FIELDS` and `SENSITIVE_KEY_FRAGMENTS`.
+- **`src/infrastructure/security/pseudonymise.ts`**: `correlationDigest` computes the expected masked form of an email in error messages.
+- **`tests/support/environment.ts`**: `setEnvironment` sets `NODE_ENV` and `NODE_LOG_PERSONAL_FIELDS` per test.
+- **`tests/support/stub.ts`**: provides `asStub`.
 
 ## Notes
-
-- The file header documents a mutation-testing result (25.74 %, 73 survivors) and identifies the three clusters those survivors occupied; the invariant and stack-guard tests were added specifically to kill them.
-- The "no sensitive value" property asserts over `stringValuesOf` output rather than `JSON.stringify` of the whole object. A naive `JSON.stringify` check fails when a generated *key* (e.g. `"password"`) contains the secret as a substring.
-- `cookieData` is imported from `@infrastructure/http/cookies.generated`; its usage is in the truncated portion of the file.
-- Property tests use a **fixed seed** for reproducibility across CI runs; changing the seed will change generated counterexamples.
-- The circular-reference test (`input.self = input`) and the shared-object test (`{ a: shared, b: shared }`) are intentionally distinct: the former must emit `[Circular]`, the latter must preserve both references without recursion.
+- Many behaviours depend on environment variables, so tests call `setEnvironment` before each assertion instead of relying on global state.
+- Email is a PERSONAL field that gets hashed, not a SENSITIVE field that gets `[REDACTED]`. Nested-redaction tests use `username` so they exercise only `SENSITIVE_FIELDS`.
+- Tests assert on contract names the API actually sends, since an exact-match list would miss them unless it carried them.

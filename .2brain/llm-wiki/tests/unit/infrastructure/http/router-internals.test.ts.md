@@ -1,32 +1,29 @@
 ---
 source: tests/unit/infrastructure/http/router-internals.test.ts
-sha256: e17c7b2de78ea0d27463e78178b5a517fe087165282bae1b830b8e709b971fd8
-generated_at: 2026-11-08T10:18:23.661548+00:00
-model: ollama:qwen3.8:27b
+source_sha256: af0fb281542bd259b18005cd53f7494f59e00f432b880db61c7fc453216263be
+context_sha256: 159984057f9844fca37dbd6aaf7afaabc64d951a6c022b5635045f60decf94c8
+generated_at: 2026-12-14T09:08:35.481029+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/router-internals.test.ts
 
 ## Purpose
-
-A canary test that locks in the shape of three undocumented Express internals — `Router.stack`, `layer.route.methods`, and `route.stack[].handle` — on which `tests/support/routes.ts` depends. If an Express upgrade reshapes any of those, this file fails with a single, clearly-labelled assertion instead of causing all twelve `routes.test.ts` suites to collapse with an opaque `undefined` error.
+Pins the undocumented Express internals that `tests/support/routes.ts` depends on (`Router.stack`, `layer.route.methods`, `route.stack[].handle`). These are not part of Express's public API, so this test fails loudly in one place if an Express upgrade changes their shape. Otherwise the failure would surface as many unrelated `routes.test.ts` suites erroring with `cannot read properties of undefined (reading 'methods')`. A failure here means the test helper needs updating, not that the application is broken.
 
 ## Key elements
-
-- **`RouteLayer` / `UseLayer` interfaces** — structural types that document the expected shape of entries in `Router.stack`. `RouteLayer` has a `route` object (`path`, `methods` map, `stack[].handle`); `UseLayer` has no `route` and carries a top-level `handle`.
-- **`describe('Router.stack shape')`** — builds a minimal probe `Router` with one `.use()` middleware and one `.get()` route, then asserts three things:
-  1. `stack` is a 2-element array.
-  2. The route layer exposes `route.methods.get === true` and a callable `route.stack[0].handle`.
-  3. The use layer has `route === undefined`, keeping the two layer types distinguishable.
-- **`asStub` (from `@tests/stub`)** — used twice to silence TypeScript and read the non-public `stack` property off the router.
+- `RouteLayer` (interface): the slice of a route layer the tests read. It has a `route` with `path`, `methods` and `stack[].handle`.
+- `UseLayer` (interface): the slice of a middleware layer the tests read. It has no `route`, an optional `name`, and a `handle`.
+- `describe('Router.stack shape')`: builds a probe `Router()` with one `use` middleware and one `GET /:id` route (handler `isAuth`). It reads the router's `stack` and destructures it into `[useLayer, routeLayer]`.
+- Test cases:
+  - The router keeps a `stack` array with exactly 2 layers.
+  - The route layer has a `route` with a `methods` object where `methods.get === true`, and `route.stack[0].handle` is a function.
+  - The `use` layer has `route === undefined`, so middleware layers can be told apart from route layers.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** — supplies `asStub`, the cast helper that lets this test read `Router.stack` without a type assertion. This is the sole import dependency.
-- (Referenced in the header comment, not a dependency edge): `tests/support/routes.ts` is the consumer whose helper this test protects; `routes.test.ts` is the suite that would otherwise fail opaquely.
+- Imports `asStub` from `tests/support/stub.ts` (via the `@tests/stub` alias). It casts the router and its private `stack` to the local layer types without TypeScript complaining.
 
 ## Notes
-
-- A red result here is a **build-helper** problem, not an application bug. The fix is to update `tests/support/routes.ts` to match the new Express internal shape.
-- The Express team has already moved the router into a separate `router` package once, so this surface is a realistic breakage risk on any major/minor bump.
-- The probe uses a *named* function expression (`function isAuth`) for the route handler so that `route.stack[0].handle` is guaranteed to be a function with a name, rather than an anonymous arrow.
+- The test relies on layer order: the `use` layer is index 0 and the route layer is index 1, matching registration order.
+- The header comment says Express has already once split its router into a separate `router` package, as an example of this surface moving.
+- The helper this test guards, `tests/support/routes.ts`, is only named in comments, not imported.

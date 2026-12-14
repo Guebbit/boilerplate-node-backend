@@ -1,36 +1,29 @@
 ---
 source: tests/unit/app/security-txt.test.ts
-sha256: 9e54d2abcff6762a6d5b7c47a20eda786dafaec887a5819087c17714ef129ade
-generated_at: 2026-11-08T10:03:00.524653+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1450a894db29eca81fc86dafd90ae0e4dedf99bd3011248c9be1497ad70028ae
+context_sha256: 13b3815da389fbb1e26ee71f4612e5cb176ab0477c6fe0ac009665b2c8f8465b
+generated_at: 2026-12-14T08:54:19.026970+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/security-txt.test.ts
 
 ## Purpose
-
-Unit tests for `buildSecurityTxt`, the pure function that renders the `/.well-known/security.txt` body from environment variables. The tests verify correct field ordering, RFC 9116 compliance (required `Expires` field), expiration logic, and optional-field inclusion.
+Unit tests for `buildSecurityTxt`, the pure function that renders the body of `/.well-known/security.txt` from environment-style settings and a clock instant. It pins down when the file is published, which fields it contains, and how expiry is handled (per RFC 9116).
 
 ## Key elements
-
-- **`describe('buildSecurityTxt')`** — single test suite; no helper classes or fixtures.
-- **`NOW` constant** — a frozen `Date` (`2026-09-29T00:00:00Z`) passed as the second argument to `buildSecurityTxt` so expiration tests are deterministic and don't depend on the real clock.
-- **Test cases** (one `it` per scenario):
-  - Returns `undefined` when no contact is configured.
-  - Returns `undefined` when `NODE_SECURITY_EXPIRES` is missing or unparseable (`'soon'`).
-  - Emits exactly `Contact`, `Expires` (normalised to ISO 8601), and `Preferred-Languages: en`; omits unset optionals.
-  - Returns `undefined` once `Expires` is in the past, including the boundary case where `Expires === now`.
-  - Demonstrates time-relative behaviour: the same settings yield a body at `T-1s` but `undefined` at `T+1s`.
-  - Includes `Policy` and `Canonical` lines when `NODE_SECURITY_POLICY_URL` and `NODE_URL` are set.
+- `NOW` — fixed `Date` (`2026-09-29T00:00:00Z`) passed as the clock so expiry checks are deterministic.
+- `describe('buildSecurityTxt')` — the test cases, each covering one behavior:
+  - Returns `undefined` when `NODE_SECURITY_CONTACT` is not set.
+  - Returns `undefined` when `NODE_SECURITY_EXPIRES` is missing or unparseable (e.g. `'soon'`), since RFC 9116 requires `Expires`.
+  - With contact and expires set, outputs exactly `Contact`, `Expires` (normalized to ISO, e.g. `2027-01-01` becomes `2027-01-01T00:00:00.000Z`), and `Preferred-Languages: en`, one per line with a trailing newline. Unset optional fields are omitted.
+  - Returns `undefined` once `Expires` is in the past. Expiring at exactly the current instant also counts as expired.
+  - Expiry is evaluated against the `Date` passed on each call. One second before expiry the result is defined, and one second after it is `undefined`.
+  - `NODE_SECURITY_POLICY_URL` adds a `Policy:` line. `NODE_URL` adds `Canonical: <NODE_URL>/.well-known/security.txt`, and the trailing slash on `NODE_URL` does not produce a double slash.
 
 ## Relationships
-
-- **Imports `buildSecurityTxt` from `@app/security-txt`** (`src/app/security-txt.ts`) — the sole SUT. The function is called with a plain env-var object and an optional `Date`; no other project modules are involved.
+- Imports `buildSecurityTxt` from `@app/security-txt` (`src/app/security-txt.ts`), the only unit under test. The tests call it directly with a settings object and a `Date`, so no HTTP layer or environment is involved.
 
 ## Notes
-
-- The second argument to `buildSecurityTxt` (the "now" date) is optional in the API; when omitted the function presumably uses `Date.now()`. All expiration tests supply it explicitly to stay deterministic.
-- An `Expires` value that equals `now` exactly is treated as **expired** (closed-interval check), which is called out in the test comment.
-- `Preferred-Languages: en` appears unconditionally in the output — it is not gated by an env var.
-- `Canonical` is derived from `NODE_URL` by appending `/.well-known/security.txt`; the trailing slash on `NODE_URL` is expected.
-- The function returns `undefined` (not an empty string or HTTP 404 signal) to indicate "do not serve this file" — the caller is responsible for that decision.
+- The function takes the clock as an argument, which is why the tests need no fake timers.
+- An expired or incomplete configuration yields `undefined` rather than a partial file. A caller presumably treats this as "do not serve", but that behavior is not covered here.

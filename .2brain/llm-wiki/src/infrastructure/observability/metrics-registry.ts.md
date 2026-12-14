@@ -1,34 +1,38 @@
 ---
 source: src/infrastructure/observability/metrics-registry.ts
-source_sha256: 3aeef5fd0b602f0ca00fb0a841a71d416a43101796bfd2dec0c4129031247e8a
-context_sha256: 9ae90afce8028dac70740774e96f65418d77e60858a701c27f9449962f9a3e14
-generated_at: 2026-11-22T03:00:24.005878+00:00
+source_sha256: d1af9d827f5f0d0b7d2fa76f28b1a42c914444e14b0ff15fb8350fc5bb924ced
+context_sha256: faf2e05d125e9c54cb4a42c2a0f54e5122256b4d7c1129fc9afb53c172b63d3e
+generated_at: 2026-12-14T07:59:17.406350+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/observability/metrics-registry.ts
 
 ## Purpose
-Defines the shared prom-client registry that every module's `metrics.ts` registers onto, and the process-wide metrics that describe the process itself rather than any one domain: default runtime collectors, uptime, V8 heap ceiling, and the last-run/last-success time of each crontab job. It was split out of `metrics-http.ts` so that HTTP-named file isn't the place every module reaches for the registry.
+Owns the shared prom-client registry and the process-wide metrics that describe the process itself rather than any one domain: default runtime collectors, uptime, V8 heap ceiling, and the last-run/last-success outcome of each crontab job. It is split out of `metrics-http.ts` so that modules' `metrics.ts` files register onto the registry from a neutrally named file.
 
 ## Key elements
-- `metricsRegistry`: alias of prom-client's default global `register`. It is the collection `/metrics` serializes, and `GET /observability/metrics/overview` reads domain counters by name off it.
-- `collectDefaultMetrics({ register })`: installs prom-client's runtime collectors (CPU, memory, event loop lag, GC, etc.) at import time.
-- Process uptime gauge: adds `process.uptime()` at scrape time, since prom-client doesn't ship it.
-- Heap size limit gauge: reports `getHeapStatistics().heap_size_limit`, so alerts can use `used / limit` instead of the near-constant `used / total` (see `HighHeapUsage` in `prometheus.alert-rules.yaml`).
-- Job last-success gauge and job last-run gauge: labelled by `task`, with values in epoch seconds taken from `leases` rows.
-- `collectJobGauge(gauge, pick)`: internal helper. It resets the gauge, skips the query if Mongoose isn't connected, then calls `listLeaseSummaries()` and sets one value per job from the chosen date. Errors are swallowed.
+- `metricsRegistry`: prom-client's default global `register`, re-exported under a project name. Every module registers its metrics on it. `GET /observability/metrics/overview` also reads domain counters from it by name.
+- `collectDefaultMetrics(...)`: called at import time to install the standard runtime collectors, including `nodejs_eventloop_lag_seconds`.
+- `_processUptimeGauge`: gauge that sets `process.uptime()` at scrape time, because prom-client does not ship `process_uptime_seconds`.
+- `_heapSizeLimitGauge`: gauge reporting V8's `heap_size_limit`. `used / limit` is a meaningful "near OOM" ratio, whereas `used / total` always sits near 1.
+- `collectJobGauge(name, gauge, pick)`: internal helper that resets a per-job gauge and refills it from `listLeaseSummaries()` at scrape time, labelled by `task`. It skips the query when mongoose is not connected, leaves jobs with no value unset, and logs a warning on read failure instead of failing the scrape.
+- `_jobLastSuccessGauge` and `_jobLastRunGauge`: gauges for each cron job's last success and last run time (epoch seconds), built on `collectJobGauge` using `lastSuccessAt` and `lastRunAt`.
+- `DEFAULT_STALE_AFTER_SECONDS`: exported constant, 172,800 (two daily runs). It is the fallback stale threshold for jobs that declare no `staleAfter`.
+- `setJobStaleThresholds(jobs)`: publishes each job's `staleAfter` to the `jobStaleAfterGauge`, using `Infinity` for `'none'`. The caller passes the job list in, so infrastructure imports no kernel type.
 - `getPrometheusMetrics()`: returns `metricsRegistry.metrics()`, the Prometheus text body for `/metrics`. This runs every `collect()` hook.
 
 ## Relationships
-- `src/infrastructure/observability/metric-config.ts`: `gaugeConfig(...)` builds each gauge's definition.
-- `src/infrastructure/persistence/lease.ts`: `listLeaseSummaries` and the `LeaseSummary` type supply the job timestamps.
-- The other observability metrics files (`metrics-http.ts`, `metrics-cache.ts`, `metrics-database.ts`, `metrics-queue.ts`, `metrics-rate-limit.ts`, `metrics-outbox.ts`, `metrics-process.ts`) and the per-module metrics files (`src/modules/account/metrics.ts`, `src/modules/audit-logs/metrics.ts`, `src/modules/cart/metrics.ts`) are the intended consumers: they register onto `metricsRegistry` instead of creating their own registry. This is the file's documented role. The imports are not visible here.
+- `src/infrastructure/observability/metric-config.ts` supplies `gaugeConfig(...)`, which together with the `infrastructureMetricData` definitions determines each gauge's name and help text.
+- `src/infrastructure/persistence/lease.ts` provides `listLeaseSummaries` and the `LeaseSummary` type. The job gauges read these lease rows at scrape time.
+- `src/infrastructure/adapters/logger.ts` is used to warn when a job gauge read fails.
+- Domain metric files in this neighborhood (such as `src/infrastructure/observability/metrics-http.ts`, `src/infrastructure/observability/metrics-cache.ts`, `src/infrastructure/observability/metrics-queue.ts`, and `src/modules/notes/metrics.ts`) are the kind of per-module `metrics.ts` the shared registry exists for. The registry file itself does not import them.
+- `src/app/process-boot.ts` and its unit test are graph neighbors. This file does not show how they interact, though `setJobStaleThresholds` takes a job list from the app tier.
 
 ## Notes
-- Importing this module has side effects: it enables default collectors and registers the gauges.
-- Job gauges are left unset (not `0`) when a job has no value, because an epoch-0 timestamp would trigger a staleness alert on a fresh deployment's first scrape.
-- The label is `task`, not `job`, because the scrape already adds `job="api"`. A clashing label would be renamed `exported_job`, which no rule would match.
-- Job gauges do I/O in `collect()` because the cron container, a different process, produced the data. The Mongo-connected check keeps a scrape from waiting on Mongoose's command buffering.
-- The `_`-prefixed gauge variables exist only to satisfy lint. Registration happens in the constructor.
-- `collect()` is written as a non-arrow method so `this` is the gauge.
+- Job gauges use the label `task`, not `job`, because the scrape adds `job="api"` and a clash would become `exported_job`, which no alert rule would match.
+- Job gauges are left unset rather than `0` when a job has no value. A `0` (the Unix epoch) would trigger staleness alerts on a fresh deployment's first scrape.
+- A job that has only ever failed has a run series but no success series. The last-run gauge is what lets `ScheduledJobNeverSucceeded` detect that case.
+- `DEFAULT_STALE_AFTER_SECONDS` must be changed together with the matching fallback in the root Prometheus alert-rules file referenced in the source comment.
+- The gauge variables are underscore-prefixed and unused. Constructing a `Gauge` registers it, and the prefix only satisfies lint rules.
+- Importing the module has side effects: it installs the default collectors and registers all of the gauges.

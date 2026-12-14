@@ -1,35 +1,29 @@
 ---
 source: tests/cross-cutting/contract-scalars.test.ts
-sha256: 0eb32fe82cd469f04b71442dbfbf0b7b466aab1f6b04b070e2dd3a41f1035db2
-generated_at: 2026-11-08T09:25:57.475078+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 14b80808a450ca74e3a8d9a184116e0c84a08ac6fad3afba4e284d3c01d4b57b
+context_sha256: 346e6dd44cf6e608469481044ee02e5e5c38e565a061419e2b07a6f063420832
+generated_at: 2026-12-14T08:28:22.640333+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/contract-scalars.test.ts
 
 ## Purpose
-
-Verifies that the scalar bounds and patterns declared in `infrastructure` still match every per-operation constant orval emits from `openapi.yaml`. Because orval flattens each shared component into a separate constant per endpoint (dozens of identical numbers), `infrastructure` cannot simply import "the" constant without coupling to a domain name. This test substitutes for that missing import: change `maximum` in the contract, regenerate, and the mismatch fails here instead of silently returning 422 for a legally-sized page.
+A guard test that keeps `infrastructure`'s hand-declared HTTP scalars (page size, page number, hard-delete default, id pattern) in sync with the OpenAPI contract. Orval flattens the shared `PageSize`, `Page` and `hardDelete` components into one generated constant per operation, so `infrastructure` can't import a single canonical constant without naming a domain. This test substitutes for that import: if the contract changes and `infrastructure` doesn't, it fails instead of silently returning 422 for a legal value.
 
 ## Key elements
-
-- **`constantsEndingIn(suffix)`** — local helper that sweeps `@api/schemas.zod` and returns entries whose key ends with the given suffix. Replaces a hardcoded list so new endpoints are covered automatically.
-- **`describe('contract scalars')`** — the test suite, containing:
-  - *Canary test* — asserts the suffix-based sweep actually finds constants (guards against an orval naming change producing an empty pass).
-  - *PageSize max agreement / rejection* — every generated `*PageSizeMax` must satisfy `pageSizeSchema` **and** `pageSizeSchema` must reject `value + 1`.
-  - *Page max agreement / rejection* — same dual check for `*PageMax` against `pageSchema`.
-  - *HardDelete default* — every generated `*HardDeleteDefault` must equal `hardDeleteSchema.parse(undefined)`.
-  - *Id pattern* — at least 50 generated `*RegExp` constants must have `.source` equal to `CONTRACT_ID_PATTERN`, confirming `ids.ts` can still locate id fields in request schemas.
+- `constantsEndingIn(suffix)`: returns `[name, value]` entries from the generated `@api/schemas.zod` module whose export name ends with the suffix. Sweeping the generated module means new endpoints are covered automatically.
+- Canary test: asserts that `PageSizeMax` and `PageMax` sweeps are non-empty, so a change in orval's naming can't make the other tests pass vacuously.
+- Page size tests: every `*PageSizeMax` value must be accepted by `pageSizeSchema`, and `value + 1` must be rejected. Together these catch both a raised and a lowered contract maximum.
+- Page tests: the same accept/reject pair for every `*PageMax` value against `pageSchema`.
+- Hard-delete test: every `*HardDeleteDefault` must equal `hardDeleteSchema.parse(undefined)`.
+- Id pattern test: at least one generated `*RegExp` constant must have a `source` equal to `CONTRACT_ID_PATTERN`.
 
 ## Relationships
-
-- **`src/infrastructure/http/schemas.ts`** — exports `pageSchema`, `pageSizeSchema`, and `hardDeleteSchema`; this test uses them as the source of truth that each generated constant must satisfy.
-- **`src/infrastructure/http/ids.ts`** — exports `CONTRACT_ID_PATTERN`; this test asserts the pattern still appears in generated RegExp constants, which is how `ids.ts` discovers id fields in parsed schemas.
-- **`@api/schemas.zod`** (generated) — the module that is swept; every assertion compares its per-operation constants against the `infrastructure` schemas/pattern.
+- `src/infrastructure/http/schemas.ts`: supplies `pageSchema`, `pageSizeSchema` and `hardDeleteSchema`, the hand-declared bounds that this test checks against the generated constants.
+- `src/infrastructure/http/ids.ts`: supplies `CONTRACT_ID_PATTERN`. `ids.ts` identifies a request schema's id fields by this pattern, so the test confirms the contract still emits it.
 
 ## Notes
-
-- The sweep is dynamic (name-suffix filter over `Object.entries`), not a static list. Adding a new endpoint in `openapi.yaml` is covered without editing this file.
-- Each bound is checked in both directions (accepts the value, rejects value + 1). A one-directional check would miss a *lowered* contract bound.
-- The Id-pattern test threshold (50) is intentionally high: it survived the removal of the shop domain (87 → still > 50) and would drop to zero if the pattern string changed in the contract.
-- The file's top-of-file comment documents *why* the test exists (orval's per-operation flattening) and is the primary reference for the design decision; read it before modifying.
+- The generated constants come from the orval-generated `@api/schemas.zod` module, which is the source of truth for the comparisons.
+- Matching is by name suffix, so it depends on orval's naming (`PageSizeMax`, `PageMax`, `HardDeleteDefault`, `RegExp`).
+- The id-pattern check only requires that some constant matches (`> 0`). It doesn't require every id field to match.

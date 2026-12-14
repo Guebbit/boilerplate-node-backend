@@ -1,28 +1,32 @@
 ---
 source: tests/unit/scripts/contracts/extends-map.test.ts
-sha256: 01b44af41fc1cfdff1a356833c71447a4183b2e98f56ddf6abf463d2f9315c6e
-generated_at: 2026-11-08T10:32:53.041580+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 01b44af41fc1cfdff1a356833c71447a4183b2e98f56ddf6abf463d2f9315c6e
+context_sha256: 40928797b0951ec7c98009be283159ccce623ec967f1a6ed038f5173f5ea723d
+generated_at: 2026-12-14T09:21:48.379830+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/extends-map.test.ts
 
 ## Purpose
-
-Unit tests for the `extends-map` contract module, which provides the single shared interpretation of a fragment's `x-extends` property used by both the OpenAPI and AsyncAPI bundlers. The tests verify that the two exported helpers (`parseExtendsMap`, `requireDeclared`) accept well-formed input and reject malformed input with specific, stable error messages.
+Unit tests for `scripts/contracts/extends-map.ts`, the shared reader of a fragment's `x-extends` that both the OpenAPI and AsyncAPI bundlers use. The tests call the functions with plain values and assert on what is refused and on the error message.
 
 ## Key elements
-
-- **`describe('parseExtendsMap')`** — Verifies that a valid `{ name: string[] }` map passes through unchanged, and that seven invalid shapes (scalar, list, `null`, non-list value, non-string entries, empty list, repeated entry) each throw a distinct regex-matched error.
-- **`describe('requireDeclared')`** — Confirms that every variant name in the provided list must appear as a key in the declared object; the first missing name triggers a `"variant X is not declared"` error.
-- **`'frag'`** — A constant fragment-name string passed to both functions purely to appear in error messages; it is not a real fragment reference.
+- `describe('parseExtendsMap')`
+  - A valid map of non-empty string lists is returned unchanged, for example `{ Kind: ['a', 'b'], Union: ['C'] }`.
+  - A table-driven `it.each` checks that invalid input throws with a specific message:
+    - a scalar, a list, or `null` throws `x-extends must be a map`
+    - a non-list value, or a list of non-strings, throws `x-extends Kind must be a list of strings`
+    - an empty list throws `x-extends Kind is an empty list`
+    - a repeated entry throws `x-extends Kind names the same entry twice`
+- `describe('requireDeclared')`
+  - Names that the fragment declares do not throw.
+  - With `['A', 'B']` against `{ A: {} }`, it throws `frag: variant B is not declared`, so the first undeclared name is the one reported.
 
 ## Relationships
-
-- **`scripts/contracts/extends-map.ts`** — The sole production dependency. The test imports `parseExtendsMap` and `requireDeclared` directly from it; no other modules are touched.
+- Imports `parseExtendsMap` and `requireDeclared` from `scripts/contracts/extends-map.ts`, the only module under test.
+- Both functions receive `'frag'` as the fragment label. The tests expect the `requireDeclared` message to start with that label.
 
 ## Notes
-
-- Tests are driven with **plain literal values** (per the file header comment), so no mocking of bundler state or fragment objects is required.
-- The `it.each` table in `parseExtendsMap` doubles as the authoritative list of rejected shapes; if a new rejection case is added to the source, a corresponding row should appear here.
-- Error assertions use **regex matchers** (`/…/`), not exact strings, so message wording can change as long as the key phrases are preserved.
+- The error assertions are regexes, so they match message substrings rather than exact text.
+- Nothing is mocked. The tests do not touch the bundlers themselves.

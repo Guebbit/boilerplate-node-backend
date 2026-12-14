@@ -1,35 +1,39 @@
 ---
 source: tests/cross-cutting/paginated-sort-is-total.test.ts
-sha256: f556f02125cdb2b161c2cce571d209bc736a47f3722b4ee77fe012f2ea6250cc
-generated_at: 2026-11-14T23:05:35.024138+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b2af0dc2a5b1fe4581921b88908b915e14db6b3c995de558f08cc0d28ccce529
+context_sha256: d77041d204eb8b97ac1dd8cedd06475c56150f39d49f1f3541168f88612e0ec0
+generated_at: 2026-12-14T08:31:01.211027+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/paginated-sort-is-total.test.ts
 
 ## Purpose
-
-Guard test that enforces a single invariant across the entire `src/` tree: any aggregation pipeline that pages (`$skip`) must sort by a **total** order — i.e. its last sort key is unique (`_id` or `id`). Without this, the separate count and page queries can disagree on tie order, causing documents to appear on two pages or be skipped by both. The check is purely syntactic (regex over source) so it covers pipelines nobody has written yet, not just the ones currently exercised.
+A syntactic guard test that scans production source under `src/` and fails if any sort used for pagination can produce ties. A `$sort` that a `$skip` pages through must end on a unique key (`_id`/`id`). Otherwise, when `createdAt` values collide, MongoDB's tie order can change between the count query and the page query. That can return a document on two pages or skip it entirely. The test reads source text and does not drive a database, so it covers pipelines nobody has written yet.
 
 ## Key elements
-
-- **`SORT_STAGE`** (regex) – matches every `$sort:` occurrence, capturing either an inline `{…}` literal or an identifier (optionally with a `?? fallback`).
-- **`sortKeys(literal)`** – extracts key names from an inline sort spec in declaration order.
-- **`isTotal(spec)`** – determines whether a spec is total: the final key is in `UNIQUE_KEYS`, the spec is a known `TOTAL_SORT_CONSTANTS` name, or (for `a ?? b` expressions) the *fallback* side is itself total.
-- **`pagedSortStages()`** – walks `src/`, reads every `.ts` file that contains `$skip`, and returns all its `$sort` stages with a repo-relative path.
-- **`listSourceFiles(dir)`** – recursive `.ts` collector; skips `src/**/tests/` directories (module tests and fixtures are not application queries).
-- **`UNIQUE_KEYS`** – `{'_id', 'id'}`; the keys that make a sort total.
-- **`TOTAL_SORT_CONSTANTS`** – `{'DEFAULT_SORT'}`; the repo's published sort constant, already guaranteed to end in `_id`.
-- **Test: "finds no pipeline paging through a sort that can tie"** – asserts the filtered (non-total) set is empty.
-- **Test: "actually finds the pipelines it claims to scan"** (canary) – asserts `pagedSortStages().length > 0` is equivalent to `isDeployed('orders')`, so an empty result means "all total," never "the regex stopped matching."
+- `SOURCE_ROOT`: `src/` under `REPO_ROOT`, the tree that gets walked.
+- `UNIQUE_KEYS`: `_id` and `id`, the keys accepted as a sort's last key.
+- `TOTAL_SORT_CONSTANTS`: named sort constants trusted to be total (only `DEFAULT_SORT`).
+- `listSourceFiles`: recursively lists `.ts` files and skips any directory named `tests`.
+- `SORT_STAGE`: regex matching `$sort:` followed by an inline `{...}` literal, an identifier, or a `chosen ?? fallback` expression.
+- `sortKeys`: extracts the declared keys of an inline sort literal, in order.
+- `isTotal`: decides whether a spec is total.
+  - For `chosen ?? fallback`, it checks only the fallback.
+  - For an identifier, it checks membership in `TOTAL_SORT_CONSTANTS`.
+  - For a literal, it checks that the last key is in `UNIQUE_KEYS`.
+- `pagedSortStages`: collects `$sort` stages from files that also contain `$skip`.
+- `pagedFindSorts`: finds `.sort(NAME).skip(` chains. It looks up `const NAME = {...}` in the same file and returns that literal.
+- Two tests under `describe('every paged $sort is total')`:
+  - One asserts that no paged aggregation `$sort` is non-total.
+  - One asserts that no `find()`-paged sort constant is non-total.
 
 ## Relationships
-
-- **`tests/support/paths.ts`** – imports `REPO_ROOT` (to locate `src/`) and `isDeployed` (to gate the canary test on whether the `orders` service, the one repository that pages through an aggregation pipeline, is present in the deployment).
+- Imports `REPO_ROOT` from `@tests/paths` (`tests/support/paths.ts`) to locate `src/`.
 
 ## Notes
-
-- The scanner is **deliberately syntactic**: it reads `$sort` stage declarations rather than driving a database. A plain `find().sort().skip()` chain (e.g. `inventory`'s stock board) is *not* matched by `SORT_STAGE` by design; only aggregation-pipeline `$sort` stages are in scope.
-- `??` fallbacks are handled by recursing into the right-hand side; the left side (a caller's `resolveSort`) is assumed to already close on `_id`.
-- The inline-literal capture uses a non-greedy match to the first `}` because MongoDB sort specs cannot nest objects.
-- The canary test is deployment-aware: when `orders` is absent, an empty scan result is legitimate and the assertion passes.
+- Detection is by regex and by whole file. A `$sort` counts as paged if its file contains `$skip` anywhere, not if the two are in the same pipeline.
+- Inline literals are matched up to the first `}`, which is exact only because sort specs don't nest.
+- A `$sort` that names an identifier not in `TOTAL_SORT_CONSTANTS` fails, even if that identifier is actually total. A new total constant has to be added to the set.
+- In the `??` case, the left side is assumed to come from `resolveSort`, which always closes on `_id`. That assumption is not verified by the test.
+- `pagedFindSorts` only handles a constant declared in the same file as an inline literal. Other forms are not scanned.

@@ -1,30 +1,32 @@
 ---
 source: tests/unit/scripts/docs/document-facts.test.ts
-sha256: d8c4642eeaf37b90926c89f45a4e95e75cf038a29cc7aefd72850d07343060e0
-generated_at: 2026-11-15T00:26:07.637194+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a1274512f6bcaab04f6cd235d359b786a74304f8cac1c3338bd1fb93c073594e
+context_sha256: c5013ffdd9dc6c621af59dbf605527c89703e9f63678d71ddfab13a5aa9bd7f0
+generated_at: 2026-12-14T09:25:14.659096+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/docs/document-facts.test.ts
 
 ## Purpose
-
-Unit tests for the `document-facts` module. They verify two things: that `npmScriptsCited` correctly extracts and deduplicates `npm run` script names from Markdown text (including wildcard prose), and that `missingScripts` reports which cited scripts are absent from a known-scripts set.
+Unit tests for `scripts/docs/document-facts.ts`, which checks documentation pages for facts they claim: which `npm run` scripts they cite (and whether those exist), and whether each page has valid front matter. The file begins with a `citation-fixture` marker comment saying the `docs/…` strings inside are checker inputs, not real citations.
 
 ## Key elements
-
-- **`describe('npmScriptsCited')`** — two cases:
-  - Extracts `check` and `gen:api` from a mix of inline code and a fenced `sh` block, confirming duplicates are removed.
-  - Confirms a prose wildcard like `` `npm run test:*` `` is reduced to the base name `test`.
-- **`describe('missingScripts')`** — one case with a fixed `pages` array:
-  - Given a set of known scripts `['here', 'there']`, expects only the unknown script `gone` to appear in the result, with the problem message `` "`npm run gone` is not a script" ``.
+- **`describe('npmScriptsCited')`** – verifies extraction of script names from inline backticks and fenced code blocks. Each name is returned once, and arguments such as `-- --x` are dropped (`['check', 'gen:api']`). A prose wildcard like `test:*` yields `test`, with the colon dropped.
+- **`describe('missingScripts')`** – given pages and a `Set` of known script names, returns findings `{ page, problem }` for cited scripts not in the set. The problem text is ``"`npm run gone` is not a script"``.
+- **`page(text, path?)`** – local helper that builds a `{ path, text }` page. The default path is a fixture string under `docs/build/`.
+- **`describe('missingFrontMatter')`** – checks that:
+  - A page with a known `type` and a non-empty list of known `audience` values passes.
+  - A page with no front-matter block is reported as `no front-matter block (type, audience)`.
+  - An unknown `type` is reported with a message containing `` `type` must be one of``.
+  - A missing, empty or unknown `audience` is reported with a message containing `` `audience` must be a non-empty list``.
+  - The home page `docs/index.md` (front matter `layout: home`) is exempt.
 
 ## Relationships
-
-- Imports `npmScriptsCited` and `missingScripts` from `scripts/docs/document-facts.ts` — the module under test.
-- No other runtime dependencies; all inputs are inline literals.
+- Imports `missingFrontMatter`, `missingScripts` and `npmScriptsCited` from `scripts/docs/document-facts.ts`, the only module under test.
+- The other graph neighbors (`check-references.ts`, `code-citations.ts`, `frontend-links-assembly.ts`, `search.ts`, `reencrypt.ts`, `image-store-s3.test.ts`) are not imported or referenced in this file.
 
 ## Notes
-
-- The `pages` fixture for `missingScripts` is defined at the `describe` scope, so any new test case in that block reuses the same single-page array. Add a new `it` inside the describe or move the fixture if you need different page data.
-- The expected output shape for `missingScripts` is an array of `{ page, problem }` objects — if the source module changes its return shape, this test will fail on a deep-equality mismatch rather than a type error (no explicit type assertion here).
+- Test inputs are inline strings. No filesystem access is involved.
+- The `citation-fixture` header comment presumably exists so the docs citation checker skips this file's `docs/…` paths. That is an inference, since the checker's logic is not shown here.
+- The `missingScripts` test's title says "either repo", but the test passes a single `Set`. The other repo's scripts are not exercised here.

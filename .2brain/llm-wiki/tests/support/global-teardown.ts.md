@@ -1,31 +1,29 @@
 ---
 source: tests/support/global-teardown.ts
-sha256: ac72334028b2d3f57d9bdd80df04e6352d6dca2c0585a35b13b41afcc15abcd2
-generated_at: 2026-11-08T09:55:14.073705+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ac72334028b2d3f57d9bdd80df04e6352d6dca2c0585a35b13b41afcc15abcd2
+context_sha256: da22b151020d05c2d9456e215e29f35986b51ea7c90f9b1da66c3ab37ba802d7
+generated_at: 2026-12-14T08:48:10.674519+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/global-teardown.ts
 
 ## Purpose
-
-Jest `globalTeardown` hook that runs once per jest instance after the last worker exits. It stops the shared in-memory Mongo started by `global-setup.ts`, removes the instance's temp roots, and—critically—verifies that no test file left files in its sandbox, failing the run if it finds leftovers.
+Jest `globalTeardown` that runs once per jest instance after the last worker exits. It stops the shared in-memory Mongo server started by `globalSetup`, deletes this instance's temp roots, and fails the run if any test file left files behind in its sandbox.
 
 ## Key elements
-
-- **`globalTeardown`** (default export) — async function that performs cleanup in three phases:
-  1. Stops the in-memory Mongo server (best-effort, errors swallowed).
-  2. Recursively removes the instance data root (best-effort).
-  3. Checks the instance files root for leftover files, removes the root, and **throws** if any leftovers were found.
+- `globalTeardown` (default export): async function that performs the steps in order:
+  1. Stops `globalThis.__testMongoServer` if present, swallowing errors.
+  2. Removes `instanceDataRoot()` recursively, swallowing errors.
+  3. Collects `leftoverFiles(instanceFilesRoot())`.
+  4. Removes `instanceFilesRoot()` recursively, swallowing errors.
+  5. Throws `Error(describeLeftovers(leftovers))` if any leftovers were found.
 
 ## Relationships
-
-- **`tests/support/global-setup.ts`** — counterpart; provides `instanceDataRoot()`, `instanceFilesRoot()`, and the `TestGlobals` type. Teardown is the cleanup side of the setup/teardown pair.
-- **`tests/support/file-sandbox.ts`** — provides `leftoverFiles()` (scans the files root for stray files) and `describeLeftovers()` (formats a human-readable error naming the offending test file).
+- `global-setup.ts`: supplies `instanceDataRoot`, `instanceFilesRoot` and the `TestGlobals` type (used to reach `__testMongoServer`). Teardown stops the Mongo server that setup started and cleans only the roots that this instance owns.
+- `file-sandbox.ts`: supplies `leftoverFiles` (lists files left in the sandbox) and `describeLeftovers` (builds the error message). The error names `file-sandbox.ts` as the place tests must clean up after themselves.
 
 ## Notes
-
-- Only the leftover-file check can fail the test run. Stopping Mongo and removing the data root are intentionally best-effort (`.catch(() => {})`).
-- Leftover files are **removed first**, then the error is thrown—so the machine is left clean regardless of outcome.
-- A killed jest instance is swept by the **next** run, not by this one (per the contract described in `global-setup.ts`).
-- The thrown error names the specific test file that failed to clean up its sandbox, not the teardown itself.
+- Failure policy is deliberately asymmetric. Failing to stop Mongo or remove temp files never fails a finished run, but leftover sandbox files do.
+- Leftovers are detected before the sandbox is removed, so the machine stays clean even when the run fails.
+- Cleanup is per-instance only. Per the file's comments, an instance that was killed is swept by the next run, not by this teardown (rationale is in `global-setup.ts`).

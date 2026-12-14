@@ -1,38 +1,41 @@
 ---
 source: tests/unit/scripts/contracts/openapi-bundle.test.ts
-sha256: f3a4393c96eb97b7c3f2618c6efcf485d6018be976559e6c38fd77f06d985c01
-generated_at: 2026-11-08T10:33:39.049130+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 75f582c42661689f49dcf4877eabfccbac0f7cbcb3d4c7e10dc302f7615c27ae
+context_sha256: ada01289bc52109c643cee77c4bc8cbb76cb9dd490ea18812059098b64bc9fd1
+generated_at: 2026-12-14T09:22:33.565141+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/contracts/openapi-bundle.test.ts
 
 ## Purpose
-
-Unit tests for the post-bundle transformation steps exported by `scripts/contracts/openapi-bundle.ts`. Each step mutates an already-assembled `OpenApiDocument` in place; these tests exercise the merge/stamp rules in isolation using minimal hand-written documents rather than the real compiled `openapi.yaml`, so the assertions target the rule itself (e.g. "does not overwrite an existing response") rather than any specific route's current shape.
+Unit tests for the post-bundle transformation steps exported from `scripts/contracts/openapi-bundle.ts`. Each step is driven with a tiny hand-built `OpenApiDocument` instead of the real `openapi.yaml`, so the tests check each step's rule (merge, stamp, publish, versioning) rather than the current contents of any real operation.
 
 ## Key elements
-
-- **`bundle(extra)`** – factory that returns a stub `OpenApiDocument` pre-seeded with `x-app-level-responses` (429/400/415) and a caller-supplied `paths` map; used throughout the `withAppLevelResponses` suite.
-- **`withAppLevelResponses` (describe block)** – verifies that app-level responses are merged per `appliesTo` (`all`, `requestBody`, `requestBodyOrBodyless`), that an operation's own response is never overwritten, that non-operation path-item fields (`parameters`, `summary`) are left alone, and that the instruction key is deleted after merge.
-- **`stampBundle` / `stampedResult`** – minimal helpers for the `withModuleStamps` suite.
-- **`withModuleStamps` (describe block)** – confirms every operation under a mapped path receives `x-module`, paths absent from the map stay unstamped, and non-operation fields are untouched.
-- **`errorCodesBundle` / `errorCodesResult`** – minimal helpers for the `withErrorCodes` suite.
-- **`withErrorCodes` (describe block)** – checks that the catalogue is published as `x-error-codes` with keys sorted alphabetically, and that a missing `ErrorItem` schema causes a throw.
-- **`versionedPath` / `run`** – helpers for the `withVersionedResources` suite.
-- **`withVersionedResources` (describe block)** – verifies `ETag` header on 200s of listed reads/writes, `If-Match` parameter + 412 on listed writes, no ETag on listed DELETEs, unlisted operations left alone, and error cases (undeclared method, non-read/write method, `$ref` 200).
-- **`run304`** – helper for the `withNotModified` suite (partially visible in the truncated content).
-- **`withNotModified` (describe block)** – asserts the shared 304 response is added only to reads that carry `x-cache`.
+- **`withAppLevelResponses` suite**: uses a `bundle(paths)` helper that supplies an `x-app-level-responses` block (429 `all`, 400 `requestBody`, 415 `requestBodyOrBodyless`). It covers:
+  - 429 is merged into every operation, while 400 is added only to operations with a `requestBody`.
+  - A DELETE without a body gets 415, but a GET without a body does not.
+  - A response the operation already declares (such as its own 429 `$ref`) is never overwritten.
+  - Non-operation path-item fields such as `parameters` are left untouched.
+  - The `x-app-level-responses` key is removed from the output.
+  - It throws if the root has no `x-app-level-responses`.
+- **`withModuleStamps` suite**: sets `x-module` on every operation of a path that the supplied map assigns to a module. Unmapped paths (for example a `system` path) stay unstamped, and non-operation fields are untouched.
+- **`isErrorCodeEntry` suite**: a table-driven type guard test. Entries with `status` and `description` (optionally `scope: 'app'`) are accepted. Entries with a missing `status`, a missing `description`, or an unknown scope such as `worker` are refused.
+- **`withErrorCodes` suite**: publishes the collected catalogue as `x-error-codes` with the keys sorted. It throws if `components.schemas.ErrorItem` is missing.
+- **`withVersionedResources` suite**: acts on the operations listed in a path item's `x-versioned` marker, using the `versionedPath(marker)` and `run(paths)` helpers.
+  - A listed read or PATCH 200 gets an `ETag` header via `$ref`.
+  - A listed write gets an `IfMatchHeader` parameter appended after its own parameters, plus a 412 response.
+  - A listed DELETE gets the 412 but no `ETag`.
+  - Unlisted operations are left unchanged.
+  - It throws for a method the path does not declare ("does not declare") or for a method it cannot version, such as `options` ("cannot name options").
+  - A listed `post` gets `ETag` and `Content-Location` on every 2xx, and no `If-Match` or 412 (the visible part of this test is cut off).
+- **Helpers**: `parsedResult`, `stampBundle`, `stampedResult`, `errorCodesBundle`, `errorCodesResult`, `versionedPath` and `run`. Each builds a document, applies one step, and returns the document for assertions.
 
 ## Relationships
-
-- **`scripts/contracts/openapi-bundle.ts`** – the module under test; every `it` block calls one of its exported transform functions (`withAppLevelResponses`, `withModuleStamps`, `withErrorCodes`, `withVersionedResources`, `withNotModified`, `checkOperationErrorCodes`).
-- **`scripts/contracts/openapi-document.ts`** – supplies the `OpenApiDocument` type used to cast all stub documents.
-- **`tests/support/stub.ts`** – provides `asStub<T>()`, a cast helper that lets the tests pass plain objects where a full `OpenApiDocument` is expected without runtime validation.
+- Imports `withAppLevelResponses`, `withModuleStamps`, `withErrorCodes`, `isErrorCodeEntry`, `withVersionedResources`, and `checkOperationErrorCodes` from `scripts/contracts/openapi-bundle.ts`. That module is the code under test. `checkOperationErrorCodes` is imported, but the visible portion of the file does not use it.
+- Imports the `OpenApiDocument` type from `scripts/contracts/openapi-document.ts` and uses it to type the stub documents.
+- Uses `asStub` from `tests/support/stub.ts` (imported as `@tests/stub`) to cast partial literals to `OpenApiDocument` without building full documents.
 
 ## Notes
-
-- The file imports `checkOperationErrorCodes` from the bundle module, but no corresponding `describe` block is visible in the provided (truncated) content; it may be tested further down or in a separate file.
-- All helpers build documents via `asStub` — there is no runtime OpenAPI validation. A structural typo in a stub would surface as a runtime error inside the transform, not as a type error.
-- Convention: each transform gets its own set of local helpers and a self-contained `describe` block, so the suite for one function never depends on state set up for another.
-- The "never overwrites" and "non-operation field untouched" tests are deliberate guard-rails: the transforms iterate path items and must skip anything that is not an HTTP method key.
+- The steps mutate the document in place. The helpers call the step and then return the same document object.
+- The `bundle()` fixture mimics the shape `compile()` passes to these steps, so a test that omits `x-app-level-responses` exercises the throw path.

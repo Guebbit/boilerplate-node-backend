@@ -1,41 +1,37 @@
 ---
 source: tests/unit/infrastructure/persistence/create-repository.test.ts
-sha256: a9b15784b6a897d58bfdae08170cc6f791b1c3043e783b9bfd97157236cfcb70
-generated_at: 2026-11-08T10:21:49.469796+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b250bd6d101ebb93b7497291ab3c1e1ad36bbfc3017d9a8a59a78a55758608d0
+context_sha256: b7f58ac64f93db7cdd6c8a7909bb8e563739b8acecf5749d5e70fe9234b87c8c
+generated_at: 2026-12-14T09:11:57.930299+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/persistence/create-repository.test.ts
 
 ## Purpose
-
-Unit tests for `buildWhere` (the filter-bag-to-Mongo-query compiler) and `withScope`, both exported from `create-repository.ts`. The tests are pure and DB-free: the Mongoose model is a stub that is never called, so the suite isolates the id-coercion, empty/blank handling, and per-kind compilation rules that every module's `search()` relies on.
+Unit tests for `createRepository(...).buildWhere`, the compiler that turns a caller's filter bag plus a `SearchSpec` into a Mongo query. It also covers `withScope`, the `search()` scope requirement, `UNSCOPED`, and the id helpers `isObjectIdString` and `toStoredId`. Everything runs without a database: the Mongoose model is a stub that is never called.
 
 ## Key elements
-
-- **`buildWhereFor(searchable)`** — helper that calls `createRepository` with a `stubModel`, an `identityTransform`, and the given `SearchSpec`, then returns the resulting `buildWhere` function for direct assertion.
-- **`stubModel`** — `{} as Model<FixtureDocument>`; satisfies the type system without any real model or connection.
-- **`identityTransform`** — pass-through transform so the test focuses solely on `buildWhere` output.
-- **Test suites** (one per `SearchSpec` kind):
-  - `objectIds` — coercion to `Types.ObjectId`, trimming, `$in` arrays, blank-element dropping, malformed-id rejection.
-  - `exact` — trimmed verbatim match; omitted when absent/blank.
-  - `booleans` — only literal `true`/`false` produce a filter; strings like `'false'` are dropped.
-  - `regex` — case-insensitive, special-char-escaped `$regex`.
-  - `arrayRegex` — same pattern wrapped in `$elemMatch`.
-  - `text` — `$or` across all declared fields; empty `text` array means no `$or` even if the caller sends a value.
-  - `ranges` — numeric min/max → `$gte`/`$lte`; non-numeric bounds dropped silently.
-  - `dateRanges` — ISO strings → `Date` instants; unparseable bounds dropped.
-  - *Composing multiple kinds* — verifies independence (no clobbering) when several kinds are active simultaneously.
-  - **`withScope`** — confirms `$and` wrapping when both filter and scope carry `$or`, and pass-through when one side is empty.
+- `stubModel` / `identityTransform` / `buildWhereFor(searchable)` — test helpers. `buildWhereFor` builds a repository from a given `SearchSpec` and returns its `buildWhere`.
+- `buildWhere` suites, one per spec kind:
+  - **objectIds**: trims, coerces to `Types.ObjectId`, omits the path when the value is absent, empty or blank, and throws on a malformed id. Arrays become `$in`, with blank elements dropped and an empty array treated as no filter.
+  - **exact**: matches the trimmed value verbatim.
+  - **booleans**: an explicit `false` is still a filter. Only literal booleans count, so the string `'false'` is ignored.
+  - **regex**: a case-insensitive, escaped `$regex`.
+  - **arrayRegex**: the escaped pattern wrapped in `$elemMatch`.
+  - **text**: an `$or` across the declared fields. An empty field list never adds `$or`.
+  - **ranges**: `$gte`/`$lte` bounds, either side alone, and non-numeric bounds dropped.
+  - **dateRanges**: ISO strings become `Date`s, and unparseable bounds are dropped.
+  - **composition**: several kinds in one spec don't overwrite each other.
+- `withScope` — merges filter and scope into `$and` when both are non-empty (e.g. both carrying `$or`). Otherwise it returns whichever one is non-empty.
+- `search() scope` — uses `@ts-expect-error` to assert that calling `search` without a scope is a compile error. It also asserts that `UNSCOPED` is frozen.
+- `isObjectIdString` — true only for 24-hex strings in either case. It rejects 12-character strings, non-strings (including objects that merely print as an id) and wrong lengths.
+- `toStoredId` — lower-cases a 24-hex id and returns anything else unchanged.
 
 ## Relationships
-
-- **`src/infrastructure/persistence/create-repository.ts`** (only dependency) — the test imports `createRepository` (to obtain `buildWhere`), the `SearchSpec` and `Wire` types (to type the fixtures), and `withScope` (tested directly). No other production module is imported.
-- **`mongoose`** — used only for `Types.ObjectId` (assertions) and the `Model`/`Document` types (stub typing). No Mongoose runtime features are exercised.
+- Imports `createRepository`, `isObjectIdString`, `toStoredId`, `withScope`, `UNSCOPED` and the `SearchSpec` and `Wire` types from `src/infrastructure/persistence/create-repository.ts`, which is the code under test.
+- Uses `asStub` from `tests/support/stub.ts` (imported as `@tests/stub`) to build the typed, never-called model stub.
 
 ## Notes
-
-- The boolean kind is deliberately stricter than an `isPresent` check: a raw query-string `'false'` must **not** become a filter. Only `typeof === 'boolean'` values pass through.
-- `text: []` (empty array in the spec) is a distinct case from `text: ['field']` — with no declared fields, even a non-blank caller value yields no `$or`.
-- `withScope` does not merge `$or` arrays; it wraps them in `$and` to preserve both halves.
-- All "omission" assertions check that the key is entirely absent from the resulting object (not present with `undefined` or `null`), because downstream Mongo queries treat a missing key as "no filter" while a present key with `undefined` can cause unexpected behaviour.
+- The scope test passes at runtime without calling `search`. Its assertion is the compile-time `@ts-expect-error`, so it only protects anything when `tsc` type-checks the tests.
+- The boolean test comment says the type check is deliberately stricter than `isPresent`. Raw query-string values must be decoded before they reach `buildWhere`.

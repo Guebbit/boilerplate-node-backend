@@ -1,29 +1,31 @@
 ---
 source: src/infrastructure/runtime/after-commit.ts
 source_sha256: 56e202df15f6e24430f52d92d462df5192759491e04e5c44b31f73b59069a8be
-context_sha256: 7c69f961bec6c2a8d9729fb7826f196a5caa1350b43c502dd00720757648ceb6
-generated_at: 2026-11-22T03:05:29.397318+00:00
+context_sha256: bcf64744598e7cec626c68a0e3b07de056a45e03aea697f9440de40926dfa902
+generated_at: 2026-12-14T08:02:56.075020+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/runtime/after-commit.ts
 
 ## Purpose
-Provides a helper for work that follows a committed write, such as an audit row, an image hand-off, or a file removal. The write has already succeeded, so a failure in these steps is logged and swallowed instead of becoming an error response.
+Provides a helper for work that runs after a write has been committed, such as an audit row, an image hand-off, or a file removal. Because the write is already true, a failure in these steps must not become an error response. The helper logs the failure and lets the caller carry on.
 
 ## Key elements
-- `afterCommit<T>(step, run, fallback, fields = {})`: the only export. It runs `run`, which may be sync or async, and returns a `Promise<T>`.
-  - On success it resolves with whatever `run` returned.
-  - On failure it calls `logger.error` with the message `Post-commit step failed: ${step}.`, plus the `fields` and the `error`. It then resolves with `fallback`.
-  - `step` is the label used in the log line.
-  - `fields` holds ids that make the log line findable, e.g. `{ userId }`.
+- `afterCommit<T>(step, run, fallback, fields = {})`: the only export.
+  - Runs `run`, which may be sync or async, inside a promise chain.
+  - On success it resolves with what `run` returned.
+  - On failure it logs an error and resolves with `fallback`.
+  - It never rejects, so one failing step does not stop the next.
+  - `step` is a label for the log line.
   - `fallback` is the value the caller would otherwise have received.
+  - `fields` holds ids such as `{ userId }`, which are spread into the log entry so it can be found.
 
 ## Relationships
-- Depends on `src/infrastructure/adapters/logger.ts` (`logger`) to report failures.
-- The graph lists `src/modules/example/services/cover.ts`, `src/modules/products/services/crud.ts` and `src/modules/users/services/image.ts` as neighbors. They are presumably the callers that wrap their post-commit steps with it. The file itself does not show this.
+- `src/infrastructure/adapters/logger.ts`: supplies `logger`. On failure, `afterCommit` logs an error through it with the message `Post-commit step failed: <step>.`, the `fields`, and the `error`.
+- `src/modules/notes/services/cover.ts`: a graph neighbor. Its post-commit work is the kind of step this helper wraps, but the details are not visible in this file.
 
 ## Notes
-- It never rejects. A synchronous throw inside `run` is also caught, because `run` is invoked inside `Promise.resolve().then(...)`.
-- Each call is independent, so one failed step does not stop the next.
-- A failure is only logged, so callers cannot tell a failed step from a successful one that returned the same value as `fallback`.
+- A synchronous throw from `run` is also caught, because `run` is invoked inside `Promise.resolve().then(...)`.
+- The error is logged but not rethrown, so callers cannot tell a failure from a normal result unless `fallback` is distinguishable.
+- Pick `fallback` to match the type and meaning of the success value.

@@ -1,34 +1,41 @@
 ---
 source: tests/unit/infrastructure/runtime/database.test.ts
-sha256: 70fcea6152d9be29bff701f6e69a31d8a760692d109357ea0dccea68e69e1830
-generated_at: 2026-11-08T10:23:31.929847+00:00
-model: ollama:qwen3.8:27b
+source_sha256: fe60eb58528ecedfb203adb76c1acc607d8aa4a7678e40f0f872439b70fae54f
+context_sha256: 2d8c5762cb7c91cd09bc4124925442635483e746f2114d28729b4d77205ce8ff
+generated_at: 2026-12-14T09:13:28.861356+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/runtime/database.test.ts
 
 ## Purpose
-
-Unit tests for `src/infrastructure/runtime/database.ts`, verifying which Mongo connection failures are retryable vs permanent, how the per-query time limit is configured (default, env override, job mode), the boot/connect lifecycle including `autoIndex` and command-monitoring setup, and that unexpected disconnects are logged while intentional shutdowns are not.
+Unit tests for `src/infrastructure/runtime/database.ts`. They cover which MongoDB connect failures are permanent (not worth retrying), how the per-query time limit and `autoIndex` are configured, how `start()` and `startJob()` call `mongoose.connect`, and when connection-loss warnings are logged. `mongoose.connect` is mocked throughout, so no real database is used.
 
 ## Key elements
-
-- **`isPermanentConnectError` tests** — Confirms `MongoParseError`, `MongoInvalidArgumentError`, and `MongoServerError` code 18 are permanent; `MongoServerSelectionError` is not.
-- **Per-query time limit tests** — Asserts `configureMongoose` sets `mongoose.set('maxTimeMS', 5000)` by default, reads `NODE_MONGO_MAX_TIME_MS` when present, and that `start()` applies it before `connect`. `startJob()` uses the longer `JOB_MAX_TIME_MS` (asserted > 60 s).
-- **`start` / boot tests** — Verifies that a permanent error rejects immediately (one `connect` attempt, message matching `/not retrying/`), that successful connect passes `monitorCommands: true` and calls `observeDatabaseCommands(mongoose.connection)`.
-- **`autoIndex` sub-block** — `autoIndex` is set to `false` when `NODE_ENV` is `production` *or* unset; left untouched in `development`.
-- **Connection-loss logging tests** — An unexpected `disconnected` event triggers `logger.warn('MongoDB connection lost.')`; the same event fired during `stopDatabase` does not.
+- **`isPermanentConnectError`**: `MongoParseError`, `MongoInvalidArgumentError` and `MongoServerError` with code 18 are permanent. `MongoServerSelectionError` is not, so it keeps retrying.
+- **Per-query time limit** (`configureMongoose`, `start`, `startJob`):
+  - `configureMongoose()` sets the Mongoose global `maxTimeMS`. The default is 5000, and `NODE_MONGO_MAX_TIME_MS` overrides it.
+  - `start()` applies the limit before connecting.
+  - `startJob()` uses `JOB_MAX_TIME_MS` instead, which is asserted to be over 60 s.
+- **`start` behaviour**:
+  - A `MongoParseError` fails the boot after one attempt with a "not retrying" error.
+  - `connect` is called with `{ monitorCommands: true }`.
+  - `observeDatabaseCommands` is called with the Mongoose connection once connected.
+- **Server-selection timeout**:
+  - `start(undefined, 5000)` adds `serverSelectionTimeoutMS` to the connect options.
+  - `startJob()` passes none.
+  - The option is skipped when `NODE_DB_URI` already sets `serverSelectionTimeoutMS`, in single-host or multi-host form and in any letter case.
+  - It is still added when the URI has only other options, such as `replicaSet`.
+- **`autoIndex`**: `autoIndex` is set to `false` on Mongoose before connect when `NODE_ENV` is `production` or unset. In `development` there is no `autoIndex` call.
+- **Connection loss logging**: an unsolicited `disconnected` event on the Mongoose connection logs the warning `MongoDB connection lost.`. The disconnect caused by `stopDatabase()` logs nothing.
 
 ## Relationships
-
-- **`src/infrastructure/runtime/database.ts`** — The module under test; imports `isPermanentConnectError`, `start`, `startJob`, `stopDatabase`, `configureMongoose`, and `JOB_MAX_TIME_MS`.
-- **`src/infrastructure/persistence/command-metrics.ts`** — `observeDatabaseCommands` is factory-mocked (no real driver client exists because `mongoose.connect` is spied), then asserted to receive `mongoose.connection` after a successful `start()`.
-- **`src/infrastructure/adapters/logger.ts`** — `logger.warn` is spied on to assert the disconnect-logging contract.
-- **`tests/support/environment.ts`** — `setEnvironment` and `withEnvironmentOverrides` are used to control `NODE_ENV` and `NODE_MONGO_MAX_TIME_MS` per test case.
+- **`src/infrastructure/runtime/database.ts`**: the module under test. It supplies `JOB_MAX_TIME_MS`, `configureMongoose`, `isPermanentConnectError`, `start`, `startJob` and `stopDatabase`.
+- **`src/infrastructure/persistence/command-metrics.ts`**: `observeDatabaseCommands` is mocked out because the mocked `connect` leaves no driver client to observe. The tests only check that it receives the Mongoose connection.
+- **`src/infrastructure/adapters/logger.ts`**: the exported `logger` has its `warn` method spied on to check the connection-loss warning.
+- **`tests/support/environment.ts`** (imported as `@tests/environment`): `setEnvironment` and `withEnvironmentOverrides` set `NODE_ENV`, `NODE_DB_URI` and `NODE_MONGO_MAX_TIME_MS` for each test.
 
 ## Notes
-
-- `observeDatabaseCommands` is mocked at the module level precisely because `mongoose.connect` is spied in most tests, so there is no real driver client for the observer to attach to.
-- The `autoIndex` assertions are made *inside* the mocked `connect` callback (i.e., at connect time) because that is the moment an index would actually be built. The comment notes this guard covers all cron processes (reaper, sweep), not only those booting through `createApp()`.
-- `NODE_ENV: undefined` is intentionally treated the same as production for `autoIndex` — the test comment calls it "like any server."
-- `JOB_MAX_TIME_MS` is imported and asserted to be `> 60_000`, coupling the test to the constant's magnitude.
+- Some tests call `mockRestore()` by hand at the end. These are the `start` and `autoIndex` blocks, which have no `afterEach` hook. Only the "per-query time limit" and "connection loss logging" blocks use `jest.restoreAllMocks()`.
+- Two tests assert inside a `mockImplementation` of `connect`. This checks that `maxTimeMS` and `autoIndex` are set before connecting, not merely at some point during `start()`.
+- A comment in the production `autoIndex` test says every cron process shares this guard, not only those that boot through `createApp()`.

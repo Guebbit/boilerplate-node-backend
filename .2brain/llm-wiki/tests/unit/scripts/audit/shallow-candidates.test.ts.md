@@ -1,33 +1,38 @@
 ---
 source: tests/unit/scripts/audit/shallow-candidates.test.ts
-sha256: b2164b9ce62f03c1e01332ad81448b353500dd811284a3e06f8063c2ffe1569a
-generated_at: 2026-11-08T10:31:41.638865+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a91317dd34b2149655d7ba686bcdbd335f705d64cd8dac034e02f9dafa209cc1
+context_sha256: a3a4d3d5765914fcb5107142d8357165272454da1d94ad0db90eef6a00e25779
+generated_at: 2026-12-14T09:19:35.493437+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/shallow-candidates.test.ts
 
 ## Purpose
-
-Unit tests for the `findShallowCandidates` function in the code-shape audit. Each test builds a tiny in-memory TypeScript program (via a custom `CompilerHost`) so that candidate counts and classifications can be verified against code small enough to inspect by eye.
+Unit tests for `findShallowCandidates`, the analysis behind the `code-shape` audit. Each case builds a tiny in-memory TypeScript program, so the expected counts can be verified by eye. The tests pin down which functions and files get flagged as shallow, and which are deliberately left out.
 
 ## Key elements
-
-- **`analyse(files, scope?)`** — helper that wires an in-memory `ts.CompilerHost` (rooted at `/repo`), creates a `ts.Program` with `noLib: true` and `setParentNodes` enabled, then calls `findShallowCandidates`. Accepts a map of repo-relative paths to source text and an optional scope (defaults to `['src']`).
-- **`namesOf(entries)`** — extracts the `name` or `file` field from a mixed candidate list for simple assertions.
-- **`describe('smallAndRare')`** — verifies detection of ≤ 3-line bodies with 1–2 callers, renamed-import / shorthand-property reference counting, exclusion of > 2 users, zero-reference (dead) code, > 3-line bodies, test-file references, and exclusion of functions living inside a module's own `tests/` folder.
-- **`describe('passThroughs')`** — verifies that a single-statement body forwarding its own parameters is flagged (with `forwardsTo`), while partial application, argument reordering, and multi-statement block bodies are *not*.
-- **`describe('optionalNeverPassed')`** — verifies that an optional/defaulted parameter never supplied at any call site is reported, and is dropped when any caller passes it or the function is used as a callback.
-- **`describe('lazyFiles')`** — verifies flagging of files with ≤ 2 exports and ≤ 2 importers, exclusion of files with > 2 exports, and exclusion of files that are part of a recognized module layout.
-- **`describe('published')`** — verifies the `published` flag is set when a symbol (or its file) is reachable through a barrel `export *` chain, even through intermediate `index.ts` re-exports.
+- `ROOT` (`/repo`): the virtual repo root that all in-memory files live under.
+- `analyse(files, scope = ['src'])`: the test harness. It maps repo-relative paths to source text and builds a custom `ts.CompilerHost` with `noLib: true`, ESNext modules and Bundler resolution. Source files are created with parent pointers set, because the analysis walks up the tree. It then calls `ts.createProgram` and returns `findShallowCandidates(program, ROOT, scope)` as a `ShallowReport`.
+- `namesOf(entries)`: maps a candidate list to names, or to file paths for file entries.
+- `describe('smallAndRare')`: a function is listed when its body is at most three lines and it has one or two users.
+  - The entry reports `name`, `file`, `line`, `bodyLines`, `references` and `referencedFrom`.
+  - A renamed import counts as a use of the same function.
+  - Functions with more than two users, unused functions (left to knip), and bodies longer than three lines are excluded.
+  - A test file counts as a user but is never itself listed.
+  - Functions inside a module's own `tests` folder are never listed.
+- `describe('passThroughs')`: a body that only forwards its own parameters is listed, with `forwardsTo` naming the callee (e.g. `repo.find`, `Math.max`). Partial application, reordering, and multi-statement block bodies are not pass-throughs.
+- `describe('optionalNeverPassed')`: lists an optional or defaulted parameter that no call site supplies. A function is excluded once any caller passes the parameter, or when the function is also passed as a callback.
+- `describe('lazyFiles')`: lists a file with at most two exports and one importer, in the form `{ file, exports, importedBy, published }`. Files with more than two exports are excluded, as are files the module layout asks for (`routes.ts`, `controllers/*`, `module.ts`).
+- `describe('published')`: checks the `published` flag.
+  - A module barrel's re-exports, including through an intermediate `index`, mark entries as published.
+  - A named re-export publishes only that name, not the whole file.
+  - Aliased re-exports resolve back to the source name.
+  - A file is published as a whole when it is also re-exported with `export *`.
 
 ## Relationships
-
-- **`scripts/audit/code-shape/scripts/shallow-candidates.ts`** — the module under test; this file imports `findShallowCandidates` and the `ShallowReport` type from it.
+- Tests `findShallowCandidates` and the `ShallowReport` type from `scripts/audit/code-shape/scripts/shallow-candidates.ts`, which is imported by relative path. The suite is its only visible consumer here.
 
 ## Notes
-
-- `ts.createSourceFile` is called with `setParentNodes = true` (4th argument); the audit walks parent pointers, so this flag is required for correct analysis.
-- `noLib: true` is set because the in-memory programs never need the standard library; it also prevents accidental resolution of ambient globals.
-- Functions that live under a `tests/` directory inside a module (e.g. `src/modules/shop/tests/…`) are excluded from the candidate list, but test files *outside* the scope (e.g. `tests/…` at the repo root) still count as references.
-- Zero-reference (dead) functions are deliberately **not** reported here — the comment notes that is Knip's job.
+- `describe`, `it` and `expect` are used without being imported, so they come from a global test runner configuration.
+- The thresholds encoded in the tests are at most three body lines, at most two references for `smallAndRare`, and at most two exports for `lazyFiles`.

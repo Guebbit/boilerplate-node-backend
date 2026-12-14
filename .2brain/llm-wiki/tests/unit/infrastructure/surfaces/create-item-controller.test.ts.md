@@ -1,30 +1,32 @@
 ---
 source: tests/unit/infrastructure/surfaces/create-item-controller.test.ts
-sha256: af9467cb4ed910a0bedda4e5b1c685347bd101a1b95575df866931823a25f247
-generated_at: 2026-11-08T10:25:22.466264+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 044b55732f6c13dc0c934c623b63f51d3cf2cca619d7595e74f0edfcb8506adf
+context_sha256: 8cd0e331e917cf91c5da426dada16bad7c77e8f5cf86c7c5ed034e3bb4390969
+generated_at: 2026-12-14T09:14:56.970773+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/surfaces/create-item-controller.test.ts
 
 ## Purpose
-Unit tests for the `createItemController` factory (shared by `products` and `users` surfaces). The suite pins three contracts: the generated operation name (`get<Entity>Item`), the found / not-found / malformed-id response round trip, and the ETag header stamped from the row's `editRevision`.
+Unit tests for `createItemController`, the read-one handler factory shared by `products` and `users`. They pin the generated operation name (`get<Entity>Item`), which callers rely on, and the found/not-found response behaviour that a rename must not disturb. They also check the ETag header set on a hit.
 
 ## Key elements
-- **`OBJECT_ID`** — a well-formed 24-char hex id used as the canonical valid parameter.
-- **`makeRequest(id)`** — builds a stubbed Express `Request` with `params.id` set to the given value.
-- **`makeResponse()`** — builds a stubbed Express `Response` with `status`, `json`, and header methods mocked to return `this`.
-- **`describe('…operation naming')`** — asserts that `logger.error` is called with a message containing `getWidgetItem`, confirming the generated operation name.
-- **`describe('…found/not-found round trip')`** — covers three cases: 200 + row on hit, 404 + `about:blank` body on miss, and 404 with `fetch` never invoked for a malformed id.
-- **`describe('…ETag')`** — asserts `res.setHeader('ETag', '"12"')` when the fetched row carries `editRevision: 12`.
+- `OBJECT_ID`: a well-formed id (`65dc8a99604c307b702b5ccc`). The controller rejects other ids before it calls the database.
+- `makeRequest(id)`: builds an Express `Request` stub with `params.id`, empty `query`, undefined `body` and an `is()` that returns `null`.
+- `makeResponse()`: builds an Express `Response` stub. `status` and `json` are chainable mocks, and `setHeader`, `getHeader` and `removeHeader` are mocks.
+- Operation naming test: `fetch` rejects with `db down`. The test expects the mocked logger's `error` to be called with a message containing `getWidgetItem` and a second argument. The name is read from the log line `rejectDatabaseError` writes.
+- Found/not-found tests:
+  - A hit returns 200 with the fetched row as JSON.
+  - A `fetch` that resolves to `undefined` returns 404 with a body matching `{ type: 'about:blank', status: <number> }`.
+  - A malformed id (`'not-an-id'`) also returns 404, and `fetch` is never called.
+- ETag test: a row with `editRevision: 12` produces an `ETag` header matching `/^"12\.[\w-]+"$/`. It has two parts: the edit counter, then a digest of the body. The test says this lets an edit form send the value back as `If-Match`.
 
 ## Relationships
-- **`src/infrastructure/surfaces/create-item-controller.ts`** — the module under test; the suite imports `createItemController` and exercises the returned `(req, res) => Promise<void>` handler.
-- **`src/infrastructure/adapters/logger.ts`** — mocked at module level (`jest.mock`); the test reads `logger.error` call arguments to observe the operation name without depending on the real logger.
-- **`tests/support/stub.ts`** — provides `asStub`, the typed-stub helper used to construct `Request` and `Response` objects with only the fields the test needs.
+- `src/infrastructure/surfaces/create-item-controller.ts`: the code under test. Each test builds a handler from it with an options object containing `entity`, `fetch` and `notFoundKey`.
+- `src/infrastructure/adapters/logger.ts`: replaced with a mock whose `error` method is a Jest mock function. The naming test asserts on it.
+- `tests/support/stub.ts`: supplies `asStub`, used to cast the partial request and response objects to `Request` and `Response`.
 
 ## Notes
-- The operation name is verified **indirectly** through the logger's error line (written by `rejectDatabaseError`), not via a return value or exported constant. Any test that changes how the name is surfaced will need to adjust this observation point.
-- The 404 body shape uses `type: 'about:blank'` — a project-wide convention for "no resource" responses; the test locks it in via `expect.objectContaining`.
-- The malformed-id case asserts `fetch` is **not** called, pinning the "validate before DB" ordering.
-- ETag value is the revision number wrapped in literal double-quotes (`"12"`), matching the HTTP ETag opaque-tag format.
+- The ETag test builds its own response stub. It adds `req: { headers: {} }` and omits `getHeader` and `removeHeader`, so the controller presumably reads `response.req.headers`. The file does not show this.
+- Tests use a fake `widget` entity rather than the real `products` or `users`, so the factory is tested in isolation.

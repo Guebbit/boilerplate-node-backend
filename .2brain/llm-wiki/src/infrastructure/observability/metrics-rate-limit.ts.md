@@ -1,28 +1,27 @@
 ---
 source: src/infrastructure/observability/metrics-rate-limit.ts
-source_sha256: e12c1150d9abd4058fb5bc850dad22b77694763e797ae019647ecc24abc94078
-context_sha256: 367c985731fc2ca0f740e5537065f9927a0eb0655c03946dc353192dda864bd6
-generated_at: 2026-11-22T03:00:08.139221+00:00
+source_sha256: 4b0e1895eb795b9bde4b5f2d5915123067cbe171e4f2f70881bd210f0357b2df
+context_sha256: 1e220849d5411ddfff7edcc6b47db905891fab5075d6b53a570505516fe9c077
+generated_at: 2026-12-14T07:58:59.517507+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/observability/metrics-rate-limit.ts
 
 ## Purpose
-Defines the Prometheus counters for the rate-limit subsystem. A log line is not alertable: an outage is logged once, but how many requests were served from the fallback or refused is a number. The counters register against the shared `metricsRegistry`, like each module's own `metrics.ts`.
+Defines the Prometheus counters for rate limiting. A log line is not alertable: an outage is logged once, but how many requests were served from the fallback or refused is a number. The counters are registered against the shared `metricsRegistry`, following the convention that each module has its own `metrics.ts`.
 
 ## Key elements
-- `rateLimitStoreFallbackTotal` — `Counter` for store operations that could not use the `limits` Redis, by budget namespace. A rate above zero means a limit is weaker than configured. This covers a budget counting only in the current process, and a budget letting requests through unbudgeted.
-- `rateLimitRefusalsTotal` — `Counter` for requests a budget refused with a 429, by budget namespace. It includes the global brake, which writes no audit entry. A sustained rate is the alert signal, for example a scanner or credential-stuffing run.
-
-Both counters are built from `counterConfig(...)`, fed by `infrastructureMetricData.*` (imported from `@infrastructure/observability/metrics.generated`), and register only on `metricsRegistry`.
+- `rateLimitStoreFallbackTotal` — a `Counter` of store operations that could not use the `limits` Redis, labeled by budget namespace. A rate above zero means a budget is counting only within one process (one budget per app copy, not per deployment), so a limit is weaker than configured.
+- `rateLimitRefusalsTotal` — a `Counter` of requests a budget refused with a 429, labeled by budget namespace. It makes scanner or credential-stuffing activity visible, including against the global brake, which writes no audit entry. A sustained rate is the alert signal.
 
 ## Relationships
-- `metrics-registry.ts` — supplies `metricsRegistry`, the only registry these counters register on.
-- `metric-config.ts` — supplies `counterConfig`, which turns the generated metric data into the `Counter` options (name, help, labels).
-- `rate-limit-store.ts` and `rate-limit.ts` (HTTP middlewares) — the rate-limit code that the counters describe. The fallback counter relates to the store and the refusal counter to the 429 path. This file doesn't import them, and the exact increment sites aren't visible here.
-- The rate-limit unit tests (`rate-limit.test.ts`, `rate-limit-store-selection.test.ts`) and the integration test `mail-recipient-budget.test.ts` are graph neighbors of this file. The file content doesn't show how they use the counters.
+- `src/infrastructure/observability/metrics-registry.ts` supplies `metricsRegistry`, the registry both counters register on.
+- `src/infrastructure/observability/metric-config.ts` supplies `counterConfig(...)`, which is spread into each `Counter` definition.
+- `src/infrastructure/http/middlewares/rate-limit-store.ts` and `src/infrastructure/http/middlewares/rate-limit.ts` are the rate-limit code paths these metrics describe. The store-fallback and refusal counters correspond to their behavior. The exact increment call sites are not visible in this file.
+- `tests/unit/infrastructure/http/middlewares/rate-limit-store-selection.test.ts` and `tests/unit/infrastructure/http/middlewares/rate-limit.test.ts` are the unit tests for those middlewares and are related through the dependency graph.
 
 ## Notes
-- The namespace label is bounded by construction. Namespaces are literals declared on the budgets, never request data, so label cardinality stays fixed.
-- Metric names and labels are defined in the generated data, not in this file.
+- Label cardinality is bounded by design. Namespaces are literals declared on the budgets, never request data.
+- The metric names, help text and labels come from the generated `infrastructureMetricData` (imported from `@infrastructure/observability/metrics.generated`), not from this file.
+- Further context is in `docs/understand/observability-layer.md#the-layer-in-one-table`.

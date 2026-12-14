@@ -1,33 +1,36 @@
 ---
 source: tests/unit/scripts/setup/first-run.test.ts
-sha256: 8ad52143dcde311d84b3ad3ec94ba774d2396699813f827ef3daa3940e4b1da4
-generated_at: 2026-11-08T10:43:05.049301+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6b8ce74ca0e966804e1336dca2c04de8afc53771dd651a2dd6c8bbb439ffd46e
+context_sha256: de2f3fd3dbedac435bef9202917716305aa462137f02e3b7d06501cb2d77402f
+generated_at: 2026-12-14T09:32:35.851161+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/setup/first-run.test.ts
 
 ## Purpose
-
-Guarantees that a fresh clone's `.env-example`, after `npm run setup` fills every placeholder `fillableKeys` knows about, actually boots: `assertModuleConfig` must not throw. Also pins the contract that a `minLength: 0` field (e.g. `NODE_METRICS_TOKEN`) may remain unset without being treated as missing.
+A unit test guarding the property that `npm run setup` exists for: a fresh clone's `.env-example`, with every placeholder known to `fillableKeys` filled in, must boot. That is, `assertModuleConfig` must not throw under `NODE_ENV=development`.
 
 ## Key elements
-
-- **`everyRequiredKey()`** – Collects the names of every config variable that carries a `presence` rule across `enabledModules` plus the app-tier slices, via `allConfigSlices`.
-- **`withoutEnvironmentInThisFile(everyRequiredKey())`** – Strips all of those variables from the ambient process environment so the test starts from a clean slate.
-- **`describe('.env-example, filled by npm run setup')` / `it('boots clean under NODE_ENV=development')`** – The single test case: reads `../../.env-example`, runs `fillPlaceholders` with `fillableKeys`, parses the result with `dotenv`, then calls `assertModuleConfig(enabledModules, APP_CONFIG_SLICES)` inside `withEnvironmentOverrides` and asserts no throw.
+- `everyRequiredKey()` — local helper. It collects, from `allConfigSlices(enabledModules)`, the name of every config field that has a `presence` rule, whether or not it has a placeholder.
+- `withoutEnvironmentInThisFile(everyRequiredKey())` — called at module level. It clears those variables from the environment for this test file, so the test doesn't pick up values from the host.
+- Test `'boots clean under NODE_ENV=development'`:
+  - Reads the repo's `.env-example`.
+  - Runs it through `fillPlaceholders(example, fillableKeys())`.
+  - Parses the filled content with `dotenv`'s `parse`.
+  - Applies the parsed values plus `NODE_ENV: 'development'` via `withEnvironmentOverrides`.
+  - Asserts that `assertModuleConfig(enabledModules, APP_CONFIG_SLICES)` does not throw.
 
 ## Relationships
-
-- **`scripts/setup/environment-file.ts`** – Supplies `fillPlaceholders`, the same function the real `npm run setup` script calls; this test exercises it against the checked-in `.env-example`.
-- **`scripts/setup/required-keys.ts`** – Supplies `fillableKeys`, the list of keys the setup script is expected to fill.
-- **`src/kernel/module-config.ts`** – Supplies `assertModuleConfig`, the validation under test.
-- **`src/app/config.ts`** – Supplies `APP_CONFIG_SLICES` (passed to `assertModuleConfig`) and `allConfigSlices` (used by `everyRequiredKey`).
-- **`src/modules.ts`** – Supplies `enabledModules`, the set of modules whose config is validated.
-- **`tests/support/environment.ts`** – Supplies `withEnvironmentOverrides` (injects the parsed dotenv values) and `withoutEnvironmentInThisFile` (prevents ambient leakage).
+- `scripts/setup/environment-file.ts` — provides `fillPlaceholders`, which fills the placeholders in the example file's content.
+- `scripts/setup/required-keys.ts` — provides `fillableKeys`, the set of keys that setup knows how to fill.
+- `src/app/config.ts` — provides `APP_CONFIG_SLICES` (the app-tier slices validated in the test) and `allConfigSlices` (used to enumerate required keys).
+- `src/kernel/module-config.ts` — provides `assertModuleConfig`, the validation under test.
+- `src/modules.ts` — provides `enabledModules`, the modules whose config is validated.
+- `tests/support/environment.ts` — provides `withEnvironmentOverrides` and `withoutEnvironmentInThisFile`, which isolate the environment.
+- `tests/unit/scripts/ops/reencrypt.test.ts` — a neighbor in the graph. The test file itself shows no direct interaction with it.
 
 ## Notes
-
-- The test intentionally removes *every* presence-ruled variable from `process.env` before running, so a developer who has those set locally won't accidentally satisfy the assertion.
-- Only `NODE_ENV=development` is exercised; a production-mode boot is not covered here.
-- The test reads `.env-example` relative to the repo root (`path.join(__dirname, '../../../../.env-example')`), so it depends on the file existing at that path.
+- The test reads `.env-example` through a relative path from `__dirname` (four levels up, to the repository root), so it depends on this file's location in the tree.
+- If a module adds a required variable that has no placeholder in `.env-example` or isn't covered by `fillableKeys`, this test fails.
+- Because `everyRequiredKey()` clears every key with a presence rule, only the filled example supplies values during the assertion.

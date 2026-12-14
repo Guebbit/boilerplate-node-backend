@@ -1,53 +1,45 @@
 ---
 source: src/domain-primitives/money.ts
 source_sha256: c40672af6cca65875a9729fa22c34a4a901203e297288d2541d51546d67cc256
-context_sha256: 3bdacc8716465bca6cf7ce4470afce2b32980008e509dea8a40fbea61ada18c8
-generated_at: 2026-11-22T02:32:55.869712+00:00
+context_sha256: cd12d7189ae81bc010ef234435f65698116f58c4ac324ba8d52307ef527f837c
+generated_at: 2026-12-14T07:38:28.514423+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/domain-primitives/money.ts
 
 ## Purpose
-Defines `Money`, a branded integer type holding an amount in a currency's minor units, plus the helpers that convert it to and from decimal strings and do arithmetic on it. Keeping amounts as integers between the boundaries makes totals exact and order-independent. Decimal strings appear only on the contract/wire side, at the currency's own number of places.
+Defines `Money`, a branded integer type holding an amount in a currency's minor units, along with the helpers that convert it to and from decimal text and do exact arithmetic on it. Amounts are published as decimal strings at the currency's places, while all arithmetic between those boundaries runs on integers, so totals stay exact and order-independent. `Money` is a compile-time brand only. It is a plain number at runtime.
 
 ## Key elements
-- **`Money`**: `number & { brand }`. The brand exists only at compile time; at runtime it is a plain number. `toDecimalString` is the intended way back out.
-- **`NO_MONEY`**: zero, the identity for `addMoney`.
-- **`asMoney`** (private): the single constructor. It maps non-finite values and `-0` to `0`.
-- **`ISO_4217_EXPONENTS`** (private): a pinned in-repo table of minor-unit exponents. Most currencies are 2; 0 covers JPY, KRW and similar; 3 covers KWD, BHD and similar; 4 covers CLF and UYW.
-- **`isIso4217Code(code)`**: table-membership check. It rejects withdrawn codes.
-- **`minorUnitExponent(currency)`**: returns the exponent from the table, falling back to 2 for unlisted codes.
-- **`toMinorUnits(value, currency)`**: reads `unknown` input into minor units.
-  - Plain decimal text (a string or `Decimal128`) is parsed by moving digits, with no float involved. Extra digits round half-up on the first dropped digit.
-  - A `number` is multiplied by 10^exponent and rounded.
-- **`toDecimalString(amount, currency)`**: formats minor units as padded decimal text (`"19.90"`, `"1000"` for JPY, `"1.500"` for KWD). It uses `BigInt` to avoid exponent notation.
-- **`padDecimal(value, currency)`**: re-pads any amount to the currency's places by round-tripping through `toMinorUnits` and `toDecimalString`.
-- **`formatMoney(locale, amount, currency)`**: `Intl.NumberFormat` currency formatting, with the fraction digits forced to the pinned exponent.
-- **`fitsCurrency(amount, currency)`**: true if the text is plain decimal with no non-zero digits past the currency's places. It keeps stored amounts equal to charged amounts.
+- **`Money` / `NO_MONEY`**: the branded number type, and the zero value that `addMoney` folds from.
+- **`asMoney` (private)**: the single constructor. It maps non-finite values and `-0` to `0`.
+- **`ISO_4217_EXPONENTS` (private)**: an in-repo table of ISO 4217 minor-unit exponents. Exponent 0 covers JPY, KRW and similar, 3 covers KWD, BHD and similar, and 4 covers CLF and UYW. Everything else listed is 2. Withdrawn codes are deliberately absent.
+- **`isIso4217Code(code)`**: a table membership check. It expects an upper-case code.
+- **`minorUnitExponent(currency)`**: returns the exponent from the table, defaulting to 2 for unlisted codes.
+- **`toMinorUnits(value, currency)`**: reads an `unknown` value as `Money`. Plain decimal text (including `Decimal128` output) is parsed digit by digit, with half-up rounding on the first dropped digit. A `number` is multiplied and rounded. Anything unusable becomes `NO_MONEY`.
+- **`toDecimalString(amount, currency)`**: formats `Money` as plain decimal text padded to the currency's places, such as `"19.90"`, `"1000"` or `"1.500"`. It uses `BigInt` to avoid exponent notation.
+- **`padDecimal(value, currency)`**: normalizes any amount to padded decimal text by chaining `toMinorUnits` and `toDecimalString`.
+- **`formatMoney(locale, amount, currency)`**: locale-aware currency formatting through `Intl.NumberFormat`. The fraction digits come from the pinned table, not from CLDR.
+- **`fitsCurrency(amount, currency)`**: true when plain decimal text has no non-zero digits past the currency's places. Trailing zeros are ignored.
 - **Arithmetic**:
-  - `addMoney(...amounts)`: variadic integer sum.
-  - `subtractMoney(a, b)`: integer difference.
-  - `minMoney(first, ...rest)`: the smallest amount.
-  - `scaleMoney(amount, count)`: multiply by a whole count, coerced by `wholeCount`.
-  - `averageMoney(amount, count)`: half-up rounded share; returns `NO_MONEY` if `count <= 0`.
-  - `scaleMoneyByRate(amount, rate)`: the one place a fractional rate is applied, rounded half-up.
-- **`wholeCount(count)`**: coerces anything to a finite rounded integer, or 0.
+  - `addMoney(...amounts)`
+  - `subtractMoney(a, b)`
+  - `minMoney(first, ...rest)`
+  - `scaleMoney(amount, count)`: multiplies by a whole count.
+  - `averageMoney(amount, count)`: rounds half-up and returns `NO_MONEY` when `count <= 0`.
+  - `scaleMoneyByRate(amount, rate)`: the one place a fractional rate multiply rounds, half-up.
+- **`wholeCount(count)`**: coerces `unknown` to a finite rounded integer, defaulting to 0.
 
 ## Relationships
-The neighbor list gives dependency-graph edges only. The visible file imports nothing, so it is a leaf primitive, and the neighbors are presumably its consumers. The visible code shows no direct interaction with any of them.
-
-- `formatMoney` and `padDecimal` are plausibly used by presentation neighbors such as `src/modules/invoicing/emails.ts` and `src/modules/invoicing/presenter.ts`. The source comments mention mails and the ledger agreeing on scale, but no file is named.
-- `src/infrastructure/persistence/money-field.ts` is presumably the persistence side. The comments mention stored `Decimal128` values and raw aggregate output as inputs to `toMinorUnits`.
-- `src/infrastructure/config/fields.ts` may use the currency-code check or `fitsCurrency`. This is not confirmed by the file.
-- The orders, cart, delivery and invoicing domain and service files, and the delivery property tests, sit in the graph as neighbors. They presumably use the arithmetic helpers, but nothing visible here confirms specific calls.
-- A comment says `formatMoney`'s input is numeric because of the `DecimalAmount` pattern in the OpenAPI contract, so the contract defines the decimal-string format that `formatMoney` assumes.
+- `src/infrastructure/persistence/money-field.ts` and `src/infrastructure/config/fields.ts` are infrastructure neighbors. They are consumers of this module's conversion and validation helpers (exact usage not visible here).
+- The unit tests `format-money.test.ts`, `money-average.test.ts`, `money-min.test.ts` and `money.property.test.ts` cover `formatMoney`, `averageMoney`, `minMoney` and the general money properties.
+- `tests/cross-cutting/money-conformance.test.ts` and `tests/integration/persistence/money-field.test.ts` cover cross-cutting conformance and persistence round-trips respectively.
 
 ## Notes
-- The exponent table is deliberately pinned to ISO 4217 rather than `Intl`/CLDR. CLDR reports 0 places for several currencies where ISO says 2, such as HUF, COP and IDR.
-- `minorUnitExponent` silently returns 2 for unknown codes. Use `isIso4217Code` when validation is needed.
-- `toMinorUnits` parses only plain decimal text. Exponent notation or junk falls to the numeric path, and non-numeric junk becomes `NO_MONEY` via `asMoney`.
-- `scaleMoneyByRate` and `averageMoney` use `Math.round`, which rounds negative halves toward +∞. The source says this is harmless today because the amounts passed in are non-negative, and it flags the issue for revisiting if negative shares are ever needed.
-- Rounding appears only in `toMinorUnits` and in the rate and average helpers. Addition, subtraction and `scaleMoney` are exact.
-- The table's header comment cites "SIX List One, published 2026-09-17".
-- `formatMoney` casts its input to the template type `${number}`. Callers must pass a numeric amount.
+- The exponent table is pinned to ISO 4217 on purpose. `Intl`/CLDR reports 0 places for several currencies (AFN, ALL, COP, HUF, IDR and others) where ISO says 2, and IQD where ISO says 3.
+- `minorUnitExponent` falls back to 2 for any unknown code. Use `isIso4217Code` when you need to reject unknown codes.
+- `scaleMoneyByRate` rounds half-up with `Math.round`, so negative results round toward +∞. A comment in the source says this is harmless today because the amounts passed in are non-negative.
+- `toMinorUnits` treats `number` inputs through a float multiply. Only text inputs get the exact digit-moving path. Exponent-form strings and other non-plain strings fall back to the numeric path.
+- `toDecimalString` assumes an integer `Money`. It relies on `BigInt(Math.abs(amount))`.
+- `formatMoney` passes its `amount` to `Intl.NumberFormat` after a cast, with the comment saying the value is already numeric by construction.

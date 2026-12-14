@@ -1,25 +1,27 @@
 ---
 source: tests/support/ids.ts
-sha256: 28372ab68003db0551cf91165f07d8f2d467bd97f969f6571cb94ac87eeb72ec
-generated_at: 2026-11-08T09:55:44.681835+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 28372ab68003db0551cf91165f07d8f2d467bd97f969f6571cb94ac87eeb72ec
+context_sha256: 1c9fd4385a2e77cd47e72fc399dbd2a0a0f6dd1b70bb5b57e84aa3bc37b4dc44
+generated_at: 2026-12-14T08:48:27.488401+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/ids.ts
 
 ## Purpose
-
-Provides a single shared fake `ObjectId` for test suites. It exists so that "not found" scenarios (`findById`, `removeById`, route-param lookups) can reference a syntactically valid but guaranteed-absent ID without risking collision with a real document that a sibling test might create.
+Shared test helper that exports a single constant: a syntactically valid but never-seeded ObjectId used for "not found" cases. It lets tests exercise missing-document lookups without asserting on the absence of a real document, which a nearby test creating one could accidentally collide with.
 
 ## Key elements
-
-- **`MISSING_ID`** (`'f'.repeat(24)`) — A 24-character string that satisfies ObjectId format constraints but reads as obviously synthetic (all `f`s), making it safe to use in any test that needs a valid-shaped ID that will never match a real document.
+- `MISSING_ID`: a 24-character string of `f` (`'f'.repeat(24)`). It is a valid ObjectId shape, intended for `findById`, `removeById`, and route-param lookups that should find nothing.
 
 ## Relationships
-
-Imported by contract and integration test files across multiple modules (`account`, `addresses`, `cart`, `delivery`, `example`, `inventory`, `invoicing`, `locales`, `notifications`, `orders`) as a shared "missing document" fixture, replacing the need for each test file to define its own fake ID.
+Imported by tests that need a "missing" identifier:
+- `src/modules/notes/tests/contract/api.contract.test.ts`
+- `src/modules/notes/tests/integration/capabilities.test.ts`
+- `src/modules/notes/tests/integration/service.test.ts`
+- `tests/contract/write-methods.test.ts`
+- `tests/integration/bad-bodies.test.ts`
 
 ## Notes
-
-- The all-`f` pattern is deliberate: a random hex string could be mistaken for a real ID by a developer reading logs or diffs; `ffff…` is immediately recognizable as a placeholder.
-- This is a constant, not a generator — every test that imports it gets the *same* ID. That is fine because it is only meant to never match, but it means two tests in the same file cannot both seed a document with this ID and then look it up.
+- All `f`s is deliberate: it reads as obviously fake, unlike a realistic hex string that could pass for a real example id.
+- No fixture should ever seed this id. Doing so would break the "not found" assumption.

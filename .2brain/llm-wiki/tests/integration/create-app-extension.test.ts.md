@@ -1,29 +1,30 @@
 ---
 source: tests/integration/create-app-extension.test.ts
-sha256: 0d487e39fafcb2aced1115703df553fd4fae237bb40444d279be0b95f92bb2a4
-generated_at: 2026-11-08T09:37:41.676585+00:00
-model: ollama:qwen3.8:27b
+source_sha256: cf61e8650853881f2013f9e06dd40cbe2b195377f477e88322eec1ede3c15c31
+context_sha256: d47e9b03c71bf538dba227c1d621e7a6b76af48d394c987de185a3779af14995
+generated_at: 2026-12-14T08:36:53.330079+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/create-app-extension.test.ts
 
 ## Purpose
-
-Integration test verifying the `extension` option of `createApp`. It confirms two properties: (1) an extension's routes are reachable (mounted ahead of the 404 catch-all), and (2) an app created without an extension exposes no extra routes. The test exercises the public `createApp({ extension })` API end-to-end via HTTP rather than inspecting internal wiring.
+Integration tests for the `extension` option of `createApp`. The option lets a process add extra routes that are mounted before the 404 catch-all. The demo profile's control surface is the only user. The file also guards the production-relevant opposite case: an app built without an extension carries nothing extra.
 
 ## Key elements
-
-- **`describe('createApp({ extension })')`** — top-level suite; the only block in this file.
-- **Test: "mounts the extension's routes ahead of the 404 catch-all"** — builds an app with an inline `extension` whose `install(extended)` callback registers `GET /__extension`, then asserts a 200 response with `{ mounted: true }`.
-- **Test: "mounts nothing when no extension is passed"** — builds an app with no arguments, requests the same path, and asserts a 404.
-- **`request(app)` (supertest)** — issues real HTTP requests against the Express app returned by `createApp`, giving route-ordering and middleware-chain coverage that unit tests would miss.
+- `describe('createApp({ extension })')` is the single test suite.
+- Test "mounts the extension's routes ahead of the 404 catch-all":
+  - Passes an `extension` whose `install(extended)` registers `GET /__extension`, which returns `{ mounted: true }`.
+  - Requests the route through `supertest` and expects status 200 and body `{ mounted: true }`.
+- Test "mounts nothing when no extension is passed":
+  - Calls `createApp()` with no arguments.
+  - Expects `GET /__extension` to return 404.
 
 ## Relationships
-
-- **`src/app.ts`** — exports the `createApp` function under test. The test calls it with and without the `extension` option and consumes the returned `app` (an Express instance) for supertest requests. No other symbols from `src/app.ts` are used.
+- Imports `createApp` from `src/app.ts` and uses the `{ app }` it returns.
+- It relies on `createApp` accepting `extension: { install(app) }` and calling `install` with the Express-style app before the 404 handler is added.
+- It drives `app` over HTTP using `supertest`, with no running server.
 
 ## Notes
-
-- The extension contract visible here is minimal: `{ install: (extended) => void }`. The `extended` parameter is expected to expose Express-style methods (`.get`, etc.), but the test does not assert its type beyond usage.
-- The file-level doc comment notes that the `afterBoot` lifecycle step is covered separately in `scenarios/demo-restore.test.ts`; this file deliberately does not test boot/listen ordering.
-- The production-relevant assertion is the second test (no extension ⇒ no extra routes), not the first; the first is primarily a demo-profile sanity check.
+- The header comment says `afterBoot`, the step between boot and listening, is the demo's first scenario build. This file does not test it.
+- The route path `/__extension` is a test-only fixture.

@@ -1,29 +1,27 @@
 ---
 source: src/infrastructure/observability/metrics-database.ts
-source_sha256: 1b84716c6aa77734300e3aa3080271d7a2bc5490c078dd3904d1b4f23b132434
+source_sha256: 4561f16705dd8ecd8dfbee61e6131ea5488fe9f5d009864d252d3dcfae49343f
 context_sha256: baf643ab6bed3d5169fa9244c9af590bd592a4e31c4ae1e7e72817588723b914
-generated_at: 2026-11-22T02:59:05.847363+00:00
+generated_at: 2026-12-14T07:58:01.886980+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/observability/metrics-database.ts
 
 ## Purpose
-Defines the Prometheus metrics for the database layer. At present that is a single counter for queries that mongod killed at their time limit. A timed-out query surfaces as a 503, the same as an outage. Without its own series, the 5xx alert cannot tell "slow" from "down".
+Defines the Prometheus metrics for the database layer. It currently holds a single counter for queries that mongod killed at their `maxTimeMS` limit. Such a timeout is returned as a 503, the same as an outage, so this separate series lets the 5xx alert tell "slow" from "down".
 
 ## Key elements
-- `queryTimeoutsTotal`: a `prom-client` `Counter` that counts queries stopped at `maxTimeMS` (mongod error 50).
-  - It is built from `counterConfig(...)`, using the generated metric definition for this counter.
-  - It is registered on `metricsRegistry`.
-  - It has no labels.
+- `queryTimeoutsTotal`: a `prom-client` `Counter`. It counts queries mongod stopped at `maxTimeMS` (error 50), "counted where the answer is derived". It has no labels. Its config is spread from `counterConfig(infrastructureMetricData.queryTimeoutsTotal)`. It is registered on `metricsRegistry`.
 
 ## Relationships
-- `src/infrastructure/observability/metrics-registry.ts`: supplies `metricsRegistry`, the registry the counter is attached to.
-- `src/infrastructure/observability/metric-config.ts`: supplies `counterConfig`, which turns the generated metric definition into `Counter` options.
-- The neighbors `src/app/error-handling.ts`, `src/infrastructure/http/errors.ts` and `tests/unit/infrastructure/http/errors.test.ts` are linked in the dependency graph. This file does not import them, and nothing in its content shows how they interact with it.
+- `src/infrastructure/observability/metrics-registry.ts`: supplies `metricsRegistry`, the only registry this counter is registered on.
+- `src/infrastructure/observability/metric-config.ts`: supplies `counterConfig`, which turns the metric data into `Counter` options.
+- `src/app/error-handling.ts` and `src/infrastructure/http/errors.ts` (and its test, `tests/unit/infrastructure/http/errors.test.ts`) are graph neighbors, but this file does not import them. Its comments say the counter is incremented "where the answer is derived", and it relates to the 503 response for timeouts. The increment site is not visible in this file.
 
 ## Notes
-- The counter is meant to be incremented "where the answer is derived", meaning where the timeout is detected. The increment is not in this file.
-- It is deliberately unlabelled. The log line carries the operation name.
-- A rate above zero means a query shape is too slow for the limit, or the database is saturated.
-- The module header points to a Prometheus operations doc, section "what-observability-metrics-exposes", for the operational documentation.
+- A rate above zero means either a query shape is too slow for the limit or the database is saturated.
+- The counter is deliberately unlabelled. The comment says the log line carries the operation name.
+- The metric definition comes from `infrastructureMetricData` in a generated module, `@infrastructure/observability/metrics.generated`.
+- The file imports `metricsRegistry` through a relative path and the other two modules through the `@infrastructure` alias.
+- Docs: `docs/understand/observability-layer.md#the-layer-in-one-table`.

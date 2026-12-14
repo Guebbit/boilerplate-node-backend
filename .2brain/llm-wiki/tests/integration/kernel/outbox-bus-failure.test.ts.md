@@ -1,31 +1,30 @@
 ---
 source: tests/integration/kernel/outbox-bus-failure.test.ts
-sha256: 8b9a5555ea151b359751bd6be195798dff53939f97068a148c38256839ce4303
-generated_at: 2026-11-14T23:16:31.663960+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 848721f0ca5295df5a71f2a3de3615331d8c17a3042625bfbad5b1283f574bf6
+context_sha256: 5fc02956b7b47d60ecbece76dbeb2934a007ef490b6d0cd6671a21b7dc3f3baa
+generated_at: 2026-12-14T08:38:08.353960+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/integration/kernel/outbox-bus-failure.test.ts
 
 ## Purpose
-
-Integration test verifying that `relayOutbox` gracefully handles an event-bus rejection: the outbox row must retain the rejection message in `lastError` and remain in `pending` status rather than being silently lost. This covers a failure path (`emitDomainEvent` rejecting) that the function itself never triggers under normal operation.
+Integration test for the outbox relay when the domain event bus itself rejects. It checks that `relayOutbox` stores the rejection reason in the row's `lastError` and leaves the row pending for retry, instead of recording an anonymous failure.
 
 ## Key elements
-
-- **Partial `jest.mock('@kernel/events', …)`** — Replaces only `emitDomainEvent` with a rejecting mock (`mockRejectedValue(new Error('bus broke'))`) and `domainEventsWired` with `() => true`; spreads `jest.requireActual` so the rest of the module still loads.
-- **`setupTestDb()`** — Initializes the in-memory test database before any test runs.
-- **`it('records the rejection message in lastError and reschedules', …)`** — Enqueues one event via `enqueueOutboxEvent` inside `withTransaction`, calls `relayOutbox()`, then asserts the return value is `{ retried: 1 }` and the persisted row still has `status: 'pending'` with `lastError` containing `"bus broke"`.
+- `setupTestDb()`: called at module level to set up the test database.
+- `jest.mock('@kernel/events', ...)`: a partial mock. It keeps the real module via `requireActual`, replaces `emitDomainEvent` with a mock that always rejects with `Error('bus broke')`, and makes `domainEventsWired` return `true`.
+- `describe('relayOutbox on a rejecting bus')` has a single test, "records the rejection message in lastError and reschedules":
+  - It enqueues a `note.published` event (payload `noteId`, `userId`, `title`; aggregate id `agg-1`) inside `withTransaction`.
+  - It asserts that `relayOutbox()` returns an object matching `{ retried: 1 }`.
+  - It asserts that the stored row (via `outboxEventModel.findOne().lean()`) has `status: 'pending'` and a `lastError` containing `'bus broke'`.
 
 ## Relationships
-
-- **`src/kernel/outbox.ts`** — Source of the system under test (`relayOutbox`, `enqueueOutboxEvent`) and the model used to inspect the persisted row (`outboxEventModel`).
-- **`src/infrastructure/runtime/database.ts`** — Provides `withTransaction`, used to enqueue the test event within a DB transaction.
-- **`tests/support/setup-test-db.ts`** — Provides `setupTestDb`, which configures the test database connection before tests execute.
-- **`tests/support/stub.ts`** — Provides `asStub`, used to cast a minimal object (`{ n: 1 }`) to satisfy the aggregate-payload type without constructing a real domain object.
+- `@kernel/outbox`: provides `enqueueOutboxEvent`, `relayOutbox` (the code under test) and `outboxEventModel` (used to read the row back).
+- `@infrastructure/runtime/database`: provides `withTransaction`, which supplies the `session` passed to `enqueueOutboxEvent`.
+- `@tests/setup-test-db` (`tests/support/setup-test-db.ts`): provides `setupTestDb`, which prepares the DB for the test.
+- `@kernel/events`: not a listed neighbor, but it is mocked so the bus always fails.
 
 ## Notes
-
-- The mock is deliberately partial: spreading `requireActual` ensures other exports from `@kernel/events` (consumed by other kernel modules) remain functional during the test.
-- `domainEventsWired: () => true` is included in the mock because the kernel's initialization path checks this; omitting it would cause the module to fail to wire up.
-- The `as never` cast on `'test.outbox'` sidesteps the typed event-name constraint, since this test only cares about the failure path, not event routing.
+- The mock works because `emitDomainEvent` does not reject on its own, as the file's header comment explains. The test forces that failure.
+- `domainEventsWired` is stubbed to `true`. This presumably lets the relay attempt delivery, but the file does not say so.

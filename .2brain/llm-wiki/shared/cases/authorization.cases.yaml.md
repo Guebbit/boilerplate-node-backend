@@ -1,37 +1,36 @@
 ---
 source: shared/cases/authorization.cases.yaml
-source_sha256: 1b0d42a55908dcd8771a26bdadab288888cc04da0a1f62f160909f8a16f873ba
-context_sha256: aa1a45305408ddcbc864618779cff1c86ed62013ac3c3d89cdb8cde985a4cf14
-generated_at: 2026-11-22T02:20:54.304158+00:00
+generated_at: 2026-12-14T07:28:26.303973+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # shared/cases/authorization.cases.yaml
 
 ## Purpose
-A shared, language-neutral table of authorization test cases that both backends (`boilerplate-node-backend` with CASL, and `boilerplate-php-laravel-backend` with an evaluator over `spatie/laravel-permission`) must answer identically. The file is committed byte-for-byte in both repositories, and each runs every case against its own implementation. It is deny-heavy by design: each `allow` exists only as a control proving that its neighbouring `deny` came from the rule and not from an evaluator that refuses everything.
+
+A shared, language-neutral table of authorization test cases that both backends (`boilerplate-node-backend` using CASL, and `boilerplate-php-laravel-backend` using an evaluator over `spatie/laravel-permission`) must answer identically. The file is committed byte-for-byte in both repositories, and each repo runs every case against its own implementation. It deliberately emphasizes `deny` cases, because a widened scope would not fail a happy-path-only suite. Each `allow` exists as the control for a neighbouring `deny`.
 
 ## Key elements
-- **`version: 1`** and a top-level **`cases:`** list.
-- **Case shape**, where each case is one sentence-style `name` plus:
-  - `caller`: the resolved caller. It has `id` (may be `null` for a guest), `scope` (`tenant` or `platform`, never both) and `tenantId` (`null` for platform). It holds rules either as a raw `permissions` list (to pin a single rule) or as a preset `role` plus optional `audience`, which each side expands from `shared/rules/authorization-roles.yaml`.
-  - `action`: one of the actions in `authorization-keys.generated.yaml`.
-  - `subject`: the CASL subject type, e.g. `Order`, `Product`, `Payment`, `Refund`, `Example`, `Locale`, `ObservabilitySnapshot`.
-  - `resource`: the row's attributes, such as `tenantId`, `userId` and `active`. If absent, the case asks about the action alone, as a route guard does.
-  - `expect`: `allow` or `deny`.
-- **Case groups** (section comments):
-  - Scope invariant: platform vs tenant. This includes a `manage` wildcard that never satisfies a bare `manage`, and mis-seeded wrong-scope rules that must be inert.
-  - Tenancy: cross-shop access is denied.
-  - Ownership: `read:Order` and `read:Payment` cover own rows only, while `display:*` rules read all rows. The `Example` module covers `update` on own rows vs `admin` on any row.
-  - Visibility: guests and customers see only active `Product` and `Locale` rows, while `display:Product` also sees inactive rows.
-  - Separated actions: the section begins with a comment on what `write` could not express. The visible content covers cases such as `export` and `create:Refund`.
+
+- `version: 1` and a top-level `cases:` list.
+- **Case shape**: `name` (a one-sentence description), `caller`, `action`, `subject`, optional `resource`, and `expect` (`allow` or `deny`).
+- **`caller`**: has `id`, `scope` (`tenant` or `platform`, never both), and optionally `tenantId`. It holds rules either as a raw `permissions` list (e.g. `[update:Note]`, to pin one rule) or as a preset `role` plus an optional `audience`. A role is expanded from `authorization-roles.generated.yaml` (the header comment refers to it as `rules/authorization-roles.generated.yaml` and as `shared/rules/authorization-roles.generated.yaml`) and the audience's rules are unioned in, so those cases follow the product when a role changes.
+- **`action`**: one of the actions in `authorization-keys.generated.yaml`.
+- **`subject`**: the CASL subject type.
+- **`resource`**: the row's attributes. If it is absent, the case asks about the action alone, as a route guard would.
+- **Case groups** (as section headers): the scope invariant; the notes module's own-row vs. staff `admin` doors; visibility; separated actions; `read` not being a subset of other actions; nothing granted by default (including an unknown subject, which is denied even for the most privileged caller); the `editor` role; the dictionary rules (`Locale`, `Translation`) on their own; the `moderator` role; the `locales.*` and `translations.*` families being unconnected; the staff actions `display` and `admin`; and a caller with no id not matching ownerless rows.
 
 ## Relationships
-- `shared/authorization-keys.generated.yaml`: defines the valid action set that each case's `action` must come from.
-- `shared/rules/authorization-roles.yaml`: the source that role-based cases (`role: admin`, `audience: customer`) are expanded from, so those cases follow the product when a role changes.
+
+- `shared/authorization-keys.generated.yaml` defines the valid `action` values that cases refer to.
+- `scripts/audit/tier-parity/tier-parity.ts` and `scripts/audit/spec-drift/SKILL.md` are audit tooling linked to this file in the dependency graph. The file's content does not show how they use it.
 
 ## Notes
-- Cases are kept as one-sentence claims. A case that needs a paragraph to explain signals that the model is wrong.
-- Raw-`permissions` cases pin a specific rule, while `role` cases track the role definitions.
-- A caller with `id: null` and `userId: null` on the resource must still be denied: owning nothing grants nothing.
-- Because the file is duplicated in both repositories, edits must be made identically in both.
+
+- The file must stay byte-identical across the two repos, or the "twins" guarantee fails.
+- The rule for each case: if it needs a paragraph to explain, the model is wrong, not the case.
+- A raw `permissions` list pins a single rule. A `role` case tracks product changes to that role.
+- Staff actions (`admin`, `display`) imply the plain action, but not the other way round. For example, `admin:Note` allows update and delete on others' notes but does not allow `read`.
+- A caller with no `id` must not match ownerless rows. An own-rows rule is dropped, not compiled into "userId is null".
+- A concrete rule seeded from the wrong scope must be inert, not merely unreachable through a route.
+- Several section headers in the file have no cases below them, so the file may be partly trimmed. Don't assume every group listed above is fully populated.

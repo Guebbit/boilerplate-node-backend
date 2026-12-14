@@ -1,38 +1,33 @@
 ---
 source: tests/unit/infrastructure/http/middlewares/rate-limit-store-clear.test.ts
-sha256: 9123c023df868e08f8fdcd46681d481ea3ea4256370eb07655518cf697fd0012
-generated_at: 2026-11-08T10:15:42.191290+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9123c023df868e08f8fdcd46681d481ea3ea4256370eb07655518cf697fd0012
+context_sha256: 2fdb97d5d21b83fa062e8fe8311e2d720b3fadafe1197cc8e3fee815dc8c703e
+generated_at: 2026-12-14T09:06:16.066630+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/middlewares/rate-limit-store-clear.test.ts
 
 ## Purpose
-
-Unit tests for `clearRateLimitCounters`, verifying that the e2e-reset path deletes only rate-limit keys under the limiter's own prefix, never performs a global flush, always closes the short-lived Redis client it opens, and degrades gracefully (no throw) when Redis is absent or unreachable.
+Unit tests for `clearRateLimitCounters`, the function the e2e reset uses so that a spent rate-limit budget does not outlive the data. The tests check that deletion is scoped to the limiter's own key prefix (never a flush), that the three result statuses are returned correctly, and that the short-lived Redis client is always closed.
 
 ## Key elements
-
-- **`calls`** – mutable recorder (`patterns`, `deleted`, `closed`) reset in `beforeEach`; each test asserts against it to confirm exact SCAN/DEL/close behavior.
-- **`connectError`** – optional `Error` that, when set, makes the fake `connect()` reject, simulating a down Redis.
-- **`fakeClient()`** – stand-in for a `node-redis` client. Notable that `scanIterator` is an **async generator** (two yields: a batch of two keys, then an empty batch to signal end).
-- **`jest.mock('redis')`** – replaces `createClient` with `fakeClient`.
-- **`jest.mock('@infrastructure/adapters/logger')`** – silences all logger methods.
-- **Four `it` blocks** covering:
-  1. Prefix-scoped delete (`rate-limit:*`) and correct `deleted` count.
-  2. Client is closed exactly once on the happy path.
-  3. `undefined` URL → `{ status: 'not-configured', deleted: 0 }`, no SCAN issued.
-  4. Connection rejection → `{ status: 'unreachable', deleted: 0 }`, client still closed.
+- `calls`: per-test recorder of the SCAN patterns requested, the key batches passed to `DEL`, and the number of `close()` calls.
+- `connectError`: set by a case to make the fake client's `connect()` reject.
+- `fakeClient()`: node-redis stand-in with `on`, `connect`, `scanIterator`, `del`, `close` and `destroy`. `scanIterator` is an async generator that yields two batches, one with two keys (`rate-limit:auth:a`, `rate-limit:payments:b`) and one empty.
+- `jest.mock('redis')`: makes `createClient` return the fake client.
+- `jest.mock('@infrastructure/adapters/logger')`: stubs `warn`, `error` and `info`.
+- Test cases:
+  - Deletes only keys matching `rate-limit:*` and returns `{ status: 'cleared', deleted: 2 }`.
+  - Calls `close()` once on the client it opened.
+  - With an `undefined` URL, returns `{ status: 'not-configured', deleted: 0 }` and never scans.
+  - When `connect()` rejects with `ECONNREFUSED`, resolves `{ status: 'unreachable', deleted: 0 }` instead of rejecting, and still closes the client.
 
 ## Relationships
-
-- **`src/infrastructure/http/middlewares/rate-limit-store.ts`** – the module under test; this file imports and exercises `clearRateLimitCounters` exclusively.
-- **`redis`** (mocked) – the real module the SUT calls; mocked here so no live server is needed.
-- **`@infrastructure/adapters/logger`** (mocked) – the SUT logs warnings/errors; mocked to keep tests deterministic and silent.
+Tests `clearRateLimitCounters` from `src/infrastructure/http/middlewares/rate-limit-store.ts`. The `redis` module and the logger adapter are mocked, so no real Redis connection is made.
 
 ## Notes
-
-- The SUT contract is **never-throws**: every failure mode is encoded in a `status` field (`'cleared' | 'not-configured' | 'unreachable'`) rather than a rejection. Tests assert `resolves`, not `rejects`.
-- `scanIterator` must be an async generator (not a plain promise) because `node-redis` exposes it as `AsyncIterable`. The eslint-disable comment in `fakeClient` documents this contract.
-- The SCAN pattern is hardcoded to `rate-limit:*` in the assertions—this is the "only the limiter's own prefix, never a flush" guarantee the file header calls out.
-- The client's `close()` is expected **even when `connect()` rejects**, confirming the SUT wraps connection failure in a try/finally (or equivalent).
+- The `rate-limit:*` pattern is asserted exactly, which pins the prefix the limiter uses.
+- `not-configured` is deliberately a separate status from an empty `cleared` result.
+- The `scanIterator` mock has an `eslint-disable` for `require-await` because the async generator shape is the contract, since `scanIterator` is an `AsyncIterable`.
+- `beforeEach` resets `calls` and `connectError`.

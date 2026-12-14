@@ -1,36 +1,34 @@
 ---
 source: tests/support/spec-ids.ts
-sha256: 9ce927acf0dd63d95d016aba62a79d16523221ce1be42901992fa40834799503
-generated_at: 2026-11-08T10:00:50.543164+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9ce927acf0dd63d95d016aba62a79d16523221ce1be42901992fa40834799503
+context_sha256: 429b64f309f078fe70700c358cdbe5b9fa82f51427c37e7ba30c33868497c202
+generated_at: 2026-12-14T08:52:16.849869+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/spec-ids.ts
 
 ## Purpose
-
-Identifies every `Id`-typed field in an operation's request (path, query, and body) by walking the resolved OpenAPI schema tree and matching the shared `Id` pattern. This lets the malformed-ids integration test exercise the one-answer-per-position rule on every route the spec declares—including routes added after this file was written—without a hand-maintained field list.
+Test-support helpers that locate every place `openapi.yaml` lets a request carry an id (path params, query params, JSON body fields). Ids are identified by matching the shared `Id` schema's pattern (`CONTRACT_ID_PATTERN`) rather than a hand-maintained list, so `malformed-ids.test.ts` can check the one-answer-per-position rule on every declared route, including routes added later.
 
 ## Key elements
-
-- **`Segment`** (type) — A single step down a body: an object key (`string`) or `0` for the first element of an array.
-- **`isContractId`** — Returns `true` when a `SchemaNode`'s `pattern` equals `CONTRACT_ID_PATTERN`, i.e. the node is the contract's shared `Id` type.
-- **`idFieldsOf`** — Recursively walks a resolved body/query schema (properties, `items`, `oneOf`/`anyOf` variants) and returns all `Segment[]` paths that terminate at an `Id`-typed node.
-- **`idPathParameters`** — Filters an `Operation`'s path parameters to those whose schema is the contract `Id`.
-- **`idQueryFields`** — Returns `Segment[][]` for every `Id`-typed field reachable through the operation's query parameters.
-- **`idBodyFields`** — Returns `Segment[][]` for every `Id`-typed field in the operation's body schema.
-- **`fieldName`** — Joins a `Segment[]` into the dotted name a 422 response would report (e.g. `items.0.productId`).
-- **`setPath`** — Writes `value` at a `Segment[]` path on a mutable target, auto-creating intermediate `{}` or `[]` containers as needed.
+- `Segment` – type for one step down a body: an object key (`string`) or `0`/number for an array slot.
+- `isContractId(node)` – true when a resolved schema node's `pattern` equals `CONTRACT_ID_PATTERN`.
+- `idFieldsOf(node, prefix?)` – recursively collects the key paths of all id-typed fields in a resolved schema. It descends into `properties`, `items` (recorded as segment `0`), and `oneOf`/`anyOf` variants (same prefix).
+- `idPathParameters(operation)` – names of path parameters whose schema is the contract id.
+- `idQueryFields(operation)` – id paths within query parameters, each starting with the parameter name.
+- `idBodyFields(operation)` – id paths within the operation's `bodySchema`.
+- `fieldName(segments)` – joins segments with `.` into the dotted name a 422 reports (e.g. `items.0.productId`).
+- `setPath(target, segments, value)` – writes `value` at a path in a mutable object, creating intermediate objects, or arrays when the next segment is a number. Existing non-null objects are reused.
 
 ## Relationships
-
-- **`src/infrastructure/http/ids.ts`** — Supplies `CONTRACT_ID_PATTERN`, the single source of truth for what makes a schema an `Id`.
-- **`tests/support/spec-walk.ts`** — Provides the `Operation` and `SchemaNode` types this file uses to navigate the resolved spec tree.
-- **`tests/integration/malformed-ids.test.ts`** — Primary consumer; calls the `id*` helpers to enumerate every id position per route and asserts the one-answer rule.
-- **`tests/support/spec-arbitraries.ts`** — Sibling support module in the same test suite; shares the `Segment`/field-path vocabulary for generating malformed-id payloads.
+- Imports `CONTRACT_ID_PATTERN` from `src/infrastructure/http/ids.ts`, tying spec detection to the runtime id definition.
+- Imports the `Operation` and `SchemaNode` types from `tests/support/spec-walk.ts`, which supplies the resolved operations and schemas these helpers inspect.
+- Per its header comment, `tests/integration/malformed-ids.test.ts` uses these helpers to walk id positions.
+- `tests/support/spec-arbitraries.ts` and `tests/fuzz/negative.fuzz.test.ts` are neighbors in the graph, but this file shows no direct interaction with them.
 
 ## Notes
-
-- Array positions are always represented by the literal `0` (not an arbitrary index), matching the "first element" convention in both `idFieldsOf` and the 422 field-name format.
-- `setPath` decides whether to create an intermediate `[]` vs `{}` by inspecting the *next* segment's type, so callers can pass a fresh `{}` as the root.
-- Detection is purely pattern-based; adding a new `Id` field to `openapi.yaml` requires no changes here.
+- Detection relies on exact pattern equality, so an id schema with a different pattern is not recognized.
+- `idFieldsOf` only follows `properties`, `items`, `oneOf` and `anyOf`. Other composition keywords are not traversed.
+- Array items are represented only by index `0`, which stands for the first element.
+- `setPath` mutates `target` and does not validate that it is an object.

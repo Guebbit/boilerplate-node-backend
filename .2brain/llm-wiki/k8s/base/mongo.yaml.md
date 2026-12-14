@@ -1,27 +1,48 @@
 ---
 source: k8s/base/mongo.yaml
-source_sha256: f8bda4cd2fa856829da59d565f3706b616e1565c7897358b75d720a9a89cc8cb
-context_sha256: ee6163ff8b060259d200e7cf8052eae16278aaf2526d9cc4b231cbe1f16256e4
-generated_at: 2026-11-22T01:37:26.910608+00:00
+source_sha256: e5eb012445ab849cf1796e44ae85861dd0db8c70b7ba0bf240dbe18e83a793f1
+context_sha256: 9b94c020c2839d2c249e2358bd1c6829821d84510e218b9f1bcae474bdf0f0ef
+generated_at: 2026-12-14T06:58:10.342428+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # k8s/base/mongo.yaml
 
 ## Purpose
-Defines the MongoDB deployment for the Kubernetes base: a single-node MongoDB run as a one-member replica set (`rs0`). The app uses transactions, which require a replica set even with one node. The rig has no TLS and no auth (one namespace, one node, nothing published). A real deployment brings its own managed Mongo and sets `NODE_DB_URI`.
+Kustomize base manifest that runs MongoDB on the rig as a one-member replica set (`rs0`). The app uses transactions, which require a replica set even with a single node. There is no TLS and no auth, because the rig is one namespace, one node, and nothing is published. A real deployment supplies its own managed Mongo and sets `NODE_DB_URI`. The file's header comment calls it the Kubernetes counterpart of the compose init script.
 
 ## Key elements
-- **StatefulSet `mongo`**: 1 replica running `mongod --replSet rs0 --bind_ip_all`. The image is the official `mongo:9.0.4`, pinned by digest. It exposes port 27017 (named `mongo`) and requests 100m CPU and 256Mi memory, with a 1Gi memory limit. The readiness probe runs `mongosh` with `db.adminCommand('ping')` every 5s. A `data` volumeClaimTemplate (2Gi, ReadWriteOnce) is mounted at `/data/db`.
-- **Service `mongo`**: headless (`clusterIP: None`) with `publishNotReadyAddresses: true`, so `mongo-0.mongo` resolves to the pod even before it is Ready.
-- **Job `mongo-init`**: `backoffLimit: 6`, `restartPolicy: OnFailure`. It waits for ping on `mongo-0.mongo`, then runs `rs.status()`. If that throws (set not initiated), it calls `rs.initiate` with `_id: 'rs0'` and a single member at `mongo-0.mongo:27017`. It finally waits until `rs.isMaster().ismaster` is true.
+- **StatefulSet `mongo`** (1 replica)
+  - Image: `mongo:9.0.8`, pinned by digest.
+  - Command: `mongod --replSet rs0 --bind_ip_all`.
+  - Port: `27017`, named `mongo`.
+  - Storage: a 2Gi `ReadWriteOnce` `data` volumeClaimTemplate mounted at `/data/db`, plus an `emptyDir` at `/tmp`.
+  - Resources: requests of 100m CPU and 256Mi memory, and a 1Gi memory limit.
+  - Readiness probe: `mongosh` runs `db.adminCommand('ping')`. This answers before the set has a primary.
+  - Hardening:
+    - Runs as uid/gid 999 (`runAsNonRoot`), with `fsGroup: 999`.
+    - `RuntimeDefault` seccomp profile.
+    - Read-only root filesystem.
+    - No privilege escalation.
+    - All capabilities dropped.
+    - Service account token not mounted.
+- **Service `mongo`**: headless (`clusterIP: None`) with `publishNotReadyAddresses: true`. `mongo-0.mongo` resolves to the pod.
+- **Job `mongo-init`**: runs the same image and the same non-root user.
+  - It waits for `mongo-0.mongo` to answer `ping`.
+  - It runs `rs.status()`. If that throws, it calls `rs.initiate` with member host `mongo-0.mongo:27017`.
+  - It then waits until `rs.isMaster().ismaster` is true.
+  - `backoffLimit: 6`, `restartPolicy: OnFailure`.
+  - `HOME=/tmp` on an `emptyDir`, so mongosh can write its history on the read-only root.
+  - Memory limit 576Mi, which is twice the measured ~273 MiB peak for mongosh.
 
 ## Relationships
-The graph neighbors (`app.yaml`, `kustomization.yaml`, `networkpolicy.yaml`, `setup.yaml`) are not referenced in this file's content. The only hint of a consumer is the comment saying a deployment that brings its own managed Mongo sets `NODE_DB_URI`.
+- `k8s/base/kustomization.yaml` presumably lists this file as a base resource. That is an assumption from the file's location, and the manifest doesn't show it.
+- `k8s/base/networkpolicy.yaml` and `k8s/base/setup.yaml` are base neighbors. This file refers to neither, so any coupling (for example, policy selecting the `mongo` or `mongo-init` pod labels) is not visible here.
+- `k8s/.kube-linter.yaml` is the lint config for the k8s manifests. The hardening settings here (non-root, read-only root filesystem, dropped capabilities, resource requests and limits) are the kind of thing that linter checks.
 
 ## Notes
-- The readiness probe only checks `ping`, which succeeds before a primary exists. Waiting for a primary is the init Job's responsibility, so pod Ready does not mean the replica set is usable.
-- The replica set member host is the StatefulSet DNS name (`mongo-0.mongo:27017`), not `localhost`. This lets drivers in other pods reach it.
-- The init Job is idempotent: it uses `rs.status()` throwing as the signal to initiate.
-- Pod-level hardening stops at the `RuntimeDefault` seccomp profile and `automountServiceAccountToken: false`. The official image starts as root, chowns its data directory, then drops to `mongodb`, so it can't run with a read-only root or fully dropped capabilities.
-- The image digest is duplicated in the StatefulSet and the Job. Update both together.
+- The replica set host name is `mongo-0.mongo:27017`, not `localhost`. Other pods must be able to reach the member through the driver, so the headless Service publishes not-ready addresses so the init Job can reach the pod before it is Ready.
+- Readiness only means mongod responds. A primary exists only after `mongo-init` completes.
+- The init Job is idempotent: `rs.status()` throwing signals an uninitiated set.
+- Both containers run as uid 999 from the start. The image entrypoint therefore never chowns or drops privileges.
+- The Job's memory limit is deliberately set so that an OOM shows up as a real change, not as `backoffLimit` retries.

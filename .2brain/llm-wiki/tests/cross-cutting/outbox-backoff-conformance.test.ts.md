@@ -1,23 +1,25 @@
 ---
 source: tests/cross-cutting/outbox-backoff-conformance.test.ts
-sha256: 889faac3b5f2b0542d3bb1982ca43d23d75ff3a2fb6ea53b7741fc819e827582
-generated_at: 2026-11-08T09:29:04.701449+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 889faac3b5f2b0542d3bb1982ca43d23d75ff3a2fb6ea53b7741fc819e827582
+context_sha256: d052576a4809da2e88ec929f83572555102508fcbbaeeec801d25231879c97f9
+generated_at: 2026-12-14T08:30:48.030118+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/outbox-backoff-conformance.test.ts
 
 ## Purpose
-Cross-language conformance test that asserts the TypeScript `outboxBackoffMs` function returns the same delay values as the PHP twin. It loads a shared YAML case file (`shared/cases/outbox-backoff.cases.yaml`) and checks each case's expected `delayMs` against the live implementation, ensuring both implementations stay in lockstep.
+A conformance test that runs the shared case file `shared/cases/outbox-backoff.cases.yaml` against the TypeScript `outboxBackoffMs` function. The same cases are meant to be answered identically by the PHP twin's outbox relay, so both implementations stay in agreement on retry backoff delays.
 
 ## Key elements
-- **`backoffCase`** — Zod schema extending `caseBase` with two fields: `failedAttempts` (positive int) and `delayMs` (positive int). Describes one input/output pair for the backoff function.
-- **`describeCases('outbox-backoff', backoffCase, …)`** — Test runner that reads the shared cases, validates them against `backoffCase`, and for each case asserts `outboxBackoffMs(failedAttempts) === delayMs`.
+- `backoffCase`: a zod schema extending `caseBase` with two fields, `failedAttempts` (positive integer, the number of failed dispatches) and `delayMs` (positive integer, the expected wait before the next attempt).
+- `describeCases('outbox-backoff', backoffCase, ...)`: registers the suite. For each case, it asserts `outboxBackoffMs(one.failedAttempts)` equals `one.delayMs`.
 
 ## Relationships
-- **`src/kernel/outbox.ts`** — Source of `outboxBackoffMs`, the function under test. This test is its primary behavioral spec.
-- **`tests/support/cases.ts`** — Provides `caseBase` (base Zod fields shared across all case schemas) and `describeCases` (the runner that loads the YAML file, validates, and executes the assertion callback).
+- `src/kernel/outbox.ts`: provides `outboxBackoffMs`, the function under test (imported via the `@kernel/outbox` alias).
+- `tests/support/cases.ts`: provides `caseBase` and `describeCases` (imported via the `@tests/cases` alias). They supply the shared case-loading and test-registration machinery. This file only defines the case shape and the assertion.
 
 ## Notes
-- The case data lives in `shared/cases/outbox-backoff.cases.yaml`; adding a new backoff scenario means editing that YAML, not this file. The test name `'outbox-backoff'` is the key that maps to the YAML file name.
-- Both `failedAttempts` and `delayMs` are constrained to positive integers — zero or negative values will fail schema validation before the assertion ever runs.
+- The YAML file is the source of truth for expected values. Changing the backoff behavior means updating those cases so the PHP implementation keeps matching.
+- The test contains no backoff logic or expected values of its own. All of them come from the shared cases.
+- The schema accepts only positive integers, so a case with `failedAttempts` of 0 or a non-positive `delayMs` would fail validation.

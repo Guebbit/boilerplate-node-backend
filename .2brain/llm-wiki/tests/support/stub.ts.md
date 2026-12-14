@@ -1,24 +1,27 @@
 ---
 source: tests/support/stub.ts
-sha256: b1ce61d368e410e5b9925e56a92bc7b098fa7901dedd5dac874872a790080ea2
-generated_at: 2026-11-08T10:01:32.813056+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b1ce61d368e410e5b9925e56a92bc7b098fa7901dedd5dac874872a790080ea2
+context_sha256: 6e831e0e2efc75d5af15cbbed83e5102d69a5d8f921862167271b29fa69539b3
+generated_at: 2026-12-14T08:52:56.060050+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/stub.ts
 
 ## Purpose
-A single, named helper for casting hand-built test stubs to the framework types they stand in for (e.g., `Request`, `Response`, Mongoose `CastError`). It centralises the one unavoidable double-cast (`as unknown as T`) so it lives behind a meaningful name instead of being scattered inline across every test suite.
+Provides a single, sanctioned cast helper for hand-built test stubs. A stub can't structurally satisfy large framework types such as `Request`, `Response`, or Mongoose's `CastError`, so some cast is unavoidable. Centralizing it here replaces scattered `as unknown as T` double casts with one searchable, named function.
 
 ## Key elements
-- **`asStub<T extends object>(value: unknown): T`** — The sole export. Casts an arbitrary `unknown` value to `T`. The type parameter is supplied at the call site (e.g. `asStub<Request>(stub)`) to make the intent explicit.
+- `asStub<T extends object>(value: unknown): T`: casts any value to `T`. The caller supplies the type explicitly, e.g. `asStub<Request>(stub)`.
 
 ## Relationships
-- Consumed by test files across `src/modules/account/tests/` (unit, integration, factories, strategy-doubles) to cast lightweight objects into full framework types.
-- Also used by `src/modules/analytics/tests/unit/relay.test.ts` and `src/modules/audit-logs/tests/integration/repository.test.ts`, making it a cross-module test-support utility.
-- Pairs with `src/modules/account/tests/factories.ts` and `src/modules/account/tests/strategy-doubles.ts`, which build the stub objects that are then cast through `asStub`.
+The file's own imports aren't shown. Its graph neighbors are the test suites and support helpers that use it to type their stubs:
+- Integration and unit tests: the notes module tests (`capabilities`, `service`, `manifest`) and `tests/integration/*` (`app-without-modules`, `bad-bodies`, `ephemeral-mongod`, `kernel/outbox`, `language-neutral-routes`, `span-client-address`).
+- Cross-cutting conformance tests: `contract-error-declarations`, `rate-limit-keys-conformance`, `request-headers-conformance`.
+- Sibling support modules: `tests/support/contract.ts`, `contract-data.ts`, and `express.ts`.
 
 ## Notes
-- The project's `no-restricted-syntax` ESLint rule bans inline `as unknown as T` double-casts everywhere; this file is the single sanctioned exception (it carries an `eslint-disable-next-line` for `no-unnecessary-type-parameters`).
-- The type parameter is **intentional**, not a lint smell: it is the call site's declaration of what the stub represents. Do not "simplify" it away.
-- The file lives under `tests/support/`, not under any module's `tests/` directory, signalling it is a shared, module-agnostic helper.
+- The `no-restricted-syntax` lint rule bans the inline double cast everywhere. This file is the only place the conversion happens.
+- The `@typescript-eslint/no-unnecessary-type-parameters` rule is disabled on this line on purpose. The type parameter is the call site's declaration and appears only in the return type.
+- `T` is constrained to `object`, so primitives can't be passed as the target type.
+- The cast is unchecked. A stub that doesn't match `T` is not caught at compile time.

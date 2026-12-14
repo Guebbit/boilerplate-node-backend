@@ -1,37 +1,55 @@
 ---
 source: tests/unit/infrastructure/http/middlewares/locale.test.ts
-sha256: 65773478007b4cc06ce47919a8583e4d45100747ffcfbbb92197af9990eb58ca
-generated_at: 2026-11-08T10:14:28.779680+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 66e1a52634aafd879677862a6f5b6262a1031bfa8aeeb8eabfa0878093f5af4b
+context_sha256: d9009fe65ac3180c2c32c7892b0041d18951577b583f4af1a560a2a2e8172133
+generated_at: 2026-12-14T09:05:25.125546+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/middlewares/locale.test.ts
 
 ## Purpose
-
-Unit tests for the `attachLocale` Express middleware. Verifies locale negotiation from `Accept-Language`, AsyncLocalStorage context propagation around `next()`, response header correctness (`Content-Language`, `Vary`), fallback behaviour for invalid/unserved locales, and the interaction with the served-language registry.
+Unit tests for the `attachLocale` Express middleware (`src/infrastructure/http/middlewares/locale.ts`) and its language-neutral-read helpers. The file documents and pins the middleware's four jobs. It negotiates a locale from `Accept-Language` and puts it on the request. It runs `next` inside the locale context so ambient `t()` calls see the request's language. It sets `Content-Language` to the locale actually served. It appends `Vary: Accept-Language`.
 
 ## Key elements
-
-- **`makeRequest(acceptLanguage?)`** — Builds a stub `Request` using `Object.create(express.request)` so the real `acceptsLanguages` (backed by `negotiator`) is present, then assigns a headers object.
-- **`makeResponse()`** — Returns a stub `Response` with mocked `set` and `vary` (both `jest.fn()`).
-- **`negotiate(header)`** — Convenience helper: runs `attachLocale` once and returns `request.locale` for quick assertion.
-- **`describe('attachLocale')`** — Core contract tests: locale assignment, context scoping (`getCurrentLocale` / `getLocaleContext` inside vs. outside `next`), context cleanup after the chain, `Content-Language` accuracy, `Vary` append semantics, no-throw on malformed headers, single `next` call, case/regional resolution, q-weight ordering, `q=0` exclusion.
-- **`describe('behaviour deltas from the hand-rolled parser')`** — Pins two deliberate differences from the old `negotiateLocale`: unparseable q-weight drops the tag (instead of defaulting to 1.0), and bare `*` resolves to the fallback (achieved by ordering the fallback first in the candidate list).
-- **`describe('attachLocale against the served languages')`** — Exercises the `setServedLanguages` / `resetServedLanguages` registry: switched-on registered languages, switched-off deployed languages, unregistered languages, regional matching (`es-MX` → `es`), and priority among multiple switched-on languages.
+- **`makeRequest(acceptLanguage?)`** builds a request from `Object.create(express.request)`, so `acceptsLanguages` is Express's real negotiator (`accepts`/`negotiator`) rather than a hand-rolled stub. It is wrapped with `asStub<Request>`.
+- **`makeResponse()`** is a stub response with `jest.fn()` for `set` and `vary`.
+- **`negotiate(header)`** runs `attachLocale` for one header and returns `request.locale`.
+- **`getOf(path, method)`** builds an Italian request with `method` and `path` shadowed via `Object.defineProperties`. `path` is a getter on Express's request prototype, so it is shadowed rather than assigned.
+- **`describe('attachLocale')`** covers:
+  - `request.locale` and `request.t` are set.
+  - `next` runs inside the locale context (`getCurrentLocale()` and `getLocaleContext()` are checked from within `next`).
+  - No context is left after the chain returns.
+  - `Content-Language` carries the served locale, not the requested one (e.g. `zz` falls back).
+  - `response.vary` is called with `'Accept-Language'`. It is asserted as `vary` rather than `set` because `vary` appends and preserves CORS's `Vary: Origin`.
+  - A malformed header does not throw.
+  - `next` is called exactly once.
+  - A table of tag resolutions: `it`, `IT`, `it-CH` → `it`, and `en-GB` → `en`.
+  - The highest q-weight wins over header order.
+  - `q=0` refuses an entry.
+- **`describe('behaviour deltas from the hand-rolled parser')`** pins two deliberate differences from the old `negotiateLocale`:
+  - An unparseable q-weight (`it;q=banana`) drops the tag, so the result is the fallback locale.
+  - A bare `*` resolves to the fallback locale, because `attachLocale` orders the fallback first among the offered candidates.
+- **`describe('attachLocale against the served languages')`** uses `setServedLanguages(enabled, disabled)` and resets it in `afterEach`. It covers:
+  - A registered language with no deployed file is picked once switched on.
+  - `Content-Language` carries that language.
+  - Switched-off, unregistered and deployed-but-disabled languages fall back.
+  - A regional tag (`es-MX`) matches `es`.
+  - q-weights are respected among the enabled languages.
+  - A switched-off first choice is skipped in favour of the next one.
+  - Before any refresh, exactly the deployed files are served (`es` falls back, `it` is served).
+- **`describe('a language-neutral read')`** seeds `setLanguageNeutralReads([...])` in `beforeAll` and clears it in `afterAll`. It tests `isLanguageNeutral` as follows:
+  - Listed paths are recognised, including `/locales/{locale}` patterns and a trailing slash. `/config` is also recognised, and it is not in the seeded list.
+  - `/notes`, `/notes/e1`, `/locales/it/entries` and `/locales/translations/product/p1` are not recognised.
+  - Only reads count: a `PUT` to `/locales/it` is not neutral.
+  - `HEAD` is treated like `GET`.
+  - The visible content also imports `labelNeutralRefusal`, but its tests are not shown here.
 
 ## Relationships
-
-- **`src/infrastructure/http/middlewares/locale.ts`** — The unit under test; imports `attachLocale`.
-- **`src/infrastructure/i18n/index.ts`** — Re-exports the i18n API the tests assert against: `getCurrentLocale`, `getFallbackLocale`, `getLocaleContext`, `listServedLocales`, `resetServedLanguages`, `setServedLanguages`.
-- **`src/infrastructure/i18n/context.ts`** — Source of `getCurrentLocale` / `getLocaleContext`; the tests verify AsyncLocalStorage is active only inside `next`.
-- **`src/infrastructure/i18n/served.ts`** — Source of `setServedLanguages` / `resetServedLanguages` / `listServedLocales`; the "served languages" describe block drives the registry state.
-- **`src/infrastructure/i18n/catalog.ts`** — Underpins the locale→translation binding that `request.t` exposes (asserted as `typeof request.t === 'function'`).
-- **`tests/support/stub.ts`** — Provides `asStub<T>` to wrap plain objects as typed stubs for the request/response fakes.
+- **`src/infrastructure/http/middlewares/locale.ts`** is the code under test. It supplies `attachLocale`, `isLanguageNeutral`, `labelNeutralRefusal` and `setLanguageNeutralReads`.
+- **`src/infrastructure/i18n/index.ts`** is the i18n barrel the tests import from. It supplies `getCurrentLocale`, `getFallbackLocale`, `getLocaleContext`, `listServedLocales`, `setServedLanguages` and `resetServedLanguages`. These are used to observe the ambient context and to control which languages are served. `catalog.ts`, `context.ts` and `served.ts` sit behind that barrel, and this file does not import them directly. The context and served-language behaviour the tests exercise belongs to `context.ts` and `served.ts`.
+- **`tests/support/stub.ts`** supplies `asStub`, imported as `@tests/stub`. It is used to type the partial request and response objects.
 
 ## Notes
-
-- Requests are built with `Object.create(express.request)` specifically so `acceptsLanguages` is the **real** `negotiator`-backed method, not a hand-rolled stand-in. This means the tests exercise `negotiator`'s edge-case semantics (e.g., unparseable q-weights) rather than a simplified parser.
-- The `Vary` test asserts `response.vary` (append) rather than `response.set` (replace), because the middleware must not clobber a `Vary: Origin` already set by CORS middleware.
-- The "served languages" block calls `resetServedLanguages()` in `afterEach`; forgetting this would leak registry state into subsequent test files if they share the module cache.
-- The `negotiate` helper is module-scoped (not inside a `describe`), so it's available to both the main and served-languages suites without duplication.
+- The "inside the locale context" test is the key regression guard. If `next()` is hoisted out of `runWithLocaleContext`, `request.t` stays correct but ambient `t()` silently falls back to English.
+- Served-language state is global. The tests that change it must reset it (`resetServedLanguages()` in `afterEach`, or `setLanguageNeutralReads([])` in `afterAll`).

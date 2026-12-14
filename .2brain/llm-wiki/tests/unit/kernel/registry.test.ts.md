@@ -1,33 +1,49 @@
 ---
 source: tests/unit/kernel/registry.test.ts
-sha256: 75713a5e74b1ae260567c6ace86e6f44a0c1190c5d01cbbdf1b58d8f3ae86b09
-generated_at: 2026-11-08T10:28:00.537226+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c2135552415dd5f63dc62deddc356c2fce861e515091c58b8d7cf65cdff8af89
+context_sha256: 6e86ba404c15de79480d9fb60c5c315d92de4e2805d2d7dc154dd0f3ac325c05
+generated_at: 2026-12-14T09:16:59.941688+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/registry.test.ts
 
 ## Purpose
-
-Unit tests for every public function exported by `@kernel/registry`. They verify the boot-time flattening and validation contract: each resolver produces a correct lookup or array from an `AppModule[]`, and duplicate-key resolvers throw rather than silently overwrite. The file deliberately omits dependency-graph assertions (cycles, `dependsOn`, unknown modules) because those are enforced by each module's `module.yaml` and `.dependency-cruiser.cjs`, not by the registry at boot.
+Unit tests for the kernel registry (`@kernel/registry`). They check that `registerModules` calls each module's `subscribe`, and that the `resolve*` helpers flatten per-module declarations into a single lookup or array. They also check that duplicate or malformed declarations fail at boot. Each test builds stub `AppModule` objects, with no real modules.
 
 ## Key elements
+- **`titleRules` / `bodyRules`**: small `z.strictObject` schemas with one optional string field each. They serve as `fieldRules` in the translatable stubs.
+- **`registerModules`**:
+  - Calls `subscribe` once on every module that declares one.
+  - A module with no `subscribe` is skipped without error.
+- **`resolveTranslatables`**:
+  - Merges modules into one lookup keyed by `entityType`.
+  - Returns `{}` when none are declared.
+  - Throws, with the duplicated `"product"` key in the message, when two modules declare the same `entityType`.
+- **`resolvePersonalDataSections`**:
+  - Flattens every module's sections into one array, in declaration order.
+  - `'none'` contributes nothing.
+  - A module with several sections contributes all of them.
+- **`resolvePersonalDataMinimisers`**: collects only the `minimise` hooks that are declared, in order. It skips sections and modules without one.
+- **`resolvePublicEvents`**:
+  - Builds a lookup keyed by domain event name, e.g. `order.created`.
+  - Returns `{}` when none are declared.
+  - Throws on a duplicate event name.
+- **`resolveSitemapSources`**:
+  - Builds a lookup keyed by source name.
+  - Returns `{}` when none are declared.
+  - Throws on a duplicate name.
+  - Rejects names that are not lowercase letters. The `it.each` cases are `blog-posts`, `Notes`, `notes2`, the empty string and a 33-character string, and the error must match `/lowercase letters/`.
+- **`resolveStaffReadPurposes`**: merges per-module declarations into one lookup keyed by audit action. The visible part of the file shows only the first test.
 
-- **`registerModules` tests** — asserts `subscribe` is called once per module that declares it, and that a module without `subscribe` is a valid no-op, not an error.
-- **`resolveTranslatables` tests** — verifies flattening into a single `{ entityType → TranslatableTarget }` map; empty object when no module declares one; throws (matching the entity-type name) when two modules claim the same `entityType`.
-- **`resolvePersonalDataSections` tests** — verifies flattening into a flat array in declaration order; `'none'` contributes nothing; a single module may contribute multiple sections; all-`none` yields `[]`.
-- **`resolvePersonalDataMinimisers` tests** — verifies that only sections declaring a `minimise` hook are collected, in order, while sections without one are skipped.
-- **`resolvePublicEvents` tests** — verifies flattening into a `{ eventName → { toPublicEvent } }` map; empty object when absent; throws (matching the event name) on duplicate domain-event claims.
-- **`resolveBrowserEvents` tests** — verifies flattening into a `{ eventName → handler }` map; modules without `browserEvents` are skipped; throws on duplicate browser-event names.
+`resolveLanguageNeutralReads` and `resolveFigures` are imported, but their tests are not in the visible part of the file.
 
 ## Relationships
-
-- **`src/kernel/registry.ts`** — the sole import target. All tested functions (`registerModules`, `resolveTranslatables`, `resolvePersonalDataSections`, `resolvePersonalDataMinimisers`, `resolvePublicEvents`, `resolveBrowserEvents`) and the `AppModule` type are imported from it.
-- `tests/cross-cutting/translatable-targets.test.ts` — referenced in a comment; owns the cross-cutting check that a translatable entry names real collections/fields (out of scope here).
-- `tests/cross-cutting/webhook-event-producers.test.ts` — referenced in a comment; owns the cross-cutting check that a `publicEvents` projection matches a currently-firing domain event.
+- **`src/kernel/registry.ts`**: the module under test. All the `resolve*` functions, `registerModules` and the `AppModule` type come from it.
+- **`src/infrastructure/observability/audit.ts`**: supplies `coreAuditActions`, such as `SECURITY_FORBIDDEN` and `SECURITY_UNAUTHORIZED`. These are the keys in the `staffReadPurposes` tests.
 
 ## Notes
-
-- Duplicate-key detection is **boot-time (throw)**, not silent last-writer-wins, for the three keyed resolvers (`resolveTranslatables`, `resolvePublicEvents`, `resolveBrowserEvents`). The array-based resolvers (`resolvePersonalDataSections`, `resolvePersonalDataMinimisers`) have no key to collide and therefore no duplicate guard.
-- Every `AppModule` fixture in this file must include `personalData` (either `'none'` or an array) — it is a required field on the type, not optional in practice.
-- The file intentionally does **not** test `dependsOn` resolution, cycle detection, or unknown-dependency errors; those live in the dependency-cruiser config and per-module `module.yaml`, per the file's top-level comment.
+- The header says there are deliberately no duplicate-module-name, unknown-dependency or cycle tests. `AppModule` has no `dependsOn` field. Module dependencies are checked by `.dependency-cruiser.cjs` from each module's declaration file, not at boot.
+- These tests check shape and merging only. Whether a translatable names a real collection and real fields is left to `tests/cross-cutting/translatable-targets.test.ts`. Whether a public event matches a real domain event is left to the webhook producers test.
+- Every stub module sets `personalData` (`'none'` or an array of sections).
+- The `resolvePublicEvents` doc comment sits above the `resolvePersonalDataMinimisers` block. The minimisers block was inserted between that comment and its `describe`, so the comment is separated from the code it describes.
