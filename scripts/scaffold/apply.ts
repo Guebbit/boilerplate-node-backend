@@ -6,7 +6,7 @@
  * can point it at a scratch directory.
  */
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ScaffoldOptions } from './options';
 import { collidingSchemas, planModule, type ScaffoldPlan } from './plan';
@@ -25,6 +25,30 @@ const takenSchemaNames = (root: string): Set<string> => {
         Object.keys(readModuleFragment(modules, folder).components?.schemas ?? {})
     );
     return new Set(names);
+};
+
+/**
+ * Every request field a dictionary already labels: the shared one and each module's own.
+ * @param root - the repo root
+ * @returns the field names, so a scaffold labels only what nothing else does
+ */
+const labelledFields = (root: string): Set<string> => {
+    const modules = path.join(root, 'src/modules');
+    const dictionaries = [
+        path.join(root, 'shared/locales/en.json'),
+        ...modulesWith(modules, 'locales/en.json').map((folder) =>
+            path.join(modules, folder, 'locales/en.json')
+        )
+    ];
+    return new Set(
+        dictionaries.flatMap((file) => {
+            // Parsed as the dictionary shape: only `validation.attributes` is read, and it may be absent.
+            const { validation } = JSON.parse(readFileSync(file, 'utf8')) as {
+                validation?: { attributes?: Record<string, string> };
+            };
+            return Object.keys(validation?.attributes ?? {});
+        })
+    );
 };
 
 /**
@@ -83,7 +107,7 @@ export const applyScaffold = async (
     options: ScaffoldOptions,
     formatText: FormatText
 ): Promise<ScaffoldPlan> => {
-    const plan = planModule(options);
+    const plan = planModule(options, labelledFields(root));
     const problems = refusalsFor(root, plan);
     if (problems.length > 0) throw new Error(problems.join('\n'));
 

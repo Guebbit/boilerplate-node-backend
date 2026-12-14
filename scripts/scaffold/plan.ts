@@ -32,9 +32,14 @@ export interface ScaffoldPlan {
  * The files every scaffolded module gets, whatever its options.
  * @param names - the module's spellings
  * @param options - the scaffold options
+ * @param labelled - the request fields some dictionary already labels
  * @returns the planned files
  */
-const runtimeFiles = (names: ModuleNames, options: ScaffoldOptions): PlannedFile[] => {
+const runtimeFiles = (
+    names: ModuleNames,
+    options: ScaffoldOptions,
+    labelled: ReadonlySet<string>
+): PlannedFile[] => {
     const root = `src/modules/${names.kebab}`;
     return [
         { path: `${root}/module.yaml`, content: code.moduleYaml(options) },
@@ -50,6 +55,8 @@ const runtimeFiles = (names: ModuleNames, options: ScaffoldOptions): PlannedFile
         { path: `${root}/domain/rules.ts`, content: code.domainRulesFile(names) },
         { path: `${root}/routes.ts`, content: code.routesFile(names) },
         { path: `${root}/factories.ts`, content: code.factoriesFile(names) },
+        { path: `${root}/locales/en.json`, content: code.localeFile('en', labelled) },
+        { path: `${root}/locales/it.json`, content: code.localeFile('it', labelled) },
         {
             path: `${root}/controllers/get-${names.pluralKebab}.ts`,
             content: code.getController(names)
@@ -148,14 +155,18 @@ const testAndDocumentFiles = (names: ModuleNames, options: ScaffoldOptions): Pla
  * Plan a module: every file it needs, and none of the edits outside the folder (those are
  * `registerModule`'s).
  * @param options - the parsed options
+ * @param labelled - the request fields some dictionary already labels (none by default)
  * @returns the names and the files
  */
-export const planModule = (options: ScaffoldOptions): ScaffoldPlan => {
+export const planModule = (
+    options: ScaffoldOptions,
+    labelled: ReadonlySet<string> = new Set()
+): ScaffoldPlan => {
     const names = deriveNames(options.name, options.entity);
     return {
         names,
         files: [
-            ...runtimeFiles(names, options),
+            ...runtimeFiles(names, options, labelled),
             ...declarationFiles(names, options),
             ...testAndDocumentFiles(names, options)
         ]

@@ -94,7 +94,14 @@ const REQUIRED_DEFAULTS: Record<string, string> = {
     NODE_PII_ENCRYPTION_KEY: '0de7cfab8ea0f3676609c67a34b42cee6355e7e72c8a51e30d66633e60529dc9',
     /** The mail sender, and the support address `mailConfig` refuses to boot without. */
     NODE_SMTP_SENDER: 'Demo Site <noreply@example.com>',
+    /** The operator the suites and the demo show; `site` leaves it optional. */
+    NODE_LEGAL_COUNTRY: 'IT',
+    NODE_LEGAL_NAME: 'Example S.r.l.',
+    NODE_LEGAL_STREET: 'Via Roma 1',
+    NODE_LEGAL_CITY: 'Milano',
+    NODE_LEGAL_ZIP: '20100',
     NODE_SUPPORT_EMAIL: 'support@example.com',
+    NODE_LEGAL_PHONE: '+39 02 1234567',
     /**
      * `.env`'s own value when it sets one — a lane pointed at non-default frontend ports (to
      * avoid clashing with another lane's live e2e) is respected instead of silently overridden.

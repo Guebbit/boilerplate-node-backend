@@ -19,7 +19,7 @@ description: Open, update or close the one tracking issue of a workflow's red st
 inputs:
     results:
         description: >
-            The results of the jobs this run is judged by: `${{ join(needs.*.result, ',') }}`.
+            The results of the jobs this run is judged by: the comma-joined `needs.*.result` of the calling job.
             Red when any is `failure`, `cancelled` or `timed_out`; green when none is and at least
             one is `success`.
         required: true

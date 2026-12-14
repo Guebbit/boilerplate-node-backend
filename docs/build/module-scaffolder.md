@@ -56,7 +56,7 @@ flowchart LR
     C["scaffold:module -- name"] --> P["plan<br/><i>pure: names + templates</i>"]
     P --> R{"refuse?<br/><i>folder, docs page,<br/>or a schema name already taken</i>"}
     R -->|yes| X["exit 1, nothing written"]
-    R -->|no| M["src/modules/&lt;name&gt;/<br/><i>module.yaml · module.ts · index.ts<br/>model · repository · presenter<br/>services/ · domain/ · routes · controllers/ · factories<br/>openapi.yaml · authorization.yaml · authorization-roles.yaml · audit.ts<br/>tests/unit · tests/integration · tests/contract</i>"]
+    R -->|no| M["src/modules/&lt;name&gt;/<br/><i>module.yaml · module.ts · index.ts<br/>model · repository · presenter<br/>services/ · domain/ · routes · controllers/ · factories · locales/<br/>openapi.yaml · authorization.yaml · authorization-roles.yaml · audit.ts<br/>tests/unit · tests/integration · tests/contract</i>"]
     R -->|no| D["docs/modules/&lt;name&gt;.md<br/><i>graph markers included</i>"]
     M --> G["regenerate --no-sync<br/><i>bundles the fragment, generates the types</i>"]
     D --> G

@@ -58,7 +58,7 @@ const CHECKS: readonly Check[] = [
             'scripts/scaffold/scaffold-module.ts',
             QUIET,
             '--no-audit',
-            '--group',
+            '--tier',
             'shop',
             '--entity',
             'QuietThing'
