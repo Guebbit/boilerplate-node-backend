@@ -46,6 +46,12 @@ beforeEach(() => {
         mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
         cpSync(path.join(REPO_ROOT, file), path.join(root, file));
     }
+    // The shared dictionary labels `name`; `notes` is left for the scaffold to label.
+    mkdirSync(path.join(root, 'shared/locales'), { recursive: true });
+    writeFileSync(
+        path.join(root, 'shared/locales/en.json'),
+        JSON.stringify({ validation: { attributes: { name: 'Name' } } })
+    );
     // One existing contract fragment, so `Taken` is a schema name a scaffold may not reuse.
     mkdirSync(path.join(root, 'src/modules/other'), { recursive: true });
     writeFileSync(
@@ -69,6 +75,21 @@ describe('applyScaffold', () => {
                 'utf8'
             )
         ).toBe('grants:\n    admin:\n        - ScaffoldProbeManagement\n');
+    });
+
+    it('labels a field no dictionary on disk labels, and leaves one another module labels', async () => {
+        const dictionary = (module: string): unknown =>
+            JSON.parse(
+                readFileSync(path.join(root, 'src/modules', module, 'locales/en.json'), 'utf8')
+            );
+
+        await applyScaffold(root, OPTIONS, identity);
+        await applyScaffold(root, { ...OPTIONS, name: 'second-probe', entity: 'Second' }, identity);
+
+        expect(dictionary('scaffold-probe')).toEqual({
+            validation: { attributes: { notes: 'Notes' } }
+        });
+        expect(dictionary('second-probe')).toEqual({ validation: { attributes: {} } });
     });
 
     it('refuses a second scaffold of the same name, listing why, and writes nothing more', async () => {

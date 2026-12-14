@@ -48,7 +48,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 WORKDIR /app
 
 # The glob matches only when the browser module is in the tree (the Dockerfile itself keeps the COPY valid).
-COPY docker/Dockerfile src/modules/browser/module.yam[l] /tmp/flags/
+COPY docker/Dockerfile src/modules/browse[r]/module.yaml /tmp/flags/
 
 # `libcurl4` for the baked `mongod`, `git` for the `local/comment-links` lint rule (`git ls-files`), and Chromium
 # with its font for puppeteer (PDFs) only when the browser module is here. `--no-install-recommends` keeps the
@@ -170,7 +170,7 @@ FROM docker.io/library/node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb
 
 # Chromium (~200 MB) ships only where the browser module does.
 # The glob matches only when the browser module is in the tree (the Dockerfile itself keeps the COPY valid).
-COPY docker/Dockerfile src/modules/browser/module.yam[l] /tmp/flags/
+COPY docker/Dockerfile src/modules/browse[r]/module.yaml /tmp/flags/
 
 WORKDIR /app
 

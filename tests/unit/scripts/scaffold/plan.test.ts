@@ -34,6 +34,18 @@ const contentOf = (options: ScaffoldOptions, file: string): string => {
     return found.content;
 };
 
+/**
+ * One language's dictionary, as the plan writes it.
+ * @param locale - the language
+ * @param labelled - the fields some dictionary already labels
+ */
+const labels = (locale: string, labelled: string[]): unknown =>
+    JSON.parse(
+        planModule(OPTIONS, new Set(labelled)).files.find(
+            (file) => file.path === `src/modules/field-notes/locales/${locale}.json`
+        )?.content ?? 'null'
+    );
+
 describe('planModule', () => {
     it('plans the module folder, its tests and its docs page', () => {
         expect(planModule(OPTIONS).files.map((file) => file.path)).toEqual([
@@ -50,6 +62,8 @@ describe('planModule', () => {
             'src/modules/field-notes/domain/rules.ts',
             'src/modules/field-notes/routes.ts',
             'src/modules/field-notes/factories.ts',
+            'src/modules/field-notes/locales/en.json',
+            'src/modules/field-notes/locales/it.json',
             'src/modules/field-notes/controllers/get-field-notes.ts',
             'src/modules/field-notes/controllers/get-field-note.ts',
             'src/modules/field-notes/controllers/post-field-notes.ts',
@@ -69,6 +83,21 @@ describe('planModule', () => {
             'src/modules/field-notes/tests/contract/api.contract.test.ts',
             'docs/modules/field-notes.md'
         ]);
+    });
+
+    it('labels the scaffolded fields no dictionary labels yet, in both languages', () => {
+        expect(labels('en', ['name'])).toEqual({ validation: { attributes: { notes: 'Notes' } } });
+        expect(labels('it', ['name'])).toEqual({ validation: { attributes: { notes: 'Note' } } });
+        expect(labels('en', [])).toEqual({
+            validation: { attributes: { name: 'Name', notes: 'Notes' } }
+        });
+        expect(labels('en', ['name', 'notes'])).toEqual({ validation: { attributes: {} } });
+    });
+
+    it('registers the locale folder in the manifest', () => {
+        expect(contentOf(OPTIONS, 'module.ts')).toContain(
+            "locales: path.join(__dirname, 'locales')"
+        );
     });
 
     it('writes only inside the module folder and the docs page', () => {

@@ -188,8 +188,8 @@ Neither is fuzzed. Each is covered by a test that builds the state it needs:
 ## Where the per-request fuzzer runs
 
 Twice, at two depths. `npm run test` includes `test:fuzz`, so every PR's `container-gate` runs a
-shallow pass at `TEST_FUZZ_RUNS`' default. `.github/workflows/fuzz.yml` runs the deep one nightly,
-with many more requests per operation and a fresh seed — that is the hunter, and a red night is a
+shallow pass at `TEST_FUZZ_RUNS`' default. `.github/workflows/fuzz.yml` runs the deep one on Tuesday and Friday,
+with many more requests per operation and a fresh seed — that is the hunter, and a red run is a
 **finding** for a person to read. The seed is printed first; `RANDOM_DATA_SEED=<seed>` reproduces it.
 
 The limiters stay mounted, with budgets raised in `tests/support/setup-environment.ts`: the shared
@@ -208,7 +208,7 @@ it passes the oracle, but it locks `authenticateAs` out and the fuzzing quietly 
 | `tests/support/spec-arbitraries.ts`  | JSON Schema → `fast-check` arbitrary, and the hostile-value tables                                                                       |
 | `tests/support/http.ts`              | The supertest harness and `authenticateAs`, shared with the integration and contract suites                                              |
 | `tests/support/response-contract.ts` | `assertResponseMatchesContract` — judges one response against its operation+status Zod schema                                            |
-| `.github/workflows/fuzz.yml`         | The nightly schedule and manual dispatch                                                                                                 |
+| `.github/workflows/fuzz.yml`         | The Tuesday and Friday schedule and manual dispatch                                                                                      |
 
 ## Commands
 

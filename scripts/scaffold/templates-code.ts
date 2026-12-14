@@ -35,6 +35,7 @@ export const moduleManifest = (names: ModuleNames): string => `/**
  * @see docs/modules/${names.kebab}.md#its-neighbourhood
  */
 
+import path from 'node:path';
 import type { AppModule } from '@kernel/registry';
 import { router } from './routes';
 
@@ -44,9 +45,33 @@ export default {
     mounts: [{ basePath: '${names.basePath}', routes: router }],
     // 'none' is the reviewed answer for a collection with no user-linked field. Change it to a
     // section the moment a record names a person.
-    personalData: 'none'
+    personalData: 'none',
+    locales: path.join(__dirname, 'locales')
 } satisfies AppModule;
 `;
+
+/** A scaffolded request field's label, per language: what `validation.attributes` calls it. */
+const FIELD_LABELS: Record<string, Record<'en' | 'it', string>> = {
+    name: { en: 'Name', it: 'Nome' },
+    notes: { en: 'Notes', it: 'Note' }
+};
+
+/**
+ * One language's dictionary: a label for each scaffolded field that no dictionary labels yet.
+ * A label is claimed by one module, so a field another one already labels is left to it.
+ * @param locale - the language
+ * @param labelled - the fields some dictionary already labels
+ */
+export const localeFile = (locale: 'en' | 'it', labelled: ReadonlySet<string>): string =>
+    JSON.stringify({
+        validation: {
+            attributes: Object.fromEntries(
+                Object.entries(FIELD_LABELS)
+                    .filter(([field]) => !labelled.has(field))
+                    .map(([field, labels]) => [field, labels[locale]])
+            )
+        }
+    });
 
 /** The convenience barrel. */
 export const barrel = (names: ModuleNames): string => `/**
@@ -135,7 +160,8 @@ export const rulesGenerate: GenerateSpec = {
 export const auditFile = (names: ModuleNames): string => `/**
  * @module
  * In any module: the audit actions it emits, declared by augmentation so the app-wide union grows
- * with the modules that are enabled - see modules/account/audit.ts for why.
+ * with the modules that are enabled — see AuditActionMap in
+ * src/infrastructure/observability/audit.ts for why.
  * Here: view, create, update and delete of a ${names.entityCamel}, listed in rules.yaml. Reads are
  * audited too: who looked at the records is a question the log should answer.
  *
@@ -423,6 +449,7 @@ import {
     type ResponseSuccess,
     type ResponseReject
 } from '@infrastructure/http/response';
+import { accessibleFilterFor } from '@kernel/access/query';
 import { t } from '@infrastructure/i18n';
 import type { PaginatedMeta } from '@infrastructure/persistence/search';
 import { clearedOrValue } from '@infrastructure/persistence/changes';${
@@ -494,11 +521,13 @@ export const search = (
     },
     context: CallerContext
 ): Promise<{ items: ${names.entity}[]; meta: PaginatedMeta }> =>
-    ${names.entityCamel}Repository.search(filters).then(({ items, meta }) => {
-        ${auditCall(names, options, 'VIEWED', '')}
-        const actions = actionsFor(context);
-        return { items: items.map((row) => present${names.entity}Row(row, actions)), meta };
-    });
+    ${names.entityCamel}Repository
+        .search(filters, accessibleFilterFor(context.caller, '${names.entity}', 'read'))
+        .then(({ items, meta }) => {
+            ${auditCall(names, options, 'VIEWED', '')}
+            const actions = actionsFor(context);
+            return { items: items.map((row) => present${names.entity}Row(row, actions)), meta };
+        });
 
 /**
  * Apply a replace or patch to a loaded ${names.entityCamel} and persist it. A null in the payload

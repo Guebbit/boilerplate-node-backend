@@ -81,7 +81,20 @@ jobs:
               uses: ./.github/actions/setup
 
             - name: Lint commit messages
-              run: npx commitlint --from ${{ github.event.before }} --to ${{ github.event.after }} --verbose
+              env:
+                  BEFORE: ${{ github.event.before }}
+                  AFTER: ${{ github.event.after }}
+                  BRANCH: ${{ github.ref_name }}
+              # `before` is all zeros on a branch's first push and unknown after a force push: neither is a range.
+              # `core` then lints what it adds over `main`; `main` of a new repository has nothing to compare with.
+              run: |
+                  if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+                      npx commitlint --from "$BEFORE" --to "$AFTER" --verbose
+                  elif [ "$BRANCH" = core ]; then
+                      npx commitlint --from origin/main --to "$AFTER" --verbose
+                  else
+                      echo "::notice::No known previous commit on $BRANCH (first push or force push): nothing to lint."
+                  fi
 
     lint:
         # ESLint over the whole repo, including the layering rules in eslint.config.ts that
