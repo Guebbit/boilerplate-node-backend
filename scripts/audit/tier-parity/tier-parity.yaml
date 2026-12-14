@@ -90,6 +90,12 @@ allowed:
     - between: [core, shop]
       path: .github/workflows/zammad-advisories.yml
       reason: GitHub reads this only from .github/, and only the shop has the zammad module it checks
+    - between: [core, shop]
+      path: .github/workflows/fuzz.yml
+      reason: the shop's scheduled runs fall on two other days than empty and core's
+    - between: [core, shop]
+      path: .github/workflows/order-random.yml
+      reason: the shop's scheduled runs fall on two other days than empty and core's
 
     # Demo scenarios and the mutation baseline cover the modules the tier has.
     - between: [empty, core]
